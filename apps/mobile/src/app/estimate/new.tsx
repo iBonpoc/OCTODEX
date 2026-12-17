@@ -29,7 +29,7 @@ import { CaWarn } from "@/features/estimate/CaWarn";
 import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
-import { autoGroups, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
+import { addTarget, autoGroups, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
 import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
 import { FieldError, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
@@ -448,10 +448,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (!leaveRow()) return;
     setFocusRow(null);
     setOpenId(id);
+    // the shown layout: a list laid out by kinds (`autoGroups`) gives its lines the group's id there
+    workSec.current = layoutOpt.lines.find((x) => x.id === id)?.sectionId;
   };
-  const addNew = (sectionId?: string) => {
+  /** #4590: the group the person works in — the last line opened or added there; the capsule's «＋» adds to it */
+  const workSec = useRef<string | undefined>(undefined);
+  const addNew = (sectionId?: string, group: LineGroup = "service") => {
     if (!leaveRow()) return;
-    const l = newLine("service", { unit: "ea", ...(sectionId ? { sectionId } : {}) });
+    const l = newLine(group, { unit: "ea", ...(sectionId ? { sectionId } : {}) });
+    workSec.current = sectionId;
     if (sectionId) setCollapsedIds((c) => c.filter((x) => x !== sectionId));
     setOption((o) => ({ ...o, lines: [...o.lines, l] }));
     setFocusRow({ id: l.id, field: "name" });
@@ -556,13 +561,32 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setOption(() => next);
     showUndo("est.sec.laidOut", option, next);
   };
+  /** #4590 (founder 17.12, #4588 п.1 «Б»): add right in a group — its own section; a group laid out by itself (the kinds of a list
+   *  with no sections, `autoGroups`) is no section of the option: the new line takes that group's kind and stands in it */
+  const addHere = (id?: string) => {
+    const own = !!id && (option.sections ?? []).some((x) => x.id === id);
+    const kind = id && !own ? layoutOpt.sections?.find((x) => x.id === id)?.kind : undefined;
+    if (kind && kind !== "module") {
+      addNew(undefined, kind as LineGroup);
+      workSec.current = id;
+      return;
+    }
+    addNew(own ? id : undefined);
+  };
+  /** «Каталог» of a group: into its own section; a group by kind is no section — the thing goes by its own kind (no made-up id) */
+  const catalogHere = (id?: string) => {
+    if (!leaveRow()) return;
+    workSec.current = id;
+    const own = !!id && (option.sections ?? []).some((x) => x.id === id);
+    setPicker(own ? { addTo: id } : "add");
+  };
+  /** the capsule's «＋»: the group worked in last, while it shows its «＋» row; else the last group of the list (`addTarget`) */
+  const addWhereWorking = () => addHere(addTarget(view, workSec.current));
   const sectionAction = (id: string, a: SectionAction) => {
     const option = layoutOpt; // the shown layout: a move makes the auto groups the option's own
     if (signed) return;
     if (a === "rename") return setRenamingId(id);
     if (a === "addSub") return addSectionBtn(id);
-    if (a === "addHere") return addNew(id);
-    if (a === "catalogHere") return leaveRow() ? setPicker({ addTo: id }) : undefined;
     const next = deleteSection(option, id);
     setOption(() => next);
     showUndo("est.sec.deleted", option, next);
@@ -1141,7 +1165,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const act = activeLines(option.lines);
   // the sum of each line by its id, once (not `indexOf` for every row: that is n² for a long estimate)
   // a section that is carried folds while it is held (its lines go with it)
-  const view = useMemo(() => withLooseTarget(viewRows(layoutOpt, foldForDrag(layoutOpt, collapsedIds, holdSection)), !!lifted?.startsWith("l:")), [layoutOpt, collapsedIds, holdSection, lifted]);
+  const view = useMemo(() => withLooseTarget(viewRows(layoutOpt, foldForDrag(layoutOpt, collapsedIds, holdSection), !signed), !!lifted?.startsWith("l:")), [layoutOpt, collapsedIds, holdSection, lifted, signed]);
   // the first line on the list: the swipe hint plays on it
   const firstLineId = view.find((r): r is Extract<typeof r, { type: "line" }> => r.type === "line")?.line.id;
   const secTotals = useMemo(() => sectionSubtotals(layoutOpt, s), [layoutOpt, s]);
@@ -1203,7 +1227,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
   const aside: MainAction | null = bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
-  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold({ folded: false, anchor: Number.MAX_SAFE_INTEGER })} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: () => addNew(), testID: "est-fold-add" }} />;
+  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold({ folded: false, anchor: Number.MAX_SAFE_INTEGER })} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} />;
   const onAdd = (k: string) => {
     if (k === "new") addNew();
     else if (k === "catalog") openCatalog();
@@ -1230,6 +1254,40 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       />
     </View>
   );
+  // #4590 (founder 17.12, #4588 п.1 «Б»; DS §8.2а): the quiet «＋ Позиция · Каталог» at the end of each group adds right there — no
+  // scrolling up, no line in «Без раздела». The last one on the list keeps the old ids (est-add-new / est-add-catalog)
+  const lastAddKey = (() => {
+    for (let i = view.length - 1; i >= 0; i--) {
+      const r = view[i]!;
+      if (r.type === "add") return `a:${r.sectionId ?? ""}`;
+    }
+    return null;
+  })();
+  const addRow = (sectionId: string | undefined, depth: 0 | 1, last: boolean) => {
+    const at = sectionId ?? "loose";
+    return (
+      <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0 }}>
+        <ButtonPair
+          main={{ label: t("est.row.addShort"), icon: "plus", variant: "ghost", accessibilityLabel: t("px3.est.newLine"), onPress: () => addHere(sectionId) }}
+          second={{ label: t("cat.title"), icon: "catalog", variant: "ghost", accessibilityLabel: t("px3.est.fromCatalog"), onPress: () => catalogHere(sectionId) }}
+          ids={last ? { main: "est-add-new", second: "est-add-catalog" } : { main: `est-add-here-${at}`, second: `est-cat-here-${at}` }}
+          equal
+        />
+      </View>
+    );
+  };
+  // with lines on the list «＋ Раздел · Шаблон» stand under the last group (the four buttons are only in the empty estimate)
+  const endPair =
+    signed || option.lines.length === 0 ? null : (
+      <View testID="est-add-end" style={{ marginTop: space[3] }}>
+        <ButtonPair
+          main={{ label: t("est2.add.section"), icon: "plus", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
+          second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "secondary", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
+          ids={{ main: "est-add-section", second: "est-from-template" }}
+          equal
+        />
+      </View>
+    );
   /** «⋯» of the editor: rare things — the layout of the list, how the rows read, the client's screen; one meaning — one icon
    *  (Д-значок-3, review 27.11: «Разложить по типам» — `sections`, «Позиции подробно» — `list`, were both `menu`) */
   const moreList = [
@@ -1393,7 +1451,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               two secondary 40 (the screen's one yellow stays «Готово» of the bar) */}
           <View testID="est-items-head" style={{ marginTop: space[3], gap: rhythm.headGap }}>
             <GroupHead title={t("ue.items")} count={act.length ? act.length : undefined} countTestID="est-items-count" />
-            {option.lines.length === 0 ? null : addGrid}
           </View>
           <View ref={linesRef} collapsable={false} style={{ gap: space[1] }}>
           {option.lines.length === 0 ? (
@@ -1449,6 +1506,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     api={sectionApi}
                   />
                 </View>
+              ) : r.type === "add" ? (
+                addRow(r.sectionId, r.depth, `a:${r.sectionId ?? ""}` === lastAddKey)
               ) : r.type === "unsectioned" ? (
                 <View key="unsectioned" testID="est-sec-loose" style={hasGroups && i > 0 ? { paddingTop: space[3] } : undefined}>
                   {i > 0 && !hasGroups ? <Divider /> : null}
@@ -1489,6 +1548,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             />
           </ListFrame>
           {missing === "lines" ? <FieldError text={t("ue.empty")} testID="ue-missing-lines" /> : null}
+          {endPair}
           </View>
         </View>
 
