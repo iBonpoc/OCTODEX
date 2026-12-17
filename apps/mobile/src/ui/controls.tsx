@@ -258,7 +258,7 @@ function TurnedIcon({ turn, children }: { turn: SharedValue<number>; children: R
 /* ---------- StatusChip (DS §3.1 п.10: color = status, always icon + word, no plate) ---------- */
 /**
  * A status in a row or a total: the icon of its own shape and the coloured word, no plate and no frame (founder 17.12, #4586,
- * #4589). `soft` is the old name of this look — every chip is it now; the prop stays so the old calls (Gutters) need no edit.
+ * #4589). `soft` is the old name of this look — every chip is it now; the prop stays so the old calls in the modules need no edit.
  */
 export function StatusChip({ status, label, draft }: { status: StatusName; label: string; /** @deprecated every chip is quiet now (#4589) */ soft?: boolean; draft?: boolean }) {
   const { c } = useTheme();

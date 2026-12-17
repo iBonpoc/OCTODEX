@@ -75,14 +75,14 @@ describe("ChoiceChips / MultiChips layout=\"strip\" (BUILD-SPEC §1)", () => {
 });
 
 describe("StatusPill (DS §12.12 «Плашка статуса», 21.11)", () => {
-  it("icon 13 and word 13 (`caption`) semibold on the quiet status fill, 24 high, padding 7 · 9", () => {
+  it("icon 13 and word 13 (`caption`) semibold, no plate (#4589, founder 17.12 #4586), 24 high, padding 7 · 9", () => {
     const s = src("statusPill.tsx");
     expect(s).toMatch(/statusGlyph\(status, draft\)/);
     expect(s).toMatch(/component\.statusPill\.icon/);
     expect(s).toMatch(/v="caption" w="semibold"/);
     expect(s).toMatch(/component\.chip\.h/);
     expect(s).toMatch(/component\.statusPill\.padL/);
-    expect(s).toMatch(/st\.fill/);
+    expect(s).not.toMatch(/st\.fill/);
   });
   it("#2992 lists B: a sum and its status are ONE column on the right — the sum, the status under it (never side by side)", () => {
     const s = src("groupedList.tsx");
