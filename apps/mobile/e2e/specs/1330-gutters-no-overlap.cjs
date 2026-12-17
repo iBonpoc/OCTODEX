@@ -2,9 +2,12 @@
  * e2e 1330 — #1330 (spec 33 П48, С1): a gutter never lies along another one after a gesture (the material would be counted twice).
  * Two gutters on one line with a gap; the left one's free end is taken by a long press and pulled far into the right one → the end stops
  * short of it (the last good frame stays), a toast says why; the drawing has no stretch counted twice. Every view.
+ * PR-2 (С8, founder 17.12 #4584 «А»): an OLD drawing with two gutters along each other — the measurement card and the canvas say
+ * «Gutter лежит вдоль другого — материал посчитан дважды»; the hint has no «Всё верно»; its press picks the gutter on the canvas.
  * Finds things by testID / ids and the stored drawing; waits on what it checks.
  */
 const { skipLength, enableGutters } = require("../gutters.cjs");
+const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -62,4 +65,39 @@ exports.run = async (h) => {
   h.expect(lEnd <= rStart + 2, `the left gutter stops short of the right one (${lEnd} ≤ ${rStart})`);
   h.expect(lEnd > lEnd0 + 12, `…but it was pulled: the last good frame stays, not the start (${lEnd0} → ${lEnd})`);
   await h.shot("no-overlap");
+
+  // С8: an old drawing (put in before the app loads) — A and B lie along each other for 10 ft; each has its downspout
+  const M = "e2e1330";
+  const A = `${M}-a`, B = `${M}-b`;
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const g = st.db.moduleData.gutters;
+  g.measurements = [...(g.measurements || []).filter((x) => x.id !== M), { id: M, label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
+  g.elements = [
+    ...(g.elements || []).filter((e) => e.measurementId !== M),
+    { id: A, measurementId: M, kind: "run", geom: { a: [0, 0], b: [480, 0] }, attrs: {}, confidence: "drawn" },
+    { id: B, measurementId: M, kind: "run", geom: { a: [360, 0], b: [720, 0] }, attrs: {}, confidence: "drawn" },
+    { id: `${M}-d1`, measurementId: M, kind: "downspout", geom: { runId: A, atIn: 0 }, attrs: {}, confidence: "drawn" },
+    { id: `${M}-d2`, measurementId: M, kind: "downspout", geom: { runId: B, atIn: 360 }, attrs: {}, confidence: "drawn" },
+  ];
+  await h.seed(KEY, st);
+  const TITLE = /Gutter лежит вдоль другого — материал посчитан дважды/;
+  // the measurement card: the warn banner names it
+  await h.go(`/module/gutters/view?m=${M}`);
+  await tid("view-checks").filter({ hasText: TITLE }).first().waitFor({ timeout: 8000 });
+  // the canvas: «Проверить», the row — where (both gutters, the common 10′) and what to do; no «Всё верно»
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: /Проверить/ }).first().waitFor({ timeout: 8000 });
+  await tid("draw-checks").first().click();
+  await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
+  const row = tid(`draw-check-along_run:${A}:${B}`).first();
+  await row.waitFor({ timeout: 5000 });
+  const text = await row.innerText();
+  h.expect(TITLE.test(text) && /Gutter 1 и gutter 2 · общий кусок 10′/.test(text) && /Удалите лишний или оттяните конец/.test(text), `С8: the finding, where and what to do (${text})`);
+  h.expect((await tid(`draw-check-ok-along_run:${A}:${B}`).count()) === 0, "С8: no «Всё верно» — counted twice is never right");
+  await h.shot("along-hint");
+  await row.click({ position: { x: 40, y: 12 } });
+  await sheetGone(p);
+  await tid("draw-selected").waitFor({ timeout: 5000 });
+  h.expect(/Gutter/.test(await tid("draw-selected").first().innerText()), "С8: the press picks the gutter on the canvas");
 };

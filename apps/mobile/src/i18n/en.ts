@@ -4399,6 +4399,9 @@ export const en: Dict = {
   "mod.gutters.check.near_corner": "The ends almost meet ({gap}) — a corner here?",
   "mod.gutters.check.join": "Join as a corner with № {n}",
   "mod.gutters.check.joinDone": "Joined as a corner",
+  "mod.gutters.check.along_run": "A gutter lies along another — the material is counted twice",
+  "mod.gutters.check.along_runWhere": "Gutter {n} and gutter {m} · common stretch {len}",
+  "mod.gutters.check.along_runFix": "Delete the extra one or pull its end back",
   "mod.gutters.check.ds_off_run": "The downspout is not on a gutter",
   // #4177: a corner of two kinds (the drawing's check) — the estimate counts the first one's corner, said under it
   "mod.gutters.check.where": "Gutter {n} · {len}",
