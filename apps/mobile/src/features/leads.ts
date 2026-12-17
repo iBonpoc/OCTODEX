@@ -9,7 +9,7 @@ import { isInspectionOf, isOpenVisit, sameDayIn, visitPropertyId, workDaysAfter 
 import { businessHoursOf, companyTz } from "@/features/scheduleSettings";
 import type { StatusName } from "@octo/design-tokens";
 import { LEAD_SETTINGS_DEFAULT, type LeadSettings } from "./leadSettings";
-import { DECLINE_REASONS, LOST_REASONS, type Customer, type DB, type Lead, type LeadStatus, type Person, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
+import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, type Lead, type LeadStatus, type Person, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
 import { memberName } from "./team";
 import type { DictKey } from "@/i18n";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
@@ -140,9 +140,48 @@ export function hasEstimateWork(db: DB, l: Pick<Lead, "id">, now = Date.now()): 
 }
 export const isOverdueTask = (t: Task, now = Date.now()) => !t.doneAt && !!t.dueAt && new Date(t.dueAt).getTime() < now;
 
+/* ---------- our last talk, the client's missed calls (#4530) ---------- */
+const TALK_KINDS = ["call", "sms", "email", "marketplace", "reply"];
+const isMissedOutcome = (o: string | undefined) => o === "no_answer" || o === "voicemail";
+/**
+ * When we last talked to the lead's client: our call that went through, an SMS / email / marketplace message, «Я ответил».
+ * Our unanswered call is not a talk (director 17.12). Events with no direction are ours (old rows). With no such event on the
+ * phone (old data, a long feed cut by the read) — `lastOutboundAt` (which also counts our missed calls: a rare fallback).
+ */
+export function lastTalkAt(db: Pick<DB, "activities">, l: Pick<Lead, "id" | "lastOutboundAt">): string | undefined {
+  let at: string | undefined;
+  for (const a of leadEvents(db, l.id)) {
+    if (a.direction === "in" || !TALK_KINDS.includes(a.kind)) continue;
+    if (a.kind === "call" && isMissedOutcome(a.meta?.outcome)) continue;
+    if (!at || a.at > at) at = a.at;
+  }
+  return at ?? l.lastOutboundAt;
+}
+/** the client's calls we missed after our last talk — the number on «Ответить» */
+export function missedInCalls(db: Pick<DB, "activities">, l: Pick<Lead, "id">, talk: string | undefined): number {
+  return leadEvents(db, l.id).filter((a) => a.kind === "call" && a.direction === "in" && (!talk || a.at > talk)).length;
+}
+/** the lead events, grouped once per activities list (leadTurn runs for every lead of a list: one pass, not one per lead) */
+const byLead = new WeakMap<readonly Activity[], Map<string, Activity[]>>();
+function leadEvents(db: Pick<DB, "activities">, leadId: string): Activity[] {
+  let m = byLead.get(db.activities);
+  if (!m) {
+    m = new Map();
+    for (const a of db.activities) if (a.subjectType === "lead") (m.get(a.subjectId) ?? m.set(a.subjectId, []).get(a.subjectId)!).push(a);
+    byLead.set(db.activities, m);
+  }
+  return m.get(leadId) ?? [];
+}
+/** #4530: snoozed and the client has not come back since our last talk (a missed call brings it back to the lists) */
+export function isHeld(db: Pick<DB, "activities">, l: Lead, now = Date.now()): boolean {
+  if (!isSnoozed(l, now)) return false;
+  const talk = lastTalkAt(db, l);
+  return !(l.lastInboundAt && (!talk || l.lastInboundAt > talk));
+}
+
 /* ---------- whose turn ---------- */
 export type LeadTurn =
-  | { kind: "reply"; minutes: number; attempts: number; status: StatusName }
+  | { kind: "reply"; minutes: number; attempts: number; status: StatusName; missedIn?: number }
   | { kind: "step"; dueAt?: string; title?: string; status: StatusName }
   | { kind: "wait"; days: number; action: "none" | "remind" | "lostOrWait"; status: StatusName; about: "estimate" | "message" }
   | { kind: "noStep"; status: StatusName }
@@ -158,14 +197,18 @@ export type LeadTurn =
  */
 export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAULT, now = Date.now()): LeadTurn {
   if (!isOpenLead(l)) return { kind: "done", status: leadStatusView[l.status].status };
-  if (isSnoozed(l, now)) return { kind: "snoozed", until: l.snoozedUntil!, status: "neutral" };
+  // #4530: the client came in (a missed call, later a message) after our last talk — «Ответить» first, also on a snoozed lead
+  // (the client came back by himself; director 17.12); our unanswered call does not take it away (only a talk or a message)
+  const talk = lastTalkAt(db, l);
+  const clientWroteLast = !!l.lastInboundAt && (!talk || l.lastInboundAt > talk);
+  if (isSnoozed(l, now) && !clientWroteLast) return { kind: "snoozed", until: l.snoozedUntil!, status: "neutral" };
   // silence is not counted while the lead was snoozed: clocks start again from the return date
   const after = (t: string | undefined) => (t && l.snoozedUntil && l.snoozedUntil > t ? l.snoozedUntil : t);
-  const clientWroteLast = !!l.lastInboundAt && (!l.lastOutboundAt || l.lastInboundAt > l.lastOutboundAt);
   if (l.status === "new" || clientWroteLast) {
     const since = l.status === "new" ? l.receivedAt : l.lastInboundAt!;
     const minutes = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
-    return { kind: "reply", minutes, attempts: l.callAttempts ?? 0, status: waitStatus(minutes, st) };
+    const missedIn = missedInCalls(db, l, talk);
+    return { kind: "reply", minutes, attempts: l.callAttempts ?? 0, status: waitStatus(minutes, st), ...(missedIn ? { missedIn } : {}) };
   }
   // «today» and «overdue» are the company's (its zone and working hours), not the phone's (#603)
   const tz = companyTz(db.company);
@@ -241,10 +284,11 @@ export function filterLeads(db: DB, role: Role, f: { filter: LeadFilter; sourceI
   return db.leads
     .filter((l) => canSeeLead(role, db.me, l))
     .filter((l) =>
-      f.filter === "open" ? isOpenLead(l) && !isSnoozed(l, now)
-      : f.filter === "mine" ? isOpenLead(l) && !isSnoozed(l, now) && l.assigneeId === db.me
-      : f.filter === "waiting" ? waitingMinutes(l, now) !== null && !isSnoozed(l, now)
-      : f.filter === "snoozed" ? isSnoozed(l, now)
+      // #4530: a snoozed lead whose client came back (a missed call) is open again
+      f.filter === "open" ? isOpenLead(l) && !isHeld(db, l, now)
+      : f.filter === "mine" ? isOpenLead(l) && !isHeld(db, l, now) && l.assigneeId === db.me
+      : f.filter === "waiting" ? waitingMinutes(l, now) !== null && !isHeld(db, l, now)
+      : f.filter === "snoozed" ? isHeld(db, l, now)
       : f.filter === "won" ? l.status === "won"
       : isClosedLead(l),
     )
@@ -298,7 +342,7 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
   const out: TimelineEntry[] = [{ id: `rcv-${l.id}`, at: l.receivedAt, icon: "inbox", key: "tl.received", params: { source: sourceName(db, l.sourceId) }, body: l.message || undefined }];
   for (const a of db.activities.filter((x) => x.subjectType === "lead" && x.subjectId === l.id)) {
     const base = { id: a.id, at: a.at, actorId: a.actorId, body: a.body };
-    if (a.kind === "call") out.push({ ...base, icon: "phone", key: "tl.call" });
+    if (a.kind === "call") out.push({ ...base, icon: "phone", key: a.direction === "in" ? "tl.callIn" : "tl.call" });
     else if (a.kind === "sms") out.push({ ...base, icon: "sms", key: "tl.sms" });
     else if (a.kind === "email") out.push({ ...base, icon: "mail", key: "tl.email" });
     else if (a.kind === "marketplace") out.push({ ...base, icon: "send", key: "tl.marketplace", params: { source: sourceName(db, l.sourceId) } });
