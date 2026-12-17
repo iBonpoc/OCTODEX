@@ -13,6 +13,7 @@ import { isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
+import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
 
 export { REJECTED_KEY };
 /** a refused change older than this leaves the list by itself (review #263 №10) */
@@ -112,6 +113,8 @@ export interface RejectedOp {
   groupPrice?: { group: string; itemId: string; mineCents: number; placeholder: boolean };
   /** #2478: an estimate's save refused because the client signed meanwhile — the edits, for «Сделать копию» */
   estimateEdit?: RejectedEstimateEdit;
+  /** #4601: a client's edit refused because another phone changed the client first — kept for «Сохранить мои» (rejectedClientEdit) */
+  clientEdit?: RejectedClientEdit;
 }
 
 /** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
@@ -156,7 +159,11 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #3162: «Неактивный» refused — the client owes (an invoice from another phone meanwhile): never back to «Активный» silently
   if (op.k === "customer.status" && reason === "client_owes") return { ...base, what: "client", href: `/client/${op.id}`, reason };
   // #795 PR-2: another phone changed the client (its fields or people) or the lead's people first — a card, never a silent loss
-  if ((op.k === "customer.update" || op.k === "customer.people") && hint === "row_version_conflict") return { ...base, what: "client", href: `/client/${op.id}`, labelKey: "client.rej.changedMeanwhile", reason: "client_changed_meanwhile" };
+  // #4601: the edit kept on the card — «Сохранить мои» queues it again against what the server has now
+  if ((op.k === "customer.update" || op.k === "customer.people") && hint === "row_version_conflict") {
+    const clientEdit = clientEditOf(op);
+    return { ...base, what: "client", href: `/client/${op.id}`, labelKey: "client.rej.changedMeanwhile", reason: "client_changed_meanwhile", ...(clientEdit ? { clientEdit } : {}) };
+  }
   if (op.k === "lead.people" && hint === "row_version_conflict") return { ...base, what: "change", href: `/lead/${op.id}`, labelKey: "client.rej.changedMeanwhileLead", reason: "lead_changed_meanwhile" };
   // #795 PR-3: another phone changed the job (its tax, type, tags, category) first — a card on the job, never a silent loss
   if ((op.k === "job.update" || op.k === "job.tags" || op.k === "job.category") && hint === "row_version_conflict") return { ...base, what: "job", href: `/job/${op.id}`, labelKey: "job.rej.changedMeanwhile", reason: "job_changed_meanwhile" };
