@@ -210,6 +210,9 @@ export interface GroupRowProps {
   /** DS §12.12 «цифры справа» (FigureRow): columns «word 12 / value 15» on the right instead of a bare `value` — «Срок Просрочен 9 дн ·
    *  Сумма $1,840»; each but the last at least `figureRow.colW` wide (a floor, not a fixed width: a wide word «Просрочен 9 дн» widens its column, never overlaps the line — the subtitle shrinks and is cut with «…») */
   cols?: FigureCol[];
+  /** #4589 (founder 17.12, #4586; DS §3.1 п.10): the row's state at the start of line 3 — its icon and the coloured word, no plate
+   *  («⊗ Просрочен 9 дн · из $2,000»); the rest of `extra` follows it in `mut` */
+  extraStatus?: { status: StatusName; label: string };
   /** a StatusPill on the right */
   /** `iconOnly` (founder #3033, on the stand): the status as its icon only — the shape of the icon tells the state, not the colour alone;
    *  the words are said to VoiceOver (`label`); beside the sum on the right («⊗ $1,840») */
@@ -257,7 +260,7 @@ export type RowVerb = { label: string; onPress: () => void; testID?: string; a11
  * The inside of a GroupRow — the lead, the title 15/600 over its line 13 `mut`, the figure or columns, a StatusPill and «›» — for a
  * row whose press is its owner's (an estimate's line: it opens in place, it is held to be carried). One look for every row (#2387).
  */
-export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
+export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "extraStatus" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
   /** a row that counts for nothing now (a hidden line, a line on the client's choice): the title and the figure `mut` */
   quiet?: boolean;
   padRight?: number;
@@ -426,7 +429,7 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
             («⊗ Просрочен 9 дн  $1,840.00 · Сегодня 1:30 PM · …»): the name, the phone and the address keep the whole width */}
         {/* #3026 (founder 27.11: «не помещается сумма… не помещается уведомление»; design/crm review — B): a card with a mark keeps
             3 lines — line 3 is the sum and the mark, whole; the deeds then live in the object (Jobber, HCP: one mark in a list row) */}
-        {(low && !figureRight && (status || statusBelow) ? false : !!extra) || (low && (status || (value && !figureRight))) ? (
+        {(low && !figureRight && (status || statusBelow) ? false : !!(extra || extraStatus)) || (low && (status || (value && !figureRight))) ? (
           // the deeds keep at least 40 % of the line; less left after the sum and the status — they take their own line (never «С…»);
           // the sum first and never cut (#2672, design-review 27.11)
           <RowView gap={space[2]} style={{ flexWrap: "wrap", rowGap: 0 }}>
@@ -436,6 +439,14 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
               </T>
             ) : null}
             {low && status ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
+            {extraStatus && !(low && !figureRight && (status || statusBelow)) ? (
+              <View testID="row-extra-status" style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, flexShrink: 0 }}>
+                <Icon name={statusIcon[extraStatus.status]} s={size.iconXs} color={c.status[extraStatus.status].text} />
+                <T v="caption" w="semibold" tabular numberOfLines={1} style={{ color: c.status[extraStatus.status].text }}>
+                  {extraStatus.label}
+                </T>
+              </View>
+            ) : null}
             {extra && !(low && !figureRight && (status || statusBelow)) ? (
               <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1, flexGrow: 1, flexBasis: 0, minWidth: "40%" }}>
                 {extra}
@@ -504,7 +515,7 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
   );
 }
 
-export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, selected, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
+export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, selected, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
   /** the word step on a phone: under the text (#3519), from 820 at the right end */
@@ -514,11 +525,11 @@ export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo
   const [down, setDown] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const more = rowActions(swipe);
-  const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: [subtitle, ...(lines ?? []).map((x) => x.text), extra].filter(Boolean).join(", ") || undefined, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
+  const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: [subtitle, ...(lines ?? []).map((x) => x.text), extraStatus?.label, extra].filter(Boolean).join(", ") || undefined, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
   const check = lead && "done" in lead ? lead : null;
-  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} />;
+  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} extraStatus={extraStatus} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} />;
   const tap = onPress || onLong ? (
     <Press
       onPress={onPress}

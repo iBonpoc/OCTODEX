@@ -933,6 +933,7 @@ export function Screen({
       parent={parent}
       mini={head?.kind === "root" && head.mini ? head.mini : title}
       state={kind === "editor" ? (head?.kind === "editor" && head.state ? head.state : subtitle) : undefined}
+      stateStatus={head?.kind === "editor" ? head.stateStatus : undefined}
       chevron={
         objHead?.expand
           ? {
