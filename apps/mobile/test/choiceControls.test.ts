@@ -136,7 +136,7 @@ describe("choice rows: web keys (DS §9 А2а)", () => {
 
 // #495 а PR-2 (DS §А2б, design-review 17.12): «Rain Chain» — a second row of the same choice, not a fifth tile in the row («Corrugated»
 // would not fit in 360). The rendered rows are checked by e2e (`tilesEven`: one width and height, the second row on the left — spec 253,
-// 4583-gutters-ds-chain); here — how the component builds them
+// 4607-gutters-ds-chain); here — how the component builds them
 describe("OptionTiles `more`: a second row of the same group (#495 а)", () => {
   const ui = src(join(ROOT, "ui/optionTile.tsx"));
   const group = ui.slice(ui.indexOf('accessibilityRole="radiogroup"'), ui.indexOf("{action ? ("));

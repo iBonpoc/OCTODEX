@@ -1,5 +1,5 @@
 /**
- * e2e 4583-chain — #495 а PR-2 (founder 09.11 «вид — … цепь»; 17.12 #4583 «А»): a rain chain in a downspout's place. Every view.
+ * e2e 4607 — #495 а PR-2 (founder 09.11 «вид — … цепь»; 17.12 #4583 «А»): a rain chain in a downspout's place. Every view.
  * Spec 33 П49:
  * - С3: «Сменить вид ›» offers the fifth tile «Rain Chain»; picked — the window keeps only the storey and the length (with the words
  *   why), no elbows, offsets, bottom or top; saved — the store has `chain: true` and the pipe it was under it;
