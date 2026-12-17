@@ -207,9 +207,13 @@ describe("review of the director 12.11: no tick on a wobble; no snap onto the ne
     // A: (0,0)-(300,300) joint, B: (300,300)-(600,0); C starts at A's far end (0,0) and ends at (0,300)
     const d: Drawing = { runs: [run("A", [0, 0], [300, 300]), run("B", [300, 300], [600, 0]), run("C", [0, 0], [0, 300])], downspouts: [] };
     const mv = moveCorner(d, "c:A:B", [2, 298], [false, false], TOL, null);
-    expect(mv).not.toBeNull(); // a frame is drawn (the joint follows the finger)…
-    expect(mv!.end).toBeUndefined(); // …but it does not stick to C's other end
-    expect(mv!.drawing.runs[0]!.b).not.toEqual([0, 300]);
+    // #1330 (П48): there A would lie along C (held upright on its far end (0,0)) — the frame is refused; never stuck to C's other end
+    expect(mv).toBeNull();
+    // off C's line, the joint follows the finger and still does not stick to C's other end
+    const mv2 = moveCorner(d, "c:A:B", [30, 290], [false, false], TOL, null);
+    expect(mv2).not.toBeNull();
+    expect(mv2?.end).toBeUndefined();
+    expect(mv2?.drawing.runs[0]!.b).not.toEqual([0, 300]);
   });
   it("moveCorner: folded back on itself (the sides within MIN_TURN_DEG) is no frame, as one in a line", () => {
     const d: Drawing = { runs: [run("A", [0, 0], [150, 150]), run("B", [150, 150], [100, 0])], downspouts: [] };

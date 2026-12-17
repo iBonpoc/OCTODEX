@@ -3936,6 +3936,7 @@ export const es: Dict = {
   "mod.gutters.draw.hint.move": "Mantenga pulsado un extremo o una esquina y arrastre: se mueve libremente y se ajusta a 45° y 90°",
   "mod.gutters.draw.dupRun": "Ese canalón ya existe: no se añadió la línea",
   "mod.gutters.draw.overlapRun": "La línea queda a lo largo de un canalón: no se añadió. Para alargarlo, tire de su extremo",
+  "mod.gutters.draw.overlapMove": "El canalón quedaría a lo largo de otro: no se movió, el material se contaría dos veces",
   "mod.gutters.draw.dupCleaned": "Se quitó un canalón que estaba encima de otro",
   "mod.gutters.draw.hint.threeEnds": "Una unión de tres extremos no se mueve: mueva los canalones uno por uno",
   "mod.gutters.draw.hint.threeJoin": "No hacemos una unión de tres extremos: el extremo se queda donde estaba",
