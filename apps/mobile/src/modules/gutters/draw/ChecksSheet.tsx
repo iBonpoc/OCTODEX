@@ -22,7 +22,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { T } from "@/ui/primitives";
 import { useDevice } from "@/theme/ThemeProvider";
 import type { LenFormat } from "../canvas/format";
-import { ESTIMATE_CODES, type DrawingHint } from "../canvas/checks";
+import { ESTIMATE_CODES, MIXED_CODES, type DrawingHint } from "../canvas/checks";
 import type { Drawing } from "../geometry";
 import { hintText } from "./hintText";
 
@@ -58,6 +58,23 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
     const x = hintText(t, h, drawing, fmt);
     // #4189: a hint of the estimate — no «Всё верно» and no swipe; «›»: the press opens the downspout's window (DS §5.5)
     if (ESTIMATE_CODES.has(h.code)) {
+      return (
+        <GroupRow
+          key={h.key}
+          testID={`draw-check-${h.key}`}
+          lead={{ icon: "warn", tone: "warn" }}
+          title={x.title}
+          wrap
+          subtitle={x.where}
+          lines={x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : undefined}
+          chevron
+          onPress={() => onGo(h)}
+        />
+      );
+    }
+    // #4508 (design-review 17.12, rule 33 / DS §13.2): kinds mixed — the row is the way to the fix («›»: it opens «Сделать одинаковыми»,
+    // where «Всё верно» is the second path); kept, it gets «Показать снова» as any other
+    if (!isKept && MIXED_CODES.has(h.code)) {
       return (
         <GroupRow
           key={h.key}
