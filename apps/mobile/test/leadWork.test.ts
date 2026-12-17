@@ -69,7 +69,7 @@ describe("the estimate is the step, not «⚠ Нет шага»", () => {
     const d = dbWith({ status: "replied" }, { estimates: [draft({ totalCents: 9900 })] });
     expect(leadTurn(d, lead(d), undefined, NOW)).toEqual({ kind: "step", status: "info" });
     expect(needsNextStep(d, lead(d))).toBe(false);
-    expect(buildAttention(d, "owner", NOW).some((x) => x.kind === "leadNoStep")).toBe(false);
+    expect(buildAttention(d, "director", NOW).some((x) => x.kind === "leadNoStep")).toBe(false);
   });
   it("…an empty draft ($0) is not a step (manager 16.12, А): «Что дальше?», «Нет шага» until it has a price", () => {
     const d = dbWith({ status: "replied" }, { estimates: [draft()] });
