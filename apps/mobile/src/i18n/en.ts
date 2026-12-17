@@ -3783,7 +3783,7 @@ export const en: Dict = {
   "mod.disable": "Turn off",
   "mod.disabled": "Module off. Your data stays",
   "mod.gutters.title": "Gutters",
-  "mod.gutters.rejected": "Gutter measurement not saved: the add-on is not active ({count} changes)",
+  "mod.gutters.rejected": "Gutter measurement not on the server yet: the add-on is not active. {count} changes wait on this phone and are saved once the add-on is on",
   "mod.gutters.hint": "Measure the house with your finger on the phone: gutter runs, downspouts, stories → parts and an estimate from your price list.",
   // модуль: холст замера и проверка скорости (спека 33 П20)
   "mod.noScreen": "The module has no such screen",
