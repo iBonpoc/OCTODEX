@@ -15,6 +15,7 @@ import type { DictKey } from "@/i18n";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
 import { tFor } from "@/i18n/translate";
 import { sentOnceAt } from "@/features/estimateStatus";
+import { moduleLeadStep } from "@/modules/registry";
 
 export const leadStatusView: Record<LeadStatus, { status: StatusName; label: DictKey }> = {
   new: { status: "info", label: "st.new" },
@@ -123,7 +124,15 @@ export function needsNextStep(db: DB, l: Lead): boolean {
   if (!isOpenLead(l) || l.status === "new") return false;
   // an open inspection of the lead, or any open visit at its property
   const hasVisit = l.status === "booked" || db.visits.some((v) => isOpenVisit(v) && (isInspectionOf(db, v, l) || (!!l.propertyId && visitPropertyId(db, v) === l.propertyId)));
-  return openTasks(db, l.id).length === 0 && !hasVisit;
+  return openTasks(db, l.id).length === 0 && !hasVisit && !hasEstimateWork(db, l);
+}
+/**
+ * #4529: the estimate is the lead's step — a draft of its own (to finish and send), or a module's step from its thing
+ * (Gutters: «Сделать смету» from the measurement; the core never knows what the thing is). A lead measured or estimated is
+ * «На связи» now (the server moves it), so «⚠ Нет шага» must not stand on it: the card's step is «Сделать / Отправить смету».
+ */
+export function hasEstimateWork(db: DB, l: Pick<Lead, "id">, now = Date.now()): boolean {
+  return db.estimates.some((e) => e.leadId === l.id && e.status === "draft") || !!moduleLeadStep(db, l.id, now);
 }
 export const isOverdueTask = (t: Task, now = Date.now()) => !t.doneAt && !!t.dueAt && new Date(t.dueAt).getTime() < now;
 
@@ -195,6 +204,8 @@ export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAU
     if (days >= st.remindDays) return { kind: "wait", days, action: "remind", status: "warn", about };
     return { kind: "wait", days, action: "none", status: "neutral", about };
   }
+  // #4529: a draft or a module's step is the step (no title, no date — leadStepOf shows it as «Сделать / Отправить смету»)
+  if (hasEstimateWork(db, l, now)) return { kind: "step", status: "info" };
   return { kind: "noStep", status: "warn" };
 }
 
