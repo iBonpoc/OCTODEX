@@ -258,7 +258,7 @@ function ManyPick() {
           value={null}
           onSelect={() => {}}
           onClose={() => setOpen(false)}
-          many={{ label: (n) => t("e4590.addN", { n }), onApply: setGot, hint: t("e4590.manyHint") }}
+          many={{ label: (n) => t("e4590.addN", { n }), onApply: setGot, start: t("e4590.pickMany"), hint: t("e4590.manyHint") }}
           testID="showcase-many-picker"
         />
       </View>

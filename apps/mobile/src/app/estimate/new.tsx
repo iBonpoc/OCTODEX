@@ -1774,7 +1774,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         ]}
         value={null}
         onSelect={(k) => (k === "__clear__" && typeof picker === "object" && picker && "replace" in picker ? clearRow(picker.replace) : fromCatalog(k))}
-        many={picker !== null && !(typeof picker === "object" && "replace" in picker) ? { label: (n) => t("e4590.addN", { n }), onApply: fromCatalogMany, hint: t("e4590.manyHint") } : undefined}
+        many={picker !== null && !(typeof picker === "object" && "replace" in picker) ? { label: (n) => t("e4590.addN", { n }), onApply: fromCatalogMany, start: t("e4590.pickMany"), hint: t("e4590.manyHint") } : undefined}
         onClose={() => setPicker(null)}
         onExited={() => {
           const next = afterPicker.current;

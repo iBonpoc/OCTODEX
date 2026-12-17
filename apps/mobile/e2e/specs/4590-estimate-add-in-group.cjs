@@ -2,11 +2,11 @@
  * e2e 4590 — смета: добавлять там, где работаешь (основатель 17.12.2026, #4588 п.1 «Б»; DS §8.2а). Every view; finds by testID.
  * С1 the four buttons 2 × 2 only in the empty estimate; with a line — no grid over the list, «＋ Раздел · Шаблон» under the last group.
  * С2 «＋ Позиция» of a section's own quiet row adds the line INTO that section (not «Без раздела»): one press, the row opens there.
- * С3 «Каталог» of that row adds the picked thing into the same section.
+ * С3 «Каталог» of that row adds the picked thing into the same section — one tap on the thing (no «Добавить»).
  * С4 the capsule's «＋» (the phone, scrolled down) adds into the group worked in last — not to «Без раздела» at the very bottom.
  * С5 an empty estimate with a section made: still only its four buttons (no «＋» row under the section — one way, one id).
  * С6 (PR-2) Enter in a line's price: a new line opens right after it, in its section; left blank, it goes by itself.
- * С7 (PR-2) the catalog sheet marks several things; «Добавить · 2» puts both into the section, the first one's row opens.
+ * С7 (PR-2) «Выбрать несколько» in the catalog sheet, then several things marked; «Добавить · 2» puts both into the section, the first one's row opens.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -63,7 +63,6 @@ exports.run = async (h) => {
   await tid(`est-cat-here-${sid}`).getByRole("button").click();
   await h.sheet().locator("input").first().fill("railing bracket");
   await h.sheet().getByText("Railing bracket").first().click();
-  await line.pickApply(h); // #4590: «Добавить · 1»
   await at("wait2", p.waitForFunction((n) => document.querySelectorAll('[data-testid^="sort-row-l:"]').length > n, before.size, { timeout: 5000 }));
   const c = (await keys()).find((k) => k.startsWith("l:") && !before.has(k)).slice(2);
   // the picked thing opens its row once the sheet is gone (the cursor in its quantity) — wait for it, then fold (as e2e 303)
@@ -108,6 +107,8 @@ exports.run = async (h) => {
   // С7: «Каталог» of «Крыша» — two things marked, «Добавить · 2»: both into «Крыша», the first one's quantity open
   const before7 = new Set((await keys()).filter((k) => k.startsWith("l:")));
   await tid(`est-cat-here-${sid}`).getByRole("button").click();
+  // one tap picks one (С3, the common way); «Выбрать несколько» turns marking on (the lead on #4616: one press stays one press)
+  await line.pickMany(h);
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();
   // a mark is taken back by a second tap (code review): «Railing bracket» marked and unmarked — not added

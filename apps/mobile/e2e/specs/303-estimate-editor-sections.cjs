@@ -96,7 +96,6 @@ exports.run = async (h) => {
   await addRow(sub, 1);
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();
-  await line.pickApply(h); // #4590: «Добавить · 1»
   await vis('[data-testid^="est-qty-"]').first().locator("input").waitFor({ timeout: 3000 });
   await line.fold(h);
   const order2 = await p.locator('[data-testid^="est-section-"], [data-testid^="est-line-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));

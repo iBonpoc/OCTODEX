@@ -19,13 +19,15 @@ exports.addCatalog = async (h, search, item, qty) => {
   await h.page.getByTestId("est-add-catalog").locator("visible=true").first().getByRole("button").click();
   await h.sheet().locator("input").first().fill(search);
   await h.sheet().getByText(item).first().click();
-  await exports.pickApply(h);
   if (qty !== undefined) {
     await vis(h, '[data-testid^="est-qty-"]').first().locator("input").fill(String(qty));
   }
 };
 
-/** #4590: the catalog sheet marks (a tap — `check`), «Добавить · N» in its footer adds the marked ones */
+/** #4590: «Выбрать несколько» turns marking on (then a tap marks — `check`); «Добавить · N» in the footer adds the marked ones */
+exports.pickMany = async (h) => {
+  await h.page.getByTestId("est-catalog-picker-many").locator("visible=true").first().getByRole("button").click();
+};
 exports.pickApply = async (h) => {
   await h.page.getByTestId("est-catalog-picker-apply").locator("visible=true").first().click();
 };

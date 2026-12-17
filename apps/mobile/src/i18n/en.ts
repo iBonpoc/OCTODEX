@@ -6739,4 +6739,5 @@ export const en: Dict = {
   "e4590.catalogIn": "From catalog into “{name}”",
   "e4590.dsMany": "Catalog: several",
   "e4590.manyHint": "Mark what you need — “Add” is at the bottom",
+  "e4590.pickMany": "Select several",
 };
