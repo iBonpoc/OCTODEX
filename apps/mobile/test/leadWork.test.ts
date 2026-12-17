@@ -12,6 +12,7 @@ import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate, Lead } from "../src/data/types";
 import { leadTurn, needsNextStep } from "../src/features/leads";
 import { buildAttention } from "../src/features/attention";
+import { leadStepOf } from "../src/features/lead/leadRows";
 import { registerModule } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
 import { gutterData, linkLead, putElement, putMeasurement, relink, withGutterData } from "../src/modules/gutters/data";
@@ -64,11 +65,18 @@ describe("the estimate is the step, not «⚠ Нет шага»", () => {
     expect(leadTurn(d, lead(d), undefined, NOW).kind).toBe("noStep");
     expect(needsNextStep(d, lead(d))).toBe(true);
   });
-  it("…with a draft of its own (also $0): a step without a title or date — the card says «Отправить смету»", () => {
-    const d = dbWith({ status: "replied" }, { estimates: [draft()] });
+  it("…with a priced draft of its own: a step without a title or date — the card says «Отправить смету»", () => {
+    const d = dbWith({ status: "replied" }, { estimates: [draft({ totalCents: 9900 })] });
     expect(leadTurn(d, lead(d), undefined, NOW)).toEqual({ kind: "step", status: "info" });
     expect(needsNextStep(d, lead(d))).toBe(false);
     expect(buildAttention(d, "owner", NOW).some((x) => x.kind === "leadNoStep")).toBe(false);
+  });
+  it("…an empty draft ($0) is not a step (manager 16.12, А): «Что дальше?», «Нет шага» until it has a price", () => {
+    const d = dbWith({ status: "replied" }, { estimates: [draft()] });
+    expect(leadTurn(d, lead(d), undefined, NOW).kind).toBe("noStep");
+    expect(needsNextStep(d, lead(d))).toBe(true);
+    expect(leadStepOf(lead(d), leadTurn(d, lead(d), undefined, NOW), { servable: true, tech: false, draft: true, draftEmpty: true })).toBe("next");
+    expect(leadStepOf(lead(d), leadTurn(d, lead(d), undefined, NOW), { servable: true, tech: false, draft: true, draftEmpty: false })).toBe("send");
   });
   it("…a draft of another lead does not count", () => {
     const d = dbWith({ status: "replied" }, { estimates: [draft({ leadId: "other" })] });
@@ -85,7 +93,7 @@ describe("the estimate is the step, not «⚠ Нет шага»", () => {
   it("a sent estimate still waits (remind), a client who wrote still comes first", () => {
     const sent = dbWith({ status: "estimate_sent" }, { estimates: [draft({ status: "sent", sentAt: iso(60 * 24 * 5) }), draft({ id: "E2" })] });
     expect(leadTurn(sent, lead(sent), undefined, NOW).kind).toBe("wait");
-    const wrote = dbWith({ status: "replied", lastInboundAt: iso(2), lastOutboundAt: iso(30) }, { estimates: [draft()] });
+    const wrote = dbWith({ status: "replied", lastInboundAt: iso(2), lastOutboundAt: iso(30) }, { estimates: [draft({ totalCents: 9900 })] });
     expect(leadTurn(wrote, lead(wrote), undefined, NOW).kind).toBe("reply");
   });
 });

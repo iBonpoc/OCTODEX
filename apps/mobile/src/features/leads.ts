@@ -130,9 +130,11 @@ export function needsNextStep(db: DB, l: Lead): boolean {
  * #4529: the estimate is the lead's step — a draft of its own (to finish and send), or a module's step from its thing
  * (Gutters: «Сделать смету» from the measurement; the core never knows what the thing is). A lead measured or estimated is
  * «На связи» now (the server moves it), so «⚠ Нет шага» must not stand on it: the card's step is «Сделать / Отправить смету».
+ * An empty draft ($0) is not a step: until it has a price the lead is «Что дальше?» / «Нет шага».
  */
 export function hasEstimateWork(db: DB, l: Pick<Lead, "id">, now = Date.now()): boolean {
-  return db.estimates.some((e) => e.leadId === l.id && e.status === "draft") || !!moduleLeadStep(db, l.id, now);
+  // a draft worth sending ($0 is not: «Отправить смету» never stands on an empty one — manager 16.12, А)
+  return db.estimates.some((e) => e.leadId === l.id && e.status === "draft" && e.totalCents > 0) || !!moduleLeadStep(db, l.id, now);
 }
 export const isOverdueTask = (t: Task, now = Date.now()) => !t.doneAt && !!t.dueAt && new Date(t.dueAt).getTime() < now;
 
