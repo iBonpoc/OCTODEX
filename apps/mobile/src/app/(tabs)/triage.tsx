@@ -1,4 +1,5 @@
 import { useRef, useState, type ComponentRef } from "react";
+import { useClientResave } from "@/features/client/ClientResave";
 import { router, type Href } from "expo-router";
 import { Linking } from "react-native";
 import { useStore, visitContext } from "@/data/store";
@@ -33,6 +34,8 @@ export default function Triage() {
   const [assign, setAssign] = useState<string | null>(null);
   const all = buildAttention(db, role, undefined, { rejected: rejectedOps, mode }).filter((x) => !snoozed.includes(x.id));
   const cur = all[0];
+  // #4601 C: the top card is a refused client edit — what the other phone changed and «Сохранить мои» (a hook: worked out once here)
+  const resave = useClientResave(cur?.kind === "rejected" ? rejectedOps.find((x) => x.id === cur.refId) : undefined);
   // the top card also shows how to reach the client and how many other reasons this client has (spec 06, PR7)
   const curSubject = cur ? subjectOf(db, cur) : {};
   const curC = curSubject.customerId ? db.customers.find((c) => c.id === curSubject.customerId) : undefined;
@@ -90,6 +93,8 @@ export default function Triage() {
           <>
             {/* #2715 Ж5: the main step is what to do with the edits (the estimate it opens is signed and has none of them) */}
             {rej && choose ? <Button testID={`rejected-choose-${rej.id}`} label={t("est.rej.choice.open")} onPress={() => void rejChoice.choose(rej)} /> : null}
+            {/* #4601 C: «Сохранить мои» — secondary: the card's main step stays one (DS §3.1 п.4) */}
+            {it.id === cur?.id ? resave.button : null}
             {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is the row «›» above (rejectedOpenRow), not a third button */}
             <Button
               label={t(kept ? "est.rej.choice.reset" : "sync.rejected.ok")}
@@ -149,6 +154,7 @@ export default function Triage() {
               {moneyWhole(cur.amountCents)}
             </T>
           ) : null}
+          {cur.kind === "rejected" ? resave.info : null}
           {/* #3064/#3065 (DS §7.5): a refused change opens its record by a row «›», the buttons keep one main + «Сбросить» */}
           {cur.kind === "rejected" && canOpen(role, attentionHref(cur)) ? (
             <View testID={`rejected-open-${cur.refId}`}>
