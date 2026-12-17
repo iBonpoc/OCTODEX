@@ -8,15 +8,14 @@
  * active (DS §11 п.3) — a press with a missing required field is the form's `useRequiredForm().submit`.
  * `preview` — the showcase frame instead of the Screen.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ColumnGapCtx, EDITOR_COLUMN_GAP } from "../inBlock";
 import { View } from "react-native";
-import { useIsFocused, usePreventRemove } from "expo-router";
-import { useI18n } from "@/i18n";
 import { MainStep, type MainStepTotal } from "../mainStep";
 import { Screen, useFooterShown } from "../surfaces";
-import { ConfirmSheet, MoreButton, TemplateFrame } from "./parts";
-import { guardOn, leaveNow, stepLeaves } from "./leaveGuard";
+import { MoreButton, TemplateFrame } from "./parts";
+import { stepLeaves } from "./leaveGuard";
+import { useLeaveGuard } from "./useLeaveGuard";
 import { SECOND_KEY, moreItems, templateLayout } from "./templateRules";
 import type { MainAction, MoreAction } from "./types";
 
@@ -43,18 +42,10 @@ export interface EditorScreenProps {
 }
 
 export function EditorScreen(p: EditorScreenProps) {
-  const { t } = useI18n();
   const bar = useFooterShown();
   const noBar = p.preview ? false : !bar;
-  const [leave, setLeave] = useState(false);
-  // #2853: a «back» that is not the header's (a swipe, the system or browser back) is held while there are edits — the same question;
-  // `held` goes on with it after «Выйти»
-  const [held, setHeld] = useState<(() => void) | null>(null);
-  const focused = useIsFocused();
-  const lift = usePreventRemove(guardOn(p.dirty, focused, !!p.preview), ({ repeat }) => {
-    setHeld(() => repeat);
-    setLeave(true);
-  });
+  // #2853: every «back» with edits asks first (./useLeaveGuard.tsx)
+  const { back, lift, sheet } = useLeaveGuard({ dirty: p.dirty, back: p.back, preview: p.preview });
   // a ready main step (a save) leaves the screen itself: the guard steps aside for it
   const save: MainAction = { ...p.save, onPress: () => {
     if (stepLeaves(p.save)) lift();
@@ -65,7 +56,6 @@ export function EditorScreen(p: EditorScreenProps) {
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore?.(k));
   const secondShown = layout.bottom.includes("second") || layout.body.includes("second");
   const step = <MainStep placement="bar" main={save} second={secondShown ? p.second : null} total={p.total} />;
-  const back = () => (p.dirty ? setLeave(true) : p.back());
   const right = items.length ? <MoreButton items={items} onMore={onMore} testID={`${p.testID}-more`} /> : null;
   const body = (
     // #4358: the column tells a form block its gap — the block stands rhythm.blockGap under what is above it (DS §11 п.17)
@@ -77,7 +67,6 @@ export function EditorScreen(p: EditorScreenProps) {
     </View>
     </ColumnGapCtx.Provider>
   );
-  const ask = leave ? { title: t("tpl.leaveTitle"), text: t("tpl.leaveText"), yes: t("tpl.leave"), onYes: () => leaveNow(held, lift, p.back) } : null;
   return (
     <>
       {p.preview ? (
@@ -89,13 +78,7 @@ export function EditorScreen(p: EditorScreenProps) {
           {body}
         </Screen>
       )}
-      <ConfirmSheet
-        ask={ask}
-        onClose={() => {
-          setLeave(false);
-          setHeld(null);
-        }}
-      />
+      {sheet}
     </>
   );
 }

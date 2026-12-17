@@ -4,5 +4,6 @@ export { OverviewScreen, type OverviewScreenProps } from "./OverviewScreen";
 export { ListScreen, type ListScreenProps } from "./ListScreen";
 export { ObjectScreen, type ObjectScreenProps } from "./ObjectScreen";
 export { EditorScreen, type EditorScreenProps } from "./EditorScreen";
+export { useLeaveGuard } from "./useLeaveGuard";
 export { CalendarScreen, type CalendarScreenProps } from "./CalendarScreen";
 export { ModulePage, type ModulePageProps } from "./ModulePage";
