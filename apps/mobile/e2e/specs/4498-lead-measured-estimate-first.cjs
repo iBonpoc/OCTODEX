@@ -2,8 +2,9 @@
  * e2e 4498 — a new lead already measured: «Сейчас» gives the estimate's step, not «Ответить» (founder 16.12, #4498; leadStepOf).
  * - a new lead, Gutters on: «Ответить» first (nothing made yet);
  * - «Замер gutter» → draw a run → «‹»: the draft of the measurement is on the lead («Сметы 1») and in «Деньги → Сметы»;
- * - back on the lead: the draft is $0 (the demo has no gutter prices) — an empty draft never leads to «Отправить смету» first, so
- *   «Ответить» stays (manager 16.12, А);
+ * - the drawn measurement made the lead «На связи» (#4529: a talk was; the server does the same, db T718);
+ * - back on the lead: the draft is $0 (the demo has no gutter prices) — an empty draft never leads to «Отправить смету» first
+ *   (manager 16.12, А); the lead is not «new» any more, so the step is «Что дальше?» (#4529, manager 17.12 Б);
  * - a price on its line → saved → the lead's first step is «Отправить смету», not «Ответить».
  * Finds things by testID; waits on what it checks.
  */
@@ -54,7 +55,9 @@ exports.run = async (h) => {
   const draft = await draftOf();
   h.expect(draft.totalCents === 0, `the demo has no gutter prices: the draft is $0 (${draft.totalCents})`);
   await h.go(`/lead/${lead.id}`);
-  await stepIs("lead-next-reply", "an empty draft: «Ответить» stays first, never «Отправить смету»");
+  const l1 = (await db()).leads.find((l) => l.id === lead.id);
+  h.expect(l1.status === "replied", `#4529: the drawn measurement made the lead «На связи»: ${l1.status}`);
+  await stepIs("lead-next-next", "an empty draft: never «Отправить смету» first; the lead talked to is «Что дальше?», not «Ответить»");
 
   // a price on its line: the draft is worth sending — the estimate's step first
   await h.go(`/estimate/new?id=${encodeURIComponent(draft.id)}`);
