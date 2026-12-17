@@ -135,3 +135,27 @@ describe("#4473: the whole order, one step taken away at a time", () => {
     expect(leadStepOf(lead({ status: "booked" }), visit, { ...o, tech: true, module: "make" })).toBe("module");
   });
 });
+
+describe("#4498: a new lead already measured — the estimate's step, not «Ответить» (founder 16.12)", () => {
+  const o = { servable: true, tech: false };
+  const reply: LeadTurn = { kind: "reply", minutes: 4, attempts: 0, status: "info" };
+  const first = { receivedAt: "2026-11-20T08:00:00Z", lastInboundAt: "2026-11-20T08:00:00Z" };
+  it("new, measured or with a draft, the client wrote nothing more — the module's step, else «Отправить смету»", () => {
+    expect(leadStepOf(lead(), reply, { ...o, module: "make" })).toBe("module");
+    expect(leadStepOf(lead(first), reply, { ...o, module: "update", draft: true })).toBe("module");
+    expect(leadStepOf(lead(first), reply, { ...o, draft: true })).toBe("send");
+  });
+  it("«Ответить» stays first: the client wrote again, the lead is past «new», nothing made", () => {
+    expect(leadStepOf(lead({ lastInboundAt: "2026-11-20T09:30:00Z" }), reply, { ...o, module: "make", draft: true })).toBe("reply");
+    expect(leadStepOf(lead({ status: "replied", lastInboundAt: "2026-11-21T09:00:00Z" }), reply, { ...o, module: "update", draft: true })).toBe("reply");
+    expect(leadStepOf(lead({ status: "booked" }), reply, { ...o, draft: true })).toBe("reply");
+    expect(leadStepOf(lead(first), reply, o)).toBe("reply");
+  });
+  it("an empty draft ($0 / no lines) never leads to «Отправить смету» first: the module's step, else «Ответить» (manager 16.12)", () => {
+    expect(leadStepOf(lead(), reply, { ...o, draft: true, draftEmpty: true })).toBe("reply");
+    expect(leadStepOf(lead(), reply, { ...o, module: "update", draft: true, draftEmpty: true })).toBe("module");
+  });
+  it("a tech without the right: the card passes neither step — «Ответить» as before", () => {
+    expect(leadStepOf(lead(), reply, { ...o, tech: true })).toBe("reply");
+  });
+});
