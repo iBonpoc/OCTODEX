@@ -7,7 +7,7 @@ import { normalizeDoc } from "@/features/estimateDoc";
 import { companyFromDb } from "./companyMap";
 import { checklistOf, isMissingTable, itemsByVisit, photoMinsFromDb, templateFromDb, visitSettingsFromDb } from "./checklistMap";
 import { companyModulesFromRows, loadModuleData, withoutTerm } from "@/modules/registry";
-import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatus, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
+import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
 import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
 import type { DbRole } from "./auth";
@@ -712,7 +712,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     lostReasonText: (l.lost_reason_text as string | null) ?? undefined,
     receivedAt: s(l.received_at),
     message: s(l.message),
-    status: leadStatus[s(l.status)] ?? "new",
+    status: leadStatusFromDb(s(l.status), l),
     customerId: (l.customer_id as string | null) ?? undefined,
     propertyId: (l.property_id as string | null) ?? undefined,
     wonVia: (l.won_via as Lead["wonVia"] | null) ?? undefined,
