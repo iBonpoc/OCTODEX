@@ -3783,7 +3783,7 @@ export const es: Dict = {
   "mod.disable": "Desactivar",
   "mod.disabled": "Módulo desactivado. Sus datos se quedan",
   "mod.gutters.title": "Gutters",
-  "mod.gutters.rejected": "Medición de gutters no guardada: el complemento no está activo ({count} cambios)",
+  "mod.gutters.rejected": "La medición de gutters aún no está en el servidor: el complemento no está activo. {count} cambios esperan en este teléfono y se guardarán al activarlo",
   "mod.gutters.hint": "Mida la casa con el dedo en el teléfono: tramos de gutter, downspouts, pisos → piezas y un presupuesto con su lista de precios.",
   // модуль: холст замера и проверка скорости (спека 33 П20)
   "mod.noScreen": "El módulo no tiene esta pantalla",
