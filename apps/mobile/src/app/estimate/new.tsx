@@ -1279,7 +1279,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // with lines on the list «＋ Раздел · Шаблон» stand under the last group (the four buttons are only in the empty estimate)
   const endPair =
     signed || option.lines.length === 0 ? null : (
-      <View testID="est-add-end" style={{ marginTop: space[3] }}>
+      <View testID="est-add-end" style={{ marginTop: space[6] }}>
         <ButtonPair
           main={{ label: t("est2.add.section"), icon: "plus", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
           second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "secondary", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
