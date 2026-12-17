@@ -3,7 +3,7 @@
  * out. Tolerances come from the screen (a finger is ~22 px whatever the zoom) and are passed in as inches.
  * Prilipanie (snapping) is geometry.ts: to the ends of other lines first, else the direction to 45° steps.
  */
-import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
+import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
 import type { Choices } from "../settings";
@@ -144,14 +144,17 @@ export function hitTest(d: Drawing, p: P, tolIn: number): Hit | null {
 }
 
 /** drag one end of a line; it sticks to other lines' ends; a typed length no longer matches, so it is dropped */
-export function moveEnd(d: Drawing, runId: string, end: 0 | 1, p: P, tolIn: number): Drawing {
+export function moveEnd(d: Drawing, runId: string, end: 0 | 1, p: P, tolIn: number, why?: Refusal): Drawing {
   const r = d.runs.find((x) => x.id === runId);
   if (!r) return d;
   const fixed = end === 0 ? r.b : r.a;
   const at = endAt(d, fixed, p, tolIn, runId);
   if (Math.hypot(at[0] - fixed[0], at[1] - fixed[1]) < MIN_RUN_IN) return d;
   // the end dropped so that the gutter lies exactly on another one (both ends shared) is no move: that would be a duplicate (#1256)
-  if (lineRefused({ runs: d.runs.filter((x) => x.id !== runId) } as Drawing, fixed, at, Number(r.attrs.story) || 1, tolIn)) return d;
+  if (lineRefused({ runs: d.runs.filter((x) => x.id !== runId) } as Drawing, fixed, at, Number(r.attrs.story) || 1, tolIn)) {
+    if (why) why.overlap = true; // #1330: the screen says so (was silent)
+    return d;
+  }
   const { lengthIn: _typed, ...rest } = r;
   const moved: DrawnRun = closeEnd(end === 0 ? { ...rest, a: at } : { ...rest, b: at }, end);
   // downspouts stay on the line: at most its new length
@@ -341,7 +344,11 @@ export function grabbedCorner(d: Drawing, cornerId: string, from: P | undefined,
  * direction free, but held at a step of 45° relative to the neighbouring gutter at the standing end (else to the gutter's old
  * direction) within ±SNAP_ANGLE_DEG. The length is kept as the finger's distance in whole inches (`lengthIn`): the point is rounded to an inch on the plan, a diagonal's hypotenuse would not be. Downspouts stay on the line.
  */
-export function swingEnd(d: Drawing, runId: string, end: 0 | 1, p: P, held: number | null = null, tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): Swing | null {
+/** #1330 (П48): swingEnd that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
+export function swingEnd(d: Drawing, runId: string, end: 0 | 1, p: P, held: number | null = null, tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null, why?: Refusal): Swing | null {
+  return alongRefused(d, swingEndFree(d, runId, end, p, held, tolIn, onEnd), why, tolIn);
+}
+function swingEndFree(d: Drawing, runId: string, end: 0 | 1, p: P, held: number | null = null, tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): Swing | null {
   const r = d.runs.find((x) => x.id === runId);
   if (!r) return null;
   const fixed = end === 0 ? r.b : r.a;
@@ -483,7 +490,11 @@ export function sameDirection(before: Pick<Drawing, "runs">, next: Pick<Drawing,
   return Math.abs(ux * vy - uy * vx) <= 1e-6 * Math.hypot(ux, uy) * Math.hypot(vx, vy) + 1e-9 && ux * vx + uy * vy > 0;
 }
 
-export function moveCorner(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): CornerMove | null {
+/** #1330 (П48): moveCorner that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
+export function moveCorner(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null, why?: Refusal): CornerMove | null {
+  return alongRefused(d, moveCornerFree(d, cornerId, p, held, tolIn, onEnd), why, tolIn);
+}
+function moveCornerFree(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): CornerMove | null {
   const f = findCorners(d).find((c) => c.id === cornerId);
   if (!f) return null;
   const rs = f.runs.map((x) => ({ x, r: d.runs.find((r) => r.id === x.id)! }));
@@ -600,7 +611,11 @@ export interface JointMove {
  * out, or the joint would land on another gutter's end of the storey (it never sticks: a joint is made only by drawing) — the caller
  * keeps the last frame. `p` — where the joint is to be (the finger's move from the touch added to the joint, never a jump to the finger).
  */
-export function moveJoint(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: number = SNAP_TOL_DEFAULT_IN): JointMove | null {
+/** #1330 (П48): moveJoint that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
+export function moveJoint(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: number = SNAP_TOL_DEFAULT_IN, why?: Refusal): JointMove | null {
+  return alongRefused(d, moveJointFree(d, at, p, held, tolIn), why, tolIn);
+}
+function moveJointFree(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: number = SNAP_TOL_DEFAULT_IN): JointMove | null {
   const first = d.runs.find((r) => [r.a, r.b].some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) <= SAME_POINT_IN));
   if (!first) return null;
   const ends = jointEnds(d, at, first);
@@ -690,7 +705,11 @@ export interface RunMove {
  * a corner of two would lie in one line or fold back (under MIN_TURN_DEG), or an end would land on another gutter's end of the storey
  * (a joint is made only by drawing) — the caller keeps the last frame.
  */
-export function moveRun(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: number = SNAP_TOL_DEFAULT_IN): RunMove | null {
+/** #1330 (П48): moveRun that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
+export function moveRun(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: number = SNAP_TOL_DEFAULT_IN, why?: Refusal): RunMove | null {
+  return alongRefused(d, moveRunFree(d, runId, delta, held, tolIn), why, tolIn);
+}
+function moveRunFree(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: number = SNAP_TOL_DEFAULT_IN): RunMove | null {
   const run = d.runs.find((r) => r.id === runId);
   if (!run) return null;
   // the magnet: the move's direction onto a step of 45° (a held one is left only past the wider window)
@@ -1112,6 +1131,36 @@ export const lineRefused = (d: Drawing, a: P, b: P, story: number, fingerIn = 1)
 
 /** how far across a gutter's line a drawn line may lie and still count as lying along it: a finger's reach (the caller's `tolIn`), at most this (#1318 review: a touch is never exact) */
 export const OVERLAP_ACROSS_MAX_IN = 6;
+
+/** why a gesture's frame was refused (#1330): filled by the gesture, read by the screen — one toast a drag */
+export interface Refusal { overlap?: boolean }
+
+/**
+ * #1330 (П48): the gutters a gesture moved lie along another gutter of their storey for more than they did before (the material would be
+ * counted twice). «More than before», not «at all»: an old drawing with an overlap stays editable — pulling the end back out of it is allowed.
+ */
+export function grewAlong(before: Pick<Drawing, "runs">, next: Pick<Drawing, "runs">, fingerIn = 1): boolean {
+  // across: the finger's width, as a new line's refusal (`lineRefused`), never more than OVERLAP_ACROSS_MAX_IN
+  const tolIn = Math.min(OVERLAP_ACROSS_MAX_IN, Math.max(1, fingerIn));
+  // either way: a long gutter laid over a short one has its ends off the short one's line, the short one lies on it whole
+  const alongLenIn = (r: DrawnRun, o: DrawnRun, t: number) => Math.max(alongOf(r, o, t), alongOf(o, r, t));
+  const was = new Map(before.runs.map((r) => [r.id, r]));
+  const moved = next.runs.filter((r) => { const b = was.get(r.id); return !b || b.a[0] !== r.a[0] || b.a[1] !== r.a[1] || b.b[0] !== r.b[0] || b.b[1] !== r.b[1]; });
+  return moved.some((r) => next.runs.some((o) => {
+    if (o.id === r.id) return false;
+    const now = alongLenIn(r, o, tolIn);
+    if (now <= 2) return false;
+    const b = was.get(r.id), bo = was.get(o.id);
+    return now > (b && bo ? alongLenIn(b, bo, tolIn) : 0) + 1;
+  }));
+}
+
+/** a gesture's result, unless it lays a gutter along another (`grewAlong`): then null and `why.overlap` */
+function alongRefused<T extends { drawing: Drawing }>(before: Drawing, mv: T | null, why?: Refusal, fingerIn = 1): T | null {
+  if (!mv || mv.drawing === before || !grewAlong(before, mv.drawing, fingerIn)) return mv;
+  if (why) why.overlap = true;
+  return null;
+}
 
 /** a turn under this (degrees) from a gutter's free end is the same gutter going on, not a new one with a corner */
 export const STRAIGHT_ON_DEG = 10;
