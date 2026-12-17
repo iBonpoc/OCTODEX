@@ -5340,6 +5340,7 @@ export const ru = {
   "client.rej.changed": "Изменили: {names}",
   "client.rej.keepMine": "Сохранить мои",
   "client.rej.keptMine": "Ваши правки сохранены поверх",
+  "client.rej.changedMeanwhileWhyResave": "Эти же данные клиента уже изменили с другого телефона. Посмотрите, что изменилось, и сохраните свои правки поверх или сбросьте их.",
   "client.rej.willDrop": "«Сохранить мои» уберёт их правки: {names}",
   "client.rej.keepMineA11y": "Сохранить мои правки клиента поверх",
   "client.rej.empty": "пусто",

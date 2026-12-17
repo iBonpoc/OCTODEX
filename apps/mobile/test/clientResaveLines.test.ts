@@ -36,6 +36,9 @@ describe("#4601 C: what the other phone changed, in words", () => {
     expect(src("features/client/ClientResave.tsx")).toMatch(/online \? t\("client\.rej\.keptMine"\) : t\("offline\.queued"\)/);
     expect(src("features/StuckOps.tsx")).toMatch(/r\.estimateEdit \|\| r\.clientEdit \? "est\.rej\.choice\.reset"/);
     expect(src("app/(tabs)/triage.tsx")).toMatch(/!!rej\?\.clientEdit/);
+    // with «Сохранить мои» the hint says «save yours over it or reset» (not «make your edits again»); without it — as before
+    expect(src("features/StuckOps.tsx")).toMatch(/resave\.button \? "client\.rej\.changedMeanwhileWhyResave"/);
+    expect(src("app/(tabs)/triage.tsx")).toMatch(/resave\.button \? "client\.rej\.changedMeanwhileWhyResave"/);
   });
   it("RU / EN / ES have every key of the block", () => {
     const keys = Object.keys(ru).filter((k) => k.startsWith("client.rej.") && !k.startsWith("client.rej.changedMeanwhile"));
