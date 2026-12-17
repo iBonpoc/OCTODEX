@@ -5340,6 +5340,7 @@ export const es: Dict = {
   "client.rej.changed": "Cambiaron: {names}",
   "client.rej.keepMine": "Guardar los míos",
   "client.rej.keptMine": "Sus cambios se guardaron encima",
+  "client.rej.changedMeanwhileWhyResave": "Alguien cambió los mismos datos del cliente desde otro teléfono. Vea qué cambió y guarde los suyos encima o descártelos.",
   "client.rej.willDrop": "«Guardar los míos» quita sus cambios: {names}",
   "client.rej.keepMineA11y": "Guardar mis cambios del cliente encima",
   "client.rej.empty": "vacío",

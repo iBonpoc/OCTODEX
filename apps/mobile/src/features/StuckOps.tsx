@@ -110,7 +110,7 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
           <StatusChip status="bad" label={t("att.rejectedChip")} />
         </View>
         <T v="caption" tone="mut">
-          {`${day(r.at)} ${time(r.at)}`} · {t(rejectedHint(r, role, choice.mayCopy(r)))}
+          {`${day(r.at)} ${time(r.at)}`} · {t(resave.button ? "client.rej.changedMeanwhileWhyResave" : rejectedHint(r, role, choice.mayCopy(r)))}
           {r.estimateEdit && rejectedKeepUntil(r.at) != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(rejectedKeepUntil(r.at)!).toISOString()) })}` : ""}
         </T>
         {resave.info}

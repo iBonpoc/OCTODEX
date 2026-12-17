@@ -144,7 +144,7 @@ export default function Triage() {
             <T v="title">{cur.name || t(cur.label, waitParams(cur.params, t))}</T>
           </View>
           <T v="body" tone="mut">
-            {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t)), cur.name) : cur.kind === "rejected" ? `${t(cur.hint ?? "sync.rejected.hint")}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
+            {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t)), cur.name) : cur.kind === "rejected" ? `${t(resave.button ? "client.rej.changedMeanwhileWhyResave" : (cur.hint ?? "sync.rejected.hint"))}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
           </T>
           {curWho ? (
             <T v="body" tone="mut">

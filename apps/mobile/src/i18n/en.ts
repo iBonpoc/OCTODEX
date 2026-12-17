@@ -5340,6 +5340,7 @@ export const en: Dict = {
   "client.rej.changed": "Changed: {names}",
   "client.rej.keepMine": "Save mine",
   "client.rej.keptMine": "Your edits saved over",
+  "client.rej.changedMeanwhileWhyResave": "Someone changed the same client details from another phone. See what changed, then save yours over it or reset them.",
   "client.rej.willDrop": "«Save mine» drops their edits: {names}",
   "client.rej.keepMineA11y": "Save my client edits over theirs",
   "client.rej.empty": "empty",
