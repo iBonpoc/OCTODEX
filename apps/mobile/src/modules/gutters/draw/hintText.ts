@@ -3,7 +3,7 @@
  * measurement's view and the unit tests read it (#4251: moved out of `ChecksSheet.tsx`, which needs react-native).
  */
 import type { DictKey } from "@/i18n";
-import { dsKindOf } from "../canvas/attrs";
+import { dsKindOf, dsKindOfDs } from "../canvas/attrs";
 import type { DrawingHint } from "../canvas/checks";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { partNos } from "../canvas/partNo";
@@ -30,7 +30,7 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
       // #4251: a downspout whose gutter is gone has no number (#4159: it is on no canvas and no paper) — it is told by its kind and size,
       // in the words of its window: «Downspout · Smooth Square · 2×3″»
       const x = d.downspouts.find((y) => y.id === h.downspoutId);
-      const what = x ? [t(`mod.gutters.attr.kind.${dsKindOf(x.shape, x.dsStyle).key}` as DictKey).replace("\n", " "), sizeText(x.size)].filter(Boolean).join(" · ") : "";
+      const what = x ? [t(`mod.gutters.attr.kind.${dsKindOfDs(x).key}` as DictKey).replace("\n", " "), x.chain ? "" : sizeText(x.size)].filter(Boolean).join(" · ") : "";
       return { title: t(k("ds_off_run")), where: what ? `${t(k("whereDs"))} · ${what}` : whereOne };
     }
     case "ds_bottom_no_len": {

@@ -71,11 +71,11 @@ exports.run = async (h) => {
     await tid("attr-panel").waitFor({ timeout: 5000 });
     await openAttrMore(p);
     await clean("a downspout's menu", lang);
-    // the kind (#929; #2980: tiles with icons): four, and no tile's words run over its frame in this language
+    // the kind (#929; #2980: tiles with icons): four and the chain (#495 а PR-2), and no tile's words run over its frame in this language
     await kindFor(p, "attr-ds-kind"); // #4158: the kind is on «Вид downspout»
     const kinds = tid("attr-ds-kind").locator('[data-testid^="attr-ds-kind-"][role="radio"]');
     const over = await kinds.evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.getAttribute("data-testid")));
-    h.expect(over.length === 0 && (await kinds.count()) === 4, `${lang}: four kinds, none overflows (${over.join(",")})`);
+    h.expect(over.length === 0 && (await kinds.count()) === 5, `${lang}: five kinds, none overflows (${over.join(",")})`);
     await closePanel();
 
     // a corner's sheet

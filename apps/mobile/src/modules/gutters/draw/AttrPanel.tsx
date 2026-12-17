@@ -24,7 +24,7 @@ import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
@@ -315,18 +315,45 @@ function Elbows({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: Parti
  * The kind of the downspout (#929): one menu of four — shape and style; one pick sets both, the size follows the shape
  * (changeDs). A kind whose style the company does not install shows only when it is the one in hand.
  */
-function DsKindPick({ ds, onAttrs, ch }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices }) {
+function DsKindPick({ ds, onAttrs, ch, chain }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices; /** #495 а PR-2: the fifth tile «Rain Chain» — a drawn downspout only (the next ones stay pipes) */ chain?: boolean }) {
   const { t } = useI18n();
-  const cur = dsKindOf(ds.shape, ds.dsStyle);
-  const shown = DS_KINDS.filter((x) => x.key === cur.key || ch.offer.dsStyles.includes(x.style));
+  const cur = dsKindOfDs(ds);
+  const pipe = dsKindOf(ds.shape, ds.dsStyle);
+  const shown = DS_KINDS.filter((x) => x.key === pipe.key || ch.offer.dsStyles.includes(x.style));
+  const items = [...shown.map((x) => ({ key: x.key as DsKindKey, label: t(k(`kind.${x.key}`)), icon: x.icon })), ...(chain || ds.chain ? [{ key: DS_CHAIN.key as DsKindKey, label: t(k("kind.chain")), icon: DS_CHAIN.icon }] : [])];
   return (
     <Tiles
       label={t(k("dsKind"))}
       testID="attr-ds-kind"
-      items={shown.map((x) => ({ key: x.key, label: t(k(`kind.${x.key}`)), icon: x.icon }))}
+      items={items}
       value={cur.key}
-      onChange={(key) => { const x = DS_KINDS.find((d) => d.key === key)!; onAttrs({ shape: x.shape, dsStyle: x.style }); }}
+      // a chain keeps the pipe stored under it (back to a pipe — the one it was, П49 С6); an outlet only becomes a chain whole
+      onChange={(key) => {
+        if (key === DS_CHAIN.key) { onAttrs({ chain: true, outletOnly: undefined, splashGuard: undefined }); return; }
+        const x = DS_KINDS.find((d) => d.key === key)!;
+        onAttrs({ shape: x.shape, dsStyle: x.style, chain: undefined });
+      }}
     />
+  );
+}
+
+/** #495 а PR-2 (founder #4583 «А», П49 С3): a rain chain's window — its storey and length only (empty — storey × storey height, as the
+ *  estimate counts it); no elbows, offsets, bottom, top, size, colour or wall: a chain has none. Its kind — the tiles or «Сменить вид ›» */
+function ChainView({ ds, onAttrs, ch, run, title, onRun, onKind, rulesOver }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices; run?: DrawnRun["attrs"]; title?: string; onRun?: string; onKind?: () => void; rulesOver?: GutterRulesOverride }) {
+  const { t } = useI18n();
+  const runStory = storyOf(run?.story);
+  const ln = dsLengthLine({ ...ds, bottom: { kind: "none" } }, runStory, rulesOver);
+  return (
+    <>
+      {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
+      {onRun ? <View testID="attr-ds-on"><T v="caption" tone="mut">{onRun}</T></View> : null}
+      <View testID="attr-chain-hint"><T v="caption" tone="mut">{t("mod.gutters.chain.hint")}</T></View>
+      <FieldRow>
+        <Choice label={t(k("story"))} testID="attr-ds-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(dsStoryShown(ds, runStory)) as "1"} onChange={(n) => onAttrs(dsStoryPatch(runStory, Number(n)))} />
+        <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={t(k("heightAutoFt"), { ft: ln.ft })} />
+      </FieldRow>
+      {onKind ? <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View> : <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain />}
+    </>
   );
 }
 
@@ -393,6 +420,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       </More>
     </>
   );
+  if (ds.chain && !forNew) return <ChainView ds={ds} onAttrs={onAttrs} ch={ch} run={run} title={title} onRun={onRun} onKind={onKind} rulesOver={rulesOver} />;
   return (
     <>
       {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
@@ -444,7 +472,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         </>
       ) : (
         <>
-          <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
+          <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain={!forNew} />
           {/* «Для новых»: no storey — the colour takes its place, two short fields in one row (#3015) */}
           <FieldRow>
             <DsSize ds={ds} onAttrs={onAttrs} ch={ch} />
@@ -557,8 +585,9 @@ export function DsKindPage({ ds, onAttrs, ch = MODULE_CHOICES }: { ds: DrawnDown
   return (
     <View testID="attr-ds-kind-page" style={{ gap: space[4] }}>
       <T v="caption" tone="mut">{t("mod.gutters.win.kindHintDs")}</T>
-      <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
-      <FieldRow><DsSize ds={ds} onAttrs={onAttrs} ch={ch} /></FieldRow>
+      <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain />
+      {/* #495 а PR-2: a chain has no size — what it is instead, in words */}
+      {ds.chain ? <View testID="attr-chain-hint"><T v="caption" tone="mut">{t("mod.gutters.chain.hint")}</T></View> : <FieldRow><DsSize ds={ds} onAttrs={onAttrs} ch={ch} /></FieldRow>}
     </View>
   );
 }
