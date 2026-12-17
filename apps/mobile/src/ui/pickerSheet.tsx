@@ -7,7 +7,6 @@ import { Button, TextField } from "./controls";
 import { Sheet } from "./overlays";
 import { Icon, T, type IconKey } from "./primitives";
 import { Card, ListRow } from "./surfaces";
-
 import { component, radius, size, space } from "@octo/design-tokens";
 
 /** an Esc this soon after the field emptied itself is the one that emptied it (the browser clears a search field on Esc) */
@@ -99,7 +98,7 @@ export function PickerSheet<K extends string>({
   onAction?: (key: string, typed: string) => void;
   /** #4590 (DS А3, as `ChoiceList multiple`): a tap marks or unmarks a row (`check` at its right), the footer «Добавить · N»
    *  (`label(n)`, shown once one is marked) applies all of them; `value` is not used */
-  many?: { label: (n: number) => string; onApply: (keys: K[]) => void };
+  many?: { label: (n: number) => string; onApply: (keys: K[]) => void; hint?: string };
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -137,12 +136,20 @@ export function PickerSheet<K extends string>({
       onExited={onExited}
       title={title}
       height="large"
+      // marked ones are changes: ✕, a swipe or Esc ask «Сохранить изменения?» first (DS Б1, as «Несколько» of people; design review)
+      dirty={!!many && marked.length > 0}
+      onSave={apply}
       footer={many && marked.length ? <Button testID={`${testID}-apply`} variant="secondary" full label={many.label(marked.length)} onPress={apply} /> : undefined}
       // DS А3: the search is pinned under the header — the list scrolls under it
       sticky={
         search ? (
           <View testID={`${testID}-search`} accessibilityRole="search">
             <TextField type="search" icon="search" value={q} onChangeText={change} placeholder={t("ui.picker.search")} label={t("ui.picker.search")} />
+            {many?.hint ? (
+              <View testID={`${testID}-hint`} style={{ paddingTop: space[1] }}>
+                <T v="caption" tone="mut">{many.hint}</T>
+              </View>
+            ) : null}
           </View>
         ) : undefined
       }

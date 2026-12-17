@@ -79,10 +79,12 @@ export function addTarget(rows: readonly ViewRow[], last: string | undefined): s
   return ids.includes(last) ? last : ids[ids.length - 1];
 }
 
-/** #4590 PR-2: a new line right after `id` (Enter in its price); `id` gone meanwhile (a blank row settled away) — at the end */
-export function insertAfter<L extends { id: string }>(lines: readonly L[], id: string, l: L): L[] {
+/** #4590 PR-2: a new line right after `id` (Enter in its price); `id` gone meanwhile (a blank row settled away) — in its place
+ *  (`was` — where it stood), else at the end (code review: not jumping to the group's end) */
+export function insertAfter<L extends { id: string }>(lines: readonly L[], id: string, l: L, was = -1): L[] {
   const at = lines.findIndex((x) => x.id === id);
-  return at < 0 ? [...lines, l] : [...lines.slice(0, at + 1), l, ...lines.slice(at + 1)];
+  if (at >= 0) return [...lines.slice(0, at + 1), l, ...lines.slice(at + 1)];
+  return was >= 0 && was <= lines.length ? [...lines.slice(0, was), l, ...lines.slice(was)] : [...lines, l];
 }
 
 /* ---------------------------------- changes ---------------------------------- */

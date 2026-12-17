@@ -242,10 +242,10 @@ function LiveDrag() {
 
 /** #4590 PR-2 (DS А3 «Несколько объектов»): the real PickerSheet in its `many` mode on sample things (nothing is added) */
 function ManyPick() {
-  const { t } = useI18n();
+  const { t, money } = useI18n();
   const [open, setOpen] = useState(false);
   const [got, setGot] = useState<string[]>([]);
-  const items = ["Gutter guard", "Downspout 3×4", "Corner outside", "End cap"].map((label, i) => ({ key: `s${i}`, label, subtitle: "$12.00 / ea" }));
+  const items = ["Gutter guard", "Downspout 3×4", "Corner outside", "End cap"].map((label, i) => ({ key: `s${i}`, label, subtitle: `${money(1200)} / ea` }));
   return (
     <Card>
       <View testID="showcase-rows-many" style={{ gap: space[2] }}>
@@ -258,7 +258,7 @@ function ManyPick() {
           value={null}
           onSelect={() => {}}
           onClose={() => setOpen(false)}
-          many={{ label: (n) => t("e4590.addN", { n }), onApply: setGot }}
+          many={{ label: (n) => t("e4590.addN", { n }), onApply: setGot, hint: t("e4590.manyHint") }}
           testID="showcase-many-picker"
         />
       </View>

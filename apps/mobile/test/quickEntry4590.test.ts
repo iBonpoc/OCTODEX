@@ -10,8 +10,10 @@ describe("insertAfter (#4590)", () => {
     expect(insertAfter([L("a"), L("b"), L("c")], "b", L("n")).map((x) => x.id)).toEqual(["a", "b", "n", "c"]);
     expect(insertAfter([L("a")], "a", L("n")).map((x) => x.id)).toEqual(["a", "n"]);
   });
-  it("the line went meanwhile (a blank one settled away) — at the end", () => {
+  it("the line went meanwhile (a blank one settled away) — in its place; its place unknown — at the end", () => {
+    expect(insertAfter([L("a"), L("c")], "gone", L("n"), 1).map((x) => x.id)).toEqual(["a", "n", "c"]);
     expect(insertAfter([L("a")], "gone", L("n")).map((x) => x.id)).toEqual(["a", "n"]);
+    expect(insertAfter([L("a")], "gone", L("n"), 9).map((x) => x.id)).toEqual(["a", "n"]);
   });
 });
 

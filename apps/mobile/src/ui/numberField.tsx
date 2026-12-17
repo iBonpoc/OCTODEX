@@ -152,7 +152,7 @@ export function NumberField(props: NumberFieldProps) {
           else if (p.state === "partial") setText("");
         }}
       />
-      {Platform.OS === "ios" ? <NumberBar id={accessoryID} onPrev={props.onPrev} onNext={props.onNext} action={props.nextLabel && props.onNext ? { label: props.nextLabel, onPress: props.onNext } : undefined} /> : null}
+      {Platform.OS === "ios" ? <NumberBar id={accessoryID} onPrev={props.onPrev} onNext={props.nextLabel ? undefined : props.onNext} action={props.nextLabel && props.onNext ? { label: props.nextLabel, onPress: props.onNext } : undefined} /> : null}
     </View>
   );
 }

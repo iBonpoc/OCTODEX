@@ -6736,6 +6736,7 @@ export const ru = {
   "e4590.newIn": "Новая позиция в «{name}»",
   "e4590.catalogIn": "Из каталога в «{name}»",
   "e4590.dsMany": "Каталог: несколько",
+  "e4590.manyHint": "Отметьте нужные — «Добавить» внизу",
 } as const;
 
 export type DictKey = keyof typeof ru;

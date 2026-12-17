@@ -689,10 +689,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
    *  раздела»: the module leads its section); the open one settles first (a blank one goes by itself) */
   const nextLine = (id: string) => {
     const cur = option.lines.find((l) => l.id === id);
+    const was = option.lines.indexOf(cur as CustomLine);
     if (signed || !cur || !leaveRow()) return;
     const l = newLine(cur.group, { unit: "ea", ...(cur.sectionId && !cur.source ? { sectionId: cur.sectionId } : {}) });
     workSec.current = layoutOpt.lines.find((x) => x.id === id)?.sectionId;
-    setOption((o) => ({ ...o, lines: insertAfter(o.lines, id, l) }));
+    setOption((o) => ({ ...o, lines: insertAfter(o.lines, id, l, was) }));
     setFocusRow({ id: l.id, field: "name" });
     setOpenId(l.id);
   };
@@ -1773,7 +1774,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         ]}
         value={null}
         onSelect={(k) => (k === "__clear__" && typeof picker === "object" && picker && "replace" in picker ? clearRow(picker.replace) : fromCatalog(k))}
-        many={picker !== null && !(typeof picker === "object" && "replace" in picker) ? { label: (n) => t("e4590.addN", { n }), onApply: fromCatalogMany } : undefined}
+        many={picker !== null && !(typeof picker === "object" && "replace" in picker) ? { label: (n) => t("e4590.addN", { n }), onApply: fromCatalogMany, hint: t("e4590.manyHint") } : undefined}
         onClose={() => setPicker(null)}
         onExited={() => {
           const next = afterPicker.current;

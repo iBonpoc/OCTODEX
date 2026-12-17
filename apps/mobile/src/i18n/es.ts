@@ -6735,4 +6735,5 @@ export const es: Dict = {
   "e4590.newIn": "Nueva partida en «{name}»",
   "e4590.catalogIn": "Del catálogo a «{name}»",
   "e4590.dsMany": "Catálogo: varios",
+  "e4590.manyHint": "Marque lo que necesite — «Agregar» está abajo",
 };

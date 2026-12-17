@@ -110,14 +110,22 @@ exports.run = async (h) => {
   await tid(`est-cat-here-${sid}`).getByRole("button").click();
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();
+  // a mark is taken back by a second tap (code review): «Railing bracket» marked and unmarked — not added
+  await h.sheet().locator("input").first().fill("railing bracket");
+  await h.sheet().getByText("Railing bracket", { exact: true }).first().click();
+  await h.sheet().getByText("Railing bracket", { exact: true }).first().click();
   await h.sheet().locator("input").first().fill("LED");
   await h.sheet().getByText("LED bulb A19").first().click();
   h.expect(/2/.test(await tid("est-catalog-picker-apply").innerText()), `С7 the footer counts the marked: ${await tid("est-catalog-picker-apply").innerText()}`);
   await line.pickApply(h);
-  await p.locator('[data-testid^="est-qty-"]').locator("visible=true").first().locator("input").waitFor({ timeout: 5000 });
+  const qty7 = p.locator('[data-testid^="est-qty-"]').locator("visible=true").first();
+  await qty7.locator("input").waitFor({ timeout: 5000 });
+  const open7 = (await qty7.getAttribute("data-testid")).replace("est-qty-", "");
+  const name7 = await p.locator(`[data-testid="est-name-${open7}"] input`).inputValue();
+  h.expect(name7 === "Carpet removal", `С7 the first marked thing («Carpet removal») is the one open, its «Кол-во» ready: ${name7}`);
   await at("fold", line.fold(h));
   const added = (await keys()).filter((k) => k.startsWith("l:") && !before7.has(k)).map((k) => k.slice(2));
-  h.expect(added.length === 2, `С7 two lines added: ${added.join(" ")}`);
+  h.expect(added.length === 2, `С7 two lines added (the unmarked one not): ${added.join(" ")}`);
   for (const id of added) h.expect((await groupOf(id)) === sid, `С7 «${id}» is in «Крыша»: ${(await keys()).join(" ")}`);
   await h.shot("4590-many-from-catalog");
 
