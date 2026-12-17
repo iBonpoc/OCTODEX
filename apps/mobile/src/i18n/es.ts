@@ -4400,6 +4400,9 @@ export const es: Dict = {
   "mod.gutters.check.near_corner": "Los extremos casi se juntan ({gap}) — ¿aquí va una esquina?",
   "mod.gutters.check.join": "Unir en esquina con № {n}",
   "mod.gutters.check.joinDone": "Unido en esquina",
+  "mod.gutters.check.along_run": "Un canalón queda a lo largo de otro: el material se cuenta dos veces",
+  "mod.gutters.check.along_runWhere": "Gutter {n} y gutter {m} · tramo común {len}",
+  "mod.gutters.check.along_runFix": "Elimine el sobrante o tire de su extremo",
   "mod.gutters.check.ds_off_run": "El downspout no está en un gutter",
   // #4177: a corner of two kinds (the drawing's check) — the estimate counts the first one's corner, said under it
   "mod.gutters.check.where": "Gutter {n} · {len}",
