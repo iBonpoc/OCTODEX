@@ -5,6 +5,8 @@
  * row_version_conflict), the other phone's edits stay on the server, a card «Клиента изменили на другом телефоне…» says so.
  * An edit of ANOTHER field (the last name) goes through; people saved from the server's own list (the phone's shape) too —
  * no false conflict on the real path.
+ * #4601: «Сохранить мои» on each card — the card shows what the other phone wrote; the same edit goes again against the server's
+ * values now and is saved over them; the card goes.
  * The data is this run's own (rule 19): a client of company A made through psql (DB_URL, as 795 PR-1); «another phone» is
  * a write through psql.
  */
@@ -67,4 +69,19 @@ exports.run = async (h, { seed, admin }) => {
   h.expect(ann && ann.name === `Ann other ${run}`, `the other phone's person stays, mine is not written over it (${JSON.stringify(ann)})`);
   const [bo] = await waitRows(admin, `contacts?id=eq.${Y}&select=name`, (r) => r.length === 1 && r[0].name === `Bo ${run}`, "Bo renamed", 15000);
   h.expect(!!bo, "the people saved from the server's list");
+
+  // #4601 «Сохранить мои»: the card says what the other phone changed, and the same edit goes again against what the server has
+  // now — over the other phone's change, knowingly; the card goes. Fields first, then the people.
+  await tid("rejected-theirs-q-795c").waitFor({ timeout: 30000 });
+  const theirs = await tid("rejected-theirs-q-795c").innerText();
+  h.expect(theirs.includes(`Other ${run}`), `the card names what the other phone wrote (${theirs})`);
+  await h.shot("keep-mine");
+  await tid("rejected-keep-mine-q-795c").click();
+  await waitRows(admin, `customers?id=eq.${C}&select=first_name`, (r) => r.length === 1 && r[0].first_name === "Mine", "my first name saved over theirs", 30000);
+  await p.getByTestId("rejected-q-795c").waitFor({ state: "detached", timeout: 15000 });
+  await tid("rejected-keep-mine-q-795p").click();
+  await waitRows(admin, `contacts?id=eq.${X}&select=name`, (r) => r.length === 1 && r[0].name === "Ann mine", "my person saved over theirs", 30000);
+  await p.getByTestId("rejected-q-795p").waitFor({ state: "detached", timeout: 15000 });
+  // nothing else refused on the way: no new card
+  h.expect((await p.locator('[data-testid^="rejected-q-"]').count()) === 0, "no card left after «Сохранить мои»");
 };
