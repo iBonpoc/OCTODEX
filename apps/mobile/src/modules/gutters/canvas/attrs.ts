@@ -57,6 +57,13 @@ export const DS_SHAPES = ["rect", "round"] as const;
 export const DS_SIZES: Record<(typeof DS_SHAPES)[number], readonly string[]> = { rect: ["2x2", "2x3", "3x4", "4x5"], round: ["3", "4", "5", "6"] };
 /** a new downspout's size when the company set none (#495 а: 2×2 came first in the list — the default stays the trade's usual 2×3, not «the first») */
 export const DEFAULT_DS_SIZE: Record<(typeof DS_SHAPES)[number], string> = { rect: "2x3", round: "3" };
+/** #495 а: a downspout's size when nothing says one — the usual (2×3, 3″), else the nearest larger one offered, else the largest smaller:
+ *  never «the first in the list» (2×2 is first by size — the default must not turn thinner by that alone) */
+export function usualDsSize(shape: (typeof DS_SHAPES)[number], offered: readonly string[]): string {
+  const all = DS_SIZES[shape];
+  const at = all.indexOf(DEFAULT_DS_SIZE[shape]);
+  return all.slice(at).find((x) => offered.includes(x)) ?? [...all.slice(0, at)].reverse().find((x) => offered.includes(x)) ?? offered[0] ?? DEFAULT_DS_SIZE[shape];
+}
 export const DS_STYLES = ["plain", "corrugated"] as const;
 /**
  * The kind of a downspout as the contractor says it (#929): the shape and the style in one choice — four kinds, each with
@@ -180,7 +187,11 @@ export function changeDs(a: DsAttrs, patch: Partial<DsAttrs>, ch?: Choices): DsA
   const shape = pick(DS_SHAPES, n.shape)!;
   n.shape = shape;
   const dsOwnKept = isOwnDsSize(shape, n.size) && (patch.shape === undefined || patch.shape === a.shape); // #2981
-  if (!DS_SIZES[shape].includes(n.size) && !dsOwnKept) n.size = firstOf(ch?.offer.dsSizes[shape], DS_SIZES[shape], ch?.ds.shape === shape ? ch.ds.size : undefined);
+  // #495 а: the company's size when its default is of this shape, else the usual one offered (`usualDsSize`) — not the first in the list
+  if (!DS_SIZES[shape].includes(n.size) && !dsOwnKept) {
+    const offered = (ch?.offer.dsSizes[shape] ?? DS_SIZES[shape]).filter((x) => DS_SIZES[shape].includes(x));
+    n.size = firstOf(offered, DS_SIZES[shape], ch?.ds.shape === shape ? ch.ds.size : usualDsSize(shape, offered));
+  }
   const gauges = GAUGES_BY_MATERIAL[n.material];
   if (gauges && n.gauge && !gauges.includes(n.gauge)) n.gauge = firstOf(ch?.offer.gauges[n.material], gauges);
   if (gauges && !gauges.length) delete n.gauge;

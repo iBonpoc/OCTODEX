@@ -228,8 +228,8 @@ describe("sizing (spec П4, worked example 1,800 sq ft, 6/12, Los Angeles)", () 
     const eave = sizeGutterRun({ planAreaSqFt: 900, risePer12: 6, rainInHr: 8, runLengthIn: 480 });
     expect(eave.load.toString()).toBe("7920");
     expect(eave.gutter).toBe("k6");
-    // 990 adjusted sq ft: 2 × 2x3 or 1 × 3x4
-    expect(eave.downspouts).toEqual({ "2x2": 3, "2x3": 2, "3x4": 1 }) // #495 а: 2×2 by its cross-section (400 sq ft);
+    // 990 adjusted sq ft: 3 × 2x2 (#495 а: 400 sq ft by its cross-section), 2 × 2x3 or 1 × 3x4
+    expect(eave.downspouts).toEqual({ "2x2": 3, "2x3": 2, "3x4": 1 });
   });
   it("a 60 ft run needs at least 2 downspouts by length", () => {
     expect(sizeGutterRun({ planAreaSqFt: 300, risePer12: 4, rainInHr: 2, runLengthIn: 720 }).downspouts["3x4"]).toBe(2);
@@ -1120,7 +1120,13 @@ describe("#495 а: 2×2 downspout", () => {
   it("С2: a coil strap is cut for it (10″ a strap), not advice «strip size unknown»", () => {
     const r = one({}, [{ size: "2x2", wall: "coil_strap" }]);
     expect(r.advice.some((a) => a.code === "strip_size_unknown")).toBe(false);
-    expect(Number(q(r.parts, "flat_coil"))).toBeGreaterThan(0);
+    expect(q(r.parts, "flat_coil")).toBe("2"); // 2 straps × 10″ = 20″ → 2 ft (3×4: 2 × 16″ → 3 ft)
+  });
+  it("С2: the pipe and its elbows are 2×2 parts (the same lines as 2×3, its own size)", () => {
+    const k2 = keys(one({}, [{ size: "2x2" }]).parts).filter((k) => /\b2x2\b/.test(k));
+    const k3 = keys(one({}, [{ size: "2x3" }]).parts).filter((k) => /\b2x3\b/.test(k));
+    expect(k2.length).toBeGreaterThan(0);
+    expect(k2.map((k) => k.replace(/\b2x2\b/g, "S")).sort()).toEqual(k3.map((k) => k.replace(/\b2x3\b/g, "S")).sort());
   });
   it("С2: a plain one bent in place: its own bend allowance from the table", () => {
     expect(DEFAULT_GUTTER_RULES.bendInBySize["2x2"]).toBe(6);
