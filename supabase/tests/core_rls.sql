@@ -4091,7 +4091,7 @@ begin
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
                         'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
-                        'save_customer_people(uuid,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)',
+                        'save_customer_people(uuid,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
                         'save_lead_people(uuid,jsonb)', 'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
                         'set_job_tags(uuid,uuid[])', 'set_location_consent(uuid,boolean)', 'set_member_status(uuid,uuid,text)',
                         'set_my_prefs(uuid,boolean)', 'snooze_attention(uuid,text,timestamp with time zone)', 'set_push_kind(uuid,text,boolean)', 'set_share_location(uuid,boolean)',
@@ -24221,5 +24221,77 @@ select tst.ok(not has_function_privilege('authenticated', 'app.tg_lead_inbound()
   'T746 rule 18: app.tg_lead_inbound is for nobody');
 rollback;
 \echo 'T740-T748 a missed call from the client moves last_inbound_at ok'
+
+-- ======================================================================================================================
+-- T749–T756 (#795 PR-1, #2390): an estimate's save from an older version never silently writes over a newer one — the
+-- 9-argument save_estimate_version compares the version the phone edited (the current one and its row_version)
+-- ======================================================================================================================
+:as_super
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('e7490000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c3700000-0000-4000-8000-000000000001', 'd3700000-0000-4000-8000-000000000001', 'T749 start');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values
+  ('f7490000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7490000-0000-4000-8000-000000000001', 1);
+update public.estimates set current_version_id = 'f7490000-0000-4000-8000-000000000001' where id = 'e7490000-0000-4000-8000-000000000001';
+create function tst.t749_save(p_title text, p_version uuid, p_base uuid, p_base_rv bigint) returns bigint language sql as $$
+  select public.save_estimate_version('e7490000-0000-4000-8000-000000000001', p_version, p_title,
+    jsonb_build_object('calc_inputs', jsonb_build_object('mark', p_title), 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'),
+    jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'name', 'A', 'position', 0)), '[]'::jsonb, '[]'::jsonb, p_base, p_base_rv)
+$$;
+grant execute on function tst.t749_save(text, uuid, uuid, bigint) to authenticated;
+create temp table t749 (rv bigint);
+grant all on t749 to authenticated;
+insert into t749 select row_version from public.estimate_versions where id = 'f7490000-0000-4000-8000-000000000001';
+-- T749: the version the phone edited is the server's: saved, the answer is the version's new row_version
+:as_office_a
+update t749 set rv = tst.t749_save('T749 one', 'f7490000-0000-4000-8000-000000000001', 'f7490000-0000-4000-8000-000000000001', (select rv from t749));
+:as_super
+select tst.ok((select title = 'T749 one' from public.estimates where id = 'e7490000-0000-4000-8000-000000000001')
+              and (select rv from t749) = (select row_version from public.estimate_versions where id = 'f7490000-0000-4000-8000-000000000001'),
+  'T749 the base is the server''s version: saved, the new row_version comes back');
+-- T750: another phone saved meanwhile (the base is one version behind): refused for good, nothing written
+:as_office_a
+select tst.fails_like($q$select tst.t749_save('T750 stale', 'f7490000-0000-4000-8000-000000000001', 'f7490000-0000-4000-8000-000000000001', (select rv - 1 from t749))$q$,
+  '%changed on another phone%', 'T750 an edit of an older version: refused (red before #795 — it wrote over)');
+:as_super
+select tst.ok((select title = 'T749 one' from public.estimates where id = 'e7490000-0000-4000-8000-000000000001')
+              and (select calc_inputs ->> 'mark' = 'T749 one' from public.estimate_versions where id = 'f7490000-0000-4000-8000-000000000001'),
+  'T750 refused: the title and the document stay the newer ones');
+-- T751: the client opened the link meanwhile (viewed_count moves estimates.row_version): no conflict — not an edit
+update public.estimates set viewed_count = viewed_count + 1 where id = 'e7490000-0000-4000-8000-000000000001';
+:as_office_a
+update t749 set rv = tst.t749_save('T751 after a view', 'f7490000-0000-4000-8000-000000000001', 'f7490000-0000-4000-8000-000000000001', (select rv from t749));
+:as_super
+select tst.ok((select title = 'T751 after a view' from public.estimates where id = 'e7490000-0000-4000-8000-000000000001'),
+  'T751 a client''s view of the link is no edit: the save goes through');
+-- T752: someone made another version the current one meanwhile (a send, then an edit): the old base is refused
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values
+  ('f7490000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e7490000-0000-4000-8000-000000000001', 2);
+update public.estimates set current_version_id = 'f7490000-0000-4000-8000-000000000002' where id = 'e7490000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select tst.t749_save('T752 old', 'f7490000-0000-4000-8000-000000000002', 'f7490000-0000-4000-8000-000000000001', (select rv from t749))$q$,
+  '%changed on another phone%', 'T752 the version edited is no longer the current one: refused');
+-- T753: the version edited was locked meanwhile (a send moves its row_version): refused
+:as_super
+update public.estimates set current_version_id = 'f7490000-0000-4000-8000-000000000001' where id = 'e7490000-0000-4000-8000-000000000001';
+update public.estimate_versions set locked_at = now(), sent_at = now() where id = 'f7490000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select tst.t749_save('T753 after a send', 'f7490000-0000-4000-8000-000000000002', 'f7490000-0000-4000-8000-000000000001', (select rv from t749))$q$,
+  '%changed on another phone%', 'T753 the version was sent meanwhile: refused');
+-- T754: no base (an estimate this phone made, never read back): as before, no check
+update t749 set rv = tst.t749_save('T754 no base', 'f7490000-0000-4000-8000-000000000002', null, null);
+:as_super
+select tst.ok((select title = 'T754 no base' and current_version_id = 'f7490000-0000-4000-8000-000000000002' from public.estimates where id = 'e7490000-0000-4000-8000-000000000001')
+              and (select rv from t749) is not null,
+  'T754 without a base: saved as before');
+-- T755: another company — the same words as «no such version», nothing learnt
+:as_owner_b
+select tst.fails_like($q$select tst.t749_save('T755 B', 'f7490000-0000-4000-8000-000000000002', null, null)$q$, '%no such version%',
+  'T755 another company cannot save our estimate');
+-- T756: rule 18 — anon never runs it; authenticated does (the list of functions above)
+:as_super
+select tst.ok(not has_function_privilege('anon', 'public.save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)', 'execute')
+          and has_function_privilege('authenticated', 'public.save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)', 'execute'),
+  'T756 rule 18: the 9-argument save is for authenticated only');
+\echo 'T749-T756 an estimate saved from an older version is refused, not written over'
 
 \echo 'ALL TESTS PASSED'

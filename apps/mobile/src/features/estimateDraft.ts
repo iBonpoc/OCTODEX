@@ -5,7 +5,7 @@
  * One list per person and company (another person signing in on this phone never sees it); wiped with the account
  * (deleteAccount.ts DEVICE_PREFIXES). Pure parts unit-tested: test/estimateDraft.test.ts.
  */
-import type { EstimateDoc } from "@/data/types";
+import type { EstimateBase, EstimateDoc } from "@/data/types";
 import { useCallback, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { usePersistentState } from "@/data/persist";
@@ -37,6 +37,8 @@ export interface EstimateDraft {
   /** #2381: an edit of a saved estimate — the estimate's `savedAt` when the edit began (the conflict is «the store's savedAt ≠ this»;
    *  an older build drops the field — then it is a conflict and asked, never overwritten, rule 16). No sums here: the engine counts them. */
   baseSavedAt?: string;
+  /** #795: the server's version the edit began from (Estimate.serverVersion) — the save is checked against it; absent in older drafts */
+  baseServer?: EstimateBase;
 }
 export const MAX_DRAFTS = 10;
 export const DRAFT_DAYS = 30;
@@ -113,6 +115,8 @@ export function cleanDraft(x: unknown): EstimateDraft | null {
     checkPrice: Array.isArray(d.checkPrice) ? d.checkPrice.filter((c) => typeof c === "string") : [],
     ...(Array.isArray(d.wantCatalog) && d.wantCatalog.some((c) => typeof c === "string") ? { wantCatalog: d.wantCatalog.filter((c) => typeof c === "string") } : {}),
     ...(typeof d.baseSavedAt === "string" ? { baseSavedAt: d.baseSavedAt } : {}),
+    ...(d.baseServer && typeof d.baseServer.versionId === "string" && typeof d.baseServer.rowVersion === "number"
+      ? { baseServer: { versionId: d.baseServer.versionId, rowVersion: d.baseServer.rowVersion } } : {}),
   };
 }
 export const cleanDrafts = (v: unknown): EstimateDraft[] => (Array.isArray(v) ? v.map(cleanDraft).filter((d): d is EstimateDraft => !!d) : []);

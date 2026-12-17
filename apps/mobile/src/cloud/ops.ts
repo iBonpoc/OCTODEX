@@ -14,7 +14,7 @@ import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine } from "@/data/types";
+import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
 import { assigneeToSend, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
 import { expenseCategoryToDb, pages } from "./repo";
@@ -147,6 +147,9 @@ export type Op =
       k: "estimate.save";
       id: string;
       versionId: string;
+      /** #795: the server's version this edit was made from (Estimate.serverVersion); an older one there → refused
+       *  (40001 row_version_conflict), never written over. Absent: a new estimate, or an older build's op (no check) */
+      base?: EstimateBase;
       customerId: string;
       propertyId: string;
       leadId?: string;
@@ -638,7 +641,12 @@ export function customerCols(op: Extract<Op, { k: "customer.update" }>): Record<
 
 /** what a sent op tells the phone back: a photo's file refused by the cloud, or taken (#1431) */
 /** what the queue tells the phone back: a visit photo's file taken or refused (#1431); an expense's receipt (#1538) */
-export type OpResult = { photo?: { id: string; failed: PhotoFail | null }; receipt?: { expenseId: string; failed: PhotoFail | null } };
+export type OpResult = {
+  photo?: { id: string; failed: PhotoFail | null };
+  receipt?: { expenseId: string; failed: PhotoFail | null };
+  /** #795: an estimate saved — the version the server has now (the next save of this phone is checked against it) */
+  estimate?: { id: string; base: EstimateBase };
+};
 
 /**
  * #1521: a photo's (a receipt's) files.taken_at is the moment it was taken on the phone, not the moment the queue sent it
@@ -993,7 +1001,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("estimates").update({ current_version_id: op.versionId }).eq("id", op.id));
     }
     case "estimate.save":
-      return saveEstimate(op, c);
+      return saveEstimate(op, c, userId);
     case "estimate.approve": {
       if (op.channel === "on_site") {
         // the client signs on an employee's device (spec 35 §4д п.10). The office sends first, as before (a draft gets its
@@ -1554,7 +1562,7 @@ async function reopenSigned(id: string, reason: string | null, signedOptionId: s
  * options and line items mirrored from the doc (same ids), costs in the restricted side table.
  * The doc without costs is kept in estimate_versions.calc_inputs for the app and the client page.
  */
-async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) {
+async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, userId: string): Promise<OpResult | undefined> {
   await run(
     ins("estimates", { id: op.id, company_id: c, customer_id: op.customerId, property_id: op.propertyId, lead_id: op.leadId ?? null, title: op.title, created_via: op.templateId ? "template" : "manual", number: "" }),
   );
@@ -1572,6 +1580,13 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
   if (est.status === "awaiting_countersign" && op.fromStatus !== "awaiting_countersign") {
     throw new PermanentError("the client signed the estimate meanwhile", 409, "22023", "estimate_signed_meanwhile");
   }
+  // #795: the version this edit was made from is not the server's any more (someone saved or sent it meanwhile): refused for
+  // good before anything is written — the edits stay on a card («Сделать копию»). The server checks it again under its lock
+  // (save_estimate_version, 9 arguments); this check keeps the writes below (back to a draft, a new version) from happening
+  // A repeat of this very save (its answer was lost, the queue sends it again) is no conflict: the server has it already —
+  // saved again over the version it made (code-reviewer №3)
+  const base = op.base ? await baseToSend(op, est.current_version_id as string | null, userId) : undefined;
+  if (base === null) throw new PermanentError("the estimate was changed on another phone", 409, "40001", "row_version_conflict");
   if (est.status === "awaiting_countersign") {
     await reopenSigned(op.id, null, op.signedOptionId);
     est.status = "draft";
@@ -1620,22 +1635,36 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
   // the server keeps at most 500 characters of the title (a longer one would be refused for good): cut here, by
   // character — an emoji stays whole
   const title500 = Array.from(op.title ?? "").slice(0, 500).join("");
-  const saveTx = (doc: unknown) =>
-    supabase.rpc("save_estimate_version", {
-      p_estimate_id: op.id, p_version_id: versionId, p_title: title500, p_version: versionCols(doc),
-      p_options: op.doc.options.length ? optionRows : [], p_lines: op.doc.options.length ? lineRows : [], p_costs: op.doc.options.length ? costRows : [],
+  const txArgs = (doc: unknown) => ({
+    p_estimate_id: op.id, p_version_id: versionId, p_title: title500, p_version: versionCols(doc),
+    p_options: op.doc.options.length ? optionRows : [], p_lines: op.doc.options.length ? lineRows : [], p_costs: op.doc.options.length ? costRows : [],
+  });
+  // #795: the 9-argument save checks the base and answers the saved version's row_version; a server before that migration
+  // (PGRST202) — the 7-argument one, as before (no check there: the check above stays)
+  const saveTx = async (doc: unknown) => {
+    const a = txArgs(doc);
+    const checked = await supabase.rpc("save_estimate_version", {
+      p_estimate_id: a.p_estimate_id, p_version_id: a.p_version_id, p_title: a.p_title, p_version: a.p_version, p_options: a.p_options, p_lines: a.p_lines,
+      p_costs: a.p_costs, p_base_version_id: base?.versionId ?? null, p_base_row_version: base?.rowVersion ?? null,
     });
+    if (checked.error?.code !== "PGRST202") return checked;
+    return supabase.rpc("save_estimate_version", txArgs(doc));
+  };
   // pages the server would refuse are left out, the estimate itself goes (spec 33 П24.7; trigger t07_doc_pages)
   // #732: the key always goes — `[]` is «no pages on purpose», a doc without the key is an older build's (the server keeps
   // the pages it had then)
   const sendable = withPagesKey(withSendablePages(op.doc));
   const first = await saveTx(sendable);
+  let saved: unknown = null;
   if (first.error?.code !== "PGRST202") {
     try {
       await run(Promise.resolve(first));
+      saved = first.data;
     } catch (e) {
       if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
-      await run(saveTx(withEmptyPages(op.doc)));
+      const again = await saveTx(withEmptyPages(op.doc));
+      await run(Promise.resolve(again));
+      saved = again.data;
     }
   } else {
     await saveLegacy(op, c, versionId!, rows, taxOn, s);
@@ -1644,6 +1673,59 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
   // still a draft (sent meanwhile from another phone: nothing written)
   if (clientMoved) {
     await run(supabase.from("estimates").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.id).eq("status", "draft"));
+  }
+  // #795: the version the server has now — this phone's next save of the estimate is checked against it (a server before the
+  // 9-argument save answers nothing: read, only when this person wrote it — code-reviewer №6)
+  if (typeof saved === "number" && versionId) return { estimate: { id: op.id, base: { versionId, rowVersion: saved } } };
+  const after = await estimateBaseAfter(op.id, userId);
+  return after ? { estimate: { id: op.id, base: after } } : undefined;
+}
+
+/**
+ * #795: the base the save goes with. The version the edit was made from is still the current one at the same row_version — that
+ * base. The server has this very save already (a repeat after a lost answer: the current version is the one this op made, or
+ * the same version written last by this person with this document's save time) — the version as it is now. Else null: a
+ * conflict (another phone saved or sent it meanwhile).
+ */
+async function baseToSend(op: Extract<Op, { k: "estimate.save" }>, currentVersionId: string | null, userId: string): Promise<EstimateBase | null> {
+  const base = op.base!;
+  if (!currentVersionId) return null;
+  const { data } = await read(supabase.from("estimate_versions").select("row_version, updated_by, saved_at:calc_inputs->>savedAt").eq("id", currentVersionId).eq("estimate_id", op.id).maybeSingle());
+  if (!data || typeof data.row_version !== "number") return null;
+  const now: EstimateBase = { versionId: currentVersionId, rowVersion: data.row_version };
+  if (currentVersionId === base.versionId && data.row_version === base.rowVersion) return now;
+  const savedAt = (op.doc as { savedAt?: unknown }).savedAt;
+  const mine = data.updated_by === userId && (currentVersionId === op.versionId || (typeof savedAt === "string" && data.saved_at === savedAt));
+  return mine ? now : null;
+}
+
+/** #795: the estimate's current version and its row_version now (before this person's op on it): who wrote it does not matter */
+export async function estimateBaseNow(estimateId: string): Promise<EstimateBase | null> {
+  try {
+    const { data: e } = await read(supabase.from("estimates").select("current_version_id").eq("id", estimateId).maybeSingle());
+    const vid = (e?.current_version_id as string | null) ?? null;
+    if (!vid) return null;
+    const { data: v } = await read(supabase.from("estimate_versions").select("row_version").eq("id", vid).maybeSingle());
+    return v && typeof v.row_version === "number" ? { versionId: vid, rowVersion: v.row_version } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * #795: after this person's own op on an estimate (a send locks the version, a signature reopens it…) — the server's version
+ * now, for the saves of this phone still in the queue. Only when this person wrote the version last: a version someone else
+ * wrote meanwhile stays a conflict (never taken as «mine»). Null — not known (no row, someone else's, no answer).
+ */
+export async function estimateBaseAfter(estimateId: string, userId: string): Promise<EstimateBase | null> {
+  try {
+    const { data: e } = await read(supabase.from("estimates").select("current_version_id").eq("id", estimateId).maybeSingle());
+    const vid = (e?.current_version_id as string | null) ?? null;
+    if (!vid) return null;
+    const { data: v } = await read(supabase.from("estimate_versions").select("row_version, updated_by").eq("id", vid).maybeSingle());
+    return v && v.updated_by === userId && typeof v.row_version === "number" ? { versionId: vid, rowVersion: v.row_version } : null;
+  } catch {
+    return null;
   }
 }
 
