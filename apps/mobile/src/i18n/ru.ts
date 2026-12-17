@@ -6730,6 +6730,12 @@ export const ru = {
   "mod.gutters.pdf.specEvery": "шаг {len}",
   "mod.gutters.pdf.specNoGauge": "толщина не указана",
   // #4406 (mod): ширина заготовки coil
+  /* #4590 PR-2 (смета: быстрый ввод — DS §8.2а) */
+  "e4590.nextLine": "Новая строка",
+  "e4590.addN": "Добавить · {n}",
+  "e4590.newIn": "Новая позиция в «{name}»",
+  "e4590.catalogIn": "Из каталога в «{name}»",
+  "e4590.dsMany": "Каталог: несколько",
 } as const;
 
 export type DictKey = keyof typeof ru;

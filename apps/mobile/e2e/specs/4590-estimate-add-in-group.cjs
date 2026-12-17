@@ -5,6 +5,8 @@
  * С3 «Каталог» of that row adds the picked thing into the same section.
  * С4 the capsule's «＋» (the phone, scrolled down) adds into the group worked in last — not to «Без раздела» at the very bottom.
  * С5 an empty estimate with a section made: still only its four buttons (no «＋» row under the section — one way, one id).
+ * С6 (PR-2) Enter in a line's price: a new line opens right after it, in its section; left blank, it goes by itself.
+ * С7 (PR-2) the catalog sheet marks several things; «Добавить · 2» puts both into the section, the first one's row opens.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -61,6 +63,7 @@ exports.run = async (h) => {
   await tid(`est-cat-here-${sid}`).getByRole("button").click();
   await h.sheet().locator("input").first().fill("railing bracket");
   await h.sheet().getByText("Railing bracket").first().click();
+  await line.pickApply(h); // #4590: «Добавить · 1»
   await at("wait2", p.waitForFunction((n) => document.querySelectorAll('[data-testid^="sort-row-l:"]').length > n, before.size, { timeout: 5000 }));
   const c = (await keys()).find((k) => k.startsWith("l:") && !before.has(k)).slice(2);
   // the picked thing opens its row once the sheet is gone (the cursor in its quantity) — wait for it, then fold (as e2e 303)
@@ -88,6 +91,35 @@ exports.run = async (h) => {
     await h.shot("4590-capsule-add");
     await at("fold", line.fold(h));
   }
+
+  // С6: Enter in «Ridge cap»'s price — the next line right after it, in «Крыша»; a blank one goes on its own
+  await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().scrollIntoViewIfNeeded();
+  await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().click({ position: { x: 40, y: 20 } });
+  const price = p.locator(`[data-testid^="est-price-${a}"] input`).first();
+  await price.waitFor({ timeout: 5000 });
+  await price.press("Enter");
+  await at("wait-next", p.waitForFunction((id) => { const e = document.querySelector('[data-testid^="est-name-"]'); return !!e && e.getAttribute("data-testid") !== `est-name-${id}`; }, a, { timeout: 5000 }));
+  const e1 = await openId();
+  const k6 = await keys();
+  h.expect(k6.indexOf(`l:${e1}`) === k6.indexOf(`l:${a}`) + 1 && (await groupOf(e1)) === sid, `С6 Enter in the price: the new line right after «Ridge cap», in «Крыша»: ${k6.join(" ")}`);
+  await at("fold", line.fold(h));
+  await at("wait-blank-gone", p.waitForFunction((id) => !document.querySelector(`[data-testid="sort-row-l:${id}"]`), e1, { timeout: 5000 }));
+
+  // С7: «Каталог» of «Крыша» — two things marked, «Добавить · 2»: both into «Крыша», the first one's quantity open
+  const before7 = new Set((await keys()).filter((k) => k.startsWith("l:")));
+  await tid(`est-cat-here-${sid}`).getByRole("button").click();
+  await h.sheet().locator("input").first().fill("carpet");
+  await h.sheet().getByText("Carpet removal").first().click();
+  await h.sheet().locator("input").first().fill("LED");
+  await h.sheet().getByText("LED bulb A19").first().click();
+  h.expect(/2/.test(await tid("est-catalog-picker-apply").innerText()), `С7 the footer counts the marked: ${await tid("est-catalog-picker-apply").innerText()}`);
+  await line.pickApply(h);
+  await p.locator('[data-testid^="est-qty-"]').locator("visible=true").first().locator("input").waitFor({ timeout: 5000 });
+  await at("fold", line.fold(h));
+  const added = (await keys()).filter((k) => k.startsWith("l:") && !before7.has(k)).map((k) => k.slice(2));
+  h.expect(added.length === 2, `С7 two lines added: ${added.join(" ")}`);
+  for (const id of added) h.expect((await groupOf(id)) === sid, `С7 «${id}» is in «Крыша»: ${(await keys()).join(" ")}`);
+  await h.shot("4590-many-from-catalog");
 
   // С5 (code review of #4590): «＋ Раздел» in an empty estimate — the section shows, the four buttons stay the one way to add
   // (another client: the first estimate's draft waits on the phone for c2, #760)

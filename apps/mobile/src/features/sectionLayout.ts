@@ -79,6 +79,12 @@ export function addTarget(rows: readonly ViewRow[], last: string | undefined): s
   return ids.includes(last) ? last : ids[ids.length - 1];
 }
 
+/** #4590 PR-2: a new line right after `id` (Enter in its price); `id` gone meanwhile (a blank row settled away) — at the end */
+export function insertAfter<L extends { id: string }>(lines: readonly L[], id: string, l: L): L[] {
+  const at = lines.findIndex((x) => x.id === id);
+  return at < 0 ? [...lines, l] : [...lines.slice(0, at + 1), l, ...lines.slice(at + 1)];
+}
+
 /* ---------------------------------- changes ---------------------------------- */
 
 export type Opt = Pick<CustomOption, "lines" | "sections"> & Partial<CustomOption>;

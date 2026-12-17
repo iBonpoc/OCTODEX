@@ -38,6 +38,9 @@ type Common = {
   /** the bar's «‹» and «›» and Enter on the web: the neighbours in the form; none — the arrow is off */
   onPrev?: () => void;
   onNext?: () => void;
+  /** #4590 (DS §8.2а): the word on the iOS bar's right instead of «Готово», doing `onNext` — the estimate line's price only
+   *  («Новая строка»: the number pad has no return key); every other field keeps «Готово» */
+  nextLabel?: string;
   autoFocus?: boolean;
   selectOnFocus?: boolean;
   /** the text is not a number now (the value did not move): a row that holds it must not close over it */
@@ -149,7 +152,7 @@ export function NumberField(props: NumberFieldProps) {
           else if (p.state === "partial") setText("");
         }}
       />
-      {Platform.OS === "ios" ? <NumberBar id={accessoryID} onPrev={props.onPrev} onNext={props.onNext} /> : null}
+      {Platform.OS === "ios" ? <NumberBar id={accessoryID} onPrev={props.onPrev} onNext={props.onNext} action={props.nextLabel && props.onNext ? { label: props.nextLabel, onPress: props.onNext } : undefined} /> : null}
     </View>
   );
 }

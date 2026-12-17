@@ -3,10 +3,11 @@ import { pickMatches } from "./pickerMatch";
 import { Image, View, type ImageSourcePropType } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
-import { TextField } from "./controls";
+import { Button, TextField } from "./controls";
 import { Sheet } from "./overlays";
 import { Icon, T, type IconKey } from "./primitives";
 import { Card, ListRow } from "./surfaces";
+
 import { component, radius, size, space } from "@octo/design-tokens";
 
 /** an Esc this soon after the field emptied itself is the one that emptied it (the browser clears a search field on Esc) */
@@ -80,6 +81,7 @@ export function PickerSheet<K extends string>({
   search = true,
   actions,
   onAction,
+  many,
 }: {
   visible: boolean;
   title: string;
@@ -95,10 +97,14 @@ export function PickerSheet<K extends string>({
   /** #3247: rows of actions over the list («⊕ Новый клиент», «Без клиента — черновик»); the sheet closes, then `onAction(key, typed)` */
   actions?: PickerAction[];
   onAction?: (key: string, typed: string) => void;
+  /** #4590 (DS А3, as `ChoiceList multiple`): a tap marks or unmarks a row (`check` at its right), the footer «Добавить · N»
+   *  (`label(n)`, shown once one is marked) applies all of them; `value` is not used */
+  many?: { label: (n: number) => string; onApply: (keys: K[]) => void };
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
   const [q, setQ] = useState("");
+  const [marked, setMarked] = useState<K[]>([]);
   const qNow = useRef(q);
   qNow.current = q;
   // a search field clears itself on Esc in the browser, before the key reaches the sheet: that press is still the first
@@ -113,6 +119,14 @@ export function PickerSheet<K extends string>({
   }, [items, q]);
   const close = () => {
     setQ("");
+    setMarked([]);
+    onClose();
+  };
+  const apply = () => {
+    const keys = marked;
+    setQ("");
+    setMarked([]);
+    many?.onApply(keys);
     onClose();
   };
   return (
@@ -123,6 +137,7 @@ export function PickerSheet<K extends string>({
       onExited={onExited}
       title={title}
       height="large"
+      footer={many && marked.length ? <Button testID={`${testID}-apply`} variant="secondary" full label={many.label(marked.length)} onPress={apply} /> : undefined}
       // DS А3: the search is pinned under the header — the list scrolls under it
       sticky={
         search ? (
@@ -179,12 +194,13 @@ export function PickerSheet<K extends string>({
                         title={i.label}
                         subtitle={i.subtitle}
                         left={i.leading ? <LeadingMark leading={i.leading} /> : undefined}
-                        selected={i.key === value}
+                        selected={many ? marked.includes(i.key) : i.key === value}
                         chevron={false}
                         minHeight={component.rowOption}
                         lines={2}
-                        right={i.key === value ? <Icon name="check" color={c.ink} /> : undefined}
+                        right={(many ? marked.includes(i.key) : i.key === value) ? <Icon name="check" color={c.ink} /> : undefined}
                         onPress={() => {
+                          if (many) return setMarked((m) => (m.includes(i.key) ? m.filter((x) => x !== i.key) : [...m, i.key]));
                           setQ("");
                           onSelect(i.key);
                           onClose();

@@ -70,6 +70,7 @@ exports.run = async (h) => {
   await tid("est-add-catalog").getByRole("button").click();
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();
+  await require("../estimateLine.cjs").pickApply(h); // #4590: «Добавить · 1»
   // (the cursor in the quantity is the phone's: the browser gives the focus back to the button that opened the sheet)
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("7");
   const carpetId = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
