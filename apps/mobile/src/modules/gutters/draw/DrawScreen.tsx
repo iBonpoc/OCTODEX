@@ -106,7 +106,7 @@ import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from ".
 import { ChecksSheet } from "./ChecksSheet";
 import { SameSheet } from "./SameSheet";
 import { sameDownspouts, sameGutters } from "../canvas/same";
-import { canvasNoPrice, checksCount } from "./checksPrice";
+import { canvasNoPrice, checksCount, variantNoPrice } from "./checksPrice";
 import { measurementTotal } from "../estimate";
 
 type Tool = "line" | "ds";
@@ -2542,6 +2542,7 @@ function DrawCanvas() {
       <SameSheet
         hint={sameFor}
         fmt={ch.lenFormat}
+        noPrice={(code, key) => variantNoPrice(store.role, settledParts, store.db.catalog, code, key)}
         onClose={() => setSameFor(null)}
         onKeep={(h) => {
           setSameFor(null);
