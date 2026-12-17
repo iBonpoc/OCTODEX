@@ -76,6 +76,7 @@ import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
+import { resaveClientOp } from "./rejectedClientEdit";
 import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, withModuleCounts, withoutModuleCards, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
@@ -313,6 +314,13 @@ interface StoreCtx {
    * null: no such refusal or it kept no edits.
    */
   copyRejectedEstimate: (id: ID) => { estimateId: ID; undo: Undo } | null;
+  /**
+   * #4601 «Сохранить мои»: a client's edit the server refused because another phone changed the client first
+   * (client_changed_meanwhile) goes again, checked against what the server has now — knowingly over the other phone's
+   * change — and the card goes; «Вернуть» takes both back (rule 5). null: no such card, it kept no edit, or there is
+   * nothing to save over yet (the server's copy has not come — rejectedClientEdit.resaveClientOp).
+   */
+  resaveRejectedClient: (id: ID) => Undo | null;
   /**
    * 7а-3 «в» (docs/specs/22 §3.6): the signed-in person's changes still waiting for a company closed by its owner (the
    * server refuses them now), and «Убрать» them (after a confirmation, rule 5). Other people's ops stay.
@@ -2085,6 +2093,17 @@ export function StoreProvider({
         const saved = store.saveEstimate({ id: estimateId, ...copy });
         const gone = dismissRejected(rid);
         return { estimateId, undo: undoTogether([saved, gone]) };
+      },
+      resaveRejectedClient: (rid) => {
+        const rec = rejectedOps.find((x) => x.id === rid);
+        const store = valueRef.current;
+        const customerId = /^\/client\/(.+)$/.exec(rec?.href ?? "")?.[1];
+        if (!rec?.clientEdit || rec.reason !== "client_changed_meanwhile" || !store || !customerId) return null;
+        const edit = rec.clientEdit;
+        if (!resaveClientOp(dbRef.current, customerId, edit)) return null;
+        // the store's own writes: `was` / `base` taken from the client the phone has now — the server's (resaveClientOp)
+        const saved = edit.k === "fields" ? store.updateCustomer(customerId, edit.patch) : saveCustomerPeople(customerId, edit.people);
+        return undoTogether([saved, dismissRejected(rid)]);
       },
       unsentIn: unsentInCompany,
       dropUnsentIn,
