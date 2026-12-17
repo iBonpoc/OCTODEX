@@ -151,7 +151,8 @@ describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () =
     const read = (p: string) => readFileSync(join(__dirname, "..", "src", ...p.split("/")), "utf8");
     // #4102 п.3: the header's panel has one «⌃ Свернуть» at most (the long contacts panel) — no pair, nothing to make «equal»
     expect(read("ui/objectHeader.tsx")).not.toMatch(/second=\{p\.onEdit/);
-    expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(2);
+    // the empty estimate's 2 × 2 (two pairs) + #4590: a group's quiet «＋ Позиция · Каталог» and «＋ Раздел · Шаблон» under the list
+    expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(4);
     expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
     // #4015 PR 7б: the visit's pair is the head's summary now — the visit says `outline`, the summary's rule makes it «equal»
     expect(read("app/visit/[id].tsx")).toMatch(/outline: step\.outline/);

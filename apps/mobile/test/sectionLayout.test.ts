@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { SECTIONS_MAX, sectionSubtotals, type CustomLine, type CustomOption, type EstimateSection } from "@octo/estimating-engine";
 import { DEFAULT_SETTINGS } from "../src/features/estimateDoc";
-import { addSection, deleteSection, layoutByKind, moveLine, moveSection, layoutUndo, renameSection, shiftLine, viewRows } from "../src/features/sectionLayout";
+import { addSection, addTarget, deleteSection, layoutByKind, moveLine, moveSection, layoutUndo, renameSection, shiftLine, viewRows } from "../src/features/sectionLayout";
 
 const L = (id: string, group: CustomLine["group"], over: Partial<CustomLine> = {}): CustomLine => ({ id, name: id, group, quantity: "1", unit: "ea", unitPriceCents: 1000, ...over });
 const opt = (lines: CustomLine[], sections?: EstimateSection[]): CustomOption => ({ id: "o", name: "Good", lines, ...(sections ? { sections } : {}) });
@@ -9,7 +9,8 @@ let n = 0;
 const nid = () => `n${++n}`;
 const ids = (o: CustomOption) => o.lines.map((l) => l.id);
 const sec = (o: CustomOption) => (o.sections ?? []).map((s) => `${s.id}${s.parentId ? `<${s.parentId}` : ""}${s.kind ? `:${s.kind}` : ""}${s.title ? `"${s.title}"` : ""}`);
-const rows = (o: CustomOption, collapsed: string[] = []) => viewRows(o, new Set(collapsed)).map((r) => (r.type === "section" ? `S:${r.section.id}${r.collapsed ? "(closed)" : ""}/${r.lineCount}` : r.type === "line" ? r.line.id : `U/${r.lineCount}`));
+const rows = (o: CustomOption, collapsed: string[] = [], adds = false) =>
+  viewRows(o, new Set(collapsed), adds).map((r) => (r.type === "section" ? `S:${r.section.id}${r.collapsed ? "(closed)" : ""}/${r.lineCount}` : r.type === "line" ? r.line.id : r.type === "add" ? `+${r.sectionId ?? ""}` : `U/${r.lineCount}`));
 
 describe("what the list shows (Р4)", () => {
   it("no sections: just the lines", () => {
@@ -30,6 +31,37 @@ describe("what the list shows (Р4)", () => {
   it("a collapsed section keeps its heading (with the count) and hides its lines and subsections", () => {
     const o = opt([L("a", "service", { sectionId: "s1" }), L("b", "service", { sectionId: "s1a" })], [{ id: "s1", title: "Roof" }, { id: "s1a", title: "Gutters", parentId: "s1" }]);
     expect(rows(o, ["s1"])).toEqual(["S:s1(closed)/2"]);
+  });
+
+  // #4590 (founder 17.12, #4588 п.1 «Б»): «＋ Позиция · Каталог» at the end of each group's own lines
+  it("with adds: a «＋» row after each open section's own lines (before its subsections), after «без раздела» and after a list with no sections", () => {
+    const o = opt([L("a", "service", { sectionId: "s1" }), L("x", "labor"), L("b", "service", { sectionId: "s1a" })], [{ id: "s1", title: "Roof" }, { id: "s1a", title: "Gutters", parentId: "s1" }, { id: "s2", title: "Yard" }]);
+    expect(rows(o, [], true)).toEqual(["S:s1/2", "a", "+s1", "S:s1a/1", "b", "+s1a", "S:s2/0", "+s2", "U/1", "x", "+"]);
+    expect(rows(opt([L("a", "service")]), [], true)).toEqual(["a", "+"]);
+    // nothing to add after: an empty list (the empty estimate has its four buttons) and a folded section
+    expect(rows(opt([]), [], true)).toEqual([]);
+    expect(rows(o, ["s1"], true)).toEqual(["S:s1(closed)/2", "S:s2/0", "+s2", "U/1", "x", "+"]);
+  });
+  it("with adds: a module's section (the measurement leads its lines) has no «＋» row of its own; without the flag nothing changes", () => {
+    const o = opt([L("m", "material", { sectionId: "g", source: { module: "gutters", key: "k" } } as Partial<CustomLine>)], [{ id: "g", kind: "module", title: "Gutters" }]);
+    // (review of #4590: the measurement's lines only — the list's end still has «＋ Позиция · Каталог», «без раздела»)
+    expect(rows(o, [], true)).toEqual(["S:g/1", "m", "+"]);
+    expect(rows(opt([L("a", "service")]))).toEqual(["a"]);
+  });
+  it("with adds: every section folded and no loose line — one «＋» at the list's end; no line yet — no «＋» (the four buttons are there)", () => {
+    const o = opt([L("a", "service", { sectionId: "s1" }), L("b", "service", { sectionId: "s2" })], [{ id: "s1", title: "Roof" }, { id: "s2", title: "Yard" }]);
+    expect(rows(o, ["s1", "s2"], true)).toEqual(["S:s1(closed)/1", "S:s2(closed)/1", "+"]);
+    expect(rows(opt([], [{ id: "s1", title: "Roof" }]), [], true)).toEqual(["S:s1/0"]);
+  });
+  it("addTarget: the group worked in last while it shows its «＋»; else the last «＋» of the list", () => {
+    const o = opt([L("a", "service", { sectionId: "s1" }), L("x", "labor")], [{ id: "s1", title: "Roof" }, { id: "s2", title: "Yard" }]);
+    const v = viewRows(o, new Set(), true);
+    expect(addTarget(v, "s1")).toBe("s1");
+    expect(addTarget(v, "s2")).toBe("s2");
+    expect(addTarget(v, undefined)).toBe(undefined); // «без раздела» — the last group
+    expect(addTarget(viewRows(o, new Set(["s1"]), true), "s1")).toBe(undefined); // folded: no «＋» there — the last group
+    expect(addTarget(v, "gone")).toBe(undefined);
+    expect(addTarget(viewRows(opt([L("a", "service", { sectionId: "s1" })], [{ id: "s1", title: "Roof" }]), new Set(), true), undefined)).toBe("s1");
   });
 });
 

@@ -15,7 +15,7 @@ exports.addCustom = async (h, name, price, qty) => {
 
 /** «Из каталога»: search, pick the thing (one thing opens its row, the cursor in the quantity), the quantity, the row folded */
 exports.addCatalog = async (h, search, item, qty) => {
-  // «Каталог» is one of the four add buttons over the lines (2×2, wave 1 п.6) — and in the empty estimate's card the same four
+  // «Каталог»: in the empty estimate — one of its four buttons; with lines — of the list's last «＋ Позиция · Каталог» row (#4590)
   await h.page.getByTestId("est-add-catalog").locator("visible=true").first().getByRole("button").click();
   await h.sheet().locator("input").first().fill(search);
   await h.sheet().getByText(item).first().click();

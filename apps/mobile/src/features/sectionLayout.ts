@@ -18,15 +18,23 @@ export type ViewRow =
   | { type: "section"; section: EstimateSection; depth: 0 | 1; lineCount: number; collapsed: boolean }
   | { type: "line"; line: CustomLine; depth: 0 | 1 }
   /** the heading over lines that belong to no section (shown when there are sections) */
-  | { type: "unsectioned"; lineCount: number };
+  | { type: "unsectioned"; lineCount: number }
+  /** #4590 (founder 17.12, #4588 п.1 «Б»): the quiet «＋ Позиция · Каталог» at the end of a group's own lines — it adds right there
+   *  (`sectionId` — the section; none — «без раздела» or a list with no sections). Never carried; a drop before it — the group's end */
+  | { type: "add"; sectionId?: string; depth: 0 | 1 };
 
 /**
  * The rows in the order they stand: each top section (its own lines, then its subsections, each with theirs), then
  * «без раздела». A collapsed section keeps its heading and hides its lines and subsections. One pass over the lines.
  */
-export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed: ReadonlySet<string> = new Set()): ViewRow[] {
+export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed: ReadonlySet<string> = new Set(), withAdds = false): ViewRow[] {
+  // #4590: the «＋» rows only once there is a line — the empty estimate has its four buttons (one way to add, one place)
+  const adds = withAdds && o.lines.length > 0;
   const counted = countedSections(o);
-  if (counted.length === 0) return o.lines.map((line) => ({ type: "line", line, depth: 0 }));
+  if (counted.length === 0) {
+    const rows: ViewRow[] = o.lines.map((line) => ({ type: "line", line, depth: 0 }));
+    return adds && rows.length ? [...rows, { type: "add", depth: 0 }] : rows;
+  }
   const known = new Set(counted.map((s) => s.id));
   const byS = new Map<string, CustomLine[]>();
   const loose: CustomLine[] = [];
@@ -46,14 +54,29 @@ export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed:
     rows.push({ type: "section", section: s, depth, lineCount: count(s), collapsed: closed });
     if (closed) return;
     for (const l of byS.get(s.id) ?? []) rows.push({ type: "line", line: l, depth });
+    // a module's section (the measurement leads its lines) takes no line by hand — as its «⋯» has no «Добавить позицию сюда»
+    if (adds && !isModule(s)) rows.push({ type: "add", sectionId: s.id, depth });
     for (const sub of subsOf.get(s.id) ?? []) emit(sub, 1);
   };
   for (const s of counted) if (!s.parentId) emit(s, 0);
   if (loose.length) {
     rows.push({ type: "unsectioned", lineCount: loose.length });
     for (const l of loose) rows.push({ type: "line", line: l, depth: 0 });
+    if (adds) rows.push({ type: "add", depth: 0 });
   }
+  // no group takes a line by hand (a module's lines only, every section folded): «＋ Позиция · Каталог» at the list's end, «без раздела»
+  // — never a list with no way to add a line (code + CRM review of #4590)
+  if (adds && !rows.some((r) => r.type === "add")) rows.push({ type: "add", depth: 0 });
   return rows;
+}
+
+/**
+ * #4590 (DS §8.2а): where the capsule's «＋» adds — the group worked in last, while it still shows its «＋» row; else the last «＋» row
+ * of the list (its group). `undefined` — «без раздела» / a list with no sections.
+ */
+export function addTarget(rows: readonly ViewRow[], last: string | undefined): string | undefined {
+  const ids = rows.filter((r): r is Extract<ViewRow, { type: "add" }> => r.type === "add").map((r) => r.sectionId);
+  return ids.includes(last) ? last : ids[ids.length - 1];
 }
 
 /* ---------------------------------- changes ---------------------------------- */
