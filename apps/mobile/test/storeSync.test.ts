@@ -1306,6 +1306,20 @@ describe("unit:storeSync — a money change the server refused stays visible (do
     expect(stored()).toEqual([]);
     expect(v(r).rejectedOps).toEqual([]);
   });
+  it("#795: a save answered with the server's version — my next save of that estimate in the queue goes with it (no false conflict)", async () => {
+    const save = (id: string, base?: object) => ({ id, op: { k: "estimate.save", id: "e-795", versionId: `v-${id}`, ...(base ? { base } : {}) }, at: AGO, tries: 0, owner: u1c1 });
+    seedOutbox(save("s1", { versionId: "v-1", rowVersion: 3 }), save("s2", { versionId: "v-1", rowVersion: 3 }));
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    (server.sends.at(-1)!.d.resolve as (x: unknown) => void)({ estimate: { id: "e-795", base: { versionId: "v-1", rowVersion: 4 } } });
+    await settle();
+    await wait(50);
+    await settle();
+    const next = server.sends.at(-1)!.op as { k: string; base?: unknown };
+    expect(server.sends.length).toBe(2);
+    expect(next.base).toEqual({ versionId: "v-1", rowVersion: 4 });
+  });
   it("a refusal before the last try is a try, not a «не записано»", async () => {
     seedOutbox({ id: "pay", op: { k: "invoice.pay", invoiceId: "i1", paymentId: "p1", customerId: "c", amountCents: 300, method: "cash" }, at: AGO, tries: 1, owner: u1c1 });
     const r = await start();

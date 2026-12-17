@@ -32,6 +32,9 @@ export const REJECT_REASONS = {
   estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
   // #2474 (cloud/ops.ts saveEstimate): an edit made while the client signed meanwhile — the signature stays, the edit is not saved
   estimate_signed_meanwhile: "est.rej.signedMeanwhileWhy",
+  // #795 (migration 20261118130000, save_estimate_version 9 arguments): another phone saved or sent the estimate first — the
+  // edits are kept on the card for «Сделать копию»; the server's hint is row_version_conflict (rejectedOf names it so)
+  estimate_changed_meanwhile: "est.rej.changedMeanwhileWhy",
   // step 17 C3 (migration 20261109120000): the merge of two clients
   merge_payment_in_flight: "clientDup.rej.inFlight",
   merge_already_merged: "clientDup.rej.merged",
@@ -127,12 +130,16 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
   // #2474: the client signed while the phone's edit waited — the signature stays, the card says the edit was not saved
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
-  if (op.k === "estimate.save" && reason === "estimate_signed_meanwhile") {
+  // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»
+  const changed = op.k === "estimate.save" && hint === "row_version_conflict";
+  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed)) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
     };
-    return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason, estimateEdit };
+    return changed
+      ? { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.changedMeanwhile", reason: "estimate_changed_meanwhile", estimateEdit }
+      : { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason: "estimate_signed_meanwhile", estimateEdit };
   }
   // #2478: «don't sign — change it» queued while the client signed another version — that signature stays, the card says so
   if (op.k === "estimate.reopen" && reason === "estimate_signed_meanwhile") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason };

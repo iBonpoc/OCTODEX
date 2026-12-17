@@ -20,7 +20,8 @@ import { keepTakenBack, keptHere, setMemoryRecords, sweepSoon } from "./localFil
 import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
-import { applyOp, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { applyOp, estimateBaseAfter, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
@@ -1225,6 +1226,24 @@ export function StoreProvider({
             if (marked !== dbRef.current) {
               dbRef.current = marked;
               setDb(marked);
+            }
+          }
+          // #795: the estimate's version on the server now — the estimate on the phone and this person's saves still waiting
+          // take it (their own edits are no conflict); after another op on it (a send locks the version) it is read, but only
+          // when a save waits
+          const estId = sent?.estimate ? sent.estimate.id : movesEstimateVersion(item.op);
+          const base = sent?.estimate ? sent.estimate.base
+            : estId && savesWaiting(outboxRef.current, w, estId) ? await estimateBaseAfter(estId, w.userId) : null;
+          if (estId && base && !stale(gen)) {
+            const rebased = rebaseEstimateSaves(outboxRef.current, w, estId, base);
+            if (rebased !== outboxRef.current) {
+              outboxRef.current = rebased;
+              setOutbox(outboxRef.current);
+            }
+            const known = withEstimateBase(dbRef.current, estId, base);
+            if (known !== dbRef.current) {
+              dbRef.current = known;
+              setDb(known);
             }
           }
           if (!still()) break;
@@ -3117,7 +3136,7 @@ export function StoreProvider({
             // #4529: a new estimate on a lead, or a lead given to it — the lead is «На связи» (as the server's t60 on estimates)
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
-          { k: "estimate.save", id, versionId, customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          { k: "estimate.save", id, versionId, ...(prev?.serverVersion ? { base: prev.serverVersion } : {}), customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
       approveEstimate: (id, a) => {

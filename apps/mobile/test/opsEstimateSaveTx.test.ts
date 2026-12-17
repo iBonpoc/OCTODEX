@@ -98,9 +98,17 @@ describe("unit:opsEstimateSaveTx", () => {
     expect((e as PermanentError).message).toBe("no right");
     expect(tables.some((t) => t.table === "estimate_line_items")).toBe(false);
   });
-  it("a server without the function (PGRST202): the separate requests, as before", async () => {
-    answers = [{ error: { code: "PGRST202", message: "no function" }, status: 404 }];
+  it("a server without the function (PGRST202 for both): the separate requests, as before", async () => {
+    answers = [{ error: { code: "PGRST202", message: "no function" }, status: 404 }, { error: { code: "PGRST202", message: "no function" }, status: 404 }];
     await applyOp(op(), "co-1", "u-1");
     expect(tables.some((t) => t.table === "estimate_line_items" && t.kind === "insert")).toBe(true);
+  });
+  it("#795: a server before the 9-argument save (PGRST202) — the 7-argument one, in one transaction as before", async () => {
+    answers = [{ error: { code: "PGRST202", message: "no function" }, status: 404 }];
+    await applyOp(op(), "co-1", "u-1");
+    expect(rpcs.map((r) => r.fn)).toEqual(["save_estimate_version", "save_estimate_version"]);
+    expect(rpcs[0]!.args).toHaveProperty("p_base_row_version");
+    expect(rpcs[1]!.args).not.toHaveProperty("p_base_row_version");
+    expect(tables.some((t) => t.table === "estimate_line_items")).toBe(false);
   });
 });

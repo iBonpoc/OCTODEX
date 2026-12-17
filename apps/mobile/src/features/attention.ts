@@ -113,6 +113,8 @@ export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: Rej
   // #2657: the edits are kept right here — copy or reset them (not «open the estimate»: its edits are not there); who may not make the
   // copy (a tech where he is not assigned, #2674 Б2′) is told the office does
   r.reason === "estimate_signed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.choice.why" : "est.rej.choice.whyOffice") :
+  // #795: another phone saved or sent it first — the edits kept here the same way
+  r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.changed.why" : "est.rej.changed.whyOffice") :
   // a refusal we can explain: its own words (outboxRejected REJECT_REASONS)
   r.reason ? rejectReasonKey(r.reason, r.kind) :
   // settings changed by someone else first: not «the module is off» — read again, make the change again (review #374 №3)
