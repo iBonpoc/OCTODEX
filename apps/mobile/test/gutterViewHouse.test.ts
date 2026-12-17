@@ -30,7 +30,8 @@ describe("#4500: «Что на доме» — карточки", () => {
     expect(cards[0]!.title).toMatch(/^5″ K-Style/);
     expect(cards[1]!.title).toMatch(/^6″ K-Style/);
     expect(cards[2]).toMatchObject({ qty: "2 шт" });
-    expect(cards[3]).toMatchObject({ title: "Углы", qty: "1 шт", figure: "1" });
+    expect(cards[3]).toMatchObject({ title: "Углы", qty: "1 шт" });
+    expect(cards[3]!.figure).toBeUndefined(); // the count once (design-review): no bare «1» where the lengths stand
   });
   it("раскрытая: каждый участок с длиной, этаж — только выше первого; downspout с низом; углы по видам", () => {
     expect(cards[0]!.facts.map((f) => f.label)).toEqual(["Gutter 1", "Gutter 2"]);

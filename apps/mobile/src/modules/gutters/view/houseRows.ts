@@ -16,8 +16,8 @@ export interface HouseCard {
   title: string;
   /** «3 шт» — under the name */
   qty: string;
-  /** the length along the wall (a count for the corners) — on the right */
-  figure: string;
+  /** the length along the wall — on the right; none for the corners (their count is «N шт» already, design-review #4500) */
+  figure?: string;
   facts: HouseFact[];
 }
 
@@ -70,7 +70,6 @@ export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corne
       key: "corners",
       title: t(k("corners")),
       qty: t(k("houseN"), { n: spec.corners.length }),
-      figure: String(spec.corners.length),
       facts: (["out", "in", "bay"] as const).filter((x) => by.has(x)).map((x) => ({ label: t(k(`houseCorner.${x}`)), value: t(k("houseN"), { n: by.get(x)! }) })),
     });
   }
