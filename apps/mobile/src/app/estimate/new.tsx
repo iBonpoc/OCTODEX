@@ -7,7 +7,7 @@ import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo
 import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
-import type { CatalogItem, EstimateDoc, EstimateTemplate } from "@/data/types";
+import type { CatalogItem, EstimateBase, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
 import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
@@ -121,6 +121,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [propertyId, setPropertyId] = useState(fromEdit?.propertyId ?? existing?.propertyId ?? draft?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
   /** #2381: the estimate's `savedAt` when its edit began (kept in the draft): the conflict is «the store's savedAt ≠ this» */
   const [baseSavedAt, setBaseSavedAt] = useState<string | undefined>(() => (existing ? (fromEdit ? fromEdit.baseSavedAt : markOf(existing)) : undefined));
+  // #795: the server's version this edit began from (kept with the edit's draft) — the save carries it, the server refuses one made
+  // from an older version (another phone saved meanwhile) instead of writing over it; it moves with baseSavedAt («Мои», «Сбросить»)
+  const [baseServer, setBaseServer] = useState<EstimateBase | undefined>(() => (existing ? (fromEdit ? fromEdit.baseServer : existing.serverVersion) : undefined));
   // E3 (S5t): a template to start from — given by the templates screen, or picked in «С чего начать?»
   const seeCosts = seesCosts(db, store.role, store.mode);
   // #1837: what a write carries — a template's costs the phone holds go into the estimate (and back) unless the server
@@ -239,9 +242,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [opened, setOpened] = useState(() => ({ snapshot: draftSnapshot(held), restored: !!draft }));
   useEffect(() => {
     if (!ctx) return;
-    const d: EstimateDraft = { ctx, at: new Date().toISOString(), estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, ...(isEditCtx(ctx) ? { baseSavedAt } : {}) };
+    const d: EstimateDraft = { ctx, at: new Date().toISOString(), estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, ...(isEditCtx(ctx) ? { baseSavedAt, ...(baseServer ? { baseServer } : {}) } : {}) };
     setDrafts((list) => nextDrafts(list, d, opened, Date.now()), keyOfDrafts);
-  }, [ctx, estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, opened, setDrafts, keyOfDrafts, baseSavedAt]);
+  }, [ctx, estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, opened, setDrafts, keyOfDrafts, baseSavedAt, baseServer]);
   /** #2381: there are edits not saved («Отменить» shows only then — founder 21.11): this place's draft is on the phone */
   const dirty = !!ctx && !tplEdit && drafts.list.some((x) => x.ctx === ctx);
   const [dialog, ask] = useConfirm();
@@ -856,6 +859,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setDraft(undefined);
     setOpened({ snapshot: draftSnapshot(fresh), restored: false });
     setBaseSavedAt(markOf(live));
+    setBaseServer(live.serverVersion);
     setDoc(fresh.doc);
     setCur(Math.max(0, fresh.doc.options.findIndex((o) => o.recommended)));
     setTitle(fresh.title);
@@ -1038,6 +1042,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         ? NO_UNDO
         : store.saveEstimate({
             id: estimateId, customerId: made?.customerId ?? customer.id, propertyId: made?.propertyId ?? property.id, doc: clean, leadId: params.leadId, templateId,
+            // #795: the version this edit began from (none for a new estimate — then the store has none either)
+            ...(existing ? { base: baseServer ?? null } : {}),
             title: title.trim() || estimateTitle(clean, t("ue.title")),
           });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
@@ -1097,7 +1103,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       });
       if (k === "theirs") resetToSaved();
       // mine: the edits go on, made over the version now in the store — «Готово» does not ask again for the same change
-      else if (takeMine(k) && live) setBaseSavedAt(markOf(live));
+      else if (takeMine(k) && live) {
+        setBaseSavedAt(markOf(live));
+        setBaseServer(live.serverVersion);
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.companyLoaded]);

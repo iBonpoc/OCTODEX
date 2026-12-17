@@ -5294,7 +5294,7 @@ export const en: Dict = {
   "est.rej.changedMeanwhile": "The estimate was changed on another phone while your edits waited for the network — they were not saved to it",
   "est.rej.changedMeanwhileWhy": "The estimate was already changed or sent from another phone. Open it, check it and make your edits again.",
   "est.rej.changed.title": "The estimate was changed on another phone before your edits",
-  "est.rej.changed.text": "Your edits are kept on this phone but did not go into the estimate — the other edits were not overwritten. A copy is a new draft with your edits.",
+  "est.rej.changed.text": "Your edits are kept on this phone but did not get into the estimate — the other phone's edits stay. The copy is a new draft with your edits.",
   "est.rej.changed.why": "Your edits are kept here; the estimate was already changed from another phone. Make a copy of the estimate from them or reset them.",
   "est.rej.changed.whyOffice": "Your edits are kept only on this phone; the estimate was already changed from another one. To make a copy, ask the office to assign you to this property.",
   // visit payment refused by the server (#857 О1) — the tech hands it to the office

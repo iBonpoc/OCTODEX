@@ -1001,7 +1001,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("estimates").update({ current_version_id: op.versionId }).eq("id", op.id));
     }
     case "estimate.save":
-      return saveEstimate(op, c);
+      return saveEstimate(op, c, userId);
     case "estimate.approve": {
       if (op.channel === "on_site") {
         // the client signs on an employee's device (spec 35 §4д п.10). The office sends first, as before (a draft gets its
@@ -1562,7 +1562,7 @@ async function reopenSigned(id: string, reason: string | null, signedOptionId: s
  * options and line items mirrored from the doc (same ids), costs in the restricted side table.
  * The doc without costs is kept in estimate_versions.calc_inputs for the app and the client page.
  */
-async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string): Promise<OpResult | undefined> {
+async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, userId: string): Promise<OpResult | undefined> {
   await run(
     ins("estimates", { id: op.id, company_id: c, customer_id: op.customerId, property_id: op.propertyId, lead_id: op.leadId ?? null, title: op.title, created_via: op.templateId ? "template" : "manual", number: "" }),
   );
@@ -1583,9 +1583,10 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string):
   // #795: the version this edit was made from is not the server's any more (someone saved or sent it meanwhile): refused for
   // good before anything is written — the edits stay on a card («Сделать копию»). The server checks it again under its lock
   // (save_estimate_version, 9 arguments); this check keeps the writes below (back to a draft, a new version) from happening
-  if (op.base && !(await baseIsCurrent(op.id, est.current_version_id as string | null, op.base))) {
-    throw new PermanentError("the estimate was changed on another phone", 409, "40001", "row_version_conflict");
-  }
+  // A repeat of this very save (its answer was lost, the queue sends it again) is no conflict: the server has it already —
+  // saved again over the version it made (code-reviewer №3)
+  const base = op.base ? await baseToSend(op, est.current_version_id as string | null, userId) : undefined;
+  if (base === null) throw new PermanentError("the estimate was changed on another phone", 409, "40001", "row_version_conflict");
   if (est.status === "awaiting_countersign") {
     await reopenSigned(op.id, null, op.signedOptionId);
     est.status = "draft";
@@ -1641,7 +1642,11 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string):
   // #795: the 9-argument save checks the base and answers the saved version's row_version; a server before that migration
   // (PGRST202) — the 7-argument one, as before (no check there: the check above stays)
   const saveTx = async (doc: unknown) => {
-    const checked = await supabase.rpc("save_estimate_version", { ...txArgs(doc), p_base_version_id: op.base?.versionId ?? null, p_base_row_version: op.base?.rowVersion ?? null });
+    const a = txArgs(doc);
+    const checked = await supabase.rpc("save_estimate_version", {
+      p_estimate_id: a.p_estimate_id, p_version_id: a.p_version_id, p_title: a.p_title, p_version: a.p_version, p_options: a.p_options, p_lines: a.p_lines,
+      p_costs: a.p_costs, p_base_version_id: base?.versionId ?? null, p_base_row_version: base?.rowVersion ?? null,
+    });
     if (checked.error?.code !== "PGRST202") return checked;
     return supabase.rpc("save_estimate_version", txArgs(doc));
   };
@@ -1669,15 +1674,42 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string):
   if (clientMoved) {
     await run(supabase.from("estimates").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.id).eq("status", "draft"));
   }
-  // #795: the version the server has now — this phone's next save of the estimate is checked against it
-  return typeof saved === "number" && versionId ? { estimate: { id: op.id, base: { versionId, rowVersion: saved } } } : undefined;
+  // #795: the version the server has now — this phone's next save of the estimate is checked against it (a server before the
+  // 9-argument save answers nothing: read, only when this person wrote it — code-reviewer №6)
+  if (typeof saved === "number" && versionId) return { estimate: { id: op.id, base: { versionId, rowVersion: saved } } };
+  const after = await estimateBaseAfter(op.id, userId);
+  return after ? { estimate: { id: op.id, base: after } } : undefined;
 }
 
-/** #795: the version an edit was made from is still the estimate's current one, at the same row_version */
-async function baseIsCurrent(estimateId: string, currentVersionId: string | null, base: EstimateBase): Promise<boolean> {
-  if (currentVersionId !== base.versionId) return false;
-  const { data } = await read(supabase.from("estimate_versions").select("row_version").eq("id", base.versionId).eq("estimate_id", estimateId).maybeSingle());
-  return !!data && Number(data.row_version) === base.rowVersion;
+/**
+ * #795: the base the save goes with. The version the edit was made from is still the current one at the same row_version — that
+ * base. The server has this very save already (a repeat after a lost answer: the current version is the one this op made, or
+ * the same version written last by this person with this document's save time) — the version as it is now. Else null: a
+ * conflict (another phone saved or sent it meanwhile).
+ */
+async function baseToSend(op: Extract<Op, { k: "estimate.save" }>, currentVersionId: string | null, userId: string): Promise<EstimateBase | null> {
+  const base = op.base!;
+  if (!currentVersionId) return null;
+  const { data } = await read(supabase.from("estimate_versions").select("row_version, updated_by, saved_at:calc_inputs->>savedAt").eq("id", currentVersionId).eq("estimate_id", op.id).maybeSingle());
+  if (!data || typeof data.row_version !== "number") return null;
+  const now: EstimateBase = { versionId: currentVersionId, rowVersion: data.row_version };
+  if (currentVersionId === base.versionId && data.row_version === base.rowVersion) return now;
+  const savedAt = (op.doc as { savedAt?: unknown }).savedAt;
+  const mine = data.updated_by === userId && (currentVersionId === op.versionId || (typeof savedAt === "string" && data.saved_at === savedAt));
+  return mine ? now : null;
+}
+
+/** #795: the estimate's current version and its row_version now (before this person's op on it): who wrote it does not matter */
+export async function estimateBaseNow(estimateId: string): Promise<EstimateBase | null> {
+  try {
+    const { data: e } = await read(supabase.from("estimates").select("current_version_id").eq("id", estimateId).maybeSingle());
+    const vid = (e?.current_version_id as string | null) ?? null;
+    if (!vid) return null;
+    const { data: v } = await read(supabase.from("estimate_versions").select("row_version").eq("id", vid).maybeSingle());
+    return v && typeof v.row_version === "number" ? { versionId: vid, rowVersion: v.row_version } : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

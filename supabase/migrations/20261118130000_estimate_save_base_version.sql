@@ -29,7 +29,9 @@ begin
   end if;
   -- no base: an estimate this phone made and never read back from the server — nothing to compare (as before)
   if p_base_version_id is not null then
-    select v.row_version into v_rv from public.estimate_versions v where v.id = p_base_version_id and v.estimate_id = p_estimate_id;
+    -- locked too (security-check №1): a direct write of the version (an older build's separate requests) never slips in between
+    -- the check and the save; the order stays «the estimate, then its version» (no deadlock with send_estimate)
+    select v.row_version into v_rv from public.estimate_versions v where v.id = p_base_version_id and v.estimate_id = p_estimate_id for update;
     if v_current is distinct from p_base_version_id or v_rv is distinct from p_base_row_version then
       raise exception 'save_estimate_version: the estimate was changed on another phone' using errcode = '40001', hint = 'row_version_conflict';
     end if;

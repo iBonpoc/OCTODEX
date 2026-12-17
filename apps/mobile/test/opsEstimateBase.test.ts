@@ -72,6 +72,44 @@ describe("unit:opsEstimateBase — #795", () => {
     const r = await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 } }), "co-1", "u-1");
     expect(r).toEqual({ estimate: { id: "e-1", base: { versionId: "v-new", rowVersion: 7 } } });
   });
+  it("a signed estimate edited from an older version: no reopen, the signature stays (nothing written)", async () => {
+    found.estimates = { status: "awaiting_countersign", current_version_id: "v-1" };
+    found.estimate_versions = { locked_at: "2026-12-17T08:00:00Z", version_no: 1, row_version: 9, updated_by: "u-2" };
+    const e = await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 }, fromStatus: "awaiting_countersign" }), "co-1", "u-1").then(() => undefined, (x: unknown) => x);
+    expect((e as PermanentError).hint).toBe("row_version_conflict");
+    expect(rpcs).toEqual([]);
+    expect(writes.map((w) => `${w.table}:${w.kind}`)).toEqual(["estimates:upsert"]);
+  });
+  it("a sent estimate edited from an older version: not turned back into a draft, no new version", async () => {
+    found.estimates = { status: "sent", current_version_id: "v-1" };
+    found.estimate_versions = { locked_at: "2026-12-17T08:00:00Z", version_no: 1, row_version: 5, updated_by: "u-2" };
+    const e = await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 } }), "co-1", "u-1").then(() => undefined, (x: unknown) => x);
+    expect((e as PermanentError).hint).toBe("row_version_conflict");
+    expect(writes.map((w) => `${w.table}:${w.kind}`)).toEqual(["estimates:upsert"]);
+  });
+  it("a repeat of this very save (its answer was lost): no conflict — saved again over what it made (code-reviewer №3)", async () => {
+    // the same version, written last by me with this document's save time
+    found.estimate_versions = { locked_at: null, version_no: 1, row_version: 4, updated_by: "u-1", saved_at: "2026-12-17T09:00:00Z" };
+    await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 }, doc: { ...doc, savedAt: "2026-12-17T09:00:00Z" } }), "co-1", "u-1");
+    expect(rpcs[0]!.args).toMatchObject({ p_base_version_id: "v-1", p_base_row_version: 4 });
+    // the new version this op made is the current one already (a sent estimate edited)
+    rpcs.length = 0;
+    found.estimates = { status: "draft", current_version_id: "v-new" };
+    found.estimate_versions = { locked_at: null, version_no: 2, row_version: 2, updated_by: "u-1" };
+    await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 } }), "co-1", "u-1");
+    expect(rpcs[0]!.args).toMatchObject({ p_base_version_id: "v-new", p_base_row_version: 2 });
+    // someone else's save with the same moment is still a conflict
+    rpcs.length = 0;
+    found.estimates = { status: "draft", current_version_id: "v-1" };
+    found.estimate_versions = { locked_at: null, version_no: 1, row_version: 4, updated_by: "u-2", saved_at: "2026-12-17T09:00:00Z" };
+    const e = await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 }, doc: { ...doc, savedAt: "2026-12-17T09:00:00Z" } }), "co-1", "u-1").then(() => undefined, (x: unknown) => x);
+    expect((e as PermanentError).hint).toBe("row_version_conflict");
+  });
+  it("a server before the 9-argument save answers nothing: the version is read (when I wrote it last) — code-reviewer №6", async () => {
+    rpcData = null;
+    const r = await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 } }), "co-1", "u-1");
+    expect(r).toEqual({ estimate: { id: "e-1", base: { versionId: "v-1", rowVersion: 3 } } });
+  });
   it("no base (made on this phone, or an older build's op): no check, saved as before", async () => {
     found.estimate_versions = { locked_at: null, version_no: 1, row_version: 99 };
     await applyOp(op(), "co-1", "u-1");

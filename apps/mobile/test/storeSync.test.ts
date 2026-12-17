@@ -50,6 +50,8 @@ const server = {
   sends: [] as { op: unknown; companyId: string; userId: string; d: Deferred<void> }[],
   points: [] as Deferred<string>[],
   renewed: 0,
+  baseNow: null as unknown,
+  baseAfter: null as unknown,
 };
 vi.mock("@/cloud/repo", async (orig) => ({
   ...(await orig<object>()),
@@ -67,6 +69,9 @@ vi.mock("@/cloud/ops", async (orig) => ({
     return d.promise;
   },
   renewSession: async () => void (server.renewed += 1),
+  // #795: the estimate's version before / after an op of this person (the server's answer in each test)
+  estimateBaseNow: async () => server.baseNow,
+  estimateBaseAfter: async () => server.baseAfter,
   sendVisitPoint: () => {
     const d = deferred<string>();
     server.points.push(d);
@@ -1332,6 +1337,33 @@ describe("unit:storeSync — a money change the server refused stays visible (do
     const next = server.sends.at(-1)!.op as { k: string; base?: unknown };
     expect(server.sends.length).toBe(2);
     expect(next.base).toEqual({ versionId: "v-1", rowVersion: 4 });
+  });
+  it("#795: save → send → save without the network: after my send my waiting save takes the locked version (no false conflict)", async () => {
+    const save = (id: string, base?: object) => ({ id, op: { k: "estimate.save", id: "e-796", versionId: `v-${id}`, ...(base ? { base } : {}) }, at: AGO, tries: 0, owner: u1c1 });
+    server.baseNow = { versionId: "v-1", rowVersion: 4 };
+    server.baseAfter = { versionId: "v-1", rowVersion: 5 };
+    seedOutbox({ id: "snd", op: { k: "estimate.send", id: "e-796" }, at: AGO, tries: 0, owner: u1c1 }, save("s2", { versionId: "v-1", rowVersion: 4 }));
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.resolve();
+    await settle();
+    await wait(50);
+    await settle();
+    expect((server.sends.at(-1)!.op as { base?: unknown }).base).toEqual({ versionId: "v-1", rowVersion: 5 });
+    server.baseNow = null;
+    server.baseAfter = null;
+  });
+  it("#795: a save refused because another phone saved first — the card at once, the edits kept (no five tries)", async () => {
+    seedOutbox({ id: "s9", op: { k: "estimate.save", id: "e-797", versionId: "v-9", customerId: "c", propertyId: "p", title: "T", doc: { options: [], settings: {} }, costs: {}, base: { versionId: "v-1", rowVersion: 1 } }, at: AGO, tries: 0, owner: u1c1 });
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(Object.assign(new Error("changed"), { status: 409, code: "40001", hint: "row_version_conflict" }));
+    await settle();
+    await wait(300);
+    expect(stored()).toEqual([]);
+    expect(v(r).rejectedOps).toMatchObject([{ id: "s9", reason: "estimate_changed_meanwhile", what: "estimate" }]);
   });
   it("a refusal before the last try is a try, not a «не записано»", async () => {
     seedOutbox({ id: "pay", op: { k: "invoice.pay", invoiceId: "i1", paymentId: "p1", customerId: "c", amountCents: 300, method: "cash" }, at: AGO, tries: 1, owner: u1c1 });
