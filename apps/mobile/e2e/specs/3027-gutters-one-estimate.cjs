@@ -5,9 +5,10 @@
  *    the drawing edited → «Готово» → the draft follows (more gutter), the outlet line stays as it was, still one estimate;
  * B) a lead whose estimate is SENT: a new measurement from the lead → «Готово» → it goes INTO that estimate (its section), the estimate stays
  *    the lead's one (its new version), its own lines stay; the card says «Изменена после отправки» and the editor «Отправить изменения» (#3058).
+ *    #4490: the toast's «Вернуть» takes it all back — the estimate «отправлена» again, the same send time, its own lines only; «Готово» again joins.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, backToCanvas, savedOnce, freeLead, enableGutters } = require("../gutters.cjs");
+const { skipLength, openView, backToCanvas, savedOnce, freeLead, enableGutters, pressUndo } = require("../gutters.cjs");
 const { todayKey } = require("../companyTime.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -105,6 +106,19 @@ exports.run = async (h) => {
   await waitFor(async () => (await estimatesOf(mid2)).some((e) => e.id === sent.id), `the drawing went into ${sent.number} by itself`);
   // #3674: the toast names the estimate it went into
   await waitFor(async () => (await toastText()).includes(`Замер добавлен в смету ${sent.number}`), `the toast: «Замер добавлен в смету ${sent.number}» («${await toastText()}»)`);
+  // #4490: «Вернуть» — the lines and the status as they were (sent, its send time, not «Изменена после отправки»)
+  await pressUndo(p, "Замер добавлен");
+  const ownKeys = (e) => e.doc.options[0].lines.map((l) => l.id).join(",");
+  await waitFor(async () => {
+    const e = (await db()).estimates.find((x) => x.id === sent.id);
+    return !!e && e.status === "sent" && e.sentAt === sent.sentAt && !e.lastSentAt === !sent.lastSentAt && ownKeys(e) === ownKeys(sent);
+  }, `«Вернуть»: ${sent.number} is sent again with its own lines only (${JSON.stringify(((await db()).estimates.find((x) => x.id === sent.id) || {}).status)})`);
+  h.expect((await estimatesOf(mid2)).length === 0, "«Вернуть»: no estimate has the measurement's lines");
+  await waitFor(async () => !/Изменена после отправки/.test(await p.locator("body").innerText()), "«Вернуть»: the card no longer says «Изменена после отправки»");
+  // «Готово» again: it goes in again by itself
+  await backToCanvas(p);
+  await openView(p);
+  await waitFor(async () => (await estimatesOf(mid2)).some((e) => e.id === sent.id), `«Готово» again: the drawing went into ${sent.number} again`);
   // #3678 п.3: the lead stays where it was (its estimate is still out with the client until it is sent again) — «Чей ход» does not move
   const leadSent = d0.leads.find((l) => l.id === sent.leadId);
   h.expect((await db()).leads.find((l) => l.id === sent.leadId).status === leadSent.status, `the lead's status stays «${leadSent.status}»`);

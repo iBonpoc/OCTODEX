@@ -19,6 +19,7 @@ import { docWho } from "../docWho";
 import { clientLangOf, makeEstimate, pageIdOf, type MakeResult } from "../estimateLink";
 import { toMeasurement } from "../geometry";
 import { lineDescribe } from "../lineDescribe";
+import { moduleNamed } from "../moduleNamed";
 import { partName } from "../prices";
 import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
 import { blueprint, sheetPage } from "./blueprint";
@@ -66,6 +67,7 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
     name: (p) => partName(tc, p, fmt),
     // #4495: what the «Materials» appendix added (the end caps' sides, the downspout's sticks) is the line's own description
     describe: lineDescribe(tc, fmt),
+    autoNamed: moduleNamed,
     fallbackTitle: tc("mod.gutters.title"),
     // #4495 (founder 16.12: the title said «5″ K-Style Gutter · Aluminum · …»): never named by its lines — «Gutters — address / name», else «Gutters»
     title: where ? tc("mod.gutters.est.title", { name: tc("mod.gutters.title"), place: where }) : tc("mod.gutters.title"),
