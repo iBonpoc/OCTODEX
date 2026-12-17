@@ -45,6 +45,21 @@ export function fitScale(nat: number, room: number, min: number = font.fitMinSca
 }
 
 /**
+ * #4593 (founder 17.12, #4588 п.5 А; DS §12.12): an object's big title — up to `font.fitLines` (2) lines at full size, with a large
+ * system text size (`fontScale` ≥ `fitLinesLargeFrom`) up to `fitLinesLarge` (3); a longer one shrinks down to `fitMinScale` in those
+ * lines, then «…». `nat` — its one-line natural width, `room` — the line's width. Words do not fill the lines to the end, so every
+ * line after the first counts `WRAP_FILL` of the room. `lines` 1 — the one-line title as before.
+ */
+export const WRAP_FILL = 0.85;
+export function fitLines(nat: number, room: number, fontScale = 1): { lines: number; scale: number } {
+  "worklet";
+  if (!(nat > 0) || !(room > 0) || room >= nat - 0.5) return { lines: 1, scale: 1 };
+  const lines = fontScale >= font.fitLinesLargeFrom ? font.fitLinesLarge : font.fitLines;
+  const cap = room * (1 + (lines - 1) * WRAP_FILL);
+  return { lines, scale: nat <= cap ? 1 : Math.max(font.fitMinScale, cap / nat) };
+}
+
+/**
  * #3697: a one-line fit's natural width belongs to the text (and the system text size) it was measured for. Read for another text it
  * is 0 — «measure again» in the SAME drawing that shows the new words (the measuring layer is keyed by `fitKey` and remounts, so its
  * layout comes again). A reset by an effect after the drawing missed it: the layer had already laid out the new words with no
