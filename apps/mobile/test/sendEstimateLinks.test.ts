@@ -17,8 +17,8 @@ import { openEmail, openSms } from "../src/features/sendEstimate";
 beforeEach(() => void (opened.length = 0));
 
 describe("estimate links: no injection through the client's address or number", () => {
-  it("an address with ?cc=…&body=… opens nothing — no copy, no other letter", async () => {
-    await openEmail("a@b.com?cc=x@evil.com&body=y", "Estimate", "Hello");
+  it("an address with ?cc=…&body=… opens nothing — no copy, no other letter; and says so (#1883: never a silent «sent»)", async () => {
+    await expect(openEmail("a@b.com?cc=x@evil.com&body=y", "Estimate", "Hello")).rejects.toThrow();
     expect(opened).toEqual([]);
   });
   it("a plain address: subject and body encoded, nothing else", async () => {
