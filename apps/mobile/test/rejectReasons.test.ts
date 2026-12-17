@@ -31,6 +31,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       // #795 PR-2: another phone changed the client's fields / people or the lead's people first
       client_changed_meanwhile: "client.rej.changedMeanwhileWhy",
       lead_changed_meanwhile: "client.rej.changedMeanwhileLeadWhy",
+      // #795 PR-3: another phone changed the job first
+      job_changed_meanwhile: "job.rej.changedMeanwhileWhy",
       invoice_over_contract: "inv.rej.overContract",
       invoice_has_payments: "inv.void.rej.paid",
       invoice_void_forbidden: "inv.void.rej.role",
