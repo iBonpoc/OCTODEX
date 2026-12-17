@@ -8,6 +8,7 @@
  * Red before #1080: no tile had an <img> (the app never asked the cloud for the picture).
  * С15: a visit's photo whose row says the file has not come (upload_status 'local') is never asked of the bucket (no sign
  * request names it) — and the visit's taken photo is shown from the cloud as the client's.
+ * #4628: the same for a client's photo with no visit (ClientFiles): its row says the file has not come — never asked.
  * The data is this run's own (rule 19): a client, a place, a job, a visit and four files rows of company A made through psql (DB_URL, as 489).
  */
 const { execFileSync } = require("node:child_process");
@@ -68,6 +69,8 @@ exports.run = async (h, { seed }) => {
   // the photo not sent yet: the picture sign, no image
   const noImg = await p.locator(`[data-testid="photo-thumb-${F2}"] img`).count();
   h.expect(noImg === 0, `a photo whose file has not come is the picture sign (${noImg} images)`);
+  // #4628: a client's photo whose row says the file has not come (upload_status 'local') is never asked of the bucket either
+  h.expect(!signed.some((k) => k.includes(F2)), `#4628: the client's photo whose file has not come is never asked (${signed.join(", ")})`);
   await h.shot("tiles");
   // the viewer shows it big as well
   await tid(`photo-thumb-${F1}`).click();
