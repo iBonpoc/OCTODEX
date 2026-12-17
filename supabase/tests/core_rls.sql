@@ -151,6 +151,21 @@ grant execute on all functions in schema tst to authenticated, anon;
 -- SEED
 -- =============================================================================
 :as_super
+-- #611 (20261118160000): the app inserts no job, the server alone makes them. The fixtures below were written as the old app
+-- did — a staff member inserts a jobs row (and T47 tests the insert guard t14 on that path); for them only, the right and
+-- the old policy jobs_insert come back here and are taken away again right before T765.
+-- T768 (security-check №1): first the catalog exactly as the migrations left it — no INSERT (table or any column) for anon /
+-- authenticated, no insert policy on jobs; a migration that forgot it fails here, before the fixtures' right hides it.
+do $$ begin
+  if has_table_privilege('authenticated', 'public.jobs', 'INSERT') or has_table_privilege('anon', 'public.jobs', 'INSERT')
+     or has_any_column_privilege('authenticated', 'public.jobs', 'INSERT') or has_any_column_privilege('anon', 'public.jobs', 'INSERT')
+     or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'jobs' and cmd in ('INSERT', 'ALL')) then
+    raise exception 'FAILED: T768 the migrations leave a way to insert a job directly (#611, 20261118160000)';
+  end if;
+end $$;
+grant insert on public.jobs to authenticated;
+create policy jobs_insert on public.jobs for insert to authenticated
+  with check (app.has_role(company_id, array['owner', 'admin', 'office', 'sales']));
 -- the lock check (migration 20261108190000) stays on for every test (review #415 №1): the fixtures below lock versions
 -- written by hand with no document, which it does not check — as the old quick estimate
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -3942,7 +3957,7 @@ select id as t47_btype from public.job_types where company_id = 'cb000000-0000-0
 :as_sales_a
 insert into public.jobs (id, company_id, number, title, customer_id, property_id, type) values
   ('e4700000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '', 'Estimate visit', 'c4700000-0000-4000-8000-000000000001', 'd4700000-0000-4000-8000-000000000001', 'inspection');
-select tst.ok((select status = 'draft' and number like 'JOB-%' from public.jobs where id = 'e4700000-0000-4000-8000-000000000001'), 'a direct insert as the app makes it (lead.book) still works');
+select tst.ok((select status = 'draft' and number like 'JOB-%' from public.jobs where id = 'e4700000-0000-4000-8000-000000000001'), 'a direct insert as the old app made it (lead.book) passes the guard t14 (a fixture right since #611; refused for real — T765)');
 select tst.fails($q$insert into public.jobs (id, company_id, title, customer_id, property_id) values ('e4700000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'X', 'c4700000-0000-4000-8000-000000000001', 'd4700000-0000-4000-8000-000000000002')$q$, 'directly: the address must be a property of this client');
 select tst.fails($q$insert into public.jobs (id, company_id, title, customer_id, property_id) values ('e4700000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'X', 'c4700000-0000-4000-8000-000000000003', 'd4700000-0000-4000-8000-000000000003')$q$, 'directly: a deleted client takes no job');
 select tst.fails($q$insert into public.jobs (id, company_id, title, customer_id, property_id, job_type_id) values ('e4700000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'X', 'c4700000-0000-4000-8000-000000000001', 'd4700000-0000-4000-8000-000000000001', (select id from public.job_types where company_id = 'ca000000-0000-0000-0000-000000000000' and seed_key = 'warranty'))$q$, 'directly: an archived job type is refused');
@@ -24545,5 +24560,52 @@ select tst.ok(not has_function_privilege('anon', 'public.update_job_checked(uuid
           and (select not prosecdef from pg_proc where oid = 'public.set_job_tags(uuid,uuid[],uuid[])'::regprocedure),
   'T764 rule 18: the checked saves are for authenticated only, security invoker');
 \echo 'T761-T764 a job edited on an older copy is refused, not written over'
+
+
+-- T765–T768 (#611, migration 20261118160000; rule 16 step 2 of 20261107040000): a job is made only by the server. No staff
+-- role inserts a row into public.jobs itself — not a plain insert, not an old queue's replay (on conflict do nothing); the
+-- server function still makes one; the catalog has no INSERT right and no policy jobs_insert, UPDATE stays by columns.
+:as_super
+-- the fixtures' right (SEED) goes: from here on the catalog is the one migration 20261118160000 left
+revoke insert on public.jobs from authenticated;
+drop policy jobs_insert on public.jobs;
+insert into public.customers (id, company_id, display_name) values
+  ('c7650000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T765 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d7650000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c7650000-0000-4000-8000-000000000001', '765 Server St', 'Pasadena');
+:as_owner_a
+select tst.fails_like($q$insert into public.jobs (id, company_id, title, customer_id, property_id) values ('e7650000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T765 owner', 'c7650000-0000-4000-8000-000000000001', 'd7650000-0000-4000-8000-000000000001')$q$,
+  '%permission denied for table jobs%', 'T765 the owner does not insert a job directly');
+:as_office_a
+select tst.fails_like($q$insert into public.jobs (id, company_id, title, customer_id, property_id) values ('e7650000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T765 office', 'c7650000-0000-4000-8000-000000000001', 'd7650000-0000-4000-8000-000000000001')$q$,
+  '%permission denied for table jobs%', 'T765 the office (admin) does not insert a job directly');
+:as_sales_a
+select tst.fails_like($q$insert into public.jobs (id, company_id, number, title, customer_id, property_id, type) values ('e7650000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '', 'Estimate visit', 'c7650000-0000-4000-8000-000000000001', 'd7650000-0000-4000-8000-000000000001', 'inspection')$q$,
+  '%permission denied for table jobs%', 'T765 sales do not insert a job directly (the old lead.book row)');
+:as_tech_a
+select tst.fails_like($q$insert into public.jobs (id, company_id, title, customer_id, property_id) values ('e7650000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T765 tech', 'c7650000-0000-4000-8000-000000000001', 'd7650000-0000-4000-8000-000000000001')$q$,
+  '%permission denied for table jobs%', 'T765 the tech does not insert a job directly');
+-- T766: an old build's queue replays its insert with «on conflict do nothing» — refused the same (no silent «done»)
+:as_sales_a
+select tst.fails_like($q$insert into public.jobs (id, company_id, title, customer_id, property_id) values ('e7650000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T766 replay', 'c7650000-0000-4000-8000-000000000001', 'd7650000-0000-4000-8000-000000000001') on conflict (id) do nothing$q$,
+  '%permission denied for table jobs%', 'T766 an old queue''s replay (on conflict do nothing) is refused too');
+:as_super
+select tst.ok((select count(*) = 0 from public.jobs where id::text like 'e7650000-%'), 'T766 no job came from a direct insert');
+-- T767: the server still makes the job (security definer; its owner is not bound by the table rights)
+:as_owner_a
+select tst.ok((public.create_job('e7650000-0000-4000-8000-000000000009', 'c7650000-0000-4000-8000-000000000001', 'd7650000-0000-4000-8000-000000000001', 'T767 by function') ->> 'number') like 'JOB-%',
+  'T767 create_job still makes a job');
+:as_office_a
+update public.jobs set description = 'T767 edited' where id = 'e7650000-0000-4000-8000-000000000009';
+:as_super
+select tst.ok((select description = 'T767 edited' from public.jobs where id = 'e7650000-0000-4000-8000-000000000009'), 'T767 the office still edits an allowed column');
+-- T768: the catalog (also checked in SEED before the fixtures' right) — no INSERT for anon / authenticated, no policy jobs_insert; UPDATE by columns as before
+select tst.ok(not has_table_privilege('authenticated', 'public.jobs', 'INSERT') and not has_table_privilege('anon', 'public.jobs', 'INSERT')
+          and not has_any_column_privilege('authenticated', 'public.jobs', 'INSERT') and not has_any_column_privilege('anon', 'public.jobs', 'INSERT')
+          and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'jobs' and cmd in ('INSERT', 'ALL'))
+          and has_column_privilege('authenticated', 'public.jobs', 'description', 'UPDATE')
+          and not has_column_privilege('authenticated', 'public.jobs', 'contract_total_cents', 'UPDATE'),
+  'T768 jobs: no insert right, no insert policy; update by columns stays');
+\echo 'T765-T768 a job is made only by the server (no direct insert)'
 
 \echo 'ALL TESTS PASSED'

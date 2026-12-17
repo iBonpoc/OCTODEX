@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { MoreButton } from "@/ui/templates/parts";
@@ -336,11 +337,14 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       </View>
     );
 
+  // #4591 (DS §12.12 «Рамка срочности»): the frame says it with its icon and word too (rule 2) — «Ждёт ответа 4 мин», «Просрочено»
+  const urgent = leadUrgency(turn, settings);
+  const urgentWord = urgent ? { status: urgent, label: turn.kind === "reply" ? t("inbox.waiting", { m: fmtWait(turn.minutes, t) }) : t("st.overdue") } : undefined;
   const nowCard = (
 
           // «чей ход» once — the card's title (the step's reason, else the turn's word); the step inside without it
           main || turnWord ? (
-            <NowCard testID="lead-now" kicker={t("proto.client.now")} title={main?.reason ?? turnWord ?? statusLabel} main={main ? { ...main, reason: undefined } : undefined} second={second} />
+            <NowCard testID="lead-now" urgent={urgent} status={urgentWord} kicker={t("proto.client.now")} title={main?.reason ?? turnWord ?? statusLabel} main={main ? { ...main, reason: undefined } : undefined} second={second} />
           ) : undefined
         
   );

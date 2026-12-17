@@ -126,7 +126,8 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
       status={{ tone: v.s, label: t(v.l), draft: v.d }}
       signs={sign ? [{ tone: sign.tone, label: t(sign.key, sign.params) }] : undefined}
       // edge only for what needs the contractor: a sign or our signature; a declined estimate is done, no red edge
-      edge={sign ? sign.tone : e.status === "awaiting_countersign" ? "warn" : null}
+      // #4591 (DS §12.12 «Рамка срочности»): no coloured edge in a list row — the sign's icon, word and the group order say it
+      edge={null}
       tags={e.doc && e.doc.options.length > 1 && !e.approval ? [t("ue.nOptions", { n: e.doc.options.length })] : undefined}
       facts={{
         num: e.number,
@@ -168,8 +169,8 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       // read only: an invoice status is derived from the balance (map §5), the one place is invoiceStatusView
       status={{ tone: v.s, label: t(v.l) }}
       signs={sign ? [{ tone: sign.tone, label: t(sign.key, sign.params) }] : undefined}
-      // edge only for what needs action (overdue / due soon); a paid invoice has none
-      edge={sign ? sign.tone : null}
+      // #4591 (DS §12.12 «Рамка срочности»): no coloured edge in a list row — the sign's icon and word say it
+      edge={null}
       facts={{ num: i.number, phone: c?.phone, email: c?.phone ? undefined : c?.email, addr, work: what || undefined, due: open ? day(i.dueDate) : undefined }}
       figures={open ? [{ label: t("card.fig.total"), value: money(i.totalCents) }, { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
       progress={open && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: t("inv.paidPart", { amount: money(i.paidCents) }) } : undefined}

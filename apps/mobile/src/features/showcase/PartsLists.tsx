@@ -80,6 +80,9 @@ export function PartsLists() {
         address={{ text: "1420 Oak St", a11y: "1420 Oak St", onPress: said("1420 Oak St") }}
         main={{ label: t("visit.call"), onPress: said(t("visit.call")), testID: "showcase-now-main" }}
       />
+      {/* #4591 (DS §12.12 «Рамка срочности»): time runs — warn, time is out — bad; at rest — no frame (the card above) */}
+      <NowCard testID="showcase-now-urgent-warn" urgent="warn" kicker={t("tday.now")} status={{ status: "warn", label: t("st.late") }} title={DEMO[0]!.name} sub={DEMO[0]!.line} />
+      <NowCard testID="showcase-now-urgent-bad" urgent="bad" kicker={t("tday.now")} status={{ status: "bad", label: t("st.missed") }} title={DEMO[0]!.name} sub={DEMO[0]!.line} />
       <StatGrid testID="showcase-stat-grid">
         <StatTile label={t("money.overdue")} value="$4,120" icon="clock" warn={t("st.overdue")} selected={tile === "overdue"} onPress={() => setTile("overdue")} testID="showcase-tile-overdue" />
         <StatTile label={t("visit.amountDue")} value="$9,800" icon="invoice" selected={tile === "due"} onPress={() => setTile("due")} testID="showcase-tile-due" />
