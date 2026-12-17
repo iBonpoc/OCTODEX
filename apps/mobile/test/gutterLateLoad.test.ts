@@ -54,6 +54,18 @@ describe("unit:#811 — a measurement read before the company's data came", () =
     expect(sent.some((x) => x.kind === K.eSave && (x.payload.e as ElementRow).id === "e9")).toBe(true);
   });
 
+  it("С1б: an unread measurement already a draft — the first save changes no field; a later name change on the screen still goes", async () => {
+    const { s, sent } = harness(makeSeed());
+    const st = makeModuleStore(() => s as never, "m1");
+    expect(await st.load()).toBeNull();
+    s.db = withGutterData(s.db, putMeasurement({ ...STORED, status: "draft" }));
+    await st.save(BLANK, { save: [E], remove: [] });
+    expect(sent.filter((x) => x.kind === K.mSave)).toEqual([]);
+    await st.save({ ...BLANK, label: "Back" }, { save: [], remove: [] });
+    const m = gutterData(s.db).measurements.find((x) => x.id === "m1")!;
+    expect(m).toMatchObject({ label: "Back", leadId: "l1", propertyId: "p1" });
+  });
+
   it("С2: read after the data came — the phone's own change of a field is still written", async () => {
     const { s, sent } = harness(withGutterData(makeSeed(), putMeasurement(STORED)));
     const st = makeModuleStore(() => s as never, "m1");

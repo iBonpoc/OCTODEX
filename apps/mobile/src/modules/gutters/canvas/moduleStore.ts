@@ -75,8 +75,9 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
       if (changed.length) {
         const row = { ...own(was), ...Object.fromEntries(changed.map((k) => [k, mineNow[k]])) } as MeasurementRow;
         if (!same(row, was)) putM(row);
-        base = mineNow;
       }
+      // what the screen holds now is what its next change is counted from (#811 review: also when nothing changed here)
+      base = mineNow;
       for (const e of ch.save) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => drawnOnLead(d, withGutterData(d, putElement(e)), e.id, m.leadId), e.id);
       for (const x of ch.remove) send(K.eRemove, { id: x }, (d) => withGutterData(d, dropElement(x)));
     },

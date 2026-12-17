@@ -511,7 +511,7 @@ function DrawCanvas() {
     void forgetOldDraft();
     void mstore.load().then((v) => {
       if (!on) return;
-      read.current = true; // a read dropped (the company left meanwhile) is made again when it is back
+      read.current = true;
       if (v) {
         const d = fromElements(v.elements);
         // «saved» is what the screen would write for this drawing: only a real change is sent — opening the canvas
