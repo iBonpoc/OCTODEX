@@ -1,4 +1,5 @@
 import { Linking, Platform } from "react-native";
+import { visitUrgency } from "@/features/urgency";
 import { router } from "expo-router";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { visitDueCents } from "@/features/visitDue";
@@ -66,6 +67,8 @@ export default function Visits() {
     const soon = running ? undefined : startsIn(focus.start, Date.now(), t);
     const tel = (customer?.phone ?? lead?.phone)?.replace(/[^\d+]/g, "");
     return {
+      // #4591: late — the warn frame, missed — the bad one (the screen's one NowCard)
+      urgent: visitUrgency(st),
       kicker: t(running ? "proto.home.now" : "proto.home.next", { time: visitWhen(focus, time, t("plan5.allDay"), false) }),
       when: soon,
       status: soon ? undefined : { status: st.status, label: t(st.label) },
