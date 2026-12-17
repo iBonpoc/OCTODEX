@@ -405,6 +405,20 @@ export function moduleRejected(prev: readonly RejectedOp[], module: string, coun
   return [...freshRejected(prev, now).filter((x) => x.id !== id), rec];
 }
 
+/** #808: the card says how many wait NOW — a change made after the refusal waits with them (code-reviewer №6); the same array
+ *  when every card already says so */
+export function withModuleCounts(prev: readonly RejectedOp[], count: (module: string) => number, who: Owner | null): readonly RejectedOp[] {
+  let changed = false;
+  const out = prev.map((x) => {
+    if (x.kind !== "module.op" || !x.module || x.id !== moduleCardId(x.module, who)) return x;
+    const n = count(x.module);
+    if (n <= 0 || n === x.count) return x;
+    changed = true;
+    return { ...x, count: n };
+  });
+  return changed ? out : prev;
+}
+
 /** #808: the module is usable again and its waiting changes go — its card goes (the same array when it has none) */
 export function withoutModuleCards(prev: readonly RejectedOp[], modules: readonly string[], who: Owner | null): readonly RejectedOp[] {
   const ids = new Set(modules.map((m) => moduleCardId(m, who)));

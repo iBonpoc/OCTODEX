@@ -11,6 +11,16 @@
  * Pure: test/outboxParked.test.ts.
  */
 import { mineOf, type Owner, type OwnedItem } from "./outboxOwner";
+import type { CompanyModule } from "@/modules/registry";
+
+/**
+ * The module's row as a read shows it, in one string (enabled, terms, version). The changes are parked against the row the
+ * phone knew when the server refused them, and let go only on a read with ANOTHER row that is usable — never by the phone's
+ * clock alone: a phone whose clock is behind would think the trial still runs, send, be refused and read again every tick
+ * (code-reviewer of #808 №1).
+ */
+export const moduleRowSig = (cm: CompanyModule | undefined): string =>
+  cm ? [cm.enabled ? 1 : 0, cm.trialEndsAt ?? "", cm.paidUntil ?? "", cm.unlimited ? 1 : 0, cm.rowVersion].join("|") : "";
 
 const isMine = (o: OwnedItem, who: Owner) => !o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId);
 
@@ -44,12 +54,12 @@ export const parkedCount = (items: readonly OwnedItem[], who: Owner | null, modu
  * The module is not active on the server: every waiting change of this module of the person is parked (none erased),
  * its tries and its «не отправлено» marks cleared — the refusal is not the change's fault. Everything else stays as it is.
  */
-export function parkModuleOps(items: readonly OwnedItem[], module: string, who: Owner | null): { items: OwnedItem[]; parked: OwnedItem[] } {
+export function parkModuleOps(items: readonly OwnedItem[], module: string, who: Owner | null, rowSig = ""): { items: OwnedItem[]; parked: OwnedItem[] } {
   const parked: OwnedItem[] = [];
   const out = items.map((o) => {
     if (!who || !isMine(o, who) || o.op.k !== "module.op" || o.op.module !== module) return o;
     const { fails: _f, failSince: _s, stuck: _st, error: _e, ...rest } = o;
-    const p: OwnedItem = { ...rest, tries: 0, parked: true };
+    const p: OwnedItem = { ...rest, tries: 0, parked: true, parkedFor: rowSig };
     parked.push(p);
     return p;
   });
@@ -58,18 +68,23 @@ export function parkModuleOps(items: readonly OwnedItem[], module: string, who: 
 
 /**
  * A read showed the module usable again: the person's parked changes of every such module go back to the queue in their
- * order (the mark only goes; they were never moved). `usable` — the module as the read shows it (registry.moduleActive).
+ * order (the mark only goes; they were never moved). `usable` — the module as the read shows it (registry.moduleActive);
+ * `rowSig` — its row on that read (moduleRowSig): the same row they were parked against lets nothing go (№1 above).
  * Returns the modules let go (their cards go) and the same array when none.
  */
-export function unparkUsable(items: readonly OwnedItem[], who: Owner | null, usable: (module: string) => boolean): { items: readonly OwnedItem[]; modules: string[] } {
-  const parked = parkedModules(items, who);
-  const back = [...parked].filter((m) => usable(m));
-  if (!who || !back.length) return { items, modules: [] };
+export function unparkUsable(
+  items: readonly OwnedItem[], who: Owner | null, usable: (module: string) => boolean, rowSig: (module: string) => string,
+): { items: readonly OwnedItem[]; modules: string[] } {
+  if (!who) return { items, modules: [] };
+  const mine = mineOf(items, who).filter((o) => o.parked && o.op.k === "module.op");
+  const moduleOf = (o: OwnedItem) => (o.op.k === "module.op" ? o.op.module : "");
+  const back = [...parkedModules(items, who)].filter((m) => usable(m) && mine.some((o) => moduleOf(o) === m && o.parkedFor !== rowSig(m)));
+  if (!back.length) return { items, modules: [] };
   const go = new Set(back);
   return {
     items: items.map((o) => {
-      if (!o.parked || !isMine(o, who) || o.op.k !== "module.op" || !go.has(o.op.module)) return o;
-      const { parked: _p, ...rest } = o;
+      if (!o.parked || !isMine(o, who) || !go.has(moduleOf(o))) return o;
+      const { parked: _p, parkedFor: _f, ...rest } = o;
       return rest;
     }),
     modules: back,

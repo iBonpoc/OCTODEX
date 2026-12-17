@@ -76,12 +76,12 @@ import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
-import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, withoutModuleCards, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, withModuleCounts, withoutModuleCards, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
 import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
-import { parkedCount, parkedModules, parkModuleOps, sendableOf, unparkUsable } from "./outboxParked";
+import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, sendableOf, unparkUsable } from "./outboxParked";
 import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUnsent } from "@/features/closedCompany";
 export { mineOf, type OwnedItem } from "./outboxOwner";
 import { companyToday, setZone } from "@/features/zone";
@@ -1037,7 +1037,7 @@ export function StoreProvider({
         settingsStale.current.clear();
         // #808: the module is usable again (paid, switched on) — its waiting changes go in their order, its card goes
         if (parked.size && !fresh) {
-          const back = unparkUsable(outboxRef.current, whoRef.current, (m) => moduleActive(next.company, m));
+          const back = unparkUsable(outboxRef.current, whoRef.current, (m) => moduleActive(next.company, m), (m) => moduleRowSig(next.company?.modules?.[m]));
           if (back.modules.length) {
             outboxRef.current = [...back.items];
             setOutbox(outboxRef.current);
@@ -1187,6 +1187,8 @@ export function StoreProvider({
       outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
       setOutbox(outboxRef.current);
     }
+    // #808: the card of a module whose changes wait says how many wait now (one made after the refusal waits with them)
+    if (parkedModules(outboxRef.current, w).size) setRejected((prev) => withModuleCounts(prev, (m) => parkedCount(outboxRef.current, w, m), w) as RejectedOp[]);
     /** sent in this round: owed in the mark if the outbox write is refused */
     const sentNow: string[] = [];
     /** the mark of the op on its way kept fresh while it goes (a photo on a slow network — review of #4422 №2) */
@@ -1346,7 +1348,7 @@ export function StoreProvider({
           // the server yet; a read that shows the module usable again sends them in their order. The core's ops stay.
           if (item.op.k === "module.op" && isModuleInactive(e)) {
             const mod = item.op.module;
-            const { items: next, parked } = parkModuleOps(outboxRef.current, mod, w);
+            const { items: next, parked } = parkModuleOps(outboxRef.current, mod, w, moduleRowSig(dbRef.current.company?.modules?.[mod]));
             outboxRef.current = next;
             for (const g of parked) {
               opPause.current.delete(g.id);
@@ -1819,7 +1821,7 @@ export function StoreProvider({
     // only while something of mine can go: an op paused after a failure, waiting for a stuck one or inside the pause of
     // the queue does not hold the switch for the whole `ms` (code-review №6); one inside its «Отменить» window is waited
     // for (it goes in a few seconds, and the toast would not outlive the switch)
-    const canGo = () => Date.now() >= nextTry.current && liveOf(outboxRef.current, w, (o) => (opPause.current.get(o.id) ?? 0) > Date.now()).length > 0;
+    const canGo = () => Date.now() >= nextTry.current && liveOf(sendableOf(outboxRef.current, w), w, (o) => (opPause.current.get(o.id) ?? 0) > Date.now()).length > 0;
     while (Date.now() < end && sameOwner(whoRef.current, w) && onlineRef.current && (canGo() || inFlight.current !== null)) {
       void flush();
       await new Promise((r) => setTimeout(r, 250));

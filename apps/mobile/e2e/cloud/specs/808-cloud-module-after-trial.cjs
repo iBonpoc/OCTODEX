@@ -59,8 +59,10 @@ exports.run = async (h, { seed, admin }) => {
     psql(`update public.company_modules set paid_until = now() + interval '30 days' where company_id = '${A}' and module_key = 'gutters';`);
     await h.go("/settings/profile");
     await p.evaluate(() => window.dispatchEvent(new Event("online")));
-    const rows = await waitRows(admin, `gutter_measurements?id=in.(${M1},${M2})&select=id,label`, (r) => r.length === 2, "both measurements saved after the payment", 30000);
+    const rows = await waitRows(admin, `gutter_measurements?id=in.(${M1},${M2})&select=id,label,created_at&order=created_at.asc`, (r) => r.length === 2, "both measurements saved after the payment", 30000);
     h.expect(rows.some((r) => r.label === `808 first ${run}`) && rows.some((r) => r.label === `808 second ${run}`), `the server has what was drawn (${JSON.stringify(rows)})`);
+    // in their order: the first change reached the server first (each insert is its own request, its own now())
+    h.expect(rows[0].id === M1 && rows[0].created_at < rows[1].created_at, `in the order they were made (${JSON.stringify(rows)})`);
     await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").length === 0, null, { timeout: 15000 });
     h.expect((await p.getByTestId(cardId).count()) === 0, "the card is gone once they are saved");
   } finally {

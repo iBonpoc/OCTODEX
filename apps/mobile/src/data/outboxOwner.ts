@@ -32,6 +32,8 @@ export type OwnedItem = OutboxItem & {
    * not sent, until a read shows the module usable again. Older versions keep it (and simply send the op).
    */
   parked?: true;
+  /** the module's row (outboxParked.moduleRowSig) the server refused it against: only another row lets it go */
+  parkedFor?: string;
 };
 
 /**

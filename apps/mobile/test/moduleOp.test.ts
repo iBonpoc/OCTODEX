@@ -422,7 +422,8 @@ describe("unit:moduleOp — the store (C2c, rule 5, rule 6, О2)", () => {
     appActive.cb?.();
     await settle();
     expect(server.sends.filter((x) => (x.op as Op).k === "module.op")).toHaveLength(1);
-    expect(v().rejectedOps[0]!.count).toBe(3);
+    // the card says how many wait now: the new one counts (code-reviewer of #808 №6)
+    expect(v().rejectedOps[0]!.count).toBe(4);
 
     // С2: the read (nothing else to send, so it is not held) — the module still over: the phone's copy stays, nothing goes
     const over = (seed: ReturnType<typeof makeSeed>, row: object) =>
