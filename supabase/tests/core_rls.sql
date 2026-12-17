@@ -4091,8 +4091,9 @@ begin
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
                         'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
-                        'save_customer_people(uuid,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
-                        'save_lead_people(uuid,jsonb)', 'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
+                        'save_customer_people(uuid,jsonb)', 'save_customer_people(uuid,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
+                        'save_lead_people(uuid,jsonb)', 'save_lead_people(uuid,jsonb,jsonb)', 'update_customer_checked(uuid,jsonb,jsonb)',  -- #795 PR-2
+                        'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
                         'set_job_tags(uuid,uuid[])', 'set_location_consent(uuid,boolean)', 'set_member_status(uuid,uuid,text)',
                         'set_my_prefs(uuid,boolean)', 'snooze_attention(uuid,text,timestamp with time zone)', 'set_push_kind(uuid,text,boolean)', 'set_share_location(uuid,boolean)',
                         'sign_estimate_on_site(uuid,text,text)', 'sign_estimate_on_site(uuid,text,text,bigint)',
@@ -24293,5 +24294,151 @@ select tst.ok(not has_function_privilege('anon', 'public.save_estimate_version(u
           and has_function_privilege('authenticated', 'public.save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)', 'execute'),
   'T756 rule 18: the 9-argument save is for authenticated only');
 \echo 'T749-T756 an estimate saved from an older version is refused, not written over'
+
+-- ======================================================================================================================
+-- T757–T760 (#795 PR-2): a client's or a lead's edit made on an older copy is refused, not written over — compared by the
+-- values edited from (update_customer_checked, save_*_people with a base), never by row_version (the server's own writes
+-- move it: prospect → active, primary_contact_id on every people save)
+-- ======================================================================================================================
+:as_super
+insert into public.customers (id, company_id, display_name, first_name) values
+  ('c7570000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T757 Ann', 'Ann'),
+  ('c7570000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T758 People', null);
+insert into public.leads (id, company_id, source_id, contact_name, phone)
+select 'b7570000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', id, 'T759 Lead', '(818) 555-0759'
+  from public.lead_sources where company_id = 'ca000000-0000-0000-0000-000000000000' and name = 'Referral';
+-- T757: a field changed from the value it had — saved; the same again (a lost answer) — no conflict
+:as_office_a
+select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"first_name": "Bea"}', '{"first_name": "Ann"}');
+select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"first_name": "Bea"}', '{"first_name": "Ann"}');
+:as_super
+select tst.ok((select first_name = 'Bea' from public.customers where id = 'c7570000-0000-4000-8000-000000000001'),
+  'T757 a field edited from its server value is saved; the repeat is no conflict');
+-- T757: another phone changed the field meanwhile — refused, nothing written (red before #795: the PATCH wrote over)
+:as_office_a
+select tst.fails_like($q$select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"first_name": "Cy", "last_name": "Doe"}', '{"first_name": "Ann", "last_name": null}')$q$,
+  '%changed on another phone%', 'T757 a field another phone changed meanwhile: refused');
+:as_super
+select tst.ok((select first_name = 'Bea' and last_name is null from public.customers where id = 'c7570000-0000-4000-8000-000000000001'),
+  'T757 refused: no field of that edit is written');
+-- T757: the server's own write (prospect → active) and another phone's edit of ANOTHER field — no conflict
+update public.customers set status = 'active' where id = 'c7570000-0000-4000-8000-000000000001';
+:as_office_a
+select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"last_name": "Lee", "tax_exempt": true, "tax_exempt_note": "Resale"}',
+  '{"last_name": null, "tax_exempt": false, "tax_exempt_note": null}');
+:as_super
+select tst.ok((select last_name = 'Lee' and tax_exempt and tax_exempt_note = 'Resale' and first_name = 'Bea' from public.customers where id = 'c7570000-0000-4000-8000-000000000001'),
+  'T757 row_version moved by the server and another field: the edit goes through, the other field stays');
+-- T757: the main contact's phone — checked and written like a column; no `was` (an older build) — no check
+:as_office_a
+select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"phone": "+18185550757"}', '{"phone": null}');
+select tst.fails_like($q$select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"phone": "+18185550000"}', '{"phone": null}')$q$,
+  '%changed on another phone%', 'T757 the main phone another phone set meanwhile: refused');
+select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"display_name": "T757 Bea"}', null);
+:as_super
+select tst.ok((select phone = '+18185550757' from public.contacts where customer_id = 'c7570000-0000-4000-8000-000000000001' and is_primary and deleted_at is null)
+              and (select display_name = 'T757 Bea' from public.customers where id = 'c7570000-0000-4000-8000-000000000001'),
+  'T757 the main phone saved; an edit without `was` is saved as before');
+-- T760: only the client form's fields; another company is «not found»; rule 18
+:as_office_a
+select tst.fails_like($q$select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"status": "archived"}', null)$q$,
+  '%not a client field%', 'T760 a column outside the list is refused (status, company_id… never through this)');
+select tst.fails_like($q$select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"first_name": "X"}', '{"company_id": "x"}')$q$,
+  '%not a client field%', 'T760 a key outside the list in `was` is refused too');
+:as_owner_b
+select tst.fails_like($q$select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"first_name": "B"}', null)$q$,
+  '%client not found%', 'T760 another company cannot edit our client');
+:as_super
+select tst.ok((select first_name = 'Bea' from public.customers where id = 'c7570000-0000-4000-8000-000000000001'), 'T760 our client untouched');
+
+-- T758: a client's people from the list the sheet opened with
+:as_office_a
+select public.save_customer_people('c7570000-0000-4000-8000-000000000002',
+  '[{"id": "c7580000-0000-4000-8000-000000000001", "name": "Ann", "role": "main", "phones": [{"number": "+18185550758", "label": "mobile", "primary": true}], "emails": []}]', '[]');
+-- the same save again (a lost answer): the server has it already — no conflict
+select public.save_customer_people('c7570000-0000-4000-8000-000000000002',
+  '[{"id": "c7580000-0000-4000-8000-000000000001", "name": "Ann", "role": "main", "phones": [{"number": "+18185550758", "label": "mobile", "primary": true}], "emails": []}]', '[]');
+-- another phone's sheet opened on the empty list too: refused (red before #795 — the whole list was replaced)
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000002',
+  '[{"id": "c7580000-0000-4000-8000-000000000002", "name": "Bob", "role": "main", "phones": [], "emails": [{"address": "bob@x.co", "primary": true}]}]', '[]')$q$,
+  '%changed on another phone%', 'T758 people saved from an older list: refused');
+:as_super
+select tst.ok((select count(*) = 1 from public.contacts where customer_id = 'c7570000-0000-4000-8000-000000000002' and deleted_at is null and name = 'Ann'),
+  'T758 refused: Ann stays, Bob is not written');
+-- the server's own write on the client (primary_contact_id, status) is no change of the people
+update public.customers set status = 'active' where id = 'c7570000-0000-4000-8000-000000000002';
+-- T759: the phone's shape of the list (a second phone without the flag, the order as shown, a name «—» as empty) is the
+-- server's list — no false conflict; the server's own shape (app.people_now) as a base too
+:as_office_a
+select public.save_customer_people('c7570000-0000-4000-8000-000000000002',
+  '[{"id": "c7580000-0000-4000-8000-000000000001", "name": "Ann", "role": "main", "phones": [{"number": "+18185550758", "label": "mobile", "primary": true}, {"number": "+18185550759", "label": "work"}], "emails": [{"address": "ann@x.co", "primary": true}]},
+    {"id": "c7580000-0000-4000-8000-000000000003", "name": "", "role": "spouse", "phones": [{"number": "+18185550760", "label": "home", "primary": true}], "emails": [], "language": "es"}]',
+  '[{"id": "c7580000-0000-4000-8000-000000000001", "name": "Ann", "role": "main", "phones": [{"number": "+18185550758", "label": "mobile", "primary": true}], "emails": []}]');
+:as_super
+select tst.ok(app.people_canon(app.people_now('c7570000-0000-4000-8000-000000000002', null), false) = app.people_canon(
+  '[{"id": "c7580000-0000-4000-8000-000000000001", "name": "Ann", "role": "main", "phones": [{"number": "+18185550758", "label": "mobile", "primary": true}, {"number": "+18185550759", "label": "work"}], "emails": [{"address": "ann@x.co", "primary": true}]},
+    {"id": "c7580000-0000-4000-8000-000000000003", "name": "—", "role": "spouse", "phones": [{"number": "+18185550760", "label": "home", "primary": true}], "emails": [], "language": "es"}]', false),
+  'T759 the list the phone holds after a save is the server''s list (canonical form)');
+create temp table t759 (k text primary key, base jsonb);
+grant all on t759 to authenticated;
+insert into t759 select 'c', app.people_now('c7570000-0000-4000-8000-000000000002', null);
+:as_office_a
+select public.save_customer_people('c7570000-0000-4000-8000-000000000002',
+  '[{"id": "c7580000-0000-4000-8000-000000000001", "name": "Ann", "role": "main", "phones": [{"number": "+18185550758", "label": "mobile", "primary": true}], "emails": []}]',
+  (select base from t759 where k = 'c'));
+:as_super
+select tst.ok((select count(*) = 1 from public.contacts where customer_id = 'c7570000-0000-4000-8000-000000000002' and deleted_at is null),
+  'T759 the server''s own list as a base: saved (the spouse removed)');
+-- T758: a lead's people the same way (the main person is the lead: its name and role are never compared)
+insert into t759 select 'l', app.people_now(null, 'b7570000-0000-4000-8000-000000000001');
+:as_office_a
+select public.save_lead_people('b7570000-0000-4000-8000-000000000001',
+  ('[{"id": "' || ((select base from t759 where k = 'l') -> 0 ->> 'id') || '", "name": "Other name", "role": "other", "phones": [{"number": "(818) 555-0759", "label": "mobile", "primary": true}], "emails": [{"address": "lead@x.co", "primary": true}]}]')::jsonb,
+  (select base from t759 where k = 'l'));
+select tst.fails_like($q$select public.save_lead_people('b7570000-0000-4000-8000-000000000001', '[]', (select base from t759 where k = 'l'))$q$,
+  '%changed on another phone%', 'T758 a lead''s people saved from an older list: refused');
+:as_super
+select tst.ok((select email = 'lead@x.co' from public.leads where id = 'b7570000-0000-4000-8000-000000000001'),
+  'T758 a lead''s people from its server list: saved; the older one refused');
+-- T760: another company never saves our people — «not found» even with a base that differs (not «changed meanwhile»)
+:as_owner_b
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000002', '[]', '[]')$q$,
+  '%client not found%', 'T760 another company cannot save our client''s people');
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000002', '[]', '[{"id": "c7580000-0000-4000-8000-000000000009", "name": "X"}]')$q$,
+  '%client not found%', 'T760 another company with a base: «not found», never a conflict (security-check №2)');
+-- T760: the tech (not staff) — the same answers as the 2-argument save, nothing written
+:as_tech_a
+select tst.fails_like($q$select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"first_name": "Tech"}', '{"first_name": "Bea"}')$q$,
+  '%client not found%', 'T760 the tech never edits a client''s fields through the checked save');
+:as_super
+select tst.ok((select first_name = 'Bea' from public.customers where id = 'c7570000-0000-4000-8000-000000000001'), 'T760 the tech''s edit wrote nothing');
+-- T760: a card merged meanwhile — its own refusal (customer_merged), not «changed on another phone» (code-reviewer №2)
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name, status, merged_into_customer_id) values
+  ('c7570000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T760 Merged', 'archived', 'c7570000-0000-4000-8000-000000000002');
+set session_replication_role = origin;
+:as_office_a
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000003', '[]', '[{"id": "c7580000-0000-4000-8000-000000000009", "name": "X"}]')$q$,
+  'customer_merged', 'T760 a merged card with a base: customer_merged, as before');
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000002', (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'name', 'P')) from generate_series(1, 51)), '[]')$q$,
+  '%too many people%', 'T760 more than 50 people: refused before any work');
+-- T760: a lead that has a client now — «edit the client's people», not «changed meanwhile»
+:as_super
+update public.leads set customer_id = 'c7570000-0000-4000-8000-000000000002' where id = 'b7570000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select public.save_lead_people('b7570000-0000-4000-8000-000000000001', '[]', '[{"id": "c7580000-0000-4000-8000-000000000009", "name": "X"}]')$q$,
+  '%edit the client%', 'T760 a lead with a client: the 2-argument save''s answer, not a conflict');
+:as_super
+select tst.ok(not has_function_privilege('anon', 'public.update_customer_checked(uuid,jsonb,jsonb)', 'execute')
+          and not has_function_privilege('anon', 'public.save_customer_people(uuid,jsonb,jsonb)', 'execute')
+          and not has_function_privilege('anon', 'public.save_lead_people(uuid,jsonb,jsonb)', 'execute')
+          and not has_function_privilege('anon', 'app.people_now(uuid,uuid)', 'execute')
+          and not has_function_privilege('anon', 'app.people_canon(jsonb,boolean)', 'execute')
+          and has_function_privilege('authenticated', 'public.update_customer_checked(uuid,jsonb,jsonb)', 'execute')
+          and has_function_privilege('authenticated', 'public.save_customer_people(uuid,jsonb,jsonb)', 'execute')
+          and has_function_privilege('authenticated', 'public.save_lead_people(uuid,jsonb,jsonb)', 'execute')
+          and (select not prosecdef from pg_proc where oid = 'public.update_customer_checked(uuid,jsonb,jsonb)'::regprocedure),
+  'T760 rule 18: the checked saves are for authenticated only, security invoker');
+\echo 'T757-T760 a client or a lead edited on an older copy is refused, not written over'
 
 \echo 'ALL TESTS PASSED'

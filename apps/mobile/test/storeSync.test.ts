@@ -1087,6 +1087,29 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     const op = ops[1]!;
     expect(op.made).toEqual([U(77)]);
   });
+  it("#795 PR-2: two people saves without the network — the second is checked against the first (my own, no false conflict)", async () => {
+    const r = await start();
+    const c = (v(r) as unknown as { db: { customers: { id: string }[] } }).db.customers[0]!;
+    const person = (id: string, name: string) => ({ id, name, role: "main", phones: [], emails: [] });
+    const save = (v(r) as unknown as { saveCustomerPeople: (id: string, p: object[], base?: object[] | null) => void }).saveCustomerPeople;
+    save(c.id, [person(U(78), "Ann")], [person(U(79), "Old")]);
+    save(c.id, [person(U(78), "Ann B")]);
+    save(c.id, [person(U(78), "Ann C")], null);
+    await wait(300);
+    const ops = (stored() as unknown as { op: { k: string; base?: { name: string }[] } }[]).filter((x) => x.op.k === "customer.people");
+    expect(ops.map((x) => x.op.base?.map((p) => p.name))).toEqual([["Old"], ["Ann"], undefined]);
+  });
+  it("#795 PR-2: a client's edit carries what its fields held when the editor opened (not the store's later copy)", async () => {
+    const r = await start();
+    const c = (v(r) as unknown as { db: { customers: { id: string; name: string }[] } }).db.customers[0]!;
+    const upd = (v(r) as unknown as { updateCustomer: (id: string, p: object, opened?: object | null) => void }).updateCustomer;
+    upd(c.id, { firstName: "Bea" }, { ...c, firstName: "Opened" });
+    upd(c.id, { lastName: "Lee" });
+    upd(c.id, { companyName: "New Co" }, null);
+    await wait(300);
+    const ops = (stored() as unknown as { op: { k: string; was?: object } }[]).filter((x) => x.op.k === "customer.update");
+    expect(ops.map((x) => x.op.was)).toEqual([{ firstName: "Opened" }, { lastName: "" }, undefined]);
+  });
   it("a stuck payment alone: money, though nothing else leaves", async () => {
     seedOutbox(q("P", { k: "payment.record", id: U(6), invoiceId: U(5), customerId: U(1), amountCents: 100, method: "cash" }, { stuck: true, fails: 3, failSince: AGO }));
     const r = await start();
@@ -1364,6 +1387,17 @@ describe("unit:storeSync — a money change the server refused stays visible (do
     await wait(300);
     expect(stored()).toEqual([]);
     expect(v(r).rejectedOps).toMatchObject([{ id: "s9", reason: "estimate_changed_meanwhile", what: "estimate" }]);
+  });
+  it("#795 PR-2: a client's edit refused because another phone changed it first — the card at once (no five tries)", async () => {
+    seedOutbox({ id: "cu1", op: { k: "customer.update", id: "c-795", firstName: "Bea", was: { firstName: "Ann" } }, at: AGO, tries: 0, owner: u1c1 });
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(Object.assign(new Error("changed"), { status: 409, code: "40001", hint: "row_version_conflict" }));
+    await settle();
+    await wait(300);
+    expect(stored()).toEqual([]);
+    expect(v(r).rejectedOps).toMatchObject([{ id: "cu1", reason: "client_changed_meanwhile", what: "client", href: "/client/c-795" }]);
   });
   it("a refusal before the last try is a try, not a «не записано»", async () => {
     seedOutbox({ id: "pay", op: { k: "invoice.pay", invoiceId: "i1", paymentId: "p1", customerId: "c", amountCents: 300, method: "cash" }, at: AGO, tries: 1, owner: u1c1 });

@@ -59,6 +59,8 @@ export default function EditClient() {
   const creating = !id;
   const c = id ? store.db.customers.find((x) => x.id === id) : undefined;
   const p = id ? store.db.properties.find((x) => x.customerId === id) : undefined;
+  // #795 PR-2: the client as the editor opened it — a field another phone changed meanwhile is refused, not written over
+  const [opened] = useState(c);
   const [name, setName] = useState<NameParts>(c ? namePartsOf(c) : { first: typed.first, last: typed.last, company: "" });
   // each line has its own key: a line keeps its field when one above it goes
   const seq = useRef(0);
@@ -116,12 +118,12 @@ export default function EditClient() {
     if (creating) {
       const r = store.addCustomer({ name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, address: address.trim(), city: city.trim() });
       // #4503: the tech's client is add_customer alone — his customers update (name parts) and people would be refused (#4515)
-      const undos = tech ? [r.undo] : [r.undo, store.updateCustomer(r.id, parts)];
+      const undos = tech ? [r.undo] : [r.undo, store.updateCustomer(r.id, parts, null)];
       // more than one phone or email, or a label other than «Мобильный»: the main person gets them all (the first is the primary)
       const lines = phones.filter((x) => x.number.trim());
       if (!tech && (lines.length > 1 || lines.some((x) => x.label !== "mobile") || emails.filter((e) => e.address.trim()).length > 1)) {
         const made = { id: r.id, name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, balanceCents: 0 };
-        undos.push(store.saveCustomerPeople(r.id, withMainContactsAll(made, lines, emails.map((e) => e.address))));
+        undos.push(store.saveCustomerPeople(r.id, withMainContactsAll(made, lines, emails.map((e) => e.address)), null));
       }
       // all or nothing (DS §15.2): the client and its name parts go back together, or neither
       // #2887: made from an estimate — back to it (it takes the client and its property). No «Вернуть» there (crm-reviewer №1):
@@ -142,11 +144,13 @@ export default function EditClient() {
     const taxPatch =
       taxExempt !== !!c!.taxExempt || (taxExempt && taxNote.trim() !== (c!.taxExemptNote ?? "")) ? { taxExempt, taxExemptNote: taxExempt ? taxNote : "" } : {};
     const undos = [
-      store.updateCustomer(c!.id, { name: shown, ...parts, ...(sourceId !== c!.sourceId ? { sourceId } : {}), billing: billingOwn ? billing : null, ...taxPatch }),
+      store.updateCustomer(c!.id, { name: shown, ...parts, ...(sourceId !== c!.sourceId ? { sourceId } : {}), billing: billingOwn ? billing : null, ...taxPatch }, opened),
     ];
-    const samePhones = JSON.stringify(phones.filter((x) => x.number.trim()).map((x) => ({ number: x.number.trim(), label: x.label }))) === JSON.stringify(mainPhonesOf(c!));
-    const sameEmails = JSON.stringify(emails.map((e) => e.address.trim()).filter(Boolean)) === JSON.stringify(mainEmailsOf(c!));
-    if (!samePhones || !sameEmails) undos.push(store.saveCustomerPeople(c!.id, withMainContactsAll(c!, phones, emails.map((e) => e.address))));
+    // #795 PR-2: «changed» against the opening (code-reviewer №1): another phone's people coming in meanwhile are no edit of mine
+    const from = opened ?? c!;
+    const samePhones = JSON.stringify(phones.filter((x) => x.number.trim()).map((x) => ({ number: x.number.trim(), label: x.label }))) === JSON.stringify(mainPhonesOf(from));
+    const sameEmails = JSON.stringify(emails.map((e) => e.address.trim()).filter(Boolean)) === JSON.stringify(mainEmailsOf(from));
+    if (!samePhones || !sameEmails) undos.push(store.saveCustomerPeople(c!.id, withMainContactsAll(c!, phones, emails.map((e) => e.address)), opened?.people ?? null));
     if (p && (address !== p.address || city !== p.city)) undos.push(store.updateProperty(p.id, { address: address.trim(), city: city.trim() }));
     toast.show(store.online ? t("co.saved") : t("offline.queued"), store.undoTogether(undos));
     back();

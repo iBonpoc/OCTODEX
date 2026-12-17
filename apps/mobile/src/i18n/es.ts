@@ -5312,6 +5312,11 @@ export const es: Dict = {
   // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes): the card's title and why
   "att.rejected.client": "El cliente no se marcó como inactivo",
   "clients.rej.owes": "El cliente no se marcó como inactivo: tiene una factura sin pagar. Inactivo — una vez pagada.",
+  // #795 PR-2: a client's fields / people or a lead's people changed on another phone first
+  "client.rej.changedMeanwhile": "El cliente se cambió en otro teléfono — sus cambios no se guardaron",
+  "client.rej.changedMeanwhileWhy": "Alguien cambió los mismos datos del cliente desde otro teléfono. Abra el cliente, revise y haga sus cambios de nuevo.",
+  "client.rej.changedMeanwhileLead": "Las personas del lead se cambiaron en otro teléfono — sus cambios no se guardaron",
+  "client.rej.changedMeanwhileLeadWhy": "Alguien cambió las personas y teléfonos del lead desde otro teléfono. Abra el lead, revise y haga sus cambios de nuevo.",
   "clientDup.rej.inFlight": "Hay un pago o reembolso en curso de la otra ficha. Las fichas vuelven a ser dos: únalas cuando termine.",
   "clientDup.rej.merged": "Una de las fichas ya está unida a otra. Las fichas se muestran como en el servidor: revise si aún hace falta unirlas.",
   "clientDup.rej.cardMergedTitle": "Cambio del cliente no guardado",

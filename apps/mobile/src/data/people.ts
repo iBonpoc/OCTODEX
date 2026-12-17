@@ -129,6 +129,14 @@ export function cleanPeople(people: Person[], newId: () => string): Person[] {
     }))
     .filter((p) => p.name || p.phones.length || p.emails.length);
 }
+/**
+ * #795 PR-2: the people list a save is checked against (the sheet's or the editor's opening) — only a list the server gave:
+ * every id a real one. peopleOf's stand-in («<client>-main», no people read yet) is no base: the server never has that id,
+ * every save would look like a conflict — no check then, as before.
+ */
+export function peopleBaseOf(list: readonly Person[] | undefined): Person[] | undefined {
+  return list && list.length && list.every((p) => UUID.test(p.id)) ? [...list] : undefined;
+}
 /** Demo only: the next CLT number (the server numbers clients in the cloud). */
 export function nextClientNumber(d: DB): string {
   const max = Math.max(0, ...d.customers.map((c) => Number(/^CLT-(\d+)$/.exec(c.number ?? "")?.[1] ?? 0)));

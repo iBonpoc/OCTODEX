@@ -256,9 +256,15 @@ export type Op =
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
     }
   // wave П-1: name parts and the address for invoices (billing null = same as the property)
-  | { k: "customer.update"; id: string; name?: string; phone?: string; email?: string; firstName?: string; lastName?: string; companyName?: string; billing?: BillingAddress | null; taxExempt?: boolean; taxExemptNote?: string; sourceId?: string }
-  | { k: "customer.people"; id: string; people: Person[] }
-  | { k: "lead.people"; id: string; people: Person[] }
+  | {
+      k: "customer.update"; id: string; name?: string; phone?: string; email?: string; firstName?: string; lastName?: string; companyName?: string; billing?: BillingAddress | null; taxExempt?: boolean; taxExemptNote?: string; sourceId?: string;
+      /** #795 PR-2: the values this edit was made FROM (the editor's opening): a field another phone changed meanwhile → refused
+       *  (40001 row_version_conflict), never written over; unchanged fields are not sent. Absent: an older build's op (no check) */
+      was?: CustomerWas;
+    }
+  /** #795 PR-2 `base`: the people list the sheet opened with — another phone's save meanwhile → refused. Absent: no check */
+  | { k: "customer.people"; id: string; people: Person[]; base?: Person[] }
+  | { k: "lead.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "customer.tags"; id: string; tagIds: string[] }
   | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string }
   /** step 17 C3 (docs/specs/04 §13): everything of dropId moves to keepId (public.merge_customers; a repeat changes nothing) */
@@ -639,6 +645,39 @@ export function customerCols(op: Extract<Op, { k: "customer.update" }>): Record<
   return cols;
 }
 
+/** #795 PR-2: the client's fields as the editor opened them (the same fields customer.update changes, phone / email aside) */
+export type CustomerWas = Pick<Extract<Op, { k: "customer.update" }>, "name" | "firstName" | "lastName" | "companyName" | "billing" | "taxExempt" | "taxExemptNote" | "sourceId">;
+
+/**
+ * #795 PR-2: what update_customer_checked gets — the columns this edit changes (`set`) and what each held when the editor
+ * opened (`was`). A column the edit leaves as it was is not sent at all: another phone's edit of it stays (no conflict, no
+ * write over). The main contact's phone / email go unchecked (no editor sends them with a `was`). Pure: test/opsCustomerBase.
+ */
+export function customerChecked(op: Extract<Op, { k: "customer.update" }>): { set: Record<string, string | boolean | null>; was: Record<string, string | boolean | null> } {
+  const cols = customerCols(op);
+  const before = customerCols({ k: "customer.update", id: op.id, ...op.was });
+  const set: Record<string, string | boolean | null> = {};
+  const was: Record<string, string | boolean | null> = {};
+  for (const [k, v] of Object.entries(cols)) {
+    const w = before[k] ?? null;
+    if (w === v) continue;
+    set[k] = v;
+    was[k] = w;
+  }
+  if (op.phone !== undefined) set.phone = op.phone || null;
+  if (op.email !== undefined) set.email = op.email || null;
+  return { set, was };
+}
+
+/** #795 PR-2: a people save with the list it was made from (3 arguments); a server before that migration (PGRST202) — as before */
+async function savePeople(fn: "save_customer_people" | "save_lead_people", args: Record<string, string | Person[]>, base: Person[] | undefined) {
+  if (base) {
+    const checked = await supabase.rpc(fn, { ...args, p_base: base });
+    if (checked.error?.code !== "PGRST202") return run(Promise.resolve(checked));
+  }
+  return run(supabase.rpc(fn, args));
+}
+
 /** what a sent op tells the phone back: a photo's file refused by the cloud, or taken (#1431) */
 /** what the queue tells the phone back: a visit photo's file taken or refused (#1431); an expense's receipt (#1538) */
 export type OpResult = {
@@ -880,7 +919,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("lead_costs").upsert({ lead_id: op.leadId, company_id: c, cost_cents: op.cents }, { onConflict: "lead_id" }));
     case "lead.people":
       // all people of a lead in one transaction (migration 20261105120000); the lead caches the main phone / email
-      return run(supabase.rpc("save_lead_people", { p_lead_id: op.id, p_people: op.people }));
+      return savePeople("save_lead_people", { p_lead_id: op.id, p_people: op.people }, op.base);
     // older queued ops (before L2 part 2): the migration copied lead_contacts once, so these still land somewhere readable
     case "lead.contactSave":
       return run(
@@ -1120,6 +1159,14 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "customer.create":
       return addCustomer(c, op);
     case "customer.update": {
+      // #795 PR-2: an edit that knows what it was made from — checked and written in one transaction on the server
+      if (op.was) {
+        const { set, was } = customerChecked(op);
+        if (!Object.keys(set).length) return;
+        const checked = await supabase.rpc("update_customer_checked", { p_customer_id: op.id, p_set: set, p_was: was });
+        if (checked.error?.code !== "PGRST202") return run(Promise.resolve(checked));
+        // a server before that migration: as before (no check)
+      }
       const cols = customerCols(op);
       if (Object.keys(cols).length) await run(supabase.from("customers").update(cols).eq("id", op.id));
       if (op.phone !== undefined || op.email !== undefined) {
@@ -1134,7 +1181,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     }
     // one transaction each on the server: a refused phone or tag never leaves the client half-saved
     case "customer.people":
-      return run(supabase.rpc("save_customer_people", { p_customer_id: op.id, p_people: op.people }));
+      return savePeople("save_customer_people", { p_customer_id: op.id, p_people: op.people }, op.base);
     case "customer.tags":
       return run(supabase.rpc("set_customer_tags", { p_customer_id: op.id, p_tag_ids: op.tagIds }));
     case "customer.status":

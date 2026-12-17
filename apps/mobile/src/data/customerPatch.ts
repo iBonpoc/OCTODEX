@@ -3,6 +3,7 @@
  * customerCols) — trimmed text, an empty name part or address line is no value, billing null = same as the property.
  */
 import type { BillingAddress, Customer } from "./types";
+import type { CustomerWas } from "@/cloud/ops";
 
 export interface CustomerPatch {
   name?: string;
@@ -40,4 +41,18 @@ export function applyCustomerPatch(c: Customer, patch: CustomerPatch): Customer 
         : undefined;
   }
   return next;
+}
+
+/**
+ * #795 PR-2: what the fields of `patch` held on this client when the editor opened (the server's check compares them): each
+ * field the patch names, with the client's value then — empty as empty (never left out: «no value» is a value to compare).
+ */
+export function customerWasOf(c: Customer, patch: CustomerPatch): CustomerWas {
+  const all: Required<Omit<CustomerWas, "sourceId">> & Pick<CustomerWas, "sourceId"> = {
+    name: c.name, firstName: c.firstName ?? "", lastName: c.lastName ?? "", companyName: c.companyName ?? "", billing: c.billing ?? null,
+    taxExempt: !!c.taxExempt, taxExemptNote: c.taxExemptNote ?? "", sourceId: c.sourceId,
+  };
+  const was: CustomerWas = {};
+  for (const k of Object.keys(all) as (keyof CustomerWas)[]) if (patch[k] !== undefined) (was as Record<string, unknown>)[k] = all[k];
+  return was;
 }

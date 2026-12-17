@@ -5312,6 +5312,11 @@ export const en: Dict = {
   // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes): the card's title and why
   "att.rejected.client": "The client was not made inactive",
   "clients.rej.owes": "The client was not made inactive: there is an unpaid invoice. Inactive — once it is paid.",
+  // #795 PR-2: a client's fields / people or a lead's people changed on another phone first
+  "client.rej.changedMeanwhile": "The client was changed on another phone — your edits were not saved",
+  "client.rej.changedMeanwhileWhy": "Someone changed the same client details from another phone. Open the client, check, and make your edits again.",
+  "client.rej.changedMeanwhileLead": "The lead's people were changed on another phone — your edits were not saved",
+  "client.rej.changedMeanwhileLeadWhy": "Someone changed the lead's people and phones from another phone. Open the lead, check, and make your edits again.",
   "clientDup.rej.inFlight": "A payment or refund of the other card is in progress. The cards are two again — merge them once it settles.",
   "clientDup.rej.merged": "One of the cards is already merged into another. The cards are shown as on the server — check whether a merge is still needed.",
   "clientDup.rej.cardMergedTitle": "Client change not saved",
