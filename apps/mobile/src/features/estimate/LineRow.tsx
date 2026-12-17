@@ -54,6 +54,8 @@ export interface RowApi {
   openInCatalog: (id: string) => void;
   /** «›» in «Кол-во» of a line from a template: the next line from it opens, the cursor in its «Кол-во» (DS §8.13) */
   nextQty?: (id: string) => void;
+  /** #4590 (DS §8.2а): «Ввод» in the price (iOS: «Новая строка» on the number bar) — a new line right after this one, in its group */
+  nextLine?: (id: string) => void;
   /** «Выше» / «Ниже» of «⋯» — the drag's stand-in (direction 20.11 §8: every gesture has one in «⋯») */
   shift?: (id: string, dir: -1 | 1) => void;
 }
@@ -405,7 +407,7 @@ function LineRowView(p: LineRowProps) {
           />
         </View>
         <View style={{ flex: 1 }}>
-          <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus testID={`est-price-${l.id}`} />
+          <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.api.nextLine && !p.locked ? () => p.api.nextLine?.(l.id) : undefined} nextLabel={t("e4590.nextLine")} testID={`est-price-${l.id}`} />
         </View>
       </RowView>
       {hintLine("price")}

@@ -6736,4 +6736,12 @@ export const es: Dict = {
   "mod.gutters.pdf.specEvery": "cada {len}",
   "mod.gutters.pdf.specNoGauge": "calibre sin indicar",
   // #4406 (mod): ancho de la tira de bobina
+  /* #4590 PR-2 (presupuesto: entrada rápida — DS §8.2а) */
+  "e4590.nextLine": "Nueva línea",
+  "e4590.addN": "Agregar · {n}",
+  "e4590.newIn": "Nueva partida en «{name}»",
+  "e4590.catalogIn": "Del catálogo a «{name}»",
+  "e4590.dsMany": "Catálogo: varios",
+  "e4590.manyHint": "Marque lo que necesite — «Agregar» está abajo",
+  "e4590.pickMany": "Elegir varios",
 };
