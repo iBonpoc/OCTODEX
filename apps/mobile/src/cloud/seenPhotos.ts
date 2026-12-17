@@ -250,13 +250,13 @@ export function forgetSeenPhotos(): void {
  */
 export function pickUrl(
   p: ShownPhoto,
-  c: { companyId?: string; photos?: { url: (key: string) => string | undefined } | null; kept?: Pick<SeenPhotos, "uri" | "keep"> | null },
+  c: { companyId?: string; photos?: { url: (key: string, sure?: boolean) => string | undefined } | null; kept?: Pick<SeenPhotos, "uri" | "keep"> | null },
 ): string | undefined {
   if (p.uri) return p.uri;
   if (!c.photos || !c.companyId || !needsCloud(p)) return undefined;
   const file = c.kept?.uri(p.id);
   if (file) return file;
-  const url = c.photos.url(photoKey(c.companyId, p.id));
+  const url = c.photos.url(photoKey(c.companyId, p.id), p.inCloud === true);
   if (url) c.kept?.keep(p.id, url);
   return url;
 }
