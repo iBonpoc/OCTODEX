@@ -162,13 +162,13 @@ export interface CardSign {
   label: string;
 }
 
-function Chip({ tone, label, soft, onPress, a11y, draft }: { tone: StatusName; label: string; soft?: boolean; onPress?: () => void; a11y?: string; draft?: boolean }) {
+function Chip({ tone, label, onPress, a11y, draft }: { tone: StatusName; label: string; /** @deprecated every chip is quiet now (#4589) */ soft?: boolean; onPress?: () => void; a11y?: string; draft?: boolean }) {
   const { c } = useTheme();
   const st = c.status[tone];
-  const neutral = tone === "neutral";
-  const fg = soft || neutral ? (neutral ? c.ink : st.text) : st.on;
+  // #4589 (founder 17.12, #4586): the icon and the coloured word, no plate; a frame (`bdField`) only when it presses
+  const fg = st.text;
   const body = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.chip, backgroundColor: soft ? undefined : neutral ? c.surf2 : st.fill, borderWidth: component.hairline, borderColor: soft || neutral ? c.bd : st.fill }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.chip, borderWidth: onPress ? component.hairline : 0, borderColor: c.bdField }}>
       <Icon name={statusGlyph(tone, draft)} s={size.iconSm} color={fg} />
       <Txt v="caption" w="semibold" color={fg}>{label}</Txt>
       {onPress ? <Icon name="chevronDown" s={size.iconXs} color={fg} /> : null}
