@@ -4716,6 +4716,7 @@ export const en: Dict = {
   // M8b (spec 33 П23.8): «Смета» from the measurement
   "mod.gutters.est.make": "Make an estimate",
   "mod.gutters.est.update": "Update estimate",
+  "mod.gutters.est.whyMake": "The measurement is ready — no estimate from it yet",
   "mod.gutters.est.stale": "Measurement changed after the estimate",
   "mod.gutters.est.staleHint": "The drawing was edited after this estimate was made: it has the old quantities.",
   "mod.gutters.est.staleUpdate": "Update from measurement",

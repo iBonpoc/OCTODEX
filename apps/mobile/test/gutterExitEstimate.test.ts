@@ -82,8 +82,8 @@ describe("unit:gutterExitEstimate — what leaving the canvas does (#4472)", () 
     const v = "/module/gutters/view";
     const d = drawn();
     const data = d.moduleData?.gutters;
-    expect(gutterLeadStep(v, { id: "l1" }, d, data)).toEqual({ kind: "make", labelKey: "mod.gutters.est.make", icon: "estimate", href: `${v}?m=m1&estimate=1` });
-    expect(gutterLeadStep(v, { id: "l1" }, { ...d, estimates: [own("sent")] }, data)).toMatchObject({ kind: "update", labelKey: "mod.gutters.est.update", icon: "refresh" });
+    expect(gutterLeadStep(v, { id: "l1" }, d, data)).toEqual({ kind: "make", labelKey: "mod.gutters.est.make", icon: "estimate", href: `${v}?m=m1&estimate=1`, reasonKey: "mod.gutters.est.whyMake" });
+    expect(gutterLeadStep(v, { id: "l1" }, { ...d, estimates: [own("sent")] }, data)).toMatchObject({ kind: "update", labelKey: "mod.gutters.est.update", icon: "refresh", reasonKey: "mod.gutters.est.stale" }); // #4493: says why
     const ready = drawn({ ...M, status: "ready" }, [own("draft")]);
     expect(gutterLeadStep(v, { id: "l1" }, ready, ready.moduleData?.gutters)).toBeNull();
     expect(gutterLeadStep(v, { id: "l1" }, { ...d, estimates: [own("approved")] }, data)).toBeNull();
