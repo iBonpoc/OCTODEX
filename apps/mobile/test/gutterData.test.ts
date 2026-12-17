@@ -93,6 +93,12 @@ describe("unit:gutterData — the read (ModuleDef.load)", () => {
     expect(keepModuleData(next, prev).moduleData).toEqual(prev.moduleData);
     // read fine → the server's answer wins
     expect(keepModuleData({ ...next, moduleData: { gutters: { measurements: [], elements: [] } } }, prev).moduleData).toEqual({ gutters: { measurements: [], elements: [] } });
+    // #808 С2 (spec 85): changes wait on the phone for the module — the phone's copy wins over a good read, also with the module
+    // over (no row on the read) and switched off; another module is the server's
+    const server = { measurements: [], elements: [] };
+    expect(keepModuleData({ ...next, moduleData: { gutters: server } }, prev, new Set(["gutters"])).moduleData).toEqual(prev.moduleData);
+    expect(keepModuleData({ company: { modules: {} }, moduleData: { gutters: server } }, prev, new Set(["gutters"])).moduleData).toEqual(prev.moduleData);
+    expect(keepModuleData({ ...next, moduleData: { gutters: server } }, prev, new Set(["roofing"])).moduleData).toEqual({ gutters: server });
   });
 });
 
