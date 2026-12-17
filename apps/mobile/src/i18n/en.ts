@@ -4841,6 +4841,10 @@ export const en: Dict = {
   "mod.gutters.draw.layer.labels": "Labels (lengths, angles)",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Downspout marks and labels",
+  // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
+  "mod.gutters.draw.loading": "Loading the measurement…",
+  "mod.gutters.draw.loadingOffline": "The measurement will load when you are online",
+  "mod.gutters.draw.loadingOfflineHint": "Connect to the internet — it opens by itself, then draw",
   "mod.gutters.pdf.title": "Gutter drawing",
   "mod.gutters.pdf.titleCrew": "Cut list for the crew",
   "mod.gutters.pdf.n": "#",
