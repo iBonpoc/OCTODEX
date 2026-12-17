@@ -54,6 +54,12 @@ window.Stripe.version = "endive";`;
 
 exports.run = async (h) => {
   const p = h.page;
+  // #4635: a full load of /p/ shows «Loading the estimate…» first; under load it outlasted expectText's 3 s (PR #4607,
+  // 390 dark) — every check of the page waits for the loaded portal (its PDF button stands only then)
+  const goPortal = async (url) => {
+    await h.go(url);
+    await p.getByTestId("portal-pdf").locator("visible=true").first().waitFor({ timeout: 10000 });
+  };
   let answer = portal({});
   const asked = [];
   await p.route("**/rest/v1/rpc/portal_estimate*", (route) =>
@@ -75,7 +81,7 @@ exports.run = async (h) => {
   await p.route("https://js.stripe.com/**", (route) => route.fulfill({ status: 200, contentType: "application/javascript", body: FAKE_STRIPE }));
 
   // 1) Stripe takes charges
-  await h.go(`/p/${TOKEN}`);
+  await goPortal(`/p/${TOKEN}`);
   await h.expectText(/INV-1 · Final/, "the invoices of the job");
   let text = await h.text();
   h.expect(!/Pay by card/.test(text), "no simulation when Stripe is on");
@@ -120,7 +126,7 @@ exports.run = async (h) => {
   payAnswer = null;
 
   // 2) ACH already on its way
-  const fresh = () => h.go(`/p/${TOKEN}`);   // a full load: the page reads the server anew
+  const fresh = () => goPortal(`/p/${TOKEN}`);   // a full load: the page reads the server anew
   answer = portal({ pending: { "a1830000-0000-4000-8000-000000000001": 150000 } });
   await fresh();
   await h.expectText(/ACH processing: \$1,500(?!\d)/, "the ACH on its way is on the invoice");
@@ -138,11 +144,11 @@ exports.run = async (h) => {
 
   // back from the bank's / 3DS page: only that invoice is «processing», and the address is cleaned
   answer = portal({});
-  await h.go(`/p/${TOKEN}?paid=a1830000-0000-4000-8000-000000000001&redirect_status=processing&payment_intent=pi_E2E1`);
+  await goPortal(`/p/${TOKEN}?paid=a1830000-0000-4000-8000-000000000001&redirect_status=processing&payment_intent=pi_E2E1`);
   await h.expectText(/We'll confirm the payment shortly/, "the paid invoice: processing");
   h.expect((await p.getByTestId("portal-pay-online-a1830000-0000-4000-8000-000000000001").count()) === 0, "…no second button");
   h.expect((await p.getByTestId("portal-pay-online-a1830000-0000-4000-8000-000000000002").count()) === 1, "the other invoice is not touched");
-  await h.go(`/p/${TOKEN}?paid=a1830000-0000-4000-8000-000000000001&redirect_status=failed`);
+  await goPortal(`/p/${TOKEN}?paid=a1830000-0000-4000-8000-000000000001&redirect_status=failed`);
   await h.expectText(/INV-1 · Final/, "the page");
   h.expect((await p.getByTestId("portal-pay-online-a1830000-0000-4000-8000-000000000001").count()) === 1, "a failed return keeps the button");
 
