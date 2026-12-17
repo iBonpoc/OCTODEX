@@ -67,7 +67,9 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
       // again — what the screen holds may be older than either
       const drawingChanged = ch.save.length > 0 || ch.remove.length > 0;
       const status: MeasurementRow["status"] = drawingChanged ? "draft" : was.status;
-      const from = { ...(base ?? own(was)), status: was.status };
+      // #811: a measurement this store never read (it came after the read — the company's data was on its way): what the screen holds
+      // is not the phone's change but nothing read — the stored lead, property and name stay; only the screen's later changes go
+      const from = { ...(base ?? mine), status: was.status };
       const mineNow = { ...mine, status };
       const changed = (Object.keys(mineNow) as (keyof MeasurementRow)[]).filter((k) => mineNow[k] !== from[k]);
       if (changed.length) {

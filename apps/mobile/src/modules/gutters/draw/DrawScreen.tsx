@@ -501,13 +501,17 @@ function DrawCanvas() {
   const named = useRef(!!params.m);
   const shown = useRef(true);
 
+  /** #811: the measurement is read once, when the company's data is on the phone (a cold start in the cloud gets it a moment later) */
+  const read = useRef(false);
   useEffect(() => {
+    if (!store.companyLoaded || read.current) return;
     let on = true;
     // the draft M4b kept on the phone (device-wide, no owner): not moved into a company — it would go to whoever is
     // signed in (review M5a №6); M4b never reached the phones' channel
     void forgetOldDraft();
     void mstore.load().then((v) => {
       if (!on) return;
+      read.current = true; // a read dropped (the company left meanwhile) is made again when it is back
       if (v) {
         const d = fromElements(v.elements);
         // «saved» is what the screen would write for this drawing: only a real change is sent — opening the canvas
@@ -528,6 +532,12 @@ function DrawCanvas() {
       const one = (x: string | string[] | undefined) => (typeof x === "string" && x ? x : null);
       setM(v?.m ?? { id: mid, label: null, status: "draft", accuracy: "rough", propertyId: one(params.property), leadId: one(params.lead) });
     });
+    return () => {
+      on = false;
+    };
+  }, [store.companyLoaded]);
+  useEffect(() => {
+    let on = true;
     void loadToolbarPlace().then((p) => on && setPlace(p));
     return () => {
       on = false;
