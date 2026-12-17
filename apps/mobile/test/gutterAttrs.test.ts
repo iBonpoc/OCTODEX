@@ -52,13 +52,14 @@ describe("changeRun: зависимые поля", () => {
     expect(changeRun({ ...run.attrs, size: "7" }, { profile: "half_round" }).size).toBe("7");
     expect(a.hanger).toBe("hr_shank_fascia");
   });
-  it("смена края крыши ставит набор по умолчанию; свой набор держится, пока край тот же", () => {
+  it("#4463 PR-Б С4: смена края крыши крепление не меняет (край — только спецификация); свой набор держится", () => {
     const a = changeRun(run.attrs, { mount: "rafter" });
-    expect(a.hanger).toBe("rafter");
+    expect(a.mount).toBe("rafter");
+    expect(a.hanger).toBe(run.attrs.hanger);
     const b = changeRun(a, { hanger: "spike" });
     expect(b.hanger).toBe("spike");
     expect(changeRun(b, { color: "brown" }).hanger).toBe("spike");
-    expect(changeRun(b, { mount: "tile" }).hanger).toBe("tbar_strap");
+    expect(changeRun(b, { mount: "tile" }).hanger).toBe("spike");
   });
   it("материал → толщина: сталь 26ga, алюминий снова .027; своя толщина держится", () => {
     const st = changeRun(run.attrs, { material: "steel" });

@@ -2,7 +2,8 @@
  * «Настройки Gutters → Крепления» (#4463): the hangers the company works with, by family (K-Style, Fascia, Box · Half Round, Euro —
  * spec П18.6), each with its step; one of a family is «обычное» — a new gutter gets it. A tap on a hanger opens its sheet (the step,
  * the spike's length by size, «Сделать обычным»); «Какими работаем ›» — a sheet of checks (DS А4). No «край × крепление» table.
- * The step is one for every hanger for now (rules.hangerSpacingIn) — the sheet says so; a step per hanger is К1 (the estimate's count).
+ * #4463 PR-Б (К1): each hanger has its own step (`rules.hangerStepIn`, the estimate counts the hangers of a gutter by its kit's step);
+ * «обычное» is one per family (`hangerUsual`), never by the roof edge (founder 16.12: «не должно зависеть от края крыши»).
  */
 import { useState } from "react";
 import { View } from "react-native";
@@ -13,7 +14,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { SelectField } from "@/ui/selectField";
-import { familyKits, RULE_NUMS, setPath, SPIKE_SIZES } from "../settings";
+import { familyKits, RULE_NUMS, SPIKE_SIZES, withHangerStep, withUsualHanger } from "../settings";
 import { a, FieldWarn, inch, k, OfferSheet, SettingsPage, Step, Switch, useGutterSettings, v2, Warned } from "./useGutterSettings";
 
 /** the two families: the profile that names the family's «обычное», and every profile of it (each gets the same «обычное») */
@@ -25,20 +26,15 @@ const SPIKE = "spike";
 
 export default function HangersSettingsPage() {
   const s = useGutterSettings();
-  const { t, ch, rules, use, raw, save, put, setRule } = s;
+  const { t, ch, rules, use, raw, save, put } = s;
   const [kit, setKit] = useState<string | null>(null);
   const [list, setList] = useState<(typeof FAMILIES)[number]["fam"] | null>(null);
-  const mount = ch.run.mount;
-  const every = t(v2("kitEvery"), { n: inch(rules.hangerSpacingIn) });
+  const every = (id: string) => t(v2("kitEvery"), { n: inch(rules.hangerStepIn[id]!) });
   const spikes = SPIKE_SIZES.map((sz) => t(v2("spikeFor"), { len: inch(use.spikeLenIn[sz]!), size: inch(sz) })).join(" · ");
   const famOf = (id: string) => FAMILIES.find((f) => familyKits(f.profile).includes(id))!;
-  const isDefault = (id: string) => ch.hangerByMount[famOf(id).profile][mount] === id;
-  /** «Сделать обычным»: every profile of the family gets it for the edge a new gutter has (one save, one «Отменить») */
-  const makeDefault = (id: string) => {
-    let next: Record<string, unknown> = raw as Record<string, unknown>;
-    for (const p of famOf(id).profiles) next = setPath(next, ["hangerByMount", p, mount], id);
-    save(next, "gset-hanger-default");
-  };
+  const isDefault = (id: string) => ch.hangerUsual[famOf(id).profile] === id;
+  /** «Сделать обычным»: the family's usual hanger — every profile of it at once (one save, one «Отменить») */
+  const makeDefault = (id: string) => save(withUsualHanger(raw, id, famOf(id).profile), "gset-hanger-default");
   const open = kit;
   return (
     <SettingsPage s={s} title={t(v2("row.hangers"))} part="hangers">
@@ -52,7 +48,7 @@ export default function HangersSettingsPage() {
                 key={id}
                 testID={`gset-hanger-${id}`}
                 title={t(a(`k.${id}`))}
-                subtitle={[every, ...(id === SPIKE && use.spikeBySize ? [spikes] : []), ...(isDefault(id) ? [t(v2("kitDefault"))] : [])].join(" · ")}
+                subtitle={[every(id), ...(id === SPIKE && use.spikeBySize ? [spikes] : []), ...(isDefault(id) ? [t(v2("kitDefault"))] : [])].join(" · ")}
                 subtitleLines={2}
                 chevron
                 onPress={() => setKit(id)}
@@ -66,8 +62,8 @@ export default function HangersSettingsPage() {
       <Sheet visible={!!open} onClose={() => setKit(null)} title={open ? t(a(`k.${open}`)) : ""}>
         {open ? (
           <View style={{ gap: space[3] }} testID="gset-hanger-sheet">
-            <Step id="gset-rule-hangerSpacingIn" label={t(v2("step"))} unit={t(k("in"))} value={rules.hangerSpacingIn} range={RULE_NUMS.hangerSpacingIn} onChange={(v) => setRule("hangerSpacingIn", v)} />
-            <T v="caption" tone="mut">{t(v2("stepAll"))}</T>
+            <Step id="gset-rule-hangerStepIn" label={t(v2("step"))} unit={t(k("in"))} value={rules.hangerStepIn[open]!} range={RULE_NUMS.hangerSpacingIn} onChange={(v) => save(withHangerStep(raw, open, v), "gset-rule-hangerStepIn")} />
+            <T v="caption" tone="mut">{t(v2("stepOwn"))}</T>
             {open === SPIKE ? (
               <Switch id="gset-use-spikeBySize" label={t(v2("spikeBySize"))} caption={t(k("u.rebindHint"))} value={use.spikeBySize} onChange={(v) => put("gset-use-spikeBySize", ["use", "spikeBySize"], v)}>
                 {SPIKE_SIZES.map((sz) => (

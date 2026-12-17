@@ -45,7 +45,6 @@ export interface RunDefaults {
   gauge?: string;
   finish: "mill" | "painted";
   color?: string;
-  mount: GutterMount;
 }
 export interface DsDefaults {
   shape: DsShape;
@@ -68,9 +67,12 @@ export interface Choices {
   /** colour names: words, never swatches (rule 2). #4463 (founder 16.12: «цвета не надо в настройке… стандартные, большой ассортимент,
    *  в одну кучу, не по поставщикам»): always the one big list `DEFAULT_PALETTE`; a stored `palette` is not read (rule 16 step 1) */
   palette: string[];
-  /** hanger kit by profile and roof edge (spec П18.6) */
-  hangerByMount: Record<GutterProfile, Record<GutterMount, string>>;
-  /** wall kit by downspout shape and wall (spec П18.7); #4463: no longer on the settings screen — dropped with the hangers' step (К1, PR-Б) */
+  /** #4463 PR-Б (founder 16.12: «крепление индивидуально, не должно зависеть от края крыши»): the «обычное» hanger of a profile's family —
+   *  a new gutter and a gutter moved to the other family get it. Stored by family (`hangerUsual.k|half_round`); a company that never saved
+   *  it keeps its old «край × крепление» choice for the edge its new gutters had (`hangerByMount[profile][run.mount]`, rule 16 step 1) */
+  hangerUsual: Record<GutterProfile, string>;
+  /** wall kit by downspout shape and wall (spec П18.7). #4463 PR-Б: not on the settings screen any more; still read (rule 16 step 1,
+   *  leader 16.12 «С5»): a company that chose its own kit for a wall keeps it on its new downspouts — no estimate changes by itself */
   wallKitByWall: Record<DsShape, Record<Wall, string>>;
   run: RunDefaults;
   ds: DsDefaults;
@@ -119,6 +121,8 @@ const ALL_HANGERS = Object.keys(DEFAULT_HANGER_KITS);
 const ALL_WALL_KITS = Object.keys(DEFAULT_WALL_KITS);
 const roundFamily = (p: string) => p === "half_round" || p === "euro";
 /** hanger kits of a profile's family: the half-round kits (hr_…) hang half round and euro, the rest K, fascia and box */
+/** the hanger family a profile belongs to (spec П18.6): K-Style, Fascia, Box — «k»; Half Round, Euro — «half_round» */
+export const familyOf = (profile: string): "k" | "half_round" => (roundFamily(profile) ? "half_round" : "k");
 export const familyKits = (profile: string, kits: readonly string[] = ALL_HANGERS) => kits.filter((id) => id.startsWith("hr_") === roundFamily(profile));
 
 export const MODULE_OFFER: Offer = {
@@ -246,7 +250,16 @@ export function choicesFor(raw: unknown): Choices {
         ),
       ];
     }),
-  ) as Choices["hangerByMount"];
+  ) as Record<GutterProfile, Record<GutterMount, string>>;
+  // the edge the company's new gutters had (`run.mount`, no longer on the screen: a new gutter is on the fascia) — only to read the old table
+  const oldMount = one(obj(r.run).mount, GUTTER_MOUNTS, "fascia");
+  const usual = obj(r.hangerUsual);
+  const hangerUsual = Object.fromEntries(
+    PROFILES.map((p) => {
+      const kits = familyKits(p, offer.hangers);
+      return [p, one(usual[familyOf(p)], kits.length ? kits : familyKits(p), hangerByMount[p][oldMount])];
+    }),
+  ) as Choices["hangerUsual"];
   const byWall = obj(r.wallKitByWall);
   const wallKitByWall = Object.fromEntries(
     DS_SHAPES.map((sh) => {
@@ -270,7 +283,6 @@ export function choicesFor(raw: unknown): Choices {
     profile,
     size: one(ru.size, offer.sizes[profile], DEFAULT_SIZE[profile]),
     ...stock(ru, offer, palette, { material: "aluminum", color: "white" }),
-    mount: one(ru.mount, GUTTER_MOUNTS, "fascia"),
   };
   const dr = obj(r.ds);
   const shape = one(dr.shape, DS_SHAPES, "rect");
@@ -284,7 +296,7 @@ export function choicesFor(raw: unknown): Choices {
     // #4335 (the founder 13.12: «стены по умолчанию — штукатурка»): a new downspout's wall
     wall: one(dr.wall, WALLS, "stucco"),
   };
-  return { offer, palette, hangerByMount, wallKitByWall, run, ds, lenFormat: readLenFormat(r.lenFormat), dsSizeSet: dr.size !== undefined && offer.dsSizes[shape].includes(dr.size as never) };
+  return { offer, palette, hangerUsual, wallKitByWall, run, ds, lenFormat: readLenFormat(r.lenFormat), dsSizeSet: dr.size !== undefined && offer.dsSizes[shape].includes(dr.size as never) };
 }
 
 /** the module's choices: what the canvas offered before the company's settings (M5c) */
@@ -292,8 +304,8 @@ export const MODULE_CHOICES: Choices = choicesFor({});
 
 /** a new run's attributes from the company's defaults (the storey is the canvas's) */
 export function newRunAttrs(ch: Choices, story = 1) {
-  const { mount, ...rest } = ch.run;
-  return { ...rest, story, mount, hanger: ch.hangerByMount[rest.profile][mount] };
+  // #4463 PR-Б: a new gutter is on the fascia (85–95 % of jobs, #4465); the edge is the drawing's note only and picks no hanger
+  return { ...ch.run, story, mount: "fascia" as GutterMount, hanger: ch.hangerUsual[ch.run.profile] };
 }
 /** a new downspout's attributes from the company's defaults; the wall is its default kit (П18.7) */
 export function newDsAttrs(ch: Choices) {
@@ -302,6 +314,23 @@ export function newDsAttrs(ch: Choices) {
   // wood with its default kit is what the engine assumes without a wall (the M5c downspout had none)
   return { ...rest, bottom: bottomOf(bottom, bottomLenFt), ...(w !== "wood" ? { wall: w } : {}) };
 }
+
+/**
+ * #4463 PR-Б «Крепления ›»: one hanger's own step (`rules.hangerStepIn[kit]`). The old one step (`rules.hangerSpacingIn`) is written
+ * too, as the step of the usual K-Style hanger: an older app on another phone of the company reads only it.
+ */
+export function withHangerStep(raw: unknown, kit: string, stepIn: number): Record<string, unknown> {
+  // every hanger's step as read now is written down first: the old one step changes below, and a hanger with no step of its own
+  // would follow it (code review №1 — the usual K-Style's step moved every other hanger's)
+  const own = { ...readRules(raw).hangerStepIn, [kit]: stepIn };
+  return oldStep(setPath(raw, ["rules", "hangerStepIn"], own));
+}
+/** the old one step = the usual K-Style hanger's (an older app reads only it); every hanger's own step is already written */
+const oldStep = (next: Record<string, unknown>) => setPath(next, ["rules", "hangerSpacingIn"], readRules(next).hangerStepIn[choicesFor(next).hangerUsual.k]);
+/** #4463 PR-Б «Сделать обычным»: the family's usual hanger — every profile of the family (K-Style, Fascia, Box · Half Round, Euro), one write;
+ *  the steps are written down and the old one step follows the new usual K-Style (an older app counts its new gutters as this one) */
+export const withUsualHanger = (raw: unknown, kit: string, profile: string): Record<string, unknown> =>
+  oldStep(setPath(setPath(raw, ["rules", "hangerStepIn"], readRules(raw).hangerStepIn), ["hangerUsual", familyOf(profile)], kit));
 
 /**
  * One change of the stored settings: the value at `path` (undefined — the key is removed, the default again). Every other
@@ -398,7 +427,11 @@ export const USE_NUMS = {
 
 export interface Rules {
   storyFt: number;
+  /** the one step of every hanger before #4463 PR-Б; read as the default of `hangerStepIn` and written with the usual K-Style's step
+   *  (an older app on another phone of the company counts as before) */
   hangerSpacingIn: number;
+  /** #4463 PR-Б: each hanger's own step, inches (`rules.hangerStepIn[kit]`); unset — the old one step */
+  hangerStepIn: Record<string, number>;
   hangerExtra: boolean;
   wasteFt: number;
   cutCornerIn: number;
@@ -465,6 +498,7 @@ export function readRules(raw: unknown): Rules {
   return {
     storyFt: num(r.storyFt, RULE_NUMS.storyFt),
     hangerSpacingIn: num(r.hangerSpacingIn, RULE_NUMS.hangerSpacingIn),
+    hangerStepIn: Object.fromEntries(ALL_HANGERS.map((id) => [id, num(obj(r.hangerStepIn)[id], RULE_NUMS.hangerSpacingIn, num(r.hangerSpacingIn, RULE_NUMS.hangerSpacingIn))])),
     hangerExtra: bool(r.hangerExtra, d.hangerAtEnds),
     // a company that chose «без запаса» before (the old `wastePct: 0`) keeps it; any other old percent is not read (rule 16): it gets the default 10 ft
     wasteFt: r.wasteFt === undefined && r.wastePct === 0 ? 0 : num(r.wasteFt, RULE_NUMS.wasteFt),
@@ -535,7 +569,7 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
   const u = readUse(raw);
   return {
     storyHeightIn: r.storyFt * 12,
-    hangerSpacingIn: Object.fromEntries(Object.keys(DEFAULT_HANGER_KITS).map((id) => [id, r.hangerSpacingIn])),
+    hangerSpacingIn: Object.fromEntries(Object.keys(DEFAULT_HANGER_KITS).map((id) => [id, r.hangerStepIn[id] ?? r.hangerSpacingIn])),
     hangerAtEnds: r.hangerExtra,
     // a fixed length for every gutter stock; the old percent (`wastePct`) stays in the saved data (rule 16) and is not read: «10 ft, можно менять» is the one rule (founder 14.11)
     wasteFt: r.wasteFt,
