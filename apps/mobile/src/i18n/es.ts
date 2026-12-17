@@ -4721,6 +4721,7 @@ export const es: Dict = {
   // M8b (spec 33 П23.8): «Смета» from the measurement
   "mod.gutters.est.make": "Hacer presupuesto",
   "mod.gutters.est.update": "Actualizar presupuesto",
+  "mod.gutters.est.whyMake": "La medición está lista — aún no hay presupuesto",
   "mod.gutters.est.stale": "La medición cambió después del estimado",
   "mod.gutters.est.staleHint": "El dibujo se editó después de hacer este estimado: tiene las cantidades anteriores.",
   "mod.gutters.est.staleUpdate": "Actualizar desde la medición",

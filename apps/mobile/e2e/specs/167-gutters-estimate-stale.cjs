@@ -4,6 +4,7 @@
  * - a lead → «Замер» → a run → «Смета»: the estimate has no word (the drawing is as estimated);
  * - another run on the canvas (the measurement is a draft again) → the estimate shows «Замер изменился после сметы»;
  *   «Отправить клиенту» and «PDF» ask first («Проверьте», «Всё равно …» — not a stop);
+ * - the lead: «Сейчас» — «Обновить смету» with why under it «Замер изменился после сметы» (#4493);
  * - «Обновить из замера» → the review's «Перенести изменения в смету» → the same estimate, the quantity grew, the word is gone.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
@@ -84,6 +85,10 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);
   await tid("view-action-update").waitFor({ timeout: 8000 });
   h.expect((await tid("view-stale").count()) === 1, "the review says the drawing changed after the estimate");
+  // #4493: on the lead, «Сейчас» gives the module's step «Обновить смету» and says why under it
+  await h.go(`/lead/${lead.id}`);
+  await tid("lead-next-module-update").waitFor({ timeout: 8000 });
+  h.expect(/Замер изменился после сметы/.test(await tid("lead-now").first().innerText()), `the step says why: ${await tid("lead-now").first().innerText()}`);
   await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "draft"), "the measurement changed");
   const g = (await estimatesOf(mid))[0].doc.options[0].lines.find((l) => ofM(l, mid) && l.source.section === "gutter");
   const q1 = Number(g.quantity);
