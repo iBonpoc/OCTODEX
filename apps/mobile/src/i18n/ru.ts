@@ -3783,7 +3783,7 @@ export const ru = {
   "mod.disable": "Отключить",
   "mod.disabled": "Модуль отключён. Данные остались",
   "mod.gutters.title": "Gutters",
-  "mod.gutters.rejected": "Замер gutter не сохранён: модуль не активен ({count} изм.)",
+  "mod.gutters.rejected": "Замер gutter пока не на сервере: модуль не активен. {count} изм. ждут на телефоне и сохранятся, когда модуль подключат",
   "mod.gutters.hint": "Замер дома пальцем на телефоне: gutter, downspout, этажи → детали и смета из вашего прайса.",
   // модуль: холст замера и проверка скорости (спека 33 П20)
   "mod.noScreen": "Такого экрана у модуля нет",
@@ -4841,6 +4841,10 @@ export const ru = {
   "mod.gutters.draw.layer.labels": "Подписи (длины, углы)",
   "mod.gutters.draw.layer.ds": "Downspout",
   "mod.gutters.draw.layer.dsHint": "Значки и подписи downspout",
+  // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
+  "mod.gutters.draw.loading": "Загружаем замер…",
+  "mod.gutters.draw.loadingOffline": "Замер загрузится, когда будет сеть",
+  "mod.gutters.draw.loadingOfflineHint": "Подключитесь к интернету — замер откроется сам, тогда и рисуйте",
   "mod.gutters.pdf.title": "Чертёж gutters",
   "mod.gutters.pdf.titleCrew": "Раскрой для бригады",
   "mod.gutters.pdf.n": "№",
