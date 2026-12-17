@@ -31,6 +31,12 @@ describe("#1080 the object's name", () => {
     expect(ops).toContain("const key = `${companyId}/${fileId}.jpg`;");
   });
 
+  it("С15: a photo whose row says the file has not come is never asked; one not known (an old cache) is asked as before", () => {
+    expect(needsCloud({ id: "a", inCloud: false })).toBe(false);
+    expect(needsCloud({ id: "a", inCloud: true })).toBe(true);
+    expect(needsCloud({ id: "a" })).toBe(true);
+  });
+
   it("only a photo without a copy here and not refused / preparing is asked of the cloud", () => {
     expect(needsCloud({ id: "a" })).toBe(true);
     expect(needsCloud({ id: "a", uri: "file:///a.jpg" })).toBe(false);
@@ -93,6 +99,30 @@ describe("#1080 SignedPhotos", () => {
     expect(sp.url("c/1.jpg")).toBeUndefined();
     await tick();
     expect(calls).toHaveLength(2);
+  });
+
+  it("С15: the row now says «the file is in the cloud» — a miss from before (the file on its way) is asked again at once", async () => {
+    let has = false;
+    const { sp, calls } = setup((ps) => ps.map((p) => ({ path: p, signedUrl: has ? `https://s/${p}` : null, error: has ? null : "Object not found" })));
+    sp.url("c/1.jpg");
+    await tick();
+    sp.url("c/1.jpg");
+    await tick();
+    expect(calls).toHaveLength(1); // a minute to wait
+    has = true;
+    sp.url("c/1.jpg", true);
+    await tick();
+    expect(calls).toHaveLength(2);
+    expect(sp.url("c/1.jpg", true)).toBe("https://s/c/1.jpg");
+  });
+
+  it("С15: a miss while the row already said «in the cloud» waits as any miss (no asking on every showing)", async () => {
+    const { sp, calls } = setup((ps) => ps.map((p) => ({ path: p, signedUrl: null, error: "Object not found" })));
+    sp.url("c/1.jpg", true);
+    await tick();
+    sp.url("c/1.jpg", true);
+    await tick();
+    expect(calls).toHaveLength(1);
   });
 
   it("С4: no network — every photo a miss (no crash), asked again in a minute", async () => {
