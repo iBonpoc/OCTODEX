@@ -251,8 +251,10 @@ export interface ModuleDef {
    * with the module's own example in its data (`example`: the module's DB.moduleData[key], e.g. one measurement of a demo
    * client). The core never knows what is in it. The e2e runner can ask for the demo without the examples (a spec that counts
    * its own records) or without the modules at all: `MODULE_DEMO_KEY`.
+   * `catalog` (#4533): the module's items in the demo's price list, as a new company makes them (with the example, after it;
+   * an item already there by id stays as it is).
    */
-  demo?: { example?: (db: import("@/data/types").DB) => unknown };
+  demo?: { example?: (db: import("@/data/types").DB) => unknown; catalog?: (db: import("@/data/types").DB) => import("@/data/types").CatalogItem[] };
   /**
    * reads the module's own tables into DB.moduleData[key] (spec 33 П21.2 №4). Called when the company has the module's
    * row (switched on once — after the trial drafts still open, founder О2). A failed read keeps what the phone had.
@@ -553,6 +555,11 @@ export function withModuleDemos(db: import("@/data/types").DB, mark: string | nu
     out = { ...out, company: { ...c, modules: { ...c.modules, [def.key]: on } } };
     if (examples && def.demo.example && !(out.moduleData && def.key in out.moduleData))
       out = { ...out, moduleData: { ...out.moduleData, [def.key]: def.demo.example(out) } };
+    if (examples && def.demo.catalog) {
+      const have = new Set(out.catalog.map((it) => it.id));
+      const add = def.demo.catalog(out).filter((it) => !have.has(it.id));
+      if (add.length) out = { ...out, catalog: [...out.catalog, ...add] };
+    }
   }
   return out;
 }

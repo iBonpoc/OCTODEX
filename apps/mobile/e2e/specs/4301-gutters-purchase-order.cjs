@@ -1,7 +1,7 @@
 /**
  * e2e 4301 — the supplier order of a Gutters job (#4301, founder 13.12: «я покупаю катушку — мне нужна общая длина»; coil in feet,
  * never pounds; the waste fixed). Every view.
- * - the price list gets its items («Создать позиции сразу»), the demo measurement (Gutter № 1 · 34′, Gutter № 2 · 22′, an outside
+ * - the demo's price list has its items (#4533: the founder's starting costs — nothing to make), the demo measurement (Gutter № 1 · 34′, Gutter № 2 · 22′, an outside
  *   corner, one downspout) makes its estimate — the client's gutter line is 56 ft (С6: the estimate as before);
  * - the job of that estimate → «Заказ поставщику»: the gutter item is ONE line in the coil's feet (more than 56 — the 10 ft waste and
  *   the corner), its note names the coil and the runs «34′ · 22′» (С1); the downspout — whole 10′ pieces (С4); no pounds anywhere.
@@ -21,9 +21,8 @@ exports.run = async (h) => {
     return db;
   };
 
-  // the price list's items (the demo has none for gutters)
+  // the price list's items: the demo has them (#4533)
   await h.go("/module/gutters/prices");
-  await tid("gpr-missing-n-action").getByRole("button").first().click();
   await dbWhen((d) => (d.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter"), "the gutter item is made");
 
   // the measurement's estimate: the client's gutter line is the drawn 56 ft
