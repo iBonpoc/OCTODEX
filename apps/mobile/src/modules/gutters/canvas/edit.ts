@@ -950,6 +950,12 @@ export function setRunAttrs(d: Drawing, id: string, patch: Partial<DrawnRun["att
 }
 
 /** a downspout's attributes changed in the panel */
+/** #4160 «Убрать downspout, оставить outlet» / «Поставить downspout»: the patch that turns a downspout into an outlet only and back.
+ *  Долги #4607: a rain chain left as an outlet is no chain any more (an outlet only has no pipe and no chain) */
+export function outletPatch(was: Pick<DsAttrs, "outletOnly" | "chain">): Partial<DsAttrs> {
+  return { outletOnly: was.outletOnly ? undefined : true, ...(was.chain ? { chain: undefined } : {}) };
+}
+
 export function setDsAttrs(d: Drawing, id: string, patch: Partial<DsAttrs>, ch?: Choices): Drawing {
   const s = d.downspouts.find((x) => x.id === id);
   if (!s) return d;

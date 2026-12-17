@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { computeGutterParts } from "@octo/estimating-engine";
-import { addDownspout, addRun } from "../src/modules/gutters/canvas/edit";
+import { addDownspout, addRun, outletPatch, setDsAttrs } from "../src/modules/gutters/canvas/edit";
+import { partWindowFor } from "../src/modules/gutters/draw/partWindow";
+import { stripPhotoOf } from "../src/modules/gutters/photoStripRule";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import { changeDs, dsKindOfDs, type DsAttrs } from "../src/modules/gutters/canvas/attrs";
 import { drawingChecks } from "../src/modules/gutters/canvas/checks";
@@ -111,5 +113,47 @@ describe("#495 а PR-2: a rain chain (П49)", () => {
   it("a broken own storey (0, 2.5) is the gutter's", () => {
     expect(toMeasurement(chainOf({ story: 0 })).chains![0]!.story).toBe(2);
     expect(toMeasurement(chainOf({ story: 2.5 })).chains![0]!.story).toBe(2);
+  });
+});
+
+// долги #4607: what #4607 left (its «Не взято»)
+describe("rain chain — the window's title and «оставить outlet» (долги #4607)", () => {
+  it("the window of a chain is «Rain Chain № N» by the downspouts' count, a pipe's stays «Downspout № N»", () => {
+    expect(partWindowFor("ds", "part", { n: 2, chain: true })!.title).toEqual({ key: "mod.gutters.chain.win", n: 2 });
+    expect(partWindowFor("ds", "part", { n: 2 })!.title).toEqual({ key: "mod.gutters.win.ds", n: 2 });
+    // an outlet only keeps its own («Outlet № N») even if a chain mark were left on it
+    expect(partWindowFor("ds", "part", { n: 1, outlet: true, chain: true })!.title.key).toBe("mod.gutters.outlet.win");
+  });
+  it("«Убрать downspout, оставить outlet» on a chain: an outlet only, no chain; the pipe under it stays", () => {
+    const d = chainOf();
+    const out = setDsAttrs(d, "d1", outletPatch(d.downspouts[0]!));
+    const x = out.downspouts[0]!;
+    expect(x.outletOnly).toBe(true);
+    expect(x.chain).toBeUndefined();
+    expect(x.size).toBe("3x4");
+    expect(toMeasurement(out).chains).toBeUndefined();
+  });
+  it("on a pipe and back on an outlet the patch is as before (#4160): no `chain` in it", () => {
+    expect(outletPatch({})).toEqual({ outletOnly: true });
+    expect(outletPatch({ outletOnly: true })).toEqual({ outletOnly: undefined });
+  });
+  it("an outlet picked as a chain is a chain, no more an outlet (С3: the tiles' patch)", () => {
+    const o = setDsAttrs(withDs(pipe), "d1", { outletOnly: true });
+    const c = setDsAttrs(o, "d1", { chain: true, outletOnly: undefined, splashGuard: undefined });
+    expect(c.downspouts[0]).toMatchObject({ chain: true });
+    expect(c.downspouts[0]!.outletOnly).toBeUndefined();
+    expect(toMeasurement(c).chains).toHaveLength(1);
+  });
+});
+
+// #4628 (хвост #1080): a measurement's photo with its file in the cloud says so to the strip
+describe("stripPhotoOf (#4628)", () => {
+  it("a file with `storageKey` is in the cloud; none — not known (asked as before)", () => {
+    expect(stripPhotoOf({ id: "f1", kind: "photo", at: "2026-12-17T12:00:00Z", storageKey: "c/f1.jpg" })).toEqual({ id: "f1", kind: "before", uri: undefined, inCloud: true });
+    expect(stripPhotoOf({ id: "f2", kind: "photo", at: "2026-12-17T12:00:00Z", uri: "blob:x" })).toEqual({ id: "f2", kind: "before", uri: "blob:x" });
+  });
+  it("a refused one keeps its mark", () => {
+    const upload = { failed: "refused" as const, at: "2026-12-17T12:00:00Z" };
+    expect(stripPhotoOf({ id: "f3", kind: "photo", at: upload.at, upload })).toMatchObject({ upload });
   });
 });

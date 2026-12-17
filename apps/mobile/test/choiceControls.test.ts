@@ -153,6 +153,10 @@ describe("OptionTiles `more`: a second row of the same group (#495 а)", () => {
     expect(ui).toContain("const all = more?.length ? [...items, ...more] : items;");
     expect(group).toContain("all[i] && onChange(all[i]!.key)");
   });
+  it("долги #4607: the words over the second row — a caption in the group, above that row, only when given", () => {
+    expect(group).toContain("{moreLabel ? <View testID={testID ? `${testID}-more-label` : undefined}><T v=\"caption\" tone=\"mut\">{moreLabel}</T></View> : null}");
+    expect(group.indexOf("-more-label")).toBeLessThan(group.indexOf("`${testID}-more` :"));
+  });
   it("only the downspout's kind (and its sample on the showcase) has a second row", () => {
     const hits = files.filter((f) => /<OptionTiles\b[^>]*\bmore=|<Tiles\b[\s\S]{0,200}?\bmore=/.test(src(f))).map(rel).sort();
     expect(hits).toEqual(["features/showcase/Choice.tsx", "modules/gutters/draw/AttrPanel.tsx"]);
