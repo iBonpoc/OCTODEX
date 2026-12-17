@@ -3139,7 +3139,7 @@ export const en: Dict = {
   "ds.note.lateShow": "Show a late undo",
   "ds.note.lateText": "Payment recorded",
   "ds.note.offline": "«Offline»",
-  "list.refresh.offline": "No network. Showing what is saved on this phone",
+  "list.refresh.offline": "No network. Showing what is saved on this phone — we will refresh once it is back",
   "ds.note.offlineHint": "Offline, changes go to the queue, the badge counts them. Leaving the screen puts the network back.",
   "ds.note.offlineOn": "Turn the network off",
   "ds.note.offlineOff": "Turn the network on",

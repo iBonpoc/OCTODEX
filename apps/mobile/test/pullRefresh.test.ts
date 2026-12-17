@@ -13,26 +13,28 @@ describe("pull to refresh", () => {
     let done = false;
     const refresh = vi.fn(() => new Promise<void>((r) => setTimeout(() => ((done = true), r()), 5)));
     const offline = vi.fn();
-    await runPullRefresh("read", { refresh, offline });
+    await runPullRefresh("read", { refresh, offline, wait: vi.fn(() => Promise.resolve()) });
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(done).toBe(true);
     expect(offline).not.toHaveBeenCalled();
   });
   it("a failed read stops the pull without throwing (the store says its own errors)", async () => {
     const refresh = vi.fn(() => Promise.reject(new Error("500")));
-    await expect(runPullRefresh("read", { refresh, offline: vi.fn() })).resolves.toBeUndefined();
+    await expect(runPullRefresh("read", { refresh, offline: vi.fn(), wait: vi.fn(() => Promise.resolve()) })).resolves.toBeUndefined();
   });
   it("offline says so and reads nothing — the screen keeps what it shows (rule 6)", async () => {
     const refresh = vi.fn(() => Promise.resolve());
     const offline = vi.fn();
-    await runPullRefresh("offline", { refresh, offline });
+    await runPullRefresh("offline", { refresh, offline, wait: vi.fn(() => Promise.resolve()) });
     expect(offline).toHaveBeenCalledTimes(1);
     expect(refresh).not.toHaveBeenCalled();
   });
   it("the demo: the gesture is there and touches nothing", async () => {
     const refresh = vi.fn(() => Promise.resolve());
     const offline = vi.fn();
-    await runPullRefresh("demo", { refresh, offline });
+    const wait = vi.fn(() => Promise.resolve());
+    await runPullRefresh("demo", { refresh, offline, wait });
+    expect(wait).toHaveBeenCalledTimes(1); // the indicator is seen to answer (motion.durSlow)
     expect(refresh).not.toHaveBeenCalled();
     expect(offline).not.toHaveBeenCalled();
   });

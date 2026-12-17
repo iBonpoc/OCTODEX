@@ -3139,7 +3139,7 @@ export const es: Dict = {
   "ds.note.lateShow": "Mostrar un deshacer tardío",
   "ds.note.lateText": "Pago registrado",
   "ds.note.offline": "«Sin red»",
-  "list.refresh.offline": "Sin red. Se muestra lo guardado en el teléfono",
+  "list.refresh.offline": "Sin red. Se muestra lo guardado en el teléfono — actualizaremos solos cuando vuelva la red",
   "ds.note.offlineHint": "Sin red, los cambios van a la cola y la insignia los cuenta. Al salir de la pantalla vuelve la red.",
   "ds.note.offlineOn": "Apagar la red",
   "ds.note.offlineOff": "Encender la red",

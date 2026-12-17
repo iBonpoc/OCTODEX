@@ -3,7 +3,7 @@
  * no react-native (vitest). The hook and the indicator — `pullRefresh.ts` and `Screen` (`onRefresh`).
  * - cloud and online — read the server now (the store's `refresh`, the same as its 30 s poll);
  * - no network — a short toast; what is on the screen stays (rule 6: the phone's copy is shown);
- * - the demo — the gesture is there and does nothing (no server).
+ * - the demo — the gesture is there and reads nothing (no server): the indicator stays `motion.durSlow`, so the pull is seen to answer.
  * Sending the waiting changes first (the store's `syncNow`) — a separate PR once the store's owner (#4529) lands.
  */
 export type PullRefreshPlan = "demo" | "offline" | "read";
@@ -15,7 +15,7 @@ export function pullRefreshPlan(x: { mode: "demo" | "cloud"; online: boolean }):
 }
 
 /** runs a pull: reads the server (awaited — the indicator spins until the answer), or says there is no network */
-export async function runPullRefresh(plan: PullRefreshPlan, io: { refresh: () => Promise<void>; offline: () => void }): Promise<void> {
+export async function runPullRefresh(plan: PullRefreshPlan, io: { refresh: () => Promise<void>; offline: () => void; wait: () => Promise<void> }): Promise<void> {
   if (plan === "read") {
     try {
       await io.refresh();
@@ -24,5 +24,6 @@ export async function runPullRefresh(plan: PullRefreshPlan, io: { refresh: () =>
     }
     return;
   }
-  if (plan === "offline") io.offline();
+  if (plan === "offline") return io.offline();
+  await io.wait();
 }
