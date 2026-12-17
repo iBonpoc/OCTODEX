@@ -21,6 +21,8 @@
  *                  falls nowhere. «Всё верно» keeps it on the downspout (the key names its gutter: moved to another gutter — a new place).
  *  - `mixed_gutter` #4508 (founder 16.12: «если в одном чертеже два разных типа гаттерса или размера… уведомление… сделать
  *                  одинаковыми»): the gutters put up are of more than one profile or size. `variants` — each kind, the longest first.
+ *  - `along_run`   #1330 (spec 33 П48): two gutters of a storey, both put up, lie along each other for more than 2″ (an old drawing, or a
+ *                  length or an angle typed in): that stretch is counted twice. `lengthIn` — the common stretch. Never «Всё верно».
  *  - `mixed_ds`    #4508: the downspouts put up (a pipe, not an outlet only) are of more than one kind (shape and style) or size;
  *                  `variants` — the most first. Kept «Всё верно» on the first downspout; the key names the kinds: a new kind — the hint again.
  * A hint the contractor marked «Всё верно» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
@@ -28,11 +30,13 @@
  * gutter for the water.
  */
 import { inflowByChain, outletNowhere, runBelow } from "./water";
-import { drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { alongLenIn, drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
 const runBelowId = (d: Pick<Drawing, "runs">, x: DrawnDownspout) => runBelow(d, x)?.id;
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds";
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds" | "along_run";
+/** #1330 (spec 33 П48 С7–С8): hints that are never right — no «Всё верно»; the row goes to the place (a gutter counted twice is never meant) */
+export const NO_OK_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["along_run"]);
 /** #4508: the hints whose fix is «Сделать одинаковыми» (the row opens it; «Всё верно» is in that sheet) */
 export const MIXED_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["mixed_gutter", "mixed_ds"]);
 /** #4508: what one kind of a mixed drawing is — its key (`runVariant` / `dsVariant`), how many, and the gutters' length */
@@ -221,6 +225,17 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
     if (!run || !outletNowhere(d, x)) continue;
     out.push({ code: "outlet_nowhere", key: `outlet_nowhere:${x.id}:${run.id}`, runIds: [run.id], downspoutId: x.id });
   }
+  // #1330 (П48 С7–С8): two gutters along each other — the common stretch is in the estimate twice (said, the drawing is not changed)
+  d.runs.forEach((r, i) => {
+    if (r.attrs.install === false) return;
+    for (const o of d.runs.slice(i + 1)) {
+      if (o.attrs.install === false) continue;
+      const lenIn = Math.max(alongLenIn(r, o), alongLenIn(o, r));
+      if (lenIn <= 2) continue;
+      const [a, b] = [r.id, o.id].sort() as [string, string];
+      out.push({ code: "along_run", key: `along_run:${a}:${b}`, runIds: [r.id, o.id], lengthIn: Math.round(lenIn) });
+    }
+  });
   for (const x of d.downspouts) if (!runIds.has(x.runId)) out.push({ code: "ds_off_run", key: `ds_off_run:${x.id}`, runIds: [], downspoutId: x.id });
   const chainsW = waterChains(d.runs);
   const inflow = inflowByChain(d, chainsW.map((c) => c.map((r) => r.id)));
