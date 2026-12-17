@@ -2,6 +2,7 @@ import { useNestedRadius } from "@/ui/nestedRadius";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { liveUri } from "./photoUri";
+import { usePhotoUrls } from "@/cloud/photoUrl";
 import { onWebPhotos, webPhotosReady } from "@/data/webPhotos";
 import { gridTile } from "./photoGrid";
 import { needsPut, offsetOf, pageOf, stepPage } from "./photoPager";
@@ -44,6 +45,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
   // a `blob:` of a page that is gone (web, after a reload) is shown as the picture sign, never loaded (an empty preview
   // and a console error otherwise)
   const shown = photos.map((p) => ({ ...p, uri: liveUri(p.uri) }));
+  const urlOf = usePhotoUrls(); // #1080: a photo of another device — from the cloud (signed address)
   const open = opened ? { ...opened, uri: liveUri(opened.uri) } : null;
   // the viewer's title: the kind (or the owner's title) and, with more than one, «3 из 5» (#3082)
   const viewTitle = (p: Photo | undefined, count = false) => {
@@ -108,7 +110,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
           testID={`photo-thumb-${p.id}`}
           style={{ width: tile, height: tile, borderRadius: nestInner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
         >
-          {p.uri ? <Image source={{ uri: p.uri }} style={{ width: tile, height: tile }} /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
+          {urlOf(p) ? <Image source={{ uri: urlOf(p) }} style={{ width: tile, height: tile }} /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
         </Press>
       )).map((thumb, i) =>
         // #3085: in the grid a visit's photo says «До» / «После» under it (a word, no colour); the owner's own title — none
@@ -263,6 +265,7 @@ function Pager({ photos, at, onAt, label }: { photos: Photo[]; at: number; onAt:
     ref.current?.scrollTo({ x: offsetOf(at, w), animated: false });
   }, [at, w]);
   const h = component.mediaH * 2;
+  const urlOf = usePhotoUrls(); // #1080
   return (
     <View
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
@@ -292,7 +295,7 @@ function Pager({ photos, at, onAt, label }: { photos: Photo[]; at: number; onAt:
       >
         {photos.map((p) => (
           <View key={p.id} style={{ width: w, height: h, alignItems: "center", justifyContent: "center" }} testID={`photo-page-${p.id}`}>
-            {p.uri ? <Image source={{ uri: p.uri }} style={{ width: "100%", height: "100%" }} resizeMode="contain" /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
+            {urlOf(p) ? <Image source={{ uri: urlOf(p) }} style={{ width: "100%", height: "100%" }} resizeMode="contain" /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
           </View>
         ))}
       </ScrollView>

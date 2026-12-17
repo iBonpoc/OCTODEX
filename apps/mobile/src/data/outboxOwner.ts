@@ -27,6 +27,13 @@ export type OwnedItem = OutboxItem & {
    * the phone before it — outboxDeps.madeOnQueue); none: by its kind (outboxDeps.CREATES). Older versions keep it.
    */
   made?: string[];
+  /**
+   * #808 (spec 85, data/outboxParked.ts): a module's change the server refused because the module is not active — kept,
+   * not sent, until a read shows the module usable again. Older versions keep it (and simply send the op).
+   */
+  parked?: true;
+  /** the module's row (outboxParked.moduleRowSig) the server refused it against: only another row lets it go */
+  parkedFor?: string;
 };
 
 /**

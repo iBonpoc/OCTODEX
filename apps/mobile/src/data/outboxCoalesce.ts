@@ -75,5 +75,7 @@ export function coalesced(older: OwnedItem, newer: OwnedItem): OwnedItem {
   const ids = (o: OwnedItem) => [...(o.made ?? []), ...(o.op.k === "module.op" ? o.op.made ?? [] : [])];
   const made = [...lower([...ids(older), ...ids(newer)])];
   const op = newer.op.k === "module.op" && made.length ? { ...newer.op, made } : newer.op;
-  return { ...newer, op, ...(made.length ? { made } : {}) };
+  // #808 (spec 85): folded into a change that waits for its module — it waits too (else sent, refused and parked again)
+  const park = older.parked ? { parked: true as const, ...(older.parkedFor !== undefined ? { parkedFor: older.parkedFor } : {}) } : {};
+  return { ...newer, op, ...(made.length ? { made } : {}), ...park };
 }

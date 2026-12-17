@@ -3783,7 +3783,7 @@ export const en: Dict = {
   "mod.disable": "Turn off",
   "mod.disabled": "Module off. Your data stays",
   "mod.gutters.title": "Gutters",
-  "mod.gutters.rejected": "Gutter measurement not saved: the add-on is not active ({count} changes)",
+  "mod.gutters.rejected": "Gutter measurement not on the server yet: the add-on is not active. {count} changes wait on this phone and are saved once the add-on is on",
   "mod.gutters.hint": "Measure the house with your finger on the phone: gutter runs, downspouts, stories → parts and an estimate from your price list.",
   // модуль: холст замера и проверка скорости (спека 33 П20)
   "mod.noScreen": "The module has no such screen",
@@ -4841,6 +4841,10 @@ export const en: Dict = {
   "mod.gutters.draw.layer.labels": "Labels (lengths, angles)",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Downspout marks and labels",
+  // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
+  "mod.gutters.draw.loading": "Loading the measurement…",
+  "mod.gutters.draw.loadingOffline": "The measurement will load when you are online",
+  "mod.gutters.draw.loadingOfflineHint": "Connect to the internet — it opens by itself, then draw",
   "mod.gutters.pdf.title": "Gutter drawing",
   "mod.gutters.pdf.titleCrew": "Cut list for the crew",
   "mod.gutters.pdf.n": "#",
