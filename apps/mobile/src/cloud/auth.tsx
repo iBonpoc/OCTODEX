@@ -9,6 +9,7 @@ import { supabase } from "./client";
 import { forgetThisPhone } from "@/features/pushNative";
 import { acceptLegal, legalStatus } from "./legal";
 import { finishDeletion, profileDeleted, wipeIfPending } from "./account";
+import { forgetSeenPhotos } from "./seenPhotos";
 import { forgetSignedPhotos } from "./signedPhotos";
 import { forgetSignOutMark, signOutAndMark, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending } from "./signOutWipe";
 import { lastCompanyKey, orderMemberships, parseMemberships, pendingLastKey, pickActive, rereadDelay, sameMemberships, type Membership } from "./membershipSync";
@@ -399,7 +400,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // #1633: the person signed out (this tab, another tab, another device): their company leaves the phone
         const prev = signedUid.current;
         signedUid.current = null;
-        if (prev) void wipeAfterSignOut(prev, { signedIn: () => signedUid.current });
+        if (prev) {
+          void wipeAfterSignOut(prev, { signedIn: () => signedUid.current });
+          forgetSignedPhotos(); // #1080: the person's photo addresses and the photos kept when seen leave the phone too
+          forgetSeenPhotos();
+        }
         setSession(null);
         checkedUid.current = null;
         gone.forget();
@@ -514,6 +519,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signOut: async (o) => {
         forgetSignedPhotos(); // #1080: no signed photo address of this person stays in memory
+        forgetSeenPhotos(); // #1080 PR-2: nor a photo of another device kept when it was seen
         await AsyncStorage.removeItem(PENDING_LEGAL_KEY).catch(() => {});
         // while still signed in: this phone stops getting the person's pushes (never throws, ≤ 8 s; docs/specs/27-push.md)
         await forgetThisPhone();

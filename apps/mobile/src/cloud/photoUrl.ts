@@ -10,11 +10,13 @@
  * - An address lives 15 minutes; it is asked anew 2 minutes before its end (the old one keeps showing meanwhile).
  * - No object yet (the other phone has not sent it) or no answer — the picture sign; asked again in 1, 2, 4 … 16 minutes.
  * - Sign-out, another person or another company — the addresses are forgotten (signedPhotos.forgetSignedPhotos).
+ * - PR-2: a photo once seen is kept on the phone (cloud/seenPhotos.ts) and shown from that file — no address, no network.
  * Demo (no cloud company) — nothing is asked: the seed's photos are only on this phone.
  */
 import { useEffect, useMemo, useReducer } from "react";
 import { useAuth } from "./auth";
 import { supabase } from "./client";
+import { seenPhotosOf } from "./seenPhotos";
 import { needsCloud, photoKey, signedPhotosOf, type ShownPhoto, type SignFn } from "./signedPhotos";
 
 export { photoKey, type ShownPhoto } from "./signedPhotos";
@@ -26,24 +28,38 @@ const signWithSupabase: SignFn = async (paths, seconds) => {
 };
 
 /**
- * The address a photo tile loads: `urlOf(p)` — the live copy on this phone, else the signed address of the cloud's file
- * (undefined until it comes: the picture sign). Re-renders when addresses come.
+ * The address a photo tile loads: `urlOf(p)` — the live copy on this phone, else the copy kept when it was seen (a phone),
+ * else the signed address of the cloud's file (undefined until it comes: the picture sign; once it comes the phone keeps
+ * the picture). Re-renders when addresses or kept files come.
  */
 export function usePhotoUrls(): (p: ShownPhoto) => string | undefined {
   const { company, userId } = useAuth();
   const cloud = company && userId ? { companyId: company.companyId, photos: signedPhotosOf(userId, company.companyId, signWithSupabase) } : null;
   const [seen, bump] = useReducer((n: number) => n + 1, 0);
   const photos = cloud?.photos;
+  const kept = cloud && userId ? seenPhotosOf(userId) : null;
   useEffect(() => {
     if (!photos) return;
     const off = photos.subscribe(bump);
+    const off2 = kept?.subscribe(bump);
     bump(); // an answer that came before this subscription (a fast network) is read now, not missed
-    return off;
-  }, [photos]);
+    return () => {
+      off();
+      off2?.();
+    };
+  }, [photos, kept]);
   const companyId = cloud?.companyId;
   return useMemo(
-    () => (p: ShownPhoto) => (p.uri ? p.uri : photos && companyId && needsCloud(p) ? photos.url(photoKey(companyId, p.id)) : undefined),
+    () => (p: ShownPhoto) => {
+      if (p.uri) return p.uri;
+      if (!photos || !companyId || !needsCloud(p)) return undefined;
+      const file = kept?.uri(p.id);
+      if (file) return file;
+      const url = photos.url(photoKey(companyId, p.id));
+      if (url) kept?.keep(p.id, url);
+      return url;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `seen`: a new function when addresses came (the screen reads again)
-    [photos, companyId, seen],
+    [photos, kept, companyId, seen],
   );
 }

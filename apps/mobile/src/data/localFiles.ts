@@ -9,8 +9,9 @@
  *   changes with an update; any record: every person's company cache and its kept copies, the demo, the outbox, the
  *   refused changes, the drafts, the modules) and older than SWEEP_MIN_AGE_MS goes. Any record that cannot be read, or a
  *   store whose write to the device failed, and nothing goes (a photo «Повторить» needs is never lost — rule 6).
- * - A sent photo is shown from this phone only (no download from the cloud), so its file stays while a cache names it:
- *   the sign-out (signOutWipe.ts) and the account deletion take the cache, the next sweep the file.
+ * - A sent photo is shown from this phone's own file while a cache names it: the sign-out (signOutWipe.ts) and the account
+ *   deletion take the cache, the next sweep the file. A photo of another device seen here is kept apart, in `Caches/seen`
+ *   (cloud/seenPhotos.ts, #1080) — wiped at the sign-out, never swept by this rule.
  * The web keeps `blob:` addresses of the page: no folder to sweep; their files in IndexedDB — data/webPhotos.ts (#1523). Pure parts: test/localFiles.test.ts.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
