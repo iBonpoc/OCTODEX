@@ -78,6 +78,10 @@ describe("the estimate is the step, not «⚠ Нет шага»", () => {
     expect(leadStepOf(lead(d), leadTurn(d, lead(d), undefined, NOW), { servable: true, tech: false, draft: true, draftEmpty: true })).toBe("next");
     expect(leadStepOf(lead(d), leadTurn(d, lead(d), undefined, NOW), { servable: true, tech: false, draft: true, draftEmpty: false })).toBe("send");
   });
+  it("…the newest draft counts (the one the card offers): an old priced one under a new $0 one is not a step", () => {
+    const d = dbWith({ status: "replied" }, { estimates: [draft({ id: "E1", totalCents: 24000, savedAt: iso(60) }), draft({ id: "E2", savedAt: iso(5) })] });
+    expect(leadTurn(d, lead(d), undefined, NOW).kind).toBe("noStep");
+  });
   it("…a draft of another lead does not count", () => {
     const d = dbWith({ status: "replied" }, { estimates: [draft({ leadId: "other" })] });
     expect(leadTurn(d, lead(d), undefined, NOW).kind).toBe("noStep");
@@ -114,7 +118,7 @@ describe("Gutters: drawing on a lead's measurement moves the lead (the module's 
     };
     return s;
   };
-  it("an empty measurement on the lead moves nothing; the first element does; «Вернуть» of it takes the lead back", async () => {
+  it("an empty measurement on the lead moves nothing; the first element does", async () => {
     const { makeModuleStore } = await import("../src/modules/gutters/canvas/moduleStore");
     const s = harness(on(dbWith()));
     const st = makeModuleStore(() => s as never, "m1");
@@ -135,6 +139,22 @@ describe("Gutters: drawing on a lead's measurement moves the lead (the module's 
     const moved = harness(on(withGutterData(withGutterData(dbWith(), putMeasurement(M({ leadId: "other" }))), putElement(E))));
     relink(moved as never, "m1", { leadId: "L" });
     expect(lead(moved.db).status).toBe("replied");
+  });
+  it("an edit of an element already there moves nothing (as the server's t60: after insert only)", async () => {
+    const { makeModuleStore } = await import("../src/modules/gutters/canvas/moduleStore");
+    const s = harness(on(withGutterData(withGutterData(dbWith(), putMeasurement(M({ leadId: "L" }))), putElement(E))));
+    await makeModuleStore(() => s as never, "m1").save(M({ leadId: "L" }), { save: [{ ...E, attrs: { story: 2 } }], remove: [] });
+    expect(lead(s.db).status).toBe("new");
+    expect(s.db.activities.some((a) => a.kind === "status")).toBe(false);
+  });
+  it("«Вернуть» of the link takes the lead back to «new» and its history line with it", () => {
+    const s = harness(on(withGutterData(withGutterData(dbWith(), putMeasurement(M({}))), putElement(E))));
+    const undo = linkLead(s as never, "m1", "L");
+    expect(lead(s.db).status).toBe("replied");
+    expect(s.db.activities.filter((a) => a.kind === "status" && a.meta?.via === "measurement")).toHaveLength(1);
+    expect(undo?.()).toBe(true);
+    expect(lead(s.db).status).toBe("new");
+    expect(s.db.activities.some((a) => a.kind === "status")).toBe(false);
   });
   it("unlinking never makes a lead new again", () => {
     const d = harness(on(withGutterData(withGutterData(dbWith({ status: "replied" }), putMeasurement(M({ leadId: "L" }))), putElement(E))));

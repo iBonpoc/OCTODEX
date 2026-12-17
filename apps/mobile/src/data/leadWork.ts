@@ -2,7 +2,7 @@ import type { DB, ID } from "./types";
 
 /**
  * #4529: work on a lead is a conversation with the client — the first estimate of a lead, or a module's first drawn thing on
- * it (Gutters: an element of a measurement on the lead), moves it from «new» to «replied» («На связи»). The server does it
+ * it (a module's own thing, e.g. a drawn measurement on the lead), moves it from «new» to «replied» («На связи»). The server does it
  * itself (app.lead_work_started, triggers on estimates and on the module's tables — migrations 20261118100000/110000), for
  * every app version; this is the same rule at once on the phone (rule 6: offline), inside the same mutation, so «Вернуть»
  * takes it back with the work. No queued operation of its own: the server never needs one.
@@ -18,7 +18,7 @@ export function leadWorkNext(d: DB, leadId: ID | null | undefined, ids: { status
   const at = l.receivedAt && ids.at < l.receivedAt ? l.receivedAt : ids.at;
   return {
     ...d,
-    leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "replied", firstResponseAt: x.firstResponseAt ?? at, lastActivityAt: ids.at } : x)),
+    leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "replied", firstResponseAt: x.firstResponseAt ?? at } : x)),
     activities: [
       { id: ids.statusId, subjectType: "lead", subjectId: leadId, kind: "status", meta: { from: "new", to: "replied", via }, at, actorId: d.me },
       ...d.activities,
