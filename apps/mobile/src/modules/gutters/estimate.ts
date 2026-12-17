@@ -74,7 +74,7 @@ export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(
  * The module's lines for the parts of one measurement: one per item (the same item's parts add up — end caps left and
  * right), in section order. `name(p)` — the part's name in the app's language when no item has one; `uid()` — new ids.
  */
-export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe): ModuleLine[] {
+export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
   const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
   for (const p of parts) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
@@ -98,7 +98,8 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     const noPrice = !it || !valid || (priceCents === 0 && !!it.placeholder);
     // a price borrowed from another degree's elbow (§2.7) keeps the part's own name: the client never reads «45°» on a 75° elbow
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
-    const lineName = it && !variant && !priceFromOtherDegree(catalog, part) ? it.name : name(part);
+    // #4468 (rule 7): an item named by the module («создать» names it in the APP's language) — the part's name in the client's
+    const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
     const cost = it ? catalogUnitCost(it) : undefined;
     const description = describe?.(members, parts) || undefined;
     return {
@@ -119,6 +120,9 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     };
   });
 }
+
+/** #4468: the item's name is the one the module gives this part (in any language, any length format) — not a person's own */
+export type AutoNamed = (it: CatalogItem, part: PartQty) => boolean;
 
 /** #4495: a line's description from the parts it adds up (`members`) and the measurement's whole list (`all`: the sticks to buy are there) */
 export type LineDescribe = (members: readonly PartQty[], all: readonly PartQty[]) => string | undefined;
