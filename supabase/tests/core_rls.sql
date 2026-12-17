@@ -24489,6 +24489,8 @@ select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-80
   '%only the office changes the tax%', 'T762 the tax rights trigger answers itself through the checked save (42501, not a conflict)');
 select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 70000}', '{"tax_rate_ppm": 1}')$q$,
   '%only the office changes the tax%', 'T762 sales with an old value of the tax: «only the office», not «changed on another phone»');
+-- the tax sent unchanged (the basis points with another field): no refusal for sales — as t13, a change only
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_bps": 950, "description": "Sales text"}', '{"tax_rate_bps": 950, "description": "Mine 2"}');
 :as_super
 select tst.ok((select tax_rate_ppm = 95000 from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T762 the refused tax is not written');
 -- the rate is two columns: ppm sent with the basis points it had — another phone's rate in basis points only (an older
@@ -24534,7 +24536,7 @@ select tst.fails_like($q$select public.set_job_tags('e7610000-0000-4000-8000-000
 select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"status": "completed"}', null)$q$,
   '%not a job field%', 'T764 a column outside the list is refused (status, contract_total… never through this)');
 :as_super
-select tst.ok((select description = 'Mine 2' and status = 'scheduled' from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T764 our job untouched');
+select tst.ok((select description = 'Sales text' and status = 'scheduled' from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T764 our job untouched');
 select tst.ok(not has_function_privilege('anon', 'public.update_job_checked(uuid,jsonb,jsonb)', 'execute')
           and not has_function_privilege('anon', 'public.set_job_tags(uuid,uuid[],uuid[])', 'execute')
           and has_function_privilege('authenticated', 'public.update_job_checked(uuid,jsonb,jsonb)', 'execute')

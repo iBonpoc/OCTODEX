@@ -43,7 +43,9 @@ begin
   if v_company is null then raise exception 'job not found' using errcode = 'P0002'; end if;
   -- the tax is the office's (t13): said before the check (security-check №2) — sales with an old value hear «only the
   -- office», not «changed on another phone», and never repeat an edit that cannot go
-  if (p_set ? 'tax_enabled' or p_set ? 'tax_rate_bps' or p_set ? 'tax_rate_ppm')
+  -- only a tax column that changes (as t13): one sent unchanged (the basis points with ppm) never refuses an edit
+  if exists (select 1 from unnest(array['tax_enabled', 'tax_rate_bps', 'tax_rate_ppm']) k
+              where p_set ? k and (p_set ->> k) is distinct from (v_row ->> k))
      and not app.has_role(v_company, array['owner', 'admin', 'office']) then
     raise exception 'only the office changes the tax of a job' using errcode = '42501';
   end if;
