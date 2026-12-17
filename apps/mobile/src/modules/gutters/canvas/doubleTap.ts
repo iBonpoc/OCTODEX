@@ -37,10 +37,13 @@ export type TapDo =
  * the first of two. `last` after the tap: what the next tap compares with — none after a placement (the next tap is a first one, never the
  * second of a tap made before the downspout was put: code-reviewer #1582).
  * `key`: the thing under the finger as the double tap compares it (an end, a corner, a gutter, a downspout); "" — nothing. `id`: its element.
+ * `onEnd`: the finger is on a gutter's end or a corner (#487) — «Водосток» picks it, never puts a downspout on it.
  */
-export function tapRule(o: { tool: "line" | "ds"; onDs: boolean; lift: boolean; key: string; id: string | null; last: LastTap | null; now: number; windowMs: number }): { act: TapDo; last: LastTap | null } {
+export function tapRule(o: { tool: "line" | "ds"; onDs: boolean; onEnd?: boolean; lift: boolean; key: string; id: string | null; last: LastTap | null; now: number; windowMs: number }): { act: TapDo; last: LastTap | null } {
   if (o.tool === "ds" && o.lift) return { act: { do: "ignore" }, last: null };
-  if (o.tool === "ds" && !o.onDs) return { act: { do: "place" }, last: null };
+  // #487 (founder 09.11: «нажимаешь на уже стоящий элемент — угол, заглушку, водосток — ставится новый водосток»): «Водосток» puts one only
+  // on a gutter's own length or the empty place; on what stands there — a downspout, a corner, an end (its cap) — it is the common rule
+  if (o.tool === "ds" && !o.onDs && !o.onEnd) return { act: { do: "place" }, last: null };
   const dbl = !o.lift && isDoubleTap(o.last, o.now, o.key, o.windowMs);
   const last = dbl || o.lift ? null : { at: o.now, id: o.key };
   if (!dbl) return { act: { do: "pick", id: o.id }, last };
