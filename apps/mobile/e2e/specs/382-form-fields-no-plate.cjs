@@ -1,6 +1,7 @@
 /**
- * e2e 382 — a form's fields lie straight on the background, the field's helper action is an icon inside it (DS §11 п.17–18,
- * founder 14.11, #1411), «Новый лид», every view, by testID:
+ * e2e 382 — «Новый лид»: no plate between the fields' group and the screen's column (since #4358 the group is a form block,
+ * DS §11 п.17 — its card is inside the group, the group itself spans the column), the field's helper action is an icon inside it
+ * (DS §11 п.18, founder 14.11, #1411), every view, by testID:
  * - the fields are as wide as the bar of the screen's main button (no card around them eats the width: before, they were 2 × 16 narrower);
  * - «Вставить» is no button beside the phone: an icon inside the phone field's frame, its touch box 44 high, named for the
  *   screen reader; the field is as wide as the other fields;

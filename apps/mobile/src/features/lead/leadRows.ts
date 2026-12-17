@@ -94,7 +94,9 @@ export function leadStepOf(
   // waiting after only our message (no estimate went out): nothing to remind about yet — the next step is chosen (#2760)
   if (turn.kind === "wait") return turn.action === "lostOrWait" ? "lowOrWait" : turn.about === "estimate" ? "remind" : "next";
   // booked: the estimate is the step even beside a task — its own one first (#4473), never a second new estimate over a draft
-  if (turn.kind === "step") return l.status === "booked" && !o.tech ? (o.module ? "module" : o.draft ? "send" : "estimate") : "tasks";
+  // #4493: an overdue task the office planned (a title, past due) is more urgent — it stays the step
+  const lateTask = turn.kind === "step" && !!turn.title && turn.status === "bad";
+  if (turn.kind === "step") return l.status === "booked" && !o.tech && !lateTask ? (o.module ? "module" : o.draft ? "send" : "estimate") : "tasks";
   if (turn.kind === "snoozed") return "unsnooze";
   if (isClosedLead(l as Lead)) return "reopen";
   return l.customerId ? "client" : null;

@@ -100,6 +100,8 @@ export function LeadOverview({ l }: { l: Lead }) {
     setPeopleFocus(focus);
     setPeopleOpen(true);
   };
+  // #4493 (DS §13.2, rule 33): «⊕ ZIP» of «Не хватает» opens the address sheet with the keyboard in the ZIP field, not on the street
+  const [addrFocus, setAddrFocus] = useState<"zip" | undefined>();
   // the lead's people, or the client's once the lead has one (S3); a tech who cannot open the client does not edit them
   const people = peopleForLead(db, l);
   const main = people[0];
@@ -119,7 +121,7 @@ export function LeadOverview({ l }: { l: Lead }) {
 
   return (
     <View style={{ gap: space[6] }}>
-      <MissingBlock l={l} onAdd={(k, m) => (k === "contact" && canEditPeople ? openPeople(m === "email" ? "email" : undefined) : setEdit(k))} />
+      <MissingBlock l={l} onAdd={(k, m) => (k === "contact" && canEditPeople ? openPeople(m === "email" ? "email" : undefined) : (setAddrFocus(m === "zip" ? "zip" : undefined), setEdit(k)))} />
       <View style={{ gap: space[2] }}>
         <ListGroup title={t("lead.sec.request")} all={edit_("request")} testID="lead-request">
           <GroupRow
@@ -166,7 +168,7 @@ export function LeadOverview({ l }: { l: Lead }) {
           lead={{ icon: "pin" }}
           title={l.address || l.city || t("lead.noAddress")}
           subtitle={[l.address ? l.city : undefined, [l.state, l.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined}
-          onPress={() => setEdit("address")}
+          onPress={() => (setAddrFocus(undefined), setEdit("address"))}
           testID="lead-address-row"
         />
       </ListGroup>
@@ -174,7 +176,7 @@ export function LeadOverview({ l }: { l: Lead }) {
       <InterestPicker l={l} />
 
       <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={edit === "contact"} onClose={() => setEdit(null)} />
-      <AddressSheet key={`AddressSheet-${openAddress}`} l={l} visible={edit === "address"} onClose={() => setEdit(null)} />
+      <AddressSheet key={`AddressSheet-${openAddress}`} l={l} focus={addrFocus} visible={edit === "address"} onClose={() => setEdit(null)} />
       <RequestSheet key={`RequestSheet-${openRequest}`} l={l} visible={edit === "request"} onClose={() => setEdit(null)} />
       <PeopleEditSheet visible={peopleOpen} focus={peopleFocus} mainName={l.name} people={people} onSave={(p) => store.saveLeadPeople(l.id, p)} onClose={() => setPeopleOpen(false)} />
     </View>
@@ -211,7 +213,7 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   );
 }
 
-function AddressSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
+function AddressSheet({ l, focus, visible, onClose }: { l: Lead; focus?: "zip"; visible: boolean; onClose: () => void }) {
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
@@ -235,7 +237,7 @@ function AddressSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
           <TextField type="state" value={d.state} onChangeText={(v) => set({ state: v })} placeholder="CA" />
         </Labeled>
         <Labeled label="ZIP">
-          <TextField type="zip" value={d.zip} onChangeText={(v) => set({ zip: v })} placeholder="91103" />
+          <TextField type="zip" value={d.zip} onChangeText={(v) => set({ zip: v })} placeholder="91103" autoFocus={focus === "zip"} testID="lead-address-zip" />
         </Labeled>
       </RowView>
       <Button

@@ -814,7 +814,12 @@ export function TextField({
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
     <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, paddingTop: 0 }}>
-    {blockCap ? <T v="caption" tone="mut">{blockCap}</T> : null}
+    {/* #4358: the caption of a block's row has the field's label testID (as the floating label had) — tests find it the same way */}
+    {blockCap ? (
+      <View testID={tid ? `${tid}-label` : undefined}>
+        <T v="caption" tone="mut">{blockCap}</T>
+      </View>
+    ) : null}
     <View
       style={inBlock ? {
         minHeight: blockCap ? line : h - 2 * spaceHalf.tight,
@@ -928,7 +933,9 @@ export function TextField({
         placeholder={placeholder}
         // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
         // the attribute stays, so the field is still found by it
-        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
+        // #4358 (design review А2): in a block the caption over the value names the field — the example only while focused too («Pasadena»,
+        // «(555) 555-0100» at rest read as filled in)
+        placeholderTextColor={(isFloat && !showExample(fState)) || (capOk && !focused) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}

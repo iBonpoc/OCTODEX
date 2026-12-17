@@ -2,6 +2,7 @@
  * #4473 (#4461, founder 16.12 «после замера непонятно, как сделать смету»; DS §12.2а п.1): once the lead has its estimate, «Сейчас» says
  * the next step — «Отправить смету» (`lead-next-send`), not a second «Составить смету». A press opens that draft with its send sheet
  * (`/estimate/<id>?send=1`), as the client's card does. Both sides: the lead's step before and after, the estimate it opens.
+ * #4493: the reason under the step names the draft's sum (whole dollars).
  * (The module's step «Сделать / Обновить смету» — `leadStepOf` unit tests; Gutters gives it in #4472.)
  */
 const { objSection } = require("../objectScreen.cjs");
@@ -49,6 +50,9 @@ exports.run = async (h) => {
   h.expect(/Отправить смету/.test(await tid("lead-next-send").innerText()), "the step's word is «Отправить смету»");
   h.expect((await p.getByTestId("lead-next-estimate").locator("visible=true").count()) === 0, "no second «Составить смету» over the draft");
   h.expect(/черновик/.test(await tid("lead-now").innerText()), `the reason says it is a draft: ${await tid("lead-now").innerText()}`);
+  // #4493: the reason names the draft's sum in whole dollars (rule 31: an overview's step, not the document)
+  const whole = `$${Math.floor((est.totalCents + 50) / 100).toLocaleString("en-US")}`;
+  h.expect((await tid("lead-now").innerText()).includes(whole), `the reason says the draft's sum ${whole}: ${await tid("lead-now").innerText()}`);
   await h.shot("lead-step-send");
 
   // the press opens that draft with its send sheet

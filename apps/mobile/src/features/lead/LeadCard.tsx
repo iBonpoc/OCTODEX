@@ -81,7 +81,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   useTick();
   const store = useStore();
   const { db, role } = store;
-  const { t, day, time } = useI18n();
+  const { t, day, time, moneyWhole } = useI18n();
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(null);
@@ -196,7 +196,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "module":
         return undefined;
       case "send":
-        return draft ? t("cc.why.send", { n: draft.number || draft.title || "" }) : undefined;
+        // #4493: the draft's sum beside its number — what goes to the client (rule 31: whole dollars on a step)
+        return draft ? t("lead.next.sendWhy", { n: draft.number || draft.title || "", sum: moneyWhole(draft.totalCents) }) : undefined;
       case "tasks":
         return turn.kind === "step" ? [turn.title, turn.dueAt ? `${day(turn.dueAt)} ${time(turn.dueAt)}` : undefined].filter(Boolean).join(" · ") || undefined : undefined;
       case "unsnooze":
