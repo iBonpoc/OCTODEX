@@ -142,7 +142,8 @@ export default function CompanySection() {
     <Screen
       form
       title={t(stepTitle(step))}
-      help={step === "documents" ? t(stepHint(step)) : undefined}
+      // #4358 вариант А: the screen's hint is in «?» (not a paragraph over the first block); rule 33 — with where the prices are
+      help={step === "documents" ? { body: t(stepHint(step)), to: { href: "/catalog", label: t("cmk.help.toCatalog") } } : undefined}
       back={back}
       subtitle={isWizard ? t("co.stepOf", { i: idx + 1, n: steps.length }) : undefined}
       // crm-review of #2437 Б: a markup typed and not saved is not dropped silently by «‹» / Esc

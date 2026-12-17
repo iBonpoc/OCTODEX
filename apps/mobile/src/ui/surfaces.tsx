@@ -11,7 +11,7 @@ import { gridRows } from "./gridRules";
 import { Children, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { BLOCK_TOP, FORM_COLUMN_GAP, InBlockCtx } from "./inBlock";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
-import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute, type Href } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
 import { goTo } from "@/nav/go";
 import { historyLabel, prevKey, rememberScreen, shownScreen, type StackLike } from "@/nav/backTarget";
@@ -618,7 +618,8 @@ export function Screen({
   head,
 }: {
   title: string;
-  help?: string;
+  /** the screen's «?» (DS Б7, rule 33): its words, or its words and where to set / what is related (`to` — the link in the «?») */
+  help?: string | { body: string; to: { href: Href; label?: string } };
   right?: ReactNode;
   children: ReactNode;
   scroll?: boolean;
@@ -842,7 +843,7 @@ export function Screen({
             {right || headerFab || headerIconRow || help ? (
               <RowView gap={space[2]} style={{ flexShrink: 0 }}>
                 {/* DS §12.2, Б4: «?» · icons · «＋» · «⋯» — «?» first on the right (#1648), «⋯» always the last (#1474) */}
-                {help ? <HelpButton title={title} text={help} /> : null}
+                {help ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} /> : null}
                 {headerIconRow}
                 {headerFab}
                 {right}
@@ -893,7 +894,7 @@ export function Screen({
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
      the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */
-  const helpMark = help ? <HelpButton title={title} text={help} /> : null;
+  const helpMark = help ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} /> : null;
   const rightRow =
     right || headerFab || headerIconRow || home ? (
       <>
@@ -975,7 +976,7 @@ export function Screen({
           <Icon name="help" s={size.iconSm} color={c.mut} />
           <T v="caption" tone="mut" style={{ flex: 1 }} // ds-allow: a hint line, the icon is beside the text, not above it
           >
-            {help}
+            {typeof help === "string" ? help : help.body}
           </T>
           <Press
             onPress={() => hints.dismiss(hintKey)}
