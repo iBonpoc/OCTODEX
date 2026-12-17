@@ -2,7 +2,7 @@
  * DS §6.1 «L1 в шторке» (#4120, вариант Г; design-reviewer — три условия): a `Card` straight on a sheet's glass is `surf` with a
  * hairline `bd` frame and no shadow (on the light theme a shadowed card melted into the glass). (1) `Sheet` tells its content it
  * lies on the glass (`SheetGround`), a `Card` reads it and hands `false` on; (2) the frame widens the gap to the card's nested
- * surfaces — `NestRadius` gets the frame (DS §6.1а); (3) no field lies in a card inside a sheet (DS §11 п.17, #1411): a field in a
+ * surfaces — `NestRadius` gets the frame (DS §6.1а); (3) no field lies in a card inside a sheet (DS §11 п.17б, #1411): a field in a
  * framed card on glass would be a third plate.
  */
 import { describe, it, expect } from "vitest";
@@ -64,7 +64,7 @@ function files(dir: string): string[] {
   });
 }
 
-describe("no field in a card inside a sheet (DS §11 п.17, #1411, #4120)", () => {
+describe("no field in a card inside a sheet (DS §11 п.17б, #1411, #4120)", () => {
   it("the scanner finds one", () => {
     expect(fieldsInSheetCards(`<Sheet>\n<Card>\n<NumberField kind="qty" />\n</Card>\n</Sheet>`, "x")).toEqual(["x:3"]);
     expect(fieldsInSheetCards(`<Sheet>\n<Card>\n<T>1</T>\n</Card>\n<TextField />\n</Sheet>`, "x")).toEqual([]);
@@ -74,6 +74,6 @@ describe("no field in a card inside a sheet (DS §11 п.17, #1411, #4120)", () =
     const bad = ["app", "features", "ui"].flatMap((d) =>
       files(join(SRC, d)).flatMap((f) => fieldsInSheetCards(readFileSync(f, "utf8"), relative(SRC, f).split("\\").join("/"))),
     );
-    expect(bad, "DS §11 п.17: a field in a sheet lies on the glass (`FieldGroup`), not in a `Card`").toEqual([]);
+    expect(bad, "DS §11 п.17б: a field in a sheet lies on the glass (`FieldGroup`), not in a `Card`").toEqual([]);
   });
 });

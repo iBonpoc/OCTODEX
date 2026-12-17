@@ -142,15 +142,19 @@ export default function CompanySection() {
     <Screen
       form
       title={t(stepTitle(step))}
+      // #4358 вариант А: the screen's hint is in «?» (not a paragraph over the first block); rule 33 — with where the prices are
+      help={step === "documents" ? { body: t(stepHint(step)), to: { href: "/catalog", label: t("cmk.help.toCatalog") } } : undefined}
       back={back}
       subtitle={isWizard ? t("co.stepOf", { i: idx + 1, n: steps.length }) : undefined}
       // crm-review of #2437 Б: a markup typed and not saved is not dropped silently by «‹» / Esc
       onLeave={markupDirty ? (proceed) => void askLeave(proceed) : undefined}
     >
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
-      <T v="body" tone="mut">
-        {t(stepHint(step))}
-      </T>
+      {step === "documents" ? null : (
+        <T v="body" tone="mut">
+          {t(stepHint(step))}
+        </T>
+      )}
       <ReadOnly value={ro}>
 
       {step === "profile" ? (
@@ -252,31 +256,30 @@ export default function CompanySection() {
 
       {step === "documents" ? (
         <>
-          <FieldGroup title={t("co.docLanguage")} testID="co-group-doclang">
-            <T v="caption" tone="mut">
-              {t("co.docLanguageHint")}
-            </T>
+          <FieldGroup block title={t("co.docLanguage")} note={t("co.docLanguageHint")} testID="co-group-doclang">
             <ChoiceChips<DocLang> value={draft.docLanguage ?? "en"} onChange={(v) => set({ docLanguage: v })} items={DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))} />
           </FieldGroup>
-          <FieldGroup testID="co-group-estimate">
+          <FieldGroup block title={t("co.blk.newEstimates")} testID="co-group-estimate">
             <Stepper label={t("co.validDays")} value={draft.estimate.validDays} min={1} max={180} step={5} onChange={(v) => set({ estimate: { ...draft.estimate, validDays: v } })} />
-            <T v="body">{t("co.defaultDeposit")}</T>
-            <Segmented
-              full
-              value={draft.estimate.depositBps === null ? "none" : "pct"}
-              onChange={(k) => set({ estimate: { ...draft.estimate, depositBps: k === "none" ? null : 1000 } })}
-              items={[
-                { key: "pct", label: t("ue.depositPct") },
-                { key: "none", label: t("ue.none") },
-              ]}
-            />
+            {/* #4358 design review: the deposit's row — its caption small over the choice, as a field's in a block */}
+            <View style={{ gap: space[1] }}>
+              <T v="caption" tone="mut">{t("co.defaultDeposit")}</T>
+              <Segmented
+                full
+                value={draft.estimate.depositBps === null ? "none" : "pct"}
+                onChange={(k) => set({ estimate: { ...draft.estimate, depositBps: k === "none" ? null : 1000 } })}
+                items={[
+                  { key: "pct", label: t("ue.depositPct") },
+                  { key: "none", label: t("ue.none") },
+                ]}
+              />
+            </View>
             {draft.estimate.depositBps !== null ? (
-              <PctField bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} />
+              <PctField label={t("ue.depositPct")} float bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} />
             ) : null}
           </FieldGroup>
           {seesCosts ? (
-            <FieldGroup testID="co-group-markup">
-              <MarkupTitle title={t("cmk.help.title")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />
+            <FieldGroup block testID="co-group-markup" head={<MarkupTitle title={t("cmk.help.title")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />}>
               {/* the founder (#4343): a company without its own number is asked for one — the fallback is said, not offered; said at the field itself (DS §13.2) */}
               <MarkupInput
                 bps={mk}
@@ -299,10 +302,10 @@ export default function CompanySection() {
               ) : null}
             </FieldGroup>
           ) : null}
-          <FieldGroup testID="co-group-terms">
-            <CompanyTerms est={draft.estimate} onChange={(estimate) => set({ estimate })} />
+          <FieldGroup block title={t("co.tl.title")} note={t("co.tl.hint")} testID="co-group-terms">
+            <CompanyTerms noTitle noHint est={draft.estimate} onChange={(estimate) => set({ estimate })} />
           </FieldGroup>
-          <FieldGroup title={t("co.payment")} testID="co-group-payment">
+          <FieldGroup block title={t("co.payment")} testID="co-group-payment">
             {/* #3866 (spec 82 §6, §14.3): «Срок оплаты счетов» — a change order's new invoice is due by it */}
             <T v="body">{t("co.invoiceDue")}</T>
             <T v="caption" tone="mut">

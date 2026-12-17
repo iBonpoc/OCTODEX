@@ -1122,6 +1122,8 @@ export const en: Dict = {
   "co.tradesNote": "A direction doesn't change estimates, clients or invoices: they work the same for everyone. Choose one on a lead, estimate or job to see which direction earns more.",
   "co.validDays": "Estimate valid, days",
   "co.defaultDeposit": "Deposit on new estimates",
+  // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
+  "co.blk.newEstimates": "New estimates",
   "co.payment": "How clients pay you",
   "co.invoiceDue": "Invoice payment terms",
   "co.invoiceDueHint": "A new invoice is due this many days after it is sent",

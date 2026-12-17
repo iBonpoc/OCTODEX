@@ -130,7 +130,7 @@ export default function CatalogItemScreen() {
 
   return (
     <Screen form title={found ? t("cat.edit") : t("cat.new")} back={back}>
-      <FieldGroup>
+      <FieldGroup block>
         {/* «Тип ⌄» — a value of the form, a row with a menu (spec 56 §3 row 4), not a tab bar; who may not change the price of
             a material counted from its cost may not change its kind either (the server refuses it, #1971) */}
         <ReadOnly value={locked || outerRo}>
@@ -163,7 +163,7 @@ export default function CatalogItemScreen() {
           items={[...UNITS.map((u) => ({ key: u as string, label: u })), { key: OWN, label: t("est.row.unitOwn"), own: true }]}
           onChange={(u) => (u === OWN ? setPickedOwn(true) : (setPickedOwn(false), set({ unit: u })))}
         />
-        {ownUnit ? <TextField type="unit" value={it.unit} onChangeText={(v) => set({ unit: v })} placeholder="ea" label={t("est.row.unitOwn")} testID="catalog-unit-own" /> : null}
+        {ownUnit ? <TextField type="unit" value={it.unit} onChangeText={(v) => set({ unit: v })} placeholder="ea" label={t("est.row.unitOwn")} float testID="catalog-unit-own" /> : null}
         {/* properties a trade module set (docs/specs/33 П16): read here, changed in the module */}
         {it.attributes && Object.keys(it.attributes).length ? (
           <View testID="catalog-attributes">
@@ -173,7 +173,7 @@ export default function CatalogItemScreen() {
       </FieldGroup>
 
       {it.kind === "service" || it.kind === "labor" || (it.kind === "material" && noCosts) ? (
-        <FieldGroup>
+        <FieldGroup block>
           <Labeled label={t("cat.price")}>
             <View testID="catalog-price">
               {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
@@ -191,7 +191,7 @@ export default function CatalogItemScreen() {
       ) : null}
 
       {isMat ? (
-        <FieldGroup>
+        <FieldGroup block>
           {/* spec 36 (S0c): the main supplier from the company's list — owner, admin, office; others keep the old text */}
           {supPick ? (
             <View testID="catalog-supplier">

@@ -1122,6 +1122,8 @@ export const es: Dict = {
   "co.tradesNote": "La línea de trabajo no cambia presupuestos, clientes ni facturas: funcionan igual para todos. Elíjala en el lead, el presupuesto o el trabajo para ver cuál rinde más.",
   "co.validDays": "Validez del presupuesto, días",
   "co.defaultDeposit": "Depósito en presupuestos nuevos",
+  // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
+  "co.blk.newEstimates": "Presupuestos nuevos",
   "co.payment": "Cómo le pagan",
   "co.invoiceDue": "Plazo de pago de facturas",
   "co.invoiceDueHint": "Una nueva factura vence tantos días después de enviarse",
