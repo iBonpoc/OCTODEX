@@ -8,6 +8,7 @@ import { useDevice } from "@/theme/ThemeProvider";
 import { ALL_ORIENTATIONS, Glass, Scrim, Sheet } from "@/ui/overlays";
 import { NestRadius } from "@/ui/nestedRadius";
 import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
+import { inputRoom, keyboardEvents } from "./inputRoom";
 
 /**
  * The input window (GORIX-DS Б1а, #924): a short input of one value with the keyboard. On a phone a small window
@@ -28,8 +29,9 @@ export function InputWindow({ visible, onClose, onExited, children, scroll = tru
   // the keyboard's height only SHRINKS the window's room (the body scrolls, the buttons stay in view); it never moves it
   const [kb, setKb] = useState(0);
   useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", (e) => setKb(e.endCoordinates?.height ?? 0));
-    const hide = Keyboard.addListener("keyboardDidHide", () => setKb(0));
+    const ev = keyboardEvents(Platform.OS);
+    const show = Keyboard.addListener(ev.show, (e) => setKb(e.endCoordinates?.height ?? 0));
+    const hide = Keyboard.addListener(ev.hide, () => setKb(0));
     return () => {
       show.remove();
       hide.remove();
@@ -69,7 +71,7 @@ export function InputWindow({ visible, onClose, onExited, children, scroll = tru
             style={{ width: Math.min(component.modalW + space[8] * 2, winW - side * 2), maxWidth: "100%" }}
             accessibilityViewIsModal
           >
-            <Glass strong testID={testID} style={{ borderRadius: NEST_OUTERS.inputWindow.r, padding: NEST_OUTERS.inputWindow.pad, maxHeight: Math.max(winH - insets.top - space[6] - kb - space[4], 0) }}>
+            <Glass strong testID={testID} style={{ borderRadius: NEST_OUTERS.inputWindow.r, padding: NEST_OUTERS.inputWindow.pad, maxHeight: inputRoom(winH, insets.top, kb) }}>
               {/* DS §6.1а (#4045 п.46–49а): the fields, the fraction keys and the tape inside round by the window — 24 − 16 = 8 */}
               <NestRadius r={NEST_OUTERS.inputWindow.r} pad={NEST_OUTERS.inputWindow.pad}>
                 {scroll ? (
