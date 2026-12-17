@@ -45,18 +45,22 @@ exports.run = async (h) => {
   await row.waitFor({ timeout: 5000 });
   const said = (await row.innerText()).replace(/\u00a0/g, " ");
   h.expect(/Gutter разных видов/.test(said), `the finding (${said})`);
-  h.expect(/5″ K-Style — 2 · 6″ K-Style — 1/.test(said), `the kinds, the main one first (${said})`);
-  h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 1, "«Всё верно» on it");
+  h.expect(/5″ K-Style · 2 шт\., 6″ K-Style · 1 шт\./.test(said), `the kinds, the main one first (${said})`);
+  h.expect(/Сделайте одинаковыми, если это ошибка/.test(said), `what to do (rule 33) (${said})`);
+  h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 0, "the row leads to the fix; «Всё верно» is in «Сделать одинаковыми»");
   await h.shot("sheet");
 
   // С5: the press → «Сделать одинаковыми» → 5″ K-Style → every gutter 5″, the hint gone
   await row.click({ position: { x: 40, y: 12 } });
   await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   await tid("draw-same-sheet").waitFor({ timeout: 8000 });
+  h.expect(/больше всего/.test(await tid("draw-same-k:5").innerText()), "the main kind first, «больше всего»");
+  h.expect((await tid("draw-same-ok").count()) === 1, "«Всё верно» — the second path");
   await h.shot("same");
   await tid("draw-same-k:5").click();
   await p.waitForFunction(([k, m]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.measurementId === m && e.kind === "run").every((e) => e.attrs?.size === "5"), [KEY, M], { timeout: 8000 });
   await tid("toast").filter({ hasText: "Сделано одинаковыми" }).first().waitFor({ timeout: 5000 });
+  await h.shot("toast");
   // rule 5: «Вернуть» on the toast brings the 6″ back; then made the same again
   h.expect(await undo(h), "«Вернуть» on the toast");
   await waitSizes("5,5,6", "«Вернуть»: the 6″ gutter is back");

@@ -33,6 +33,8 @@ import { drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type Dr
 const runBelowId = (d: Pick<Drawing, "runs">, x: DrawnDownspout) => runBelow(d, x)?.id;
 
 export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds";
+/** #4508: the hints whose fix is «Сделать одинаковыми» (the row opens it; «Всё верно» is in that sheet) */
+export const MIXED_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["mixed_gutter", "mixed_ds"]);
 /** #4508: what one kind of a mixed drawing is — its key (`runVariant` / `dsVariant`), how many, and the gutters' length */
 export interface HintVariant { key: string; count: number; lengthIn: number }
 /** a gutter's kind for #4508: profile and size («k:5») */

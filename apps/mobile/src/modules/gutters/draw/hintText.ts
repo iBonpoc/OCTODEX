@@ -54,8 +54,8 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
     case "mixed_gutter":
     case "mixed_ds": {
       // #4508 (rule 33): what is not right — the kinds and how many of each, the main one first; what to do — the title says it
-      const list = (h.variants ?? []).map((v) => t(k("mixedItem"), { what: variantLabel(t, h.code as "mixed_gutter" | "mixed_ds", v.key), n: v.count })).join(" · ");
-      return { title: t(k(h.code)), where: list };
+      const list = (h.variants ?? []).map((v) => t(k("mixedItem"), { what: variantLabel(t, h.code as "mixed_gutter" | "mixed_ds", v.key), n: v.count })).join(", ");
+      return { title: t(k(h.code)), where: list, est: t(k("mixedFix")) };
     }
     default: {
       const never: never = h.code;

@@ -34,15 +34,16 @@ describe("#4508: разные gutter / downspout в одном замере", ()
     expect(h?.variants?.map((v) => [v.key, v.count])).toEqual([["k:5", 3], ["k:6", 1]]);
     expect(h?.runIds).toEqual(["r4"]);
     const x = hintText(t as never, h!, BASE, "ftin");
-    expect(x.title).toMatch(/сделайте одинаковыми/);
-    expect(x.where).toBe("5″ K-Style — 3 · 6″ K-Style — 1");
+    expect(x.title).toBe("Gutter разных видов");
+    expect(x.est).toBe("Сделайте одинаковыми, если это ошибка");
+    expect(x.where).toBe("5″ K-Style · 3 шт., 6″ K-Style · 1 шт.");
   });
   it("С3: downspout разного размера — подсказка, частый первым", () => {
     const d: Drawing = { ...BASE, runs: BASE.runs.map((r) => ({ ...r, attrs: { ...r.attrs, size: "5" } })), downspouts: [...BASE.downspouts.slice(0, 3), ds("d4", "r4", { size: "3x4" })] };
     const [h] = mixed(d);
     expect(h?.code).toBe("mixed_ds");
     expect(h?.variants?.map((v) => [v.key, v.count])).toEqual([[`rect:plain:${DEFAULT_DS_ATTRS.size}`, 3], ["rect:plain:3x4", 1]]);
-    expect(hintText(t as never, h!, d, "ftin").where).toMatch(/3×4 — 1/);
+    expect(hintText(t as never, h!, d, "ftin").where).toMatch(/3×4 · 1 шт\./);
   });
   it("С4: «только снять» и «только выпуск» не считаются", () => {
     const off: Drawing = { ...BASE, runs: BASE.runs.map((r) => (r.id === "r4" ? { ...r, attrs: { ...r.attrs, install: false } } : r)) };

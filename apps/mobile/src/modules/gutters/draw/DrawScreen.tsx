@@ -2543,6 +2543,14 @@ function DrawCanvas() {
         hint={sameFor}
         fmt={ch.lenFormat}
         onClose={() => setSameFor(null)}
+        onKeep={(h) => {
+          setSameFor(null);
+          const before = cur.current.drawing;
+          const kept = markOk(before, h);
+          if (kept === before) return;
+          commit(kept);
+          toast.show(t("mod.gutters.check.okDone"), localUndo(() => { const now = cur.current.drawing; commit(unmarkOk(now, h), now, true); }));
+        }}
         // one drawing: one step of «Назад» and «Вернуть» on the toast for 5 s (rule 5); the estimate follows the drawing as after a change by hand
         onPick={(h, key) => {
           setSameFor(null);
