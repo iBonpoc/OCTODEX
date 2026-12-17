@@ -3,7 +3,7 @@
  * without the network (the ops as the app makes them); another phone set a tax and added a tag meanwhile, and the server moved the
  * job on its own (a status, the contract total); the queue goes — each edit made from the older copy is refused for good
  * (update_job_checked, set_job_tags with a base: row_version_conflict), the other phone's edits stay, a card «Работу
- * изменили на другом телефоне…» says so. An edit of ANOTHER field (the category) goes through — the server's own writes and
+ * изменили на другом телефоне…» says so. An edit of ANOTHER field (the description) goes through — the server's own writes and
  * another field are no conflict.
  * The data is this run's own (rule 19): a client, a place and a job of company A made through psql (DB_URL, as 491).
  */
@@ -28,12 +28,9 @@ exports.run = async (h, { seed, admin }) => {
     insert into public.customers (id, company_id, display_name) values ('${C}', '${A}', 'Nightly 489 ${run}');
     insert into public.properties (id, company_id, customer_id, address_line1, address_city) values ('${P}', '${A}', '${C}', '489 Cloud St', 'Pasadena');
     insert into public.jobs (id, company_id, title, customer_id, property_id, status, description) values ('${J}', '${A}', 'Nightly 489 ${run}', '${C}', '${P}', 'draft', 'Old text');`);
-  // the category the job has now (the server may give it the company's only one) and another one to move it to
-  const [{ service_category_id: catNow }] = await admin(`jobs?id=eq.${J}&select=service_category_id`);
-  const cats = await admin(`service_categories?company_id=eq.${A}&archived_at=is.null&select=id`);
-  const catNext = (cats.find((c) => c.id !== catNow) || { id: null }).id;
+  // a default tag of company A (made with the company, t92); the shared seed has no categories — another field is the description
   const [tag] = await admin(`tags?company_id=eq.${A}&is_active=eq.true&select=id&limit=1`);
-  h.expect(!!tag && catNext !== catNow, "company A has an active tag and a category to move to");
+  h.expect(!!tag, "company A has an active tag");
   // another phone meanwhile: a tax of 9 % and a tag; the server on its own: a status and the total
   psql(`
     update public.jobs set tax_enabled = true, tax_rate_ppm = 90000, status = 'scheduled', contract_total_cents = 4890 where id = '${J}';
@@ -46,7 +43,7 @@ exports.run = async (h, { seed, admin }) => {
   await seedOutbox(h, [
     { id: "q-489d", owner, at, tries: 0, op: { k: "job.update", id: J, taxEnabled: true, taxRateBps: 888, taxRatePpm: 88750, was: { taxEnabled: false, taxRateBps: 0 } } },
     { id: "q-489t", owner, at, tries: 0, op: { k: "job.tags", id: J, tagIds: [], base: [] } },
-    { id: "q-489c", owner, at, tries: 0, op: { k: "job.category", id: J, serviceCategoryId: catNext, was: { serviceCategoryId: catNow } } },
+    { id: "q-489c", owner, at, tries: 0, op: { k: "job.update", id: J, description: `Mine ${run}`, was: { description: "Old text" } } },
   ]);
   await h.go("/settings/profile");
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -58,8 +55,8 @@ exports.run = async (h, { seed, admin }) => {
   h.expect(/Работу изменили на другом телефоне/.test(card), `the card says another phone changed the job (${card})`);
   h.expect((await p.getByTestId("rejected-q-489c").count()) === 0, "the edit of another field is no conflict: no card");
   await h.shot("profile");
-  // the other phone's edits stay; the category (another field) is saved — from what the job had, to another one
-  const [job] = await waitRows(admin, `jobs?id=eq.${J}&select=tax_rate_ppm,tax_rate_bps,service_category_id`, (r) => r.length === 1 && r[0].service_category_id === catNext, "the category saved", 15000);
+  // the other phone's edits stay; the description (another field) is saved
+  const [job] = await waitRows(admin, `jobs?id=eq.${J}&select=tax_rate_ppm,tax_rate_bps,description`, (r) => r.length === 1 && r[0].description === `Mine ${run}`, "the description saved", 15000);
   h.expect(job.tax_rate_ppm === 90000 && job.tax_rate_bps === 900, `the other phone's 9 % stays (${JSON.stringify(job)})`);
   const tags = await admin(`job_tags?job_id=eq.${J}&select=tag_id`);
   h.expect(tags.length === 1 && tags[0].tag_id === tag.id, `the other phone's tag stays, mine (none) is not written over it (${JSON.stringify(tags)})`);
