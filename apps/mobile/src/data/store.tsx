@@ -332,8 +332,9 @@ interface StoreCtx {
   sendBeforeSwitch: (ms?: number) => Promise<number>;
   refresh: () => Promise<void>;
   /**
-   * #4557 (pull to refresh, DS §14.6): my waiting changes go now — the pause after a failed try is skipped (as when the network is
-   * back); resolves when this round is done. Nothing waiting — nothing sent. The caller reads the server after it (`refresh`).
+   * #4557 (pull to refresh, DS §14.6): my waiting changes go now — a round already on its way is waited out, the pause after a failed
+   * try is skipped (as when the network is back); resolves when the round is done. Nothing waiting — nothing sent. Another web window
+   * holding the send lock sends them itself. The caller reads the server after it (`refresh`).
    */
   syncNow: () => Promise<void>;
   loading: boolean;
@@ -1425,17 +1426,30 @@ export function StoreProvider({
     if ((sentAny && !pendingLive()) || dropped) return refresh;
   }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
   // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
-  const flush = useCallback(async () => {
-    let reload: (() => Promise<void>) | null | undefined = null;
-    await withSendLock(async () => {
-      reload = await sendRound();
-    });
-    if (reload) await (reload as () => Promise<void>)();
+  // #4557: the round this window runs now (the tick's or anyone's) — `syncNow` waits for it, not skips it
+  const flushRun = useRef<Promise<void> | null>(null);
+  const flush = useCallback(() => {
+    const run = (async () => {
+      let reload: (() => Promise<void>) | null | undefined = null;
+      await withSendLock(async () => {
+        reload = await sendRound();
+      });
+      if (reload) await (reload as () => Promise<void>)();
+    })();
+    flushRun.current = run;
+    const done = () => {
+      if (flushRun.current === run) flushRun.current = null;
+    };
+    run.then(done, done);
+    return run;
   }, [sendRound]);
 
-  // #4557: the pull's «send now» — the same as the network coming back (`back` below), but awaited
+  // #4557: the pull's «send now» — the same as the network coming back (`back` below), but awaited: a round already on its way
+  // (the 1.5 s tick) is waited out first, then what is still mine goes. Not lifted: another web window holding the send lock (it
+  // sends them), a change paused after the server's own error (`opPause` — its pause, not the network's)
   const syncNow = useCallback(async () => {
     if (mode !== "cloud") return;
+    await flushRun.current?.catch(() => undefined);
     nextTry.current = 0;
     if (mine(outboxRef.current).length) await flush();
   }, [mode, flush]);
