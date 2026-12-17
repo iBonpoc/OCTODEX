@@ -253,6 +253,9 @@ export interface FileItem {
   customerId?: ID;
   stage?: "before" | "during" | "after" | "other";
   storageKey?: string;
+  /** #4628 (#1080): whether the cloud has the file — from the row (repo.ts inCloudOf), as Photo.inCloud: false — a row whose file has
+   *  not come (never asked for its link), true — in the cloud, absent — not known (a file of this phone, an older cache): as before */
+  inCloud?: boolean;
   at: string;
   /** a module's measurement and its drawn element the photo belongs to (files.measurement_id / element_id, M5d) */
   measurementId?: ID;

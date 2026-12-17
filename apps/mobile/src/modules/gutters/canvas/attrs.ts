@@ -78,6 +78,13 @@ export const DS_KINDS = [
 ] as const;
 export type DsKind = (typeof DS_KINDS)[number];
 export const dsKindOf = (shape: string, style?: string): DsKind => DS_KINDS.find((x) => x.shape === shape && x.style === (style ?? "plain")) ?? DS_KINDS[0];
+/** #495 а PR-2 (founder #4583 «А», П49): the fifth kind — a rain chain in the downspout's place (`DrawnDownspout.chain`); not a shape:
+ *  the pipe's shape and style stay stored under it (back to a pipe — the one it was) */
+export const DS_CHAIN = { key: "chain", icon: "dsChain" } as const;
+export type DsKindKey = DsKind["key"] | typeof DS_CHAIN.key;
+/** the kind of a drawn downspout as the window, the canvas and the hints say it: a chain, else its shape and style */
+export const dsKindOfDs = (x: { shape: string; dsStyle?: string; chain?: true }): typeof DS_CHAIN | DsKind =>
+  x.chain ? DS_CHAIN : dsKindOf(x.shape, x.dsStyle);
 /** elbow styles by shape; rect A/B, round by angle */
 // a round elbow from 30° (spec 33-gutters-consumption §2.1 п.7)
 export const ELBOW_STYLES: Record<(typeof DS_SHAPES)[number], readonly string[]> = { rect: ["A", "B"], round: ["30", "45", "60", "75", "90"] };

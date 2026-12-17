@@ -79,7 +79,8 @@ export function ClientFiles({ c }: { c: Customer }) {
             <PhotoStrip
               grid
               title={t("c3076.k.photo")}
-              photos={shown.loose.map((fi) => ({ id: fi.id, kind: "before" as const, uri: fi.uri, ...(fi.upload ? { upload: fi.upload } : {}) }))}
+              // #4628 (хвост #1080): the file's own «is in the cloud» — a photo with no file there is not asked for its link (spec 86 §5)
+              photos={shown.loose.map((fi) => ({ id: fi.id, kind: "before" as const, uri: fi.uri, inCloud: fi.inCloud, ...(fi.upload ? { upload: fi.upload } : {}) }))}
               onRetry={mayAdd ? retryLoose : undefined}
               onRemove={removeLoose}
               canRemove={(id) => {

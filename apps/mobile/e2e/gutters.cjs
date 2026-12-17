@@ -264,7 +264,11 @@ async function tilesEven(p, id) {
     const bad = [];
     if (Math.max(...w) - Math.min(...w) > 1) bad.push(`widths ${w.join("/")}`);
     if (Math.max(...h) - Math.min(...h) > 1) bad.push(`heights ${h.join("/")}`);
-    if (new Set(r.map((b) => Math.round(b.top))).size > 1) bad.push("not one row");
+    // #495 а: a second row of the same group (`OptionTiles` `more`, «Rain Chain») — under the first, from its left edge; otherwise one row
+    const tops = [...new Set(r.map((b) => Math.round(b.top)))].sort((a, b) => a - b);
+    const second = root.querySelector(`[data-testid="${x}-more"]`);
+    if (tops.length > (second ? 2 : 1)) bad.push("not one row");
+    if (second && tops.length === 2 && Math.abs(Math.min(...r.filter((b) => Math.round(b.top) === tops[1]).map((b) => b.left)) - Math.min(...r.map((b) => b.left))) > 1) bad.push("the second row is not on the left");
     if (cut.length) bad.push(`cut: ${cut.join(",")}`);
     return bad.length ? `${x}: ${bad.join("; ")}` : "";
   }, id);

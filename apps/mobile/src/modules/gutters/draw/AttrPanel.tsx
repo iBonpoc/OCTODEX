@@ -24,7 +24,7 @@ import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
@@ -103,11 +103,11 @@ function useOwnBad(id: string, isBad: boolean, reveal: () => void) {
   }, [id, isBad]); // eslint-disable-line react-hooks/exhaustive-deps -- reveal only sets a flag
 }
 
-function Tiles<K extends string>({ label, testID, items, value, onChange }: { label: string; testID: string; items: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; value: K; onChange: (v: K) => void }) {
+function Tiles<K extends string>({ label, testID, items, more, value, onChange }: { label: string; testID: string; items: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; /** a second row of the same choice (DS §А2б, #495 а) */ more?: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; value: K; onChange: (v: K) => void }) {
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
-      <OptionTiles label={label} testID={testID} items={items} value={value} onChange={onChange} />
+      <OptionTiles label={label} testID={testID} items={items} {...(more?.length ? { more } : {})} value={value} onChange={onChange} />
     </View>
   );
 }
@@ -315,18 +315,48 @@ function Elbows({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: Parti
  * The kind of the downspout (#929): one menu of four — shape and style; one pick sets both, the size follows the shape
  * (changeDs). A kind whose style the company does not install shows only when it is the one in hand.
  */
-function DsKindPick({ ds, onAttrs, ch }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices }) {
+function DsKindPick({ ds, onAttrs, ch, chain }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices; /** #495 а PR-2: the fifth tile «Rain Chain» — a drawn downspout only (the next ones stay pipes) */ chain?: boolean }) {
   const { t } = useI18n();
-  const cur = dsKindOf(ds.shape, ds.dsStyle);
-  const shown = DS_KINDS.filter((x) => x.key === cur.key || ch.offer.dsStyles.includes(x.style));
+  const cur = dsKindOfDs(ds);
+  const pipe = dsKindOf(ds.shape, ds.dsStyle);
+  const shown = DS_KINDS.filter((x) => x.key === pipe.key || ch.offer.dsStyles.includes(x.style));
+  const items = shown.map((x) => ({ key: x.key as DsKindKey, label: t(k(`kind.${x.key}`)), icon: x.icon }));
+  // DS §А2б (design-review 17.12): not a fifth tile in the row — «Corrugated» would not fit; the chain's own row under the pipes
+  const more = chain || ds.chain ? [{ key: DS_CHAIN.key as DsKindKey, label: t(k("kind.chain")), icon: DS_CHAIN.icon }] : [];
   return (
     <Tiles
       label={t(k("dsKind"))}
       testID="attr-ds-kind"
-      items={shown.map((x) => ({ key: x.key, label: t(k(`kind.${x.key}`)), icon: x.icon }))}
+      items={items}
+      more={more}
       value={cur.key}
-      onChange={(key) => { const x = DS_KINDS.find((d) => d.key === key)!; onAttrs({ shape: x.shape, dsStyle: x.style }); }}
+      // a chain keeps the pipe stored under it (back to a pipe — the one it was, П49 С6); an outlet only becomes a chain whole
+      onChange={(key) => {
+        if (key === DS_CHAIN.key) { onAttrs({ chain: true, outletOnly: undefined, splashGuard: undefined }); return; }
+        const x = DS_KINDS.find((d) => d.key === key)!;
+        onAttrs({ shape: x.shape, dsStyle: x.style, chain: undefined });
+      }}
     />
+  );
+}
+
+/** #495 а PR-2 (founder #4583 «А», П49 С3): a rain chain's window — its storey and length only (empty — storey × storey height, as the
+ *  estimate counts it); no elbows, offsets, bottom, top, size, colour or wall: a chain has none. Its kind — the tiles or «Сменить вид ›» */
+function ChainView({ ds, onAttrs, ch, run, title, onRun, onKind, rulesOver }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices; run?: DrawnRun["attrs"]; title?: string; onRun?: string; onKind?: () => void; rulesOver?: GutterRulesOverride }) {
+  const { t } = useI18n();
+  const runStory = storyOf(run?.story);
+  const ln = dsLengthLine({ ...ds, bottom: { kind: "none" } }, runStory, rulesOver);
+  return (
+    <>
+      {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
+      {onRun ? <View testID="attr-ds-on"><T v="caption" tone="mut">{onRun}</T></View> : null}
+      <View testID="attr-chain-hint"><T v="caption" tone="mut">{t("mod.gutters.chain.hint")}</T></View>
+      <FieldRow>
+        <Choice label={t(k("story"))} testID="attr-ds-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(dsStoryShown(ds, runStory)) as "1"} onChange={(n) => onAttrs(dsStoryPatch(runStory, Number(n)))} />
+        <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={t(k("heightAutoFt"), { ft: ln.ft })} label={t("mod.gutters.chain.len")} />
+      </FieldRow>
+      {onKind ? <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View> : <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain />}
+    </>
   );
 }
 
@@ -393,6 +423,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       </More>
     </>
   );
+  if (ds.chain && !forNew) return <ChainView ds={ds} onAttrs={onAttrs} ch={ch} run={run} title={title} onRun={onRun} onKind={onKind} rulesOver={rulesOver} />;
   return (
     <>
       {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
@@ -444,7 +475,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         </>
       ) : (
         <>
-          <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
+          <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain={!forNew} />
           {/* «Для новых»: no storey — the colour takes its place, two short fields in one row (#3015) */}
           <FieldRow>
             <DsSize ds={ds} onAttrs={onAttrs} ch={ch} />
@@ -557,14 +588,16 @@ export function DsKindPage({ ds, onAttrs, ch = MODULE_CHOICES }: { ds: DrawnDown
   return (
     <View testID="attr-ds-kind-page" style={{ gap: space[4] }}>
       <T v="caption" tone="mut">{t("mod.gutters.win.kindHintDs")}</T>
-      <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
-      <FieldRow><DsSize ds={ds} onAttrs={onAttrs} ch={ch} /></FieldRow>
+      <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain />
+      {/* #495 а PR-2: a chain has no size — what it is instead, in words */}
+      {ds.chain ? <View testID="attr-chain-hint"><T v="caption" tone="mut">{t("mod.gutters.chain.hint")}</T></View> : <FieldRow><DsSize ds={ds} onAttrs={onAttrs} ch={ch} /></FieldRow>}
     </View>
   );
 }
 
-function DsLength({ ds, onAttrs, auto }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; /** what the empty field says: the height by the storey («По этажу: 10») */ auto: string }) {
+function DsLength({ ds, onAttrs, auto, label }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; /** what the empty field says: the height by the storey («По этажу: 10») */ auto: string; /** #495 а PR-2: a chain's «Длина» (design-review 17.12) — else «Своя высота» */ label?: string }) {
   const { t } = useI18n();
+  const name = label ?? t(k("dsLength"));
   const [text, setText] = useState(ds.heightIn ? String(Math.round((ds.heightIn / 12) * 2) / 2) : "");
   const [bad, setBad] = useState(false);
   useOwnBad("attr-ds-length", dsOwnFt(text) === "bad", () => setBad(true));
@@ -572,9 +605,9 @@ function DsLength({ ds, onAttrs, auto }: { ds: DrawnDownspout; onAttrs: (p: Part
     <View style={{ gap: space[1] }}>
       <View testID="attr-ds-length" style={{ gap: space[1] }}>
         {/* the label over the field, as every field of the window has it (TextField's own label is the screen reader's) */}
-        <T v="caption" tone="mut" numberOfLines={1}>{t(k("dsLength"))}</T>
+        <T v="caption" tone="mut" numberOfLines={1}>{name}</T>
         <TextField
-          type="number" value={text} suffix="ft" placeholder={auto} label={t(k("dsLength"))}
+          type="number" value={text} suffix="ft" placeholder={auto} label={name}
           onChangeText={(v) => {
             setText(v);
             const n = dsOwnFt(v);

@@ -6,7 +6,7 @@
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -70,12 +70,16 @@ export interface SpecOutlet {
    *  with a size, the outlet put up), so the crew puts on what the client pays for */
   splashOn?: number;
 }
+export interface SpecChain { n: number; id: string; story: number; lengthIn: number }
+
 export interface MeasureSpec {
   runs: SpecRun[];
   corners: SpecCorner[];
   /** the downspouts with a pipe; an outlet only is in `outlets` (#4160) */
   ds: SpecDs[];
   outlets: SpecOutlet[];
+  /** #495 а PR-2: the rain chains (a downspout's place, its number «D…»), with the length the estimate counts — not in `ds` */
+  chains?: SpecChain[];
   /** the materials to bring (labour is the estimate's business), as the engine counted them */
   parts: PartQty[];
   /** more than one storey: only then «эт N» is written (#1275, #1766) */
@@ -113,7 +117,9 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     return { id: c.id, kind: c.kind, angleDeg: Math.round(cut.angleDeg), runs: cut.runs.map((x) => ({ n: nOf.get(x.id) ?? 0, backIn: x.backIn, frontIn: x.frontIn })) };
   });
   // #4159: a downspout whose gutter is gone is not drawn, not counted by the estimate (toMeasurement) and has no number — not listed
-  const ds = d.downspouts.filter((s) => nos.ds.has(s.id)).map((s): SpecDs => {
+  // #495 а PR-2: a rain chain is no pipe — no size, elbows or bottom on the crew's list of downspouts (its mark stays on the drawing, its
+  // Rain Chain and adapter are the estimate's lines)
+  const ds = d.downspouts.filter((s) => nos.ds.has(s.id) && !s.chain).map((s): SpecDs => {
     const story = storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
     const md = mDs.get(s.id);
     return {
@@ -150,7 +156,12 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     ...(s.outletScreen ? { screen: true as const } : {}),
     ...splashOf(s),
   }));
-  return { runs, corners, ds, outlets, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
+  // #495 а PR-2: as the engine counts a chain (`toMeasurement` → `chains`): its own length, else its storey × the storey height
+  const chains = d.downspouts.filter((s) => s.chain && nos.ds.has(s.id) && s.install !== false).map((s): SpecChain => {
+    const story = dsStoryOf(s, storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story));
+    return { n: nos.ds.get(s.id)!, id: s.id, story, lengthIn: s.heightIn ?? story * rules.storyHeightIn };
+  });
+  return { runs, corners, ds, outlets, ...(chains.length ? { chains } : {}), parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
 }
 
 /* ---------- the lists as a person reads them (#1766, DS §8.14) ---------- */

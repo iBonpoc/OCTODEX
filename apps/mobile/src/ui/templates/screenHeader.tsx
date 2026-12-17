@@ -26,7 +26,7 @@ import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitBoxWidth, fitKey, fitScale, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitLines, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -418,10 +418,26 @@ export function HeaderPlate({ top, testID = "screen-head-plate" }: { top: number
   );
 }
 
+/** #4593: marks beside a title that may wrap — the height of the title's first line (an invisible space), the marks centred on it */
+function FirstLine({ children }: { children: ReactNode }) {
+  const [lineH, setLineH] = useState(0);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: lineH || undefined }}>
+      {/* the line's height, measured from an invisible space of the title's size (no copy of the words) */}
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ position: "absolute", opacity: 0 }} onLayout={(e) => setLineH(e.nativeEvent.layout.height)}>
+        <T v="display" w="semibold">
+          {" "}
+        </T>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 /* ---------- the big block ---------- */
 /**
  * The title on one line, the same on every platform (DS: «сжимается до 22,5 по fitMinScale, потом «…»»; no `adjustsFontSizeToFit`):
- * its natural width is measured once in a wide box, then it is drawn scaled by `fitScale` from its left (transform, as the fold's
+ * its natural width is measured once in a wide box, then it is drawn (#4593: in up to 2 lines, 3 with a large system text — `fitLines`) scaled from its left (transform, as the fold's
  * scale) in the room it has; past `font.fitMinScale` it is cut with «…» at that scale. The room the title takes in the line is its
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
@@ -436,12 +452,16 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
   const nat = natFor(measured, key);
   const boxW = fitBoxWidth(measured, nat);
   const room = roomFor(fit, boxW);
-  const s = fitScale(nat, room);
+  // #4593 (DS §12.12): up to 2 lines at full size (3 with a large system text), then smaller down to fitMinScale, then «…»
+  const { lines, scale: s } = fitLines(nat, room, fontScale);
   const measuring = nat <= 0;
+  const wrap = !measuring && lines > 1;
+  // the wrapped block's own height (its lines at full size) — the box takes it times the scale, so what is under the title moves down
+  const [wrapH, setWrapH] = useState(0);
   return (
     <View
       onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })}
-      style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%" }}
+      style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%", ...(wrap && wrapH > 0 ? { height: wrapH * s } : null) }}
     >
       {/* the line's height (a space: no second copy of the name for the tests and the screen reader) */}
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
@@ -456,13 +476,13 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
           top: 0,
           left: 0,
           alignItems: "flex-start",
-          width: measuring ? 10000 : s < 1 ? room / s : 10000,
+          width: measuring ? 10000 : wrap || s < 1 ? room / s : 10000,
           transform: [{ scale: s }],
           transformOrigin: "left center",
         }}
       >
-        <View key={key} onLayout={measuring ? (e) => setMeasured({ key, w: Math.ceil(e.nativeEvent.layout.width) + 1 }) : undefined} style={{ maxWidth: "100%" }}>
-          <T v="display" w="semibold" numberOfLines={1} style={{ letterSpacing: track }}>
+        <View key={key} onLayout={measuring ? (e) => setMeasured({ key, w: Math.ceil(e.nativeEvent.layout.width) + 1 }) : wrap ? (e) => setWrapH(e.nativeEvent.layout.height) : undefined} style={{ maxWidth: "100%" }}>
+          <T v="display" w="semibold" numberOfLines={wrap ? lines : 1} style={{ letterSpacing: track }}>
             {text}
           </T>
         </View>
@@ -592,10 +612,10 @@ export function HeaderBig({
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
         {/* the name keeps its room first (up to two thirds of the line); the two lines take what is left and cut with «…»;
             with no two lines the name has the whole line (e2e 457: «Настройки приложения» was cut at 66 % on 390) */}
-        <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
+        {/* #4593: a wrapped name keeps «⌄» and «?» on its FIRST line (centred on it), the same place as with one line (design review) */}
+        <Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
           {titleText}
-          {chevron}
-          {help}
+          {chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
         </Animated.View>
         {sub && (sub.line1 || sub.line2) ? (
           <Animated.View style={[{ flex: 1, flexDirection: "row", alignItems: "center", gap: space[3], minWidth: 0 }, subLook]}>

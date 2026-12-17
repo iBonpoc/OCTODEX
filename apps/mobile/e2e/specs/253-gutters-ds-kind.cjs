@@ -64,7 +64,8 @@ exports.run = async (h) => {
   await kindFor(p, "attr-ds-kind"); // #4158: on «Вид downspout» behind «Сменить вид ›», every width
   await tid("attr-ds-kind").waitFor({ timeout: 5000 });
   const kinds = await attrKeys(p, "attr-ds-kind");
-  h.expect(["rectPlain", "rectRibbed", "roundPlain", "roundRibbed"].every((k) => kinds.includes(k)) && kinds.length === 4, `the menu has the four kinds (${kinds.join(",")})`);
+  // #495 а PR-2 (#4583): a drawn downspout's fifth kind — «Rain Chain»
+  h.expect(["rectPlain", "rectRibbed", "roundPlain", "roundRibbed", "chain"].every((k) => kinds.includes(k)) && kinds.length === 5, `the menu has the four kinds and the chain (${kinds.join(",")})`);
   h.expect((await attrChosen(p, "attr-ds-kind")) === "rectPlain", "the smooth rectangular one is picked by default");
   h.expect((await tid("attr-shape").count()) === 0 && (await tid("attr-ds-style").count()) === 0, "no separate shape and style rows any more");
 
@@ -83,10 +84,10 @@ exports.run = async (h) => {
   await pickAttr(p, "attr-ds-kind", "roundPlain");
   await stored("the store: round + plain", "a.shape === 'round' && (a.dsStyle === 'plain' || a.dsStyle === undefined)");
   await markIs(/a/, "roundPlain");
-  // four tiles with icons (founder 27.11, #2980: «не селектор, это должны быть иконки»); no tile's words run over its frame
+  // four tiles with icons and the chain's (founder 27.11, #2980: «не селектор, это должны быть иконки»; #495 а PR-2); no tile's words run over its frame
   const items = tid("attr-ds-kind").locator('[data-testid^="attr-ds-kind-"][role="radio"]');
   const over = await items.evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || !e.querySelector("svg")).map((e) => e.getAttribute("data-testid")));
-  h.expect(over.length === 0 && (await items.count()) === 4, `four tiles with an icon each, none overflows (${over.join(",")})`);
+  h.expect(over.length === 0 && (await items.count()) === 5, `five tiles with an icon each, none overflows (${over.join(",")})`);
   h.expect((await tid("attr-ds-kind-button").count()) === 0, "the kind is no menu field any more");
   // #3051: the tiles are one width and height, in one row; the pairs stand in one line, nothing cut — with the longest words
   { const bad = await tilesEven(p, "attr-ds-kind"); h.expect(bad === "", `the kind tiles are even (${bad})`); }
