@@ -18,7 +18,7 @@ import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { TEST_RATES } from "./canvas/testRates";
-import { founderCostCents } from "./founderPrices";
+import { asPlainDs, founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
 import { uuidV5 } from "./uuid5";
 import { priceGroupKey } from "./prices/groups";
@@ -53,7 +53,7 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
   // a fastener of another metal is never this one's (review PR-2 №1): an aluminum job's screw never takes the copper screw's item
   const metalOk = (it: CatalogItem) => !METAL_FALLBACK_PARTS.has(want.part ?? "") || !it.attributes?.metal || it.attributes.metal === want.metal;
   const pool = catalog.filter((it) => live(it) && it.unit.trim().toLowerCase() === unit && metalOk(it));
-  const own = catalogMatch(pool, want)[0];
+  const own = plainFirst(want, catalogMatch(pool, want));
   if (own) return own;
   // #871: before the fix the engine counted «A» for a round downspout's elbows by default, and a company priced that row
   // («колено A round»). The 45° elbow takes that price until the company prices its own — nothing to move, no $0 line
@@ -162,14 +162,24 @@ export function findPriced(catalog: readonly CatalogItem[], p: Pick<PartQty, "ke
   // #4164: an extension's item without a finish, or a «painted» one — never one a person marked «mill»
   const painted = (it: CatalogItem) => !!want.finish || FINISHLESS_PARTS.has(want.part ?? "") || itFinish(it) === "painted" || (NO_FINISH_ATTR_PARTS.has(want.part ?? "") && !itFinish(it));
   for (const { w, pool } of steps) {
-    const own = catalogMatch(pool, w)[0];
+    const own = plainFirst(w, catalogMatch(pool, w));
     const { color: _c, ...plain } = w;
-    const one = catalogMatch(pool.filter((it) => !it.attributes?.color?.trim()), plain).filter(painted).sort(inGroupFirst)[0];
+    const one = plainFirst(w, catalogMatch(pool.filter((it) => !it.attributes?.color?.trim()), plain).filter(painted).sort(inGroupFirst));
     if (own && !(own.placeholder && one && !one.placeholder)) return { it: own };
     if (one) return { it: one, variant: { attr: VARIANT_ATTR, value } };
   }
   return {};
 }
+/**
+ * #495 (б): a downspout part (and its fittings) of a drawing made before the kind was asked (no `dsStyle` — the demo, an old drawing) is
+ * plain, as the canvas shows it (`dsKindOf`): of the items that match, one that is not CORRUGATED goes first (before: either, by name — a
+ * corrugated price on a plain downspout). Only when the company has nothing else the corrugated one still prices it, as before (no «Без
+ * цены» on an old estimate). Its key and properties stay as they are (rule 16): only the order. A part with a kind of its own — as before.
+ */
+export const styleOk = (want: Readonly<Record<string, string>>, it: Pick<CatalogItem, "attributes">): boolean =>
+  !want.shape || !!want.dsStyle || !it.attributes?.dsStyle || it.attributes.dsStyle.trim().toLowerCase() === "plain";
+/** the first of the matches (closest first) — a plain-or-no-kind item first for a part without its kind (#495 б) */
+const plainFirst = (want: Readonly<Record<string, string>>, hits: readonly CatalogItem[]): CatalogItem | undefined => hits.find((it) => styleOk(want, it)) ?? hits[0];
 /** the fasteners whose metal follows the gutter's (the engine's METAL_FASTENERS) */
 const METAL_FALLBACK_PARTS = new Set(["screw", "anchor", "flat_coil"]);
 
@@ -328,7 +338,7 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     const plain = oneForAll(catalog, part) ? colourlessPart(part) : undefined;
     const id = stableItemId(companyId, plain ? matchKey(plain) : key);
     if (ids.has(id) || out.has(id)) continue;
-    const founder = part.kind === "labor" ? undefined : founderCostCents(matchAttrs(part), part.unit);
+    const founder = part.kind === "labor" ? undefined : founderCostCents(asPlainDs(matchAttrs(part)), part.unit);
     const made: CatalogItem = {
       id,
       kind: part.kind === "labor" ? "labor" : "material",
