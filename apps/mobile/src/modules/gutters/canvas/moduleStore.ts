@@ -5,6 +5,8 @@
  * (moduleOp → null, founder О2) → the save fails and nothing is written. Pure but for the store it is given.
  */
 import type { DB } from "@/data/types";
+import { leadWorkNext } from "@/data/leadWork";
+import { uid } from "@/features/estimateDoc";
 import { dropElement, gutterData, K, KEY, measurementOf, ownFields as own, putElement, putMeasurement, withGutterData } from "../data";
 import type { ElementRow, MeasurementRow, MeasurementStore } from "./model";
 
@@ -29,6 +31,13 @@ export class ModuleNotActive extends Error {
  * the phone's changes on top (review M5a №1). A measurement the store does not have (new, or its module's waiting
  * changes were dropped — the server has nothing) is sent whole: the row, then every element (review M5a №4).
  */
+/**
+ * #4529: a new element drawn on a measurement of a lead — the lead is «На связи» (the core's rule). Only a new one, as the server's
+ * t60 (after insert): an edit of an old element moves nothing, else an old «new» lead would move here and come back on the next read.
+ */
+export const drawnOnLead = (before: DB, after: DB, elementId: string, leadId: string | null | undefined): DB =>
+  gutterData(before).elements.some((x) => x.id === elementId) ? after : leadWorkNext(after, leadId, { statusId: uid(), at: new Date().toISOString() }, "measurement");
+
 export function makeModuleStore(get: () => StoreLike, id: string, now = () => new Date().toISOString()): MeasurementStore {
   let base: MeasurementRow | null = null;
   return {
@@ -51,7 +60,7 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
         putM(mine);
         base = mine;
         const removed = new Set(ch.remove);
-        for (const e of rows ?? ch.save) if (!removed.has(e.id)) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => withGutterData(d, putElement(e)), e.id);
+        for (const e of rows ?? ch.save) if (!removed.has(e.id)) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => drawnOnLead(d, withGutterData(d, putElement(e)), e.id, m.leadId), e.id);
         return;
       }
       // the status is the store's (M8b): «Смета» makes it ready, a change of the drawing after it makes it a draft
@@ -66,7 +75,7 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
         if (!same(row, was)) putM(row);
         base = mineNow;
       }
-      for (const e of ch.save) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => withGutterData(d, putElement(e)), e.id);
+      for (const e of ch.save) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => drawnOnLead(d, withGutterData(d, putElement(e)), e.id, m.leadId), e.id);
       for (const x of ch.remove) send(K.eRemove, { id: x }, (d) => withGutterData(d, dropElement(x)));
     },
   };
