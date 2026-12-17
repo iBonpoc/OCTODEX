@@ -80,7 +80,7 @@ exports.run = async (h) => {
   const row = async (id) => (await tid(id).innerText()).replace(/\u00a0/g, " ").replace(/\s+/g, " ");
   h.expect(/2 шт/.test(await row("view-house-gutter-0")) && /\d+′/.test(await row("view-house-gutter-0")), `the gutters: how many and one length (${await row("view-house-gutter-0")})`);
   h.expect(/1 шт/.test(await row("view-house-ds-0")), `the downspout: «1 шт» (${await row("view-house-ds-0")})`);
-  h.expect(/\b1$/.test(await row("view-house-corners")), `the corners: 1 (${await row("view-house-corners")})`);
+  h.expect(/1 шт/.test(await row("view-house-corners")), `the corners: «1 шт» (#4500: the count once) (${await row("view-house-corners")})`);
   for (const id of ["view-details", "view-parts", "view-run-1", "view-ds-1"]) h.expect((await p.getByTestId(id).count()) === 0, `#4331 no ${id} any more`);
   h.expect((await p.locator('[data-testid^="view-corner-"]').count()) === 0, "#4331 no corner's card");
   h.expect(!/по стене|по лицевой|эт \d/.test(await tid("view-screen").innerText()), "no «по стене / по лицевой», no storey word on the screen"); // i18n-old: ok — the old words must be gone

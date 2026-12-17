@@ -51,9 +51,25 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
     case "ds_load":
       // #4221: the gutter the water from above falls on, and its downspouts against what its water wants
       return { title: t(k("ds_load")), where: i >= 0 ? t(k("ds_loadWhere"), { m: i + 1, have: h.have ?? 0, need: h.need ?? 0 }) : whereOne };
+    case "mixed_gutter":
+    case "mixed_ds": {
+      // #4508 (rule 33): what is not right — the kinds and how many of each, the main one first; what to do — the title says it
+      const list = (h.variants ?? []).map((v) => t(k("mixedItem"), { what: variantLabel(t, h.code as "mixed_gutter" | "mixed_ds", v.key), n: v.count })).join(", ");
+      return { title: t(k(h.code)), where: list, est: t(k("mixedFix")) };
+    }
     default: {
       const never: never = h.code;
       return never;
     }
   }
+}
+
+/** #4508: a kind of a mixed drawing in the panel's words — a gutter «6″ K-Style», a downspout «Smooth Square 2×3″» (rule 7: names in English) */
+export function variantLabel(t: (key: DictKey, p?: Record<string, string | number>) => string, code: "mixed_gutter" | "mixed_ds", key: string): string {
+  if (code === "mixed_gutter") {
+    const [profile, size] = key.split(":");
+    return `${sizeText(size ?? "")} ${t(`mod.gutters.attr.p.${profile}` as DictKey)}`;
+  }
+  const [shape, style, size] = key.split(":");
+  return `${t(`mod.gutters.attr.kind.${dsKindOf(shape ?? "rect", style).key}` as DictKey).replace("\n", " ")} ${sizeText(size ?? "")}`;
 }

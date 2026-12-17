@@ -1,0 +1,77 @@
+/**
+ * «Что на доме» (#4331) as cards (#4500, founder 16.12: «И такими же карточками должно быть в замере, когда я открываю, тоже разделено
+ * все»; DS §8.3а): a card a kind — gutters by size, profile and colour, downspouts by kind, the corners. Shut — the kind, «N шт», the
+ * length on the right; open — each piece of it: «Gutter 1 · 20′ · этаж 2», «Downspout 1 · 12′ · Extension 4′», the corners by kind.
+ * No prices: this is the measurement. Pure — the screen and the unit tests read it.
+ */
+import type { DictKey } from "@/i18n";
+import { fmtLen, type LenFormat } from "../canvas/format";
+import { partView, sizeText } from "../prices";
+import { dsTotals, type MeasureSpec } from "./spec";
+
+type Tr = (key: DictKey, p?: Record<string, string | number>) => string;
+export interface HouseFact { label: string; value: string }
+export interface HouseCard {
+  key: string;
+  title: string;
+  /** «3 шт» — under the name */
+  qty: string;
+  /** the length along the wall — on the right; none for the corners (their count is «N шт» already, design-review #4500) */
+  figure?: string;
+  facts: HouseFact[];
+}
+
+const k = (s: string) => `mod.gutters.view.${s}` as DictKey;
+
+export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corners">, fmt: LenFormat): HouseCard[] {
+  // a word of the dictionary, or the value itself when the company named it its own way (a colour of its own)
+  const word = (key: string, raw: string) => {
+    const v = t(key as DictKey);
+    return v === key ? raw : v;
+  };
+  const len = (inches: number) => fmtLen(inches, fmt).replace(/ /g, "\u00a0");
+  const story = (s: number) => (s > 1 ? t(k("houseStory"), { n: s }) : "");
+  const cards: HouseCard[] = [];
+  const byKind = new Map<string, { title: string; inches: number; runs: MeasureSpec["runs"] }>();
+  for (const r of spec.runs) {
+    const title = [`${sizeText(r.size)} ${word(`mod.gutters.pr.prof.${r.profile}`, r.profile)}`, r.color ? word(`mod.gutters.attr.c.${r.color}`, r.color) : null].filter(Boolean).join(" · ");
+    const cur = byKind.get(title) ?? { title, inches: 0, runs: [] };
+    cur.inches += r.backIn;
+    cur.runs.push(r);
+    byKind.set(title, cur);
+  }
+  [...byKind.values()].forEach((g, i) =>
+    cards.push({
+      key: `gutter-${i}`,
+      title: g.title,
+      qty: t(k("houseN"), { n: g.runs.length }),
+      figure: len(g.inches),
+      facts: g.runs.map((r) => ({ label: t(k("houseRun"), { n: r.n }), value: [len(r.backIn), story(r.story)].filter(Boolean).join(" · ") })),
+    }),
+  );
+  dsTotals(spec.ds).forEach((g, i) => {
+    const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
+    const mine = spec.ds.filter((x) => g.ns.includes(x.n));
+    cards.push({
+      key: `ds-${i}`,
+      title: v.title,
+      qty: t(k("houseN"), { n: g.ns.length }),
+      figure: len(g.lengthIn),
+      facts: mine.map((x) => {
+        const bottom = x.bottom && x.bottom !== "none" ? [word(`mod.gutters.attr.b.${x.bottom}`, x.bottom), x.bottomIn ? len(x.bottomIn) : ""].filter(Boolean).join(" ") : "";
+        return { label: t(k("houseDs"), { n: x.n }), value: [len(x.lengthIn), bottom, story(x.story)].filter(Boolean).join(" · ") };
+      }),
+    });
+  });
+  if (spec.corners.length) {
+    const by = new Map<string, number>();
+    for (const c of spec.corners) by.set(c.kind, (by.get(c.kind) ?? 0) + 1);
+    cards.push({
+      key: "corners",
+      title: t(k("corners")),
+      qty: t(k("houseN"), { n: spec.corners.length }),
+      facts: (["out", "in", "bay"] as const).filter((x) => by.has(x)).map((x) => ({ label: t(k(`houseCorner.${x}`)), value: t(k("houseN"), { n: by.get(x)! }) })),
+    });
+  }
+  return cards;
+}
