@@ -9,7 +9,8 @@ import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import type { DB, Estimate, PaymentMethod } from "@/data/types";
+import type { DB, Estimate, EstimateDoc, PaymentMethod } from "@/data/types";
+import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
@@ -758,15 +759,24 @@ function useSendGo(e: Estimate, force: boolean) {
   const check = beforeSend(store.db, e, { force });
   const notes = estimateNotes(store.db, e);
   const issues = linesOrNotes(check, notes, force);
-  /** the store's send — into the queue at once (rule 6), its undo (rule 5); null when it may not go (and the toast says why) */
-  const queue = (): { undo: GuardedUndo; url: string } | null => {
-    // «do not service» sends nothing; a taxed draft of a client who became «Без налога» is re-saved first (04 §12)
+  /** may it go at all — «do not service» sends nothing (the toast says why), notes hold it until «Всё равно»; its token and link */
+  const ready = (): { token: string; url: string; resave?: EstimateDoc } | null => {
     const pre = beforeSend(store.db, e, { force });
     if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint")), null) : null;
     if (notes.length && !force) return null;
-    if (pre.resave) store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: pre.resave, leadId: e.leadId });
     const token = e.token ?? newToken();
-    return { undo: store.sendEstimate(e.id, token), url: clientLink(token) };
+    return { token, url: clientLink(token), ...(pre.resave ? { resave: pre.resave } : {}) };
+  };
+  /** the store's send — into the queue at once (rule 6), its undo (rule 5); a taxed draft of a client who became «Без налога» is
+   *  re-saved first (04 §12) */
+  const commit = (r: { token: string; resave?: EstimateDoc }): GuardedUndo => {
+    if (r.resave) store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: r.resave, leadId: e.leadId });
+    return store.sendEstimate(e.id, r.token);
+  };
+  /** both at once (the send sheet's own ways) */
+  const queue = (): { undo: GuardedUndo; url: string } | null => {
+    const r = ready();
+    return r ? { undo: commit(r), url: r.url } : null;
   };
   /** what goes to the client once the send is final: the SMS / mail with the link, or the link copied */
   const deliver = async (how: "sms" | "email" | "copy", url: string): Promise<boolean> => {
@@ -782,13 +792,14 @@ function useSendGo(e: Estimate, force: boolean) {
   };
   /** true when it went (the caller clears its «Всё равно») */
   const go = async (how: "sms" | "email" | "copy"): Promise<boolean> => {
-    const q = queue();
+    // #1883 C-03: «отправлена» only once the SMS / mail window opened (or the link was copied — the client can sign only a sent
+    // estimate, so a copied link must be live); a window that did not open sends nothing
+    const q = await deliverThenMark(ready, (r) => deliver(how, r.url), (r) => ({ undo: commit(r), url: r.url }));
     if (!q) return false;
-    if (!(await deliver(how, q.url))) return false;
     // #2802: a sent estimate sent again by SMS / email is «Напомнить» — logged in the client's feed; «Без ответа» counts from it
     if (e.status === "sent" && how !== "copy") store.remindEstimate(e.id, how);
     // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)
-    toast.show(how === "copy" ? t("ue.linkCopied") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
+    toast.show(how === "copy" ? t("est.linkCopiedSend") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
     return true;
   };
   return { customer, notes, issues, go, queue, deliver };

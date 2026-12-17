@@ -821,6 +821,7 @@ export const ru = {
   "ue.sendEmail": "Email",
   "ue.copyLink": "Копировать ссылку",
   "ue.linkCopied": "Ссылка скопирована",
+  "est.linkCopiedSend": "Ссылка скопирована — отправьте её клиенту",
   "est.menu.copyLink": "Скопировать ссылку",
   "est.menu.copyLinkFail": "Ссылка не скопировалась",
   "ue.openClient": "Показать клиенту",
