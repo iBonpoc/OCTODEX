@@ -3,8 +3,10 @@
  * - the demo as the site shows it (#4533: its price list has the Gutters items — the founder's starting costs);
  * - a new lead: «Ответить» first (nothing made yet);
  * - «Замер gutter» → draw a run → «‹»: the draft of the measurement is on the lead and in «Деньги → Сметы», with a sum (#4533: was $0);
+ * - the drawn measurement made the lead «На связи» (#4529: a talk was; the server does the same, db T718);
  * - back on the lead: the lead's first step is «Отправить смету», not «Ответить».
- * The empty draft ($0 → «Ответить» stays) is the unit test's (leadRows.test.ts, #4498).
+ * The empty draft ($0: never «Отправить смету»; the lead talked to is «Что дальше?» — #4529, manager 17.12 Б) is the unit
+ * test's (leadWork.test.ts, leadRows.test.ts).
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, savedOnce, enableGutters } = require("../gutters.cjs");
@@ -53,6 +55,8 @@ exports.run = async (h) => {
   const draftOf = async () => (await db()).estimates.find((e) => e.leadId === lead.id && e.status === "draft");
   const draft = await draftOf();
   h.expect(draft.totalCents > 0, `#4533: the demo prices the gutter — the draft has a sum (${draft.totalCents})`);
+  const l1 = (await db()).leads.find((l) => l.id === lead.id);
+  h.expect(l1.status === "replied", `#4529: the drawn measurement made the lead «На связи»: ${l1.status}`);
   await h.go(`/lead/${lead.id}`);
   await stepIs("lead-next-send", "a new lead measured, a priced draft: «Отправить смету» first, not «Ответить»");
   h.expect((await tid("lead-next-reply").count()) === 0, "«Ответить» is not the step");

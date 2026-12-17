@@ -36,8 +36,10 @@ export function CommsScreen({ kind }: { kind: CommsKind }) {
   const [q, setQ] = useState("");
   const [logging, setLogging] = useState<CallPreset | null>(null);
   const all = commsLog(db, role, kind, t("acct.deletedName"));
-  const items = (calls && filter !== "all" ? all.filter((x) => x.outcome === filter) : all).filter((x) => matchComms(x, q));
-  const count = (f: CallFilter) => (f === "all" ? all.length : all.filter((x) => x.outcome === f).length);
+  // #4530: the client's call we missed is not «our» outcome — it shows under «Все», with its own word
+  const ofOutcome = (x: (typeof all)[number], f: CallFilter) => x.outcome === f && x.direction !== "in";
+  const items = (calls && filter !== "all" ? all.filter((x) => ofOutcome(x, filter)) : all).filter((x) => matchComms(x, q));
+  const count = (f: CallFilter) => (f === "all" ? all.length : all.filter((x) => ofOutcome(x, f)).length);
   const record = () => setLogging({});
   return (
     <Screen
@@ -102,7 +104,7 @@ export function CommsScreen({ kind }: { kind: CommsKind }) {
                     value={time(it.at)}
                     valueMark={!o}
                     valueTop
-                    status={o ? { status: o.tone, label: t(o.label), iconOnly: true } : undefined}
+                    status={o ? { status: o.tone, label: it.direction === "in" ? t("tl.callIn") : t(o.label), iconOnly: true } : undefined}
                     onPress={it.href ? () => router.push(it.href as never) : undefined}
                   />
                 );

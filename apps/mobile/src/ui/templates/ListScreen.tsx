@@ -21,6 +21,7 @@ import { shownGroups, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction } from "./types";
 import { EmptySearch } from "../emptyStates";
 import { listEmptyKind } from "./listEmpty";
+import { usePullRefresh } from "../pullRefresh";
 
 export interface ListScreenProps<T> {
   /** the menu word of the list, exactly — no number (DS §12.13 «Шапка», #2841: the number is in the chip «Все N» and the group titles) */
@@ -57,6 +58,8 @@ export interface ListScreenProps<T> {
 export function ListScreen<T>(p: ListScreenProps<T>) {
   const { t } = useI18n();
   const { device } = useDevice();
+  // #4557 (DS §14.6): every list reads the server on a pull (phones)
+  const onRefresh = usePullRefresh();
   const aside = device === "desktop" && p.aside ? p.aside : undefined;
   const [opened, setOpened] = useState(false);
   const always = !!p.search.open;
@@ -158,6 +161,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
       testID={p.testID}
       title={title}
       subtitle={p.subtitle}
+      onRefresh={onRefresh}
       back={p.back}
       headerIcons={icons}
       right={tail}

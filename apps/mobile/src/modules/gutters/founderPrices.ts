@@ -109,6 +109,9 @@ export const FOUNDER_COSTS: readonly CostRow[] = [
 /** the cost of one unit, whole cents, rounded up (never understated) */
 export const rowCostCents = (r: Pick<CostRow, "listCents" | "per">) => Math.ceil(r.listCents / r.per - 1e-9);
 
+/** the properties the list is looked up by: a downspout without its kind (an old drawing, the demo — #495 б) is plain, as the canvas shows it */
+export const asPlainDs = (a: Readonly<Record<string, string>>): Record<string, string> => (a.part === "downspout" && a.shape && !a.dsStyle ? { ...a, dsStyle: "plain" } : { ...a });
+
 /** the founder's starting cost of an item with these properties and unit, cents; none — the sample price stays */
 export function founderCostCents(attrs: Readonly<Record<string, string>>, unit: string): number | undefined {
   const u = unit.trim().toLowerCase();
@@ -139,7 +142,7 @@ export function founderSwaps(catalog: readonly CatalogItem[]): FounderSwaps {
   const seen = new Set<string>();
   for (const it of catalog) {
     if (it.kind !== "material" || !it.placeholder) continue;
-    const cost = founderCostCents(it.attributes ?? {}, it.unit);
+    const cost = founderCostCents(asPlainDs(it.attributes ?? {}), it.unit);
     if (cost === undefined) continue;
     const markupBps = it.markupBps ?? 0;
     const price = { priceCents: catalogPrice(cost, 0, markupBps), placeholder: false, costCents: cost, vendorTaxBps: 0, markupBps };

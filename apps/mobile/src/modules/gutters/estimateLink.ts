@@ -477,5 +477,7 @@ export function gutterLeadStep(view: string, lead: { id: string }, db: Pick<DB, 
     labelKey: a.kind === "make" ? "mod.gutters.est.make" : "mod.gutters.est.update",
     icon: a.kind === "make" ? "estimate" : "refresh",
     href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1`,
+    // #4493: why — no estimate yet / the drawing changed after it / the parts' rule changed after it (the drawing as it was)
+    reasonKey: a.kind === "make" ? "mod.gutters.est.whyMake" : m.status === "ready" ? "mod.gutters.est.engine" : "mod.gutters.est.stale",
   };
 }

@@ -22,6 +22,8 @@ import { PermanentError, takenAt, uploadPhoto } from "@/cloud/ops";
 import type { ModuleOpHandler, ModuleRead, ModuleStore } from "../registry";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { type GuardedUndo, markOf, NO_UNDO, TOO_LATE } from "@/data/undo";
+import { leadWorkNext } from "@/data/leadWork";
+import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
 import { liveUri } from "@/features/photoUri";
 
@@ -171,8 +173,15 @@ export function linkLead(store: ModuleStore, ref: string, leadId: string): Guard
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m || m.leadId) return null;
   const row = { ...ownFields(m), leadId };
-  const undo = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...m, leadId })), coalesceKey: m.id, made: [m.id] });
+  const undo = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => drawnLinked(withGutterData(d, putMeasurement({ ...m, leadId })), m.id, leadId), coalesceKey: m.id, made: [m.id] });
   return asUndo(undo);
+}
+
+/** #4529: a measurement with something drawn given to a lead — the lead is «На связи» (as the server's t60 on gutter_measurements) */
+function drawnLinked(d: DB, measurementId: string, leadId: string | null | undefined): DB {
+  return leadId && gutterData(d).elements.some((e) => e.measurementId === measurementId)
+    ? leadWorkNext(d, leadId, { statusId: uid(), at: new Date().toISOString() }, "measurement")
+    : d;
 }
 
 /**
@@ -197,7 +206,7 @@ export function relink(store: ModuleStore, ref: string, to: { leadId: string } |
   if (!m) return null;
   const next: MeasurementRow = { ...m, leadId: to && "leadId" in to ? to.leadId : null, propertyId: to && "propertyId" in to ? to.propertyId : null };
   if (next.leadId === m.leadId && next.propertyId === m.propertyId) return null;
-  const undo = store.moduleOp(KEY, { kind: K.mSave, payload: { m: ownFields(next) }, apply: (d) => withGutterData(d, putMeasurement(next)), coalesceKey: m.id, made: [m.id] });
+  const undo = store.moduleOp(KEY, { kind: K.mSave, payload: { m: ownFields(next) }, apply: (d) => (next.leadId !== m.leadId ? drawnLinked(withGutterData(d, putMeasurement(next)), m.id, next.leadId) : withGutterData(d, putMeasurement(next))), coalesceKey: m.id, made: [m.id] });
   return asUndo(undo);
 }
 

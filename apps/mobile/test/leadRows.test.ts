@@ -112,6 +112,15 @@ describe("#4473: the estimate's own steps in «Сейчас» (module «Сдел
     expect(leadStepOf(lead({ status: "booked" }), late, x)).toBe("tasks");
     expect(leadStepOf(lead({ status: "booked" }), late, o)).toBe("tasks");
     expect(leadStepOf(lead({ status: "booked" }), { kind: "step", dueAt: "2026-11-19T17:00:00Z", status: "bad" }, o)).toBe("estimate");
+    // #4493 (manager 16.12): booked + an empty draft ($0) is never «Отправить смету» — the module's step if there is one, else «Что дальше?»
+    const empty = { ...o, draft: true, draftEmpty: true };
+    const task: LeadTurn = { kind: "step", title: "Call back", status: "info" };
+    expect(leadStepOf(lead({ status: "booked" }), visit, empty)).toBe("next");
+    expect(leadStepOf(lead({ status: "booked" }), task, empty)).toBe("next");
+    expect(leadStepOf(lead({ status: "booked" }), visit, { ...empty, module: "update" })).toBe("module");
+    expect(leadStepOf(lead({ status: "booked" }), task, { ...empty, module: "update" })).toBe("module");
+    expect(leadStepOf(lead({ status: "booked" }), late, empty)).toBe("tasks");
+    expect(leadStepOf(lead({ status: "booked" }), task, { ...empty, tech: true })).toBe("tasks");
     expect(leadStepOf(lead({ status: "replied" }), { kind: "step", title: "Call back", status: "info" }, x)).toBe("tasks");
     expect(leadStepOf(lead({ status: "replied" }), { kind: "snoozed", until: "2026-12-01", status: "neutral" }, x)).toBe("unsnooze");
     expect(leadStepOf(lead({ status: "lost" }), { kind: "done", status: "neutral" }, x)).toBe("reopen");

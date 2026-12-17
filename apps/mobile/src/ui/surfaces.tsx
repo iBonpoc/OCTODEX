@@ -40,6 +40,7 @@ import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderPare
 import { foldRoom, panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useStore } from "@/data/store";
+import { pullControl } from "./pullRefreshBox";
 import { useI18n, type DictKey } from "@/i18n";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { HelpButton, Menu, Scrim } from "./overlays";
@@ -601,6 +602,7 @@ export function Screen({
   children,
   scroll = true,
   onScrollBegin,
+  onRefresh,
   back,
   subtitle,
   hintKey,
@@ -633,6 +635,8 @@ export function Screen({
   scroll?: boolean;
   /** a finger starts to scroll the page (an open row of the estimate closes and keeps what is typed, DS §8.3) */
   onScrollBegin?: () => void;
+  /** #4557 (DS §14.6, §16 7.6): pull to refresh — the system indicator on a phone (the web has no finger pull); spins until it resolves */
+  onRefresh?: () => Promise<void>;
   back?: () => void;
   subtitle?: string;
   /** stable id for the first-visit hint (shown once when `help` is set) */
@@ -706,6 +710,14 @@ export function Screen({
   const { c } = useTheme();
   const { t } = useI18n();
   const store = useStore();
+  // #4557: the pull's own spinning (the store's `loading` also turns on for its 30 s poll — the indicator must not jump out by itself)
+  const [pulling, setPulling] = useState(false);
+  const pull = onRefresh && Platform.OS !== "web"
+    ? () => {
+        setPulling(true);
+        void onRefresh().finally(() => setPulling(false));
+      }
+    : undefined;
   // This screen's own address, not the app's: during «back» the app's address still points at the card
   // for a moment, and the list under it drew the card's header (screenPath.ts).
   const params = useLocalSearchParams();
@@ -1295,6 +1307,7 @@ export function Screen({
                 onScrollBegin?.();
               }}
               onScroll={scrollHandler}
+              refreshControl={pull ? pullControl({ refreshing: pulling, onRefresh: pull, top, c }) : undefined}
             >
               <ScrollLockCtx.Provider value={setScrollLocked}>
                 <ScreenScrollCtx.Provider value={screenScroll}>{content}</ScreenScrollCtx.Provider>

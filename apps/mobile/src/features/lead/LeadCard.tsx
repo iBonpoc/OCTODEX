@@ -182,6 +182,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const reasonOf = (s: LeadStep): string | undefined => {
     switch (s) {
       case "reply":
+        // #4530: the client called and nobody took it — say how many times, the step is to call back
+        if (turn.kind === "reply" && turn.missedIn) return t("lead.call.whyMissed", { n: turn.missedIn });
         return turn.kind === "reply" ? t("proto.leads.why.reply", { time: fmtWait(turn.minutes, t), n: settings.replyBadMin }) : undefined;
       case "client":
         return t(servable ? "proto.leads.why.won" : "proto.leads.why.noService");
@@ -194,7 +196,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "estimate":
         return turn.kind === "step" && turn.dueAt ? t("proto.leads.why.estimate", { date: day(turn.dueAt) }) : undefined;
       case "module":
-        return undefined;
+        // #4493: the module says why its step («Замер готов — сметы по нему ещё нет», «Замер изменился после сметы»)
+        return modStep?.reasonKey ? t(modStep.reasonKey) : undefined;
       case "send":
         // #4493: the draft's sum beside its number — what goes to the client (rule 31: whole dollars on a step)
         return draft ? t("lead.next.sendWhy", { n: draft.number || draft.title || "", sum: moneyWhole(draft.totalCents) }) : undefined;
@@ -262,6 +265,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
     ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
+    // #4530: the client's call we missed — a mark (the phone's own call log is out of reach); «Ответить» comes first again
+    { key: "missedIn", label: t("lead.call.inMissed"), icon: "phone" as const, testID: "lead-act-missed-call" },
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
     ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
     ...(step === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
@@ -274,6 +279,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       return toast.show(q(t("proto.leads.answeredToast", { source: src.name })));
     }
     if (k === "unsnooze") return toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id));
+    if (k === "missedIn") return toast.show(q(t("lead.call.inMissedToast")), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
     setSheet(k as SheetName);
   };
 

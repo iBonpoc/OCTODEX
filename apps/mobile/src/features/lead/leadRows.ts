@@ -88,14 +88,17 @@ export function leadStepOf(
   const free = turn.kind === "noStep" || (turn.kind === "step" && !turn.title);
   const waiting = turn.kind === "wait" && turn.action !== "lostOrWait";
   if ((free || waiting) && o.module) return "module";
-  if ((free || (waiting && turn.about === "message")) && o.draft) return "send";
+  // #4529 (manager 16.12, А): an empty draft ($0) is never «Отправить смету» — the lead talked to is «На связи» now, not «Ответить»
+  if ((free || (waiting && turn.about === "message")) && o.draft && !o.draftEmpty) return "send";
   if (turn.kind === "noStep") return "next";
   // waiting after only our message (no estimate went out): nothing to remind about yet — the next step is chosen (#2760)
   if (turn.kind === "wait") return turn.action === "lostOrWait" ? "lowOrWait" : turn.about === "estimate" ? "remind" : "next";
   // booked: the estimate is the step even beside a task — its own one first (#4473), never a second new estimate over a draft
   // #4493: an overdue task the office planned (a title, past due) is more urgent — it stays the step
   const lateTask = turn.kind === "step" && !!turn.title && turn.status === "bad";
-  if (turn.kind === "step") return l.status === "booked" && !o.tech && !lateTask ? (o.module ? "module" : o.draft ? "send" : "estimate") : "tasks";
+  // #4493 (manager 16.12): an empty draft ($0) is never «Отправить смету» here either — the module's step, else «Что дальше?»
+  if (turn.kind === "step")
+    return l.status === "booked" && !o.tech && !lateTask ? (o.module ? "module" : o.draft ? (o.draftEmpty ? "next" : "send") : "estimate") : "tasks";
   if (turn.kind === "snoozed") return "unsnooze";
   if (isClosedLead(l as Lead)) return "reopen";
   return l.customerId ? "client" : null;

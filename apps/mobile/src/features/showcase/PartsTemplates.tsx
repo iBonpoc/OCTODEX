@@ -7,15 +7,16 @@
  */
 import { trialEndBanner } from "@/features/trialEnd";
 import { useMemo, useState } from "react";
-import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { Platform, View } from "react-native";
+import { motion, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { NO_UNDO } from "@/data/undo";
 import { addDays, todayKey, type DayKey } from "@/features/calendar";
 import type { DayLoad } from "@/features/planFeed";
 import { Button, Segmented, TextField } from "@/ui/controls";
-import { GroupRow } from "@/ui/groupedList";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ListPanel } from "@/ui/listPanel";
+import { PullRefreshBox } from "@/ui/pullRefreshBox";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Empty, FieldGroup } from "@/ui/surfaces";
@@ -121,6 +122,16 @@ export function PartsTemplates() {
       <T v="caption" tone="mut">
         {t("ds.tpl.aside")}
       </T>
+      {/* #4557 (DS §14.6): the lists' pull to refresh, live — pull the rows down on a phone; the demo reads nothing */}
+      <Heading title={t("ds.tpl.pull")} hint={Platform.OS === "web" ? t("ds.tpl.pullWeb") : t("ds.tpl.pullHint")} />
+      <PullRefreshBox testID="tpl-pull" onRefresh={() => new Promise<void>((r) => setTimeout(() => (toast.show(t("ds.tpl.pullDone")), r()), motion.durSlow))}>
+        <ListGroup title={t("ds.tpl.groupActive")}>
+          {DEMO.slice(0, 2).map((d) => {
+            const { key, ...r } = row(d);
+            return <GroupRow key={key} {...r} />;
+          })}
+        </ListGroup>
+      </PullRefreshBox>
       {/* visual v2 Деньги (макет 6): the parts of a tab — a Segmented 36 across the width, not a chips strip (`chipsAs="segment"`) */}
       <ListScreen
         preview
