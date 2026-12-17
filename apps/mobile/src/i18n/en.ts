@@ -340,6 +340,7 @@ export const en: Dict = {
   "att.rejected.invoice": "Invoice not saved on the server",
   "att.rejected.payment": "Payment not saved on the server",
   "att.rejected.expense": "Expense not saved on the server",
+  "att.rejected.change": "Change not saved on the server",
   "att.rejected.module": "Add-on changes not saved: the add-on is not active ({count})",
   "att.rejectedChip": "Not saved",
   "sync.rejected.title": "The server refused",

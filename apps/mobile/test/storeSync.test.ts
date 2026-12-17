@@ -1295,8 +1295,21 @@ describe("unit:storeSync — a money change the server refused stays visible (do
     await wait(300);
     expect(JSON.parse(storage.get("octo.cloud.v1.rejected") ?? "[]").map((x: { id: string }) => x.id)).toEqual(["o"]);
   });
-  it("not money: dropped as before, nothing kept", async () => {
+  it("#787: not money — kept too, a card «не сохранено» (never dropped silently)", async () => {
     seedOutbox({ id: "ev", op: { k: "calendarEvent.remove", id: "x" }, at: AGO, tries: 4, owner: u1c1 });
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(refusal());
+    await settle();
+    await wait(300);
+    // it left the outbox (the server said «no»), but the card stays (rule 6)
+    expect(stored()).toEqual([]);
+    expect(v(r).rejectedOps).toMatchObject([{ kind: "calendarEvent.remove", what: "change", href: "/settings/profile" }]);
+    expect(JSON.parse(storage.get("octo.cloud.v1.rejected") ?? "[]")).toHaveLength(1);
+  });
+  it("#787: the device's own quiet write (where I am) — dropped, nothing kept", async () => {
+    seedOutbox({ id: "loc", op: { k: "me.location", on: true }, at: AGO, tries: 4, owner: u1c1 });
     const r = await start();
     v(r).setOnline(true);
     await settle();

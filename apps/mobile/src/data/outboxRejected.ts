@@ -1,5 +1,5 @@
 /**
- * A money change the server refused (docs/specs/23 §3, decision of the director 07.11): after MAX_TRIES refusals the
+ * A change the server refused (docs/specs/23 §3, decision of the director 07.11; any change, not only money — #787): after MAX_TRIES refusals the
  * op leaves the outbox (the server said «no» — sending it again changes nothing), but a deposit, an invoice, a payment
  * or an expense the phone showed as done must not vanish silently. It is kept here, by owner, until the person says
  * «Понятно»: a card in «Профиль и аккаунт» and an item in «Требует внимания» that opens the estimate / invoice / job / visit.
@@ -20,7 +20,8 @@ export const REJECTED_KEEP_MS = 30 * 24 * 3600_000;
 
 /** module: a batch of an add-on module's changes the server refused because the module is not active (spec 33 П21.1);
  *  estimate: a send the server refused for a known reason (REJECT_REASONS) */
-export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "module" | "estimate" | "merge" | "price" | "supplier" | "job" | "client";
+/** change (#787): any other change the server refused — never dropped silently (rule 6) */
+export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "module" | "estimate" | "merge" | "price" | "supplier" | "job" | "client" | "change";
 /**
  * The server's refusals we can explain: its hint (a code we chose in a migration) → our own words. Only these: the
  * server's text is never shown (review #259). estimate_lines_mismatch — the lock check of a version (migration
@@ -160,7 +161,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     const labelKey = CO_REJ_TITLE[op.k];
     return { ...base, what: "job", href: `/job/${op.jobId}`, labelKey, ...(reason ? { reason } : {}) };
   }
-  if (!isMoneyOp(item, MONEY_KINDS)) return null;
+  if (!isMoneyOp(item, MONEY_KINDS)) return changeRejected(op, base);
   switch (op.k) {
     case "estimate.deposit": return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents };
     // the client's approval / the company's countersign that makes the deposit invoice: the estimate it was about
@@ -180,8 +181,75 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
     case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents };
-    default: return null;
+    default: return changeRejected(op, base);
   }
+}
+
+/**
+ * #787: the device's own writes the person did not make as an edit (where they are, a notice read, a snoozed item, a
+ * «client notified» mark, a push switch, a lead's contact time) — a refusal of these is no card: nothing they typed is lost
+ */
+export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "visit.notified", "me.pushKind"]);
+/** a lead's contact time is quiet; the call's outcome or a note the person wrote is not (review №4) */
+const quiet = (op: Op): boolean => QUIET_REJECTED.has(op.k) || (op.k === "lead.touch" && !op.outcome && !op.note);
+/** where a subject (a note, a task, a message) lives */
+const subjectHref = (type: string, id: string): string | undefined =>
+  type === "customer" ? `/client/${id}` : type === "lead" ? `/lead/${id}` : type === "job" ? `/job/${id}` : type === "estimate" ? `/estimate/${id}` : type === "property" ? `/property/${id}` : undefined;
+/** #787: the record a refused change was about — where the person fixes it (rule 33); none → «Профиль и аккаунт», where the cards live */
+export function changeHref(op: Op): string {
+  switch (op.k) {
+    case "customer.update": case "customer.people": case "customer.tags": case "customer.status": case "customer.notDup": return `/client/${op.id}`;
+    case "file.add": return `/client/${op.customerId}`;
+    case "lead.update": case "lead.people": return `/lead/${op.id}`;
+    // a record that was never made on the server cannot open: the place it was made from (review №3)
+    case "lead.add": return "/leads";
+    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect":
+    case "lead.reply": case "lead.touch": case "lead.close": case "lead.reopen": case "lead.assign": case "lead.cost": case "lead.contactSave": return `/lead/${op.leadId}`;
+    case "job.create": return `/client/${op.customerId}`;
+    case "customer.create": return "/clients";
+    case "job.category": case "job.complete": case "job.update": case "job.tags": return `/job/${op.id}`;
+    case "job.schedule": return `/job/${op.jobId}`;
+    case "jobLine.save": return `/job/${op.line.jobId}`;
+    case "visit.step": case "visit.checklist": case "chk.item.set": case "chk.item.edit": case "chk.item.remove": case "chk.visit.review": case "chk.visit.mins":
+    case "visit.sign": case "visit.inspection": case "visit.cancel": case "visit.noShow": case "visit.reschedule": case "visit.assign": case "photo.add": case "photo.retry":
+      return `/visit/${op.visitId}`;
+    case "chk.item.add": return `/visit/${op.item.visitId}`;
+    case "estimate.add": return `/client/${op.customerId}`;
+    case "est.template.save": return "/estimate/templates";
+    case "chk.template.save": return `/company/checklist/${op.template.id}`;
+    case "estimate.save": case "estimate.send": case "estimate.sign": case "estimate.countersign": case "estimate.revoke": case "estimate.decline":
+    case "estimate.reopen": case "estimate.category": case "estimate.approve": case "estimate.deposit":
+      return `/estimate/${op.id}`;
+    case "estimate.remind": return `/estimate/${op.estimateId}`;
+    case "invoice.remind": return `/invoice/${op.invoiceId}`;
+    case "property.update": case "property.gate": return `/property/${op.id}`;
+    case "property.save": return op.isNew ? `/client/${op.property.customerId}` : `/property/${op.property.id}`;
+    case "catalog.save": return `/catalog/${op.item.id}`;
+    case "catalog.variant": case "catalog.groupPrice": return `/catalog/${op.itemId}`;
+    case "supplier.save": return `/suppliers/${op.supplier.id}`;
+    case "supplier.tax": return `/suppliers/${op.supplierId}`;
+    case "po.save": return `/purchase-order/${op.order.id}`;
+    case "po.receive": return `/purchase-order/${op.id}`;
+    case "note.add": return subjectHref(op.subjectType, op.subjectId) ?? "/settings/profile";
+    case "task.save": return subjectHref(op.task.subjectType, op.task.subjectId) ?? "/tasks";
+    case "activity.message": case "activity.call": return subjectHref(op.subjectType, op.subjectId) ?? "/settings/profile";
+    case "co.save": case "co.approve": case "co.delete": case "co.send": case "co.revoke": case "co.decline": return `/job/${op.jobId}`;
+    case "company.visitSettings": return "/company/schedule";
+    case "company.save": case "license.save": case "license.remove": case "contact.save": case "contact.remove": case "company.materialMarkup":
+      return "/company";
+    case "module.enable": case "module.disable": case "module.saveSettings": case "module.op": return "/company/modules";
+    default: return "/settings/profile";
+  }
+}
+/**
+ * #787: any other refused change → a card «не сохранено» that opens its record; the device's own quiet writes → none.
+ * One card per record and person, not per change (review №1: twenty refused checklist marks of one visit — one card):
+ * its id is the person's and the record's, so the store's «replace by id» keeps the latest refusal only
+ */
+function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): RejectedOp | null {
+  if (quiet(op)) return null;
+  const href = changeHref(op);
+  return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${href.replace(/[^A-Za-z0-9]+/g, "-")}`, what: "change", href };
 }
 
 /** not older than REJECTED_KEEP_MS (a record without a readable time stays: never drop what cannot be dated) */

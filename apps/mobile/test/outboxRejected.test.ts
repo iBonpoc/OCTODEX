@@ -35,12 +35,60 @@ describe("unit:outboxRejected — what is kept of a refused money change", () =>
     const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
     expect(of({ k: "estimate.approve", id: U(2), token: "t", optionId: U(3), addonIds: [], signer: "S", svg: "", channel: "on_site", jobId: U(4), invoiceId: U(5) })).toMatchObject({ what: "deposit", href: `/estimate/${U(2)}` });
     expect(of({ k: "estimate.countersign", id: U(6), jobId: U(7), invoiceId: U(8) })).toMatchObject({ what: "deposit", href: `/estimate/${U(6)}` });
-    // without an invoice it makes no money: dropped as before
-    expect(of({ k: "estimate.countersign", id: "e3", svg: "x" })).toBeNull();
+    // without an invoice it makes no money: no deposit card — but the company's signature is not lost silently (#787)
+    expect(of({ k: "estimate.countersign", id: "e3", svg: "x" })).toMatchObject({ what: "change", href: "/estimate/e3" });
   });
-  it("not money: nothing is kept (as before: the change is dropped, the server's data comes back)", () => {
-    expect(rejectedOf(item({ k: "customer.update", id: "c1", name: "A" } as Op), "no", NOW, me)).toBeNull();
+  it("#787: not money — still a card «не сохранено» that opens the record it was about (never dropped silently)", () => {
     expect(MONEY_KINDS.has("customer.update")).toBe(false);
+    expect(rejectedOf(item({ k: "customer.update", id: "c1", name: "A" } as Op), "no", NOW, me)).toEqual({
+      id: "chg-u1--client-c1", owner: me, kind: "customer.update", what: "change", href: "/client/c1", error: "no", at: new Date(NOW).toISOString(),
+    });
+    const of = (op: object) => rejectedOf(item(op as Op), "no", NOW, me);
+    expect(of({ k: "lead.update", id: "l1", cols: {} })).toMatchObject({ what: "change", href: "/lead/l1" });
+    expect(of({ k: "lead.close", leadId: "l2", status: "lost", reason: "x", activityId: "a", from: "new" })).toMatchObject({ href: "/lead/l2" });
+    expect(of({ k: "job.update", id: "j1" })).toMatchObject({ href: "/job/j1" });
+    expect(of({ k: "visit.reschedule", visitId: "v1", start: "s", durationMin: 60 })).toMatchObject({ href: "/visit/v1" });
+    expect(of({ k: "note.add", id: "n", subjectType: "customer", subjectId: "c7", body: "b", visibility: "team" })).toMatchObject({ href: "/client/c7" });
+    expect(of({ k: "task.save", task: { id: "t", subjectType: "job", subjectId: "j7", title: "x" } })).toMatchObject({ href: "/job/j7" });
+    expect(of({ k: "property.save", property: { id: "p1" } })).toMatchObject({ href: "/property/p1" });
+    expect(of({ k: "company.save", company: {}, einChanged: false })).toMatchObject({ href: "/company" });
+    // a record we cannot open: «Профиль и аккаунт», where the cards live
+    expect(of({ k: "me.name", name: "N" })).toMatchObject({ what: "change", href: "/settings/profile" });
+  });
+  it("#787: the device's own quiet writes (nothing the person typed) — no card", () => {
+    const of = (op: object) => rejectedOf(item(op as Op), "no", NOW, me);
+    expect(of({ k: "me.location", on: true })).toBeNull();
+    expect(of({ k: "notice.read", ids: ["a"] })).toBeNull();
+    expect(of({ k: "attention.snooze", itemId: "a", until: null })).toBeNull();
+    expect(of({ k: "visit.notified", visitId: "v" })).toBeNull();
+    expect(of({ k: "me.pushKind", kind: "leads", enabled: true })).toBeNull();
+    expect(of({ k: "lead.touch", activityId: "a", leadId: "l", kind: "call", at: "x" })).toBeNull();
+    // the call's outcome the person wrote is not quiet (review №4)
+    expect(of({ k: "lead.touch", activityId: "a", leadId: "l", kind: "call", at: "x", outcome: "answered" })).toMatchObject({ what: "change", href: "/lead/l" });
+  });
+  it("#787: one card per record and person — twenty refused marks of one visit are one card, not twenty (review №1)", () => {
+    const a = rejectedOf(item({ k: "chk.item.set", visitId: "v1", itemIds: ["x"], done: true } as Op, { id: "q1" }), "no", NOW, me)!;
+    const b = rejectedOf(item({ k: "visit.step", visitId: "v1", to: "done" } as Op, { id: "q2" }), "no", NOW, me)!;
+    const c = rejectedOf(item({ k: "visit.step", visitId: "v2", to: "done" } as Op, { id: "q3" }), "no", NOW, me)!;
+    expect(a.id).toBe(b.id);
+    expect(c.id).not.toBe(a.id);
+    // the store keeps one per id (store.tsx: «filter id, then add»)
+    const list = [a, b, c].reduce<RejectedOp[]>((acc, r) => [...acc.filter((x) => x.id !== r.id), r], []);
+    expect(list.map((r) => r.href)).toEqual(["/visit/v1", "/visit/v2"]);
+    // another person's card for the same record is theirs
+    expect(rejectedOf(item({ k: "visit.step", visitId: "v1", to: "done" } as Op, { owner: { userId: "u2", companyId: "c1" } }), "no", NOW, me)!.id).not.toBe(a.id);
+  });
+  it("#787: «Открыть» goes where it is fixed — a record never made on the server opens the place it was made from (review №2, №3)", () => {
+    const of = (op: object) => rejectedOf(item(op as Op), "no", NOW, me)!.href;
+    expect(of({ k: "lead.convert", leadId: "l3", customerId: "c" })).toBe("/lead/l3");
+    expect(of({ k: "lead.book", leadId: "l4", customerId: "c" })).toBe("/lead/l4");
+    expect(of({ k: "lead.add", id: "l5", name: "n" })).toBe("/leads");
+    expect(of({ k: "job.create", id: "j", customerId: "c9" })).toBe("/client/c9");
+    expect(of({ k: "estimate.add", id: "e", customerId: "c8" })).toBe("/client/c8");
+    expect(of({ k: "property.save", property: { id: "p2", customerId: "c6" }, isNew: true })).toBe("/client/c6");
+    expect(of({ k: "est.template.save", template: { id: "t" } })).toBe("/estimate/templates");
+    expect(of({ k: "chk.template.save", template: { id: "t2" } })).toBe("/company/checklist/t2");
+    expect(of({ k: "company.visitSettings", settings: {} })).toBe("/company/schedule");
   });
   it("only the signed-in person's, in this company; an old one without an owner counts as theirs", () => {
     const list = [{ id: "a", owner: me }, { id: "b", owner: { userId: "u2", companyId: "c1" } }, { id: "c", owner: { userId: "u1", companyId: "c2" } }, { id: "d" }] as RejectedOp[];
