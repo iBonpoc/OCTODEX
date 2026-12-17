@@ -23949,4 +23949,154 @@ select tst.fails_like($q$select public.add_property('d7100000-0000-4000-8000-000
 rollback;
 \echo 'T710-T712 a repeat of add_property after a lost answer ok'
 
+-- ---- #4529: the first estimate or a drawn measurement moves a lead «new» → «contacted» (20261118100000, 20261118110000) ----
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7130000-0000-4000-8000-000000000001', 'tech713@a.test', '{"full_name":"T713 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a7130000-0000-4000-8000-000000000001', 'tech', 'active');
+\set as_tech713 'reset role; set request.jwt.claim.sub = ''a7130000-0000-4000-8000-000000000001''; set role authenticated;'
+insert into public.leads (id, company_id, source_id, contact_name, phone, status, lost_reason) values
+  ('27130000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, 'T713 new', '+13235550713', 'new', null),
+  ('27130000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', null, 'T716 booked', '+13235550716', 'inspection_scheduled', null),
+  ('27130000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', null, 'T717 lost', '+13235550717', 'lost', 'no_response'),
+  ('27130000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', null, 'T718 tech''s', '+13235550718', 'new', null),
+  ('27130000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', null, 'T720 linked later', '+13235550720', 'new', null),
+  ('27130000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', null, 'T722 estimate later', '+13235550722', 'new', null);
+update public.leads set assigned_to = 'a7130000-0000-4000-8000-000000000001' where id = '27130000-0000-4000-8000-000000000004';
+-- T713: a sales person's first estimate on a new lead — «contacted», the first reply once (manual), one history line with who
+:as_sales_a
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+  ('07130000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-000000000001', 'T713');
+:as_super
+select tst.ok((select status = 'contacted' and first_response_at is not null and first_response_kind = 'manual'
+                 from public.leads where id = '27130000-0000-4000-8000-000000000001'),
+  'T713 the first estimate moves a new lead to «contacted» and sets the first reply (manual)');
+select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = '27130000-0000-4000-8000-000000000001' and kind = 'status'
+                          and meta->>'from' = 'new' and meta->>'to' = 'replied' and meta->>'via' = 'estimate'
+                          and actor_id = 'a0000000-0000-0000-0000-000000000005'$q$) = 1
+          and tst.cnt($q$select 1 from public.status_events where entity_id = '27130000-0000-4000-8000-000000000001'
+                          and from_status = 'new' and to_status = 'contacted'$q$) = 1,
+  'T713 …one history line «new → replied» by the sales person, and the status journal');
+-- T714: a second estimate on the lead changes nothing (no second line, the first reply stays)
+create temp table t714 as select first_response_at from public.leads where id = '27130000-0000-4000-8000-000000000001';
+:as_sales_a
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+  ('07130000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-000000000001', 'T714');
+:as_super
+select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = '27130000-0000-4000-8000-000000000001' and kind = 'status'$q$) = 1
+          and (select l.first_response_at = t.first_response_at from public.leads l, t714 t where l.id = '27130000-0000-4000-8000-000000000001'),
+  'T714 a second estimate writes nothing more');
+-- T715: deleting the estimate does not make the lead new again
+:as_sales_a
+update public.estimates set deleted_at = now() where lead_id = '27130000-0000-4000-8000-000000000001';
+:as_super
+select tst.ok((select status = 'contacted' from public.leads where id = '27130000-0000-4000-8000-000000000001'),
+  'T715 the estimate in the trash leaves the lead «contacted»');
+-- T716, T717: a lead further on or closed is not touched
+:as_office_a
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+  ('07130000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-000000000002', 'T716'),
+  ('07130000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-000000000003', 'T717');
+:as_super
+select tst.ok((select status = 'inspection_scheduled' and first_response_at is null from public.leads where id = '27130000-0000-4000-8000-000000000002'),
+  'T716 a lead with an inspection booked stays as it is');
+select tst.ok((select status = 'lost' from public.leads where id = '27130000-0000-4000-8000-000000000003')
+          and tst.cnt($q$select 1 from public.activities where subject_id in ('27130000-0000-4000-8000-000000000002', '27130000-0000-4000-8000-000000000003')
+                          and kind = 'status'$q$) = 0,
+  'T717 a closed lead is not reopened by an estimate, no history line');
+-- T718: a tech draws a measurement on his new lead: nothing until the first element, then «contacted» — the lead's status
+-- is not his to write, the server moves it
+:as_owner_a
+select public.module_enable('ca000000-0000-0000-0000-000000000000', 'gutters');
+:as_tech713
+insert into public.gutter_measurements (id, company_id, lead_id) values
+  ('97130000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '27130000-0000-4000-8000-000000000004');
+:as_super
+select tst.ok((select status = 'new' from public.leads where id = '27130000-0000-4000-8000-000000000004'),
+  'T718 an empty measurement on the lead moves nothing');
+:as_tech713
+insert into public.gutter_measurement_elements (company_id, measurement_id, kind) values
+  ('ca000000-0000-0000-0000-000000000000', '97130000-0000-4000-8000-000000000001', 'run');
+:as_super
+select tst.ok((select status = 'contacted' and first_response_kind = 'manual' from public.leads where id = '27130000-0000-4000-8000-000000000004')
+          and tst.cnt($q$select 1 from public.activities where subject_id = '27130000-0000-4000-8000-000000000004' and kind = 'status'
+                          and meta->>'via' = 'measurement' and actor_id = 'a7130000-0000-4000-8000-000000000001'$q$) = 1,
+  'T718 the first drawn element moves the tech''s new lead to «contacted», the line is his');
+-- T719: the tech still may not write the status himself (the definer is only behind the triggers)
+:as_tech713
+select tst.fails($q$select app.lead_work_started('ca000000-0000-0000-0000-000000000000', '27130000-0000-4000-8000-000000000005', now(), 'x')$q$,
+  'T719 rule 18: nobody calls app.lead_work_started directly');
+-- T720: a drawn measurement given to a new lead later moves that lead
+:as_owner_a
+insert into public.gutter_measurements (id, company_id) values ('97130000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000');
+insert into public.gutter_measurement_elements (company_id, measurement_id, kind) values
+  ('ca000000-0000-0000-0000-000000000000', '97130000-0000-4000-8000-000000000002', 'point');
+update public.gutter_measurements set lead_id = '27130000-0000-4000-8000-000000000005' where id = '97130000-0000-4000-8000-000000000002';
+:as_super
+select tst.ok((select status = 'contacted' from public.leads where id = '27130000-0000-4000-8000-000000000005'),
+  'T720 a drawn measurement linked to a new lead later moves it');
+-- T721: another company's office never reaches A's lead through all this (its insert with A's lead is refused as before)
+:as_owner_b
+select tst.fails($q$insert into public.estimates (company_id, customer_id, property_id, lead_id) values
+  ('cb000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-000000000006')$q$,
+  'T721 another company cannot hang an estimate on A''s lead');
+:as_super
+select tst.ok((select status = 'new' from public.leads where id = '27130000-0000-4000-8000-000000000006'), 'T721 …and A''s lead stays new');
+-- T722: a lead given to an estimate later (lead_id set on update) moves too
+:as_office_a
+update public.estimates set lead_id = '27130000-0000-4000-8000-000000000006' where id = '0e1a0000-0000-0000-0000-000000000002';
+:as_super
+select tst.ok((select status = 'contacted' from public.leads where id = '27130000-0000-4000-8000-000000000006'),
+  'T722 an estimate given a new lead later moves it');
+-- T723 (security check №1): a link to a lead the person does not see moves nothing — the tech's estimate on the property of
+-- his visit pointing at the office's new lead (estimates_insert holds the company only)
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('27130000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', null, 'T723 office''s', '+13235550723'),
+  ('27130000-0000-4000-8000-00000000000a', 'ca000000-0000-0000-0000-000000000000', null, 'T726 tech''s', '+13235550726');
+update public.leads set assigned_to = 'a7130000-0000-4000-8000-000000000001' where id = '27130000-0000-4000-8000-00000000000a';
+insert into public.visits (id, company_id, property_id, starts_at, ends_at) values
+  ('f7130000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'd1a00000-0000-0000-0000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f7130000-0000-4000-8000-000000000001', 'a7130000-0000-4000-8000-000000000001');
+:as_tech713
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+  ('07130000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-000000000007', 'T723');
+:as_super
+select tst.ok((select status = 'new' and first_response_at is null from public.leads where id = '27130000-0000-4000-8000-000000000007')
+          and tst.cnt($q$select 1 from public.activities where subject_id = '27130000-0000-4000-8000-000000000007'$q$) = 0,
+  'T723 a tech''s estimate linked to a lead he does not see does not move it');
+-- T726: …and his estimate on his own new lead does (the lead's status is not his to write — the server moves it)
+:as_tech713
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+  ('07130000-0000-4000-8000-00000000000a', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-00000000000a', 'T726');
+:as_super
+select tst.ok((select status = 'contacted' from public.leads where id = '27130000-0000-4000-8000-00000000000a')
+          and tst.cnt($q$select 1 from public.activities where subject_id = '27130000-0000-4000-8000-00000000000a' and kind = 'status'
+                          and meta->>'via' = 'estimate' and actor_id = 'a7130000-0000-4000-8000-000000000001'$q$) = 1,
+  'T726 a tech''s estimate on his own new lead moves it, the line is his');
+-- T724 (security check №2): a back-dated phone time never puts the first reply before the lead came
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('27130000-0000-4000-8000-000000000008', 'ca000000-0000-0000-0000-000000000000', null, 'T724 back-dated', '+13235550724');
+select app.lead_work_started('ca000000-0000-0000-0000-000000000000', '27130000-0000-4000-8000-000000000008', now() - interval '30 days', 'estimate');
+select tst.ok((select first_response_at >= received_at from public.leads where id = '27130000-0000-4000-8000-000000000008'),
+  'T724 the first reply is never before the lead came');
+-- T725 (security check №3): a reason set around it stays
+select set_config('app.status_reason', 'outer', true);
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('27130000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', null, 'T725 reason', '+13235550725');
+select app.lead_work_started('ca000000-0000-0000-0000-000000000000', '27130000-0000-4000-8000-000000000009', now(), 'estimate');
+select tst.ok(current_setting('app.status_reason', true) = 'outer'
+          and (select reason = 'work_started' from public.status_events where entity_id = '27130000-0000-4000-8000-000000000009' and to_status = 'contacted'),
+  'T725 the outer reason stays, the journal says «work_started»');
+rollback;
+\echo 'T713-T726 the first estimate or a drawn measurement moves a new lead ok'
+
 \echo 'ALL TESTS PASSED'
