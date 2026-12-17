@@ -1,11 +1,11 @@
 /**
  * #1080 (docs/specs/86 С1–С6): a photo of another device — the signed addresses of cloud/signedPhotos.ts (batching, the
- * hour with a renewal 5 minutes before its end, a miss asked again in a minute) and the object's name kept one with uploadPhoto.
+ * 15 minutes with a renewal 2 minutes before the end, a miss asked again in 1, 2, 4 minutes) and the object's name kept one with uploadPhoto.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { MISS_RETRY_MS, needsCloud, photoKey, RENEW_BEFORE_MS, SIGN_BATCH, SIGN_SECONDS, SignedPhotos, type SignFn } from "../src/cloud/signedPhotos";
+import { forgetSignedPhotos, MISS_RETRY_MAX_MS, MISS_RETRY_MS, needsCloud, photoKey, RENEW_BEFORE_MS, SIGN_BATCH, SIGN_SECONDS, SignedPhotos, signedPhotosOf, type SignFn } from "../src/cloud/signedPhotos";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -55,7 +55,7 @@ describe("#1080 SignedPhotos", () => {
     expect(calls).toHaveLength(1); // kept: not asked again
   });
 
-  it("С2: renewed 5 minutes before the hour ends — the old address keeps showing; after the hour — none", async () => {
+  it("С2: renewed 2 minutes before the address ends — the old address keeps showing; after the hour — none", async () => {
     const { sp, calls, at } = setup();
     sp.url("c/1.jpg");
     await tick();
@@ -127,6 +127,72 @@ describe("#1080 SignedPhotos", () => {
     for (const k of keys) sp.url(k);
     await tick();
     expect(calls.map((c) => c.length)).toEqual([SIGN_BATCH, 5]);
+  });
+
+  it("С2: an open screen that does not move is woken at the renewal (a timer), the old address shown until the new one comes", async () => {
+    const { sp, calls, timers, at } = setup();
+    const told = vi.fn();
+    sp.subscribe(told);
+    sp.url("c/1.jpg");
+    await tick();
+    expect(timers.map((t) => t.ms)).toEqual([SIGN_SECONDS * 1000 - RENEW_BEFORE_MS]);
+    at(SIGN_SECONDS * 1000 - RENEW_BEFORE_MS - 1); // the timer fires a millisecond early
+    timers[0]!.f();
+    expect(told).toHaveBeenCalledTimes(2);
+    expect(sp.url("c/1.jpg")).toBe("https://s/c/1.jpg?n");
+    await tick();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("С3: a timer that fires a millisecond early still asks again (the tile is not left empty)", async () => {
+    const { sp, calls, timers, at } = setup((ps) => ps.map((p) => ({ path: p, signedUrl: null, error: "Object not found" })));
+    sp.url("c/1.jpg");
+    await tick();
+    at(MISS_RETRY_MS - 1);
+    timers[0]!.f();
+    sp.url("c/1.jpg");
+    await tick();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("С3: misses wait longer and longer — 1, 2, 4, 4 minutes", async () => {
+    const { sp, timers, at } = setup((ps) => ps.map((p) => ({ path: p, signedUrl: null, error: "Object not found" })));
+    let t = 0;
+    for (let i = 0; i < 4; i++) {
+      sp.url("c/1.jpg");
+      await tick();
+      t += timers[i]!.ms;
+      at(t);
+    }
+    expect(timers.map((x) => x.ms)).toEqual([MISS_RETRY_MS, 2 * MISS_RETRY_MS, MISS_RETRY_MAX_MS, MISS_RETRY_MAX_MS]);
+  });
+
+  it("С6: an answer that comes after clear() is dropped", async () => {
+    let free: () => void = () => {};
+    const sp = new SignedPhotos(async (ps) => {
+      await new Promise<void>((r) => (free = r));
+      return ps.map((p) => ({ path: p, signedUrl: `https://s/${p}`, error: null }));
+    }, () => 0, (() => 0) as never);
+    sp.url("c/1.jpg");
+    await tick();
+    sp.clear();
+    free();
+    await tick();
+    await tick();
+    sp.url("c/2.jpg"); // nothing of the old answer kept
+    expect(sp.url("c/1.jpg")).toBeUndefined();
+  });
+
+  it("С6: another person or company — a new set; sign-out forgets it", () => {
+    const sign: SignFn = async () => [];
+    const a = signedPhotosOf("u1", "c1", sign);
+    expect(signedPhotosOf("u1", "c1", sign)).toBe(a);
+    const b = signedPhotosOf("u1", "c2", sign);
+    expect(b).not.toBe(a);
+    expect(signedPhotosOf("u2", "c2", sign)).not.toBe(b);
+    const c = signedPhotosOf("u2", "c2", sign);
+    forgetSignedPhotos();
+    expect(signedPhotosOf("u2", "c2", sign)).not.toBe(c);
   });
 
   it("С6: clear() forgets the addresses (another person signed in on this phone)", async () => {

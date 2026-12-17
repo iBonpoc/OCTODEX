@@ -11,11 +11,15 @@
  * - No object yet (the other phone has not sent it) or no answer — the picture sign; asked again in a minute.
  * Demo (no cloud company) — nothing is asked: the seed's photos are only on this phone.
  */
-export const SIGN_SECONDS = 3600;
+/** an address lives 15 minutes (security-check #1080: a signed address is a pass for whoever holds it — short, renewed) */
+export const SIGN_SECONDS = 15 * 60;
 /** an address is asked anew this long before its end */
-export const RENEW_BEFORE_MS = 5 * 60_000;
-/** no object / no answer: asked again after this */
+export const RENEW_BEFORE_MS = 2 * 60_000;
+/** no object / no answer: asked again after this, doubled at each miss up to MISS_RETRY_MAX_MS (1, 2, 4 min) */
 export const MISS_RETRY_MS = 60_000;
+export const MISS_RETRY_MAX_MS = 4 * 60_000;
+/** a timer may fire a little before its time (code review #1080): what is due this close is due */
+const EARLY_MS = 1000;
 /** the most names in one request (a long grid goes in parts) */
 export const SIGN_BATCH = 100;
 
@@ -24,7 +28,7 @@ export const photoKey = (companyId: string, fileId: string) => `${companyId}/${f
 
 type Signed = { path: string | null; signedUrl: string | null; error: string | null };
 export type SignFn = (paths: string[], seconds: number) => Promise<Signed[]>;
-type Entry = { url: string; renewAt: number; endsAt: number } | { miss: true; retryAt: number };
+type Entry = { url: string; renewAt: number; endsAt: number } | { miss: number; retryAt: number };
 
 /** The addresses of one person (pure but for the clock and the sign function given). */
 export class SignedPhotos {
@@ -34,6 +38,8 @@ export class SignedPhotos {
   private flushing = false;
   private listeners = new Set<() => void>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
+  /** grows with clear(): an answer to a request made before it is dropped */
+  private gen = 0;
 
   constructor(
     private sign: SignFn,
@@ -63,6 +69,8 @@ export class SignedPhotos {
   clear(): void {
     this.entries.clear();
     this.waiting.clear();
+    this.asked.clear();
+    this.gen++;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
   }
@@ -85,6 +93,7 @@ export class SignedPhotos {
 
   private async ask(keys: string[]): Promise<void> {
     for (const k of keys) this.asked.add(k);
+    const gen = this.gen;
     const at = this.now();
     let got: Signed[] = [];
     try {
@@ -92,29 +101,46 @@ export class SignedPhotos {
     } catch {
       got = []; // no network / no answer: every one is a miss, asked again in a minute
     }
+    if (gen !== this.gen) return; // forgotten meanwhile (sign-out): nothing of it is kept
     const byPath = new Map(got.filter((g) => g.path).map((g) => [g.path as string, g]));
-    let missed = false;
+    let wait = 0;
     for (const k of keys) {
       this.asked.delete(k);
       const g = byPath.get(k);
       const old = this.entries.get(k);
       if (g?.signedUrl && !g.error) {
         this.entries.set(k, { url: g.signedUrl, renewAt: at + SIGN_SECONDS * 1000 - RENEW_BEFORE_MS, endsAt: at + SIGN_SECONDS * 1000 });
+        // an open screen that does not move is woken at the renewal (code review #1080), not left to the end of the address
+        wait = wait ? Math.min(wait, SIGN_SECONDS * 1000 - RENEW_BEFORE_MS) : SIGN_SECONDS * 1000 - RENEW_BEFORE_MS;
       } else if (old && "url" in old && this.now() < old.endsAt) {
         // a renewal that failed keeps the address while it lives; asked again in a minute
         this.entries.set(k, { ...old, renewAt: this.now() + MISS_RETRY_MS });
+        wait = wait ? Math.min(wait, MISS_RETRY_MS) : MISS_RETRY_MS;
       } else {
-        this.entries.set(k, { miss: true, retryAt: this.now() + MISS_RETRY_MS });
-        missed = true;
+        // a photo not sent yet, or one this person may not read: asked again later and later (1, 2, 4 min)
+        const miss = old && "miss" in old ? old.miss + 1 : 1;
+        const ms = Math.min(MISS_RETRY_MS * 2 ** (miss - 1), MISS_RETRY_MAX_MS);
+        this.entries.set(k, { miss, retryAt: this.now() + ms });
+        wait = wait ? Math.min(wait, ms) : ms;
       }
     }
     this.tell();
-    if (missed) {
+    if (wait) {
       const t = this.later(() => {
         this.timers.delete(t);
+        this.due();
         this.tell();
-      }, MISS_RETRY_MS);
+      }, wait);
       this.timers.add(t);
+    }
+  }
+
+  /** what is due now (or within EARLY_MS) is asked at the next read — a timer that fired early does not leave a tile empty */
+  private due(): void {
+    const soon = this.now() + EARLY_MS;
+    for (const [k, e] of this.entries) {
+      if ("miss" in e && e.retryAt <= soon) this.entries.set(k, { ...e, retryAt: 0 });
+      else if ("url" in e && e.renewAt <= soon) this.entries.set(k, { ...e, renewAt: 0 });
     }
   }
 
@@ -129,4 +155,24 @@ export type ShownPhoto = { id: string; uri?: string; upload?: { failed: string }
 /** the photo's own copy, else the cloud's taken file (nothing for a refused or preparing one: it has no object) */
 export function needsCloud(p: ShownPhoto): boolean {
   return !p.uri && !p.upload;
+}
+
+/**
+ * The addresses of the person signed in, in the company open (one set: every screen shares the requests). Another person
+ * or another company — the old addresses are forgotten; sign-out forgets them too (forgetSignedPhotos, cloud/auth.tsx).
+ */
+let shared: { who: string; photos: SignedPhotos } | null = null;
+export function signedPhotosOf(userId: string, companyId: string, sign: SignFn): SignedPhotos {
+  const who = `${userId}|${companyId}`;
+  if (shared?.who !== who) {
+    shared?.photos.clear();
+    shared = { who, photos: new SignedPhotos(sign) };
+  }
+  return shared.photos;
+}
+
+/** sign-out: no address of this person stays in memory */
+export function forgetSignedPhotos(): void {
+  shared?.photos.clear();
+  shared = null;
 }
