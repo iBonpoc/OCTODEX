@@ -600,15 +600,17 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blurTint: "dark",
     // founder 21.11: «задний фон — градиент» → in the picker «Тёплый» 100 %: warm graphite at the top, deeper at the bottom (CSS 170°)
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#43392F" }, { offset: 0.55, color: "#26282C" }, { offset: 1, color: "#191A1D" }] },
+    // #4589 (founder 17.12, #4586: «красный — красным, зелёный — зелёным»): iOS system tones — dark the accessible ones, light darkened;
+    // ≥ 4.5:1 on bg, surf, surf2 and the field (dark info and bad, light ok, warn, bad a step lighter/darker than the audit page — same hue)
     status: {
-      ok: { fill: "#1C2E23", text: "#86D3A0", on: "#86D3A0" },
-      info: { fill: "#182A2E", text: "#86C9D4", on: "#86C9D4" },
-      warn: { fill: "#33281C", text: "#E8B67F", on: "#E8B67F" },
-      bad: { fill: "#3A2122", text: "#F09A90", on: "#F09A90" },
+      ok: { fill: "#123D20", text: "#30D158", on: "#30D158" },
+      info: { fill: "#13304F", text: "#5DABFF", on: "#5DABFF" },
+      warn: { fill: "#45300C", text: "#FF9F0A", on: "#FF9F0A" },
+      bad: { fill: "#4D1D1B", text: "#FF817A", on: "#FF817A" },
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
     drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF8FD0", "#D59BFF", "#7CEBC6"] },
-    tape: { value: "#F09A90" },
+    tape: { value: "#FF817A" },
   },
   light: {
     /** 60/30/10, soft grey — never pure white; founder 21.11: «очень белая, режет глаза» → toned down (bg lum 0.81 → 0.68), contrast checked */
@@ -649,14 +651,14 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blurTint: "light",
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#E1D9CA" }, { offset: 0.55, color: "#D6D7D1" }, { offset: 1, color: "#BBBCB6" }] },
     status: {
-      ok: { fill: "#DCEBDF", text: "#1B6034", on: "#1B6034" },
-      info: { fill: "#D8EAED", text: "#0E5866", on: "#0E5866" },
-      warn: { fill: "#F2E2CC", text: "#824306", on: "#824306" },
-      bad: { fill: "#F4DAD6", text: "#9A2C22", on: "#9A2C22" },
+      ok: { fill: "#CFEFD7", text: "#0E6529", on: "#0E6529" },
+      info: { fill: "#D9E6FF", text: "#0040DD", on: "#0040DD" },
+      warn: { fill: "#FFE3C4", text: "#8E4100", on: "#8E4100" },
+      bad: { fill: "#FFDAD6", text: "#B2000F", on: "#B2000F" },
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
     drawing: { node: "#111215", story: ["#0B6290", "#A0327A", "#7A3DB8", "#0B6E50"] },
-    tape: { value: "#9A2C22" },
+    tape: { value: "#B2000F" },
   },
 };
 
@@ -675,11 +677,11 @@ export const themes: Record<ThemeName, ThemeColors> = {
 export const highContrast: Record<ThemeName, { mut: string; status: Record<StatusName, string> }> = {
   dark: {
     mut: "#BDC0C7",
-    status: { ok: "#86D3A0", info: "#89CAD5", warn: "#E8B780", bad: "#F3AFA7", neutral: "#BDC0C7" },
+    status: { ok: "#52D973", info: "#8EC5FF", warn: "#FFB034", bad: "#FFAAA5", neutral: "#BDC0C7" },
   },
   light: {
     mut: "#33353A",
-    status: { ok: "#113D21", info: "#093B45", warn: "#542B04", bad: "#641C16", neutral: "#33353A" },
+    status: { ok: "#093E19", info: "#00298F", warn: "#582800", bad: "#72000A", neutral: "#33353A" },
   },
 };
 

@@ -9,7 +9,8 @@ const { enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 /** `tape.value` per theme (packages/design-tokens: status.bad.text) and the old needle's red (must be gone) */
-const VALUE = { dark: "rgb(240, 154, 144)", light: "rgb(154, 44, 34)" };
+// #4589 (founder 17.12, #4586): the brighter status red — dark #FF817A, light #B2000F
+const VALUE = { dark: "rgb(255, 129, 122)", light: "rgb(178, 0, 15)" };
 const NEEDLE = ["rgb(255, 69, 58)", "rgb(215, 0, 21)"];
 
 exports.run = async (h) => {

@@ -250,9 +250,11 @@ describe.each(names)("%s high contrast (iOS «Повышение контрас�
       const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
       return (x * 60 + 360) % 360;
     };
-    for (const st of ["ok", "info", "warn", "bad"] as const) expect(Math.abs(hue(h.status[st].text) - hue(c.status[st].text)), st).toBeLessThanOrEqual(6);
+    // hue is a circle (#4589: the light red #B2000F sits at 355°, just below 0° — the same red as 5°)
+    const arc = (x: number, y: number) => { const d = Math.abs(x - y) % 360; return Math.min(d, 360 - d); };
+    for (const st of ["ok", "info", "warn", "bad"] as const) expect(arc(hue(h.status[st].text), hue(c.status[st].text)), st).toBeLessThanOrEqual(6);
     const hs = (["bad", "warn", "ok", "info"] as const).map((st) => hue(h.status[st].text));
-    for (let i = 1; i < hs.length; i++) expect(hs[i]! - hs[i - 1]!, `${i}`).toBeGreaterThanOrEqual(20);
+    for (let i = 1; i < hs.length; i++) expect(arc(hs[i]!, hs[i - 1]!), `${i}`).toBeGreaterThanOrEqual(20);
   });
   it("only words change: grounds, the accent, accText, ink and the plates stay", () => {
     expect(h.bg).toBe(c.bg);

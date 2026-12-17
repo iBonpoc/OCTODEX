@@ -19,6 +19,7 @@ import { InvoiceObject } from "@/features/invoice/InvoiceCard";
 import { useListPanel } from "@/nav/listPanel";
 import { ListPanel } from "@/ui/listPanel";
 import type { GroupRowProps } from "@/ui/groupedList";
+import type { StatusName } from "@octo/design-tokens";
 import { Empty, Screen } from "@/ui/surfaces";
 import { ListScreen } from "@/ui/templates";
 
@@ -104,9 +105,10 @@ export default function Invoices() {
     const job = db.jobs.find((j) => j.id === i.jobId);
     const prop = db.properties.find((x) => x.id === job?.propertyId) ?? db.properties.find((x) => x.customerId === i.customerId);
     const partOf = owes > 0 && i.paidCents > 0 ? t("lst.ofTotal", { amount: moneyWhole(i.totalCents) }) : undefined;
-    // #3038: the icon by the sum has no word — the overdue days are said in line 3 («Просрочен 12 дн»)
-    const lateWord = owes > 0 && sign?.tone === "bad" ? t(sign.key, sign.params) : undefined;
-    const sub = [lateWord, partOf, when, late && remindersOf(db, i.id).length ? tn("lst.reminded", remindersOf(db, i.id).length) : undefined].filter(Boolean).join(" · ");
+    // #3038: the icon by the sum has no word — the state is said in line 3; #4589 (DS §3.1 п.10): as its icon and the coloured word —
+    // «⊗ Просрочен 12 дн», «△ Срок сегодня», «ⓘ Срок 3 дн», «✓ Оплачен пт, 20 нояб.» (it was grey words, the audit v5 «статус без значка»)
+    const state: { status: StatusName; label: string } | undefined = owes > 0 && sign ? { status: sign.tone, label: t(sign.key, sign.params) } : when ? { status: owes > 0 ? "info" : "ok", label: when } : undefined;
+    const sub = [partOf, late && remindersOf(db, i.id).length ? tn("lst.reminded", remindersOf(db, i.id).length) : undefined].filter(Boolean).join(" · ");
     return {
       key: i.id,
       testID: `invoice-row-${i.id}`,
@@ -114,6 +116,7 @@ export default function Invoices() {
       refNo: i.number || undefined,
       subtitle: prop ? shortAddress(prop.address, prop.city) : undefined,
       addressLine: true,
+      extraStatus: state,
       extra: sub || undefined,
       valueTop: true,
       // #3038 (review: «смете без ответа и просроченному счёту звонок нужнее всего»): the call on the right, as the client's

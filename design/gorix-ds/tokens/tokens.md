@@ -54,18 +54,18 @@
 | `c.ground.stops.1.color` | `#D6D7D1` | `#26282C` |
 | `c.ground.stops.2.offset` | 1 | 1 |
 | `c.ground.stops.2.color` | `#BBBCB6` | `#191A1D` |
-| `c.status.ok.fill` | `#DCEBDF` | `#1C2E23` |
-| `c.status.ok.text` | `#1B6034` | `#86D3A0` |
-| `c.status.ok.on` | `#1B6034` | `#86D3A0` |
-| `c.status.info.fill` | `#D8EAED` | `#182A2E` |
-| `c.status.info.text` | `#0E5866` | `#86C9D4` |
-| `c.status.info.on` | `#0E5866` | `#86C9D4` |
-| `c.status.warn.fill` | `#F2E2CC` | `#33281C` |
-| `c.status.warn.text` | `#824306` | `#E8B67F` |
-| `c.status.warn.on` | `#824306` | `#E8B67F` |
-| `c.status.bad.fill` | `#F4DAD6` | `#3A2122` |
-| `c.status.bad.text` | `#9A2C22` | `#F09A90` |
-| `c.status.bad.on` | `#9A2C22` | `#F09A90` |
+| `c.status.ok.fill` | `#CFEFD7` | `#123D20` |
+| `c.status.ok.text` | `#0E6529` | `#30D158` |
+| `c.status.ok.on` | `#0E6529` | `#30D158` |
+| `c.status.info.fill` | `#D9E6FF` | `#13304F` |
+| `c.status.info.text` | `#0040DD` | `#5DABFF` |
+| `c.status.info.on` | `#0040DD` | `#5DABFF` |
+| `c.status.warn.fill` | `#FFE3C4` | `#45300C` |
+| `c.status.warn.text` | `#8E4100` | `#FF9F0A` |
+| `c.status.warn.on` | `#8E4100` | `#FF9F0A` |
+| `c.status.bad.fill` | `#FFDAD6` | `#4D1D1B` |
+| `c.status.bad.text` | `#B2000F` | `#FF817A` |
+| `c.status.bad.on` | `#B2000F` | `#FF817A` |
 | `c.status.neutral.fill` | `#CDCEC8` | `#3A3C42` |
 | `c.status.neutral.text` | `#3E4147` | `#B9BCC4` |
 | `c.status.neutral.on` | `#17181B` | `#EEEFF1` |
@@ -74,17 +74,17 @@
 | `c.drawing.story.1` | `#A0327A` | `#FF8FD0` |
 | `c.drawing.story.2` | `#7A3DB8` | `#D59BFF` |
 | `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
-| `c.tape.value` | `#9A2C22` | `#F09A90` |
+| `c.tape.value` | `#B2000F` | `#FF817A` |
 
 ## Повышение контраста (`highContrast`) — когда в системе включено «Повышение контраста»
 
 | Токен | Светлая | Тёмная |
 | --- | --- | --- |
 | `hc.mut` | `#33353A` | `#BDC0C7` |
-| `hc.status.ok` | `#113D21` | `#86D3A0` |
-| `hc.status.info` | `#093B45` | `#89CAD5` |
-| `hc.status.warn` | `#542B04` | `#E8B780` |
-| `hc.status.bad` | `#641C16` | `#F3AFA7` |
+| `hc.status.ok` | `#093E19` | `#52D973` |
+| `hc.status.info` | `#00298F` | `#8EC5FF` |
+| `hc.status.warn` | `#582800` | `#FFB034` |
+| `hc.status.bad` | `#72000A` | `#FFAAA5` |
 | `hc.status.neutral` | `#33353A` | `#BDC0C7` |
 
 ## Текст (`font`)

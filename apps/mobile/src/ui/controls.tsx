@@ -255,13 +255,14 @@ function TurnedIcon({ turn, children }: { turn: SharedValue<number>; children: R
   return <Animated.View style={st}>{children}</Animated.View>;
 }
 
-/* ---------- StatusChip (DS: color = status, always icon + word) ---------- */
-export function StatusChip({ status, label, soft, draft }: { status: StatusName; label: string; soft?: boolean; draft?: boolean }) {
+/* ---------- StatusChip (DS §3.1 п.10: color = status, always icon + word, no plate) ---------- */
+/**
+ * A status in a row or a total: the icon of its own shape and the coloured word, no plate and no frame (founder 17.12, #4586,
+ * #4589). `soft` is the old name of this look — every chip is it now; the prop stays so the old calls in the modules need no edit.
+ */
+export function StatusChip({ status, label, draft }: { status: StatusName; label: string; /** @deprecated every chip is quiet now (#4589) */ soft?: boolean; draft?: boolean }) {
   const { c } = useTheme();
-  const st = c.status[status];
-  const neutral = status === "neutral";
-  const bg = soft ? "transparent" : st.fill;
-  const fg = soft ? st.text : st.on;
+  const fg = c.status[status].text;
   return (
     <View
       accessibilityRole="text"
@@ -270,9 +271,6 @@ export function StatusChip({ status, label, soft, draft }: { status: StatusName;
         minHeight: component.chip.h,
         paddingHorizontal: component.chip.px,
         borderRadius: radius.chip,
-        backgroundColor: bg,
-        borderWidth: 1,
-        borderColor: neutral || soft ? c.bd : "transparent",
         flexDirection: "row",
         alignItems: "center",
         gap: space[1],

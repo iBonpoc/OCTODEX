@@ -25,7 +25,9 @@ exports.run = async (h) => {
   await vis("client-header-status").waitFor({ timeout: 8000 });
   const one = await lines();
   h.expect(/Активный/.test(one.text) && /VIP/.test(one.text) && !/Клиент/.test(one.text), `«Активный · VIP» under the name (#3023: no «Клиент») (${JSON.stringify(one)})`);
-  h.expect(one.h > 0 && one.h <= 26, `one line (${one.h})`);
+  // #4589 (DS §3.1 п.10): the pressable status wears the capsule 32 (`statusPill.hMenu`) — one line is up to 34; a second line is 50+
+  const ONE_LINE = 34;
+  h.expect(one.h > 0 && one.h <= ONE_LINE, `one line (${one.h})`);
   // more tags than fit: the line still says the first one only, on one line
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   const extra = ["Pool", "Solar panels", "Two dogs", "Gate code", "Spanish speaking", "Weekends only"].map((name, i) => ({ id: `t-w4-${i}`, name, active: true, position: 100 + i }));
@@ -35,7 +37,7 @@ exports.run = async (h) => {
   await h.go("/client/c1");
   await vis("client-header-status").waitFor({ timeout: 8000 });
   const many = await lines();
-  h.expect(/VIP/.test(many.text) && !/Pool|Solar/.test(many.text) && many.h <= 26, `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
+  h.expect(/VIP/.test(many.text) && !/Pool|Solar/.test(many.text) && many.h <= ONE_LINE, `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
 
   // «⋯ → Контакты» opens the sheet; the panel says «Контакты · 2» with Tom
   h.expect(/Контакты · 2[\s\S]*Tom Mitchell/.test(await p.getByTestId("client-people").first().innerText()), "the panel's «Контакты · 2»");

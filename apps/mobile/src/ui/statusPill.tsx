@@ -1,6 +1,6 @@
 /**
  * StatusPill («Плашка статуса», DS §3.3): a status as an icon and a word — `chip.h` 24, radius 12, the icon `statusPill.icon` 16
- * and the word `caption` 13/600 in the quiet tones `status[x].fill` / `.text` of the theme (ok #86D3A0/#1C2E23 …), padding 7 · 9. Five: ok ✓, info ◷, warn !, bad ×, neutral — with `draft` a dashed ring (черновик), without it a ring with a dash (нет / отменён). It presses only
+ * and the word `caption` 13/600 in the status word colour `status[x].text` (ok #30D158 …), no plate (#4589), padding 7 · 9. Five: ok ✓, info ◷, warn !, bad ×, neutral — with `draft` a dashed ring (черновик), without it a ring with a dash (нет / отменён). It presses only
  * where the office changes the status (the object's header → `StatusMenu`, DS А10: then 32 high (`statusPill.hMenu`) with a field's frame
  * and «⌄»); elsewhere it is text.
  */
@@ -41,9 +41,9 @@ export function StatusPill({ status, label, draft, onPress, a11y, testID, menu, 
         paddingRight: component.statusPill.padR,
         paddingVertical: spaceHalf.hair,
         borderRadius: radius.pill,
-        // #2363 N1 (вариант А): quiet — the icon and the word in the status tone, no muddy fill; only «плохо» (bad: act now —
-        // «Просрочен», «Пропущен») keeps its fill. Rule 2 holds: always the icon AND the word
-        backgroundColor: status === "bad" ? st.fill : "transparent",
+        // #4589 (founder 17.12, #4586): no plate for any tone, «плохо» too — the icon of its own shape and the coloured word;
+        // only the pressable one (the header's menu) wears the field's thin frame. Rule 2 holds: always the icon AND the word
+        backgroundColor: "transparent",
         flexDirection: "row",
         alignItems: "center",
         gap: space[1],

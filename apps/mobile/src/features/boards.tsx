@@ -86,6 +86,9 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
             : e.status === "draft"
               ? undefined // the group «Черновики» says it (review #3038)
               : t(estView[e.status].l);
+    // #4589 (audit v5 «статус без значка», DS §3.1 п.10): the state goes first in line 3 as its icon and the coloured word, the work
+    // after it in `mut` — the same as the invoices' rows; the sign's own tone («Без ответа 6 дн» bad), else the status's
+    const tone: StatusName = sign && e.status !== "awaiting_countersign" ? sign.tone : estView[e.status].s;
     return {
       key: e.id,
       testID: `est-row-${e.id}`,
@@ -97,7 +100,8 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
       refNo: e.number || undefined, // under the lead (#3046): no number yet — nothing there (the numbering — #3019)
       subtitle: prop ? shortAddress(prop.address, prop.city) : undefined,
       addressLine: true,
-      extra: [what, e.title].filter(Boolean).join(" · ") || undefined,
+      extraStatus: what ? { status: tone, label: what } : undefined,
+      extra: e.title || undefined,
       // #3038 «одно правило с клиентом»: the sum in the name's line (valueTop), the number under it on line 2
       valueTop: true,
       // #3038 (review: «смете без ответа и просроченному счёту звонок нужнее всего»): the call on the right, as the client's

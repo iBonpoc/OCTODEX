@@ -56,7 +56,10 @@ export type HeadSpec =
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
       expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode };
     }
-  | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string };
+  | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus };
+
+/** #4589 (audit v5 «статус без значка»): the editor's state line starts with a status word — its icon of the tone before the line */
+export type StateStatus = { status: StatusName; draft?: boolean };
 
 export type TitlePress = { open: boolean; label: string; onPress: () => void; testID?: string };
 
@@ -269,6 +272,7 @@ export function HeaderBar({
   parent,
   mini,
   state,
+  stateStatus,
   chevron,
   right,
   titleRef,
@@ -283,6 +287,8 @@ export function HeaderBar({
   mini: string;
   /** the editor's state line 12/600 («Демо» joins it as a word) */
   state?: string;
+  /** #4589: the status the state line starts with — its icon in the tone before the line */
+  stateStatus?: StateStatus;
   chevron?: { open: boolean; label: string; onPress: () => void };
   right?: ReactNode;
   /** the editor's «?» — right after its title (DS Б7) */
@@ -303,6 +309,18 @@ export function HeaderBar({
   });
   const editor = kind === "editor";
   const stateLine = [state, demo.shown ? demo.word : null].filter(Boolean).join(" · ");
+  const { c } = useTheme();
+  const stateIcon = stateStatus && state ? <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} /> : null;
+  // the status word (the line's first part, «Отправлена») in its tone, the rest («сохранено … · Демо») stays `mut` (design review #4589)
+  const cut = stateIcon && stateLine.indexOf(" · ") > 0 ? stateLine.indexOf(" · ") : stateIcon ? stateLine.length : 0;
+  const stateText = stateIcon ? (
+    <>
+      <T v="micro" w="semibold" style={{ color: c.status[stateStatus!.status].text }}>{stateLine.slice(0, cut)}</T>
+      {stateLine.slice(cut)}
+    </>
+  ) : (
+    stateLine
+  );
   return (
     <View testID={testID} style={{ height: H.bar, flexDirection: "row", alignItems: "center", gap: space[2] }}>
       {lead}
@@ -319,15 +337,19 @@ export function HeaderBar({
             </View>
             {stateLine ? (
               demo.shown ? (
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={demo.label}>
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={demo.label} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight }}>
+                  {stateIcon}
                   <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
-                    {stateLine}
+                    {stateText}
                   </T>
                 </Press>
               ) : (
-                <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
-                  {stateLine}
-                </T>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%" }}>
+                  {stateIcon}
+                  <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {stateText}
+                  </T>
+                </View>
               )
             ) : null}
           </View>
@@ -637,8 +659,10 @@ export function HeadStatus({ status, icon, label, draft, onPress, testID }: { st
   const { c } = useTheme();
   // #3770: the status's own tone (as StatusPill in a list), not `mut` — the sum beside it stays quiet
   const tone = c.status[status].text;
+  // #4589 (founder 17.12, #4586; DS §3.1 п.10): the pressable status wears the capsule — 32, `pill`, the field's thin frame, no fill;
+  // the read-only one stays the icon and the word
   const line = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }}>
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }, onPress ? { minHeight: component.statusPill.hMenu, paddingLeft: component.statusPill.padL, paddingRight: component.statusPill.padR, borderRadius: radius.pill, borderWidth: component.hairline, borderColor: c.bdField } : null]}>
       <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={tone} />
       <T v="caption" w="medium" numberOfLines={1} style={{ color: tone, flexShrink: 1 }}>
         {label}
@@ -648,7 +672,7 @@ export function HeadStatus({ status, icon, label, draft, onPress, testID }: { st
     </View>
   );
   return onPress ? (
-    <Press testID={testID} onPress={onPress} visibleHeight={component.chip.h} accessibilityRole="button" accessibilityLabel={label} containerStyle={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+    <Press testID={testID} onPress={onPress} visibleHeight={component.statusPill.hMenu} accessibilityRole="button" accessibilityLabel={label} containerStyle={{ alignSelf: "flex-start", maxWidth: "100%" }}>
       {line}
     </Press>
   ) : (

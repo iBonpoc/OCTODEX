@@ -8,8 +8,9 @@ const { settle } = require("../settle.cjs");
  */
 /** `status[x].text` and `mut` per theme (packages/design-tokens) */
 const TONE = {
-  dark: { ok: "rgb(134, 211, 160)", info: "rgb(134, 201, 212)", warn: "rgb(232, 182, 127)", bad: "rgb(240, 154, 144)", neutral: "rgb(185, 188, 196)", mut: "rgb(179, 182, 190)" },
-  light: { ok: "rgb(27, 96, 52)", info: "rgb(14, 88, 102)", warn: "rgb(130, 67, 6)", bad: "rgb(154, 44, 34)", neutral: "rgb(62, 65, 71)", mut: "rgb(66, 69, 75)" },
+  // #4589 (founder 17.12, #4586): the brighter status tones (iOS system colours); neutral and mut unchanged
+  dark: { ok: "rgb(48, 209, 88)", info: "rgb(93, 171, 255)", warn: "rgb(255, 159, 10)", bad: "rgb(255, 129, 122)", neutral: "rgb(185, 188, 196)", mut: "rgb(179, 182, 190)" },
+  light: { ok: "rgb(14, 101, 41)", info: "rgb(0, 64, 221)", warn: "rgb(142, 65, 0)", bad: "rgb(178, 0, 15)", neutral: "rgb(62, 65, 71)", mut: "rgb(66, 69, 75)" },
 };
 
 exports.run = async (h) => {
