@@ -288,17 +288,6 @@ export function parseRejected(raw: string | null): RejectedOp[] {
 }
 
 /**
- * The module is not active on the server (trial over, not paid — founder О2): every waiting change of this module of the
- * person sending goes at once (each would be refused five times and hold the queue — spec 33 П21.1). Other people's ops
- * and every other op (the core's: leads, payments…) stay as they are.
- */
-export function dropModuleOps(items: readonly OwnedItem[], module: string, who: Owner | null): { kept: OwnedItem[]; gone: OwnedItem[] } {
-  const mine = new Set(mineOf(items, who).map((x) => x.id));
-  const isGone = (x: OwnedItem) => mine.has(x.id) && x.op.k === "module.op" && x.op.module === module;
-  return { kept: items.filter((x) => !isGone(x)), gone: items.filter(isGone) };
-}
-
-/**
  * A module's settings refused as «changed by someone else first» (row_version_conflict): this write and every later
  * waiting settings write of the module go. Each later one was built on this one's base (the phone counts the version up
  * for its own writes), so sending it after the refusal would quietly overwrite the other person's change (review #372 №1).
@@ -400,13 +389,24 @@ export function settingsRejected(prev: readonly RejectedOp[], module: string, co
   return [...freshRejected(prev, now).filter((x) => x.id !== id), rec];
 }
 
-/** the one card «not saved: the trial is over» per module and person; a later batch adds to its count */
+const moduleCardId = (module: string, who: Owner | null) => `module.${module}.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
+
+/**
+ * The one card «not saved on the server: the module is not active» per module and person. #808 (spec 85): the changes are
+ * not erased — they wait on the phone (data/outboxParked.ts) and go when the module is usable again; `count` is how many
+ * wait now (not added to the card's count: the same changes are counted once).
+ */
 export function moduleRejected(prev: readonly RejectedOp[], module: string, count: number, error: string, now: number, who: Owner | null, labelKey?: string): RejectedOp[] {
-  const id = `module.${module}.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
-  const was = prev.find((x) => x.id === id && sameOwner(x.owner ?? null, who));
+  const id = moduleCardId(module, who);
   const rec: RejectedOp = {
-    id, ...(who ? { owner: who } : {}), kind: "module.op", what: "module", href: "/company/modules", module, count: (was?.count ?? 0) + count,
+    id, ...(who ? { owner: who } : {}), kind: "module.op", what: "module", href: "/company/modules", module, count,
     ...(labelKey ? { labelKey } : {}), error, at: new Date(now).toISOString(),
   };
   return [...freshRejected(prev, now).filter((x) => x.id !== id), rec];
+}
+
+/** #808: the module is usable again and its waiting changes go — its card goes (the same array when it has none) */
+export function withoutModuleCards(prev: readonly RejectedOp[], modules: readonly string[], who: Owner | null): readonly RejectedOp[] {
+  const ids = new Set(modules.map((m) => moduleCardId(m, who)));
+  return prev.some((x) => ids.has(x.id)) ? prev.filter((x) => !ids.has(x.id)) : prev;
 }

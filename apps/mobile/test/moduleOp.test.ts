@@ -381,7 +381,7 @@ describe("unit:moduleOp — the store (C2c, rule 5, rule 6, О2)", () => {
     await settle();
     expect(server.sends.at(-1)!.op).toMatchObject({ payload: { x: 2 } });
   });
-  it("cloud: the module is not active on the server (module_inactive) — all its waiting changes go at once with one card; the core's change is sent (spec 33 П21.1)", async () => {
+  it("cloud #808 С1 (spec 85): the module is not active on the server (module_inactive) — its waiting changes leave the sending at once, none is erased: they wait parked with the phone's copy, one card counts them; the core's change is sent", async () => {
     signIn("u1", "c1");
     const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
     await settle();
@@ -389,10 +389,11 @@ describe("unit:moduleOp — the store (C2c, rule 5, rule 6, О2)", () => {
     await settle();
     valueOf(r).enableModule("op_demo");
     await settle();
-    // offline: three module changes and a core note in between
-    for (const k of ["el-1", "el-2"]) valueOf(r).moduleOp("op_demo", { kind: "element.save", payload: { k }, apply: (d) => d, coalesceKey: k });
+    // offline: three module changes (the drawing on the phone) and a core note in between
+    const draw = (k: string) => (d: never) => ({ ...(d as object), moduleData: { ...((d as { moduleData?: object }).moduleData ?? {}), op_demo: { drawn: k } } }) as never;
+    for (const k of ["el-1", "el-2"]) valueOf(r).moduleOp("op_demo", { kind: "element.save", payload: { k }, apply: draw(k), coalesceKey: k });
     (valueOf(r) as unknown as { addNote: (n: object) => unknown }).addNote({ subjectType: "lead", subjectId: "l1", body: "core", visibility: "team" });
-    const undoRemove = valueOf(r).moduleOp("op_demo", { kind: "element.remove", payload: { id: "el-1" }, apply: (d) => d });
+    const undoRemove = valueOf(r).moduleOp("op_demo", { kind: "element.remove", payload: { id: "el-1" }, apply: draw("removed el-1") });
     await settle();
     expect(valueOf(r).queue.map((x) => x.label)).toEqual(["module.enable", "module.op", "module.op", "note.add", "module.op"]);
     valueOf(r).setOnline(true);
@@ -405,13 +406,59 @@ describe("unit:moduleOp — the store (C2c, rule 5, rule 6, О2)", () => {
     expect(server.sends.at(-1)!.op).toMatchObject({ k: "module.op", payload: { k: "el-1" } });
     server.sends.at(-1)!.d.reject(new PermanentError("module op_demo is not active", 403, "42501", "module_inactive"));
     await settle();
-    // one refusal: every module change left the queue, the note did not; it is the next to go
-    expect(valueOf(r).queue.map((x) => x.label)).toEqual(["note.add"]);
+    // one refusal: the module's changes stay on the phone, in their order; the note is the next to go
+    expect(valueOf(r).queue.map((x) => x.label)).toEqual(["module.op", "module.op", "note.add", "module.op"]);
     expect(server.sends.at(-1)!.op).toMatchObject({ k: "note.add" });
-    const v = valueOf(r) as unknown as { rejectedOps: { what: string; module: string; count: number; href: string }[] };
-    expect(v.rejectedOps).toEqual([expect.objectContaining({ what: "module", module: "op_demo", count: 3, href: "/company/modules" })]);
+    const v = () => valueOf(r) as unknown as { rejectedOps: { what: string; module: string; count: number; href: string }[]; db: { moduleData?: Record<string, unknown> } };
+    expect(v().rejectedOps).toEqual([expect.objectContaining({ what: "module", module: "op_demo", count: 3, href: "/company/modules" })]);
+    // the drawing on the phone is not erased (it was, before #808)
+    expect(v().db.moduleData?.op_demo).toEqual({ drawn: "removed el-1" });
     // #1266: their «Отменить» has nothing to take back — undefined (the toast closes), not false («Уже не отменить»)
     expect((undoRemove as () => unknown)()).toBeUndefined();
+    // a new change of the module meanwhile waits with them — never sent to be refused again
+    valueOf(r).moduleOp("op_demo", { kind: "element.save", payload: { k: "el-3" }, apply: draw("el-3"), coalesceKey: "el-3" });
+    server.sends.at(-1)!.d.resolve(); // note.add
+    await settle();
+    appActive.cb?.();
+    await settle();
+    expect(server.sends.filter((x) => (x.op as Op).k === "module.op")).toHaveLength(1);
+    expect(v().rejectedOps[0]!.count).toBe(3);
+
+    // С2: the read (nothing else to send, so it is not held) — the module still over: the phone's copy stays, nothing goes
+    const over = (seed: ReturnType<typeof makeSeed>, row: object) =>
+      ({ ...seed, company: { ...seed.company!, modules: { op_demo: { enabled: true, settings: {}, rowVersion: 1, ...row } } }, moduleData: { op_demo: { drawn: "server, before" } } });
+    const ended = { trialEndsAt: new Date(Date.now() - DAY).toISOString() };
+    await (valueOf(r) as unknown as { refresh: () => Promise<void> }).refresh;
+    const loads0 = server.loads.length;
+    void (valueOf(r) as unknown as { refresh: () => Promise<void> }).refresh();
+    await settle();
+    expect(server.loads.length).toBe(loads0 + 1);
+    server.loads.at(-1)!.resolve(over(makeSeed(), ended));
+    await settle();
+    expect(v().db.moduleData?.op_demo).toEqual({ drawn: "el-3" });
+    expect(valueOf(r).queue.map((x) => x.label)).toEqual(["module.op", "module.op", "module.op", "module.op"]);
+    appActive.cb?.();
+    await settle();
+    expect(server.sends.filter((x) => (x.op as Op).k === "module.op")).toHaveLength(1);
+
+    // С3: paid — the read shows the module usable: the card goes, the changes go in their order
+    void (valueOf(r) as unknown as { refresh: () => Promise<void> }).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(over(makeSeed(), { ...ended, paidUntil: new Date(Date.now() + 30 * DAY).toISOString() }));
+    await settle();
+    expect(v().rejectedOps).toEqual([]);
+    expect(v().db.moduleData?.op_demo).toEqual({ drawn: "el-3" }); // what waits is not on the server yet: the phone's copy
+    appActive.cb?.();
+    await settle();
+    const mods = () => server.sends.filter((x) => (x.op as Op).k === "module.op").map((x) => (x.op as { payload: { k?: string; id?: string } }).payload);
+    expect(mods().at(-1)).toEqual({ k: "el-1" });
+    for (const want of [{ k: "el-2" }, { id: "el-1" }, { k: "el-3" }]) {
+      server.sends.at(-1)!.d.resolve();
+      await settle();
+      appActive.cb?.();
+      await settle();
+      expect(mods().at(-1)).toEqual(want);
+    }
   });
   it("cloud: a plain refusal of a module change (no module_inactive) stays a try — the other module changes wait", async () => {
     signIn("u1", "c1");

@@ -229,19 +229,20 @@ describe("review M5a: fixes", () => {
     expect(coalesceAt([...q, it_("r", rm)] as never[], save(A, 50), ME, null)).toBe(-1);
   });
 
-  it("dropModuleOps: only my ops of that module; others', another module's and the core's stay; owner-less ones are mine (they go as mine)", async () => {
-    const { dropModuleOps, moduleRejected } = await import("../src/data/outboxRejected");
+  it("#808 (spec 85, was dropModuleOps): parkModuleOps — only my ops of that module wait, none is removed; others', another module's and the core's stay as they are; owner-less ones are mine", async () => {
+    const { moduleRejected } = await import("../src/data/outboxRejected");
+    const { parkModuleOps } = await import("../src/data/outboxParked");
     const other = { k: "module.op", module: "roofing", kind: "x", payload: {} } as Op;
     const core = { k: "note.add" } as unknown as Op;
     const q = [it_("1", save(A, 1)), it_("2", save(B, 1), { userId: "u2", companyId: "c1" }), it_("3", other), it_("4", core), it_("5", save(A, 2), null)] as never[];
-    const { kept, gone } = dropModuleOps(q, "gutters", ME);
-    expect(gone.map((x: { id: string }) => x.id)).toEqual(["1", "5"]);
-    expect(kept.map((x: { id: string }) => x.id)).toEqual(["2", "3", "4"]);
-    // one card per module and person; a second batch adds to its count
+    const { items, parked } = parkModuleOps(q, "gutters", ME);
+    expect(parked.map((x: { id: string }) => x.id)).toEqual(["1", "5"]);
+    expect(items.map((x: { id: string; parked?: true }) => [x.id, !!x.parked])).toEqual([["1", true], ["2", false], ["3", false], ["4", false], ["5", true]]);
+    // one card per module and person; its count is how many wait now (the same changes counted once)
     const one = moduleRejected([], "gutters", 2, "no", 1000, ME, "mod.gutters.rejected");
     const two = moduleRejected(one, "gutters", 3, "no", 2000, ME, "mod.gutters.rejected");
     expect(two).toHaveLength(1);
-    expect(two[0]).toMatchObject({ what: "module", module: "gutters", count: 5, href: "/company/modules", labelKey: "mod.gutters.rejected", owner: ME });
+    expect(two[0]).toMatchObject({ what: "module", module: "gutters", count: 3, href: "/company/modules", labelKey: "mod.gutters.rejected", owner: ME });
     expect(moduleRejected(two, "gutters", 1, "no", 3000, { userId: "u2", companyId: "c1" })).toHaveLength(2);
   });
 
