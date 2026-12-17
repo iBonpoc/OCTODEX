@@ -8,7 +8,7 @@
  * - the settings: «in the invoice» on by default, «in the estimate» OFF (#4495, founder #4496 «А»: one list — the lines carry the details);
  *   the company that turns it on gets the page; «in the invoice» off — the invoice PDF has no appendix.
  */
-const { autoEstimateOf, skipLength, openView, enableGutters, freeLead } = require("../gutters.cjs");
+const { openSetPage, autoEstimateOf, skipLength, openView, enableGutters, freeLead } = require("../gutters.cjs");
 const { estAct } = require("../estimateMenu.cjs");
 const KEY = "octo.db.v5";
 
@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
   // #4495: «in the estimate» is off by default — this spec is about the page, so the company turns it on
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "estimate");
   await tid("gset-use-appendixEstimate").waitFor({ timeout: 8000 });
   await tid("gset-use-appendixEstimate").scrollIntoViewIfNeeded();
   h.expect((await tid("gset-use-appendixEstimate").getByRole("switch").getAttribute("aria-checked")) === "false", "«in the estimate» off by default (#4495)");
@@ -113,7 +113,7 @@ exports.run = async (h) => {
   h.expect(!/order only/i.test(on), "the invoice appendix: no order-only part");
 
   // the settings: «in the invoice» on by default; off → no appendix
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "estimate");
   await tid("gset-use-appendixInvoice").waitFor({ timeout: 8000 });
   await tid("gset-use-appendixInvoice").scrollIntoViewIfNeeded();
   h.expect((await tid("gset-use-appendixInvoice").getByRole("switch").getAttribute("aria-checked")) === "true", "«in the invoice» on by default");

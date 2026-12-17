@@ -8,7 +8,7 @@ import type { PartQty } from "@octo/estimating-engine";
 import { partName } from "../../prices";
 import { extInOf } from "../spec";
 import { B, R, TBT, header, sheetFrame } from "./frame";
-import { SW, attrWord, dsSizeText, lenText, sw, type ShopCtx, type Tr } from "./job";
+import { SW, attrWord, hangerStepText, dsSizeText, lenText, sw, type ShopCtx, type Tr } from "./job";
 import { miterCutDeg, type ShopDs, type ShopEnd, type ShopModel, type ShopSeg } from "./model";
 import { LW, TH, ngon, textW, wrap, type Part, type Sheet } from "./sheet";
 
@@ -97,7 +97,7 @@ function partRow(x: ShopCtx, m: ShopModel, p: PartQty): MatRow {
     part === "end_cap" && tag ? sw(t, tag.includes(",") ? "b.planTags" : "b.planTag", { tag })
     : part === "coil" ? sw(t, r.wasteFt > 0 ? "b.coil" : "b.coilNone", { len: lenText(total, x.fmt), ft: r.wasteFt })
     : part === "gutter" ? sw(t, "b.sum")
-    : part === "hanger" ? sw(t, r.hangerExtra ? "b.hangerEnds" : "b.hanger", { n: r.hangerSpacingIn })
+    : part === "hanger" ? sw(t, r.hangerExtra ? "b.hangerEnds" : "b.hanger", { n: hangerStepText(r, [p.attrs.hanger]) })
     : part === "outlet" ? sw(t, "b.perDs")
     : part === "elbow" ? sw(t, "b.sched")
     : part === "ds" ? sw(t, "b.drops")

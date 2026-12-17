@@ -24,7 +24,7 @@ import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
@@ -356,10 +356,8 @@ export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnR
 
 export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief, onKind, onRun, onOutlet, nowhere, below }: { /** #4197 PR-2b: an outlet only — the number of the gutter below its water falls on («Splash guard на нижнем gutter»; none — no row) */ below?: number; /** #4197 PR-2a: an outlet only with no gutter under it (`water.ts` `runBelow`) — its words say the water has nowhere to go */ nowhere?: boolean; /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?»): the action under «Сменить вид ›» — «Убрать downspout, оставить outlet» on a downspout, «Поставить downspout» on an outlet only; done at once (it saves the window, closes it, the toast «Вернуть» 5 s) */ onOutlet?: () => void; /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
-  const w = wallOf(ds.shape, ds.wall);
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
   const bottoms = withCurrent(ch.offer.bottoms, ds.bottom.kind);
-  const wallKits = withCurrent(wallKitsFor(ds.shape, w.wall, ch), w.kit);
   const head = ds.head ?? (ds.funnel ? "funnel" : "none");
   const runStory = storyOf(run?.story);
   const ln = dsLengthLine(ds, runStory, rulesOver);
@@ -458,9 +456,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         {forNew || MILL_ONLY.has(ds.material) ? null : <ColorPick a={ds} set={onAttrs} ch={ch} run={run} />}
         <Stock a={ds} set={onAttrs} ch={ch} />
         <DsRare key={`rare-${ds.id}`} ds={ds} onAttrs={onAttrs} />
-        {/* the wall and its bracket last (founder 27.11, #2985: «крепление к стене ниже опустить») */}
-        <Choice label={t(k("wall"))} testID="attr-wall" items={WALLS.map((x) => ({ key: x, label: t(k(`w.${x}`)) }))} value={w.wall} onChange={(wall) => onAttrs({ wall })} />
-        <Choice list label={t(k("wallKit"))} testID="attr-wall-kit" offered={wallKitsFor(ds.shape, w.wall, ch)} items={wallKits.map((id) => ({ key: id, label: t(k(`wk.${id}`)), leading: { icon: "downspout" as const } }))} value={w.kit} onChange={(kit) => onAttrs({ wall: kit })} />
+        {/* #4463 (founder 16.12: «стена для даунспот — не надо»): no wall and no wall kit on the drawing — the company's «Стены обычно»
+            (settings → Downspout) gives the screws or anchors; an old downspout keeps its stored wall (never wiped) */}
       </More>
       </>}
       </>

@@ -5,7 +5,7 @@
  * - off: the company's settings keep `wallInEstimate: false`; on again — true.
  * Finds things by testID and the store; waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { openSetPage, setShown, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -21,15 +21,17 @@ exports.run = async (h) => {
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "estimate");
   await tid("gset-use-wallInEstimate").waitFor({ timeout: 8000 });
   await tid("gset-use-wallInEstimate").scrollIntoViewIfNeeded();
   h.expect((await sw().getAttribute("aria-checked")) === "true", "on by default");
-  h.expect((await tid("gset-use-anchor").locator('[aria-checked="true"]').innerText()).trim() === "Пластиковый дюбель", "the plastic anchor by default");
   await h.shot("wall");
 
   await sw().click();
   await waitFor(async () => (await stored()) === false, "off is kept in the company's settings");
   await sw().click();
   await waitFor(async () => (await stored()) === true, "on again");
+  // #4463: the fasteners are on «Дополнительно»
+  await openSetPage(h, "more");
+  h.expect(/Пластиковый дюбель/.test(await setShown(p, "gset-use-anchor")), "the plastic anchor by default");
 };

@@ -4,7 +4,7 @@
  * Finds things by testID; waits on what it checks (no pauses).
  */
 const { openProps, skipLength, pickAttr, attrShown, attrKeys, attrChosen, openAttrMore, tilesEven, pairFits, enableGutters } = require("../gutters.cjs");
-const { kindFor } = require("../gutters.cjs");
+const { kindFor, openSetPage } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -49,61 +49,37 @@ exports.run = async (h) => {
   h.expect((await attrShown(p, "attr-profile")) === name, `the field shows the pick: ${name}`);
   await h.shot("dropdowns");
 
-  // the settings (#931): every field either a segment in ONE line, or a closed dropdown (`<id>-button`, no chips); a pick is saved
-  await h.go("/module/gutters/settings");
-  await tid("gset-def-run").waitFor({ timeout: 8000 });
-  const fields = ["gset-run-profile", "gset-run-size", "gset-run-material", "gset-run-gauge", "gset-ds-shape", "gset-ds-size", "gset-ds-style", "gset-ds-material", "gset-ds-gauge"];
-  const kinds = {};
-  for (const f of fields) {
-    const button = p.getByTestId(`${f}-button`).locator("visible=true");
-    const options = p.locator(`[data-testid^="${f}-"]:not([data-testid="${f}-button"]):not([data-testid$="-warn"])`).locator("visible=true");
-    if (!(await button.count()) && !(await options.count())) {
-      h.expect(/gauge/.test(f), `${f} is on the page`); // a thickness is offered only for a material that has one
-      continue;
-    }
-    if (await button.count()) {
+  // the settings (#931; #4463: every one-value field is a dropdown, DS А2 — no chips, no segments): a closed dropdown (`<id>-button`); a pick is saved
+  const pages = { gutter: ["gset-run-profile", "gset-run-size", "gset-run-material", "gset-run-gauge"], downspout: ["gset-ds-shape", "gset-ds-size", "gset-ds-style", "gset-ds-material", "gset-ds-gauge"] };
+  let found = 0;
+  for (const [part, fields] of Object.entries(pages)) {
+    await openSetPage(h, part);
+    for (const f of fields) {
+      const button = p.getByTestId(`${f}-button`).locator("visible=true");
+      if (!(await button.count())) {
+        h.expect(/gauge/.test(f), `${f} is on the page`); // a thickness is offered only for a material that has one
+        continue;
+      }
       await button.scrollIntoViewIfNeeded();
       h.expect((await p.getByTestId(f).getByRole("radio").count()) === 0, `${f}: a closed dropdown shows no chips`);
-      kinds[f] = "select";
-    } else {
-      await options.first().scrollIntoViewIfNeeded();
-      const ys = await options.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-      h.expect(ys.length >= 2 && ys.every((v) => Math.abs(v - ys[0]) <= 2), `${f}: the segment stands in one line (${ys.join(",")})`);
-      kinds[f] = "segment";
+      found++;
     }
   }
-  h.expect(Object.values(kinds).includes("select") && Object.values(kinds).includes("segment") || Object.keys(kinds).length >= 7, "the fields are found: " + JSON.stringify(kinds));
-  // a pick is kept: a dropdown (first one) and a segment (first one) — change, reload, the same value
-  const dd = Object.keys(kinds).find((f) => kinds[f] === "select");
-  if (dd) {
-    await tid(`${dd}-button`).scrollIntoViewIfNeeded();
-    const was = (await tid(`${dd}-button`).innerText()).trim();
-    await tid(`${dd}-button`).click();
-    const items = p.locator(`[data-testid^="${dd}-"]:not([data-testid="${dd}-button"])`).locator("visible=true");
-    await items.first().waitFor({ timeout: 5000 });
-    const names = await items.allInnerTexts();
-    const i = names.findIndex((x) => x.trim() && !was.includes(x.trim()));
-    h.expect(i >= 0, `${dd}: the menu has another value`);
-    const want = names[i].trim();
-    await items.nth(i).click();
-    await p.waitForFunction(([id, w]) => (document.querySelector(`[data-testid="${id}-button"]`)?.textContent || "").includes(w), [dd, want], { timeout: 5000 });
-    await h.go("/module/gutters/settings");
-    await tid(`${dd}-button`).waitFor({ timeout: 8000 });
-    h.expect((await tid(`${dd}-button`).innerText()).includes(want), `${dd}: «${want}» is kept after a reload`);
-  }
-  const sg = Object.keys(kinds).find((f) => kinds[f] === "segment");
-  if (sg) {
-    const opts = p.locator(`[data-testid^="${sg}-"]:not([data-testid="${sg}-button"]):not([data-testid$="-warn"])`).locator("visible=true");
-    await opts.first().scrollIntoViewIfNeeded();
-    const n = await opts.count();
-    let pick = -1;
-    for (let i = 0; i < n; i++) if ((await opts.nth(i).getAttribute("aria-checked")) !== "true") { pick = i; break; }
-    h.expect(pick >= 0, `${sg}: another option`);
-    const id = await opts.nth(pick).getAttribute("data-testid");
-    await opts.nth(pick).click();
-    await p.waitForFunction((x) => document.querySelector(`[data-testid="${x}"]`)?.getAttribute("aria-checked") === "true", id, { timeout: 5000 });
-    await h.go("/module/gutters/settings");
-    await tid("gset-def-run").waitFor({ timeout: 8000 });
-    await p.waitForFunction((x) => document.querySelector(`[data-testid="${x}"]`)?.getAttribute("aria-checked") === "true", id, { timeout: 8000 });
-  }
+  h.expect(found >= 7, `the fields are found: ${found}`);
+  // a pick is kept: the gutter's size — change, reload, the same value
+  await openSetPage(h, "gutter");
+  const dd = "gset-run-size";
+  await tid(`${dd}-button`).scrollIntoViewIfNeeded();
+  const was = (await tid(`${dd}-button`).innerText()).trim();
+  await tid(`${dd}-button`).click();
+  const items = p.locator(`[data-testid^="${dd}-"]:not([data-testid="${dd}-button"]):not([data-testid="${dd}-picker"])`).locator("visible=true");
+  await items.first().waitFor({ timeout: 5000 });
+  const names = await items.allInnerTexts();
+  const i = names.findIndex((x) => x.trim() && !was.includes(x.trim()));
+  h.expect(i >= 0, `${dd}: the menu has another value`);
+  const want = names[i].trim();
+  await items.nth(i).click();
+  await p.waitForFunction(([id, w]) => (document.querySelector(`[data-testid="${id}-button"]`)?.textContent || "").includes(w), [dd, want], { timeout: 5000 });
+  await openSetPage(h, "gutter");
+  h.expect((await tid(`${dd}-button`).innerText()).includes(want), `${dd}: «${want}» is kept after a reload`);
 };

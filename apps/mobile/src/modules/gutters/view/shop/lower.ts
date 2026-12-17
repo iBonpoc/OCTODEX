@@ -1,7 +1,7 @@
 /** The lower band of the plan sheet (#1349): the typical gutter section (3" = 1'-0"), the general notes, the legend. */
 import { dimAligned } from "./dim";
 import { BAND_Y, R, TBT, bubble, header } from "./frame";
-import { SW, attrWord, dsSizeText, type ShopCtx, type Tr } from "./job";
+import { SW, attrWord, hangerStepText, dsSizeText, type ShopCtx, type Tr } from "./job";
 import { miterCutDeg, type ShopDs, type ShopModel, type ShopSeg } from "./model";
 import { LW, TH, ngon, wrap, type Part, type Pt, type Sheet } from "./sheet";
 
@@ -97,7 +97,7 @@ function notes(s: Sheet, x: ShopCtx, m: ShopModel, story: number, schedules: str
     ...(ds.length ? [SW(t, "n.dsLoc")] : []),
     ...(miters.length ? [`${SW(t, "n.miters")} ${miters.map((g) => SW(t, "n.miter", { tag: g.tag, kind: kind(g.cornerKind), deg: g.angleDeg!, cut: miterCutDeg(g.angleDeg!) })).join("; ")}.`] : []),
     SW(t, "n.flashing"),
-    SW(t, "n.hangers", { n: x.rules.hangerSpacingIn }),
+    SW(t, "n.hangers", { n: hangerStepText(x.rules, x.parts.filter((q) => q.attrs.part === "hanger").map((q) => q.attrs.hanger)) }),
   ];
   s.draw("notes heading", (p) => header(p, SW(t, "notes"), X0, X1, TOP));
   let y = TOP - 0.34;

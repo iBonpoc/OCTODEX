@@ -230,6 +230,13 @@ const gutters: ModuleDef = {
     // and the web have no such route at all, a link to it is «not found»
     ...(benchOfferedHere() ? { bench: () => require("./bench/BenchScreen").default } : {}),
     settings: () => require("./settings/SettingsScreen").default,
+    // #4463: the root's six rows open these pages (DS §12.3: a section of the settings is a form)
+    "settings-gutter": () => require("./settings/GutterPage").default,
+    "settings-downspout": () => require("./settings/DownspoutPage").default,
+    "settings-hangers": () => require("./settings/HangersPage").default,
+    "settings-measure": () => require("./settings/MeasurePage").default,
+    "settings-estimate": () => require("./settings/EstimatePage").default,
+    "settings-more": () => require("./settings/MorePage").default,
     prices: () => require("./prices/PricesScreen").default,
   },
 };
