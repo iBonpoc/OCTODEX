@@ -102,6 +102,9 @@ export class SignedPhotos {
   private async ask(keys: string[]): Promise<void> {
     for (const k of keys) this.asked.add(k);
     const gen = this.gen;
+    // «in the cloud» as the row said WHEN asked (code review: a «yes» that came while the request was on its way is not this answer's)
+    const sureAsked = new Set(keys.filter((k) => this.sureNow.has(k)));
+    for (const k of sureAsked) this.sureNow.delete(k);
     const at = this.now();
     let got: Signed[] = [];
     try {
@@ -128,11 +131,10 @@ export class SignedPhotos {
         // a photo not sent yet, or one this person may not read: asked again later and later (1, 2, 4 min)
         const miss = old && "miss" in old ? old.miss + 1 : 1;
         const ms = Math.min(MISS_RETRY_MS * 2 ** (miss - 1), MISS_RETRY_MAX_MS);
-        this.entries.set(k, { miss, retryAt: this.now() + ms, ...(this.sureNow.has(k) ? { sure: true } : {}) });
+        this.entries.set(k, { miss, retryAt: this.now() + ms, ...(sureAsked.has(k) ? { sure: true } : {}) });
         wait = wait ? Math.min(wait, ms) : ms;
       }
     }
-    for (const k of keys) this.sureNow.delete(k);
     this.tell();
     if (wait) {
       const t = this.later(() => {

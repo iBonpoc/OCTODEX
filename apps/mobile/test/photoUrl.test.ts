@@ -116,6 +116,26 @@ describe("#1080 SignedPhotos", () => {
     expect(sp.url("c/1.jpg", true)).toBe("https://s/c/1.jpg");
   });
 
+  it("С15: «in the cloud» said while the request was on its way — that request's miss is asked again at once", async () => {
+    let free: () => void = () => {};
+    const calls: string[][] = [];
+    const sp = new SignedPhotos(async (ps) => {
+      calls.push(ps);
+      if (calls.length === 1) await new Promise<void>((r) => (free = r));
+      return ps.map((p) => ({ path: p, signedUrl: calls.length > 1 ? `https://s/${p}` : null, error: calls.length > 1 ? null : "Object not found" }));
+    }, () => 0, (() => 0) as never);
+    sp.url("c/1.jpg"); // the row: not yet
+    await tick();
+    sp.url("c/1.jpg", true); // the store read again meanwhile: uploaded
+    free();
+    await tick();
+    await tick();
+    sp.url("c/1.jpg", true);
+    await tick();
+    expect(calls).toHaveLength(2);
+    expect(sp.url("c/1.jpg", true)).toBe("https://s/c/1.jpg");
+  });
+
   it("С15: a miss while the row already said «in the cloud» waits as any miss (no asking on every showing)", async () => {
     const { sp, calls } = setup((ps) => ps.map((p) => ({ path: p, signedUrl: null, error: "Object not found" })));
     sp.url("c/1.jpg", true);
