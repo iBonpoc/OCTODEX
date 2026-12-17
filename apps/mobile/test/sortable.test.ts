@@ -245,3 +245,31 @@ describe("«Без раздела» is a place to drop while a line is carried (
     expect(withLooseTarget(flat, true)).toBe(flat);
   });
 });
+
+// #4590 (founder 17.12, #4588 п.1 «Б»): the quiet «＋ Позиция · Каталог» rows stand in the list — never carried, and a drop around
+// them lands where it would without them (a drop before a group's «＋» — the end of that group)
+describe("with the «＋» rows (#4590)", () => {
+  const ra = viewRows(o, new Set(), true);
+  it("keys and kinds: «＋» after each group's own lines, not carried", () => {
+    expect(keys(ra)).toEqual(["s:A", "l:a1", "l:a2", "a:A", "s:A1", "l:x1", "a:A1", "s:B", "l:b1", "a:B", "u", "l:z1", "l:z2", "a:"]);
+    expect(ra.filter((r) => r.type === "add").map((r) => dragKind(r))).toEqual([null, null, null, null]);
+  });
+  it("a section carried takes its «＋» with it; a subsection — its own", () => {
+    expect(keys(withoutBlock(ra, "s:A").rest)).toEqual(["s:B", "l:b1", "a:B", "u", "l:z1", "l:z2", "a:"]);
+    expect(keys(withoutBlock(ra, "s:A1").rest)).toEqual(["s:A", "l:a1", "l:a2", "a:A", "s:B", "l:b1", "a:B", "u", "l:z1", "l:z2", "a:"]);
+  });
+  it("a line dropped just before or just after a group's «＋» goes to the end of that group", () => {
+    // rest (b1 held): s:A a1 a2 a:A s:A1 x1 a:A1 s:B a:B u z1 z2 a:
+    expect(resolveDrop(ra, "l:b1", 3)).toEqual({ kind: "line", id: "b1", to: { sectionId: "A" } });
+    expect(resolveDrop(ra, "l:b1", 4)).toEqual({ kind: "line", id: "b1", to: { sectionId: "A" } });
+    // an empty section: between its heading and its «＋» — into it
+    expect(resolveDrop(ra, "l:b1", 8)).toEqual({ kind: "line", id: "b1", to: { sectionId: "B" } });
+    // the very end, after «без раздела»'s «＋» — «без раздела»
+    expect(resolveDrop(ra, "l:b1", 13)).toEqual({ kind: "line", id: "b1", to: { sectionId: undefined } });
+  });
+  it("a section dropped between groups goes before the next top section, the «＋» rows aside", () => {
+    // rest (B held): s:A a1 a2 a:A s:A1 x1 a:A1 u z1 z2 a: — after A's subsection's «＋», before «без раздела»: the last top section
+    expect(resolveDrop(ra, "s:B", 7)).toEqual({ kind: "section", id: "B", to: {} });
+    expect(resolveDrop(ra, "s:A", 0)).toEqual({ kind: "section", id: "A", to: { beforeId: "B" } });
+  });
+});

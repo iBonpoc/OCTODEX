@@ -4,7 +4,7 @@
  * (and «Отменить»: only the layout goes back), a folded section keeps its count, «Удалить раздел» loses no row, and an
  * estimate with sections saves (the server's check of the sums passes). A long estimate (11 rows): the new section's title
  * is typed LETTER BY LETTER (a field out of sight lost the focus on the browser's scroll and closed after 0–1 letters, #1241),
- * the same for «Добавить подраздел»; «Переименовать» opens with the title as it is; «Из каталога сюда»; «Вернуть» of a delete
+ * the same for «Добавить подраздел»; «Переименовать» opens with the title as it is; «Каталог» of the section's own «＋» row (#4590); «Вернуть» of a delete
  * leaves a section made meanwhile whole.
  */
 exports.run = async (h) => {
@@ -68,6 +68,8 @@ exports.run = async (h) => {
   await tid(`est-sec-toggle-${sid}`).click();
 
   const menuGone = () => p.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 0, null, { timeout: 3000 });
+  // #4590: a section's own «＋ Позиция · Каталог» row at its end (0 — «＋ Позиция», 1 — «Каталог»)
+  const addRow = (id, n) => vis(`[data-testid="est-add-row-${id}"]`).first().getByRole("button").nth(n).click();
   const secMenu = async (id, act) => {
     await tid(`est-sec-menu-${id}`).getByRole("button").click();
     await tid(`est-sec-act-${act}-${id}`).click();
@@ -90,8 +92,8 @@ exports.run = async (h) => {
   await nameInput.press("Enter");
   await p.waitForFunction((i) => /Кровля 2/.test(document.querySelector(`[data-testid="est-section-${i}"]`)?.textContent ?? ""), sub, { timeout: 3000 });
 
-  // «Из каталога сюда»: the thing lands in that section
-  await secMenu(sub, "catalogHere");
+  // «Каталог» of the section's own «＋» row (#4590; was «⋯ → Из каталога сюда»): the thing lands in that section
+  await addRow(sub, 1);
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();
   await vis('[data-testid^="est-qty-"]').first().locator("input").waitFor({ timeout: 3000 });
@@ -106,7 +108,7 @@ exports.run = async (h) => {
   await line.addSection(h);
   await typeSectionName("Двор");
   const yard = (await p.locator('[data-testid^="est-section-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).map((x) => x.replace("est-section-", "")).find((x) => x !== sid && x !== sub);
-  await secMenu(yard, "addHere");
+  await addRow(yard, 0);
   await vis('[data-testid^="est-name-"]').first().locator("input").fill("Yard work");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("5");
   await line.fold(h);

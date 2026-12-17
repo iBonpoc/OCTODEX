@@ -16,7 +16,7 @@ import { useRef, type ComponentRef } from "react";
  * The heading of a section of the estimate (DS §8.5): the title, the total on the right, «˅» to fold it, «⋯». Folded it reads
  * «Крыша · Позиций: 5 · $2,340.00». The title is renamed in place (a field in the heading). The screen owns what the actions do.
  */
-export type SectionAction = "rename" | "addSub" | "addHere" | "catalogHere" | "delete";
+export type SectionAction = "rename" | "addSub" | "delete";
 
 export interface SectionApi {
   toggle: (id: string) => void;
@@ -71,8 +71,7 @@ function SectionHeaderView(p: SectionHeaderProps) {
     { key: "rename", label: t("est.sec.rename"), icon: "pencil", testID: `est-sec-act-rename-${s.id}` },
     ...(isModule ? [] : ([
       ...(p.depth === 0 ? [{ key: "addSub" as const, label: t("est.sec.addSub"), icon: "plus" as const, testID: `est-sec-act-addSub-${s.id}` }] : []),
-      { key: "addHere" as const, label: t("est.sec.addHere"), icon: "plus" as const, testID: `est-sec-act-addHere-${s.id}` },
-      { key: "catalogHere" as const, label: t("est.sec.catalogHere"), icon: "search" as const, testID: `est-sec-act-catalogHere-${s.id}` },
+      // #4590 (rule 34, DS §8.2а): adding a line here is the group's own «＋ Позиция · Каталог» row at its end — not again in «⋯»
     ] as MenuItem<SectionAction>[])),
     { key: "delete", label: t("est.sec.delete"), icon: "trash", destructive: true, testID: `est-sec-act-delete-${s.id}` },
   ];

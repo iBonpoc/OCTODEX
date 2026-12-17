@@ -6,7 +6,8 @@
  */
 import type { ViewRow } from "./sectionLayout";
 
-export const rowKey = (r: ViewRow): string => (r.type === "section" ? `s:${r.section.id}` : r.type === "line" ? `l:${r.line.id}` : "u");
+export const rowKey = (r: ViewRow): string =>
+  r.type === "section" ? `s:${r.section.id}` : r.type === "line" ? `l:${r.line.id}` : r.type === "add" ? `a:${r.sectionId ?? ""}` : "u";
 
 /** what a row can be carried as: a line, a section, a subsection (the «без раздела» heading is not carried) */
 export function dragKind(r: ViewRow): "line" | "section" | "subsection" | null {
