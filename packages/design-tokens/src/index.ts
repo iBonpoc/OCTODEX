@@ -32,6 +32,11 @@ export const font = {
   labelMaxScale: 1.5,
   /** a one-line screen title (`T fit`): shrinks to at most this part of its size before it is cut (30 → 22,5; the founder 21.11, #2350) */
   fitMinScale: 0.75,
+  /** #4593 (founder 17.12, #4588 п.5 А): an object's big title wraps to this many lines at full size before it shrinks */
+  fitLines: 2,
+  /** … and to this many with a large system text size (from `fitLinesLargeFrom`) */
+  fitLinesLarge: 3,
+  fitLinesLargeFrom: 1.3,
 } as const;
 
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;

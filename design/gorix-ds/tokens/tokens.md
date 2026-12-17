@@ -118,6 +118,9 @@
 | `font.minSize` | 12 |
 | `font.labelMaxScale` | 1.5 |
 | `font.fitMinScale` | 0.75 |
+| `font.fitLines` | 2 |
+| `font.fitLinesLarge` | 3 |
+| `font.fitLinesLargeFrom` | 1.3 |
 
 ## Отступы (`space`)
 
