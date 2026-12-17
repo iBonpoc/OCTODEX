@@ -33,6 +33,7 @@ import { canMakeEstimateAt, canSeeEstimate, leadEstimatePropertyId } from "@/fea
 import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { liveUri } from "@/features/photoUri";
+import { usePhotoUrls } from "@/cloud/photoUrl";
 import { liveAssignees } from "@/features/schedule";
 import { memberLabel } from "@/features/team";
 import { NotesBlock } from "@/features/NotesBlock";
@@ -569,6 +570,7 @@ function LeadFiles({ photos }: { photos: Photo[] }) {
   const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { t } = useI18n();
   const { c } = useTheme();
+  const urlOf = usePhotoUrls(); // #1080: a photo of another device — from the cloud
   if (!photos.length)
     return (
       <View testID="lead-files">
@@ -581,7 +583,7 @@ function LeadFiles({ photos }: { photos: Photo[] }) {
         {photos.map((p) => (
           <View key={p.id} testID={`lead-photo-${p.id}`} style={{ height: component.mediaH, borderRadius: nestInner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
             {/* a dead `blob:` of a page that is gone (web, after a reload) is the picture sign, never loaded (features/photoUri) */}
-            {liveUri(p.uri) ? <Image source={{ uri: liveUri(p.uri) }} style={{ width: "100%", height: "100%" }} /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
+            {urlOf({ ...p, uri: liveUri(p.uri) }) ? <Image source={{ uri: urlOf({ ...p, uri: liveUri(p.uri) }) }} style={{ width: "100%", height: "100%" }} /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
           </View>
         ))}
       </Grid>
