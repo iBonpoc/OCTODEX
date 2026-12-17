@@ -67,14 +67,17 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
       // again — what the screen holds may be older than either
       const drawingChanged = ch.save.length > 0 || ch.remove.length > 0;
       const status: MeasurementRow["status"] = drawingChanged ? "draft" : was.status;
-      const from = { ...(base ?? own(was)), status: was.status };
+      // #811: a measurement this store never read (it came after the read — the company's data was on its way): what the screen holds
+      // is not the phone's change but nothing read — the stored lead, property and name stay; only the screen's later changes go
+      const from = { ...(base ?? mine), status: was.status };
       const mineNow = { ...mine, status };
       const changed = (Object.keys(mineNow) as (keyof MeasurementRow)[]).filter((k) => mineNow[k] !== from[k]);
       if (changed.length) {
         const row = { ...own(was), ...Object.fromEntries(changed.map((k) => [k, mineNow[k]])) } as MeasurementRow;
         if (!same(row, was)) putM(row);
-        base = mineNow;
       }
+      // what the screen holds now is what its next change is counted from (#811 review: also when nothing changed here)
+      base = mineNow;
       for (const e of ch.save) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => drawnOnLead(d, withGutterData(d, putElement(e)), e.id, m.leadId), e.id);
       for (const x of ch.remove) send(K.eRemove, { id: x }, (d) => withGutterData(d, dropElement(x)));
     },
