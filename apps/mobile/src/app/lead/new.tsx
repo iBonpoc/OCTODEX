@@ -91,7 +91,7 @@ export default function NewLead() {
       save={{ testID: "lead-save", label: t("lead.save"), reason: dirty ? missing[0]?.text : undefined, onPress: submit }}
     >
       {/* «Вставить» an icon inside the phone field (DS §11 п.17–18, #1411) */}
-      <FieldGroup title={t("proto.leads.form.who")} under testID="new-lead-fields">
+      <FieldGroup block title={t("proto.leads.form.who")} under testID="new-lead-fields">
         <Labeled label={t("lead.phone")}>
           <TextField
             type="phone"
@@ -110,14 +110,12 @@ export default function NewLead() {
         <Labeled label={t("co.email")} optional={isOptionalField("lead/new.tsx", "email")}>
           <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
         </Labeled>
-        <FieldRow>
-          <Labeled label={t("co.street")}>
-            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
-          </Labeled>
-          <Labeled label={t("co.city")}>
-            <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
-          </Labeled>
-        </FieldRow>
+        <Labeled label={t("co.street")}>
+          <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
+        </Labeled>
+        <Labeled label={t("co.city")}>
+          <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
+        </Labeled>
         <FieldRow>
           <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
             <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
@@ -156,7 +154,7 @@ export default function NewLead() {
         </ListGroup>
       ) : null}
 
-      <FieldGroup title={t("lead.sec.request")}>
+      <FieldGroup block title={t("lead.sec.request")} testID="new-lead-request">
         <SourceField value={sourceId} onChange={setSourceId} optional={isOptionalField("lead/new.tsx", "source")} testID="new-lead-source" />
         <Labeled label={t("lead.message")}>
           <TextField type="note" value={message} onChangeText={setMessage} placeholder={t("lead.messagePh")} />

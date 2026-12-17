@@ -10,4 +10,9 @@ export const useInBlock = () => useContext(InBlockCtx);
  *  screen's title, another block) — the form column already puts `space[3]` between its children (`Screen form`), the block adds the
  *  rest. Pure: the guard `test/formBlocks.test.ts` checks the sum */
 export const FORM_COLUMN_GAP = space[3];
-export const BLOCK_TOP = rhythm.blockGap - FORM_COLUMN_GAP;
+/** the gap of the column the block stands in: `Screen form` — `FORM_COLUMN_GAP`, `EditorScreen` — `EDITOR_COLUMN_GAP` (its own,
+ *  shared with the forms not moved yet); the column tells it (`ColumnGapCtx`), the block adds the rest up to `rhythm.blockGap` */
+export const EDITOR_COLUMN_GAP = space[4];
+export const ColumnGapCtx = createContext<number>(FORM_COLUMN_GAP);
+export const blockTop = (columnGap: number) => Math.max(0, rhythm.blockGap - columnGap);
+export const BLOCK_TOP = blockTop(FORM_COLUMN_GAP);

@@ -8,8 +8,8 @@ import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
 import { gridRows } from "./gridRules";
-import { Children, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { BLOCK_TOP, FORM_COLUMN_GAP, InBlockCtx } from "./inBlock";
+import { Children, Fragment, createContext, isValidElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { ColumnGapCtx, FORM_COLUMN_GAP, InBlockCtx, blockTop } from "./inBlock";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute, type Href } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
@@ -210,6 +210,13 @@ export function SectionTitle({ title, right }: { title: string; right?: ReactNod
  * Without `block` (forms not moved yet, sheets — their fields lie on the glass, §11 п.17б): the fields straight on the background,
  * the title a `SectionTitle` (a group without one keeps the same room above it); fields inside are `space[3]` apart.
  */
+/** #4358: the rows of a block — a fragment (`<>…</>`, a branch of the form) gives its own children, each a row with a line between */
+function blockRows(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap((ch) =>
+    isValidElement<{ children?: ReactNode }>(ch) && ch.type === Fragment ? blockRows(ch.props.children) : [ch],
+  );
+}
+
 export function FieldGroup({
   title,
   right,
@@ -234,6 +241,7 @@ export function FieldGroup({
   note?: string;
 }) {
   const { c } = useTheme();
+  const columnGap = useContext(ColumnGapCtx);
   // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
   // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
@@ -243,7 +251,7 @@ export function FieldGroup({
   return (
     <FieldColumnCtx.Provider value>
       <FieldGroupAnchorCtx.Provider value={anchor}>
-        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? BLOCK_TOP : title || under ? 0 : space[3], flexShrink: 0 }}>
+        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) : title || under ? 0 : space[3], flexShrink: 0 }}>
           {ownHead ?? (title ? (
             <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + (block ? rhythm.headGap : space[3]))}>
               {block ? (
@@ -259,7 +267,7 @@ export function FieldGroup({
           {block ? (
             <InBlockCtx.Provider value>
               <Card style={{ paddingVertical: 0, paddingHorizontal: rhythm.cardPad, gap: 0 }}>
-                {Children.toArray(children).filter(Boolean).map((ch, i) => (
+                {blockRows(children).map((ch, i) => (
                   <View key={i}>
                     {i ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.bd }} /> : null}
                     <View style={{ paddingVertical: spaceHalf.tight }}>{ch}</View>
