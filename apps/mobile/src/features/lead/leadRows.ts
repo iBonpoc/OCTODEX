@@ -96,7 +96,9 @@ export function leadStepOf(
   // booked: the estimate is the step even beside a task — its own one first (#4473), never a second new estimate over a draft
   // #4493: an overdue task the office planned (a title, past due) is more urgent — it stays the step
   const lateTask = turn.kind === "step" && !!turn.title && turn.status === "bad";
-  if (turn.kind === "step") return l.status === "booked" && !o.tech && !lateTask ? (o.module ? "module" : o.draft ? "send" : "estimate") : "tasks";
+  // #4493 (manager 16.12): an empty draft ($0) is never «Отправить смету» here either — the module's step, else «Что дальше?»
+  if (turn.kind === "step")
+    return l.status === "booked" && !o.tech && !lateTask ? (o.module ? "module" : o.draft ? (o.draftEmpty ? "next" : "send") : "estimate") : "tasks";
   if (turn.kind === "snoozed") return "unsnooze";
   if (isClosedLead(l as Lead)) return "reopen";
   return l.customerId ? "client" : null;
