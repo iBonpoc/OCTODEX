@@ -38,6 +38,20 @@ const metaOf = (c: { outcome: string; durationMin?: number }) => ({ outcome: c.o
 /** a call or a contact on a lead: missed calls count an attempt; anything else is the first answer (S2: new → replied) */
 export function leadTouchNext(d: DB, leadId: ID, t: LeadTouch, ids: EventIds): DB {
   const call = t.kind === "call" ? t.call : undefined;
+  // #4530: «Клиент звонил — не взяли» — an incoming event: «Ответить» first again; no talk, so no status, attempts or first reply
+  if (call?.direction === "in") {
+    const contactIn = contactRowId(d, call.contactId);
+    const noteIn = call.note?.trim();
+    const event: Activity = {
+      id: ids.activityId, subjectType: "lead", subjectId: leadId, kind: "call", at: ids.at, actorId: d.me, direction: "in", meta: metaOf(call),
+      ...(contactIn ? { contactId: contactIn } : {}), ...(noteIn ? { body: noteIn } : {}),
+    };
+    return {
+      ...d,
+      leads: d.leads.map((x) => (x.id !== leadId ? x : { ...x, lastInboundAt: !x.lastInboundAt || x.lastInboundAt < ids.at ? ids.at : x.lastInboundAt, lastActivityAt: ids.at })),
+      activities: [event, ...d.activities],
+    };
+  }
   const missed = !!call && (call.outcome === "no_answer" || call.outcome === "voicemail");
   const l = d.leads.find((x) => x.id === leadId);
   const toReplied = l?.status === "new" && !missed;
@@ -67,7 +81,7 @@ export function leadTouchOp(d: Pick<DB, "customers" | "leads">, leadId: ID, t: L
   const call = t.kind === "call" ? t.call : undefined;
   return {
     k: "lead.touch", activityId: ids.activityId, leadId, kind: t.kind, at: ids.at,
-    ...(call ? { outcome: call.outcome, contactId: contactRowId(d, call.contactId), durationMin: call.durationMin, note: call.note } : {}),
+    ...(call ? { outcome: call.outcome, contactId: contactRowId(d, call.contactId), durationMin: call.durationMin, note: call.note, ...(call.direction === "in" ? { direction: "in" as const } : {}) } : {}),
     ...(t.kind !== "call" && (t.contactId || t.text) ? { contactId: contactRowId(d, t.contactId), note: t.text } : {}),
   };
 }
@@ -78,7 +92,7 @@ export function callNext(d: DB, c: CallInput, ids: EventIds): DB {
   if (subjectType === "lead") return leadTouchNext(d, subjectId, { kind: "call", call }, ids);
   const contactId = contactRowId(d, call.contactId);
   const event: Activity = {
-    id: ids.activityId, subjectType, subjectId, kind: "call", at: ids.at, actorId: d.me, direction: "out", meta: metaOf(call),
+    id: ids.activityId, subjectType, subjectId, kind: "call", at: ids.at, actorId: d.me, direction: call.direction === "in" ? "in" : "out", meta: metaOf(call),
     ...(contactId ? { contactId } : {}), ...(call.note?.trim() ? { body: call.note.trim() } : {}),
   };
   return { ...d, activities: [event, ...d.activities] };

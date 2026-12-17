@@ -127,9 +127,31 @@ export function needsNextStep(db: DB, l: Lead): boolean {
 }
 export const isOverdueTask = (t: Task, now = Date.now()) => !t.doneAt && !!t.dueAt && new Date(t.dueAt).getTime() < now;
 
+/* ---------- our last talk, the client's missed calls (#4530) ---------- */
+const TALK_KINDS = ["call", "sms", "email", "marketplace", "reply"];
+const isMissedOutcome = (o: string | undefined) => o === "no_answer" || o === "voicemail";
+/**
+ * When we last talked to the lead's client: our call that went through, an SMS / email / marketplace message, «Я ответил».
+ * Our unanswered call is not a talk (director 17.12). Events with no direction are ours (old rows). With no such event on the
+ * phone (old data, a long feed cut by the read) — `lastOutboundAt` (which also counts our missed calls: a rare fallback).
+ */
+export function lastTalkAt(db: Pick<DB, "activities">, l: Pick<Lead, "id" | "lastOutboundAt">): string | undefined {
+  let at: string | undefined;
+  for (const a of db.activities) {
+    if (a.subjectType !== "lead" || a.subjectId !== l.id || a.direction === "in" || !TALK_KINDS.includes(a.kind)) continue;
+    if (a.kind === "call" && isMissedOutcome(a.meta?.outcome)) continue;
+    if (!at || a.at > at) at = a.at;
+  }
+  return at ?? l.lastOutboundAt;
+}
+/** the client's calls we missed after our last talk — the number on «Ответить» */
+export function missedInCalls(db: Pick<DB, "activities">, l: Pick<Lead, "id">, talk: string | undefined): number {
+  return db.activities.filter((a) => a.subjectType === "lead" && a.subjectId === l.id && a.kind === "call" && a.direction === "in" && (!talk || a.at > talk)).length;
+}
+
 /* ---------- whose turn ---------- */
 export type LeadTurn =
-  | { kind: "reply"; minutes: number; attempts: number; status: StatusName }
+  | { kind: "reply"; minutes: number; attempts: number; status: StatusName; missedIn?: number }
   | { kind: "step"; dueAt?: string; title?: string; status: StatusName }
   | { kind: "wait"; days: number; action: "none" | "remind" | "lostOrWait"; status: StatusName; about: "estimate" | "message" }
   | { kind: "noStep"; status: StatusName }
@@ -145,14 +167,18 @@ export type LeadTurn =
  */
 export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAULT, now = Date.now()): LeadTurn {
   if (!isOpenLead(l)) return { kind: "done", status: leadStatusView[l.status].status };
-  if (isSnoozed(l, now)) return { kind: "snoozed", until: l.snoozedUntil!, status: "neutral" };
+  // #4530: the client came in (a missed call, later a message) after our last talk — «Ответить» first, also on a snoozed lead
+  // (the client came back by himself; director 17.12); our unanswered call does not take it away (only a talk or a message)
+  const talk = lastTalkAt(db, l);
+  const clientWroteLast = !!l.lastInboundAt && (!talk || l.lastInboundAt > talk);
+  if (isSnoozed(l, now) && !clientWroteLast) return { kind: "snoozed", until: l.snoozedUntil!, status: "neutral" };
   // silence is not counted while the lead was snoozed: clocks start again from the return date
   const after = (t: string | undefined) => (t && l.snoozedUntil && l.snoozedUntil > t ? l.snoozedUntil : t);
-  const clientWroteLast = !!l.lastInboundAt && (!l.lastOutboundAt || l.lastInboundAt > l.lastOutboundAt);
   if (l.status === "new" || clientWroteLast) {
     const since = l.status === "new" ? l.receivedAt : l.lastInboundAt!;
     const minutes = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
-    return { kind: "reply", minutes, attempts: l.callAttempts ?? 0, status: waitStatus(minutes, st) };
+    const missedIn = missedInCalls(db, l, talk);
+    return { kind: "reply", minutes, attempts: l.callAttempts ?? 0, status: waitStatus(minutes, st), ...(missedIn ? { missedIn } : {}) };
   }
   // «today» and «overdue» are the company's (its zone and working hours), not the phone's (#603)
   const tz = companyTz(db.company);
@@ -283,7 +309,7 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
   const out: TimelineEntry[] = [{ id: `rcv-${l.id}`, at: l.receivedAt, icon: "inbox", key: "tl.received", params: { source: sourceName(db, l.sourceId) }, body: l.message || undefined }];
   for (const a of db.activities.filter((x) => x.subjectType === "lead" && x.subjectId === l.id)) {
     const base = { id: a.id, at: a.at, actorId: a.actorId, body: a.body };
-    if (a.kind === "call") out.push({ ...base, icon: "phone", key: "tl.call" });
+    if (a.kind === "call") out.push({ ...base, icon: "phone", key: a.direction === "in" ? "tl.callIn" : "tl.call" });
     else if (a.kind === "sms") out.push({ ...base, icon: "sms", key: "tl.sms" });
     else if (a.kind === "email") out.push({ ...base, icon: "mail", key: "tl.email" });
     else if (a.kind === "marketplace") out.push({ ...base, icon: "send", key: "tl.marketplace", params: { source: sourceName(db, l.sourceId) } });
