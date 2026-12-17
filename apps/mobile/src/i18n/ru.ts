@@ -4109,6 +4109,7 @@ export const ru = {
   "mod.gutters.chain.sel": "Downspout №\u00a0{no} · {kind} · эт {n}",
   "mod.gutters.chain.selOne": "Downspout №\u00a0{no} · {kind}",
   "mod.gutters.chain.hint": "Цепь вместо downspout: в смете — Rain Chain в футах и переходник под gutter. Колена, низ и размер не нужны.",
+  "mod.gutters.chain.len": "Длина",
   "mod.gutters.outlet.make": "Убрать downspout, оставить outlet",
   "mod.gutters.outlet.unmake": "Поставить downspout",
   "mod.gutters.outlet.unmakeHint": "Сейчас вода уходит через outlet в нижний gutter",

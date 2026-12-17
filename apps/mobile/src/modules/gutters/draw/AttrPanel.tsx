@@ -353,7 +353,7 @@ function ChainView({ ds, onAttrs, ch, run, title, onRun, onKind, rulesOver }: { 
       <View testID="attr-chain-hint"><T v="caption" tone="mut">{t("mod.gutters.chain.hint")}</T></View>
       <FieldRow>
         <Choice label={t(k("story"))} testID="attr-ds-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(dsStoryShown(ds, runStory)) as "1"} onChange={(n) => onAttrs(dsStoryPatch(runStory, Number(n)))} />
-        <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={t(k("heightAutoFt"), { ft: ln.ft })} />
+        <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={t(k("heightAutoFt"), { ft: ln.ft })} label={t("mod.gutters.chain.len")} />
       </FieldRow>
       {onKind ? <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View> : <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain />}
     </>
@@ -595,8 +595,9 @@ export function DsKindPage({ ds, onAttrs, ch = MODULE_CHOICES }: { ds: DrawnDown
   );
 }
 
-function DsLength({ ds, onAttrs, auto }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; /** what the empty field says: the height by the storey («По этажу: 10») */ auto: string }) {
+function DsLength({ ds, onAttrs, auto, label }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; /** what the empty field says: the height by the storey («По этажу: 10») */ auto: string; /** #495 а PR-2: a chain's «Длина» (design-review 17.12) — else «Своя высота» */ label?: string }) {
   const { t } = useI18n();
+  const name = label ?? t(k("dsLength"));
   const [text, setText] = useState(ds.heightIn ? String(Math.round((ds.heightIn / 12) * 2) / 2) : "");
   const [bad, setBad] = useState(false);
   useOwnBad("attr-ds-length", dsOwnFt(text) === "bad", () => setBad(true));
@@ -604,9 +605,9 @@ function DsLength({ ds, onAttrs, auto }: { ds: DrawnDownspout; onAttrs: (p: Part
     <View style={{ gap: space[1] }}>
       <View testID="attr-ds-length" style={{ gap: space[1] }}>
         {/* the label over the field, as every field of the window has it (TextField's own label is the screen reader's) */}
-        <T v="caption" tone="mut" numberOfLines={1}>{t(k("dsLength"))}</T>
+        <T v="caption" tone="mut" numberOfLines={1}>{name}</T>
         <TextField
-          type="number" value={text} suffix="ft" placeholder={auto} label={t(k("dsLength"))}
+          type="number" value={text} suffix="ft" placeholder={auto} label={name}
           onChangeText={(v) => {
             setText(v);
             const n = dsOwnFt(v);

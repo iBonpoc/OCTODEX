@@ -47,6 +47,8 @@ exports.run = async (h) => {
   await tid("attr-chain-hint").first().waitFor({ timeout: 5000 });
   for (const id of ["attr-ds-story", "attr-ds-length", "attr-ds-kind-open"]) h.expect(await seen(id), `С3: the chain's window has ${id}`);
   for (const id of ["attr-elbow-qty", "attr-bottom", "attr-head", "attr-ds-size", "attr-also-new"]) h.expect(!(await seen(id)), `С3: no ${id} on a chain`);
+  const lenLabel = (await tid("attr-ds-length").first().innerText()).trim();
+  h.expect(/^Длина/.test(lenLabel), `С3: the chain's field is «Длина», not «Своя высота» (${lenLabel})`);
   await h.shot("chain-window");
   await winSave(p);
   await dsChain(true);

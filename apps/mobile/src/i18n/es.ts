@@ -4109,6 +4109,7 @@ export const es: Dict = {
   "mod.gutters.chain.sel": "Downspout n.º\u00a0{no} · {kind} · p {n}",
   "mod.gutters.chain.selOne": "Downspout n.º\u00a0{no} · {kind}",
   "mod.gutters.chain.hint": "Una cadena en lugar del downspout: el presupuesto lleva Rain Chain por pie y un adaptador para el gutter. Sin codos, salida ni tamaño.",
+  "mod.gutters.chain.len": "Longitud",
   "mod.gutters.outlet.make": "Quitar downspout, dejar outlet",
   "mod.gutters.outlet.unmake": "Poner downspout",
   "mod.gutters.outlet.unmakeHint": "Ahora el agua sale por el outlet al gutter de abajo",
