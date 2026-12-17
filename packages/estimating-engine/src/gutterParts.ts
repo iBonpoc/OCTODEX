@@ -365,7 +365,7 @@ export const DEFAULT_GUTTER_RULES: GutterRules = {
   defaultElbowsRound: [{ style: "75", qty: 1 }],
   defaultOffsetsRound: [{ lengthIn: 2, qty: 1 }],
   fieldBends: 3,
-  bendInBySize: { "2x3": 6, "3x4": 6, "4x5": 6 },
+  bendInBySize: { "2x2": 6, "2x3": 6, "3x4": 6, "4x5": 6 },
   bendInDefault: 6,
   dsRoundUpFt: 10,
   stdOffsetsIn: [1, 2, 4],
@@ -1299,7 +1299,8 @@ export interface SizingRules {
 /** Defaults from the research (This Old House / SMACNA rule of thumb); companies override. Marked «проверить» in the spec. */
 export const DEFAULT_SIZING: SizingRules = {
   gutterCapacity: { k5: 5520, k6: 7960 },
-  downspoutCapacity: { "2x3": 600, "3x4": 1200 },
+  // #495 а: 2×2 — by the cross-section against 2×3 (4 sq in to 6: 600 × 4/6), a demo rule the company overrides
+  downspoutCapacity: { "2x2": 400, "2x3": 600, "3x4": 1200 },
 };
 
 export interface SizingAdvice {

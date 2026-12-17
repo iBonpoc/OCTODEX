@@ -54,7 +54,9 @@ export const hangerKitsFor = (profile: string, ch?: Choices): string[] => {
 };
 
 export const DS_SHAPES = ["rect", "round"] as const;
-export const DS_SIZES: Record<(typeof DS_SHAPES)[number], readonly string[]> = { rect: ["2x3", "3x4", "4x5"], round: ["3", "4", "5", "6"] };
+export const DS_SIZES: Record<(typeof DS_SHAPES)[number], readonly string[]> = { rect: ["2x2", "2x3", "3x4", "4x5"], round: ["3", "4", "5", "6"] };
+/** a new downspout's size when the company set none (#495 а: 2×2 came first in the list — the default stays the trade's usual 2×3, not «the first») */
+export const DEFAULT_DS_SIZE: Record<(typeof DS_SHAPES)[number], string> = { rect: "2x3", round: "3" };
 export const DS_STYLES = ["plain", "corrugated"] as const;
 /**
  * The kind of a downspout as the contractor says it (#929): the shape and the style in one choice — four kinds, each with

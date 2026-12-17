@@ -116,7 +116,7 @@ const fastener = (part: string, ...rest: KitPart[]): WallKit => ({ parts: [{ par
 export const DEFAULT_WALL_KITS: Record<string, WallKit> = {
   ds_strap: fastener("ds_strap", { ...SCREW_WOOD }, { ...DS_SCREW }),
   ds_strap_masonry: fastener("ds_strap", { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW }),
-  coil_strap: { parts: [{ part: "flat_coil", per: 1, stripInBySize: { "2x3": 12, "3x4": 16, "3": 12, "4": 15 } }, { ...SCREW_WOOD }, { ...DS_SCREW }] },
+  coil_strap: { parts: [{ part: "flat_coil", per: 1, stripInBySize: { "2x2": 10, "2x3": 12, "3x4": 16, "3": 12, "4": 15 } }, { ...SCREW_WOOD }, { ...DS_SCREW }] },
   sickle_hook: fastener("sickle_hook"),
   u_bracket: fastener("u_bracket", { ...SCREW_WOOD }),
   u_bracket_masonry: fastener("u_bracket", { ...ANCHOR }, { ...SCREW_WOOD }),

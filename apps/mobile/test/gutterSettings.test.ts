@@ -37,7 +37,7 @@ describe("чтение настроек", () => {
     expect(ch.offer.gauges.aluminum).toEqual([".032"]);
     expect(ch.offer.gauges.zinc).toEqual([]);
     expect(ch.offer.hangers).toEqual(MODULE_OFFER.hangers);
-    expect(ch.offer.dsSizes.rect).toEqual(["3x4"]);
+    expect(ch.offer.dsSizes.rect).toEqual(["2x2", "3x4"]); // #495 а: 2×2 is new — not among the turned-off ones
     expect(ch.offer.bottoms).toEqual(["drain"]);
     // #4463: the stored palette is not read — the one big list for everyone
     expect(ch.palette).toEqual([...DEFAULT_PALETTE]);
@@ -333,8 +333,9 @@ describe("M7c: правки по ревью", () => {
     expect(wallOf("rect", undefined).kit).toBe("ds_strap");
   });
   it("№3: переход — только в меньший размер своей формы", () => {
-    expect(smallerSizes("rect", "3x4")).toEqual(["2x3"]);
-    expect(smallerSizes("rect", "2x3")).toEqual([]);
+    expect(smallerSizes("rect", "3x4")).toEqual(["2x2", "2x3"]); // #495 а: 2×2 the smallest
+    expect(smallerSizes("rect", "2x3")).toEqual(["2x2"]);
+    expect(smallerSizes("rect", "2x2")).toEqual([]);
     expect(smallerSizes("round", "4")).toEqual(["3"]);
     expect(changeDs({ ...DEFAULT_DS_ATTRS, size: "2x3" }, { reducers: [{ to: "3x4", qty: 1 }] }).reducers).toBeUndefined();
     expect(changeDs({ ...DEFAULT_DS_ATTRS, size: "3x4" }, { reducers: [{ to: "2x3", qty: 1 }] }).reducers).toEqual([{ to: "2x3", qty: 1 }]);
