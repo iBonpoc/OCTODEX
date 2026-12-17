@@ -12,6 +12,7 @@ import * as Sharing from "expo-sharing";
 import { LINE_GROUPS, activeLines, ppmToPctText, sumCents, taxRatePpm } from "@octo/estimating-engine";
 import { print as P } from "@octo/design-tokens";
 import { SIG_BOX, fitSignature } from "./signaturePath";
+import { lineTitleInline } from "./estimate/lineCard";
 import { signatureSvg } from "./signatureInk";
 import type { DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
@@ -58,7 +59,9 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
       const row = (i: number, depth: 0 | 1): DocRow => {
         const l = act[i]!;
         const out = l.optional && !l.selected;
-        const name = out ? `${l.name} — ${t("est.pdf.notIncluded")}` : l.optional ? `${l.name} (${t("ue.addonChip")})` : l.name;
+        // #4370 п.2: a module's «title · props» prints «title (props)»
+        const ln = lineTitleInline(l.name);
+        const name = out ? `${ln} — ${t("est.pdf.notIncluded")}` : l.optional ? `${ln} (${t("ue.addonChip")})` : ln;
         const qty = shownQtyUnit(l.quantity, l.unit);
         const price = `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
         const sum = `${out ? "+ " : ""}${money(tot.lineTotals[i] ?? 0)}`;
