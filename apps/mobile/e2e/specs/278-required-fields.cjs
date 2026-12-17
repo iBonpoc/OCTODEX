@@ -77,6 +77,14 @@ exports.run = async (h) => {
   await vis("field-reach-error").waitFor({ timeout: 3000 });
   await vis("field-address-error").waitFor({ timeout: 3000 });
   await focusIn("field-clientName");
+  // the scroll to the group is animated and may still run when the focus lands (#4358: the client's form in blocks — the group's
+  // block is taller than its old fields): wait for what is checked, as for the lead above
+  await p.waitForFunction(() => {
+    const el = [...document.querySelectorAll('[data-testid="field-clientName"]')].find((e) => e.offsetParent);
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight;
+  }, null, { timeout: 4000 });
   h.expect(await inView(vis("field-clientName")), "client: the first wrong field is in view");
   h.expect(/\/client\/edit/.test(p.url()), "client: the screen stays");
   h.expect((((await h.db()).customers ?? []).length) === cliBefore, "client: nothing saved");
