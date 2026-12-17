@@ -32,10 +32,11 @@ import { HelpButton, Menu, Sheet, useToast, useToastShown } from "@/ui/overlays"
 import { trialEndBanner } from "@/features/trialEnd";
 import { useTrialEndWrite } from "@/features/useTrialEndWrite";
 import { EmptyHelp, helpDevice, helpText } from "./EmptyHelp";
+import { waitsForRead } from "./readWait";
 import { headTitle } from "./headTitle";
 import { finePointer } from "@/ui/pointer";
 import { Banner } from "@/ui/banner";
-import { ListRow, RowView } from "@/ui/surfaces";
+import { Empty, ListRow, RowView } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
 import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
@@ -307,6 +308,16 @@ function DrawCanvas() {
   /** a commit that comes from the window (its edits stay one draft); any other commit keeps the window's edits as they are */
   const inWin = useRef(false);
   const [m, setM] = useState<MeasurementRow | null>(null);
+  /** #4615: opened by its address and not read yet — the canvas takes no drawing (`readWait.ts`) */
+  const waitRead = waitsForRead(params.m, !!m);
+  /** DS Б12: a wait under `motion.spinnerDelayMs` shows nothing (online the data mostly comes at once — no flash); offline — at once */
+  const [waitShown, setWaitShown] = useState(false);
+  useEffect(() => {
+    if (!waitRead) return setWaitShown(false);
+    if (!store.online) return setWaitShown(true);
+    const tm = setTimeout(() => setWaitShown(true), motion.spinnerDelayMs);
+    return () => clearTimeout(tm);
+  }, [waitRead, store.online]);
   const [savedOnce, setSavedOnce] = useState(false);
   const [tool, setTool] = useState<Tool>("line");
   const [story, setStoryN] = useState<Story>(1);
@@ -1965,7 +1976,8 @@ function DrawCanvas() {
   const lineIcon = PROFILE_ICON[(runFor(ch, story, newDef).profile as GutterProfile)] ?? "channel";
   const dsIcon = (() => { const a = dsFor(ch, newDef); return dsKindOf(a.shape, a.dsStyle).icon; })(); // never a chain: «Новые» do not carry it
   const tools = (
-    <View testID="draw-toolbar" onLayout={onLay("tbW", (l) => l.width)} style={{ flexDirection: side ? "column" : "row", alignSelf: grow ? "stretch" : undefined, gap: space[1], alignItems: "center", padding: space[2], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: gripping ? dt.runW / 2 : 1, borderColor: gripping ? c.ink : c.bd, flexShrink: 0, transform: [{ translateX: gripAt[0] }, { translateY: gripAt[1] }] }}>
+    // #4615 design-review: while the measurement is read nothing on the toolbar works — it looks off (DS §7 «Недоступно»), as the panel under a window
+    <View testID="draw-toolbar" pointerEvents={waitRead ? "none" : "auto"} aria-disabled={waitRead || undefined} accessibilityState={waitRead ? { disabled: true } : undefined} onLayout={onLay("tbW", (l) => l.width)} style={{ opacity: waitRead ? component.dimOpacity : 1, flexDirection: side ? "column" : "row", alignSelf: grow ? "stretch" : undefined, gap: space[1], alignItems: "center", padding: space[2], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: gripping ? dt.runW / 2 : 1, borderColor: gripping ? c.ink : c.bd, flexShrink: 0, transform: [{ translateX: gripAt[0] }, { translateY: gripAt[1] }] }}>
       {grip}
       <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon={lineIcon} label={t("mod.gutters.draw.line")} active={tool === "line"} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
       <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon={dsIcon} label={t("mod.gutters.draw.downspout")} active={tool === "ds"} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
@@ -2198,7 +2210,8 @@ function DrawCanvas() {
             <Banner tone="info" testID="draw-offline-banner" title={t("mod.gutters.draw.offline.title")} hint={t("mod.gutters.draw.offline.hint")} />
           </View>
         ) : null}
-        {canSave ? null : (
+        {/* #4615: while the measurement is read, the module's state is not known yet — not «Модуль не подключён» (the waiting card says it) */}
+        {canSave || waitRead ? null : (
           // #3583 (audit #3565, the leader's choice Б): the shared Banner (DS Б9), not a box of its own (rule 29) — on the demo site the
           // module is off until «Подключить», and the canvas says so with the way there
           <View testID="draw-not-saved" style={{ gap: space[2] }}>
@@ -2243,7 +2256,13 @@ function DrawCanvas() {
         {at === "top" && !flat ? <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View> : null}
       </View>
 
-      {!drawing.runs.length && !ghost && !wide ? (
+      {waitRead && waitShown ? (
+        // #4615: a measurement opened by its address before the company's data came — not read yet, so nothing is drawn on it (the read
+        // would put its own drawing over the strokes, silently); the card takes the touches. Without the network — when it loads (DS §13.2)
+        <View style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-loading">
+          <Empty icon="clock" title={t(store.online ? "mod.gutters.draw.loading" : "mod.gutters.draw.loadingOffline")} hint={store.online ? undefined : t("mod.gutters.draw.loadingOfflineHint")} />
+        </View>
+      ) : !drawing.runs.length && !ghost && !wide && !waitRead ? (
         <View pointerEvents="none" style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-empty">
           {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas.
               Between the header and the bottom column (#2195 п.5: on its side the card ran over the toolbar); a phone on its side —
@@ -2426,7 +2445,7 @@ function DrawCanvas() {
       {wide ? (
         // the length window of a new gutter (it goes away on «Отменить») stands over the column: the column dims and takes no
         // touch until it closes — one place to edit the length (design-review #3066 №13)
-        <View testID="draw-panel" pointerEvents={quick ? "none" : "auto"} accessibilityElementsHidden={!!quick} importantForAccessibility={quick ? "no-hide-descendants" : "auto"} style={{ opacity: quick ? component.dimOpacity : 1, position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
+        <View testID="draw-panel" pointerEvents={quick || waitRead ? "none" : "auto"} accessibilityElementsHidden={!!quick || waitRead} importantForAccessibility={quick || waitRead ? "no-hide-descendants" : "auto"} style={{ opacity: quick || waitRead ? component.dimOpacity : 1, position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
           {newSheet ? (
             <>
               <AttrBody>{newBody()}</AttrBody>

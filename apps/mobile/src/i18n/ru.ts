@@ -4847,6 +4847,10 @@ export const ru = {
   "mod.gutters.draw.layer.labels": "Подписи (длины, углы)",
   "mod.gutters.draw.layer.ds": "Downspout",
   "mod.gutters.draw.layer.dsHint": "Значки и подписи downspout",
+  // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
+  "mod.gutters.draw.loading": "Загружаем замер…",
+  "mod.gutters.draw.loadingOffline": "Замер загрузится, когда будет сеть",
+  "mod.gutters.draw.loadingOfflineHint": "Подключитесь к интернету — замер откроется сам, тогда и рисуйте",
   "mod.gutters.pdf.title": "Чертёж gutters",
   "mod.gutters.pdf.titleCrew": "Раскрой для бригады",
   "mod.gutters.pdf.n": "№",
