@@ -22,6 +22,8 @@ returns jsonb language sql immutable set search_path = '' as $$
       'id', p ->> 'id',
       'name', case when p_lead and o = 1 then null else nullif(nullif(btrim(coalesce(p ->> 'name', '')), ''), '—') end,
       'role', case when p_lead and o = 1 then null
+                   -- a lead's other people are never «main» (save_lead_people writes «other»)
+                   when p_lead and p ->> 'role' in ('main', 'owner') then 'other'
                    when p ->> 'role' = 'owner' then 'main'
                    when p ->> 'role' in ('main', 'spouse', 'assistant', 'tenant', 'property_manager', 'accountant') then p ->> 'role'
                    else 'other' end,
@@ -70,10 +72,22 @@ create or replace function public.save_customer_people(p_customer_id uuid, p_peo
 returns void language plpgsql security invoker set search_path = '' as $$
 declare
   v_now jsonb;
+  v_company uuid;
+  v_merged uuid;
 begin
-  -- two saves of the same client's people wait for each other: the check and the write of one are never split by the other.
-  -- An advisory lock, not «for update» of the client row: that needs the caller's update right on customers, and a row
-  -- RLS hides would skip the check silently. No such client (another company, gone) — the 2-argument save answers as before.
+  -- the 2-argument save's own answers first (security-check №2): another company or none — «not found», not a conflict; a
+  -- merged card — customer_merged (its own card), never «changed on another phone»
+  select company_id, merged_into_customer_id into v_company, v_merged from public.customers where id = p_customer_id;
+  if v_company is null then raise exception 'client not found' using errcode = 'P0002'; end if;
+  if not app.is_staff(v_company) then raise exception 'not allowed' using errcode = '42501'; end if;
+  if v_merged is not null then raise exception 'customer_merged' using errcode = '22023', hint = 'customer_merged'; end if;
+  if jsonb_array_length(case when jsonb_typeof(p_people) = 'array' then p_people else '[]'::jsonb end) > 50
+     or jsonb_array_length(case when jsonb_typeof(p_base) = 'array' then p_base else '[]'::jsonb end) > 50 then
+    raise exception 'save_customer_people: too many people' using errcode = '22023';
+  end if;
+  -- two saves of the same client's people (and update_customer_checked, which writes the main contact) wait for each other:
+  -- the check and the write of one are never split by the other. An advisory lock, not «for update» of the client row: that
+  -- needs the caller's update right on customers. update_customer_checked takes the same lock first (one order: no deadlock).
   perform pg_advisory_xact_lock(hashtextextended('people:customer:' || p_customer_id::text, 0));
   if p_base is not null then
     v_now := app.people_canon(app.people_now(p_customer_id, null), false);
@@ -92,7 +106,17 @@ create or replace function public.save_lead_people(p_lead_id uuid, p_people json
 returns void language plpgsql security invoker set search_path = '' as $$
 declare
   v_now jsonb;
+  v_company uuid;
+  v_customer uuid;
 begin
+  -- the 2-argument save's own answers first (security-check №2)
+  select company_id, customer_id into v_company, v_customer from public.leads where id = p_lead_id and deleted_at is null;
+  if v_company is null then raise exception 'lead not found' using errcode = 'P0002'; end if;
+  if v_customer is not null then raise exception 'the lead has a client: edit the client''s people' using errcode = '42501'; end if;
+  if jsonb_array_length(case when jsonb_typeof(p_people) = 'array' then p_people else '[]'::jsonb end) > 50
+     or jsonb_array_length(case when jsonb_typeof(p_base) = 'array' then p_base else '[]'::jsonb end) > 50 then
+    raise exception 'save_lead_people: too many people' using errcode = '22023';
+  end if;
   perform pg_advisory_xact_lock(hashtextextended('people:lead:' || p_lead_id::text, 0));
   if p_base is not null then
     v_now := app.people_canon(app.people_now(null, p_lead_id), true);
@@ -128,9 +152,11 @@ begin
   end if;
   for v_k in select jsonb_object_keys(p_set) union select jsonb_object_keys(coalesce(p_was, '{}'::jsonb)) loop
     if not (v_k = any (c_cols) or v_k in ('phone', 'email')) then
-      raise exception 'update_customer_checked: % is not a client field', v_k using errcode = '22023';
+      raise exception 'update_customer_checked: not a client field' using errcode = '22023';
     end if;
   end loop;
+  -- the people saves' lock first, then the row (one order everywhere: the main contact is written below — security-check №1)
+  perform pg_advisory_xact_lock(hashtextextended('people:customer:' || p_customer_id::text, 0));
   select to_jsonb(x), x.company_id into v_row, v_company from public.customers x where x.id = p_customer_id for update;
   if v_company is null then raise exception 'client not found' using errcode = 'P0002'; end if;
   select x.id, jsonb_build_object('phone', x.phone, 'email', x.email) into v_primary, v_contact

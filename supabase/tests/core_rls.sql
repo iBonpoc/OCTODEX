@@ -24400,10 +24400,34 @@ select tst.fails_like($q$select public.save_lead_people('b7570000-0000-4000-8000
 :as_super
 select tst.ok((select email = 'lead@x.co' from public.leads where id = 'b7570000-0000-4000-8000-000000000001'),
   'T758 a lead''s people from its server list: saved; the older one refused');
--- T760: another company never saves our people (the 2-argument save answers as before); rule 18
+-- T760: another company never saves our people — «not found» even with a base that differs (not «changed meanwhile»)
 :as_owner_b
 select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000002', '[]', '[]')$q$,
   '%client not found%', 'T760 another company cannot save our client''s people');
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000002', '[]', '[{"id": "c7580000-0000-4000-8000-000000000009", "name": "X"}]')$q$,
+  '%client not found%', 'T760 another company with a base: «not found», never a conflict (security-check №2)');
+-- T760: the tech (not staff) — the same answers as the 2-argument save, nothing written
+:as_tech_a
+select tst.fails_like($q$select public.update_customer_checked('c7570000-0000-4000-8000-000000000001', '{"first_name": "Tech"}', '{"first_name": "Bea"}')$q$,
+  '%client not found%', 'T760 the tech never edits a client''s fields through the checked save');
+:as_super
+select tst.ok((select first_name = 'Bea' from public.customers where id = 'c7570000-0000-4000-8000-000000000001'), 'T760 the tech''s edit wrote nothing');
+-- T760: a card merged meanwhile — its own refusal (customer_merged), not «changed on another phone» (code-reviewer №2)
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name, status, merged_into_customer_id) values
+  ('c7570000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T760 Merged', 'archived', 'c7570000-0000-4000-8000-000000000002');
+set session_replication_role = origin;
+:as_office_a
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000003', '[]', '[{"id": "c7580000-0000-4000-8000-000000000009", "name": "X"}]')$q$,
+  'customer_merged', 'T760 a merged card with a base: customer_merged, as before');
+select tst.fails_like($q$select public.save_customer_people('c7570000-0000-4000-8000-000000000002', (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'name', 'P')) from generate_series(1, 51)), '[]')$q$,
+  '%too many people%', 'T760 more than 50 people: refused before any work');
+-- T760: a lead that has a client now — «edit the client's people», not «changed meanwhile»
+:as_super
+update public.leads set customer_id = 'c7570000-0000-4000-8000-000000000002' where id = 'b7570000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select public.save_lead_people('b7570000-0000-4000-8000-000000000001', '[]', '[{"id": "c7580000-0000-4000-8000-000000000009", "name": "X"}]')$q$,
+  '%edit the client%', 'T760 a lead with a client: the 2-argument save''s answer, not a conflict');
 :as_super
 select tst.ok(not has_function_privilege('anon', 'public.update_customer_checked(uuid,jsonb,jsonb)', 'execute')
           and not has_function_privilege('anon', 'public.save_customer_people(uuid,jsonb,jsonb)', 'execute')

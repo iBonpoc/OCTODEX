@@ -146,8 +146,10 @@ export default function EditClient() {
     const undos = [
       store.updateCustomer(c!.id, { name: shown, ...parts, ...(sourceId !== c!.sourceId ? { sourceId } : {}), billing: billingOwn ? billing : null, ...taxPatch }, opened),
     ];
-    const samePhones = JSON.stringify(phones.filter((x) => x.number.trim()).map((x) => ({ number: x.number.trim(), label: x.label }))) === JSON.stringify(mainPhonesOf(c!));
-    const sameEmails = JSON.stringify(emails.map((e) => e.address.trim()).filter(Boolean)) === JSON.stringify(mainEmailsOf(c!));
+    // #795 PR-2: «changed» against the opening (code-reviewer №1): another phone's people coming in meanwhile are no edit of mine
+    const from = opened ?? c!;
+    const samePhones = JSON.stringify(phones.filter((x) => x.number.trim()).map((x) => ({ number: x.number.trim(), label: x.label }))) === JSON.stringify(mainPhonesOf(from));
+    const sameEmails = JSON.stringify(emails.map((e) => e.address.trim()).filter(Boolean)) === JSON.stringify(mainEmailsOf(from));
     if (!samePhones || !sameEmails) undos.push(store.saveCustomerPeople(c!.id, withMainContactsAll(c!, phones, emails.map((e) => e.address)), opened?.people ?? null));
     if (p && (address !== p.address || city !== p.city)) undos.push(store.updateProperty(p.id, { address: address.trim(), city: city.trim() }));
     toast.show(store.online ? t("co.saved") : t("offline.queued"), store.undoTogether(undos));
