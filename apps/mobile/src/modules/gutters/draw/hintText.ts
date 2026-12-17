@@ -51,6 +51,15 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
     case "ds_load":
       // #4221: the gutter the water from above falls on, and its downspouts against what its water wants
       return { title: t(k("ds_load")), where: i >= 0 ? t(k("ds_loadWhere"), { m: i + 1, have: h.have ?? 0, need: h.need ?? 0 }) : whereOne };
+    case "along_run": {
+      // #1330 (rule 33): what is wrong — the two gutters and their common stretch; what to do — one line under it
+      const j = no(h.runIds[1]);
+      return {
+        title: t(k("along_run")),
+        where: i >= 0 && j >= 0 ? t(k("along_runWhere"), { n: Math.min(i, j) + 1, m: Math.max(i, j) + 1, len: len(h.lengthIn ?? 0) }) : whereOne,
+        est: t(k("along_runFix")),
+      };
+    }
     case "mixed_gutter":
     case "mixed_ds": {
       // #4508 (rule 33): what is not right — the kinds and how many of each, the main one first; what to do — the title says it
