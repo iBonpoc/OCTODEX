@@ -1285,13 +1285,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       </View>
     );
   };
-  // with lines on the list «＋ Раздел · Шаблон» stand under the last group (the four buttons are only in the empty estimate)
+  // with lines on the list «＋ Раздел · Шаблон» stand under the last group (the four buttons are only in the empty estimate); quiet
+  // too — the lead 17.12 on #4604 (rule 2: the accent is the main action's; the rare is not louder than the common «＋ Позиция»)
   const endPair =
     signed || option.lines.length === 0 ? null : (
       <View testID="est-add-end" style={{ marginTop: space[6] }}>
         <ButtonPair
-          main={{ label: t("est2.add.section"), icon: "plus", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
-          second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "secondary", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
+          main={{ label: t("est2.add.section"), icon: "plus", variant: "ghost", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
+          second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "ghost", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
           ids={{ main: "est-add-section", second: "est-from-template" }}
           equal
         />
