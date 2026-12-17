@@ -705,8 +705,17 @@ export interface MemberSignature {
   createdAt: string;
   revokedAt?: string;
 }
+/** #795: the server's version of an estimate as this phone last knew it — its current version and that version's row_version */
+export interface EstimateBase {
+  versionId: ID;
+  rowVersion: number;
+}
+
 export interface Estimate {
   id: ID;
+  /** #795 (cloud only): the version this phone last read or saved — a save carries it, the server refuses one made from an older
+   *  version (row_version_conflict) instead of writing over it. None: made on this phone and never read back (no check) */
+  serverVersion?: EstimateBase;
   /** who made it (server: estimates.created_by) — a tech sees his own estimate (estimates_select, #1138) */
   createdBy?: ID;
   /** direction of the business (docs/specs/11-trade.md): from the lead, else the client's latest, else the only one */

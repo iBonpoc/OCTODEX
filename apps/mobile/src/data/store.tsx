@@ -20,7 +20,8 @@ import { keepTakenBack, keptHere, setMemoryRecords, sweepSoon } from "./localFil
 import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
-import { applyOp, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { applyOp, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
@@ -154,6 +155,7 @@ import {
   type ChangeOrderLine,
   type CreditApplication,
   type CreditNote,
+  EstimateBase,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -538,7 +540,9 @@ interface StoreCtx {
   /** #1304: the client of a draft changed — the untouched default follows the new client's language, an edited text stays */
   estimateTermsOnClientChange: (current: string | undefined, at: { from: TermsFor; to: TermsFor }) => string;
   /** create or update a universal estimate (draft); a new one without `doc.terms` gets estimateTerms (#1304) */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID }) => Undo;
+  /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
+   *  absent — the estimate's version in the store now (a save made at once: a module, a resave) */
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null }) => Undo;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
@@ -1197,6 +1201,10 @@ export function StoreProvider({
         try {
           // #1913: a group's price write of someone who does not see our costs (now — a role may have changed since it was
           // queued) never carries costs to the server
+          // #795: an op of this person that may move an estimate's version while a save of it waits — the version before it, so
+          // only saves made from that one follow (code-reviewer №2)
+          const movesEst = movesEstimateVersion(item.op);
+          const before = movesEst && savesWaiting(outboxRef.current, w, movesEst) ? await estimateBaseNow(movesEst) : null;
           const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId);
           inFlight.current = null;
           unmark();
@@ -1225,6 +1233,24 @@ export function StoreProvider({
             if (marked !== dbRef.current) {
               dbRef.current = marked;
               setDb(marked);
+            }
+          }
+          // #795: the estimate's version on the server now — the estimate on the phone and this person's saves still waiting
+          // take it (their own edits are no conflict); after another op on it (a send locks the version) it is read, but only
+          // when a save waits
+          const estId = sent?.estimate ? sent.estimate.id : movesEst;
+          const from = sent?.estimate ? (item.op.k === "estimate.save" ? item.op.base : undefined) : before ?? undefined;
+          const base = sent?.estimate ? sent.estimate.base : estId && before ? await estimateBaseAfter(estId, w.userId) : null;
+          if (estId && base && !stale(gen)) {
+            const rebased = rebaseEstimateSaves(outboxRef.current, w, estId, base, from);
+            if (rebased !== outboxRef.current) {
+              outboxRef.current = rebased;
+              setOutbox(outboxRef.current);
+            }
+            const known = withEstimateBase(dbRef.current, estId, base);
+            if (known !== dbRef.current) {
+              dbRef.current = known;
+              setDb(known);
             }
           }
           if (!still()) break;
@@ -1341,6 +1367,18 @@ export function StoreProvider({
           }
           // an estimate template changed on another phone first (spec 07 §12.7): this save and the later ones of the same
           // template go now (each was built on this one's version), one card, the truth read again
+          // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
+          // after five tries that hold the queue (code-reviewer №10)
+          if (item.op.k === "estimate.save" && isRowConflict(e)) {
+            outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+            opPause.current.delete(item.id);
+            deadOps.current.add(item.id);
+            dropped = true;
+            const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            if (rej) setRejected((prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej]);
+            setOutbox(outboxRef.current);
+            continue;
+          }
           if (item.op.k === "est.template.save" && isRowConflict(e)) {
             const { kept, gone } = dropTemplateOps(outboxRef.current, item.op.template.id, w);
             outboxRef.current = kept;
@@ -3068,7 +3106,7 @@ export function StoreProvider({
       },
       estimateTerms: (at) => termsForNew(dbRef.current, at),
       estimateTermsOnClientChange: (current, at) => termsOnClientChange(dbRef.current, current, at.from, at.to),
-      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0 }) => {
+      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0 }) => {
         const prev = dbRef.current.estimates.find((e) => e.id === id);
         if (prev?.status === "approved") return NO_UNDO;
         // #2406: the client of an estimate that went out is not changed by a save (the screen does not offer it; this is the other way in)
@@ -3117,7 +3155,7 @@ export function StoreProvider({
             // #4529: a new estimate on a lead, or a lead given to it — the lead is «На связи» (as the server's t60 on estimates)
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
-          { k: "estimate.save", id, versionId, customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          { k: "estimate.save", id, versionId, ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
       approveEstimate: (id, a) => {

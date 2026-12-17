@@ -631,7 +631,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
         items={[
           { value: moneyWhole(f.m.owesCents), label: f.overdue ? `${t("w2b.client.debt")} · ${t("card.sign.overdueDays", { d: f.overdue.days })}` : t("w2b.client.debt") },
           { value: moneyWhole(f.toBillCents), label: t("proto.client.tile.toBill") },
-          { value: moneyWhole(f.m.paidTotalCents), label: t("cl6.money.paid") },
+          { value: moneyWhole(f.m.paidTotalCents), label: t("proto.client.tile.paid") },
         ]}
       />
       <GroupedList>

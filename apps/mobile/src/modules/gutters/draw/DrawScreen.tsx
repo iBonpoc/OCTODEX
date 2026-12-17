@@ -57,7 +57,7 @@ import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
-import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -698,6 +698,8 @@ function DrawCanvas() {
   const downTime = useRef(0);
   /** the «joint of three ends» toast was shown in this drag (#1282) */
   const threeShown = useRef(false);
+  // #1330: the «would lie along another gutter» toast — once a drag
+  const alongShown = useRef(false);
   /** the hold that picks something up (canvas/holdLift.ts, #1272): the state of this touch, its timer, and what is lifted (the point is drawn bigger) */
   const hold = useRef<Hold>("idle");
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -735,6 +737,7 @@ function DrawCanvas() {
       downAt.current = pt(e);
       downTime.current = Date.now();
       threeShown.current = false;
+      alongShown.current = false;
       // held on an end, a corner or a downspout for longPressMs without moving: picked up AT ONCE, before the finger goes (#1272, founder
       // 12.11: «не чувствую момента, когда можно тянуть»); the drag after it has no second «взял»
       hold.current = holdBegin().hold;
@@ -823,6 +826,14 @@ function DrawCanvas() {
       if (!g) return;
       const p = plan(...pt(e));
       const d = cur.current.drawing;
+      // #1330 (П48): a frame refused because a gutter would lie along another — say so once a drag (the last frame stays)
+      const why: Refusal = {};
+      const sayAlong = () => {
+        if (!why.overlap || alongShown.current) return;
+        alongShown.current = true;
+        haptics.warning();
+        toast.show(t("mod.gutters.draw.overlapMove"));
+      };
       if (g.kind === "line" && g.pullable) {
         const run = g.pullable.before.runs.find((x) => x.id === g.pullable!.id);
         const far = Math.hypot(p[0] - g.a[0], p[1] - g.a[1]) > tolIn();
@@ -832,8 +843,9 @@ function DrawCanvas() {
           takeTick({ kind: "end", id: g.pullable.id, end: g.pullable.end }); // picked up (the «Желоб» stroke turned into a pull)
           setGhost(null);
           setSelected(g.pullable.id);
-          const sw = swingEnd(g.pullable.before, g.pullable.id, g.pullable.end, grabbedEnd(g.pullable.before, g.pullable.id, g.pullable.end, g.a, p), HELD_ORIGINAL, snapIn());
+          const sw = swingEnd(g.pullable.before, g.pullable.id, g.pullable.end, grabbedEnd(g.pullable.before, g.pullable.id, g.pullable.end, g.a, p), HELD_ORIGINAL, snapIn(), null, why);
           if (sw) setDrawing(sw.drawing);
+          sayAlong();
           return;
         }
         if (far) dragRef.current = { kind: "line", a: g.a }; // across: a new gutter, as before
@@ -847,7 +859,7 @@ function DrawCanvas() {
       }
       else if (g.kind === "ds") setDrawing(moveDs(g.before, g.id, p));
       else if (g.kind === "corner") {
-        const mv = moveCorner(g.before, g.cornerId, grabbedCorner(g.before, g.cornerId, g.from, p), g.held, g.tol, g.onEnd ?? null);
+        const mv = moveCorner(g.before, g.cornerId, grabbedCorner(g.before, g.cornerId, g.from, p), g.held, g.tol, g.onEnd ?? null, why);
         // none: the joint would land on another gutter's end, or a side would be too short — the last frame stays
         if (mv) {
           setDrawing(mv.drawing);
@@ -862,7 +874,7 @@ function DrawCanvas() {
       }
       else if (g.kind === "joint") {
         // the joint follows the finger by its move from the touch (never jumps to it): every end at it, every far end stays (#4096)
-        const mv = moveJoint(g.before, g.at, [g.at[0] + p[0] - g.from[0], g.at[1] + p[1] - g.from[1]], g.held, g.tol);
+        const mv = moveJoint(g.before, g.at, [g.at[0] + p[0] - g.from[0], g.at[1] + p[1] - g.from[1]], g.held, g.tol, why);
         // none: a side too short or inside out, or onto another gutter's end — the last frame stays
         if (mv) {
           setDrawing(mv.drawing);
@@ -873,7 +885,7 @@ function DrawCanvas() {
       }
       else if (g.kind === "run") {
         // the gutter follows the finger by its move from the touch (never jumps to it), held on a step of 45° (#4099)
-        const mv = moveRun(g.before, g.id, [p[0] - g.from[0], p[1] - g.from[1]], g.held, g.tol);
+        const mv = moveRun(g.before, g.id, [p[0] - g.from[0], p[1] - g.from[1]], g.held, g.tol, why);
         // none: a neighbour too short or turned over, a corner laid flat, an end onto another gutter's end — the last frame stays
         if (mv) {
           setDrawing(mv.drawing);
@@ -884,7 +896,7 @@ function DrawCanvas() {
       else if (g.kind === "pull") {
         // the end follows the finger (by its move from the touch): along its own line it stays straight and only grows or shrinks,
         // across it swings round the other end, held at 45° steps (#818, П30) — no corridor, no tool to switch to
-        const sw = swingEnd(g.before, g.id, g.end, grabbedEnd(g.before, g.id, g.end, g.from, p), g.held ?? null, g.tol, g.onEnd ?? null);
+        const sw = swingEnd(g.before, g.id, g.end, grabbedEnd(g.before, g.id, g.end, g.from, p), g.held ?? null, g.tol, g.onEnd ?? null, why);
         // none: the end would land on another gutter's end — the last frame stays (and is what the lift keeps)
         if (sw) {
           setDrawing(sw.drawing);
@@ -905,7 +917,8 @@ function DrawCanvas() {
           }
         }
       }
-      else setDrawing(moveEnd(g.before, g.id, g.end, p, tolIn()));
+      else setDrawing(moveEnd(g.before, g.id, g.end, p, tolIn(), why));
+      sayAlong();
     },
     onDeactivate: (e) => {
       const g = dragRef.current;
