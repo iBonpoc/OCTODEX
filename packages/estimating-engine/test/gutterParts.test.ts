@@ -228,8 +228,8 @@ describe("sizing (spec П4, worked example 1,800 sq ft, 6/12, Los Angeles)", () 
     const eave = sizeGutterRun({ planAreaSqFt: 900, risePer12: 6, rainInHr: 8, runLengthIn: 480 });
     expect(eave.load.toString()).toBe("7920");
     expect(eave.gutter).toBe("k6");
-    // 990 adjusted sq ft: 2 × 2x3 or 1 × 3x4
-    expect(eave.downspouts).toEqual({ "2x3": 2, "3x4": 1 });
+    // 990 adjusted sq ft: 3 × 2x2 (#495 а: 400 sq ft by its cross-section), 2 × 2x3 or 1 × 3x4
+    expect(eave.downspouts).toEqual({ "2x2": 3, "2x3": 2, "3x4": 1 });
   });
   it("a 60 ft run needs at least 2 downspouts by length", () => {
     expect(sizeGutterRun({ planAreaSqFt: 300, risePer12: 4, rainInHr: 2, runLengthIn: 720 }).downspouts["3x4"]).toBe(2);
@@ -900,7 +900,7 @@ describe("«Расход v2» PR-1б: Д6, Д7, Р4 — bends on site", () => {
     expect(dsLine(parts({ elbows: undefined })).why!.params.lengthIn).toBe(138);
     expect(dsLine(parts({ elbows: undefined }, { bendInBySize: { "3x4": 8 } })).why!.params.lengthIn).toBe(144);
     // the table is merged: 2x3 keeps its 6″ when the company changes 3x4
-    expect(resolveGutterRules({ bendInBySize: { "3x4": 8 } }).bendInBySize).toEqual({ "2x3": 6, "3x4": 8, "4x5": 6 });
+    expect(resolveGutterRules({ bendInBySize: { "3x4": 8 } }).bendInBySize).toEqual({ "2x2": 6, "2x3": 6, "3x4": 8, "4x5": 6 });
     const odd = computeGutterParts({ runs: [run({ id: "1", lengthIn: 240 })], corners: [], downspouts: [ds({ id: "d", runId: "1", dsStyle: "plain", size: "5x6", elbows: undefined })] }, { bendInDefault: 7 }).parts;
     expect(odd.find((p) => p.key === "ds.rect.5x6.plain.alu.white")!.why!.params.lengthIn).toBe(141);
     // a size named like an object's own word never reads the prototype: the default, not NaN
@@ -1112,5 +1112,28 @@ describe("#4190: an extension's length is bought as pipe — the sticks only (sp
   it("С5: what only comes off and an outlet only buy no pipe for an extension", () => {
     expect(q(one({}, [{ ...ext(48), install: false }]).parts, "dsstick.rect.3x4.alu.white")).toBeUndefined();
     expect(q(one({}, [{ ...ext(48), outletOnly: true }]).parts, "dsstick.rect.3x4.alu.white")).toBeUndefined();
+  });
+});
+
+// #495 а (founder 09.11, 17.12 #4583 «А»): a 2×2 downspout — the size tables have it, so nothing of it falls out of the estimate
+describe("#495 а: 2×2 downspout", () => {
+  it("С2: a coil strap is cut for it (10″ a strap), not advice «strip size unknown»", () => {
+    const r = one({}, [{ size: "2x2", wall: "coil_strap" }]);
+    expect(r.advice.some((a) => a.code === "strip_size_unknown")).toBe(false);
+    expect(q(r.parts, "flat_coil")).toBe("2"); // 2 straps × 10″ = 20″ → 2 ft (3×4: 2 × 16″ → 3 ft)
+  });
+  it("С2: the pipe and its elbows are 2×2 parts (the same lines as 2×3, its own size)", () => {
+    const k2 = keys(one({}, [{ size: "2x2" }]).parts).filter((k) => /\b2x2\b/.test(k));
+    const k3 = keys(one({}, [{ size: "2x3" }]).parts).filter((k) => /\b2x3\b/.test(k));
+    expect(k2.length).toBeGreaterThan(0);
+    expect(k2.map((k) => k.replace(/\b2x2\b/g, "S")).sort()).toEqual(k3.map((k) => k.replace(/\b2x3\b/g, "S")).sort());
+  });
+  it("С2: a plain one bent in place: its own bend allowance from the table", () => {
+    expect(DEFAULT_GUTTER_RULES.bendInBySize["2x2"]).toBe(6);
+    expect(fieldBendOf({ shape: "rect", size: "2x2", dsStyle: "plain" }).perBendIn).toBe(6);
+  });
+  it("the sizing advice counts 2×2 too — more of them than 2×3 for the same roof", () => {
+    const s = sizeGutterRun({ planAreaSqFt: 1200, risePer12: 6, rainInHr: 5, runLengthIn: 240 });
+    expect(s.downspouts["2x2"]).toBeGreaterThan(s.downspouts["2x3"]!);
   });
 });

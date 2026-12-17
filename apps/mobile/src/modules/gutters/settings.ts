@@ -21,7 +21,7 @@ import {
 } from "@octo/estimating-engine";
 import { moduleUsable, type ModuleAccess } from "@/modules/registry";
 import { isLenFormat, type LenFormat } from "./canvas/format";
-import { COLORS, DEFAULT_SIZE, DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, wallValue, WALLS, type Wall } from "./canvas/attrs";
+import { COLORS, DEFAULT_SIZE, usualDsSize, DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, wallValue, WALLS, type Wall } from "./canvas/attrs";
 
 export type DsShape = (typeof DS_SHAPES)[number];
 
@@ -229,6 +229,8 @@ function stock(d: Record<string, unknown>, offer: Offer, palette: string[], fall
 export const readLenFormat = (v: unknown): LenFormat => (isLenFormat(v) ? v : "ftin");
 
 /** the settings as the canvas uses them: always complete and valid, whatever was stored */
+export { usualDsSize };
+
 export function choicesFor(raw: unknown): Choices {
   const r = obj(raw);
   const offer = readOffer(r);
@@ -288,7 +290,8 @@ export function choicesFor(raw: unknown): Choices {
   const shape = one(dr.shape, DS_SHAPES, "rect");
   const ds: DsDefaults = {
     shape,
-    size: one(dr.size, offer.dsSizes[shape], offer.dsSizes[shape][0]!),
+    // #495 а: the usual size, else the nearest LARGER one offered (2×2 is first in the list — never the default by that alone), else the largest smaller
+    size: one(dr.size, offer.dsSizes[shape], usualDsSize(shape, offer.dsSizes[shape])),
     dsStyle: one(dr.dsStyle, offer.dsStyles, "plain"),
     ...stock(dr, offer, palette, { material: "aluminum", color: "white" }),
     bottom: one(dr.bottom, offer.bottoms, "none"), // G2: a new downspout has nothing at the bottom unless the company says (founder 23.11 05:25)
