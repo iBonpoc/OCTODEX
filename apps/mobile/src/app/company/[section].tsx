@@ -21,6 +21,7 @@ import { useToast } from "@/ui/overlays";
 import { Card, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
 import { useConfirm } from "@/ui/confirmDialog";
+import { useLeaveGuard } from "@/ui/templates";
 import { seeCosts } from "@/features/access";
 import { companyMarkupBps, markupCandidates } from "@/data/companyMarkup";
 import { MarkupInput, MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
@@ -61,6 +62,12 @@ export default function CompanySection() {
   const [dialog, ask] = useConfirm();
   const markupUndo = () =>
     step === "documents" && !ro && seesCosts && mk !== null && !mkBad && mk !== c?.materialMarkupBps ? store.setCompanyMaterialMarkup(mk) : null;
+  // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while this step has unsaved edits — the step's
+  // fields (a list section — contacts, licenses — saves each row itself) or a typed markup (crm-review of #2437 Б); after «Сохранить»,
+  // «Пропустить» or the wizard's «Назад» (it keeps what is typed) the screen goes on its own — `lift` first
+  const listSection = step === "contacts" || step === "licenses";
+  const markupDirty = step === "documents" && !ro && seesCosts && mk !== (c?.materialMarkupBps ?? null);
+  const guard = useLeaveGuard({ dirty: !ro && ((!listSection && !!draft && JSON.stringify(draft) !== opened.current) || markupDirty), back });
 
   if (!c || !draft) {
     return (
@@ -70,19 +77,7 @@ export default function CompanySection() {
     );
   }
   const set = (p: Partial<Company>) => setDraft((d) => (d ? { ...d, ...p } : d));
-  const markupDirty = step === "documents" && !ro && seesCosts && mk !== (c.materialMarkupBps ?? null);
-  const askLeave = async (proceed: () => void) => {
-    const k = await ask({
-      title: t("tpl.leaveTitle"),
-      text: t("tpl.leaveText"),
-      actions: [
-        { key: "stay", label: t("fr8.tab.stay"), tone: "cancel", testID: "co-leave-stay" },
-        { key: "leave", label: t("tpl.leave"), tone: "danger", testID: "co-leave-go" },
-      ],
-      testID: "co-leave-ask",
-    });
-    if (k === "leave") proceed();
-  };
+
   const candidates = step === "documents" && seesCosts ? markupCandidates(store.db.catalog).length : 0;
   const applyMarkup = async () => {
     const pct = markupPct(companyMarkupBps(c));
@@ -100,6 +95,7 @@ export default function CompanySection() {
     if (r.n) toast.show(t("cmk.applied", { pct, n: String(r.n) }), r.undo);
   };
   const goNext = () => {
+    guard.lift();
     const next = steps[idx + 1];
     if (isWizard && next) router.replace(`/company/${next}?wizard=1`);
     else if (isWizard) router.replace("/today");
@@ -113,11 +109,12 @@ export default function CompanySection() {
     const undo1 = markupUndo();
     const undo = undo1 ? store.undoTogether([undo0, undo1]) : undo0;
     toast.show(store.online ? t("co.saved") : t("offline.queued"), undo);
+    // saved: what is on the screen now is the step «as it is» — a «назад» after it does not ask (#2010)
+    opened.current = JSON.stringify(draft);
     // a new markup and materials without one: the screen stays — its next step «Применить N% к материалам» is here (crm-review)
     if (undo1 && !isWizard && candidates > 0) return;
     goNext();
   };
-  const listSection = step === "contacts" || step === "licenses";
   // #2002 (founder 17.11): «Назад» to the step before — what is typed here is kept (saved as «Сохранить» saves it, quietly),
   // the step before opens with its own fields and its own «Сохранить и дальше» (its required fields are asked there again)
   const prev = isWizard && idx > 0 ? steps[idx - 1] : undefined;
@@ -131,6 +128,7 @@ export default function CompanySection() {
       store.saveCompany({ ...patch, skipped: draft.skipped.filter((s) => s !== step) });
     }
     if (!ro) markupUndo();
+    guard.lift();
     router.replace(`/company/${prev}?wizard=1`);
   };
   const skip = () => {
@@ -144,10 +142,8 @@ export default function CompanySection() {
       title={t(stepTitle(step))}
       // #4358 вариант А: the screen's hint is in «?» (not a paragraph over the first block); rule 33 — with where the prices are
       help={step === "documents" ? { body: t(stepHint(step)), to: { href: "/catalog", label: t("cmk.help.toCatalog") } } : undefined}
-      back={back}
+      back={guard.back}
       subtitle={isWizard ? t("co.stepOf", { i: idx + 1, n: steps.length }) : undefined}
-      // crm-review of #2437 Б: a markup typed and not saved is not dropped silently by «‹» / Esc
-      onLeave={markupDirty ? (proceed) => void askLeave(proceed) : undefined}
     >
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       {step === "documents" ? null : (
@@ -349,6 +345,7 @@ export default function CompanySection() {
       )}
       {isWizard && !ro ? <Button label={t("co.skip")} variant="ghost" full onPress={skip} /> : null}
       {dialog}
+      {guard.sheet}
     </Screen>
   );
 }

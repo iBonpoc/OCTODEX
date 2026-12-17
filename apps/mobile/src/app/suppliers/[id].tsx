@@ -23,6 +23,7 @@ import { Button, ChoiceChips, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardList, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
+import { useLeaveGuard } from "@/ui/templates";
 import { ListCard } from "@/ui/listCard";
 import { NotFound } from "@/ui/emptyStates";
 import { type GuardedUndo } from "@/data/undo";
@@ -43,6 +44,14 @@ export default function SupplierScreen() {
   const [taxText, setTaxText] = useState(() => (found?.taxBps === undefined ? "" : String(found.taxBps / 100)));
   const set = (p: Partial<Supplier>) => setS((x) => ({ ...x, ...p }));
   const back = () => (router.canGoBack() ? router.back() : router.replace("/suppliers"));
+  // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the supplier differs from what opened (or
+  // from what was last saved here); after «Сохранить», «Применить» or «В архив» the screen goes on its own (`done`)
+  const opened = useRef(JSON.stringify([s, taxText]));
+  const guard = useLeaveGuard({ dirty: JSON.stringify([s, taxText]) !== opened.current, back });
+  const done = () => {
+    guard.lift();
+    back();
+  };
   const form = useRequiredForm();
   const submit = () =>
     form.submit(
@@ -70,13 +79,14 @@ export default function SupplierScreen() {
     const undoRate = rateChanged ? store.setSupplierTax(s.id, s.taxBps) : undefined;
     undoRef.current = undoRate ? store.undoTogether([undoSave, undoRate]) : undoSave;
     toast.show(t("sup.saved", { name: s.name.trim() }), undoRef.current);
+    opened.current = JSON.stringify([s, taxText]);
     // the tax changed and some of its items count with another one: ask before changing their prices
     const other = costs && !rateChanged ? itemsWithOtherTax(store.db, { ...s, taxBps: s.taxBps }) : [];
     if (found && s.taxBps !== undefined && s.taxBps !== found.taxBps && other.length) {
       setAsk({ n: other.length, pct: (s.taxBps / 100).toString() });
       return;
     }
-    back();
+    done();
   };
   const apply = () => {
     const n = ask?.n ?? 0;
@@ -86,11 +96,11 @@ export default function SupplierScreen() {
     // the supplier's save already sent — only «Применить» (applyTaxUndo)
     toast.show(t("sup.applied", { n }), applyTaxUndo(store.undoTogether, undoSave, undoApply));
     setAsk(null);
-    back();
+    done();
   };
   const archive = (active: boolean) => {
     toast.show(t(active ? "sup.restoredToast" : "sup.archivedToast", { name: s.name }), store.setSupplierActive(s.id, active));
-    back();
+    done();
   };
   // an address of a supplier that is not on the phone (not loaded yet, another company's, archived elsewhere) is not a
   // new one: a form with a fresh id would make a double (review SUP1 №4)
@@ -106,7 +116,7 @@ export default function SupplierScreen() {
   const terms: TermsKey = s.terms ?? "none";
 
   return (
-    <Screen form title={found ? t("sup.edit") : t("sup.new")} back={back}>
+    <Screen form title={found ? t("sup.edit") : t("sup.new")} back={guard.back}>
       <FieldGroup>
         <View testID="sup-name">
           <TextField type="company" value={s.name} onChangeText={(v) => set({ name: v })} placeholder={t("sup.name")} label={t("sup.nameLabel")} field={form.field("name")} />
@@ -203,15 +213,16 @@ export default function SupplierScreen() {
         </>
       ) : null}
 
-      <Sheet visible={!!ask} onClose={() => { setAsk(null); back(); }} title={t("sup.applyTitle", { pct: ask?.pct ?? "", n: ask?.n ?? 0 })}>
+      <Sheet visible={!!ask} onClose={() => { setAsk(null); done(); }} title={t("sup.applyTitle", { pct: ask?.pct ?? "", n: ask?.n ?? 0 })}>
         <View style={{ gap: space[3] }}>
           <T v="body">{t("sup.applyHint")}</T>
           <View testID="sup-apply">
             <Button label={t("sup.apply")} icon="check" full onPress={apply} />
           </View>
-          <Button label={t("sup.notNow")} variant="ghost" full onPress={() => { setAsk(null); back(); }} />
+          <Button label={t("sup.notNow")} variant="ghost" full onPress={() => { setAsk(null); done(); }} />
         </View>
       </Sheet>
+      {guard.sheet}
     </Screen>
   );
 }
