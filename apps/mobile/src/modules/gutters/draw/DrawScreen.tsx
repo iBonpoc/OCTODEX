@@ -58,7 +58,7 @@ import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
-import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -1350,7 +1350,7 @@ function DrawCanvas() {
     ? partWindowFor("run", "part", { n: nos.run.get(sel.id) ?? 1 })
     : sel.outletOnly
     ? partWindowFor("ds", "part", { n: nos.outlet.get(sel.id) ?? 1, outlet: true }) // #4160: «Outlet № 1», the outlets' own count
-    : partWindowFor("ds", "part", { n: nos.ds.get(sel.id) ?? 1 });
+    : partWindowFor("ds", "part", { n: nos.ds.get(sel.id) ?? 1, chain: !!sel.chain }); // долги #4607: «Rain Chain № 1», not «Downspout № 1»
   // #4155 (founder 10.12: «сверху, где написано, допустим, gutter 1, должно быть написано, какой это стиль гаттера… и размер»): a gutter's
   // window is titled by its kind — «K-Style 5″»; «Gutter N» stays on the canvas and in the estimate
   const runKindText = (r: DrawnRun) => kindTextOf(t, r.attrs); // #4177: one function with the drawing's checks (`draw/kindText.ts`)
@@ -1554,10 +1554,11 @@ function DrawCanvas() {
     const before = cur.current.drawing;
     const was = before.downspouts.find((x) => x.id === id);
     if (!was) return;
-    const next = setDsAttrs(before, id, { outletOnly: was.outletOnly ? undefined : true }, cur.current.ch);
+    // долги #4607: a chain left as an outlet only is no chain any more (`outletPatch`); «Вернуть» puts it back whole — `was`
+    const next = setDsAttrs(before, id, outletPatch(was), cur.current.ch);
     if (next === before) return;
     commit(next, before);
-    toast.show(t(was.outletOnly ? "mod.gutters.outlet.unmade" : "mod.gutters.outlet.made"), localUndo(() => {
+    toast.show(t(was.outletOnly ? "mod.gutters.outlet.unmade" : was.chain ? "mod.gutters.chain.made" : "mod.gutters.outlet.made"), localUndo(() => {
       const now = cur.current.drawing;
       if (now.downspouts.some((x) => x.id === id)) commit({ ...now, downspouts: now.downspouts.map((x) => (x.id === id ? was : x)) }, now, true);
     }));

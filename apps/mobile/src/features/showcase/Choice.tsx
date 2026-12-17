@@ -124,6 +124,7 @@ export function ChoiceSection() {
           ]}
           // #495 а PR-2 (DS §А2б): another kind of the same choice — its own row under the four, the same width
           more={[{ key: "chain", label: t("ds.ch.tile.k.chain"), icon: "dsChain" }]}
+          moreLabel={t("ds.ch.tile.moreLabel")}
           value={dsKind}
           onChange={setDsKind}
         />

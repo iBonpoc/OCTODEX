@@ -86,6 +86,7 @@ export function OptionTiles<K extends string>({
   onChange,
   action,
   more,
+  moreLabel,
   testID,
 }: {
   /** what the group is a choice of — read with it («Угол») */
@@ -98,6 +99,8 @@ export function OptionTiles<K extends string>({
   /** #495 а (DS §А2б, design-review 17.12): another choice of the same group, other in kind («Rain Chain» under the four pipes) — a second
    *  row on the left, each tile the width and height of the first row's; one `radiogroup` for both rows, the arrows go through all */
   more?: { key: K; label: string; icon: IconKey }[];
+  /** долги #4607 (DS §А2б): the words over the second row («Вместо downspout») — why it stands apart; none — no line */
+  moreLabel?: string;
   /** each tile — `<testID>-<key>`; its mark — `<testID>-<key>-check` */
   testID?: string;
 }) {
@@ -126,12 +129,15 @@ export function OptionTiles<K extends string>({
         </View>
         {/* the second row (#495 а): the first row's n cells, the tiles in the first ones, the rest empty — so each is as wide */}
         {more?.length ? (
+          <View style={{ gap: space[1] }}>
+          {moreLabel ? <View testID={testID ? `${testID}-more-label` : undefined}><T v="caption" tone="mut">{moreLabel}</T></View> : null}
           <View testID={testID ? `${testID}-more` : undefined} style={{ flexDirection: "row", gap: space[2] }}>
             {Array.from({ length: Math.max(n, more.length) }, (_, i) => more[i]).map((it, i) => (
               <View key={it?.key ?? `empty-${i}`} style={{ flex: 1 }}>
                 {it ? <Tile dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} /> : null}
               </View>
             ))}
+          </View>
           </View>
         ) : null}
       </View>
