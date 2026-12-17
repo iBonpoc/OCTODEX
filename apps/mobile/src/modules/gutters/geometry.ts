@@ -284,6 +284,18 @@ export function overlapsRun(d: Pick<Drawing, "runs">, a: P, b: P, story: number,
   });
 }
 
+/** how far gutter `r` lies along gutter `o` (#1330): the length of their common stretch, inches — 0 on another storey, off its line, or touching at a point */
+export function alongLenIn(r: Pick<DrawnRun, "a" | "b" | "attrs">, o: Pick<DrawnRun, "a" | "b" | "attrs">, tolIn = 1): number {
+  if (!sameStory(r, o)) return 0;
+  const L = dist(o.a, o.b);
+  if (L < 1e-6) return 0;
+  const u: P = [(o.b[0] - o.a[0]) / L, (o.b[1] - o.a[1]) / L];
+  const along = (p: P) => (p[0] - o.a[0]) * u[0] + (p[1] - o.a[1]) * u[1];
+  const across = (p: P) => Math.abs(-(p[0] - o.a[0]) * u[1] + (p[1] - o.a[1]) * u[0]);
+  if (across(r.a) > tolIn || across(r.b) > tolIn) return 0;
+  return Math.max(0, Math.min(L, Math.max(along(r.a), along(r.b))) - Math.max(0, Math.min(along(r.a), along(r.b))));
+}
+
 /**
  * the groups of gutters that lie on each other: none in a sound drawing, but an old one may have them. The one kept is the
  * one with the smallest id — NOT the first in the array: a sync reorders it (and a saved row went to the end before #4230),

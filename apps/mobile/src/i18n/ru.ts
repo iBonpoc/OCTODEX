@@ -3938,6 +3938,7 @@ export const ru = {
   "mod.gutters.draw.hint.move": "Зажмите конец или угол и тяните — он двигается свободно, с прилипанием к 45° и 90°",
   "mod.gutters.draw.dupRun": "Такой gutter уже есть — линия не добавлена",
   "mod.gutters.draw.overlapRun": "Линия лежит вдоль gutter — не добавлена. Чтобы удлинить gutter, тяните его конец",
+  "mod.gutters.draw.overlapMove": "Gutter лёг бы вдоль другого — не сдвинут: материал посчитался бы дважды",
   "mod.gutters.draw.dupCleaned": "Убран лишний gutter, лежавший поверх другого",
   "mod.gutters.draw.hint.threeEnds": "Стык из трёх концов не двигается — двигайте gutter по одному",
   "mod.gutters.draw.hint.threeJoin": "Стык из трёх концов не делаем — конец остаётся на месте",
