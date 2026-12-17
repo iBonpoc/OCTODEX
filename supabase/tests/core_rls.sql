@@ -24054,16 +24054,34 @@ update public.estimates set lead_id = '27130000-0000-4000-8000-000000000006' whe
 :as_super
 select tst.ok((select status = 'contacted' from public.leads where id = '27130000-0000-4000-8000-000000000006'),
   'T722 an estimate given a new lead later moves it');
--- T723 (security check №1): a link to a lead the person does not see moves nothing — the tech's estimate or measurement
--- pointing at the office's new lead (the function reads the caller as the triggers do)
+-- T723 (security check №1): a link to a lead the person does not see moves nothing — the tech's estimate on the property of
+-- his visit pointing at the office's new lead (estimates_insert holds the company only)
 insert into public.leads (id, company_id, source_id, contact_name, phone) values
-  ('27130000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', null, 'T723 office''s', '+13235550723');
-set request.jwt.claim.sub = 'a7130000-0000-4000-8000-000000000001';
-select app.lead_work_started('ca000000-0000-0000-0000-000000000000', '27130000-0000-4000-8000-000000000007', now(), 'estimate');
-reset request.jwt.claim.sub;
+  ('27130000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', null, 'T723 office''s', '+13235550723'),
+  ('27130000-0000-4000-8000-00000000000a', 'ca000000-0000-0000-0000-000000000000', null, 'T726 tech''s', '+13235550726');
+update public.leads set assigned_to = 'a7130000-0000-4000-8000-000000000001' where id = '27130000-0000-4000-8000-00000000000a';
+insert into public.visits (id, company_id, property_id, starts_at, ends_at) values
+  ('f7130000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'd1a00000-0000-0000-0000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f7130000-0000-4000-8000-000000000001', 'a7130000-0000-4000-8000-000000000001');
+:as_tech713
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+  ('07130000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-000000000007', 'T723');
+:as_super
 select tst.ok((select status = 'new' and first_response_at is null from public.leads where id = '27130000-0000-4000-8000-000000000007')
           and tst.cnt($q$select 1 from public.activities where subject_id = '27130000-0000-4000-8000-000000000007'$q$) = 0,
-  'T723 a tech''s link to a lead he does not see does not move it');
+  'T723 a tech''s estimate linked to a lead he does not see does not move it');
+-- T726: …and his estimate on his own new lead does (the lead's status is not his to write — the server moves it)
+:as_tech713
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+  ('07130000-0000-4000-8000-00000000000a', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001',
+   'd1a00000-0000-0000-0000-000000000001', '27130000-0000-4000-8000-00000000000a', 'T726');
+:as_super
+select tst.ok((select status = 'contacted' from public.leads where id = '27130000-0000-4000-8000-00000000000a')
+          and tst.cnt($q$select 1 from public.activities where subject_id = '27130000-0000-4000-8000-00000000000a' and kind = 'status'
+                          and meta->>'via' = 'estimate' and actor_id = 'a7130000-0000-4000-8000-000000000001'$q$) = 1,
+  'T726 a tech''s estimate on his own new lead moves it, the line is his');
 -- T724 (security check №2): a back-dated phone time never puts the first reply before the lead came
 insert into public.leads (id, company_id, source_id, contact_name, phone) values
   ('27130000-0000-4000-8000-000000000008', 'ca000000-0000-0000-0000-000000000000', null, 'T724 back-dated', '+13235550724');
@@ -24076,9 +24094,9 @@ insert into public.leads (id, company_id, source_id, contact_name, phone) values
   ('27130000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', null, 'T725 reason', '+13235550725');
 select app.lead_work_started('ca000000-0000-0000-0000-000000000000', '27130000-0000-4000-8000-000000000009', now(), 'estimate');
 select tst.ok(current_setting('app.status_reason', true) = 'outer'
-          and (select reason = 'work_started' from public.status_events where entity_id = '27130000-0000-4000-8000-000000000009'),
+          and (select reason = 'work_started' from public.status_events where entity_id = '27130000-0000-4000-8000-000000000009' and to_status = 'contacted'),
   'T725 the outer reason stays, the journal says «work_started»');
 rollback;
-\echo 'T713-T725 the first estimate or a drawn measurement moves a new lead ok'
+\echo 'T713-T726 the first estimate or a drawn measurement moves a new lead ok'
 
 \echo 'ALL TESTS PASSED'
