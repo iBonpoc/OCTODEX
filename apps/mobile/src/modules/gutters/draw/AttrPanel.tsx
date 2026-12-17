@@ -357,8 +357,9 @@ function ChainView({ ds, onAttrs, ch, run, title, onRun, onKind, onOutlet, rules
         <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={t(k("heightAutoFt"), { ft: ln.ft })} label={t("mod.gutters.chain.len")} />
       </FieldRow>
       {onKind ? <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View> : <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain />}
-      {/* as a pipe's (#4160): an action done at once, «Вернуть» 5 s brings the chain back */}
-      {onOutlet ? <ActionRow testID="attr-outlet-make" icon="outlet" label={t("mod.gutters.outlet.make")} onPress={onOutlet} /> : null}
+      {/* as a pipe's (#4160): the same place, icon and testID, done at once, «Вернуть» 5 s brings the chain back; its words say what goes
+          away — the chain (design-review долги #4607) */}
+      {onOutlet ? <ActionRow testID="attr-outlet-make" icon="outlet" label={t("mod.gutters.chain.make")} onPress={onOutlet} /> : null}
     </>
   );
 }

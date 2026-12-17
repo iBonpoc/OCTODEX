@@ -1558,7 +1558,7 @@ function DrawCanvas() {
     const next = setDsAttrs(before, id, outletPatch(was), cur.current.ch);
     if (next === before) return;
     commit(next, before);
-    toast.show(t(was.outletOnly ? "mod.gutters.outlet.unmade" : "mod.gutters.outlet.made"), localUndo(() => {
+    toast.show(t(was.outletOnly ? "mod.gutters.outlet.unmade" : was.chain ? "mod.gutters.chain.made" : "mod.gutters.outlet.made"), localUndo(() => {
       const now = cur.current.drawing;
       if (now.downspouts.some((x) => x.id === id)) commit({ ...now, downspouts: now.downspouts.map((x) => (x.id === id ? was : x)) }, now, true);
     }));

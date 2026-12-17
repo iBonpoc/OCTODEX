@@ -5,8 +5,8 @@
  *   why), no elbows, offsets, bottom or top; saved — the store has `chain: true` and the pipe it was under it;
  * - С4: the review «Что на доме» has a «Rain Chain» card (1 шт, 10′ — one storey), no downspout card;
  * - С6: back to a pipe — the store loses `chain`, the size is the one it had.
- * Долги #4607: the chain's window is «Rain Chain № 1»; the second row of the kind's tiles has its words «Вместо трубы»; the kind page of
- * a chain says the pipe comes back with its size; «Убрать downspout, оставить outlet» on a chain (no chain left, «Вернуть» brings it
+ * Долги #4607: the chain's window is «Rain Chain № 1»; the second row of the kind's tiles has its words «Вместо downspout»; the kind page of
+ * a chain says the pipe comes back with its size; «Убрать цепь, оставить outlet» on a chain (no chain left, «Вернуть» brings it
  * back); an outlet only picked as a chain is a chain, no more an outlet.
  * Finds things by testID and the stored drawing; waits on what it checks.
  */
@@ -54,10 +54,10 @@ exports.run = async (h) => {
   await kindFor(p, "attr-ds-kind");
   h.expect((await tid("attr-ds-kind").getByRole("radio").count()) === 5, "С3: «Вид downspout» has five tiles — the fifth «Rain Chain»");
   // долги #4607: the second row has its words; a pipe's kind page keeps its own hint
-  await textIs("attr-ds-kind-more-label", "^Вместо трубы$", "the second row of the tiles says «Вместо трубы»");
+  await textIs("attr-ds-kind-more-label", "^Вместо downspout$", "the second row of the tiles says «Вместо downspout»");
   {
     const lab = await tid("attr-ds-kind-more-label").first().boundingBox(), tile = await tid("attr-ds-kind-chain").first().boundingBox();
-    h.expect(lab && tile && lab.y + lab.height <= tile.y + 1 && Math.abs(lab.x - tile.x) <= 1, "«Вместо трубы» stands over «Rain Chain», on its left edge");
+    h.expect(lab && tile && lab.y + lab.height <= tile.y + 1 && Math.abs(lab.x - tile.x) <= 1, "«Вместо downspout» stands over «Rain Chain», on its left edge");
   }
   await textIs("attr-ds-kind-hint", "Другой вид берёт свой обычный размер", "a pipe's kind page keeps its hint");
   await h.shot("chain-kind");
@@ -95,7 +95,7 @@ exports.run = async (h) => {
   await openDsMenu(p, [mb.x + mb.width / 2, mb.y + mb.height / 2]);
   await tid("attr-chain-hint").first().waitFor({ timeout: 8000 });
   await kindFor(p, "attr-ds-kind");
-  await textIs("attr-ds-kind-hint", "Прежняя труба вернётся со своим размером", "долги #4607: a chain's kind page — the pipe comes back with its size");
+  await textIs("attr-ds-kind-hint", "Прежний downspout вернётся со своим размером", "долги #4607: a chain's kind page — the pipe comes back with its size");
   await h.shot("chain-kind-page");
   await pickDsKind(p, "rectPlain");
   await tid("attr-elbow-qty").first().waitFor({ timeout: 5000 });
@@ -112,10 +112,11 @@ exports.run = async (h) => {
   await openDsMenu(p, await markAt());
   await tid("attr-outlet-make").first().waitFor({ timeout: 5000 });
   await h.shot("chain-outlet-action");
+  await textIs("attr-outlet-make", "^Убрать цепь, оставить outlet$", "the chain's action says the chain goes away");
   await tid("attr-outlet-make").first().click();
   if (!wide) await sheetGone(p);
   await dsIs("a.outletOnly === true && !a.chain && a.size === " + JSON.stringify(size0), "a chain left as an outlet: an outlet only, no chain, the pipe's size kept");
-  await pressUndo(p);
+  await pressUndo(p, "Цепь убрана, outlet остался");
   await dsIs("a.chain === true && !a.outletOnly", "«Вернуть» brings the chain back");
 
   // an outlet only picked as a chain (С3: the tiles' patch drops `outletOnly`)
