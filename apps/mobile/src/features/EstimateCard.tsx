@@ -764,7 +764,8 @@ function useSendGo(e: Estimate, force: boolean) {
     const pre = beforeSend(store.db, e, { force });
     if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint")), null) : null;
     if (notes.length && !force) return null;
-    const token = e.token ?? newToken();
+    // a revoked link is replaced by a new token — the same one in the message and in the store's send (store.sendEstimate)
+    const token = !e.linkRevokedAt && e.token ? e.token : newToken();
     return { token, url: clientLink(token), ...(pre.resave ? { resave: pre.resave } : {}) };
   };
   /** the store's send — into the queue at once (rule 6), its undo (rule 5); a taxed draft of a client who became «Без налога» is
@@ -772,11 +773,6 @@ function useSendGo(e: Estimate, force: boolean) {
   const commit = (r: { token: string; resave?: EstimateDoc }): GuardedUndo => {
     if (r.resave) store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: r.resave, leadId: e.leadId });
     return store.sendEstimate(e.id, r.token);
-  };
-  /** both at once (the send sheet's own ways) */
-  const queue = (): { undo: GuardedUndo; url: string } | null => {
-    const r = ready();
-    return r ? { undo: commit(r), url: r.url } : null;
   };
   /** what goes to the client once the send is final: the SMS / mail with the link, or the link copied */
   const deliver = async (how: "sms" | "email" | "copy", url: string): Promise<boolean> => {
@@ -802,7 +798,7 @@ function useSendGo(e: Estimate, force: boolean) {
     toast.show(how === "copy" ? t("est.linkCopiedSend") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
     return true;
   };
-  return { customer, notes, issues, go, queue, deliver };
+  return { customer, notes, issues, go, deliver };
 }
 
 /**

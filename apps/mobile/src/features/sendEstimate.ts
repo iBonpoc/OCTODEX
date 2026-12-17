@@ -19,14 +19,17 @@ export function clientLink(token: string): string {
 }
 
 /** The number and the address come from outside (web forms, marketplaces): links only through contactLinks (security-check). */
+/** #1883: no usable number / address — no window opens, and the caller must not mark anything sent (it throws, never «ok») */
 export async function openSms(phone: string, body: string) {
   const href = smsHref(phone, body, Platform.OS);
-  if (href) await Linking.openURL(href);
+  if (!href) throw new Error("no phone to text");
+  await Linking.openURL(href);
 }
 
 export async function openEmail(email: string, subject: string, body: string) {
   const href = mailtoHref(email, { subject, body });
-  if (href) await Linking.openURL(href);
+  if (!href) throw new Error("no email address");
+  await Linking.openURL(href);
 }
 
 export async function copyText(s: string) {
