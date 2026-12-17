@@ -1110,6 +1110,36 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     const ops = (stored() as unknown as { op: { k: string; was?: object } }[]).filter((x) => x.op.k === "customer.update");
     expect(ops.map((x) => x.op.was)).toEqual([{ firstName: "Opened" }, { lastName: "" }, undefined]);
   });
+  it("#795 PR-3: a job's tax, type, tags and category carry what the phone had when it wrote", async () => {
+    const r = await start();
+    const st = v(r) as unknown as {
+      db: { jobs: { id: string; tagIds?: string[]; jobTypeId?: string; serviceCategoryId?: string; taxEnabled?: boolean; taxRateBps?: number }[] };
+      setJobTax: (id: string, t: object) => void; setJobType: (id: string, t: string | null) => void;
+      setJobTags: (id: string, t: string[]) => void; setJobCategory: (id: string, c: string | undefined) => void;
+    };
+    const j = st.db.jobs[0]!;
+    st.setJobTax(j.id, { taxEnabled: true, taxRateBps: 888, taxRatePpm: 88750 });
+    st.setJobType(j.id, U(81));
+    st.setJobTags(j.id, [U(82)]);
+    st.setJobCategory(j.id, U(83));
+    await wait(300);
+    const ops = (stored() as unknown as { op: { k: string; was?: object; base?: string[] } }[]).map((x) => x.op).filter((o) => o.k.startsWith("job."));
+    expect(ops.find((o) => o.k === "job.update" && "taxEnabled" in o)?.was).toEqual({ taxEnabled: !!j.taxEnabled, taxRateBps: j.taxRateBps ?? 0 });
+    expect(ops.find((o) => o.k === "job.update" && "jobTypeId" in o)?.was).toEqual({ jobTypeId: j.jobTypeId ?? null });
+    expect(ops.find((o) => o.k === "job.tags")?.base).toEqual(j.tagIds);
+    expect(ops.find((o) => o.k === "job.category")?.was).toEqual({ serviceCategoryId: j.serviceCategoryId ?? null });
+  });
+  it("#795 PR-3: a job's tags refused because another phone changed them first — the card at once (no five tries)", async () => {
+    seedOutbox({ id: "jt1", op: { k: "job.tags", id: "j-795", tagIds: ["a"], base: [] }, at: AGO, tries: 0, owner: u1c1 });
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(Object.assign(new Error("changed"), { status: 409, code: "40001", hint: "row_version_conflict" }));
+    await settle();
+    await wait(300);
+    expect(stored()).toEqual([]);
+    expect(v(r).rejectedOps).toMatchObject([{ id: "jt1", reason: "job_changed_meanwhile", what: "job", href: "/job/j-795" }]);
+  });
   it("a stuck payment alone: money, though nothing else leaves", async () => {
     seedOutbox(q("P", { k: "payment.record", id: U(6), invoiceId: U(5), customerId: U(1), amountCents: 100, method: "cash" }, { stuck: true, fails: 3, failSince: AGO }));
     const r = await start();

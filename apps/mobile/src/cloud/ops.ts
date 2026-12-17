@@ -273,15 +273,22 @@ export type Op =
   | { k: "customer.notDup"; id: string; otherId: string }
   | { k: "tag.save"; tag: Tag }
   | { k: "serviceCategory.save"; category: ServiceCategory; isNew: boolean }
-  | { k: "job.category"; id: string; serviceCategoryId: string | null }
+  /** #795 PR-3 `was`: the category the phone had — another phone's change meanwhile → refused. Absent: no check */
+  | { k: "job.category"; id: string; serviceCategoryId: string | null; was?: { serviceCategoryId: string | null } }
   /** wave 3b (S17): a job without an estimate, one server function (public.create_job; a repeat returns the same job) */
   /** wave 3c (S10): the office closes the job (public.complete_job; a repeat on a closed job changes nothing) */
   | { k: "job.complete"; id: string }
   | { k: "job.create"; id: string; customerId: string; propertyId: string; title: string; description: string | null; jobTypeId: string | null; serviceCategoryId: string | null }
   // wave П-1 (13 §5): description and type of a job; the company's list of job types
-  | { k: "job.update"; id: string; description?: string | null; jobTypeId?: string | null; taxEnabled?: boolean; taxRateBps?: number; taxRatePpm?: number }
+  | {
+      k: "job.update"; id: string; description?: string | null; jobTypeId?: string | null; taxEnabled?: boolean; taxRateBps?: number; taxRatePpm?: number;
+      /** #795 PR-3: the values this edit was made FROM — a field another phone changed meanwhile → refused (40001
+       *  row_version_conflict), never written over; unchanged fields are not sent. Absent: an older build's op (no check) */
+      was?: JobWas;
+    }
   // wave П-2a: tags and own lines of a job (the server counts line and job totals)
-  | { k: "job.tags"; id: string; tagIds: string[] }
+  /** #795 PR-3 `base`: the tags the phone had — another phone's change meanwhile → refused. Absent: no check */
+  | { k: "job.tags"; id: string; tagIds: string[]; base?: string[] }
   | { k: "jobLine.save"; line: Omit<JobLineItem, "totalCents">; isNew: boolean }
   | { k: "jobLine.remove"; id: string }
   /** «Undo» of a removed line (rule 5) */
@@ -667,6 +674,49 @@ export function customerChecked(op: Extract<Op, { k: "customer.update" }>): { se
   if (op.phone !== undefined) set.phone = op.phone || null;
   if (op.email !== undefined) set.email = op.email || null;
   return { set, was };
+}
+
+/** #795 PR-3: a job's fields as the phone had them before the edit (the same fields job.update changes) */
+export type JobWas = Pick<Extract<Op, { k: "job.update" }>, "description" | "jobTypeId" | "taxEnabled" | "taxRateBps" | "taxRatePpm">;
+
+/** job.update → the jobs columns it changes */
+export function jobCols(op: Extract<Op, { k: "job.update" }>): Record<string, string | boolean | number | null> {
+  const cols: Record<string, string | boolean | number | null> = {};
+  if (op.description !== undefined) cols.description = op.description?.trim() || null;
+  if (op.jobTypeId !== undefined) cols.job_type_id = op.jobTypeId;
+  if (op.taxEnabled !== undefined) cols.tax_enabled = op.taxEnabled;
+  if (op.taxRateBps !== undefined) cols.tax_rate_bps = op.taxRateBps;
+  // #1219: the rate in ppm when set (the server writes its basis points); a rate in basis points only (an older
+  // queued change, «Отменить» back to a job without ppm) says ppm is gone — the server keeps a ppm it is not told
+  // about while the basis points stay the same (888 for 8.875 % and 8.88 %)
+  if (op.taxRatePpm !== undefined) cols.tax_rate_ppm = op.taxRatePpm;
+  else if (op.taxRateBps !== undefined) cols.tax_rate_ppm = null;
+  return cols;
+}
+
+/**
+ * #795 PR-3: what update_job_checked gets — the columns that change against what they held before the edit, each with that
+ * value. A column the edit leaves as it was is not sent: another phone's edit of it stays. Pure: test/opsJobBase.test.ts.
+ */
+export function jobSetWas(cols: Record<string, string | boolean | number | null>, before: Record<string, string | boolean | number | null>) {
+  const set: Record<string, string | boolean | number | null> = {};
+  const was: Record<string, string | boolean | number | null> = {};
+  for (const [k, v] of Object.entries(cols)) {
+    const w = before[k] ?? null;
+    if (w === v) continue;
+    set[k] = v;
+    was[k] = w;
+  }
+  return { set, was };
+}
+
+/** #795 PR-3: the checked write; undefined — a server before that migration (PGRST202): the caller writes as before */
+async function jobChecked(id: string, cols: Record<string, string | boolean | number | null>, before: Record<string, string | boolean | number | null>) {
+  const { set, was } = jobSetWas(cols, before);
+  if (!Object.keys(set).length) return { result: undefined };
+  const checked = await supabase.rpc("update_job_checked", { p_job_id: id, p_set: set, p_was: was });
+  if (checked.error?.code === "PGRST202") return undefined;
+  return { result: await run(Promise.resolve(checked)) };
 }
 
 /** #795 PR-2: a people save with the list it was made from (3 arguments); a server before that migration (PGRST202) — as before */
@@ -1201,21 +1251,20 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       );
     }
     case "job.update": {
-      const cols: Record<string, string | null> = {};
-      if (op.description !== undefined) cols.description = op.description?.trim() || null;
-      if (op.jobTypeId !== undefined) cols.job_type_id = op.jobTypeId;
-      const money: Record<string, boolean | number | null> = {};
-      if (op.taxEnabled !== undefined) money.tax_enabled = op.taxEnabled;
-      if (op.taxRateBps !== undefined) money.tax_rate_bps = op.taxRateBps;
-      // #1219: the rate in ppm when set (the server writes its basis points); a rate in basis points only (an older
-      // queued change, «Отменить» back to a job without ppm) says ppm is gone — the server keeps a ppm it is not told
-      // about while the basis points stay the same (888 for 8.875 % and 8.88 %)
-      if (op.taxRatePpm !== undefined) money.tax_rate_ppm = op.taxRatePpm;
-      else if (op.taxRateBps !== undefined) money.tax_rate_ppm = null;
-      if (Object.keys(money).length) return run(supabase.from("jobs").update({ ...cols, ...money }).eq("id", op.id));
+      // #795 PR-3: an edit that knows what it was made from — checked and written in one transaction on the server
+      if (op.was) {
+        const done = await jobChecked(op.id, jobCols(op), jobCols({ ...op.was, k: "job.update", id: op.id }));
+        if (done) return done.result;
+      }
+      const cols = jobCols(op);
       return Object.keys(cols).length ? run(supabase.from("jobs").update(cols).eq("id", op.id)) : undefined;
     }
     case "job.tags":
+      // #795 PR-3: with the set the phone had (3 arguments); a server before that migration (PGRST202) — as before
+      if (op.base) {
+        const checked = await supabase.rpc("set_job_tags", { p_job_id: op.id, p_tag_ids: op.tagIds, p_base: op.base });
+        if (checked.error?.code !== "PGRST202") return run(Promise.resolve(checked));
+      }
       return run(supabase.rpc("set_job_tags", { p_job_id: op.id, p_tag_ids: op.tagIds }));
     case "jobLine.save": {
       // a line stays on its job: only a new line names it (column grants, migration 20261106020000)
@@ -1240,8 +1289,13 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
           : supabase.from("job_types").update(common).eq("id", x.id),
       );
     }
-    case "job.category":
+    case "job.category": {
+      if (op.was) {
+        const done = await jobChecked(op.id, { service_category_id: op.serviceCategoryId }, { service_category_id: op.was.serviceCategoryId });
+        if (done) return done.result;
+      }
       return run(supabase.from("jobs").update({ service_category_id: op.serviceCategoryId }).eq("id", op.id));
+    }
     case "estimate.category":
       return run(supabase.from("estimates").update({ service_category_id: op.serviceCategoryId }).eq("id", op.id));
     case "tag.save":

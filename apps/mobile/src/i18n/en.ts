@@ -5317,6 +5317,9 @@ export const en: Dict = {
   "client.rej.changedMeanwhileWhy": "Someone changed the same client details from another phone. Open the client, check, and make your edits again.",
   "client.rej.changedMeanwhileLead": "The lead's people were changed on another phone — your edits were not saved",
   "client.rej.changedMeanwhileLeadWhy": "Someone changed the lead's people and phones from another phone. Open the lead, check, and make your edits again.",
+  // #795 PR-3: a job's fields or tags changed on another phone first
+  "job.rej.changedMeanwhile": "The job was changed on another phone — your edits were not saved",
+  "job.rej.changedMeanwhileWhy": "Someone changed the same part of the job (tax, type, tags or category) from another phone. Open the job, check, and make your edit again.",
   "clientDup.rej.inFlight": "A payment or refund of the other card is in progress. The cards are two again — merge them once it settles.",
   "clientDup.rej.merged": "One of the cards is already merged into another. The cards are shown as on the server — check whether a merge is still needed.",
   "clientDup.rej.cardMergedTitle": "Client change not saved",
