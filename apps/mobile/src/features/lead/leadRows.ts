@@ -88,7 +88,8 @@ export function leadStepOf(
   const free = turn.kind === "noStep" || (turn.kind === "step" && !turn.title);
   const waiting = turn.kind === "wait" && turn.action !== "lostOrWait";
   if ((free || waiting) && o.module) return "module";
-  if ((free || (waiting && turn.about === "message")) && o.draft) return "send";
+  // #4529 (manager 16.12, А): an empty draft ($0) is never «Отправить смету» — the lead talked to is «На связи» now, not «Ответить»
+  if ((free || (waiting && turn.about === "message")) && o.draft && !o.draftEmpty) return "send";
   if (turn.kind === "noStep") return "next";
   // waiting after only our message (no estimate went out): nothing to remind about yet — the next step is chosen (#2760)
   if (turn.kind === "wait") return turn.action === "lostOrWait" ? "lowOrWait" : turn.about === "estimate" ? "remind" : "next";

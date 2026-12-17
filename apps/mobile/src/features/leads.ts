@@ -15,6 +15,7 @@ import type { DictKey } from "@/i18n";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
 import { tFor } from "@/i18n/translate";
 import { sentOnceAt } from "@/features/estimateStatus";
+import { moduleLeadStep } from "@/modules/registry";
 
 export const leadStatusView: Record<LeadStatus, { status: StatusName; label: DictKey }> = {
   new: { status: "info", label: "st.new" },
@@ -119,11 +120,23 @@ export function nextStep(l: Lead): NextStep {
 export const openTasks = (db: DB, subjectId: string) =>
   db.tasks.filter((t) => t.subjectId === subjectId && !t.doneAt).sort((a, b) => (a.dueAt ?? "~").localeCompare(b.dueAt ?? "~"));
 /** An open lead must have a next step: an open task or a booked estimate visit. */
-export function needsNextStep(db: DB, l: Lead): boolean {
+export function needsNextStep(db: DB, l: Lead, now = Date.now()): boolean {
   if (!isOpenLead(l) || l.status === "new") return false;
   // an open inspection of the lead, or any open visit at its property
   const hasVisit = l.status === "booked" || db.visits.some((v) => isOpenVisit(v) && (isInspectionOf(db, v, l) || (!!l.propertyId && visitPropertyId(db, v) === l.propertyId)));
-  return openTasks(db, l.id).length === 0 && !hasVisit;
+  return openTasks(db, l.id).length === 0 && !hasVisit && !hasEstimateWork(db, l, now);
+}
+/**
+ * #4529: the estimate is the lead's step — a draft of its own (to finish and send), or a module's step from its thing
+ * («Сделать смету» from its thing; the core never knows what the thing is). A lead measured or estimated is
+ * «На связи» now (the server moves it), so «⚠ Нет шага» must not stand on it: the card's step is «Сделать / Отправить смету».
+ * An empty draft ($0) is not a step: until it has a price the lead is «Что дальше?» / «Нет шага».
+ */
+export function hasEstimateWork(db: DB, l: Pick<Lead, "id">, now = Date.now()): boolean {
+  // a draft worth sending ($0 is not: «Отправить смету» never stands on an empty one — manager 16.12, А)
+  // the lead's newest draft — the one the card offers to send (LeadCard)
+  const draft = db.estimates.filter((e) => e.leadId === l.id && e.status === "draft").sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0];
+  return (!!draft && draft.totalCents > 0) || !!moduleLeadStep(db, l.id, now);
 }
 export const isOverdueTask = (t: Task, now = Date.now()) => !t.doneAt && !!t.dueAt && new Date(t.dueAt).getTime() < now;
 
@@ -238,6 +251,8 @@ export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAU
     if (days >= st.remindDays) return { kind: "wait", days, action: "remind", status: "warn", about };
     return { kind: "wait", days, action: "none", status: "neutral", about };
   }
+  // #4529: a draft or a module's step is the step (no title, no date — leadStepOf shows it as «Сделать / Отправить смету»)
+  if (hasEstimateWork(db, l, now)) return { kind: "step", status: "info" };
   return { kind: "noStep", status: "warn" };
 }
 
