@@ -8,10 +8,10 @@ import { DEFAULT_DS_SIZE, DS_SIZES } from "../src/modules/gutters/canvas/attrs";
 import { choicesFor as readChoices } from "../src/modules/gutters/settings";
 
 describe("#495 а: a 2×2 downspout", () => {
-  it("2×2 is offered first among the rectangular sizes", () => {
+  it("С1: 2×2 is offered first among the rectangular sizes", () => {
     expect(DS_SIZES.rect).toEqual(["2x2", "2x3", "3x4", "4x5"]);
   });
-  it("a company with no size of its own: a new downspout is 2×3, not 2×2", () => {
+  it("С1: a company with no size of its own: a new downspout is 2×3, not 2×2", () => {
     expect(DEFAULT_DS_SIZE.rect).toBe("2x3");
     expect(readChoices({} as never).ds.size).toBe("2x3");
   });

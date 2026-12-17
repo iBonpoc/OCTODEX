@@ -1117,12 +1117,12 @@ describe("#4190: an extension's length is bought as pipe — the sticks only (sp
 
 // #495 а (founder 09.11, 17.12 #4583 «А»): a 2×2 downspout — the size tables have it, so nothing of it falls out of the estimate
 describe("#495 а: 2×2 downspout", () => {
-  it("a coil strap is cut for it (10″ a strap), not advice «strip size unknown»", () => {
+  it("С2: a coil strap is cut for it (10″ a strap), not advice «strip size unknown»", () => {
     const r = one({}, [{ size: "2x2", wall: "coil_strap" }]);
     expect(r.advice.some((a) => a.code === "strip_size_unknown")).toBe(false);
     expect(Number(q(r.parts, "flat_coil"))).toBeGreaterThan(0);
   });
-  it("a plain one bent in place: its own bend allowance from the table", () => {
+  it("С2: a plain one bent in place: its own bend allowance from the table", () => {
     expect(DEFAULT_GUTTER_RULES.bendInBySize["2x2"]).toBe(6);
     expect(fieldBendOf({ shape: "rect", size: "2x2", dsStyle: "plain" }).perBendIn).toBe(6);
   });
