@@ -121,6 +121,7 @@ type Value = {
   queue: unknown[];
   mode: string;
   refresh: () => Promise<void>;
+  syncNow: () => Promise<void>;
   removeCalendarEvent: (id: string) => () => void;
   recordVisitPoint: (p: object, source: "status_change" | "foreground") => void;
   unsentAll: number;
@@ -520,6 +521,65 @@ describe("unit:storeSync — no network in the cloud: the op is never dropped (r
     root = null;
     delete g.addEventListener;
     delete g.removeEventListener;
+  });
+  it("#4557 syncNow (pull to refresh): the pause after a network failure is skipped — my op goes now, and the pull waits for it", async () => {
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    answerLoads();
+    await settle();
+    valueOf(r).removeCalendarEvent("waits");
+    valueOf(r).setOnline(true);
+    await settle();
+    retry.pause = 60_000;
+    server.sends.at(-1)!.d.reject(new TypeError("Failed to fetch"));
+    await settle();
+    expect(server.sends).toHaveLength(1);
+    let pulled = false;
+    const pull = valueOf(r).syncNow().then(() => (pulled = true));
+    await settle();
+    expect(server.sends).toHaveLength(2); // the pause is over for the pull
+    expect(pulled).toBe(false); // the pull waits for the answer
+    server.sends.at(-1)!.d.resolve();
+    await settle();
+    answerLoads(); // sent: the round reads the truth again
+    await settle();
+    await pull;
+    expect(valueOf(r).queue).toHaveLength(0);
+    retry.pause = 0;
+  });
+  it("#4557 syncNow: a round already on its way is waited out, not skipped; nothing of mine — nothing sent", async () => {
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    answerLoads();
+    await settle();
+    await valueOf(r).syncNow(); // nothing waiting
+    expect(server.sends).toHaveLength(0);
+    valueOf(r).removeCalendarEvent("waits");
+    valueOf(r).setOnline(true); // a round starts (as the tick's)
+    await settle();
+    expect(server.sends).toHaveLength(1);
+    let pulled = false;
+    const pull = valueOf(r).syncNow().then(() => (pulled = true));
+    await settle();
+    expect(pulled).toBe(false); // the round on its way is waited out
+    expect(server.sends).toHaveLength(1); // and not sent twice
+    server.sends[0]!.d.resolve();
+    await settle();
+    answerLoads();
+    await settle();
+    await pull;
+    expect(pulled).toBe(true);
+    expect(server.sends).toHaveLength(1);
+    expect(valueOf(r).queue).toHaveLength(0);
+  });
+  it("#4557 syncNow in the demo: nothing is sent", async () => {
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    expect(valueOf(r).mode).toBe("demo");
+    await valueOf(r).syncNow();
+    expect(server.sends).toHaveLength(0);
   });
   it("503 ten times in a row (a Supabase hiccup): the op stays whole, its tries untouched; the server answers — it leaves", async () => {
     signIn("u1", "c1");
