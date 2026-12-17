@@ -18,6 +18,7 @@ import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { overviewHead } from "./overviewHead";
 import { attentionRows, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction } from "./types";
+import { usePullRefresh } from "../pullRefresh";
 
 export interface OverviewScreenProps {
   /** the screen's name (the tests, VoiceOver, the tab) and its 30 title («Главная»), with or without `greeting` */
@@ -44,6 +45,8 @@ export interface OverviewScreenProps {
 }
 
 export function OverviewScreen(p: OverviewScreenProps) {
+  // #4557 (DS §14.6): «Главная» reads the server on a pull (phones), as the lists
+  const onRefresh = usePullRefresh();
   const layout = templateLayout("overview", {
     icons: !!p.headerIcons?.length,
     create: !!p.create,
@@ -108,6 +111,7 @@ export function OverviewScreen(p: OverviewScreenProps) {
     <Screen
       testID={p.testID}
       title={head.title}
+      onRefresh={onRefresh}
       // DS §12.13 «Шапка» (#2841, #2844): the 30 title is the tab's word («Главная»); the greeting goes into the 13 line after the date
       head={{ kind: "root", kicker: head.kicker, mini: g?.mini ?? head.title, avatar }}
       home={p.home ?? true}
