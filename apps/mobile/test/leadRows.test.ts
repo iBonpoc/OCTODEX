@@ -107,6 +107,11 @@ describe("#4473: the estimate's own steps in «Сейчас» (module «Сдел
     expect(leadStepOf(lead({ status: "booked" }), { kind: "step", title: "Call back", status: "info" }, x)).toBe("module");
     expect(leadStepOf(lead({ status: "booked" }), { kind: "step", title: "Call back", status: "info" }, { ...o, draft: true })).toBe("send");
     expect(leadStepOf(lead({ status: "booked" }), { kind: "step", title: "Call back", status: "info" }, o)).toBe("estimate");
+    // #4493: an OVERDUE task the office planned is more urgent than the estimate — it is the step; a past visit (no title) is not a task
+    const late: LeadTurn = { kind: "step", title: "Call back", dueAt: "2026-11-19T17:00:00Z", status: "bad" };
+    expect(leadStepOf(lead({ status: "booked" }), late, x)).toBe("tasks");
+    expect(leadStepOf(lead({ status: "booked" }), late, o)).toBe("tasks");
+    expect(leadStepOf(lead({ status: "booked" }), { kind: "step", dueAt: "2026-11-19T17:00:00Z", status: "bad" }, o)).toBe("estimate");
     expect(leadStepOf(lead({ status: "replied" }), { kind: "step", title: "Call back", status: "info" }, x)).toBe("tasks");
     expect(leadStepOf(lead({ status: "replied" }), { kind: "snoozed", until: "2026-12-01", status: "neutral" }, x)).toBe("unsnooze");
     expect(leadStepOf(lead({ status: "lost" }), { kind: "done", status: "neutral" }, x)).toBe("reopen");

@@ -1632,6 +1632,7 @@ export const ru = {
   "lead.next.inDays": "{n} дн",
   "lead.next.remindTask": "Связаться: {name}",
   "lead.next.close": "Закрыть лид",
+  "lead.next.sendWhy": "Смета {n} на {sum} — черновик, клиент её не видел",
   "lead.next.skip": "Позже",
   "lead.book.saved": "Осмотр {date} в {time}",
   "lead.book.note": "Заметка мастеру",
