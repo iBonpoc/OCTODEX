@@ -30,7 +30,8 @@ export function sameDownspouts(d: Drawing, key: string, ch?: Choices): Drawing {
   const live = new Set(d.runs.filter((r) => r.attrs.install !== false).map((r) => r.id));
   let out = d;
   for (const x of d.downspouts) {
-    if (x.outletOnly || x.install === false || !live.has(x.runId) || dsVariant(x) === key) continue;
+    // #495 а PR-2: a rain chain is no pipe — «сделать одинаковыми» leaves it and the pipe stored under it (П49 С6)
+    if (x.outletOnly || x.chain || x.install === false || !live.has(x.runId) || dsVariant(x) === key) continue;
     out = setDsAttrs(out, x.id, { shape: shape as never, dsStyle: dsStyle as never }, ch);
     out = setDsAttrs(out, x.id, { size }, ch);
   }

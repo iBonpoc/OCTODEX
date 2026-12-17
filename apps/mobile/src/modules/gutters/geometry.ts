@@ -1,4 +1,4 @@
-import type { MeasurementInput, MeasuredChain, MeasuredCorner, MeasuredDownspout, MeasuredRun, RunEnd } from "@octo/estimating-engine";
+import { dsStoryOf, type MeasurementInput, type MeasuredChain, type MeasuredCorner, type MeasuredDownspout, type MeasuredRun, type RunEnd } from "@octo/estimating-engine";
 import { cornerTolDeg, deg1 } from "./canvas/cornerAngle";
 import type { Facade } from "./draw/facade";
 
@@ -512,7 +512,7 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   const onRun = d.downspouts.filter((x) => byId.has(x.runId));
   // #495 а PR-2: a chain is no pipe — no size, elbows, bottom or wall; the engine counts Rain Chain by the foot and its adapter (П49 С4)
   const chains: MeasuredChain[] = onRun.filter((x) => x.chain && x.install !== false).map((x) => ({
-    id: x.id, runId: x.runId, story: x.story ?? byId.get(x.runId)!.attrs.story, ...(x.heightIn ? { lengthIn: x.heightIn } : {}),
+    id: x.id, runId: x.runId, story: dsStoryOf(x, byId.get(x.runId)!.attrs.story), ...(x.heightIn ? { lengthIn: x.heightIn } : {}),
   }));
   const downspouts: MeasuredDownspout[] = onRun.filter((x) => !x.chain).map((x0) => {
     const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, ...x } = x0;

@@ -15,6 +15,10 @@ import { choicesFor } from "../src/modules/gutters/settings";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { measureSpec } from "../src/modules/gutters/view/spec";
 import { houseCards } from "../src/modules/gutters/view/houseRows";
+import { shopModel } from "../src/modules/gutters/view/shop/model";
+import { dsStock } from "../src/modules/gutters/view/shop/lower";
+import { pdfSpecRows } from "../src/modules/gutters/view/pdfSpec";
+import { sameDownspouts } from "../src/modules/gutters/canvas/same";
 
 const run2 = addRun({ runs: [], downspouts: [] }, "r1", [0, 0], [240, 0], { ...DEFAULT_RUN_ATTRS, story: 2 });
 const pipe: DsAttrs = { ...DEFAULT_DS_ATTRS, size: "3x4", elbows: [{ style: "A", qty: 3 }], bottom: { kind: "extension" } };
@@ -83,5 +87,29 @@ describe("#495 а PR-2: a rain chain (П49)", () => {
     const card = houseCards(t as never, spec, "ftIn" as never).find((c) => c.key === "chains")!;
     expect(card.title).toBe("Rain Chain");
     expect(card.facts).toHaveLength(1);
+  });
+  // code-review (17.12) №1: the crew's work drawings read the drawing themselves — a chain was a pipe «DS1» with elbows there
+  it("the work drawings: a chain is «DS1» with no size, elbows or offsets, its drop the chain's length; not in the pipes' stock", () => {
+    const m = shopModel(chainOf({ elbows: [{ style: "A", qty: 3 }] }), 10);
+    expect(m.ds).toHaveLength(1);
+    expect(m.ds[0]).toMatchObject({ tag: "DS1", chain: true, size: "", elbows: [], offsets: [], dropIn: 240 });
+    expect(dsStock((k: string) => k, m.ds)).toBe("");
+  });
+  it("the drawing's PDF spec: a «Rain Chain» row — how many and how long", () => {
+    const d = chainOf();
+    const t = (key: string) => (key === "mod.gutters.attr.kind.chain" ? "Rain\nChain" : key);
+    const rows = pdfSpecRows(t as never, measureSpec(d, parts(d).parts));
+    expect(rows.some((r) => r.group === "ds" && r.title === "Rain Chain")).toBe(true);
+  });
+  // code-review №3: «сделать одинаковыми» must not rewrite the pipe stored under a chain (С6)
+  it("«Сделать одинаковыми» leaves a chain and the pipe under it", () => {
+    const d = withDs({ ...pipe, size: "2x3" }, chainOf(), "d2", [200, 0]);
+    const out = sameDownspouts(d, "rect:plain:2x3");
+    expect(out.downspouts.find((x) => x.id === "d1")).toMatchObject({ chain: true, size: "3x4" });
+  });
+  // code-review №4: a broken storey (an old or imported record) — the gutter's, as a pipe's (`dsStoryOf`); never 0 or 2.5 storeys of chain
+  it("a broken own storey (0, 2.5) is the gutter's", () => {
+    expect(toMeasurement(chainOf({ story: 0 })).chains![0]!.story).toBe(2);
+    expect(toMeasurement(chainOf({ story: 2.5 })).chains![0]!.story).toBe(2);
   });
 });

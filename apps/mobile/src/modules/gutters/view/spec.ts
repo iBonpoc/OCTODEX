@@ -6,7 +6,7 @@
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -158,7 +158,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   }));
   // #495 а PR-2: as the engine counts a chain (`toMeasurement` → `chains`): its own length, else its storey × the storey height
   const chains = d.downspouts.filter((s) => s.chain && nos.ds.has(s.id) && s.install !== false).map((s): SpecChain => {
-    const story = s.story ?? storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
+    const story = dsStoryOf(s, storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story));
     return { n: nos.ds.get(s.id)!, id: s.id, story, lengthIn: s.heightIn ?? story * rules.storyHeightIn };
   });
   return { runs, corners, ds, outlets, ...(chains.length ? { chains } : {}), parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
