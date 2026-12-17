@@ -86,10 +86,7 @@ exports.run = async (h) => {
   const last = all.filter((x) => x.startsWith("l:")).pop();
   await drag(`l:${last.slice(2)}`, async () => {
     const sBox = await tid(`est-section-${sec.slice(2)}`).boundingBox();
-    // #4590: an open section ends with its «＋ Позиция · Каталог» row — the place «into it» is between the heading's middle and
-    // that row's middle; aim at the midpoint (a fixed +12 under the heading came near the row's middle and fell after it under load)
-    const aBox = await p.getByTestId(`est-add-row-${sec.slice(2)}`).locator("visible=true").first().boundingBox().catch(() => null);
-    return aBox ? (sBox.y + sBox.height / 2 + aBox.y + aBox.height / 2) / 2 : sBox.y + sBox.height + 12;
+    return sBox.y + sBox.height + 12;
   });
   await p.waitForFunction(([s, l]) => { const els = [...document.querySelectorAll('[data-testid^="est-line-"], [data-testid^="est-section-"]')].map((e) => e.getAttribute("data-testid")); return els.indexOf(`est-line-${l}`) === els.indexOf(`est-section-${s}`) + 1; }, [sec.slice(2), last.slice(2)], { timeout: 4000 });
   await line.undo(h);
@@ -126,14 +123,13 @@ exports.run = async (h) => {
 
   // #2422 (founder 23.11; MAP §6): a section in the hand folds EVERY section to its title — Roof's line is not in the list while Yard
   // is carried; let go over nothing — nothing moves, and Roof is open again with its line
-  const inRoof = (await order()).filter((x) => x.startsWith("l:")).pop();
+  // the first line of «Без раздела», the nearest to Roof (#4590: with the «＋ Позиция · Каталог» rows of Roof and Yard the last line
+  // is a screen away on a phone — Roof stood under the page header and the drop fell into the top edge's scroll)
+  const inRoof = (await order()).find((x) => x.startsWith("l:"));
   const orderNow = (await order()).join(" ");
   await drag(`l:${inRoof.slice(2)}`, async () => {
     const sBox = await tid(`est-section-${sec.slice(2)}`).boundingBox();
-    // #4590: an open section ends with its «＋ Позиция · Каталог» row — the place «into it» is between the heading's middle and
-    // that row's middle; aim at the midpoint (a fixed +12 under the heading came near the row's middle and fell after it under load)
-    const aBox = await p.getByTestId(`est-add-row-${sec.slice(2)}`).locator("visible=true").first().boundingBox().catch(() => null);
-    return aBox ? (sBox.y + sBox.height / 2 + aBox.y + aBox.height / 2) / 2 : sBox.y + sBox.height + 12;
+    return sBox.y + sBox.height + 12;
   });
   await p.waitForFunction(([s, l]) => { const els = [...document.querySelectorAll('[data-testid^="est-line-"], [data-testid^="est-section-"]')].map((e) => e.getAttribute("data-testid")); return els.indexOf(`est-line-${l}`) === els.indexOf(`est-section-${s}`) + 1; }, [sec.slice(2), inRoof.slice(2)], { timeout: 4000 });
   const lineShown = () => p.evaluate((l) => [...document.querySelectorAll(`[data-testid="est-line-${l}"]`)].some((e) => e.offsetParent !== null), inRoof.slice(2));
