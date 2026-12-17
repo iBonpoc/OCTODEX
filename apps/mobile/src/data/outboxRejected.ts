@@ -36,6 +36,11 @@ export const REJECT_REASONS = {
   // #795 (migration 20261118130000, save_estimate_version 9 arguments): another phone saved or sent the estimate first — the
   // edits are kept on the card for «Сделать копию»; the server's hint is row_version_conflict (rejectedOf names it so)
   estimate_changed_meanwhile: "est.rej.changedMeanwhileWhy",
+  // #795 PR-2 (migration 20261118140000, update_customer_checked / save_*_people with a base): another phone changed the
+  // client's fields or people (the lead's people) first — the edit is not written over theirs; the server's hint is
+  // row_version_conflict (rejectedOf names it so)
+  client_changed_meanwhile: "client.rej.changedMeanwhileWhy",
+  lead_changed_meanwhile: "client.rej.changedMeanwhileLeadWhy",
   // step 17 C3 (migration 20261109120000): the merge of two clients
   merge_payment_in_flight: "clientDup.rej.inFlight",
   merge_already_merged: "clientDup.rej.merged",
@@ -148,6 +153,9 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   if ((op.k === "customer.people" || op.k === "customer.tags") && reason === "customer_merged") return { ...base, what: "merge", href: `/client/${op.id}`, labelKey: "clientDup.rej.cardMergedTitle", reason };
   // #3162: «Неактивный» refused — the client owes (an invoice from another phone meanwhile): never back to «Активный» silently
   if (op.k === "customer.status" && reason === "client_owes") return { ...base, what: "client", href: `/client/${op.id}`, reason };
+  // #795 PR-2: another phone changed the client (its fields or people) or the lead's people first — a card, never a silent loss
+  if ((op.k === "customer.update" || op.k === "customer.people") && hint === "row_version_conflict") return { ...base, what: "client", href: `/client/${op.id}`, labelKey: "client.rej.changedMeanwhile", reason: "client_changed_meanwhile" };
+  if (op.k === "lead.people" && hint === "row_version_conflict") return { ...base, what: "change", href: `/lead/${op.id}`, labelKey: "client.rej.changedMeanwhileLead", reason: "lead_changed_meanwhile" };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };

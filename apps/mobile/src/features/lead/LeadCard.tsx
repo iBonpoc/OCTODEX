@@ -377,7 +377,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         />
       </Sheet>
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
-      <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} onSave={(p) => store.saveLeadPeople(l.id, p)} onClose={() => setPeopleOpen(false)} />
+      <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
     </>
   );
   if (frame)

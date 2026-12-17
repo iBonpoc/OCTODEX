@@ -5309,6 +5309,11 @@ export const ru = {
   // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes): the card's title and why
   "att.rejected.client": "Клиент не стал неактивным",
   "clients.rej.owes": "Клиент не стал неактивным: у него есть неоплаченный счёт. Неактивным — после оплаты.",
+  // #795 PR-2: a client's fields / people or a lead's people changed on another phone first
+  "client.rej.changedMeanwhile": "Клиента изменили на другом телефоне — ваши правки не сохранены",
+  "client.rej.changedMeanwhileWhy": "Эти же поля клиента уже изменили с другого телефона. Откройте клиента, проверьте и внесите правки заново.",
+  "client.rej.changedMeanwhileLead": "Людей лида изменили на другом телефоне — ваши правки не сохранены",
+  "client.rej.changedMeanwhileLeadWhy": "Телефоны и людей лида уже изменили с другого телефона. Откройте лид, проверьте и внесите правки заново.",
   "clientDup.rej.inFlight": "У второй карточки идёт оплата или возврат. Карточки снова две — слейте их, когда оплата завершится.",
   "clientDup.rej.merged": "Одна из карточек уже слита с другой. Карточки показаны как на сервере — проверьте, нужно ли слияние.",
   "clientDup.rej.cardMergedTitle": "Изменение клиента не сохранено",

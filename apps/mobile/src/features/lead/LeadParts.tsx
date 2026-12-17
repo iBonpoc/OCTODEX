@@ -178,7 +178,7 @@ export function LeadOverview({ l }: { l: Lead }) {
       <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={edit === "contact"} onClose={() => setEdit(null)} />
       <AddressSheet key={`AddressSheet-${openAddress}`} l={l} focus={addrFocus} visible={edit === "address"} onClose={() => setEdit(null)} />
       <RequestSheet key={`RequestSheet-${openRequest}`} l={l} visible={edit === "request"} onClose={() => setEdit(null)} />
-      <PeopleEditSheet visible={peopleOpen} focus={peopleFocus} mainName={l.name} people={people} onSave={(p) => store.saveLeadPeople(l.id, p)} onClose={() => setPeopleOpen(false)} />
+      <PeopleEditSheet visible={peopleOpen} focus={peopleFocus} mainName={l.name} people={people} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
     </View>
   );
 }
