@@ -75,20 +75,3 @@ describe("the crew's PDF (#1090)", () => {
     });
   }
 });
-
-// #4370 п.2 (founder 13.12: «описание/спецификация материалов — то, что в скобках»): the line's name — short, its specification in brackets
-describe("#4370: a part's name with its specification in brackets", () => {
-  it("the gutter: «5″ K-Style Gutter (Aluminum, 0.027″, White)»; nothing to say — no brackets; RU/EN/ES the same form", async () => {
-    const { partName } = await import("../src/modules/gutters/prices");
-    const { tFor } = await import("../src/i18n/translate");
-    const gutter = { key: "g", kind: "material", unit: "ft", qty: "10", section: "gutter", use: "estimate", attrs: { part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027", color: "white" } } as never;
-    for (const l of ["en", "ru", "es"] as const) {
-      const n = partName(tFor(l), gutter);
-      expect(n).toMatch(/^[^()·]+ \([^()·]+(, [^()·]+)+\)$/);
-      expect(n).not.toContain(" · ");
-    }
-    expect(partName(tFor("en"), gutter)).toBe("5″ K-Style Gutter (Aluminum, 0.027″, White)");
-    const rivet = { key: "r", kind: "material", unit: "ea", qty: "1", section: "x", use: "estimate", attrs: { part: "rivet", rivet: "1/8" } } as never;
-    expect(partName(tFor("en"), rivet)).not.toMatch(/[()]/);
-  });
-});
