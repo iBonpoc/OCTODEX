@@ -18,7 +18,7 @@ const src = (p: string) => readFileSync(join(__dirname, "..", "src", p), "utf8")
 describe("#4601 C: what the other phone changed, in words", () => {
   it("a field: its name, the server's value, mine", () => {
     const lines = conflictLines({ k: "fields", changes: [{ field: "name", was: "Ann Lee", theirs: "Ann Leigh", mine: "Anne Lee" }] }, db, t);
-    expect(lines).toEqual(["Имя: Ann Leigh (у вас — Anne Lee)"]);
+    expect(lines).toEqual(["Имя полностью: Ann Leigh (у вас — Anne Lee)"]);
   });
   it("values as words: empty, yes / no, a source by its name, an address on one line", () => {
     expect(valueWords("companyName", "", db, t)).toBe("пусто");
@@ -26,9 +26,16 @@ describe("#4601 C: what the other phone changed, in words", () => {
     expect(valueWords("sourceId", "src-google", db, t)).toBe("Google");
     expect(valueWords("billing", { line1: "1420 Oak Grove Ave", city: "Pasadena", state: "CA", zip: "91103" }, db, t)).toBe("1420 Oak Grove Ave, Pasadena, CA 91103");
   });
-  it("people: added, removed, changed — each its own line, nothing for an empty kind", () => {
+  it("people: added, removed, changed — each its own line, nothing for an empty kind; what «Сохранить мои» drops is said before the tap", () => {
     const lines = conflictLines({ k: "people", changes: { added: ["Tom Lee"], removed: [], changed: ["Ann Lee", "Bo Kim"] } }, db, t);
-    expect(lines).toEqual(["Добавили: Tom Lee", "Изменили: Ann Lee, Bo Kim"]);
+    expect(lines).toEqual(["Добавили: Tom Lee", "Изменили: Ann Lee, Bo Kim", "«Сохранить мои» уберёт их правки: Tom Lee, Ann Lee, Bo Kim"]);
+    // only removed by them: my list puts them back — nothing of theirs is dropped, no warning
+    expect(conflictLines({ k: "people", changes: { added: [], removed: ["Tom Lee"], changed: [] } }, db, t)).toEqual(["Убрали: Tom Lee"]);
+  });
+  it("offline: the toast says the edit waits in the queue (rule 6); the reset of a kept client edit says «Сбросить правки»", () => {
+    expect(src("features/client/ClientResave.tsx")).toMatch(/online \? t\("client\.rej\.keptMine"\) : t\("offline\.queued"\)/);
+    expect(src("features/StuckOps.tsx")).toMatch(/r\.estimateEdit \|\| r\.clientEdit \? "est\.rej\.choice\.reset"/);
+    expect(src("app/(tabs)/triage.tsx")).toMatch(/!!rej\?\.clientEdit/);
   });
   it("RU / EN / ES have every key of the block", () => {
     const keys = Object.keys(ru).filter((k) => k.startsWith("client.rej.") && !k.startsWith("client.rej.changedMeanwhile"));

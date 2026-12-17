@@ -16,8 +16,8 @@ import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { conflictLines } from "./clientResaveLines";
 
-export function useClientResave(r: RejectedOp | undefined): { info: ReactNode; button: ReactNode } {
-  const { db, resaveRejectedClient } = useStore();
+export function useClientResave(r: RejectedOp | undefined, main = false): { info: ReactNode; button: ReactNode } {
+  const { db, resaveRejectedClient, online } = useStore();
   const { t } = useI18n();
   const toast = useToast();
   const customerId = /^\/client\/(.+)$/.exec(r?.href ?? "")?.[1];
@@ -42,10 +42,13 @@ export function useClientResave(r: RejectedOp | undefined): { info: ReactNode; b
         testID={`rejected-keep-mine-${r.id}`}
         label={t("client.rej.keepMine")}
         icon="check"
-        variant="secondary"
+        accessibilityLabel={t("client.rej.keepMineA11y")}
+        // «Разобрать» — the card's one step (yellow); «Профиль и аккаунт» lists cards — grey (one yellow on a screen, DS §3.1 п.4)
+        variant={main ? "primary" : "secondary"}
         onPress={() => {
           const undo = resaveRejectedClient(r.id);
-          if (undo) toast.show(t("client.rej.keptMine"), undo);
+          // rule 6: without the network the edit waits in the queue — the toast says so, not «saved»
+          if (undo) toast.show(online ? t("client.rej.keptMine") : t("offline.queued"), undo);
         }}
       />
     ),

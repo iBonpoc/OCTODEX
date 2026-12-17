@@ -40,5 +40,8 @@ export function conflictLines(c: ClientConflict, db: Pick<DB, "sources">, t: Say
   if (c.changes.added.length) out.push(t("client.rej.added", { names: c.changes.added.join(", ") }));
   if (c.changes.removed.length) out.push(t("client.rej.removed", { names: c.changes.removed.join(", ") }));
   if (c.changes.changed.length) out.push(t("client.rej.changed", { names: c.changes.changed.join(", ") }));
+  // crm-review: «Сохранить мои» sends MY list whole — what they added or changed goes; said before the tap, not after it
+  const lost = [...c.changes.added, ...c.changes.changed];
+  if (lost.length) out.push(t("client.rej.willDrop", { names: lost.join(", ") }));
   return out;
 }

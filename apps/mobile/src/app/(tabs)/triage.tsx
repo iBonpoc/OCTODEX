@@ -35,7 +35,9 @@ export default function Triage() {
   const all = buildAttention(db, role, undefined, { rejected: rejectedOps, mode }).filter((x) => !snoozed.includes(x.id));
   const cur = all[0];
   // #4601 C: the top card is a refused client edit — what the other phone changed and «Сохранить мои» (a hook: worked out once here)
-  const resave = useClientResave(cur?.kind === "rejected" ? rejectedOps.find((x) => x.id === cur.refId) : undefined);
+  const curRej = cur?.kind === "rejected" ? rejectedOps.find((x) => x.id === cur.refId) : undefined;
+  // its one step when nothing else leads the card (no estimate choice): yellow here (crm-review)
+  const resave = useClientResave(curRej, !!curRej && !rejChoice.can(curRej));
   // the top card also shows how to reach the client and how many other reasons this client has (spec 06, PR7)
   const curSubject = cur ? subjectOf(db, cur) : {};
   const curC = curSubject.customerId ? db.customers.find((c) => c.id === curSubject.customerId) : undefined;
@@ -88,12 +90,13 @@ export default function Triage() {
         const rej = rejectedOps.find((x) => x.id === it.refId);
         const choose = !!rej && rejChoice.can(rej);
         // #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить»
-        const kept = !!rej?.estimateEdit;
+        // #4601 C (crm-review): a client's edit is kept on the card too — «Сбросить правки», not «Понятно»
+        const kept = !!rej?.estimateEdit || !!rej?.clientEdit;
         return (
           <>
             {/* #2715 Ж5: the main step is what to do with the edits (the estimate it opens is signed and has none of them) */}
             {rej && choose ? <Button testID={`rejected-choose-${rej.id}`} label={t("est.rej.choice.open")} onPress={() => void rejChoice.choose(rej)} /> : null}
-            {/* #4601 C: «Сохранить мои» — secondary: the card's main step stays one (DS §3.1 п.4) */}
+            {/* #4601 C: «Сохранить мои» — the card's step when no estimate choice leads it (one yellow, DS §3.1 п.4) */}
             {it.id === cur?.id ? resave.button : null}
             {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is the row «›» above (rejectedOpenRow), not a third button */}
             <Button

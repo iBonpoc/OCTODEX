@@ -126,10 +126,10 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
           {resave.button}
           {/* #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить» */}
           <Button
-            label={t(r.estimateEdit ? "est.rej.choice.reset" : "sync.rejected.ok")}
-            icon={r.estimateEdit ? "trash" : "check"}
+            label={t(r.estimateEdit || r.clientEdit ? "est.rej.choice.reset" : "sync.rejected.ok")}
+            icon={r.estimateEdit || r.clientEdit ? "trash" : "check"}
             variant="ghost"
-            onPress={() => toast.show(t(r.estimateEdit ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id))}
+            onPress={() => toast.show(t(r.estimateEdit || r.clientEdit ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id))}
           />
         </View>
       </View>
