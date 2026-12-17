@@ -3,7 +3,7 @@ import { pickMatches } from "./pickerMatch";
 import { Image, View, type ImageSourcePropType } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
-import { TextField } from "./controls";
+import { Button, TextField } from "./controls";
 import { Sheet } from "./overlays";
 import { Icon, T, type IconKey } from "./primitives";
 import { Card, ListRow } from "./surfaces";
@@ -80,6 +80,7 @@ export function PickerSheet<K extends string>({
   search = true,
   actions,
   onAction,
+  many,
 }: {
   visible: boolean;
   title: string;
@@ -95,10 +96,16 @@ export function PickerSheet<K extends string>({
   /** #3247: rows of actions over the list («⊕ Новый клиент», «Без клиента — черновик»); the sheet closes, then `onAction(key, typed)` */
   actions?: PickerAction[];
   onAction?: (key: string, typed: string) => void;
+  /** #4590 (DS А3 «Несколько объектов»): a tap still picks ONE and closes (one press, the common way — the lead on #4616); the quiet
+   *  «Выбрать несколько» under the search (`start`) turns marking on: then a tap marks or unmarks (`check` at the right) and the
+   *  footer «Добавить · N» (`label(n)`) applies all of them; `hint` stands under the search while marking */
+  many?: { label: (n: number) => string; onApply: (keys: K[]) => void; start: string; hint?: string };
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
   const [q, setQ] = useState("");
+  const [marked, setMarked] = useState<K[]>([]);
+  const [picking, setPicking] = useState(false);
   const qNow = useRef(q);
   qNow.current = q;
   // a search field clears itself on Esc in the browser, before the key reaches the sheet: that press is still the first
@@ -113,6 +120,16 @@ export function PickerSheet<K extends string>({
   }, [items, q]);
   const close = () => {
     setQ("");
+    setMarked([]);
+    setPicking(false);
+    onClose();
+  };
+  const apply = () => {
+    const keys = marked;
+    setQ("");
+    setMarked([]);
+    setPicking(false);
+    many?.onApply(keys);
     onClose();
   };
   return (
@@ -123,11 +140,24 @@ export function PickerSheet<K extends string>({
       onExited={onExited}
       title={title}
       height="large"
+      // marked ones are changes: ✕, a swipe or Esc ask «Сохранить изменения?» first (DS Б1, as «Несколько» of people; design review)
+      dirty={!!many && marked.length > 0}
+      onSave={apply}
+      footer={many && marked.length ? <Button testID={`${testID}-apply`} variant="secondary" full label={many.label(marked.length)} onPress={apply} /> : undefined}
       // DS А3: the search is pinned under the header — the list scrolls under it
       sticky={
         search ? (
           <View testID={`${testID}-search`} accessibilityRole="search">
             <TextField type="search" icon="search" value={q} onChangeText={change} placeholder={t("ui.picker.search")} label={t("ui.picker.search")} />
+            {many && !picking ? (
+              <View testID={`${testID}-many`} style={{ paddingTop: space[1], alignItems: "flex-start" }}>
+                <Button label={many.start} icon="check" variant="ghost" size="sm" onPress={() => setPicking(true)} />
+              </View>
+            ) : many?.hint ? (
+              <View testID={`${testID}-hint`} style={{ paddingTop: space[1] }}>
+                <T v="caption" tone="mut">{many.hint}</T>
+              </View>
+            ) : null}
           </View>
         ) : undefined
       }
@@ -179,12 +209,13 @@ export function PickerSheet<K extends string>({
                         title={i.label}
                         subtitle={i.subtitle}
                         left={i.leading ? <LeadingMark leading={i.leading} /> : undefined}
-                        selected={i.key === value}
+                        selected={many && picking ? marked.includes(i.key) : i.key === value}
                         chevron={false}
                         minHeight={component.rowOption}
                         lines={2}
-                        right={i.key === value ? <Icon name="check" color={c.ink} /> : undefined}
+                        right={(many && picking ? marked.includes(i.key) : i.key === value) ? <Icon name="check" color={c.ink} /> : undefined}
                         onPress={() => {
+                          if (many && picking) return setMarked((m) => (m.includes(i.key) ? m.filter((x) => x !== i.key) : [...m, i.key]));
                           setQ("");
                           onSelect(i.key);
                           onClose();

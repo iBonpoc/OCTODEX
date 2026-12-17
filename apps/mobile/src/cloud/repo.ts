@@ -26,6 +26,13 @@ type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? "" : String(v));
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 
+/** #1080: whether the cloud has a photo's file — uploaded, or a key written (a server without upload_status); none — not known */
+export function inCloudOf(f: { upload_status?: unknown; storage_key?: unknown }): { inCloud?: boolean } {
+  if (f.storage_key || f.upload_status === "uploaded") return { inCloud: true };
+  if (f.upload_status === "local" || f.upload_status === "uploading") return { inCloud: false };
+  return {};
+}
+
 export function appRoles(r: DbRole): Role[] {
   if (r === "owner" || r === "admin") return ["director", "dispatcher", "tech"];
   if (r === "office") return ["dispatcher"];
@@ -556,6 +563,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
             id: s(f.id), kind: f.stage === "after" || f.stage === "during" ? f.stage : "before", uri: undefined,
             // the server knows only «failed», not why: the phone that sent it keeps its reason (keepPhotoLocal)
             ...(f.upload_status === "failed" ? { upload: { failed: "refused" as const, at: s(f.created_at) } } : {}),
+            // #1080: the file is in the cloud (another phone shows it) or not yet (not asked); a server without the column — not known
+            ...inCloudOf(f),
           })),
         // what a payment on this visit takes — the server's rule (record_visit_payment, #757 A-17): the final invoice's
         // balance, or what is not yet billed (a deposit off); not the whole contract. Sent invoices only, as the server and the

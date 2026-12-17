@@ -121,7 +121,8 @@ describe("loadCompanyDB — other fields (wave П-1)", () => {
       { id: "f1", kind: "photo", jobId: "j1", visitId: "v1", customerId: undefined, stage: "after", storageKey: "co-1/f1.jpg", at: "2026-11-05T10:00:00Z" },
       { id: "f2", kind: "document", jobId: undefined, visitId: undefined, customerId: "c1", stage: undefined, storageKey: "co-1/f2.pdf", at: "2026-11-05T11:00:00Z" },
     ]);
-    expect(db.visits[0]!.photos).toEqual([{ id: "f1", kind: "after", uri: undefined }]);
+    // #1080: the key is written — the file is in the cloud (another phone shows it)
+    expect(db.visits[0]!.photos).toEqual([{ id: "f1", kind: "after", uri: undefined, inCloud: true }]);
   });
   it("#1538: an expense's receipt — taken / refused / on its way; receipts are not the client's files", async () => {
     rows.files = [
@@ -349,9 +350,10 @@ describe("loadCompanyDB — a photo the cloud refused (#1431)", () => {
     ];
     const db = await loadCompanyDB(CO, "u1");
     expect(db.visits.find((v) => v.id === "v1")!.photos).toEqual([
-      { id: "f1", kind: "after", uri: undefined },
+      { id: "f1", kind: "after", uri: undefined, inCloud: true },
       { id: "f3", kind: "before", uri: undefined, upload: { failed: "refused", at: "2026-11-05T12:00:00Z" } },
-      { id: "f4", kind: "before", uri: undefined },
+      // #1080: the row came, the file not yet — never asked of the bucket
+      { id: "f4", kind: "before", uri: undefined, inCloud: false },
     ]);
   });
   it("#1441: a module's photo (measurement_id) with upload_status 'failed' is marked in db.files; uploaded and local are not", async () => {
@@ -369,7 +371,8 @@ describe("loadCompanyDB — a photo the cloud refused (#1431)", () => {
   it("a server without the column reads the photos as before (rule 16)", async () => {
     missing.add("files.upload_status");
     const db = await loadCompanyDB(CO, "u1");
-    expect(db.visits.find((v) => v.id === "v1")!.photos).toEqual([{ id: "f1", kind: "after", uri: undefined }]);
+    // #1080: no column, but the key is written — in the cloud
+    expect(db.visits.find((v) => v.id === "v1")!.photos).toEqual([{ id: "f1", kind: "after", uri: undefined, inCloud: true }]);
   });
 });
 

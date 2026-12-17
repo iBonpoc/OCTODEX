@@ -123,7 +123,9 @@ exports.run = async (h) => {
 
   // #2422 (founder 23.11; MAP §6): a section in the hand folds EVERY section to its title — Roof's line is not in the list while Yard
   // is carried; let go over nothing — nothing moves, and Roof is open again with its line
-  const inRoof = (await order()).filter((x) => x.startsWith("l:")).pop();
+  // the first line of «Без раздела», the nearest to Roof (#4590: with the «＋ Позиция · Каталог» rows of Roof and Yard the last line
+  // is a screen away on a phone — Roof stood under the page header and the drop fell into the top edge's scroll)
+  const inRoof = (await order()).find((x) => x.startsWith("l:"));
   const orderNow = (await order()).join(" ");
   await drag(`l:${inRoof.slice(2)}`, async () => {
     const sBox = await tid(`est-section-${sec.slice(2)}`).boundingBox();
