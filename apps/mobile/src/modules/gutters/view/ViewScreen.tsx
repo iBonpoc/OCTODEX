@@ -51,7 +51,7 @@ import { toMeasurement } from "../geometry";
 import { measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
-import { findPriced, makeItems, missingItems, partName, partView, priceFromOtherDegree, sizeText } from "../prices";
+import { findPriced, makeItems, missingItems, partName, priceFromOtherDegree } from "../prices";
 import { rowsOfParts } from "../priceRows";
 import { madeSummary, madeText, sampleItems, samplesKept, supplierForParts, withSuppliers } from "../prices/makeMissing";
 import { QuickPriceSheet } from "@/features/QuickPriceSheet";
@@ -60,7 +60,9 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
-import { dsTotals, measureSpec } from "./spec";
+import { measureSpec } from "./spec";
+import { houseCards } from "./houseRows";
+import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
 import { shopFileName, shopHtml, shopJob, shopPagePt, shopSheets } from "./shop";
 import { openShopPdf, saveShopPdf } from "./shop/savePdf";
@@ -139,6 +141,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // «Подробно» (П25.3 Б7): what the drawing is made of — folded; the sheet, the action and the documents come first
   /** #4331: the drawing folded by default; open for the visit (a phone keeps it while the screen is there) */
   const [drawingOpen, setDrawingOpen] = useState(false);
+  /** #4500: the one card of «Что на доме» open (DS §8.3а: one at a time) */
+  const [houseOpen, setHouseOpen] = useState<string | null>(null);
   /** «⋯ → Документы бригады» (#2989) */
   const [crewDocs, setCrewDocs] = useState(!!crew);
   /** its own screen (#3028, spec 67 §8.9 п.3): the sections «Обзор · Фото · Сметы · История» */
@@ -293,25 +297,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         }
       : null;
   const clientLang = clientLangOf(store.db, m);
-  // #4331: «Что на доме» — gutters by kind (the length along the wall, how many), downspouts by kind, the corners
-  const house = (() => {
-    const rows: { key: string; title: string; sub?: string; qty: string }[] = [];
-    const byKind = new Map<string, { title: string; inches: number; n: number }>();
-    for (const r of spec.runs) {
-      const title = [`${sizeText(r.size)} ${word(`mod.gutters.pr.prof.${r.profile}`, r.profile)}`, r.color ? word(`mod.gutters.attr.c.${r.color}`, r.color) : null].filter(Boolean).join(" · ");
-      const cur = byKind.get(title) ?? { title, inches: 0, n: 0 };
-      cur.inches += r.backIn;
-      cur.n += 1;
-      byKind.set(title, cur);
-    }
-    [...byKind.values()].forEach((g, i) => rows.push({ key: `gutter-${i}`, title: g.title, sub: t("mod.gutters.view.houseN", { n: g.n }), qty: fmtLen(g.inches, fmt) }));
-    dsTotals(spec.ds).forEach((g, i) => {
-      const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
-      rows.push({ key: `ds-${i}`, title: v.title, sub: t("mod.gutters.view.houseN", { n: g.ns.length }), qty: fmtLen(g.lengthIn, fmt) });
-    });
-    if (spec.corners.length) rows.push({ key: "corners", title: t("mod.gutters.view.corners"), qty: String(spec.corners.length) });
-    return rows;
-  })();
+  // #4331: «Что на доме» — gutters by kind (the length along the wall, how many), downspouts by kind, the corners; #4500: a card each
+  const house = houseCards(t, spec, fmt);
   /** «Открыть» — look first (#2157), «Отправить» — the file to send at once (a phone) */
   const pdf = (kind: "client" | "crew", how: "open" | "send" = "open") => {
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
@@ -576,9 +563,24 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {on("overview") && house.length ? (
           <View testID="view-house" style={{ gap: space[2], ...(cols ? { maxWidth: layout.formMax } : {}) }}>
             <T v="heading" w="semibold">{t("mod.gutters.view.house")}</T>
-            <ListGroup>
+            {/* #4500 (founder 16.12: «такими же карточками… в замере»; DS §8.3а): each kind its own card (rule 12), opens in place — each
+                piece of it; one open at a time */}
+            <ListGroup separate>
               {house.map((r) => (
-                <GroupRow key={r.key} compact testID={`view-house-${r.key}`} title={r.title} subtitle={r.sub} value={r.qty.replace(/ /g, "\u00a0")} />
+                <FoldRow
+                  key={r.key}
+                  testID={`view-house-${r.key}`}
+                  title={r.title}
+                  qty={r.qty}
+                  figure={r.figure}
+                  open={houseOpen === r.key}
+                  onToggle={() => setHouseOpen((o) => (o === r.key ? null : r.key))}
+                  hint={t(houseOpen === r.key ? "mod.gutters.view.houseShut" : "mod.gutters.view.houseOpen")}
+                >
+                  {r.facts.map((f, i) => (
+                    <FoldFact key={i} label={f.label} value={f.value} numeric testID={`view-house-${r.key}-${i}`} />
+                  ))}
+                </FoldRow>
               ))}
             </ListGroup>
           </View>
