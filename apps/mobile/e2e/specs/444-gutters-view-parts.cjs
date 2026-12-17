@@ -2,7 +2,7 @@
  * e2e 444 — «Просмотр замера»: what is on the house as a person reads it (#1766, DS 1.16.0 §8.14; #4331, founder 13.12: «Подробно — не
  * понимаю», the full list of materials belongs to the estimate and the order). Every view.
  * - «Детали», «Gutters», «Углы», «Водостоки» and «Подробно» are gone from the overview; «Что на доме» stands: the gutters by kind
- *   («2 шт», one length), the three equal downspouts as one row «3 шт» with their length, the corners «1»;
+ *   («2 шт», one length), the three equal downspouts as one row «3 шт» with their length, the corners «1 шт» (#4500);
  * - each row's value is one line, as tall as its title's line; no code (no «.027», «hidden», «plain», «2x3», «2"»), the size reads «2×3»
  *   (#1916); one storey — no «эт N»; founder 16.11: «труба» is never said — only «водосток»;
  * - the parts stay the crew's: their PDF lists them with the supplier's names (#1800): «End Cap – Left / Right», the coil;
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   h.expect(/3 шт/.test(ds) && /\d+′/.test(ds), `three equal downspouts are one row «3 шт» with the length (${ds})`);
   h.expect((await tid("view-house-ds-1").count()) === 0, "the three are one row");
   h.expect(/2×3(?!″)/.test(ds) && !/2x3|2"|2″\s*×/.test(ds), `the size «2×3» (${ds})`);
-  h.expect(/\b1$/.test(await row("view-house-corners")), `the corners: 1 (${await row("view-house-corners")})`);
+  h.expect(/\b1 шт$/.test(await row("view-house-corners")), `the corners: «1 шт» (#4500: the count once, no bare number) (${await row("view-house-corners")})`);
   const screen = await tid("view-screen").innerText();
   h.expect(!/эт \d/.test(screen), "one storey: no «эт N»");
   // founder 16.11: «труба» is never said — only «водосток»
