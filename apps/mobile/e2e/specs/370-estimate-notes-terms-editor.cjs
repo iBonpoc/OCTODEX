@@ -42,7 +42,8 @@ exports.run = async (h) => {
   await h.shot("new");
 
   // another client: the untouched text follows their language
-  await tid("est-client").getByRole("button").first().click();
+  // #4499 (PR #4526): a tap on the draft's client opens its card; another client — «⋯ → Сменить клиента»
+  await line.editorMenu(h, "est-change-client");
   await tid("est-client-pick-p1").click();
   await sheetGone(p);
   await rowSays("est-terms-row", /Net 15/);
@@ -58,7 +59,8 @@ exports.run = async (h) => {
   await tid("est-nt-done").getByRole("button").click();
   await sheetGone(p);
   await tid("est-terms-arb").waitFor({ timeout: 3000 });
-  await tid("est-client").getByRole("button").first().click();
+  // #4499 (PR #4526): a tap on the draft's client opens its card; another client — «⋯ → Сменить клиента»
+  await line.editorMenu(h, "est-change-client");
   await tid("est-client-pick-p2").click();
   await sheetGone(p);
   await rowSays("est-terms-row", /arbitration/);
