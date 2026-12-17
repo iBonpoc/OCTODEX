@@ -66,6 +66,11 @@ describe("unit:gutterVariants — test 12: the estimate is the same before the t
     expect(after.map((l) => l.name)).toEqual(old.map((l) => l.name));
     expect(total(after)).toBe(total(old));
   });
+  it("С1 (#2000 → #2227): a NEW colour with no item of its own (black — never priced) takes the one item's price as its variant, never «no price»", () => {
+    const ls = linesFromParts([gutterPart("Black", "50")], transition(before), name, uid);
+    expect(ls.map((l) => [l.catalogItemId, ours(l).variant, l.unitPriceCents, !!ours(l).noPrice])).toEqual([["one", { attr: "color", value: "black" }, 900, false]]);
+    expect(total(ls)).toBe(50 * 900);
+  });
   it("«Обновить смету» of a draft made before: one line per colour (none doubled), names and quantities kept, the same sum", () => {
     const old = linesFromParts(parts, before, name, uid);
     const cat = transition(before);

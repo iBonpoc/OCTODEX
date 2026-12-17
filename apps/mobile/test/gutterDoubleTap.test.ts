@@ -47,6 +47,16 @@ describe("tapRule — one rule for every tool (#1563, founder 14.11; code-review
     expect(tap({ tool: "ds", key: "run1", id: "run1" }).act).toEqual({ do: "place" });
     expect(tap({ tool: "ds" }).act).toEqual({ do: "place" });
   });
+  it("#487: «Водосток» on a corner or a gutter's end (its cap) picks it — never a new downspout on it; two taps open its properties", () => {
+    for (const key of ["corner:c1", "end:run1:a"]) {
+      const first = tap({ tool: "ds", onEnd: true, key, id: "run1" });
+      expect(first.act).toEqual({ do: "pick", id: "run1" });
+      const second = tap({ tool: "ds", onEnd: true, key, id: "run1", last: first.last, now: 1200 });
+      expect(second.act).toEqual({ do: "open", id: "run1" });
+    }
+    // the gutter's own length still puts one (founder 15.11: «ставится одним нажатием на жёлоб, как сейчас — оставить»)
+    expect(tap({ tool: "ds", onEnd: false, key: "run1", id: "run1" }).act).toEqual({ do: "place" });
+  });
   it("the lift of a drag: with «Водосток» nothing (as before); with «Желоб» it picks and is never the first of two", () => {
     expect(tap({ tool: "ds", onDs: true, lift: true, key: "d1", id: "d1" }).act).toEqual({ do: "ignore" });
     expect(tap({ tool: "ds", lift: true, key: "run1", id: "run1" }).act).toEqual({ do: "ignore" });

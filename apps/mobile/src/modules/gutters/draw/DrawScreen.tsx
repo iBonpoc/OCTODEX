@@ -1002,7 +1002,7 @@ function DrawCanvas() {
       const corner = h?.kind === "end" ? found.find((f) => f.runs.some((x) => x.id === h.id && x.end === h.end)) : undefined;
       const key = !h ? "" : corner ? `corner:${corner.id}` : h.kind === "end" ? `end:${h.id}:${h.end}` : h.id;
       // the decision is `tapRule` (canvas/doubleTap.ts, unit-tested): one tap picks, two open — the same for every tool
-      const tapped = tapRule({ tool: tl, onDs: h?.kind === "ds", lift: liftTap.current, key, id: h ? h.id : null, last: lastTap.current, now: Date.now(), windowMs: motion.doubleTapMs });
+      const tapped = tapRule({ tool: tl, onDs: h?.kind === "ds", onEnd: h?.kind === "end", lift: liftTap.current, key, id: h ? h.id : null, last: lastTap.current, now: Date.now(), windowMs: motion.doubleTapMs });
       lastTap.current = tapped.last;
       if (tapped.act.do === "ignore") return;
       if (tapped.act.do === "place") {
