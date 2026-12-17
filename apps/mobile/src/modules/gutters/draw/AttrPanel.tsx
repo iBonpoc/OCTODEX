@@ -103,11 +103,11 @@ function useOwnBad(id: string, isBad: boolean, reveal: () => void) {
   }, [id, isBad]); // eslint-disable-line react-hooks/exhaustive-deps -- reveal only sets a flag
 }
 
-function Tiles<K extends string>({ label, testID, items, value, onChange }: { label: string; testID: string; items: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; value: K; onChange: (v: K) => void }) {
+function Tiles<K extends string>({ label, testID, items, more, value, onChange }: { label: string; testID: string; items: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; /** a second row of the same choice (DS §А2б, #495 а) */ more?: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; value: K; onChange: (v: K) => void }) {
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
-      <OptionTiles label={label} testID={testID} items={items} value={value} onChange={onChange} />
+      <OptionTiles label={label} testID={testID} items={items} {...(more?.length ? { more } : {})} value={value} onChange={onChange} />
     </View>
   );
 }
@@ -320,12 +320,15 @@ function DsKindPick({ ds, onAttrs, ch, chain }: { ds: DrawnDownspout; onAttrs: (
   const cur = dsKindOfDs(ds);
   const pipe = dsKindOf(ds.shape, ds.dsStyle);
   const shown = DS_KINDS.filter((x) => x.key === pipe.key || ch.offer.dsStyles.includes(x.style));
-  const items = [...shown.map((x) => ({ key: x.key as DsKindKey, label: t(k(`kind.${x.key}`)), icon: x.icon })), ...(chain || ds.chain ? [{ key: DS_CHAIN.key as DsKindKey, label: t(k("kind.chain")), icon: DS_CHAIN.icon }] : [])];
+  const items = shown.map((x) => ({ key: x.key as DsKindKey, label: t(k(`kind.${x.key}`)), icon: x.icon }));
+  // DS §А2б (design-review 17.12): not a fifth tile in the row — «Corrugated» would not fit; the chain's own row under the pipes
+  const more = chain || ds.chain ? [{ key: DS_CHAIN.key as DsKindKey, label: t(k("kind.chain")), icon: DS_CHAIN.icon }] : [];
   return (
     <Tiles
       label={t(k("dsKind"))}
       testID="attr-ds-kind"
       items={items}
+      more={more}
       value={cur.key}
       // a chain keeps the pipe stored under it (back to a pipe — the one it was, П49 С6); an outlet only becomes a chain whole
       onChange={(key) => {

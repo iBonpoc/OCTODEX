@@ -133,3 +133,28 @@ describe("choice rows: web keys (DS §9 А2а)", () => {
     expect(rovingMove(0, 0, "ArrowDown")).toBeNull();
   });
 });
+
+// #495 а PR-2 (DS §А2б, design-review 17.12): «Rain Chain» — a second row of the same choice, not a fifth tile in the row («Corrugated»
+// would not fit in 360). The rendered rows are checked by e2e (`tilesEven`: one width and height, the second row on the left — spec 253,
+// 4583-gutters-ds-chain); here — how the component builds them
+describe("OptionTiles `more`: a second row of the same group (#495 а)", () => {
+  const ui = src(join(ROOT, "ui/optionTile.tsx"));
+  const group = ui.slice(ui.indexOf('accessibilityRole="radiogroup"'), ui.indexOf("{action ? ("));
+  it("the second row is inside the one radiogroup (a choice of one among both rows), each of its tiles a radio of the group", () => {
+    expect(group).toContain("{more?.length ? (");
+    expect(group).toContain("testID={testID ? `${testID}-more` : undefined}");
+    expect(group.match(/<Tile /g)?.length).toBe(2);
+  });
+  it("its cells are the first row's n (empty ones after the tiles): each tile as wide as the first row's", () => {
+    expect(group).toContain("Array.from({ length: Math.max(n, more.length) }, (_, i) => more[i])");
+    expect(group).toContain("dense={n >= 4}");
+  });
+  it("the arrows go through both rows: the roving index reads items then more", () => {
+    expect(ui).toContain("const all = more?.length ? [...items, ...more] : items;");
+    expect(group).toContain("all[i] && onChange(all[i]!.key)");
+  });
+  it("only the downspout's kind (and its sample on the showcase) has a second row", () => {
+    const hits = files.filter((f) => /<OptionTiles\b[^>]*\bmore=|<Tiles\b[\s\S]{0,200}?\bmore=/.test(src(f))).map(rel).sort();
+    expect(hits).toEqual(["features/showcase/Choice.tsx", "modules/gutters/draw/AttrPanel.tsx"]);
+  });
+});

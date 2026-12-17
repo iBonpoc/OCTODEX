@@ -85,6 +85,7 @@ export function OptionTiles<K extends string>({
   value,
   onChange,
   action,
+  more,
   testID,
 }: {
   /** what the group is a choice of — read with it («Угол») */
@@ -94,12 +95,16 @@ export function OptionTiles<K extends string>({
   onChange: (k: K) => void;
   /** the action tile after the choice («Разъединить») */
   action?: { label: string; icon: IconKey; onPress: () => void; testID?: string };
+  /** #495 а (DS §А2б, design-review 17.12): another choice of the same group, other in kind («Rain Chain» under the four pipes) — a second
+   *  row on the left, each tile the width and height of the first row's; one `radiogroup` for both rows, the arrows go through all */
+  more?: { key: K; label: string; icon: IconKey }[];
   /** each tile — `<testID>-<key>`; its mark — `<testID>-<key>-check` */
   testID?: string;
 }) {
   const { c } = useTheme();
   const ro = useReadOnly();
   const n = items.length;
+  const all = more?.length ? [...items, ...more] : items;
   const maxW = component.optionTile.maxW;
   const web = Platform.OS === "web";
   // every tile the same width: the choice gets n shares plus its own gaps, the action one share (gap 12 between them); each
@@ -109,14 +114,26 @@ export function OptionTiles<K extends string>({
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
-        style={{ flexDirection: "row", gap: space[2], flexGrow: n, flexShrink: 1, flexBasis: space[2] * (n - 1), maxWidth: maxW * n + space[2] * (n - 1) }}
-        {...(web ? ({ onKeyDown: (e: Parameters<typeof rovingKeyDown>[0]) => rovingKeyDown(e, '[role="radio"]', (i) => !ro && items[i] && onChange(items[i]!.key), "horizontal") } as object) : null)}
+        style={{ gap: space[3], flexGrow: n, flexShrink: 1, flexBasis: space[2] * (n - 1), maxWidth: maxW * n + space[2] * (n - 1) }}
+        {...(web ? ({ onKeyDown: (e: Parameters<typeof rovingKeyDown>[0]) => rovingKeyDown(e, '[role="radio"]', (i) => !ro && all[i] && onChange(all[i]!.key), "horizontal") } as object) : null)}
       >
-        {items.map((it) => (
-          <View key={it.key} style={{ flex: 1 }}>
-            <Tile dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} />
+        <View style={{ flexDirection: "row", gap: space[2] }}>
+          {items.map((it) => (
+            <View key={it.key} style={{ flex: 1 }}>
+              <Tile dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} />
+            </View>
+          ))}
+        </View>
+        {/* the second row (#495 а): the first row's n cells, the tiles in the first ones, the rest empty — so each is as wide */}
+        {more?.length ? (
+          <View testID={testID ? `${testID}-more` : undefined} style={{ flexDirection: "row", gap: space[2] }}>
+            {Array.from({ length: Math.max(n, more.length) }, (_, i) => more[i]).map((it, i) => (
+              <View key={it?.key ?? `empty-${i}`} style={{ flex: 1 }}>
+                {it ? <Tile dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} /> : null}
+              </View>
+            ))}
           </View>
-        ))}
+        ) : null}
       </View>
       {action ? (
         <>

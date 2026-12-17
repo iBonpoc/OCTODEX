@@ -111,7 +111,7 @@ export function ChoiceSection() {
             <T v="caption">{t("ds.ch.tile.unlinked")}</T>
           </View>
         ) : null}
-        {/* a trade module's window (#2980): five tiles with icons (#495 а: «Rain Chain»), no action */}
+        {/* a trade module's window (#2980): four tiles with icons and «Rain Chain» in a second row (#495 а), no action */}
         <T v="caption" tone="mut">{t("ds.ch.tile.kindHint")}</T>
         <OptionTiles
           testID="showcase-option-tile-kind"
@@ -121,9 +121,9 @@ export function ChoiceSection() {
             { key: "rectRibbed", label: t("ds.ch.tile.k.rectRibbed"), icon: "dsRectRibbed" },
             { key: "roundPlain", label: t("ds.ch.tile.k.roundPlain"), icon: "dsRound" },
             { key: "roundRibbed", label: t("ds.ch.tile.k.roundRibbed"), icon: "dsRoundRibbed" },
-            // #495 а PR-2 (П49): the fifth kind — a rain chain in the downspout's place
-            { key: "chain", label: t("ds.ch.tile.k.chain"), icon: "dsChain" },
           ]}
+          // #495 а PR-2 (DS §А2б): another kind of the same choice — its own row under the four, the same width
+          more={[{ key: "chain", label: t("ds.ch.tile.k.chain"), icon: "dsChain" }]}
           value={dsKind}
           onChange={setDsKind}
         />
