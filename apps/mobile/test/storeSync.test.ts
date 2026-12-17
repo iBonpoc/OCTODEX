@@ -1129,6 +1129,25 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     expect(ops.find((o) => o.k === "job.tags")?.base).toEqual(j.tagIds);
     expect(ops.find((o) => o.k === "job.category")?.was).toEqual({ serviceCategoryId: j.serviceCategoryId ?? null });
   });
+  // (the tax's «Отменить» is held here by the seed job's invoice — lineChangeRefusal; its `was` is taxBefore of the store then)
+  it("#795 PR-3: «Отменить» of the type and the tags carries what the edit left (not what was before it)", async () => {
+    const r = await start();
+    const st = v(r) as unknown as {
+      db: { jobs: { id: string; tagIds?: string[]; taxEnabled?: boolean; taxRateBps?: number }[] };
+      setJobTax: (id: string, t: object) => () => unknown; setJobType: (id: string, t: string | null) => () => unknown; setJobTags: (id: string, t: string[]) => () => unknown;
+    };
+    const j = st.db.jobs[0]!;
+    const undoType = st.setJobType(j.id, U(84));
+    const undoTags = st.setJobTags(j.id, [U(85)]);
+    undoType();
+    undoTags();
+    await wait(300);
+    const ops = (stored() as unknown as { op: { k: string; was?: object; base?: string[] } }[]).map((x) => x.op);
+    const types = ops.filter((o) => o.k === "job.update" && "jobTypeId" in o);
+    const tags = ops.filter((o) => o.k === "job.tags");
+    expect(types.at(-1)?.was).toEqual({ jobTypeId: U(84) });
+    expect(tags.at(-1)?.base).toEqual([U(85)]);
+  });
   it("#795 PR-3: a job's tags refused because another phone changed them first — the card at once (no five tries)", async () => {
     seedOutbox({ id: "jt1", op: { k: "job.tags", id: "j-795", tagIds: ["a"], base: [] }, at: AGO, tries: 0, owner: u1c1 });
     const r = await start();
@@ -1138,7 +1157,7 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     await settle();
     await wait(300);
     expect(stored()).toEqual([]);
-    expect(v(r).rejectedOps).toMatchObject([{ id: "jt1", reason: "job_changed_meanwhile", what: "job", href: "/job/j-795" }]);
+    expect((v(r) as unknown as { rejectedOps: unknown[] }).rejectedOps).toMatchObject([{ id: "jt1", reason: "job_changed_meanwhile", what: "job", href: "/job/j-795" }]);
   });
   it("a stuck payment alone: money, though nothing else leaves", async () => {
     seedOutbox(q("P", { k: "payment.record", id: U(6), invoiceId: U(5), customerId: U(1), amountCents: 100, method: "cash" }, { stuck: true, fails: 3, failSince: AGO }));

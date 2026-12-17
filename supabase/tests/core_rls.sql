@@ -24487,8 +24487,21 @@ select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-80
 :as_sales_a
 select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 70000}', '{"tax_rate_ppm": 95000}')$q$,
   '%only the office changes the tax%', 'T762 the tax rights trigger answers itself through the checked save (42501, not a conflict)');
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 70000}', '{"tax_rate_ppm": 1}')$q$,
+  '%only the office changes the tax%', 'T762 sales with an old value of the tax: «only the office», not «changed on another phone»');
 :as_super
 select tst.ok((select tax_rate_ppm = 95000 from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T762 the refused tax is not written');
+-- the rate is two columns: ppm sent with the basis points it had — another phone's rate in basis points only (an older
+-- build: 9 %, ppm none) is a conflict, never recounted away by t03 (code-reviewer №1)
+:as_super
+update public.jobs set tax_rate_ppm = null, tax_rate_bps = 900 where id = 'e7610000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 88750, "tax_rate_bps": 888}', '{"tax_rate_ppm": null, "tax_rate_bps": 888}')$q$,
+  '%changed on another phone%', 'T762 a rate another phone set in basis points only: refused, not recounted away');
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": "88750"}', '{"tax_rate_ppm": null}')$q$,
+  '%bad value%', 'T762 a value of the wrong JSON type is refused (22023)');
+:as_super
+select tst.ok((select tax_rate_bps = 900 and tax_rate_ppm is null from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T762 the other phone''s 9 % stays');
 
 -- T763: the tags — a set, from the one the phone had
 create temp table t763 (k text primary key, id uuid);

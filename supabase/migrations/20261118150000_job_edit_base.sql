@@ -29,9 +29,23 @@ begin
       raise exception 'update_job_checked: not a job field' using errcode = '22023';
     end if;
   end loop;
-  -- the row under the caller's RLS for update (jobs_update: staff); none — the same words whether it is gone or not theirs
-  select to_jsonb(x), x.company_id into v_row, v_company from public.jobs x where x.id = p_job_id and x.deleted_at is null for update;
+  -- each value its column's JSON type (a number never compared as «825.0» against «825»; an object never written as text)
+  for v_k in select k from jsonb_object_keys(p_set) k loop
+    if jsonb_typeof(p_set -> v_k) <> 'null' and jsonb_typeof(p_set -> v_k) <> case v_k when 'tax_enabled' then 'boolean'
+         when 'tax_rate_bps' then 'number' when 'tax_rate_ppm' then 'number' else 'string' end then
+      raise exception 'update_job_checked: bad value' using errcode = '22023';
+    end if;
+  end loop;
+  -- the row under the caller's RLS for update (jobs_update: staff); none — the same words whether it is gone or not theirs.
+  -- «for no key update» — the lock the update itself takes (security-check №1): lines, visits, tags of the job never wait
+  select to_jsonb(x), x.company_id into v_row, v_company from public.jobs x where x.id = p_job_id for no key update;
   if v_company is null then raise exception 'job not found' using errcode = 'P0002'; end if;
+  -- the tax is the office's (t13): said before the check (security-check №2) — sales with an old value hear «only the
+  -- office», not «changed on another phone», and never repeat an edit that cannot go
+  if (p_set ? 'tax_enabled' or p_set ? 'tax_rate_bps' or p_set ? 'tax_rate_ppm')
+     and not app.has_role(v_company, array['owner', 'admin', 'office']) then
+    raise exception 'only the office changes the tax of a job' using errcode = '42501';
+  end if;
   if p_was is not null then
     for v_k in select jsonb_object_keys(p_was) loop
       continue when not p_set ? v_k;

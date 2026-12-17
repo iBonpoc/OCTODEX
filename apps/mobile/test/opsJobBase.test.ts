@@ -42,7 +42,8 @@ beforeEach(() => {
 describe("unit:opsJobBase — #795 PR-3", () => {
   it("the tax: only what changed goes, with what it held (red before #795: a direct PATCH over another phone's tax)", async () => {
     await applyOp({ k: "job.update", id: "j-1", taxEnabled: true, taxRateBps: 888, taxRatePpm: 88750, was: { taxEnabled: true, taxRateBps: 888, taxRatePpm: 88800 } }, "co-1", "u-1");
-    expect(rpcs).toEqual([{ fn: "update_job_checked", args: { p_job_id: "j-1", p_set: { tax_rate_ppm: 88750 }, p_was: { tax_rate_ppm: 88800 } } }]);
+    // the basis points go with ppm, even unchanged: another phone's rate in basis points only is a conflict (code-reviewer №1)
+    expect(rpcs).toEqual([{ fn: "update_job_checked", args: { p_job_id: "j-1", p_set: { tax_rate_ppm: 88750, tax_rate_bps: 888 }, p_was: { tax_rate_ppm: 88800, tax_rate_bps: 888 } } }]);
     expect(writes).toEqual([]);
   });
   it("a rate in basis points only (an «Отменить» to a job without ppm): ppm goes as null, compared with the ppm it had", async () => {

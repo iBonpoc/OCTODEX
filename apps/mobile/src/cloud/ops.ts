@@ -707,6 +707,12 @@ export function jobSetWas(cols: Record<string, string | boolean | number | null>
     set[k] = v;
     was[k] = w;
   }
+  // the rate is two columns: ppm goes with the basis points it had, even unchanged — another phone's rate written in basis
+  // points only (an older build) is then a conflict, never recounted away by the server's ppm → bps (code-reviewer №1)
+  if ("tax_rate_ppm" in set && "tax_rate_bps" in cols && !("tax_rate_bps" in set)) {
+    set.tax_rate_bps = cols.tax_rate_bps!;
+    was.tax_rate_bps = before.tax_rate_bps ?? null;
+  }
   return { set, was };
 }
 
