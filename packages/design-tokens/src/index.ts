@@ -281,6 +281,8 @@ export const component = {
   stepBar: 4,
   /** colored status edge on cards */
   statusEdge: 3,
+  /** #4591 (founder 17.12, #4588 п.3 А): the urgent frame — a NowCard waiting on someone (warn, past 15 min / overdue — bad); one per screen, never in a list row */
+  urgentFrame: 2,
   /** selected card / drop target border */
   selectedBorder: 2,
   /** the small shadow of a raised «Заливка» (the chosen segment, tab, chip): DS «Выделение выбранного», foundation.css --shadow-sm */

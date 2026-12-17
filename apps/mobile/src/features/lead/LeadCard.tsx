@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { MoreButton } from "@/ui/templates/parts";
@@ -340,7 +341,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
 
           // «чей ход» once — the card's title (the step's reason, else the turn's word); the step inside without it
           main || turnWord ? (
-            <NowCard testID="lead-now" kicker={t("proto.client.now")} title={main?.reason ?? turnWord ?? statusLabel} main={main ? { ...main, reason: undefined } : undefined} second={second} />
+            <NowCard testID="lead-now" urgent={leadUrgency(turn, settings)} kicker={t("proto.client.now")} title={main?.reason ?? turnWord ?? statusLabel} main={main ? { ...main, reason: undefined } : undefined} second={second} />
           ) : undefined
         
   );

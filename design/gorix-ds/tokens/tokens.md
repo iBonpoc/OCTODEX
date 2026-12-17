@@ -381,6 +381,7 @@
 | `component.grabber.h` | 4 |
 | `component.stepBar` | 4 |
 | `component.statusEdge` | 3 |
+| `component.urgentFrame` | 2 |
 | `component.selectedBorder` | 2 |
 | `component.shadowSm.offsetY` | 2 |
 | `component.shadowSm.radius` | 8 |

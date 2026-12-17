@@ -88,7 +88,8 @@ export default function Report() {
         value={moneyWhole(x.owesCents)}
         valueLabel={t("card.val.toPay")}
         signs={x.overdueCents > 0 ? [{ tone: "bad", label: t("card.sign.overdueDays", { d: x.maxDaysOverdue }) }] : undefined}
-        edge={x.overdueCents > 0 ? "bad" : null}
+        // #4591: no coloured edge in a list row — «Просрочен N дн» says it with its icon
+        edge={null}
         figures={AGING_BUCKETS.filter((b) => x.buckets[b] > 0).map((b) => ({ label: t(AGE[b]), value: moneyWhole(x.buckets[b]) }))}
         density="rich"
         // the one path to debts: this client's invoices

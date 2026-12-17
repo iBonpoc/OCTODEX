@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { visitUrgency } from "@/features/urgency";
 import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
@@ -167,6 +168,8 @@ export default function Today() {
     // short words (bug 20.11: «20 ч 26 мин в дороге»): «25 мин», «2 ч», past 3 h — since when («с 8:34», «с вчера»)
     const road = v.step === "en_route" && v.enRouteAt ? roadShort(v.enRouteAt, Date.now(), t, { time, day: dayOf }) : null;
     return {
+      // #4591: late — the warn frame, missed — the bad one (one per screen: the Home's one NowCard)
+      urgent: visitUrgency(st),
       kicker: t(running ? "px1.now" : "todayR.next"),
       soon,
       window: v.allDay ? t("plan5.allDay") : `${a}–${b}`,
