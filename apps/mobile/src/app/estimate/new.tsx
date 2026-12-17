@@ -29,7 +29,7 @@ import { CaWarn } from "@/features/estimate/CaWarn";
 import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
-import { addTarget, autoGroups, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
+import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
 import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
 import { FieldError, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
@@ -468,6 +468,26 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const openCatalog = () => {
     if (leaveRow()) setPicker("add");
   };
+  /** #4590 (DS §8.2а): «Добавить · N» of the catalog sheet — every marked thing, in the order marked, into the group the sheet was
+   *  opened for; one thing — its row opens (as one pick does); more — «Кол-во» of the first, «›» goes on to the next (the chain) */
+  const fromCatalogMany = (keys: string[]) => {
+    if (picker === null || (typeof picker === "object" && "replace" in picker)) return;
+    const addTo = typeof picker === "object" && "addTo" in picker ? picker.addTo : undefined;
+    const items = keys.map((k) => db.catalog.find((x) => x.id === k)).filter((x): x is NonNullable<typeof x> => !!x);
+    const groups = items.map((it) => linesFromCatalog(it, db.catalog).map((l) => (addTo ? { ...l, sectionId: addTo } : l)));
+    const made = groups.flat();
+    setPicker(null);
+    if (!made.length) return;
+    setOption((o) => ({ ...o, lines: [...o.lines, ...made] }));
+    // a kit comes folded (as one pick of it always did); the single things open one by one — «Кол-во», «›» to the next
+    const ids = groups.filter((g) => g.length === 1).map((g) => g[0]!.id);
+    if (!ids.length) return;
+    afterPicker.current = () => {
+      setQtyChain(ids.length > 1 ? ids : []);
+      setFocusRow({ id: ids[0]!, field: "qty" });
+      setOpenId(ids[0]!);
+    };
+  };
   const fromCatalog = (itemId: string) => {
     const it = db.catalog.find((x) => x.id === itemId);
     if (!it || picker === null) return;
@@ -665,8 +685,20 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setFocusRow({ id, field: "qty" });
     setOpenId(id);
   };
-  const latest = useRef({ openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, doMove });
-  latest.current = { openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, doMove };
+  /** #4590 (DS §8.2а): «Ввод» in a line's price — the next line right after it, in the same group (a measurement's line — «без
+   *  раздела»: the module leads its section); the open one settles first (a blank one goes by itself) */
+  const nextLine = (id: string) => {
+    const cur = option.lines.find((l) => l.id === id);
+    const was = option.lines.indexOf(cur as CustomLine);
+    if (signed || !cur || !leaveRow()) return;
+    const l = newLine(cur.group, { unit: "ea", ...(cur.sectionId && !cur.source ? { sectionId: cur.sectionId } : {}) });
+    workSec.current = layoutOpt.lines.find((x) => x.id === id)?.sectionId;
+    setOption((o) => ({ ...o, lines: insertAfter(o.lines, id, l, was) }));
+    setFocusRow({ id: l.id, field: "name" });
+    setOpenId(l.id);
+  };
+  const latest = useRef({ openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove });
+  latest.current = { openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove };
   const sectionApi = useMemo<SectionApi>(
     () => ({
       // folding a section closes the open row first: a wrong row speaks and stays, the section does not fold over it
@@ -694,6 +726,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       bad: (id, field, bad) => void (bad ? badFields.current.add(`${id}:${field}`) : badFields.current.delete(`${id}:${field}`)),
       openInCatalog: (id) => latest.current.openInCatalog(id),
       nextQty: (id) => latest.current.nextQty(id),
+      nextLine: (id) => latest.current.nextLine(id),
       // «⋯ → Выше / Ниже»: the same move as the sheet's «Выше» / «Ниже» (its «Вернуть»)
       shift: (id, dir) => latest.current.doMove(id, dir < 0 ? "__up__" : "__down__"),
     }),
@@ -1274,11 +1307,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   })();
   const addRow = (sectionId: string | undefined, depth: 0 | 1, last: boolean) => {
     const at = sectionId ?? "loose";
+    // #4590 (crm review): VoiceOver names the group the line goes to — «Новая позиция в «Крыша»»
+    const sec = sectionId ? layoutOpt.sections?.find((x) => x.id === sectionId) : undefined;
+    const name = sec ? secTitle(sec) : "";
     return (
       <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0 }}>
         <ButtonPair
-          main={{ label: t("est.row.addShort"), icon: "plus", variant: "ghost", accessibilityLabel: t("px3.est.newLine"), onPress: () => addHere(sectionId) }}
-          second={{ label: t("cat.title"), icon: "catalog", variant: "ghost", accessibilityLabel: t("px3.est.fromCatalog"), onPress: () => catalogHere(sectionId) }}
+          main={{ label: t("est.row.addShort"), icon: "plus", variant: "ghost", accessibilityLabel: name ? t("e4590.newIn", { name }) : t("px3.est.newLine"), onPress: () => addHere(sectionId) }}
+          second={{ label: t("cat.title"), icon: "catalog", variant: "ghost", accessibilityLabel: name ? t("e4590.catalogIn", { name }) : t("px3.est.fromCatalog"), onPress: () => catalogHere(sectionId) }}
           ids={last ? { main: "est-add-new", second: "est-add-catalog" } : { main: `est-add-here-${at}`, second: `est-cat-here-${at}` }}
           equal
         />
@@ -1738,6 +1774,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         ]}
         value={null}
         onSelect={(k) => (k === "__clear__" && typeof picker === "object" && picker && "replace" in picker ? clearRow(picker.replace) : fromCatalog(k))}
+        many={picker !== null && !(typeof picker === "object" && "replace" in picker) ? { label: (n) => t("e4590.addN", { n }), onApply: fromCatalogMany, start: t("e4590.pickMany"), hint: t("e4590.manyHint") } : undefined}
         onClose={() => setPicker(null)}
         onExited={() => {
           const next = afterPicker.current;

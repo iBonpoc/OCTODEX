@@ -14,6 +14,7 @@ import { Segmented } from "@/ui/controls";
 import { SortableList } from "@/features/SortableList";
 import { moveLine, sameLayout, viewRows } from "@/features/sectionLayout";
 import { ButtonPair } from "@/ui/pairs";
+import { PickerSheet } from "@/ui/pickerSheet";
 import { Button } from "@/ui/controls";
 import { ModeRow } from "@/ui/modeRow";
 import { RatePctField } from "@/features/fields";
@@ -239,6 +240,32 @@ function LiveDrag() {
   );
 }
 
+/** #4590 PR-2 (DS А3 «Несколько объектов»): the real PickerSheet in its `many` mode on sample things (nothing is added) */
+function ManyPick() {
+  const { t, money } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [got, setGot] = useState<string[]>([]);
+  const items = ["Paint roller", "Outlet cover", "Light switch", "Drywall screws"].map((label, i) => ({ key: `s${i}`, label, subtitle: `${money(1200)} / ea` }));
+  return (
+    <Card>
+      <View testID="showcase-rows-many" style={{ gap: space[2] }}>
+        <Button label={t("e4590.dsMany")} icon="catalog" variant="secondary" onPress={() => setOpen(true)} />
+        {got.length ? <T v="caption" tone="mut">{got.map((k) => items.find((x) => x.key === k)?.label).join(", ")}</T> : null}
+        <PickerSheet<string>
+          visible={open}
+          title={t("e4590.dsMany")}
+          items={items}
+          value={null}
+          onSelect={() => {}}
+          onClose={() => setOpen(false)}
+          many={{ label: (n) => t("e4590.addN", { n }), onApply: setGot, start: t("e4590.pickMany"), hint: t("e4590.manyHint") }}
+          testID="showcase-many-picker"
+        />
+      </View>
+    </Card>
+  );
+}
+
 /** Estimate rows and lists (DS §8.3): the drag feel is live; the rest are named here and come with their components. */
 export function RowsSection() {
   const { t, day, moneyWhole } = useI18n();
@@ -316,6 +343,7 @@ export function RowsSection() {
       <SwipeSample />
       <FillSample />
       <LiveDrag />
+      <ManyPick />
       {PLANNED.map((p) => (
         <Card key={p.id}>
           <View testID={`showcase-rows-${p.id}`} style={{ gap: space[1] }}>

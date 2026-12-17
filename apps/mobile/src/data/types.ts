@@ -402,6 +402,11 @@ export interface Photo {
   small?: true;
   /** #1558: the rounds that could not prepare it (this phone only) */
   prep?: PrepTry[];
+  /**
+   * #1080: whether the cloud has the file (files.upload_status / storage_key): true — shown from the cloud on another phone;
+   * false — the row came, the file not yet (never asked); none — not known (an older cache, the demo): asked as before
+   */
+  inCloud?: boolean;
 }
 
 /** ach — a bank payment online (Stripe, step 20; docs/specs/35); people record only card / cash / check / zelle by hand */

@@ -6743,4 +6743,12 @@ export const en: Dict = {
   "mod.gutters.pdf.specEvery": "every {len}",
   "mod.gutters.pdf.specNoGauge": "gauge not set",
   // #4406 (mod): coil blank width
+  /* #4590 PR-2 (estimate: quick entry — DS §8.2а) */
+  "e4590.nextLine": "New line",
+  "e4590.addN": "Add · {n}",
+  "e4590.newIn": "New item in “{name}”",
+  "e4590.catalogIn": "From catalog into “{name}”",
+  "e4590.dsMany": "Catalog: several",
+  "e4590.manyHint": "Mark what you need — “Add” is at the bottom",
+  "e4590.pickMany": "Select several",
 };

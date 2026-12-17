@@ -28,13 +28,16 @@ export const photoKey = (companyId: string, fileId: string) => `${companyId}/${f
 
 type Signed = { path: string | null; signedUrl: string | null; error: string | null };
 export type SignFn = (paths: string[], seconds: number) => Promise<Signed[]>;
-type Entry = { url: string; renewAt: number; endsAt: number } | { miss: number; retryAt: number };
+/** a miss: how many in a row, when to ask again, and whether the row already said «the file is in the cloud» when asked */
+type Entry = { url: string; renewAt: number; endsAt: number } | { miss: number; retryAt: number; sure?: boolean };
 
 /** The addresses of one person (pure but for the clock and the sign function given). */
 export class SignedPhotos {
   private entries = new Map<string, Entry>();
   private asked = new Set<string>();
   private waiting = new Set<string>();
+  /** the keys asked while the row said «the file is in the cloud» (a miss then is not «not sent yet») */
+  private sureNow = new Set<string>();
   private flushing = false;
   private listeners = new Set<() => void>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -47,15 +50,18 @@ export class SignedPhotos {
     private later: (f: () => void, ms: number) => ReturnType<typeof setTimeout> = (f, ms) => setTimeout(f, ms), // never the bare setTimeout: called as a method, the browser throws «Illegal invocation»
   ) {}
 
-  /** the address to load now, or undefined (asks for it when there is none or it is near its end) */
-  url(key: string): string | undefined {
+  /**
+   * the address to load now, or undefined (asks for it when there is none or it is near its end). `sure` — the row says the
+   * file is in the cloud (#1080): a miss recorded before that (the file was on its way) is asked again at once, not in minutes
+   */
+  url(key: string, sure = false): string | undefined {
     const e = this.entries.get(key);
     const t = this.now();
     if (e && "url" in e) {
       if (t >= e.renewAt) this.want(key);
       return t < e.endsAt ? e.url : undefined;
     }
-    if (!e || t >= e.retryAt) this.want(key);
+    if (!e || t >= e.retryAt || (sure && !e.sure)) this.want(key, sure);
     return undefined;
   }
 
@@ -70,12 +76,14 @@ export class SignedPhotos {
     this.entries.clear();
     this.waiting.clear();
     this.asked.clear();
+    this.sureNow.clear();
     this.gen++;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
   }
 
-  private want(key: string): void {
+  private want(key: string, sure = false): void {
+    if (sure) this.sureNow.add(key);
     if (this.asked.has(key) || this.waiting.has(key)) return;
     this.waiting.add(key);
     if (this.flushing) return;
@@ -94,6 +102,9 @@ export class SignedPhotos {
   private async ask(keys: string[]): Promise<void> {
     for (const k of keys) this.asked.add(k);
     const gen = this.gen;
+    // «in the cloud» as the row said WHEN asked (code review: a «yes» that came while the request was on its way is not this answer's)
+    const sureAsked = new Set(keys.filter((k) => this.sureNow.has(k)));
+    for (const k of sureAsked) this.sureNow.delete(k);
     const at = this.now();
     let got: Signed[] = [];
     try {
@@ -120,7 +131,7 @@ export class SignedPhotos {
         // a photo not sent yet, or one this person may not read: asked again later and later (1, 2, 4 min)
         const miss = old && "miss" in old ? old.miss + 1 : 1;
         const ms = Math.min(MISS_RETRY_MS * 2 ** (miss - 1), MISS_RETRY_MAX_MS);
-        this.entries.set(k, { miss, retryAt: this.now() + ms });
+        this.entries.set(k, { miss, retryAt: this.now() + ms, ...(sureAsked.has(k) ? { sure: true } : {}) });
         wait = wait ? Math.min(wait, ms) : ms;
       }
     }
@@ -149,12 +160,14 @@ export class SignedPhotos {
   }
 }
 
-/** what a photo needs to be shown: its id, the live address of its copy on this phone (liveUri), whether the cloud refused it */
-export type ShownPhoto = { id: string; uri?: string; upload?: { failed: string } };
+/** what a photo needs to be shown: its id, the live address of its copy on this phone (liveUri), whether the cloud refused it,
+ *  whether the cloud has its file (Photo.inCloud; none — not known) */
+export type ShownPhoto = { id: string; uri?: string; upload?: { failed: string }; inCloud?: boolean };
 
-/** the photo's own copy, else the cloud's taken file (nothing for a refused or preparing one: it has no object) */
+/** the photo's own copy, else the cloud's taken file (nothing for a refused or preparing one, nor one whose file has not come:
+ *  no object — #1080, not asked every few minutes) */
 export function needsCloud(p: ShownPhoto): boolean {
-  return !p.uri && !p.upload;
+  return !p.uri && !p.upload && p.inCloud !== false;
 }
 
 /**
