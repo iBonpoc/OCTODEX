@@ -20,6 +20,7 @@ import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, Empty, FieldGroup, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { withAfter, type GuardedUndo } from "@/data/undo";
+import { useLeaveGuard } from "@/ui/templates";
 
 const NEW = "__new";
 
@@ -62,6 +63,11 @@ export default function NewJob() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   // one tap = one job: the button stays off once saved (a double tap made two clients and two jobs)
   const [saved, setSaved] = useState(false);
+  // #2354 (#2010): «назад» (the header's, a swipe, the system or browser back) with something typed or chosen asks first; a save
+  // is not a loss — it lifts the guard before it leaves
+  const typed = [name, phone, email, address, city, title, description].some((x) => x.trim().length > 0);
+  const dirty = !saved && (typed || customerId !== preset?.id || !!jobTypeId || !!categoryId || when === "date");
+  const guard = useLeaveGuard({ dirty, back });
 
   const newClient = customerId === NEW;
   const newAddress = newClient || propertyId === NEW;
@@ -130,6 +136,7 @@ export default function NewJob() {
       return;
     }
     toast.show(store.online ? t("job3.new.created") : t("offline.queued"), undoAll());
+    guard.lift();
     // #3072 (crm review): opened from «Запланировать выезд» — the new job goes straight to its schedule, one step less
     router.replace(params.then === "schedule" ? (`/job/schedule?jobId=${job.id}` as Href) : `/job/${job.id}`);
   };
@@ -137,7 +144,8 @@ export default function NewJob() {
   const missing: DictKey | null = !clientOk ? "job3.new.needClient" : !addressOk ? "job3.new.needAddress" : !titleOk ? "job3.new.needTitle" : null;
 
   return (
-    <Screen form title={t("job3.newJob")} back={back}>
+    <>
+    <Screen form title={t("job3.newJob")} back={guard.back}>
       <SectionTitle title={t("job3.new.client")} />
       {client ? (
         <Card>
@@ -294,5 +302,7 @@ export default function NewJob() {
         testID="job-new-address-picker"
       />
     </Screen>
+    {guard.sheet}
+    </>
   );
 }
