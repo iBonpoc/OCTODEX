@@ -1,5 +1,5 @@
 /**
- * e2e 795 PR-2 (cloud) — two phones, one client, against a real Supabase: the phone edited the client's first name and its
+ * e2e 491 (cloud, #795 PR-2) — two phones, one client, against a real Supabase: the phone edited the client's first name and its
  * people without the network; another phone changed the same first name and added a person meanwhile; the queue goes —
  * each edit made from the older copy is refused for good (update_customer_checked, save_customer_people with a base:
  * row_version_conflict), the other phone's edits stay on the server, a card «Клиента изменили на другом телефоне…» says so.
