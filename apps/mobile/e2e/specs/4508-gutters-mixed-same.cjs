@@ -5,6 +5,7 @@
  */
 const { enableGutters } = require("../gutters.cjs");
 const { undo } = require("../estimateLine.cjs");
+const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4508";
 const run = (n, x, size) => ({ id: `${M}-r${n}`, measurementId: M, kind: "run", geom: { a: [x, 0], b: [x + 240, 0] }, attrs: { size }, confidence: "drawn" });
@@ -16,10 +17,8 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const sizes = () => p.evaluate(([k, m]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.measurementId === m && e.kind === "run").map((e) => e.attrs?.size).sort().join(","), [KEY, M]);
 
-  const waitSizes = async (want, what) => {
-    for (let i = 0; i < 40 && (await sizes()) !== want; i++) await p.waitForTimeout(200);
-    h.expect((await sizes()) === want, `${what} (${await sizes()})`);
-  };
+  const waitSizes = async (want, what) =>
+    h.expect(await waited(p.waitForFunction(([k, m, w]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.measurementId === m && e.kind === "run").map((e) => e.attrs?.size).sort().join(",") === w, [KEY, M, want], { timeout: 8000 })), `${what} (${await sizes()})`);
 
   await h.seed("octo.role.v1", "director");
   await h.go("/company/modules/gutters");
@@ -46,7 +45,7 @@ exports.run = async (h) => {
   const said = (await row.innerText()).replace(/\u00a0/g, " ");
   h.expect(/Gutter разных видов/.test(said), `the finding (${said})`);
   h.expect(/5″ K-Style · 2 шт\., 6″ K-Style · 1 шт\./.test(said), `the kinds, the main one first (${said})`);
-  h.expect(/Сделайте одинаковыми, если это ошибка/.test(said), `what to do (rule 33) (${said})`);
+  h.expect(/Сделайте одинаковыми, если так не задумано/.test(said), `what to do (rule 33) (${said})`);
   h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 0, "the row leads to the fix; «Всё верно» is in «Сделать одинаковыми»");
   await h.shot("sheet");
 
@@ -74,7 +73,7 @@ exports.run = async (h) => {
   await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId(`draw-check-${HINT}`).count()) === 0, "the hint is gone");
   await h.shot("after");
-  await p.keyboard.press("Escape");
+  await pressEscUntilClosed(p);
   await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
 
   await h.go(`/module/gutters/draw?m=${M}`);

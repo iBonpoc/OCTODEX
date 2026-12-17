@@ -4401,7 +4401,7 @@ export const en: Dict = {
   "mod.gutters.check.mixed_ds": "Downspouts of different kinds",
   "mod.gutters.check.mixedItem": "{what} · {n} pcs",
   "mod.gutters.check.sameMain": "most of them",
-  "mod.gutters.check.mixedFix": "Make them the same if it is a mistake",
+  "mod.gutters.check.mixedFix": "Make them the same unless it is meant so",
   "mod.gutters.check.sameTitle": "Make the same",
   "mod.gutters.check.sameHint": "Pick a kind — all become this one. The estimate is recounted.",
   "mod.gutters.check.sameDone": "Made the same",

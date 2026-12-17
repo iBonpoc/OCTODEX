@@ -4401,7 +4401,7 @@ export const ru = {
   "mod.gutters.check.mixed_ds": "Downspout разных видов",
   "mod.gutters.check.mixedItem": "{what} · {n} шт.",
   "mod.gutters.check.sameMain": "больше всего",
-  "mod.gutters.check.mixedFix": "Сделайте одинаковыми, если это ошибка",
+  "mod.gutters.check.mixedFix": "Сделайте одинаковыми, если так не задумано",
   "mod.gutters.check.sameTitle": "Сделать одинаковыми",
   "mod.gutters.check.sameHint": "Выберите вид — все станут такими. Смета пересчитается.",
   "mod.gutters.check.sameDone": "Сделано одинаковыми",

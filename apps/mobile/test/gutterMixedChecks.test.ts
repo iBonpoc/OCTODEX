@@ -35,7 +35,7 @@ describe("#4508: разные gutter / downspout в одном замере", ()
     expect(h?.runIds).toEqual(["r4"]);
     const x = hintText(t as never, h!, BASE, "ftin");
     expect(x.title).toBe("Gutter разных видов");
-    expect(x.est).toBe("Сделайте одинаковыми, если это ошибка");
+    expect(x.est).toBe("Сделайте одинаковыми, если так не задумано");
     expect(x.where).toBe("5″ K-Style · 3 шт., 6″ K-Style · 1 шт.");
   });
   it("С3: downspout разного размера — подсказка, частый первым", () => {

@@ -4401,7 +4401,7 @@ export const es: Dict = {
   "mod.gutters.check.mixed_ds": "Downspouts de distintos tipos",
   "mod.gutters.check.mixedItem": "{what} · {n} uds",
   "mod.gutters.check.sameMain": "la mayoría",
-  "mod.gutters.check.mixedFix": "Iguálelos si es un error",
+  "mod.gutters.check.mixedFix": "Iguálelos si no es intencional",
   "mod.gutters.check.sameTitle": "Igualar",
   "mod.gutters.check.sameHint": "Elija un tipo — todos quedarán así. El presupuesto se recalcula.",
   "mod.gutters.check.sameDone": "Igualados",
