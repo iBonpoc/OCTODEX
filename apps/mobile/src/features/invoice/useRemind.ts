@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { openThen } from "@/features/sendOrder";
 import { useStore } from "@/data/store";
 import type { Invoice } from "@/data/types";
 import { docLanguageFor } from "@/data/people";
@@ -35,11 +36,16 @@ export function useInvoiceRemind() {
     const ch = channel ?? (c?.phone ? "sms" : "email");
     if (!c || (ch === "sms" ? !c.phone : !c.email)) return;
     const m = text(inv);
-    (ch === "sms" ? openSms(c.phone, m.text) : openEmail(c.email!, m.subject, m.text)).catch(() => {});
-    store.remindInvoice(inv.id, ch);
-    // #3880 (rule 5: a sending is not taken back): the message has left by the phone's own SMS / mail — no «Вернуть»; the
-    // batch below only marks (nothing sent by the phone) and keeps its «Вернуть»
-    toast.show(store.online ? t("mny.remind.done") : t("offline.queued"));
+    // #1883 C-18: the reminder goes to the feed only once the SMS / mail window opened; a window that did not open says so
+    void openThen(ch === "sms" ? openSms(c.phone, m.text) : openEmail(c.email!, m.subject, m.text),
+      () => {
+        store.remindInvoice(inv.id, ch);
+        // #3880 (rule 5: a sending is not taken back): the message has left by the phone's own SMS / mail — no «Вернуть»; the
+        // batch below only marks (nothing sent by the phone) and keeps its «Вернуть»
+        toast.show(store.online ? t("mny.remind.done") : t("offline.queued"));
+      },
+      () => toast.show(t("err.linkSend")),
+    );
   };
   const all = (invs: Invoice[]) => {
     const undos = invs.map((i) => store.remindInvoice(i.id, customer(i)?.phone ? "sms" : "email"));

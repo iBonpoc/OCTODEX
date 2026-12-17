@@ -824,6 +824,7 @@ export const en: Dict = {
   "est.menu.copyLink": "Copy link",
   "est.menu.copyLinkFail": "The link wasn't copied",
   "ue.linkCopied": "Link copied",
+  "est.linkCopiedSend": "Link copied — send it to the client",
   "ue.openClient": "Show to client",
   "ue.pdf": "PDF",
   "ue.sendText": "{company}: estimate for {name}, {total}. Open, choose an option and sign: {link}",

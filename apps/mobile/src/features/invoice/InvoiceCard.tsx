@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { openThen } from "@/features/sendOrder";
 import { recordLine } from "@/ui/recordLine";
 import { findJob } from "@/data/jobs";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
@@ -89,8 +90,9 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const link = pageToken ? clientLink(pageToken) : undefined;
   const lang = docLanguageFor(db, { customerId: inv.customerId });
   const msg = () => invoiceMessage(db, inv, company, lang, link);
-  const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => {}) : undefined;
-  const sendEmail = cust?.email ? () => void openEmail(cust.email!, msg().subject, msg().text).catch(() => {}) : undefined;
+  // #1883 C-18: a window that did not open says so (it was silent)
+  const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
+  const sendEmail = cust?.email ? () => void openEmail(cust.email!, msg().subject, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
   const pdf = () => saveEstimatePdf(invoiceHtml(db, inv, company, { lang }), `Invoice ${inv.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
   // #2017: no way to pay filled in — the office is told before it sends; only the director can fill them in
   const noHow = balance > 0 && !paymentHow(db, t) && canOpen(store.role, "/company/documents");
@@ -135,10 +137,14 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
     const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
     const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
-    (ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, msg().subject, full)).catch(() => {});
-    // logged in the client's feed; no «Вернуть»: the message has already left by the phone's own app (rule 5, design review)
-    store.remindInvoice(inv.id, ch);
-    toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
+    // #1883 C-18: logged only once the window opened; no «Вернуть»: the message has left by the phone's own app (rule 5)
+    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, msg().subject, full),
+      () => {
+        store.remindInvoice(inv.id, ch);
+        toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
+      },
+      () => toast.show(t("err.linkSend")),
+    );
   };
 
   const sent = inv.sentAt ? t("inv.sentOn", { date: day(inv.sentAt) }) : undefined;
