@@ -142,6 +142,34 @@ describe("unit:rejectedClientResave — #4601", () => {
     await settle();
     expect(valueOf(r).db.customers.find((c) => c.id === cid())!.firstName).toBe("Cat");
     expect((valueOf(r).rejectedOps as { id: string }[]).map((x) => x.id)).toEqual(["ob-1"]);
+    // nothing of it reaches the server (code-review B №2)
+    await tick();
+    expect(server.sends.filter((x) => x.op.k.startsWith("customer."))).toEqual([]);
+  });
+  it("a double tap in the same render (fields, people): one op in the queue, the second tap does nothing (code-review B №1)", async () => {
+    storage.set("octo.cloud.v1.rejected", JSON.stringify([
+      card("ob-1", { k: "fields", patch: { firstName: "Bea" }, was: { firstName: "Ann" } }),
+      card("ob-2", { k: "people", people: [person(1, "Ann")], base: [person(1, "Ann"), person(2, "Bob")] }),
+    ]));
+    const r = await signedIn(server0());
+    const resave = valueOf(r).resaveRejectedClient as Resave;
+    expect(resave("ob-1")).not.toBeNull();
+    expect(resave("ob-1")).toBeNull();
+    expect(resave("ob-2")).not.toBeNull();
+    expect(resave("ob-2")).toBeNull();
+    await settle();
+    await wait(300); // the outbox is written to the phone
+    const queued = (JSON.parse(storage.get("octo.outbox.v1") ?? "[]") as { op: { k: string } }[]).map((x) => x.op.k);
+    expect(queued.filter((k) => k === "customer.update")).toHaveLength(1);
+    expect(queued.filter((k) => k === "customer.people")).toHaveLength(1);
+  });
+  it("another reason on a client card (merged meanwhile), or the client gone — nothing", async () => {
+    const edit = { k: "fields", patch: { firstName: "Bea" }, was: { firstName: "Ann" } };
+    storage.set("octo.cloud.v1.rejected", JSON.stringify([{ ...card("ob-5", edit), reason: "customer_merged" }, { ...card("ob-6", edit), href: "/client/gone" }]));
+    const r = await signedIn(server0());
+    const resave = valueOf(r).resaveRejectedClient as Resave;
+    expect(resave("ob-5")).toBeNull();
+    expect(resave("ob-6")).toBeNull();
   });
   it("nothing: no such card, a card of an older build (no edit), the server's copy not here yet — nothing queued", async () => {
     const { clientEdit: _e, ...bare } = card("ob-3", null);
