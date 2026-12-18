@@ -1790,9 +1790,10 @@ export const en: Dict = {
   "sheet.keepEditing": "Keep editing",
   // #4661 PR-3: one question about unsaved work (DS Б1) and a button that works (DS §7.4)
   "unsaved.screenText": "You changed something on this screen.",
-  "unsaved.formBelowText": "An unsaved form is open under this screen. It can be saved only there.",
+  "unsaved.formBelowText": "A form is open under this screen. If you changed something there, it can be saved only on the form.",
   "unsaved.toForm": "Back to the form",
   "btn.busy": "in progress",
+  "btn.slow": "Waiting for the server",
   // C2: properties inside a client (docs/specs/04 §7.3)
   "prop.card": "Property",
   "prop.add": "Add property",

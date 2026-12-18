@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { motion } from "@octo/design-tokens";
-import { buttonPhase, buttonPressable, buttonSpinner, isPending } from "../src/ui/buttonBusy";
+import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "../src/ui/buttonBusy";
 import { stepsToForm } from "../src/nav/tabBarRule";
 
 describe("Button loading (DS §7.4)", () => {
@@ -27,8 +27,12 @@ describe("Button loading (DS §7.4)", () => {
     expect(buttonSpinner(ph)).toBe(true);
     expect(buttonPressable(ph)).toBe(false);
   });
-  it("after 10 s with no answer: still not pressable — no second send while the first goes", () => {
+  it("after 10 s with no answer: told («Ждём ответа сервера»), still not pressable — no second send while the first goes", () => {
+    expect(motion.actionTimeoutMs).toBe(10000);
+    expect(buttonSlow(buttonPhase({ busy: true, elapsedMs: motion.actionTimeoutMs - 1 }))).toBe(false);
     const ph = buttonPhase({ busy: true, elapsedMs: motion.actionTimeoutMs * 3 });
+    expect(ph).toBe("slow");
+    expect(buttonSlow(ph)).toBe(true);
     expect(buttonPressable(ph)).toBe(false);
     expect(buttonSpinner(ph)).toBe(true);
   });

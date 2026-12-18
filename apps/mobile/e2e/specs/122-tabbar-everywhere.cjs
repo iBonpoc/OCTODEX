@@ -112,6 +112,7 @@ exports.run = async (h) => {
     await p.waitForTimeout(500);
     await h.expectText(/Сохранить изменения\?/, "a tab over a form asks first (rule 5)");
     h.expect((await p.getByTestId("unsaved-save").locator("visible=true").count()) === 0, "no «Сохранить»: the form is saved only on itself");
+    await h.shot("tab-over-form-asks");
     // «Вернуться к форме» (#4661 PR-3): the way to where the form is saved — the card closes, the form with what was typed
     await p.getByTestId("unsaved-to-form").locator("visible=true").click();
     await p.waitForTimeout(700);

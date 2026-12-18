@@ -7,6 +7,7 @@
  *  - or «Вернуться к форме» — where it is saved only on the form under this card (a tab pressed over it): the way to where it is saved;
  *  - «Не сохранять» (a `secondary` with red words — the work goes, nothing is deleted);
  *  - «Продолжить правку» (`ghost`) — only where the person is on the form itself (not under the tab: «Вернуться к форме» is that way).
+ * Every answer is 44 high on every width (`size="bar"`; rule 3 — the main button visible ≥ 44, founder 18.12, #4669).
  * Esc, the system «Назад», the ground and a swipe on the question = «Продолжить правку» / stay. Built from `Button` only (rule 29).
  *
  * `UnsavedAsk` — the answers' column (the sheet draws it in its own body); `UnsavedAskSheet` — the question in a sheet of its own
@@ -34,10 +35,10 @@ export function UnsavedAsk({ text, onSave, onToForm, onDiscard, onKeep, title = 
     <View style={{ gap: space[3] }} accessibilityLiveRegion="polite" testID="unsaved-ask">
       {title ? <T v="heading">{t("sheet.unsavedTitle")}</T> : null}
       <T v="body" tone="mut">{text ?? t("sheet.unsavedText")}</T>
-      {onSave ? <Button testID="unsaved-save" label={t("ue.save")} variant="primary" full onPress={onSave} /> : null}
-      {!onSave && onToForm ? <Button testID="unsaved-to-form" label={t("unsaved.toForm")} variant="primary" full onPress={onToForm} /> : null}
-      <Button testID="unsaved-discard" label={t("sheet.discard")} variant="secondary" tone="bad" full onPress={onDiscard} />
-      {onToForm && !onSave ? null : <Button testID="unsaved-keep" label={t("sheet.keepEditing")} variant="ghost" full onPress={onKeep} />}
+      {onSave ? <Button testID="unsaved-save" label={t("ue.save")} variant="primary" size="bar" full onPress={onSave} /> : null}
+      {!onSave && onToForm ? <Button testID="unsaved-to-form" label={t("unsaved.toForm")} variant="primary" size="bar" full onPress={onToForm} /> : null}
+      <Button testID="unsaved-discard" label={t("sheet.discard")} variant="secondary" tone="bad" size="bar" full onPress={onDiscard} />
+      {onToForm && !onSave ? null : <Button testID="unsaved-keep" label={t("sheet.keepEditing")} variant="ghost" size="bar" full onPress={onKeep} />}
     </View>
   );
 }

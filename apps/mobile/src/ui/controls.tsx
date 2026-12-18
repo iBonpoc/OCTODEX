@@ -18,7 +18,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { accEdgeFrame } from "./accEdge";
 import { useI18n } from "@/i18n";
-import { buttonPhase, buttonPressable, buttonSpinner, isPending } from "./buttonBusy";
+import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "./buttonBusy";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
@@ -99,7 +99,9 @@ export function Button({
   const { wide } = useDevice();
   const { t } = useI18n();
   const busy = useButtonBusy(onPress, !!loading, !!waits);
-  const spinner = buttonSpinner(busy.phase);
+  const slow = buttonSlow(busy.phase);
+  // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
+  const spinner = buttonSpinner(busy.phase) && !slow;
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
@@ -122,8 +124,8 @@ export function Button({
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : undefined}
       accessibilityRole="button"
-      accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : (accessibilityLabel ?? label)}
-      {...(busy.phase === "spinner" || busy.phase === "wait" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
+      accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
+      {...(busy.phase !== "idle" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
       style={[
         {
@@ -151,7 +153,7 @@ export function Button({
       ]}
     >
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
-      {icon ? (
+      {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
         <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
@@ -160,7 +162,7 @@ export function Button({
       ) : null}
       {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
       <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
-        {label}
+        {slow ? t("btn.slow") : label}
       </T>
       {spinner ? (
         <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
@@ -184,7 +186,11 @@ function useButtonBusy(onPress: (() => unknown) | undefined, loading: boolean, w
   useEffect(() => {
     if (from === null) return;
     const a = setTimeout(() => tick((n) => n + 1), motion.spinnerDelayMs);
-    return () => clearTimeout(a);
+    const b = setTimeout(() => tick((n) => n + 1), motion.actionTimeoutMs);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
   }, [from]);
   const phase = buttonPhase({ busy: from !== null, elapsedMs: from === null ? 0 : Date.now() - from });
   const press = () => {

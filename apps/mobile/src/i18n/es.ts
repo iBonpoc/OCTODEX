@@ -1790,9 +1790,10 @@ export const es: Dict = {
   "sheet.keepEditing": "Seguir editando",
   // #4661 PR-3: one question about unsaved work (DS Б1) and a button that works (DS §7.4)
   "unsaved.screenText": "Cambió algo en esta pantalla.",
-  "unsaved.formBelowText": "Hay un formulario sin guardar debajo de esta pantalla. Solo se puede guardar allí.",
+  "unsaved.formBelowText": "Hay un formulario abierto debajo de esta pantalla. Si cambió algo allí, solo se puede guardar en el formulario.",
   "unsaved.toForm": "Volver al formulario",
   "btn.busy": "en curso",
+  "btn.slow": "Esperando al servidor",
   // C2: properties inside a client (docs/specs/04 §7.3)
   "prop.card": "Propiedad",
   "prop.add": "Agregar propiedad",

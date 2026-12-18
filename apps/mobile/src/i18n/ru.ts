@@ -1789,9 +1789,10 @@ export const ru = {
   "sheet.keepEditing": "Продолжить правку",
   // #4661 PR-3: one question about unsaved work (DS Б1) and a button that works (DS §7.4)
   "unsaved.screenText": "Вы что-то изменили на этом экране.",
-  "unsaved.formBelowText": "Под этим экраном открыта несохранённая форма. Сохранить её можно только на ней.",
+  "unsaved.formBelowText": "Под этим экраном открыта форма. Если в ней есть правки, сохранить их можно только на ней.",
   "unsaved.toForm": "Вернуться к форме",
   "btn.busy": "выполняется",
+  "btn.slow": "Ждём ответа сервера",
   // C2: properties inside a client (docs/specs/04 §7.3)
   "prop.card": "Объект",
   "prop.add": "Добавить объект",

@@ -25,6 +25,7 @@ exports.run = async (h) => {
   const w0 = (await ok.boundingBox()).width;
   await ok.click();
   await shown("showcase-btn-busy-ok-busy");
+  await h.shot("button-busy-spinner");
   const w1 = (await ok.boundingBox()).width;
   h.expect(Math.abs(w1 - w0) < 1, `С1: the width stays while it works (${w0} → ${w1})`);
   h.expect((await ok.getAttribute("aria-busy")) === "true" || (await ok.getAttribute("aria-disabled")) === "true", "С1: busy — not pressable");
@@ -40,6 +41,8 @@ exports.run = async (h) => {
   await h.expectText(/Сохранить изменения\?/, "С3: the question's title");
   h.expect((await p.getByTestId("unsaved-discard").locator("visible=true").count()) === 1 && (await p.getByTestId("unsaved-keep").locator("visible=true").count()) === 1, "С3: «Не сохранять» and «Продолжить правку»");
   h.expect((await h.sheet().getByTestId("sheet-close").count()) === 0, "С3: no «✕» — «Продолжить правку» is the way back (one action, one place)");
+  const saveH = (await vis("unsaved-save").boundingBox()).height;
+  h.expect(saveH >= 44, `С3: «Сохранить» visible ≥ 44 (rule 3, #4669): ${saveH}`);
   await h.shot("unsaved-ask");
   await vis("unsaved-keep").click();
   await sheetGone(p);
