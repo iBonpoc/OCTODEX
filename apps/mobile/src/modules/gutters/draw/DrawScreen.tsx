@@ -2231,8 +2231,9 @@ function DrawCanvas() {
             // on 820/1280 the column's window is open whenever something is picked, and «Готово» is the way to the view (hiding it, 97907f3, broke that)
             estMain ? (
               <View testID={`draw-estimate-${estNow.kind === "open" && estNow.signed ? "signed" : estNow.kind}`}>
-                {/* one word and its icon on every width (rule 34; design-review №2: «Сделать смету» left «Kev…» of the name at 390) */}
-                <Button label={t("mod.gutters.draw.est")} icon="estimate" accessibilityLabel={t(estNow.kind === "make" ? "mod.gutters.est.make" : estNow.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void leaveBy(() => {}, true)} />
+                {/* one word on every width (rule 34; design-review №2: «Сделать смету» left «Kev…» of the name at 390); no icon — the
+                    client's name stays whole at 390 (e2e 4111 С6, 4129 С2: «Смета» is narrower than «Готово» was) */}
+                <Button label={t("mod.gutters.draw.est")} accessibilityLabel={t(estNow.kind === "make" ? "mod.gutters.est.make" : estNow.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void leaveBy(() => {}, true)} />
               </View>
             ) : (
               <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void done()} /></View>
