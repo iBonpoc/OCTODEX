@@ -25,7 +25,7 @@ import { estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/esti
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
-import { estimateNotes, placeActions, type ModuleNote } from "@/modules/registry";
+import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { docLanguageFor, peopleOf } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
@@ -894,6 +894,16 @@ function linesOrNotes(check: ReturnType<typeof beforeSend>, notes: readonly Modu
 /** C5b: a module's word on the estimate — warn, icon + word (rule 2), the module's way out (e.g. «Обновить из замера») */
 function ModuleNoteCard({ n }: { n: ModuleNote & { module: string } }) {
   const { t } = useI18n();
+  const store = useStore();
+  const toast = useToast();
+  // #537: a module's way out in place (`run`, one press + «Вернуть») or its address (`action`)
+  const btn = n.run ?? n.action;
+  const press = () => {
+    const r = pressNote(n, store as unknown as ModuleEstimateStore);
+    if (!r) return;
+    if ("go" in r) router.push(r.go as never);
+    else toast.show(t(r.say), r.undo);
+  };
   return (
     <Card status="warn">
       <View testID={`module-${n.module}-${n.id}`} style={{ gap: space[2] }}>
@@ -903,9 +913,9 @@ function ModuleNoteCard({ n }: { n: ModuleNote & { module: string } }) {
         <T v="caption" tone="mut">
           {t(n.hintKey)}
         </T>
-        {n.action ? (
-          <View testID={`module-${n.module}-${n.action.id}`} style={{ flexDirection: "row" }}>
-            <Button label={t(n.action.labelKey)} icon={n.action.icon} variant="secondary" onPress={() => router.push(n.action!.href as never)} />
+        {btn ? (
+          <View testID={`module-${n.module}-${btn.id}`} style={{ flexDirection: "row" }}>
+            <Button label={t(btn.labelKey)} icon={btn.icon} variant="secondary" onPress={press} />
           </View>
         ) : null}
       </View>

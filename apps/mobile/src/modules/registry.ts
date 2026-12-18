@@ -157,6 +157,25 @@ export interface ModuleNote {
   labelKey: DictKey;
   hintKey: DictKey;
   action?: ModuleAction;
+  /** #537: the way out done in place, one press (Gutters «Обновить цены»): no screen to go to. Instead of `action` when both are set */
+  run?: ModuleNoteRun;
+}
+/** #537: a module's note's button that changes what the module owns right where the note stands; the core says what came of it —
+ *  `saidKey` in a toast with «Вернуть» (DS §15.2, rule 5), or `refusedKey` (nothing written) */
+export interface ModuleNoteRun {
+  /** testID `module-<key>-<id>` */
+  id: string;
+  labelKey: DictKey;
+  icon: import("@/ui/primitives").IconKey;
+  run: (store: ModuleEstimateStore) => { saidKey: DictKey; undo?: import("@/data/undo").GuardedUndo } | { refusedKey: DictKey };
+}
+/** #537: a press on a note's button — `run` in place (what to say and its «Вернуть»), else the `action`'s address; nothing — none */
+export function pressNote(n: Pick<ModuleNote, "action" | "run">, store: ModuleEstimateStore): { go: string } | { say: DictKey; undo?: import("@/data/undo").GuardedUndo } | null {
+  if (n.run) {
+    const r = n.run.run(store);
+    return "refusedKey" in r ? { say: r.refusedKey } : { say: r.saidKey, ...(r.undo ? { undo: r.undo } : {}) };
+  }
+  return n.action ? { go: n.action.href } : null;
 }
 
 /** what a module's load gets: the company's live rows of one of its own tables (deleted_at is null), page by page */
