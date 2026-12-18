@@ -9,7 +9,7 @@
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { skipLength, savedOnce, enableGutters, freeLead } = require("../gutters.cjs");
-const { escOnPage } = require("../sheet.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -69,8 +69,7 @@ exports.run = async (h) => {
   await tid("draw-who-done").waitFor({ timeout: 5000 });
   h.expect(/Просмотр замера/.test(await tid("draw-who-done").innerText()), "С1: the row says where it goes");
   await h.shot("menu");
-  await escOnPage(p);
-  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-who-done"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
+  await pressEscUntilClosed(p, tid("draw-who-done").first());
   await h.shot("make");
   await tid("draw-estimate-make").getByRole("button").click();
   const eid = await toEditor();
