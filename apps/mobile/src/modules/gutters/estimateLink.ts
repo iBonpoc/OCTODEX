@@ -397,7 +397,9 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   // false «Смета составлена». The property it would be at: the lead's (or its client's), else the measurement's own.
   if (!e && store.mayMakeEstimateAt) {
     const lead = x.m.leadId ? db.leads.find((l) => l.id === x.m.leadId) : undefined;
-    const at = lead ? leadEstimatePropertyId(db, lead) : x.m.propertyId ?? undefined;
+    // #4684: the measurement's own property of the lead's client first (the house it was drawn at)
+    const own = lead?.customerId && x.m.propertyId && db.properties.some((p) => p.id === x.m.propertyId && p.customerId === lead.customerId) ? x.m.propertyId : undefined;
+    const at = own ?? (lead ? leadEstimatePropertyId(db, lead) : x.m.propertyId ?? undefined);
     if (!store.mayMakeEstimateAt(at)) return { ok: false, reason: "notHere" };
   }
   // the client and the property: the estimate's own, else the lead's (made from it when it has none, S3), else the
@@ -406,7 +408,11 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   if (e) target = { customerId: e.customerId, propertyId: e.propertyId, undo: NO_UNDO, ...(e.leadId ? { leadId: e.leadId } : {}) };
   if (!target && x.m.leadId && db.leads.some((l) => l.id === x.m.leadId)) {
     const t = store.leadEstimateTarget(x.m.leadId);
-    if (t) target = { ...t, leadId: x.m.leadId };
+    // #4684 («Мост №4», iPhone 18.12: the route of the estimate led to the client's address, the measurement was at another): the
+    // core gives the lead's property, else the client's FIRST one; a measurement drawn at another property of that client puts its
+    // estimate there. A property of another client is never taken
+    const here = t && x.m.propertyId ? db.properties.find((p) => p.id === x.m.propertyId && p.customerId === t.customerId) : undefined;
+    if (t) target = { ...t, ...(here ? { propertyId: here.id } : {}), leadId: x.m.leadId };
   }
   if (!target && x.m.propertyId) {
     const p = db.properties.find((q) => q.id === x.m.propertyId);
