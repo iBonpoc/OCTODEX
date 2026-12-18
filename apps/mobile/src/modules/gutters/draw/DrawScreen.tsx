@@ -82,7 +82,7 @@ import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace
 import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, relink } from "../data";
 import { joinedSaid } from "../view/autoStep";
-import { exitStep } from "../view/exitStep";
+import { estimateHref, exitStep } from "../view/exitStep";
 import { estimateFromDrawing } from "../view/estimateInput";
 import { canSeeClientMoney } from "@/features/clients";
 import { makeSaver } from "../canvas/draftStore";
@@ -1786,11 +1786,24 @@ function DrawCanvas() {
   // «⋯» (founder 09.11, #692 #690; spec 33 П24 Б5, Б6): link to another, unlink back to the drafts, delete the measurement
   const whoRef = useRef<React.ComponentRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  type WhoKey = "fit" | "newdef" | "props" | "acc" | "layers" | "autods" | "relink" | "unlink" | "delete";
+  type WhoKey = "done" | "fit" | "newdef" | "props" | "acc" | "layers" | "autods" | "relink" | "unlink" | "delete";
+  // #4677 (founder 18.12, #4669: «С чертежа сразу смета»): the header's main button is the estimate's step — «Сделать смету» /
+  // «Обновить смету» / «Открыть смету» (signed: its card); «Готово» (to the measurement's review) goes to «⋯». Who makes no estimate
+  // (a tech, no money), a drawing with no lead or client («Сделать заявкой» is the review's), nothing drawn — «Готово» as before
+  // (crm-review №1) a lead's new drawing is not in the store until its first write: from the first run it is «Сделать смету» already,
+  // never «Готово» for a second and then the estimate
+  const estNow =
+    !canSave || !canSeeClientMoney(store.role) || !drawing.runs.length ? ({ kind: "none" } as const)
+    : inStore ? estimateAction(store.db, inStore, true)
+    : (leadId || placeId) ? ({ kind: "make" } as const)
+    : ({ kind: "none" } as const);
+  const estMain = estNow.kind === "make" || estNow.kind === "update" || estNow.kind === "open";
   const linked = !!leadId || !!placeId;
   // #4281 (rule 32): every item its own drawing (icons.json); the dangerous one — `trash`, never `close`
   const whoItems: { key: WhoKey; label: string; icon: IconKey; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
+    // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
+    ...(estMain ? [{ key: "done" as const, label: t("mod.gutters.view.title"), icon: "ruler" as const, testID: "draw-who-done" }] : []),
     { key: "fit", label: t("mod.gutters.draw.fit"), icon: "expand" },
     // what a double tap opens, as a row too (a screen reader has no double tap, a phone on its side has no panel): the properties of the
     // picked gutter / downspout; «Gutter end · L/R» are rows of that window (#4100), not of this menu
@@ -1805,6 +1818,7 @@ function DrawCanvas() {
     ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
   const onWho = (k: WhoKey) => {
+    if (k === "done") return void done();
     if (k === "fit") { if (size.w) setView(fit(drawing, size)); return; }
     if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
     if (k === "newdef") return openNew(cur.current.tool);
@@ -1858,9 +1872,9 @@ function DrawCanvas() {
   // changed by itself — its step «Обновить смету» stands in «Сейчас» of the lead and of the measurement's card (view/exitStep.ts; the
   // director's call 16.12 on the reviews: no question on the way out, DS Б3, §12.2а п.1). The web's browser «назад» is not held: holding it there asks «leave the page?» on
   // every reload of a drawing.
-  const [exiting, setExiting] = useState<{ go: () => void } | null>(null);
+  const [exiting, setExiting] = useState<{ go: () => void; estimate?: true } | null>(null);
   const leaving = useRef(false);
-  const leaveBy = async (go: () => void) => {
+  const leaveBy = async (go: () => void, estimate?: true) => {
     if (leaving.current) return;
     leaving.current = true;
     if (timer.current) clearTimeout(timer.current);
@@ -1869,7 +1883,7 @@ function DrawCanvas() {
       if (mm && cur.current.canSave) await saver.flush(mm, toElements(cur.current.drawing, mm.id));
     } finally {
       // crm-review №6: a write that throws never leaves «‹» dead — the step runs with what the store has
-      setExiting({ go });
+      setExiting(estimate ? { go, estimate } : { go });
     }
   };
   const money$ = canSeeClientMoney(store.role);
@@ -1884,6 +1898,21 @@ function DrawCanvas() {
       exiting.go();
     };
     const row = m ? measurementOf(gutterData(store.db), m.id) : null;
+    // #4677: «Сделать / Обновить / Открыть смету» — the drawing written, the estimate made or brought up to it (the review's one way,
+    // estimateInput.ts), then its editor; a refusal is said and the person stays on the canvas
+    if (exiting.estimate) {
+      leaving.current = false;
+      setExiting(null);
+      if (!row) return;
+      const a = estimateAction(store.db, row.m, row.elements.some((e) => e.kind === "run"));
+      if (a.kind === "open") return void router.push(estimateHref(store.db, a.estimateId) as Href);
+      if (a.kind !== "make" && a.kind !== "update") return;
+      const r = estimateFromDrawing(store, row.m, row.elements);
+      if (!r.ok) return void toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
+      const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
+      toast.show(r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.made"), r.undo);
+      return void router.push(estimateHref(store.db, r.estimateId) as Href);
+    }
     if (row && exitStep(store.db, row.m, { drawn: row.elements.some((e) => e.kind === "run"), money: money$ }) === "silent") {
       const r = estimateFromDrawing(store, row.m, row.elements);
       if (r.ok) {
@@ -2200,7 +2229,14 @@ function DrawCanvas() {
             // the header's buttons are one height (DS §19а: «высота кнопки 36»; founder 16.11, #1752: «Готово другого размера»)
             // while a window is open its «Сохранить» is the one accent (rule 2, DS §7.3): «Готово» steps back to secondary (#3090 п.3). Not hidden:
             // on 820/1280 the column's window is open whenever something is picked, and «Готово» is the way to the view (hiding it, 97907f3, broke that)
-            <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void done()} /></View>
+            estMain ? (
+              <View testID={`draw-estimate-${estNow.kind === "open" && estNow.signed ? "signed" : estNow.kind}`}>
+                {/* one word and its icon on every width (rule 34; design-review №2: «Сделать смету» left «Kev…» of the name at 390) */}
+                <Button label={t("mod.gutters.draw.est")} icon="estimate" accessibilityLabel={t(estNow.kind === "make" ? "mod.gutters.est.make" : estNow.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void leaveBy(() => {}, true)} />
+              </View>
+            ) : (
+              <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void done()} /></View>
+            )
           ) : null}
         </RowView>
         {/* #4129 (B′, founder 12.12 «придумай, как красиво сделать», the leader's choice by design review) + #4125: no network and the
