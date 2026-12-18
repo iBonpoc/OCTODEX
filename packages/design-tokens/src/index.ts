@@ -536,7 +536,7 @@ export interface ThemeColors {
 }
 
 /** redesign #2348 (design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)): calm opaque surfaces, one cobalt accent,
- *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a warm gradient (`ground`, founder 21.11) */
+ *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a flat `bg` (`ground` null, #4661, founder 18.12) */
 export type AccentName = "yellow";
 /** founder 21.11.2026 (#2350, palette A, docs/design/palette.html): one muted yellow, the same in both themes */
 export const ACCENT_ORDER: readonly AccentName[] = ["yellow"];
@@ -598,8 +598,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "dark",
-    // founder 21.11: «задний фон — градиент» → in the picker «Тёплый» 100 %: warm graphite at the top, deeper at the bottom (CSS 170°)
-    ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#43392F" }, { offset: 0.55, color: "#26282C" }, { offset: 1, color: "#191A1D" }] },
+    // #4661 (founder 18.12, «Дизайн-аудит GoRix»: «убрать градиент»): the screen ground is a flat `bg` (was «Тёплый» 170°, 21.11)
+    ground: null,
     // #4589 (founder 17.12, #4586: «красный — красным, зелёный — зелёным»): iOS system tones — dark the accessible ones, light darkened;
     // ≥ 4.5:1 on bg, surf, surf2 and the field (dark info and bad, light ok, warn, bad a step lighter/darker than the audit page — same hue)
     status: {
@@ -649,7 +649,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "light",
-    ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#E1D9CA" }, { offset: 0.55, color: "#D6D7D1" }, { offset: 1, color: "#BBBCB6" }] },
+    // #4661: a flat `bg`, as in the dark theme
+    ground: null,
     status: {
       ok: { fill: "#CFEFD7", text: "#0E6529", on: "#0E6529" },
       info: { fill: "#D9E6FF", text: "#0040DD", on: "#0040DD" },

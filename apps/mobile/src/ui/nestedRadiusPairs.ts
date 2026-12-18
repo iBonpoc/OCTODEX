@@ -10,6 +10,8 @@ export const NEST_OUTERS = {
   cardOnSheet: { r: nestedRadius(component.sheetRadius, space[4]), pad: rhythm.cardPad, border: component.hairline },
   /** `Card inner`: 14 (or the outer's nested radius), `space[3]` 12 → 4 (the floor) */
   cardInner: { r: radius.inner, pad: space[3] },
+  /** `Card record` (#4661, a list's record — `ListGroup separate`): 14, `space[3]` 12 → 4 (the floor), as `ListCard` */
+  record: { r: radius.inner, pad: space[3] },
   /** `Sheet`: `component.sheetRadius` 24, `space[4]` 16 → 8 */
   sheet: { r: component.sheetRadius, pad: space[4] },
   /** the module input window `InputWindow` (a phone; from 820 it is the `Sheet`): 24, `space[4]` 16 → 8 */
