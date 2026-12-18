@@ -32,7 +32,7 @@ const partKey = (l: { source?: unknown }) => (l.source as { key: string }).key;
 const withLines = (d: EstimateDoc, ls: EstimateDoc["options"][number]["lines"]): EstimateDoc => ({ ...d, options: [{ ...d.options[0]!, lines: ls }] });
 
 describe("a deleted line of the measurement stays deleted (#536)", () => {
-  it("delete → «Обновить» with other quantities: the line is not back, the others take the new quantities", () => {
+  it("С1: delete → «Обновить» with other quantities: the line is not back, the others take the new quantities", () => {
     const d0 = make();
     const gone = lines(d0)[1]!;
     const d1 = withLines(d0, dropLine(d0.options[0]!.lines, gone.id));
@@ -47,7 +47,7 @@ describe("a deleted line of the measurement stays deleted (#536)", () => {
     expect(deletedKeys(d3.options[0]!, "m1")).toEqual(new Set([partKey(gone)]));
   });
 
-  it("the toast «Вернуть» puts the line back — then it is the measurement's again and is updated", () => {
+  it("С2: the toast «Вернуть» puts the line back — then it is the measurement's again and is updated", () => {
     const d0 = make();
     const index = 2;
     const gone = d0.options[0]!.lines[index]!;
@@ -67,7 +67,7 @@ describe("a deleted line of the measurement stays deleted (#536)", () => {
     expect(lines(d2).some((l) => partKey(l) === partKey(gone))).toBe(false);
   });
 
-  it("an estimate written before #536 (no keys): the first «Обновить» works as before and learns the keys", () => {
+  it("С4: an estimate written before #536 (no keys): the first «Обновить» works as before and learns the keys", () => {
     const d0 = make();
     const old = JSON.parse(JSON.stringify(d0)) as EstimateDoc;
     for (const s of old.options[0]!.sections ?? []) delete (s as { keys?: unknown }).keys;
@@ -79,7 +79,7 @@ describe("a deleted line of the measurement stays deleted (#536)", () => {
     expect(lines(d2).some((l) => partKey(l) === partKey(gone))).toBe(false);
   });
 
-  it("a line marked «нет в замере» (gone) that a person cleans up is not remembered: drawn again, the part comes back (review №1)", () => {
+  it("С3: a line marked «нет в замере» (gone) that a person cleans up is not remembered: drawn again, the part comes back (review №1)", () => {
     const d0 = make();
     const part = lines(d0).find((l) => (l.source as { section: string }).section !== "gutter")!;
     // a hand change on it, then the part is gone from the drawing: the line stays, marked «gone»

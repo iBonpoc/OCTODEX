@@ -146,7 +146,7 @@ exports.run = async (h) => {
   await estMore(p);
   h.expect((await tid("module-gutters-stale").count()) === 0, "the word is gone after the update");
 
-  // #536: a module line deleted by hand stays deleted at the next «Обновить»
+  // #536 С1: a module line deleted by hand stays deleted at the next «Обновить»
   const lines1 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
   const victim = lines1.find((l) => l.source.section !== "gutter");
   h.expect(!!victim, "the estimate has a module line besides the gutter");
