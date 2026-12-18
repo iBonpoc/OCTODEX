@@ -29,6 +29,7 @@ import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { IconButton } from "./controls";
+import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
 
@@ -905,39 +906,12 @@ export function Sheet({
             </View>
             {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
             {ask ? (
-              <View style={{ gap: space[3] }} accessibilityLiveRegion="polite">
-                <T v="heading">{t("sheet.unsavedTitle")}</T>
-                <T v="body" tone="mut">{t("sheet.unsavedText")}</T>
-                {onSave ? (
-                  <Press
-                    onPress={() => { setAsk(false); onSave(); }}
-                    visibleHeight={component.button.phone}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("ue.save")}
-                    style={{ height: component.button.phone, borderRadius: radius.pill, backgroundColor: c.acc, alignItems: "center", justifyContent: "center" }}
-                  >
-                    <T v="button" style={{ color: c.onAcc }}>{t("ue.save")}</T>
-                  </Press>
-                ) : null}
-                <Press
-                  onPress={() => requestClose(0, true)}
-                  visibleHeight={component.button.phone}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("sheet.discard")}
-                  style={{ height: component.button.phone, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
-                >
-                  <T v="button" tone="bad">{t("sheet.discard")}</T>
-                </Press>
-                <Press
-                  onPress={() => { setAsk(false); noteQuestionCancelled(); }}
-                  visibleHeight={component.button.phone}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("sheet.keepEditing")}
-                  style={{ height: component.button.phone, alignItems: "center", justifyContent: "center" }}
-                >
-                  <T v="button">{t("sheet.keepEditing")}</T>
-                </Press>
-              </View>
+              // #4661 PR-3: the one question about unsaved work (DS Б1) — the same component as a form screen's and the tab bar's
+              <UnsavedAsk
+                onSave={onSave ? () => { setAsk(false); return onSave(); } : undefined}
+                onDiscard={() => requestClose(0, true)}
+                onKeep={() => { setAsk(false); noteQuestionCancelled(); }}
+              />
             ) : (
               /* the form scrolls when the keyboard leaves less room than the sheet needs */
               <GestureDetector gesture={bodyPan}>

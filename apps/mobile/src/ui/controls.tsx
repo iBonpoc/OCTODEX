@@ -2,7 +2,7 @@ import { useInBlock } from "./inBlock";
 import { useNestedRadius } from "./nestedRadius";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
-import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedStyle,
@@ -17,6 +17,8 @@ import { component, spaceHalf, font, motion, radius, space, statusGlyph, type St
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { accEdgeFrame } from "./accEdge";
+import { useI18n } from "@/i18n";
+import { buttonPhase, buttonPressable, buttonSpinner, buttonWords, isPending } from "./buttonBusy";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
@@ -58,7 +60,11 @@ export function Button({
   grow,
   mark,
   oneLine,
+  loading,
+  waits,
 }: {
+  /** #4661 PR-3 (DS §7.4 «Загрузка»): the screen says its action is going — the same phases as a press that returns a Promise */
+  loading?: boolean;
   /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
   mark?: "google";
   /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
@@ -66,7 +72,10 @@ export function Button({
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
   label: string;
-  onPress?: () => void;
+  onPress?: () => unknown;
+  /** #4661 PR-3 (DS §7.4): the press returns a Promise of work (a save, a send) and the button follows it — a spinner after 0.3 s,
+   *  «Нет ответа · Повторить» after 10 s or a failure. Off by default: a Promise that waits for the person (a share sheet) is not work */
+  waits?: boolean;
   variant?: BtnVariant;
   /** a quick choice that is the chosen one (DateField's «Завтра»): read as pressed / selected */
   selected?: boolean;
@@ -83,6 +92,10 @@ export function Button({
 }) {
   const { c, highContrast } = useTheme();
   const { wide } = useDevice();
+  const { t } = useI18n();
+  const busy = useButtonBusy(onPress, !!loading, !!waits);
+  const words = buttonWords(busy.phase, label, t("btn.failed"));
+  const spinner = buttonSpinner(busy.phase);
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
@@ -98,13 +111,15 @@ export function Button({
   return (
     <Press
       testID={testID}
-      onPress={onPress}
-      disabled={disabled || idle}
-      undimmed={off}
+      onPress={busy.press}
+      // while the press goes: not pressable, but not dimmed — it is working, not off (DS §7.4)
+      disabled={disabled || idle || !buttonPressable(busy.phase)}
+      undimmed={off || !buttonPressable(busy.phase)}
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : undefined}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={busy.phase === "failed" ? words : spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : (accessibilityLabel ?? label)}
+      {...(busy.phase === "spinner" || busy.phase === "wait" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
       style={[
         {
@@ -132,18 +147,66 @@ export function Button({
       ]}
     >
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
-      {icon ? (
-        <View style={{ flexShrink: 0 }}>
+      {icon && busy.phase !== "failed" ? (
+        <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
       ) : mark ? (
-        <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0 }} accessibilityIgnoresInvertColors />
+        <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0, opacity: spinner ? 0 : 1 }} accessibilityIgnoresInvertColors />
       ) : null}
-      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar && !oneLine ? 2 : 1}>
-        {label}
+      {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
+      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
+        {words}
       </T>
+      {spinner ? (
+        <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator color={fg} size="small" />
+        </View>
+      ) : null}
     </Press>
   );
+}
+
+/**
+ * #4661 PR-3: the press's own clock. A press that returns a Promise is followed until it settles (or fails); `loading` from the screen
+ * is followed the same way. After a failure (or `actionTimeoutMs` with no answer) a press repeats the action.
+ */
+function useButtonBusy(onPress: (() => unknown) | undefined, loading: boolean, waits: boolean) {
+  // when the press (or the screen's `loading`) began; null — nothing goes
+  const [since, setSince] = useState<number | null>(null);
+  const [loadSince, setLoadSince] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [, tick] = useState(0);
+  const live = useRef(true);
+  const run = useRef(0);
+  useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => setLoadSince(loading ? Date.now() : null), [loading]);
+  const from = since ?? loadSince;
+  useEffect(() => {
+    if (from === null) return;
+    const a = setTimeout(() => tick((n) => n + 1), motion.spinnerDelayMs);
+    const b = setTimeout(() => tick((n) => n + 1), motion.actionTimeoutMs);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, [from]);
+  const phase = buttonPhase({ busy: from !== null, elapsedMs: from === null ? 0 : Date.now() - from, failed });
+  const press = () => {
+    const r = onPress?.();
+    if (!waits || !isPending(r)) return;
+    const mine = ++run.current;
+    setFailed(false);
+    setSince(Date.now());
+    const end = (bad: boolean) => {
+      // a press repeated after the timeout is the one followed: the old answer, late, changes nothing
+      if (!live.current || mine !== run.current) return;
+      setSince(null);
+      setFailed(bad);
+    };
+    r.then(() => end(false), () => end(true));
+  };
+  return { phase, press: onPress ? press : undefined };
 }
 
 export function IconButton({

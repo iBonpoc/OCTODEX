@@ -164,7 +164,7 @@ describe("design system: components", () => {
     "ui/headerIcon.tsx": 1, // HeaderButton — the one header's circle 40 («←», «×», search, the bell, «＋», «⋯»; visual-v2 «Единая шапка»)
     "ui/listCard.tsx": 2, // ListCard, its open panel
     "ui/optionTile.tsx": 1, // OptionTile
-    "ui/overlays.tsx": 2, // Menu row; LEGACY — the old unsaved question of Sheet, goes with #1996 (UnsavedAsk from Button); the toast's filled «Отменить» left with the v2 stack (#2214)
+    "ui/unsavedAsk.tsx": 1, // UnsavedAsk — «Не сохранять», the cell with red words (DS Б1; moved from Sheet's own question, #4661 PR-3)
     "ui/pctUsdField.tsx": 1, // PctUsdField — the «% | $» switch
     "ui/selectField.tsx": 1, // SelectField — the row
     "ui/surfaces.tsx": 2, // Card (pressable, its `base` style — seen since #2022), ListRow

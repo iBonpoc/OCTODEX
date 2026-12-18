@@ -100,7 +100,7 @@ exports.run = async (h) => {
     h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `left the visit in the app (${p.url()})`);
     h.expect((await bars()) === 1, "the bar is back on the next screen");
 
-    // a tab over an unsaved form (a new lead → «this number is already there» → its card): asked first, «Остаться» keeps the form
+    // a tab over an unsaved form (a new lead → «this number is already there» → its card): asked first («Сохранить изменения?», #4661 PR-3), «Продолжить правку» keeps the form
     await h.go("/lead/new");
     await p.getByPlaceholder("Имя", { exact: true }).last().fill("Typed Lead");
     await p.getByPlaceholder("(555) 555-0100").last().fill("8185550170");
@@ -110,10 +110,11 @@ exports.run = async (h) => {
     h.expect(/^\/(client|lead)\/(?!new)/.test(new URL(p.url()).pathname), `the duplicate's card from the new lead (${p.url()})`);
     await p.getByRole("tab", { name: "Главная", exact: true }).click();
     await p.waitForTimeout(500);
-    await h.expectText(/Выйти без сохранения\?/, "a tab over a form asks first (rule 5)");
-    await h.sheet().getByRole("button", { name: "Остаться", exact: true }).click();
+    await h.expectText(/Сохранить изменения\?/, "a tab over a form asks first (rule 5)");
+    h.expect((await p.getByTestId("unsaved-save").locator("visible=true").count()) === 0, "no «Сохранить»: the form is saved only on itself");
+    await p.getByTestId("unsaved-keep").locator("visible=true").click();
     await p.waitForTimeout(500);
-    h.expect(/^\/(client|lead)\/(?!new)/.test(new URL(p.url()).pathname), `«Остаться»: still on the card (${p.url()})`);
+    h.expect(/^\/(client|lead)\/(?!new)/.test(new URL(p.url()).pathname), `«Продолжить правку»: still on the card (${p.url()})`);
     await p.goBack();
     await p.waitForTimeout(700);
     h.expect((await p.getByPlaceholder("Имя", { exact: true }).last().inputValue()) === "Typed Lead", "the form kept what was typed");
@@ -121,9 +122,9 @@ exports.run = async (h) => {
     await p.waitForTimeout(700);
     await p.getByRole("tab", { name: "Главная", exact: true }).click();
     await p.waitForTimeout(500);
-    await h.sheet().getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
+    await p.getByTestId("unsaved-discard").locator("visible=true").click();
     await p.waitForTimeout(700);
-    h.expect(!/^\/(client|lead)\//.test(new URL(p.url()).pathname), `«Выйти без сохранения»: the tab (${p.url()})`);
+    h.expect(!/^\/(client|lead)\//.test(new URL(p.url()).pathname), `«Не сохранять»: the tab (${p.url()})`);
     h.expect(!(await p.evaluate(() => document.body.innerText.includes("Typed Lead"))), "the form is gone");
   }
   // not signed in, on the sign-in screen: no bar there, nor on the Terms it links to (its tabs are behind the sign-in)
