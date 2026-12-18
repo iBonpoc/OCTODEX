@@ -24776,6 +24776,12 @@ select tst.fails_like($q$update public.payments set amount_cents = 1 where id = 
   '%plan is not paid%', 'T775 a past payment is not edited in read_only');
 :as_super
 select tst.ok((select amount_cents = 5000 from public.payments where id = '97710000-0000-4000-8000-000000000002'), 'T775 the payment stayed');
+:as_owner_a
+select tst.fails_like($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values ('97750000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, 'c7700000-0000-4000-8000-000000000001', 'cash', 2000, 'succeeded', 't775-adv', 'a0000000-0000-0000-0000-000000000001')$q$,
+  '%plan is not paid%', 'T775 an advance without an invoice is not recorded in read_only (only a payment on an existing invoice)');
+select tst.fails_like($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values ('97710000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '17710000-0000-4000-8000-000000000001', 'c7700000-0000-4000-8000-000000000001', 'cash', 1, 'succeeded', 't771-2', 'a0000000-0000-0000-0000-000000000001') on conflict (id) do update set amount_cents = excluded.amount_cents$q$,
+  '%plan is not paid%', 'T775 an upsert does not edit a past payment');
+:as_super
 update public.company_plans set status = 'active', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
 \echo 'T775 the plan is not shown to outsiders; past payments stay in read_only'
 

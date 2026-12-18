@@ -14,9 +14,10 @@
 --     - the server: service_role (Stripe and Apple webhooks, lead-intake, Edge functions), pg_cron and the migrations
 --       (no request role); the client's page /p/ and the site form (anon) — their own rules come in #3371 PR-C;
 --     - a row a trigger writes (pg_trigger_depth() > 1): an invoice's paid total after a recorded payment, the log;
---     - a write made inside a function of app.tariff_exempt_functions(): deleting the account, handing the company over,
+--     - a write made inside a function of app.tariff_exempt_functions(): deleting the account,
 --       a refund, revoking a link or an invitation (matched by a frame of the call stack, PG_CONTEXT);
---     - a new payment (cash / check on an existing invoice); editing or voiding a past one is refused;
+--     - a new payment on an existing invoice (cash, check); an advance without an invoice, editing or voiding a past
+--       payment is refused;
 --     - app.tariff_exempt_tables(): money that already happened (refunds, payment attempts, the Stripe account: a
 --       dispute), a person's own rows (membership — leaving and
 --       deleting the account —, prefs, signature, push, consent, location, snoozes), logs, revoking a link;
@@ -139,12 +140,15 @@ begin
       return case when tg_op = 'DELETE' then old else new end; -- a new company; closing a company — always
     end if;
     v_company := new.id;
-  elsif tg_table_name = 'payments' and tg_op = 'INSERT' then
-    return new; -- cash / check on an existing invoice (a new invoice can not be made); editing a past payment is refused
   elsif tg_op = 'DELETE' then
     v_company := (to_jsonb(old) ->> 'company_id')::uuid;
   else
     v_company := (to_jsonb(new) ->> 'company_id')::uuid;
+    -- a payment on an existing invoice (a new invoice can not be made); an advance without one, an edit — refused
+    -- (read through jsonb: plpgsql would resolve new.invoice_id on every table)
+    if tg_table_name = 'payments' and tg_op = 'INSERT' and (to_jsonb(new) ->> 'invoice_id') is not null then
+      return new;
+    end if;
   end if;
   -- only a member learns the plan: an outsider gets RLS's own refusal, the same for a paid and an unpaid company
   if v_company is not null and app.is_member(v_company) and app.company_write_state(v_company) <> 'ok' then
