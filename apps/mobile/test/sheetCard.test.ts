@@ -22,7 +22,8 @@ describe("a card on a sheet's glass (DS §6.1, #4120)", () => {
     const s = read("ui/surfaces.tsx");
     expect(s).toMatch(/const onSheet = useOnSheet\(\) && !inner;/);
     expect(s).toMatch(/borderColor: onSheet \? c\.bd : "transparent"/);
-    expect(s).toMatch(/shadowOpacity: inner \|\| onSheet \? 0 : c\.shadow\.opacity/);
+    // #4661: no card has a shadow now (only what floats) — on the glass and on the ground alike
+    expect(s.slice(s.indexOf("export function Card("), s.indexOf("export function RowView("))).not.toMatch(/shadow(Color|Opacity|Radius|Offset)|elevation/);
     expect(s.match(/<SheetGround on=\{false\}>\{children\}<\/SheetGround>/g)?.length).toBe(2);
     expect(s.match(/border=\{frame\}/g)?.length).toBe(2);
   });

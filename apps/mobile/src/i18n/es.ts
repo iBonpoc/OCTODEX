@@ -4741,6 +4741,8 @@ export const es: Dict = {
   "mod.gutters.photo.element": "Fotos para la cuadrilla",
   "mod.gutters.photo.open": "Fotos",
   // M8b (spec 33 П23.8): «Смета» from the measurement
+  // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
+  "mod.gutters.draw.est": "Presupuesto",
   "mod.gutters.est.make": "Hacer presupuesto",
   "mod.gutters.est.update": "Actualizar presupuesto",
   "mod.gutters.est.whyMake": "La medición está lista — aún no hay presupuesto",
