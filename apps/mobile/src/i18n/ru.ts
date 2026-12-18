@@ -4741,6 +4741,12 @@ export const ru = {
   "mod.gutters.photo.element": "Фото для бригады",
   "mod.gutters.photo.open": "Фото",
   // M8b (spec 33 П23.8): «Смета» from the measurement
+  // #537: «Обновить цены» — the note of a draft priced by an older price list
+  "mod.gutters.est.prices": "Цены в прайсе изменились",
+  "mod.gutters.est.pricesHint": "После сметы поменялся прайс. Цены, набранные вручную, останутся как есть.",
+  "mod.gutters.est.pricesUpdate": "Обновить цены",
+  "mod.gutters.est.pricesDone": "Цены обновлены",
+  "mod.gutters.est.pricesNone": "Цены уже актуальны",
   "mod.gutters.est.make": "Сделать смету",
   "mod.gutters.est.update": "Обновить смету",
   "mod.gutters.est.whyMake": "Замер готов — сметы по нему ещё нет",

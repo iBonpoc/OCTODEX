@@ -10,7 +10,8 @@ vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 import { DEFAULT_TAX, GUTTER_PARTS_VERSION, type CustomLine, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, Estimate, EstimateDoc } from "../src/data/types";
 import type { ModuleLine } from "../src/modules/gutters/estimate";
-import { pricesNowOf, repricedDoc, stalePriceCount } from "../src/modules/gutters/estimateLink";
+import { pricesNowOf, repriceRun, repricedDoc, stalePriceCount } from "../src/modules/gutters/estimateLink";
+import { markUndo } from "../src/data/undo";
 import { laborRows, materialRows, missingItems } from "../src/modules/gutters/prices";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -76,5 +77,16 @@ describe("«Обновить цены» on a draft from a drawing (#537)", () =>
     const e = est(oldLines());
     expect(stalePriceCount(dbOf(e, 1234), e)).toBe(0);
     expect(repricedDoc(dbOf(e, 1234), e)).toBeNull();
+  });
+
+  it("С1: the press reads the store of now: saves the repriced draft and gives its «Вернуть»; nothing to change — said, nothing saved", () => {
+    const e = est(oldLines());
+    const saved: { doc: EstimateDoc }[] = [];
+    const undo = markUndo(() => true);
+    const store = { db: dbOf(e, 2000), saveEstimate: (x: { doc: EstimateDoc }) => (saved.push(x), undo) } as never;
+    expect(repriceRun("e1")(store)).toEqual({ saidKey: "mod.gutters.est.pricesDone", undo });
+    expect((saved[0]!.doc.options[0]!.lines[0] as ModuleLine).unitPriceCents).toBe(2000);
+    const same = { db: dbOf(e, 1234), saveEstimate: () => { throw new Error("no save"); } } as never;
+    expect(repriceRun("e1")(same)).toEqual({ refusedKey: "mod.gutters.est.pricesNone" });
   });
 });

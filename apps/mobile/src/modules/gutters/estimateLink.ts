@@ -240,6 +240,16 @@ export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<P
   return changed ? { ...e.doc, options } : null;
 }
 
+/** #537: «Обновить цены» of the estimate's note — read at the press (the store of now, not the render's): the draft repriced and saved,
+ *  its «Вернуть»; nothing to change (repriced meanwhile, sent meanwhile) — said, nothing written */
+export const repriceRun = (estimateId: string) => (store: ModuleEstimateStore): { saidKey: "mod.gutters.est.pricesDone"; undo: GuardedUndo } | { refusedKey: "mod.gutters.est.pricesNone" } => {
+  const e = store.db.estimates.find((x) => x.id === estimateId);
+  const doc = e ? repricedDoc(store.db, e) : null;
+  if (!e || !doc) return { refusedKey: "mod.gutters.est.pricesNone" };
+  const undo = store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}) });
+  return { saidKey: "mod.gutters.est.pricesDone", undo };
+};
+
 const sameQty = (a: Map<string, string>, b: Map<string, string>) => a.size === b.size && [...a].every(([k, q]) => b.has(k) && Number(b.get(k)) === Number(q));
 
 /**

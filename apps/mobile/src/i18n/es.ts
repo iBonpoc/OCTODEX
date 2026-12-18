@@ -4741,6 +4741,12 @@ export const es: Dict = {
   "mod.gutters.photo.element": "Fotos para la cuadrilla",
   "mod.gutters.photo.open": "Fotos",
   // M8b (spec 33 П23.8): «Смета» from the measurement
+  // #537: «Обновить цены» — the note of a draft priced by an older price list
+  "mod.gutters.est.prices": "La lista de precios cambió",
+  "mod.gutters.est.pricesHint": "La lista de precios cambió después de este presupuesto. Los precios escritos a mano no cambian.",
+  "mod.gutters.est.pricesUpdate": "Actualizar precios",
+  "mod.gutters.est.pricesDone": "Precios actualizados",
+  "mod.gutters.est.pricesNone": "Los precios ya están al día",
   "mod.gutters.est.make": "Hacer presupuesto",
   "mod.gutters.est.update": "Actualizar presupuesto",
   "mod.gutters.est.whyMake": "La medición está lista — aún no hay presupuesto",
