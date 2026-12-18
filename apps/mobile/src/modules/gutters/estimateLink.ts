@@ -175,6 +175,71 @@ export function linesNowOf(db: Partial<Pick<DB, "moduleData" | "company">>, meas
 }
 const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; byM: Map<string, Map<string, string>> }>();
 
+/**
+ * #537 (founder 18.12, answer А: «Обновить цены. Да, надо делать»): the price list changed, the drawing did not — a DRAFT estimate of
+ * the measurement keeps the old prices until someone presses «Обновить цены». What the module would write now for each part of the
+ * measurement, key → the line (its price, cost, item and the «нет цены» / sample marks): its drawing, the company's rules, the price
+ * list of now. An emptied drawing — none.
+ */
+export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "catalog">>, measurementId: string): Map<string, ModuleLine & { source: LineSource }> {
+  const d = fromElements(gutterData(db).elements.filter((x) => x.measurementId === measurementId));
+  if (!d.runs.length) return new Map();
+  const settings = db.company?.modules?.gutters?.settings;
+  const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
+  const lines = linesFromParts(parts, db.catalog ?? [], () => "", () => "", undefined, measurementId);
+  return new Map(lines.filter((l): l is ModuleLine & { source: LineSource } => !!l.source && typeof l.source.key === "string").map((l) => [l.source.key, l]));
+}
+
+/** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
+ *  measurement (not «gone»), a price now that is another */
+function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>): EstimateDoc["options"][number]["lines"][number] | null {
+  const s = sourceOf(l);
+  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || l.unitPriceCents !== s.priceCents) return null;
+  const n = now.get(s.key);
+  if (!n || n.unitPriceCents === l.unitPriceCents) return null;
+  const { noPrice: _np, testPrice: _tp, ...src } = s as LineSource;
+  const out = { ...l, unitPriceCents: n.unitPriceCents, source: { ...src, priceCents: n.source.priceCents, ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) } } as typeof l;
+  if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
+  else delete out.unitCostCents;
+  if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
+  else delete out.catalogItemId;
+  return out;
+}
+
+/** the measurements of a draft whose drawing is as estimated (a changed one says «Замер изменился» — its «Обновить» takes the new
+ *  prices too; an older engine says its own word), with the price lists of now */
+function priceable(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate) {
+  if (e.status !== "draft" || !e.doc) return [];
+  return measurementsOfEstimate(db.moduleData?.[KEY], e)
+    .filter((m) => m.status === "ready" && estimateOfMeasurement(db, m.id)?.id === e.id && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db))
+    .map((m) => ({ id: m.id, now: pricesNowOf(db, m.id) }));
+}
+
+/** #537: how many lines of a DRAFT the price list prices otherwise now (0 — nothing to say) */
+export function stalePriceCount(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate): number {
+  const ms = priceable(db, e);
+  if (!ms.length) return 0;
+  return (e.doc?.options ?? []).reduce((n, o) => n + o.lines.filter((l) => ms.some((m) => ofMeasurement(l, m.id) && repricedLine(l, m.now))).length, 0);
+}
+
+/** #537: the draft's document with the price list's prices of now on the module's lines nobody priced by hand; quantities, names,
+ *  hand prices, own lines, deleted lines (#536) and the lines of a changed drawing stay as they are */
+export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate): EstimateDoc | null {
+  const ms = priceable(db, e);
+  if (!ms.length || !e.doc) return null;
+  let changed = false;
+  const options = e.doc.options.map((o) => ({
+    ...o,
+    lines: o.lines.map((l) => {
+      const m = ms.find((x) => ofMeasurement(l, x.id));
+      const r = m ? repricedLine(l, m.now) : null;
+      if (r) changed = true;
+      return r ?? l;
+    }),
+  }));
+  return changed ? { ...e.doc, options } : null;
+}
+
 const sameQty = (a: Map<string, string>, b: Map<string, string>) => a.size === b.size && [...a].every(([k, q]) => b.has(k) && Number(b.get(k)) === Number(q));
 
 /**
