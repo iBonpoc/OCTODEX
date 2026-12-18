@@ -6,9 +6,12 @@
  *   «Отправить клиенту» and «PDF» ask first («Проверьте», «Всё равно …» — not a stop);
  * - the lead: «Сейчас» — «Обновить смету» with why under it «Замер изменился после сметы» (#4493);
  * - «Обновить из замера» → the review's «Перенести изменения в смету» → the same estimate, the quantity grew, the word is gone.
+ * - #536 (П23.8б): a module line deleted in the editor («⋯ → Удалить», «Готово») does not come back at the next update
+ *   (another run → «Обновить из замера» → «Перенести»), while the gutter line takes the new quantity.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
+const line = require("../estimateLine.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
@@ -142,4 +145,28 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   await estMore(p);
   h.expect((await tid("module-gutters-stale").count()) === 0, "the word is gone after the update");
+
+  // #536: a module line deleted by hand stays deleted at the next «Обновить»
+  const lines1 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
+  const victim = lines1.find((l) => l.source.section !== "gutter");
+  h.expect(!!victim, "the estimate has a module line besides the gutter");
+  const q2 = Number((await lineOf(eid, g.id))?.quantity);
+  await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
+  await tid(`est-line-${victim.id}`).first().waitFor({ timeout: 8000 });
+  await line.menu(h, victim.id);
+  await tid(`est-act-delete-${victim.id}`).first().click();
+  await p.waitForFunction((id) => !document.querySelector(`[data-testid="est-line-${id}"]`), victim.id, { timeout: 3000 });
+  await line.save(h);
+  await waitFor(async () => !(await lineOf(eid, victim.id)), "the deletion is saved");
+  await h.go(`/module/gutters/draw?m=${encodeURIComponent(mid)}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await drawRun(0.8);
+  await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "draft"), "the measurement changed again");
+  await h.go(`/estimate/${eid}`);
+  await tid("module-gutters-stale-update").getByRole("button").click();
+  await tid("view-estimate-ask-action").getByRole("button").click();
+  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  await waitFor(async () => Number((await lineOf(eid, g.id))?.quantity) > q2, "the gutter line took the new quantity");
+  const lines2 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
+  h.expect(!lines2.some((l) => l.source.key === victim.source.key), `the deleted part is not back (${victim.source.key})`);
 };
