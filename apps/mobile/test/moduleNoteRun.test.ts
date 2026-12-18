@@ -9,11 +9,11 @@ import { pressNote, type ModuleEstimateStore, type ModuleNote } from "../src/mod
 import { markUndo } from "../src/data/undo";
 
 const store = {} as ModuleEstimateStore;
-const action = { id: "go", labelKey: "mod.gutters.est.staleUpdate", icon: "pencil", href: "/module/gutters/view?m=m1" } as ModuleNote["action"];
+const action = { id: "go", labelKey: "common.done" as never, icon: "pencil", href: "/module/x/view?m=m1" } as ModuleNote["action"];
 
 describe("a module's note — the press (#537)", () => {
   it("an address: the press goes there (as before)", () => {
-    expect(pressNote({ action }, store)).toEqual({ go: "/module/gutters/view?m=m1" });
+    expect(pressNote({ action }, store)).toEqual({ go: "/module/x/view?m=m1" });
   });
   it("in place: the module's run gets the store; its words and «Вернуть» come back to be said", () => {
     const undo = markUndo(() => {});

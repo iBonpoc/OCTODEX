@@ -157,7 +157,7 @@ export interface ModuleNote {
   labelKey: DictKey;
   hintKey: DictKey;
   action?: ModuleAction;
-  /** #537: the way out done in place, one press (Gutters «Обновить цены»): no screen to go to. Instead of `action` when both are set */
+  /** #537: the way out done in place, one press (e.g. «Обновить цены»): no screen to go to. Instead of `action` when both are set */
   run?: ModuleNoteRun;
 }
 /** #537: a module's note's button that changes what the module owns right where the note stands; the core says what came of it —
