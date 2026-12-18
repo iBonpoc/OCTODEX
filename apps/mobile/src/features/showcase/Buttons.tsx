@@ -45,8 +45,8 @@ export function ButtonsSection() {
   const [barOpen, setBarOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const { money } = useI18n();
-  // #4661 PR-3 (DS §7.4): a press whose work goes — a save that answers in 1.5 s, and one that fails after 1 s
-  const work = (ok: boolean, ms: number) => () => new Promise<void>((res, rej) => setTimeout(() => (ok ? (press(), res()) : rej(new Error("demo"))), ms));
+  // #4661 PR-3 (DS §7.4): a press whose work goes — a send that answers in 1.5 s
+  const work = () => new Promise<void>((res) => setTimeout(() => { press(); res(); }, 1500));
   const sampleTotals = computeCustomOption(SAMPLE, SAMPLE_SETTINGS);
   const rows = totalsRows({ totals: sampleTotals, allOptional: computeAllOptional(SAMPLE, SAMPLE_SETTINGS), own: true, costKnown: true });
   const press = () => setN((x) => x + 1);
@@ -73,12 +73,12 @@ export function ButtonsSection() {
         <View testID="showcase-btn-busy" style={{ gap: space[2] }}>
           <T v="heading">{t("ds.btn.busy")}</T>
           <T v="caption" tone="mut">{t("ds.btn.busyHint")}</T>
-          <Button testID="showcase-btn-busy-ok" label={t("ds.btn.busyOk")} full waits onPress={work(true, 1500)} />
-          <Button testID="showcase-btn-busy-fail" label={t("ds.btn.busyFail")} variant="secondary" full waits onPress={work(false, 1000)} />
+          <Button testID="showcase-btn-busy-ok" label={t("ds.btn.busyOk")} full waits onPress={work} />
         </View>
       </Card>
       <Card>
         <View testID="showcase-btn-ask-card" style={{ gap: space[2] }}>
+          <T v="heading">{t("ds.btn.askTitle")}</T>
           <T v="caption" tone="mut">{t("ds.btn.askHint")}</T>
           <Button testID="showcase-btn-ask" label={t("ds.btn.ask")} variant="secondary" full onPress={() => setAskOpen(true)} />
         </View>
@@ -86,7 +86,7 @@ export function ButtonsSection() {
       <UnsavedAskSheet
         visible={askOpen}
         text={t("unsaved.screenText")}
-        onSave={() => work(true, 1500)().then(() => setAskOpen(false))}
+        onSave={() => setAskOpen(false)}
         onDiscard={() => setAskOpen(false)}
         onKeep={() => setAskOpen(false)}
       />

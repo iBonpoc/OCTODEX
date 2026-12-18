@@ -42,6 +42,7 @@ exports.run = async (h) => {
   await p.goBack();
   await askShown("С2: the back over a changed phone asks «Сохранить изменения?»");
   await h.expectText(/Сохранить изменения\?/, "С2: the question's words");
+  h.expect((await p.getByTestId("unsaved-save").locator("visible=true").count()) === 1, "С2: «Сохранить» — the form's own save is in the question (#4661 PR-3)");
   await h.shot("supplier-back-asks");
   await tid("unsaved-keep").click();
   await sheetGone(p);

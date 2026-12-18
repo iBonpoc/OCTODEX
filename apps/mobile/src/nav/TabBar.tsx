@@ -11,7 +11,7 @@ import { UnsavedAskSheet } from "@/ui/unsavedAskSheet";
 import { useNavInsets } from "@/ui/surfaces";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { QueueLine } from "@/ui/queueLine";
-import { appStackRoutes, formsAbove, litSection, showsTabBar, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
+import { appStackRoutes, formsAbove, litSection, showsTabBar, stepsToForm, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
 import { setNavState } from "./go";
 import { emitTabReselect, reselectAction } from "./tabReselect";
 import { useTabBarHidden } from "./tabBarHide";
@@ -77,11 +77,17 @@ export function TabBar() {
   return (
     <>
       <NavPill current={sec} onGo={go} onGoHref={goHref} onAgain={again} path={pathname} />
-      {/* #4661 PR-3: the one question about unsaved work (DS Б1); the form lies under this card — it is saved only there, no «Сохранить» */}
+      {/* #4661 PR-3: the one question about unsaved work (DS Б1); the form lies under this card — it is saved only there: «Вернуться к форме» */}
       <UnsavedAskSheet
         visible={!!ask}
         text={t("unsaved.formBelowText")}
         onKeep={() => setAsk(null)}
+        // the form is saved only on itself: the safe answer is the way to it (rule 33 — the button goes where it is fixed)
+        onToForm={() => {
+          setAsk(null);
+          const n = stepsToForm(appStackRoutes(root));
+          if (n > 0) router.dismiss(n);
+        }}
         onDiscard={() => {
           const href = ask;
           setAsk(null);

@@ -67,7 +67,8 @@ export default function CompanySection() {
   // «Пропустить» or the wizard's «Назад» (it keeps what is typed) the screen goes on its own — `lift` first
   const listSection = step === "contacts" || step === "licenses";
   const markupDirty = step === "documents" && !ro && seesCosts && mk !== (c?.materialMarkupBps ?? null);
-  const guard = useLeaveGuard({ dirty: !ro && ((!listSection && !!draft && JSON.stringify(draft) !== opened.current) || markupDirty), back });
+  // #4661 PR-3: the question's «Сохранить» — the step's own save (no name or a bad markup — the step stays, its button says why)
+  const guard = useLeaveGuard({ dirty: !ro && ((!listSection && !!draft && JSON.stringify(draft) !== opened.current) || markupDirty), back, save: () => { if (draft?.name.trim() && !mkBad) save(); } });
 
   if (!c || !draft) {
     return (

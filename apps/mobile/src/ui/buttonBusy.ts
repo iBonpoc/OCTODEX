@@ -1,32 +1,28 @@
 /**
- * #4661 PR-3 («Дизайн-аудит GoRix» п.7, DS §7.4 «Загрузка», Н-49): a `Button` whose press is still going. No React here
+ * #4661 PR-3 («Дизайн-аудит GoRix» п.7, DS §7.4 «Загрузка», Н-49): a `Button` whose work is still going. No React here
  * (test/buttonBusy.test.ts); the component — ./controls.tsx `Button`.
  *
- * The press returns a Promise (or the screen says `loading`): for `motion.spinnerDelayMs` nothing changes (a quick save does not
- * flash) but a second press is not taken; then a spinner in the words' place, the button keeps its width; after
- * `motion.actionTimeoutMs` with no answer — or when the Promise fails — the words read «Нет ответа · Повторить» and a press
- * repeats the same action. The phases are the main step's own (`loadPhase`, ./mainStepRules.ts): one clock for both.
+ * The press returns a Promise of work (`waits`) or the screen says `loading`: for `motion.spinnerDelayMs` the words stay (a quick
+ * answer does not flash) but a second press is not taken; then a spinner in the words' place, the button keeps its width. The
+ * button is never pressable while the work goes — not after `actionTimeoutMs` either: a second press would do the work twice (a
+ * second text to the client, a second record; design / crm review of PR-3). When the work ends — done or refused — the words are
+ * back; a refusal is told next to the button by the screen (a toast 12.4 with «Повторить», DS §15.2), never on the button itself.
  */
-import { loadPhase, type LoadPhase } from "./mainStepRules";
+import { motion } from "@octo/design-tokens";
 
-export type ButtonPhase = LoadPhase;
+export type ButtonPhase = "idle" | "wait" | "spinner";
 
-/** where the button stands: `busy` — the press is going (since `elapsedMs`), `failed` — the last press failed and nothing goes now */
-export function buttonPhase(p: { busy: boolean; elapsedMs: number; failed: boolean }): ButtonPhase {
-  if (p.busy) return loadPhase(true, p.elapsedMs);
-  return p.failed ? "failed" : "idle";
+/** where the button stands: the work goes since `elapsedMs`, or nothing goes */
+export function buttonPhase(p: { busy: boolean; elapsedMs: number }): ButtonPhase {
+  if (!p.busy) return "idle";
+  return p.elapsedMs < motion.spinnerDelayMs ? "wait" : "spinner";
 }
 
-/** a press is taken: before the press and after it failed (the press repeats); never while it goes */
-export const buttonPressable = (phase: ButtonPhase): boolean => phase === "idle" || phase === "failed";
+/** a press is taken only when nothing goes */
+export const buttonPressable = (phase: ButtonPhase): boolean => phase === "idle";
 
 /** the spinner stands in the words' place (the words stay laid out, unseen — the width never jumps) */
 export const buttonSpinner = (phase: ButtonPhase): boolean => phase === "spinner";
-
-/** what the button reads: its own words, or «Нет ответа · Повторить» once the press failed or took too long */
-export function buttonWords(phase: ButtonPhase, label: string, failed: string): string {
-  return phase === "failed" ? failed : label;
-}
 
 /** a press's result is a Promise: the button follows it (a plain `void` press is over at once) */
 export const isPending = (r: unknown): r is Promise<unknown> => !!r && typeof (r as { then?: unknown }).then === "function";

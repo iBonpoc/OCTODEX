@@ -367,6 +367,7 @@ export function Sheet({
   onExited,
   onEscape,
   canClose,
+  noClose,
   footer: footerNow,
   sticky,
   height: heightNow = "fit",
@@ -401,6 +402,9 @@ export function Sheet({
   onExited?: () => void;
   /** Esc / Android «Назад» first asks the content: true — it took the key (a search to clear), the sheet stays (DS А3) */
   onEscape?: () => boolean;
+  /** #4661 PR-3: no «✕» in the header — the content has its own way back (the one unsaved question's «Продолжить правку»: one action,
+   *  one place); the scrim, Esc and the swipe still close it */
+  noClose?: boolean;
   /** false while the owner will not let it close (a refund under way, a key to copy): ✕, the scrim, Esc and the swipe do nothing — it does not go out and come back */
   canClose?: boolean;
 }) {
@@ -899,7 +903,7 @@ export function Sheet({
               ) : null}
               {title || onBack ? (
                 // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={ask ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                <SheetHead title={title} onClose={ask || noClose ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
               ) : (
                 <View style={{ height: space[2] }} />
               )}
@@ -908,7 +912,7 @@ export function Sheet({
             {ask ? (
               // #4661 PR-3: the one question about unsaved work (DS Б1) — the same component as a form screen's and the tab bar's
               <UnsavedAsk
-                onSave={onSave ? () => { setAsk(false); return onSave(); } : undefined}
+                onSave={onSave ? () => { setAsk(false); onSave(); } : undefined}
                 onDiscard={() => requestClose(0, true)}
                 onKeep={() => { setAsk(false); noteQuestionCancelled(); }}
               />

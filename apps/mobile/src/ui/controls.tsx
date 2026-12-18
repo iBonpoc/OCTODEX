@@ -18,7 +18,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { accEdgeFrame } from "./accEdge";
 import { useI18n } from "@/i18n";
-import { buttonPhase, buttonPressable, buttonSpinner, buttonWords, isPending } from "./buttonBusy";
+import { buttonPhase, buttonPressable, buttonSpinner, isPending } from "./buttonBusy";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
@@ -62,8 +62,12 @@ export function Button({
   oneLine,
   loading,
   waits,
+  tone,
 }: {
-  /** #4661 PR-3 (DS §7.4 «Загрузка»): the screen says its action is going — the same phases as a press that returns a Promise */
+  /** #4661 PR-3 (DS Б1): «bad» — a `secondary` whose words are `status.bad.text` (the cell stays `surf2`): work goes, but nothing is
+   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete) */
+  tone?: "bad";
+  /** #4661 PR-3 (DS §7.4 «Загрузка»): the screen says its work is going — the same look as a press that returns a Promise */
   loading?: boolean;
   /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
   mark?: "google";
@@ -73,8 +77,9 @@ export function Button({
   grow?: boolean;
   label: string;
   onPress?: () => unknown;
-  /** #4661 PR-3 (DS §7.4): the press returns a Promise of work (a save, a send) and the button follows it — a spinner after 0.3 s,
-   *  «Нет ответа · Повторить» after 10 s or a failure. Off by default: a Promise that waits for the person (a share sheet) is not work */
+  /** #4661 PR-3 (DS §7.4): the press returns a Promise of work that needs the server (a payment, a send) and the button follows it —
+   *  a spinner after 0.3 s, no second press until it ends; a refusal — the screen's toast. Off by default: a Promise that waits for the
+   *  person (a share sheet) is not work; a local save never waits (rule 6) */
   waits?: boolean;
   variant?: BtnVariant;
   /** a quick choice that is the chosen one (DateField's «Завтра»): read as pressed / selected */
@@ -94,7 +99,6 @@ export function Button({
   const { wide } = useDevice();
   const { t } = useI18n();
   const busy = useButtonBusy(onPress, !!loading, !!waits);
-  const words = buttonWords(busy.phase, label, t("btn.failed"));
   const spinner = buttonSpinner(busy.phase);
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
@@ -107,7 +111,7 @@ export function Button({
   const bg = off
     ? c.surf2
     : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
-  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? c.accText : variant === "danger" ? c.status.bad.on : c.ink;
+  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : c.ink;
   return (
     <Press
       testID={testID}
@@ -118,7 +122,7 @@ export function Button({
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : undefined}
       accessibilityRole="button"
-      accessibilityLabel={busy.phase === "failed" ? words : spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : (accessibilityLabel ?? label)}
+      accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : (accessibilityLabel ?? label)}
       {...(busy.phase === "spinner" || busy.phase === "wait" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
       style={[
@@ -147,7 +151,7 @@ export function Button({
       ]}
     >
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
-      {icon && busy.phase !== "failed" ? (
+      {icon ? (
         <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
@@ -156,7 +160,7 @@ export function Button({
       ) : null}
       {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
       <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
-        {words}
+        {label}
       </T>
       {spinner ? (
         <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
@@ -167,44 +171,29 @@ export function Button({
   );
 }
 
-/**
- * #4661 PR-3: the press's own clock. A press that returns a Promise is followed until it settles (or fails); `loading` from the screen
- * is followed the same way. After a failure (or `actionTimeoutMs` with no answer) a press repeats the action.
- */
+/** #4661 PR-3: the press's own clock — a `waits` press's Promise is followed until it ends; `loading` from the screen the same way */
 function useButtonBusy(onPress: (() => unknown) | undefined, loading: boolean, waits: boolean) {
-  // when the press (or the screen's `loading`) began; null — nothing goes
+  // when the press's work (or the screen's `loading`) began; null — nothing goes
   const [since, setSince] = useState<number | null>(null);
   const [loadSince, setLoadSince] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
   const [, tick] = useState(0);
   const live = useRef(true);
-  const run = useRef(0);
   useEffect(() => () => { live.current = false; }, []);
   useEffect(() => setLoadSince(loading ? Date.now() : null), [loading]);
   const from = since ?? loadSince;
   useEffect(() => {
     if (from === null) return;
     const a = setTimeout(() => tick((n) => n + 1), motion.spinnerDelayMs);
-    const b = setTimeout(() => tick((n) => n + 1), motion.actionTimeoutMs);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
+    return () => clearTimeout(a);
   }, [from]);
-  const phase = buttonPhase({ busy: from !== null, elapsedMs: from === null ? 0 : Date.now() - from, failed });
+  const phase = buttonPhase({ busy: from !== null, elapsedMs: from === null ? 0 : Date.now() - from });
   const press = () => {
     const r = onPress?.();
     if (!waits || !isPending(r)) return;
-    const mine = ++run.current;
-    setFailed(false);
     setSince(Date.now());
-    const end = (bad: boolean) => {
-      // a press repeated after the timeout is the one followed: the old answer, late, changes nothing
-      if (!live.current || mine !== run.current) return;
-      setSince(null);
-      setFailed(bad);
-    };
-    r.then(() => end(false), () => end(true));
+    // done or refused — the words are back; a refusal is the screen's to tell (a toast 12.4, DS §15.2)
+    const end = () => { if (live.current) setSince(null); };
+    r.then(end, end);
   };
   return { phase, press: onPress ? press : undefined };
 }

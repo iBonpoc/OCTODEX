@@ -100,7 +100,7 @@ exports.run = async (h) => {
     h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `left the visit in the app (${p.url()})`);
     h.expect((await bars()) === 1, "the bar is back on the next screen");
 
-    // a tab over an unsaved form (a new lead → «this number is already there» → its card): asked first («Сохранить изменения?», #4661 PR-3), «Продолжить правку» keeps the form
+    // a tab over an unsaved form (a new lead → «this number is already there» → its card): asked first («Сохранить изменения?», #4661 PR-3), «Вернуться к форме» goes back to the form
     await h.go("/lead/new");
     await p.getByPlaceholder("Имя", { exact: true }).last().fill("Typed Lead");
     await p.getByPlaceholder("(555) 555-0100").last().fill("8185550170");
@@ -112,11 +112,10 @@ exports.run = async (h) => {
     await p.waitForTimeout(500);
     await h.expectText(/Сохранить изменения\?/, "a tab over a form asks first (rule 5)");
     h.expect((await p.getByTestId("unsaved-save").locator("visible=true").count()) === 0, "no «Сохранить»: the form is saved only on itself");
-    await p.getByTestId("unsaved-keep").locator("visible=true").click();
-    await p.waitForTimeout(500);
-    h.expect(/^\/(client|lead)\/(?!new)/.test(new URL(p.url()).pathname), `«Продолжить правку»: still on the card (${p.url()})`);
-    await p.goBack();
+    // «Вернуться к форме» (#4661 PR-3): the way to where the form is saved — the card closes, the form with what was typed
+    await p.getByTestId("unsaved-to-form").locator("visible=true").click();
     await p.waitForTimeout(700);
+    h.expect(/^\/lead\/new$/.test(new URL(p.url()).pathname), `«Вернуться к форме»: the form (${p.url()})`);
     h.expect((await p.getByPlaceholder("Имя", { exact: true }).last().inputValue()) === "Typed Lead", "the form kept what was typed");
     await p.locator('[data-testid^="new-lead-dup-"]').locator("visible=true").first().click();
     await p.waitForTimeout(700);
