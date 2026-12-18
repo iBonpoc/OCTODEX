@@ -24608,4 +24608,175 @@ select tst.ok(not has_table_privilege('authenticated', 'public.jobs', 'INSERT') 
   'T768 jobs: no insert right, no insert policy; update by columns stays');
 \echo 'T765-T768 a job is made only by the server (no direct insert)'
 
+-- T769–T773 (#4665 = spec 62 PR-0б = spec 44 wave (3) step 1, migration 20261118170000; Refs #3371): the company's plan
+-- and one answer «may this company write?». Every company has a plan nobody pays for (active / manual); a company in
+-- read_only (made by hand here — nothing sells plans yet) refuses a signed-in person's writes with PT402 / hint tariff and
+-- keeps reading; money that already happened, the server and rows written by triggers pass (spec 44 §7.1, S93а).
+:as_super
+-- T769: every company has its plan; a new company gets one; all write
+insert into public.companies (id, name) values ('c7690000-0000-4000-8000-000000000001', 'T769 New Co');
+-- (the only company without a row is T284's fixture, inserted with the triggers off — not a sign-up; no row reads 'ok')
+select tst.ok((select array_agg(c.id) from public.companies c where not exists (select 1 from public.company_plans p where p.company_id = c.id))
+                = array['cc285000-0000-4000-8000-000000000000'::uuid]
+          and app.company_write_state('cc285000-0000-4000-8000-000000000000') = 'ok'
+          and not exists (select 1 from public.company_plans where status <> 'active' or source <> 'manual' or plan_key <> 'company')
+          and exists (select 1 from public.company_plans where company_id = 'c7690000-0000-4000-8000-000000000001'),
+  'T769 every company (the existing ones and a new one) has the plan active / manual');
+select tst.ok(not exists (select 1 from public.companies c where not app.company_writable(c.id)),
+  'T769 after the migration no company is refused');
+select tst.ok(not has_table_privilege('authenticated', 'public.company_plans', 'INSERT') and not has_table_privilege('authenticated', 'public.company_plans', 'UPDATE')
+          and not has_table_privilege('authenticated', 'public.company_plans', 'DELETE') and not has_table_privilege('anon', 'public.company_plans', 'SELECT')
+          and not has_any_column_privilege('authenticated', 'public.company_plans', 'UPDATE'),
+  'T769 company_plans: members only read it, nobody writes it but the server');
+select tst.ok(not has_function_privilege('authenticated', 'app.company_write_state(uuid)', 'execute') and not has_function_privilege('anon', 'app.company_write_state(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.company_writable(uuid)', 'execute') and not has_function_privilege('anon', 'app.company_writable(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.tg_tariff_guard()', 'execute') and not has_function_privilege('anon', 'app.tg_company_plan_new()', 'execute'),
+  'T769 rule 18: the plan functions are internal');
+:as_owner_a
+select tst.ok(exists (select 1 from public.company_plans where company_id = 'ca000000-0000-0000-0000-000000000000')
+          and not exists (select 1 from public.company_plans where company_id in ('cb000000-0000-0000-0000-000000000000', 'c7690000-0000-4000-8000-000000000001'))
+          and not exists (select 1 from public.company_plans p where not app.is_member(p.company_id)),
+  'T769 the owner reads the plans of own companies only');
+select tst.blocked($q$update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  'T769 the owner does not change the plan');
+
+-- T770: the company is read_only — a signed-in person's writes are refused, reading stays
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c7700000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T770 Kept');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d7700000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c7700000-0000-4000-8000-000000000001', '770 Plan St', 'Pasadena');
+insert into public.invoices (id, company_id, number, customer_id, kind, status, due_date, subtotal_cents, total_cents) values
+  ('17710000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T771-0001', 'c7700000-0000-4000-8000-000000000001', 'standalone', 'sent', tst.today(), 30000, 30000);
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values
+  ('97710000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '17710000-0000-4000-8000-000000000001', 'c7700000-0000-4000-8000-000000000001', 'zelle', 10000, 'succeeded', 't771-1', 'a0000000-0000-0000-0000-000000000001');
+insert into public.tags (id, company_id, name) values ('b7700000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T770 tag');
+insert into public.customer_tags (company_id, customer_id, tag_id) values ('ca000000-0000-0000-0000-000000000000', 'c7700000-0000-4000-8000-000000000001', 'b7700000-0000-4000-8000-000000000001');
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(app.company_write_state('ca000000-0000-0000-0000-000000000000') = 'tariff' and not app.company_writable('ca000000-0000-0000-0000-000000000000')
+          and app.company_writable('cb000000-0000-0000-0000-000000000000'),
+  'T770 read_only → tariff; the other company still writes');
+:as_owner_a
+select tst.fails_like($q$insert into public.customers (id, company_id, display_name) values ('c7700000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T770 New')$q$,
+  '%plan is not paid%', 'T770 the owner does not add a client');
+select tst.fails_like($q$update public.customers set display_name = 'T770 Renamed' where id = 'c7700000-0000-4000-8000-000000000001'$q$,
+  '%plan is not paid%', 'T770 the owner does not edit a client');
+select tst.fails_like($q$delete from public.customer_tags where customer_id = 'c7700000-0000-4000-8000-000000000001'$q$,
+  '%plan is not paid%', 'T770 the owner does not delete');
+select tst.fails_like($q$select public.create_job('e7700000-0000-4000-8000-000000000001', 'c7700000-0000-4000-8000-000000000001', 'd7700000-0000-4000-8000-000000000001', 'T770 job')$q$,
+  '%plan is not paid%', 'T770 a server function called by the person is refused too (security definer)');
+select tst.fails_like($q$update public.companies set name = 'T770 Renamed Co' where id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  '%plan is not paid%', 'T770 the company settings are refused');
+:as_office_a
+select tst.fails_like($q$update public.customers set display_name = 'T770 Office' where id = 'c7700000-0000-4000-8000-000000000001'$q$,
+  '%plan is not paid%', 'T770 the office is refused the same');
+-- the code and the hint the phone's queue keys on (PostgREST: PT402 → HTTP 402)
+do $$
+begin
+  insert into public.customers (id, company_id, display_name) values ('c7700000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T770 Code');
+  raise exception 'FAILED: T770 the insert went through';
+exception when others then
+  if sqlstate <> 'PT402' then raise exception 'FAILED: T770 sqlstate % (want PT402)', sqlstate; end if;
+  declare h text; begin
+    get stacked diagnostics h = pg_exception_hint;
+    if h is distinct from 'tariff' then raise exception 'FAILED: T770 hint % (want tariff)', h; end if;
+  end;
+end $$;
+select tst.ok((select display_name = 'T770 Kept' from public.customers where id = 'c7700000-0000-4000-8000-000000000001')
+          and (select count(*) from public.customers where id::text like 'c7700000-%') = 1
+          and exists (select 1 from public.customer_tags where customer_id = 'c7700000-0000-4000-8000-000000000001'),
+  'T770 reading stays; nothing was written or deleted');
+
+-- T771: what works always (spec 44 §7.1, S93а): cash on an existing invoice (the invoice's paid total — a trigger's row),
+-- a refund, leaving prefs; the server and the migrations are not refused
+:as_owner_a
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values
+  ('97710000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '17710000-0000-4000-8000-000000000001', 'c7700000-0000-4000-8000-000000000001', 'cash', 5000, 'succeeded', 't771-2', 'a0000000-0000-0000-0000-000000000001');
+select public.refund_record('97710000-0000-4000-8000-000000000001', 1000, 'goodwill', null, 'k771-refund-1');
+:as_super
+select tst.ok((select paid_cents = 14000 and balance_cents = 16000 from public.invoices where id = '17710000-0000-4000-8000-000000000001'),
+  'T771 cash on an existing invoice and a refund are recorded in read_only; the invoice''s totals follow (10000 + 5000 − 1000)');
+:as_service
+insert into public.customers (id, company_id, display_name) values ('c7710000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T771 by server');
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c7710000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T771 by cron');
+select tst.ok((select count(*) from public.customers where id::text like 'c7710000-%') = 2, 'T771 the server (service_role) and the cron / migrations still write');
+
+-- T772: every table of a company has the guard or is on the exempt list (a new table can not slip past)
+select tst.ok(not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind in ('r', 'p')
+       and (c.relname = 'companies' or exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped))
+       and c.relname <> all (app.tariff_exempt_tables())
+       and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 't00_tariff_guard' and t.tgenabled <> 'D')),
+  'T772 every table of a company has t00_tariff_guard or a line in app.tariff_exempt_tables()');
+select tst.ok(not exists (select 1 from unnest(app.tariff_exempt_tables()) e(t) where to_regclass('public.' || e.t) is null)
+          and not exists (select 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 't00_tariff_guard' and c.relname = any (app.tariff_exempt_tables())),
+  'T772 the exempt list names real tables, and none of them is guarded');
+
+-- T773: the states of spec 44 §8 — trial, grace, a paid period; the plan paid again — the company writes
+update public.company_plans set status = 'trialing', read_only_since = null, trial_ends_at = now() + interval '3 days' where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(app.company_writable('ca000000-0000-0000-0000-000000000000'), 'T773 a running trial writes');
+update public.company_plans set trial_ends_at = now() - interval '1 minute' where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(app.company_write_state('ca000000-0000-0000-0000-000000000000') = 'tariff', 'T773 an ended trial does not write');
+update public.company_plans set status = 'past_due', grace_until = now() + interval '7 days' where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(app.company_writable('ca000000-0000-0000-0000-000000000000'), 'T773 past_due in its grace writes');
+update public.company_plans set grace_until = now() - interval '1 minute' where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(not app.company_writable('ca000000-0000-0000-0000-000000000000'), 'T773 past_due after its grace does not write');
+update public.company_plans set status = 'active', source = 'apple', paid_until = now() - interval '1 minute', grace_until = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(not app.company_writable('ca000000-0000-0000-0000-000000000000'), 'T773 a paid period that ended does not write');
+update public.company_plans set status = 'active', source = 'manual', paid_until = null, trial_ends_at = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_owner_a
+update public.customers set display_name = 'T773 Paid again' where id = 'c7700000-0000-4000-8000-000000000001';
+:as_super
+select tst.ok((select display_name = 'T773 Paid again' from public.customers where id = 'c7700000-0000-4000-8000-000000000001')
+          and app.company_writable('ca000000-0000-0000-0000-000000000000'),
+  'T773 the plan back — the owner writes again');
+\echo 'T769-T773 the company plan and the tariff refusal (spec 44 §8а)'
+
+-- T774: deleting the account always works (spec 44 §7.1, Apple 5.1.1(v)): Ted, a tech of company A with a note, a linked
+-- company contact and the lead default, deletes his account while A is read_only — the erase writes notes, companies,
+-- company_contacts, invitations from inside delete_account (app.tariff_exempt_functions())
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a7740000-0000-4000-8000-000000000001', 'ted774@a.test', '{"full_name":"Ted Plan"}');
+select tst.agree('a7740000-0000-4000-8000-000000000001');
+\set as_ted774 'reset role; set request.jwt.claim.sub = ''a7740000-0000-4000-8000-000000000001''; reset request.jwt.claims; set role authenticated;'
+:as_owner_a
+select public.invite_member('ca000000-0000-0000-0000-000000000000', 'ted774@a.test', 'tech') ->> 'token' as t774_tok \gset
+:as_ted774
+select public.accept_invitation(:'t774_tok') is not null as t774_j \gset
+:as_super
+insert into public.notes (company_id, subject_type, subject_id, body, visibility, created_by) values
+  ('ca000000-0000-0000-0000-000000000000', 'customer', 'c7700000-0000-4000-8000-000000000001', 'Ted private 774', 'private', 'a7740000-0000-4000-8000-000000000001');
+insert into public.company_contacts (company_id, name, user_id) values ('ca000000-0000-0000-0000-000000000000', 'Ted (contact)', 'a7740000-0000-4000-8000-000000000001');
+create temp table t774_lead as select lead_default_assignee_id as v from public.companies where id = 'ca000000-0000-0000-0000-000000000000';
+update public.companies set lead_default_assignee_id = 'a7740000-0000-4000-8000-000000000001' where id = 'ca000000-0000-0000-0000-000000000000';
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_ted774
+select tst.fresh(2);
+select tst.ok((public.delete_account('DELETE') ->> 'deleted')::boolean, 'T774 Ted deletes his account while the company is read_only');
+:as_super
+select tst.ok((select status from public.memberships where user_id = 'a7740000-0000-4000-8000-000000000001') = 'deleted'
+          and not exists (select 1 from public.notes where body = 'Ted private 774')
+          and (select lead_default_assignee_id is distinct from 'a7740000-0000-4000-8000-000000000001'::uuid from public.companies where id = 'ca000000-0000-0000-0000-000000000000'),
+  'T774 the erase did its work in the read_only company');
+update public.company_plans set status = 'active', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+update public.companies set lead_default_assignee_id = (select v from t774_lead) where id = 'ca000000-0000-0000-0000-000000000000';
+drop table t774_lead;
+\echo 'T774 deleting the account works in a read_only company'
+
+-- T775 (security-check №1 of #4665): an outsider learns nothing of a company's plan — RLS's own refusal, the same for a paid
+-- and an unpaid company; in read_only a past payment is not edited or voided (only a new one is recorded)
+:as_super
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_owner_b
+select tst.fails_like($q$insert into public.customers (id, company_id, display_name) values ('c7750000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T775 Outsider')$q$,
+  '%row-level security%', 'T775 an outsider writing into an unpaid company gets RLS''s refusal, not the plan');
+:as_owner_a
+select tst.fails_like($q$update public.payments set amount_cents = 1 where id = '97710000-0000-4000-8000-000000000002'$q$,
+  '%plan is not paid%', 'T775 a past payment is not edited in read_only');
+:as_super
+select tst.ok((select amount_cents = 5000 from public.payments where id = '97710000-0000-4000-8000-000000000002'), 'T775 the payment stayed');
+update public.company_plans set status = 'active', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+\echo 'T775 the plan is not shown to outsiders; past payments stay in read_only'
+
 \echo 'ALL TESTS PASSED'
