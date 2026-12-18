@@ -4747,6 +4747,7 @@ export const en: Dict = {
   "mod.gutters.est.pricesUpdate": "Update prices",
   "mod.gutters.est.pricesDone": "Prices updated",
   "mod.gutters.est.pricesNone": "Prices are already up to date",
+  "mod.gutters.est.pricesTech": "Prices are updated by the owner or the office",
   "mod.gutters.est.make": "Make an estimate",
   "mod.gutters.est.update": "Update estimate",
   "mod.gutters.est.whyMake": "The measurement is ready — no estimate from it yet",

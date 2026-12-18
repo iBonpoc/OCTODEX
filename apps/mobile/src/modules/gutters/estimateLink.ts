@@ -182,13 +182,25 @@ const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; byM: Map
  * list of now. An emptied drawing — none.
  */
 export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "catalog">>, measurementId: string): Map<string, ModuleLine & { source: LineSource }> {
-  const d = fromElements(gutterData(db).elements.filter((x) => x.measurementId === measurementId));
-  if (!d.runs.length) return new Map();
+  const all = gutterData(db).elements;
   const settings = db.company?.modules?.gutters?.settings;
-  const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
-  const lines = linesFromParts(parts, db.catalog ?? [], () => "", () => "", undefined, measurementId);
-  return new Map(lines.filter((l): l is ModuleLine & { source: LineSource } => !!l.source && typeof l.source.key === "string").map((l) => [l.source.key, l]));
+  const catalog = db.catalog ?? [];
+  // the estimate's screen asks this on every render (three places): one count per drawing, rules and price list (code review #537 №4)
+  let memo = pricesMemo.get(all);
+  if (!memo || memo.settings !== settings || memo.catalog !== catalog) pricesMemo.set(all, (memo = { settings, catalog, byM: new Map() }));
+  const hit = memo.byM.get(measurementId);
+  if (hit) return hit;
+  const d = fromElements(all.filter((x) => x.measurementId === measurementId));
+  let out = new Map<string, ModuleLine & { source: LineSource }>();
+  if (d.runs.length) {
+    const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
+    const lines = linesFromParts(parts, catalog, () => "", () => "", undefined, measurementId);
+    out = new Map(lines.filter((l): l is ModuleLine & { source: LineSource } => !!l.source && typeof l.source.key === "string").map((l) => [l.source.key, l]));
+  }
+  memo.byM.set(measurementId, out);
+  return out;
 }
+const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; catalog: readonly CatalogItem[]; byM: Map<string, Map<string, ModuleLine & { source: LineSource }>> }>();
 
 /** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
  *  measurement (not «gone»), a price now that is another */
@@ -197,10 +209,15 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || l.unitPriceCents !== s.priceCents) return null;
   const n = now.get(s.key);
   if (!n || n.unitPriceCents === l.unitPriceCents) return null;
-  const { noPrice: _np, testPrice: _tp, ...src } = s as LineSource;
-  const out = { ...l, unitPriceCents: n.unitPriceCents, source: { ...src, priceCents: n.source.priceCents, ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) } } as typeof l;
+  const { noPrice: _np, testPrice: _tp, variant: _v, ...src } = s as LineSource;
+  // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
+  const out = {
+    ...l,
+    unitPriceCents: n.unitPriceCents,
+    source: { ...src, priceCents: n.source.priceCents, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) },
+  } as typeof l;
+  // the cost the list gives now; none given (who does not see costs gets the list without them — review №3) — the line keeps its own
   if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
-  else delete out.unitCostCents;
   if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
   else delete out.catalogItemId;
   return out;
@@ -242,7 +259,9 @@ export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<P
 
 /** #537: «Обновить цены» of the estimate's note — read at the press (the store of now, not the render's): the draft repriced and saved,
  *  its «Вернуть»; nothing to change (repriced meanwhile, sent meanwhile) — said, nothing written */
-export const repriceRun = (estimateId: string) => (store: ModuleEstimateStore): { saidKey: "mod.gutters.est.pricesDone"; undo: GuardedUndo } | { refusedKey: "mod.gutters.est.pricesNone" } => {
+export const repriceRun = (estimateId: string) => (store: ModuleEstimateStore & { role?: string }): { saidKey: "mod.gutters.est.pricesDone"; undo: GuardedUndo } | { refusedKey: "mod.gutters.est.pricesNone" | "mod.gutters.est.pricesTech" } => {
+  // the tech sets no prices (EstimateCard «нет цены»: the office's; code review #537 №3) — nothing written
+  if (store.role === "tech") return { refusedKey: "mod.gutters.est.pricesTech" };
   const e = store.db.estimates.find((x) => x.id === estimateId);
   const doc = e ? repricedDoc(store.db, e) : null;
   if (!e || !doc) return { refusedKey: "mod.gutters.est.pricesNone" };

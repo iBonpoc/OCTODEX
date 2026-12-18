@@ -4747,6 +4747,7 @@ export const ru = {
   "mod.gutters.est.pricesUpdate": "Обновить цены",
   "mod.gutters.est.pricesDone": "Цены обновлены",
   "mod.gutters.est.pricesNone": "Цены уже актуальны",
+  "mod.gutters.est.pricesTech": "Цены обновит директор или офис",
   "mod.gutters.est.make": "Сделать смету",
   "mod.gutters.est.update": "Обновить смету",
   "mod.gutters.est.whyMake": "Замер готов — сметы по нему ещё нет",
