@@ -4861,6 +4861,14 @@ export const es: Dict = {
   "mod.gutters.draw.layer.labels": "Etiquetas (longitudes, ángulos)",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Marcas y etiquetas de downspouts",
+  // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
+  "mod.gutters.plan.title": "Dibujo",
+  "mod.gutters.plan.show": "Mostrar el plano",
+  "mod.gutters.plan.opacity": "Brillo del plano",
+  "mod.gutters.plan.opacityHint": "Más brillo: el plano se ve más y las líneas del dibujo, menos",
+  "mod.gutters.plan.remove": "Quitar el plano",
+  "mod.gutters.plan.removed": "Plano quitado",
+  "mod.gutters.plan.tooBig": "El plano es demasiado grande para guardar el cambio. Quítelo y añádalo de nuevo.",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Cargando la medición…",
   "mod.gutters.draw.loadingOffline": "La medición se cargará cuando haya conexión",

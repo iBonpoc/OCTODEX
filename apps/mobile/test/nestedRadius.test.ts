@@ -99,6 +99,7 @@ describe("nested corners: the whole app (#4098)", () => {
   // file → the fixed corners left (#4098, checked one by one 10.12.2026): «outer» — the surface itself (its nested ones take its pair),
   // «flush» — gap 0, the outer's R; «exception N» — DS §6.1а «Исключения». The list only shrinks.
   const ALLOWED: Record<string, number> = {
+    "ui/actionBar.tsx": 2, // exception 3: CardBar (#4692) — the side buttons and the main step on the bar's own ground, not inside a card
     "ui/surfaces.tsx": 2, // exception 3: the «Esc» key plate in the head's row (784), the one-line hint on the screen's ground (925)
     "ui/overlays.tsx": 2, // outer: the menu's glass (210) and the toast (1298) — over the screen, not nested
     "ui/listCard.tsx": 1, // outer: the record itself (527)
