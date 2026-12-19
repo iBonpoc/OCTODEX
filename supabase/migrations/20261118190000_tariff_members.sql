@@ -3,7 +3,8 @@
 -- delete of a membership by a signed-in member is refused with PT402 hint 'tariff' while the plan is unpaid, except:
 -- * deleting the account (public.delete_account, app.erase_account — already exempt) and handing the company over before it
 --   (public.transfer_ownership — added: the last owner's way to delete the account, Apple 5.1.1(v); the director 19.12);
--- * location sharing switched off, by the person or the office (LEG-19); switching it on waits.
+-- * what only takes access away: location sharing switched off (the person or the office, LEG-19) and a person switched
+--   off (security-check Ж1: a tech who left must not keep reading the clients); switching back on waits.
 -- The server (service_role, erase queue) and rows written by other triggers pass as before.
 
 create or replace function app.tariff_exempt_functions()
@@ -54,13 +55,19 @@ begin
       end if;
       return new;
     end if;
-    -- #4721: the team is the company's data like any other (spec 44 §8а «запись ❌»): switching a person off or back, his
-    -- title, number, the right to sign, a colour — refused while the plan is unpaid (the check below). Allowed: deleting
-    -- the account and handing the company over before it (app.tariff_exempt_functions), and location sharing switched
-    -- off — by the person or by the office (LEG-19: privacy is never behind a payment); switching it on waits
-    if tg_op = 'UPDATE' and not coalesce((to_jsonb(new) ->> 'share_location')::boolean, false)
-       and (to_jsonb(new) - array['share_location', 'updated_at', 'updated_by', 'row_version'])
-         = (to_jsonb(old) - array['share_location', 'updated_at', 'updated_by', 'row_version']) then
+    -- #4721: the team is the company's data like any other (spec 44 §8а «запись ❌»): bringing a person back, his title,
+    -- number, the right to sign, a colour — refused while the plan is unpaid (the check below). Allowed: deleting the
+    -- account and handing the company over before it (app.tariff_exempt_functions); and what only takes access away —
+    -- privacy and safety are never behind a payment: location sharing switched off (by the person or the office, LEG-19),
+    -- a person switched off (a tech who left must not keep reading the clients; security-check of #4721 Ж1)
+    if tg_op = 'UPDATE'
+       and ((coalesce((to_jsonb(old) ->> 'share_location')::boolean, false)
+             and not coalesce((to_jsonb(new) ->> 'share_location')::boolean, false)
+             and (to_jsonb(new) - array['share_location', 'updated_at', 'updated_by', 'row_version'])
+               = (to_jsonb(old) - array['share_location', 'updated_at', 'updated_by', 'row_version']))
+         or (to_jsonb(old) ->> 'status' = 'active' and to_jsonb(new) ->> 'status' = 'disabled'
+             and (to_jsonb(new) - array['status', 'suspended_at', 'share_location', 'updated_at', 'updated_by', 'row_version'])
+               = (to_jsonb(old) - array['status', 'suspended_at', 'share_location', 'updated_at', 'updated_by', 'row_version']))) then
       return new;
     end if;
     v_company := (to_jsonb(case when tg_op = 'DELETE' then old else new end) ->> 'company_id')::uuid;
