@@ -27,7 +27,7 @@ exports.run = async (h) => {
   await h.seed(KEY, st);
   await h.go(`/module/gutters/draw?m=${M}`);
   const checks = p.getByTestId("draw-checks").locator("visible=true");
-  await checks.filter({ hasText: /Проверить: 8/ }).waitFor({ timeout: 8000 });
+  await checks.filter({ hasText: /Проверить 8/ }).waitFor({ timeout: 8000 });
   await checks.click();
   const sheet = p.getByTestId("draw-checks-sheet").locator("visible=true");
   await sheet.waitFor({ timeout: 5000 });

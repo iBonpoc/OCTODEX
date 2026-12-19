@@ -29,7 +29,7 @@ describe("unit:#4615 — the canvas waits for its measurement", () => {
     // the false «Модуль не подключён» is not shown while the measurement is read
     expect(src).toMatch(/\{canSave \|\| waitRead \? null : \(/);
     // design-review: the toolbar looks off and takes no press while waiting; the card waits `spinnerDelayMs` online (DS Б12)
-    expect(src).toMatch(/testID="draw-toolbar" pointerEvents=\{waitRead \? "none" : "auto"\}/);
+    expect(src).toMatch(/testID="draw-toolbar"[\s\S]{0,200}pointerEvents=\{waitRead \? "none" : "auto"\}/);
     expect(src).toMatch(/opacity: waitRead \? component\.dimOpacity : 1/);
     expect(src).toMatch(/setTimeout\(\(\) => setWaitShown\(true\), motion\.spinnerDelayMs\)/);
     for (const d of [ru, en, es] as Record<string, string>[]) {

@@ -10,6 +10,7 @@
  */
 const { visitAct } = require("../visitScreen.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -27,8 +28,8 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   await tid("job-pdf").waitFor({ timeout: 8000 });
   // 390 (#4692): no step left in the summary — the PDF is the one button, the whole width (its words)
-  h.expect(/PDF/.test((await tid("job-pdf").innerText()).trim()), "the job: the button says «PDF»");
-  h.expect((await tid("job-pdf").getAttribute("aria-label")) === "Наряд — PDF без цен", "VoiceOver: «Наряд — PDF без цен»");
+  h.expect(/Наряд|PDF/.test((await tid("job-pdf").innerText()).trim()), "the job: the button says «Наряд» or «PDF»");
+  h.expect((await tid("job-pdf").getAttribute("aria-label")) === "Наряд", "VoiceOver: «Наряд» — one word on every width (review #4812)");
   const office = await paper();
   h.expect(/Наряд JOB-0001/.test(office), "the paper: «Наряд JOB-0001»");
   h.expect(/1420 Oak Grove Ave/.test(office), "the paper: the address");
@@ -37,12 +38,10 @@ exports.run = async (h) => {
   h.expect(/Бригада — работа выполнена/.test(office) && /Клиент — работа принята/.test(office) && /Дата/.test(office), "#4319: the paper ends with two signatures — the crew's and the client's, each with «Дата»");
   await h.shot("job");
 
-  // #4295: «Наряд» by its name in the job's «⋯»
-  const byMenu = await paper(async () => {
-    await tid("job-screen-more").getByRole("button").first().click();
-    await tid("job-act-work-order").click();
-  });
-  h.expect(/Наряд JOB-0001/.test(byMenu) && !/\$/.test(byMenu), "the job's «⋯ → Наряд — PDF без цен»: the same paper, no $");
+  // #4810 (design review 19.12): «Наряд» is the summary's button only — not twice, not in «⋯»
+  await tid("job-screen-more").getByRole("button").first().click();
+  h.expect((await p.getByTestId("job-act-work-order").count()) === 0, "the job's «⋯» has no second «Наряд»");
+  await pressEscUntilClosed(p);
 
   // #4295: the visit's «⋯» — THAT visit's paper (V7 tomorrow: its own checklist item, not V1's)
   const raw = JSON.parse(await p.evaluate(() => localStorage.getItem("octo.db.v5")));

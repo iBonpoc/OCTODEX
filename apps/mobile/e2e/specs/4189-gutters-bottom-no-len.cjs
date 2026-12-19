@@ -2,7 +2,7 @@
  * e2e 4189 — a Drain with no length (a drawing before #4193): the estimate has no drain at all (spec 79 §5.6, С17, С20). #4191: a Flex
  * extension is one piece (founder 12.12) — with no length it is in the estimate, nothing said (the last block).
  * - «Проверка чертежа»: the group «Смета» (was «Цены») — «Drain без длины» · «Downspout № 1 · Gutter № 1» · «В смете — нет»,
- *   no «Всё верно»; counted by «Проверить: N»;
+ *   no «Всё верно»; counted by «Проверить N»;
  * - a press: the sheet closes, the downspout is picked and its window opens with the field «Длина Drain, ft»; 6 typed and
  *   «Сохранить» → 72″ in the store, the hint gone, «Проверить» one less;
  * - the measurement's review before the estimate: «Проверка чертежа: 1» says it.
@@ -18,7 +18,7 @@ const HINT = `ds_bottom_no_len:${D1}:drain`;
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  const count = async () => Number(((await tid("draw-checks").first().innerText()).match(/Проверить: (\d+)/) || [])[1]);
+  const count = async () => Number(((await tid("draw-checks").first().innerText()).match(/Проверить (\d+)/) || [])[1]);
 
   await h.seed("octo.role.v1", "director");
   await h.go("/company/modules/gutters");
@@ -39,7 +39,7 @@ exports.run = async (h) => {
 
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: /Проверить: \d+/ }).waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: /Проверить \d+/ }).waitFor({ timeout: 8000 });
   const before = await count();
 
   // С17: the group «Смета» — the finding, the downspout and its gutter, what the estimate has; no «Всё верно»
@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await tid("attr-bottom-len").locator("input").fill("6");
   await winSave(p);
   await p.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.id === id && e.attrs?.bottom?.kind === "drain" && e.attrs.bottom.lengthIn === 72), [KEY, D1], { timeout: 8000 });
-  if (before > 1) await tid("draw-checks").filter({ hasText: `Проверить: ${before - 1}` }).waitFor({ timeout: 8000 });
+  if (before > 1) await tid("draw-checks").filter({ hasText: `Проверить ${before - 1}` }).waitFor({ timeout: 8000 });
   else await tid("draw-checks").waitFor({ state: "detached", timeout: 8000 });
 
   // the review before the estimate: the hint said there while it is (put back with no length)
@@ -85,7 +85,7 @@ exports.run = async (h) => {
   await h.seed(KEY, st3);
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: /Проверить: \d+/ }).waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: /Проверить \d+/ }).waitFor({ timeout: 8000 });
   await tid("draw-checks").click();
   await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
   await tid("draw-check-prices").first().waitFor({ timeout: 5000 });

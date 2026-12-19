@@ -42,7 +42,7 @@ exports.run = async (h) => {
 
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: /Проверить: \d+/ }).waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: /Проверить \d+/ }).waitFor({ timeout: 8000 });
 
   // С2: the finding, the kinds and how many, the main one first
   await tid("draw-checks").click();

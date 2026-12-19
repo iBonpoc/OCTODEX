@@ -33,7 +33,15 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "director");
 
   // v2 (#2349): the main step «Счёт на остаток» carries no sum — the sum is the invoice it makes
-  const rest = () => p.getByTestId("job-next-rest").locator("visible=true").first();
+  // the template's main step with a balance owed is «Принять» (#4810); the rest is then billed from «⋯» — one helper for both
+  const rest = () => ({
+    waitFor: async (o) => { await p.locator('[data-testid="job-next-rest"], [data-testid="job-screen-more"]').locator("visible=true").first().waitFor(o); },
+    click: async () => {
+      if ((await p.getByTestId("job-next-rest").locator("visible=true").count()) > 0) return p.getByTestId("job-next-rest").locator("visible=true").first().click();
+      await p.getByTestId("job-screen-more").locator("visible=true").first().getByRole("button").first().click();
+      await p.getByTestId("job-act-rest").locator("visible=true").first().click();
+    },
+  });
   const added = async (jid, before, n) => {
     await p.waitForFunction(([k, j, c]) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.invoices ?? []).filter((i) => i.jobId === j).length === c, [KEY, jid, n], { timeout: 8000 });
     const db = await h.db();

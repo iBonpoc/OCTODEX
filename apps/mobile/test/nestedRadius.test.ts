@@ -125,7 +125,7 @@ describe("nested corners: the whole app (#4098)", () => {
     "app/estimate/new.tsx": 1, // flush: the «bad» frame round the lines' group, the group's R
   };
   // the module's own list (DS §6.1а; the Gutters chat takes them, #4098): only shrinks
-  const MODULE_LEFT: Record<string, number> = { "modules/gutters/draw/DrawScreen.tsx": 6 };
+  const MODULE_LEFT: Record<string, number> = { "modules/gutters/draw/DrawScreen.tsx": 4 };
   const files = ["app", "features", "ui", "nav", "modules"].flatMap(walk);
   it("no fixed corner outside the named places", () => {
     const over = files.map((f) => [f, fixedIn(f), ALLOWED[f] ?? MODULE_LEFT[f] ?? 0] as const).filter(([, n, max]) => n > max);

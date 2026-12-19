@@ -18,7 +18,7 @@ exports.run = async (h) => {
   const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db, DB_KEY);
   const draw = async (at) => {
     await tid("draw-surface").waitFor({ timeout: 8000 });
-    const b = await p.getByTestId("draw-surface").boundingBox();
+    const b = await tid("draw-surface").first().boundingBox() // #4787: the plate opens the review by a push — the canvas under it stays in the stack;
     const y = b.y + b.height * at;
     await p.mouse.move(b.x + b.width * 0.25, y);
     await p.mouse.down();
@@ -29,13 +29,12 @@ exports.run = async (h) => {
   };
   /** «Готово» → «Просмотр замера» within `ms` (measured on the page's clock of the test runner) */
   const doneWithin = async (ms, what) => {
+    // the plate steps aside under a toast (#3895: unseen, untouchable) — «Замер добавлен в смету» of the drawing's first run must be gone
+    await p.getByTestId("toast").waitFor({ state: "detached", timeout: 10000 });
     const t0 = Date.now();
-    // #4677: the lead's drawing has an estimate step as its main button — «Готово» is the first row of «⋯»
+    // #4677, #4787: the lead's drawing has an estimate step as its main button — no «Готово»; the plate's figures open the review
     if (await tid("draw-done").count()) await tid("draw-done").first().getByRole("button").click();
-    else {
-      await tid("draw-who").first().getByRole("button").click();
-      await tid("draw-who-done").first().click();
-    }
+    else await tid("draw-summary").first().click();
     await tid("view-screen").first().waitFor({ timeout: ms });
     h.expect(Date.now() - t0 <= ms, `${what}: «Готово» opened the review in ${Date.now() - t0} ms`);
   };

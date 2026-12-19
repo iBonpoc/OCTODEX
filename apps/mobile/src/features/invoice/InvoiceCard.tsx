@@ -108,7 +108,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         <StatusNote tone="warn">{t("invMsg.noHow")}</StatusNote>
         {store.role === "director" ? (
           <View testID={inSheet ? "remind-fill-how" : "invoice-fill-how"}>
-            <Button label={t("invMsg.fill")} icon="wallet" variant="secondary" size="sm" onPress={() => { if (inSheet) setRemindOpen(false); router.push("/company/documents"); }} />
+            <Button label={t("invMsg.fill")} icon="wallet" variant="secondary" size="phone" onPress={() => { if (inSheet) setRemindOpen(false); router.push("/company/documents"); }} />
           </View>
         ) : null}
       </View>

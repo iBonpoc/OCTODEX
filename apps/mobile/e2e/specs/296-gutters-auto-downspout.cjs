@@ -92,7 +92,7 @@ exports.run = async (h) => {
   h.expect(withoutDs !== null && withoutDs < withDs, `…and taking one off lowers it (${withDs} → ${withoutDs})`);
   await p.getByTestId("toast-undo").locator("visible=true").last().waitFor({ timeout: 3000 }); // the toast: it is undoable
   // another change, on a free row above the toast: «Удалено · Вернуть» stands over the summary plate, and since #3596 the plate has a
-  // second row («Проверить: 1» — the gutter now lacks a downspout), so the toast is higher and covers the third gutter's row — a stroke
+  // second row («Проверить 1» — the gutter now lacks a downspout), so the toast is higher and covers the third gutter's row — a stroke
   // started on it never reaches the canvas (#3840)
   const y4 = b.y + b.height * 0.62;
   await stroke([b.x + b.width * 0.55, y4], [b.x + b.width * 0.8, y4 - 4]);

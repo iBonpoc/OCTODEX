@@ -53,8 +53,8 @@ exports.run = async (h) => {
   const sum = await tid("job-now").boundingBox();
   const start = await tid("job-next-start").boundingBox();
   // 390 (#4692): the step is the bottom bar's button; 820/1280: in the summary
-  if (barOn) h.expect(start.y >= (await tid("job-bar").boundingBox()).y - 1, `${w}: «Начать выезд» is the bottom bar's button`);
-  else h.expect(start.y >= sum.y - 1 && start.y + start.height <= sum.y + sum.height + 1, `${w}: «Начать выезд» stands in the summary`);
+  if (barOn) h.expect(start.y >= (await tid("job-bar").boundingBox()).y - 1, `${w}: «шаг выезда» is the bottom bar's button`);
+  else h.expect(start.y >= sum.y - 1 && start.y + start.height <= sum.y + sum.height + 1, `${w}: «шаг выезда» stands in the summary`);
   if (w >= 1280) {
     const side = await tid("job-screen-side").boundingBox();
     h.expect(sum.x >= side.x - 1 && sum.x + sum.width <= side.x + side.width + 1, "1280: the summary is in the right column");
@@ -78,7 +78,7 @@ exports.run = async (h) => {
   await tid("job-now").waitFor({ timeout: 8000 });
   h.expect((await visCount("job-now-figure")) === 0, `${w}: tech — no sum in the summary`);
   h.expect(!/\$\d/.test(await tid("job-now").innerText()), `${w}: tech — no dollars in the summary`);
-  h.expect((await visCount("job-next-start")) === 1, `${w}: tech — «Начать выезд» (the summary, or the bottom bar on a phone)`);
+  h.expect((await visCount("job-next-start")) === 1, `${w}: tech — «шаг выезда» (the summary, or the bottom bar on a phone)`);
   h.expect((await visCount("job-contact")) + (await visCount("job-bar")) === 1, `${w}: tech — the client's row (or the bottom bar on a phone)`);
   await h.shot("tech");
 };

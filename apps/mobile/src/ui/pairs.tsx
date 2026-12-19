@@ -10,6 +10,10 @@ import { RowView } from "./surfaces";
 
 type ButtonProps = ComponentProps<typeof Button>;
 
+/** rule 3 (#4669, #4804, DS §7.1): a MAIN button (`primary`, also the idle one) is seen 44 — `component.mainBar`; a lone secondary or a pair of
+ *  two secondaries keeps 40 / 36. What stands in a row with such a main one (the second, the square, the menu's round) is 44 too — one height in a row */
+const isMain = (b: ButtonProps) => b.variant === undefined || b.variant === "primary";
+
 /**
  * Two buttons of a form, a sheet or a card (DS §7.3 «Порядок в паре», §7.4; founder 21.11.2026, #2350: «две кнопки в ряд»): in a row
  * `space[2]` apart when both labels fit (`buttonPairLayout`): the `second` (the cell `surf2`, yellow words) on the LEFT, the filled
@@ -31,7 +35,8 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   const [w, setW] = useState(0);
   const both = second ? [main, second] : [main];
   // the round icon takes its 40 and a gap out of the row first
-  const reserve = icon ? component.roundButton.header + space[2] : 0;
+  const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
+  const reserve = icon ? (big ? component.mainBar : component.roundButton.header) + space[2] : 0;
   const how = buttonPairLayout(pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels), w ? w - reserve : w, { fill });
   // the web knows the width before the first paint: measured there, the pair is never hidden (and a press never waits for it)
   const box = useRef<ComponentRef<typeof View>>(null);
@@ -41,36 +46,37 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
     if (width) setW(width);
   }, [w]);
   const shell = pairShell(w);
-  const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
+  // the strip under the summary stands still between the sections (#2363): a row keeps the place of a main one (44) even when this section has only a quiet 40
+  const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} size={big && !(how === "column" && second) ? "bar" : undefined} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
   const mainFirst = pairOrder(how, equal && !!second)[0] === "main";
   const byWords = {
     main: (
       <View testID={ids?.main}>
-        <Button {...main} />
+        <Button size={big ? "bar" : undefined} {...main} />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second}>
-        <Button {...second} variant={second.variant ?? "secondary"} />
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} />
       </View>
     ) : null,
   };
   const halves = {
     main: (
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button {...main} full />
+        <Button size={big ? "bar" : undefined} {...main} full />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
-        <Button {...second} variant={second.variant ?? "secondary"} full />
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} full />
       </View>
     ) : null,
   };
   return (
     // #3151: not shown, not pressable and hidden from VoiceOver/TalkBack until measured (pairShell) — the layout may jump to «words» right after the first measure
-    <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" ? "stretch" : "center", gap: space[2], opacity: shell.opacity }}>
+    <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" ? "stretch" : "center", gap: space[2], opacity: shell.opacity, ...(fill && how !== "column" ? { minHeight: component.mainBar } : null) }}>
       {how === "words" ? (
         <>
           {mainFirst ? byWords.main : byWords.second}
@@ -88,13 +94,13 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
           {icon && !second ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Button {...main} full />
+                <Button size={big ? "bar" : undefined} {...main} full />
               </View>
               {square}
             </View>
           ) : (
             <View testID={ids?.main}>
-              <Button {...main} full />
+              <Button size={big ? "bar" : undefined} {...main} full />
             </View>
           )}
           {/* the square at the end of the last row, not a line of its own (DS §7.4, #3780: «✎ отдельной строкой — в конец ряда») */}
@@ -128,11 +134,11 @@ export function ButtonMenu({ main, menu, testID, ids }: {
   return (
     <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button {...main} full />
+        <Button size={isMain(main) ? "bar" : undefined} {...main} full />
       </View>
       {menu.items.length ? (
         <View ref={ref} collapsable={false} testID={menu.testID}>
-          <IconButton icon={menu.icon} label={menu.a11y} onPress={() => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h }))} />
+          <IconButton size={isMain(main) ? "bar" : undefined} icon={menu.icon} label={menu.a11y} onPress={() => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h }))} />
           <Menu visible={!!at} anchor={at} items={menu.items} onSelect={menu.onSelect} onClose={() => setAt(null)} />
         </View>
       ) : null}

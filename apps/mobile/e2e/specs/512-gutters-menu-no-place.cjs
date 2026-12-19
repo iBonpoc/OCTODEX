@@ -35,5 +35,7 @@ exports.run = async (h) => {
   const all = names.map((x) => x.trim()).join(" | ");
   h.expect(!/Где панель/.test(all), `no «Где панель» (${all})`); // i18n-old: ok — the removed item must be gone
   h.expect(!/Весь рисунок/.test(all) && /Слои/.test(all) && /Удалить замер/.test(all), `«Весь рисунок» is a button now (#4750); the rest stays: «Слои…», «Удалить замер» (${all})`);
+  // #4750: five flat rows — no «Расставить downspout», no two rows for the link («Клиент…» is one)
+  h.expect(/Свойства/.test(all) && /Клиент…/.test(all) && !/Расставить|Привязать к другому|Отвязать/.test(all), `«Свойства», «Клиент…»; no «Расставить downspout», no relink / unlink rows (${all})`); // i18n-old: ok — the removed item must be gone
   await h.shot("menu");
 };
