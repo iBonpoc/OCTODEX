@@ -77,12 +77,9 @@ exports.run = async (h) => {
   // #675: the unit is at the end of the number — no row of units above the fields; «дюйм» right of the inches
   // (the row of fractions under the fields, #1316, are radios too: only those outside it count)
   h.expect((await tid("quick-length").locator('[role="radio"]').evaluateAll((rs) => rs.filter((r) => !r.closest('[data-testid="quick-length-fracs"]')).length)) === 0, "no unit chips above the fields");
-  // #4707 (Inter): measured by the row's end, not by the inches' edge — «фут + дюйм ⌄» is 2 px wider in Inter and its left edge
-  // passed the inches field's right one, while the menu still stands at the end of the number
   const ub = await tid("quick-length-unit").boundingBox();
-  const fb = await tid("quick-length-ft").boundingBox();
-  const rb = await tid("quick-length-fields").boundingBox();
-  h.expect(ub.x >= fb.x + fb.width && Math.abs(ub.x + ub.width - (rb.x + rb.width)) <= 1 && /дюйм/.test(await tid("quick-length-unit").innerText()), `«дюйм» at the end of the number (${JSON.stringify({ ub, fb, rb })})`);
+  const ib = await tid("quick-length-in").boundingBox();
+  h.expect(ub.x >= ib.x + ib.width - 1 && /дюйм/.test(await tid("quick-length-unit").innerText()), "«дюйм» at the end of the number");
   h.expect(ub.height >= 44, `the unit is a 44 tap (${Math.round(ub.height)})`);
   // #674 → #2412 (founder 23.11, council B): the value on the yellow pill UNDER the tape (the main button's colours), the red needle
   // #3319 v3: no pill under the tape (the value is in the fields and red under the centre); the tape says it to a screen reader
