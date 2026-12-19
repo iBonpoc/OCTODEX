@@ -6,7 +6,7 @@ import { Platform, View } from "react-native";
 import { component, motion, size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { Fab } from "@/nav/Fab";
-import { ActionBar } from "@/ui/actionBar";
+import { ActionBar, CardBar } from "@/ui/actionBar";
 import { ButtonPair } from "@/ui/pairs";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -89,6 +89,30 @@ export function ButtonsSection() {
           />
           <T v="caption" tone="mut">{t("ds.btn.barOne")}</T>
           <ActionBar main={<Button label={t("ds.btn.primary")} size="bar" full onPress={press} />} />
+        </View>
+      </Card>
+      {/* CardBar (#4692): the object card's bar — the hint, Call · Text · Route and the one yellow main step on the rest; without a main step the
+          side buttons alone */}
+      <Card>
+        <View style={{ gap: space[2] }}>
+          <CardBar
+            testID="showcase-cardbar"
+            hint={{ strong: t("inbox.waiting", { m: "4 min" }), text: t("ds.btn.primary"), tone: "warn", icon: "clock" }}
+            side={[
+              { icon: "phone", label: t("client.call"), onPress: press, testID: "showcase-cardbar-call" },
+              { icon: "text", label: t("nav.comms.sms"), onPress: press, testID: "showcase-cardbar-text" },
+              { icon: "directions", label: t("client.route"), onPress: press, testID: "showcase-cardbar-route" },
+            ]}
+            main={{ label: t("ds.btn.primary"), onPress: press, testID: "showcase-cardbar-main" }}
+          />
+          <CardBar
+            testID="showcase-cardbar-nomain"
+            side={[
+              { icon: "phone", label: t("client.call"), onPress: press },
+              { icon: "text", label: t("nav.comms.sms"), onPress: press },
+              { icon: "directions", label: t("client.route"), onPress: press },
+            ]}
+          />
         </View>
       </Card>
       {/* ButtonPair (#2350): two short labels — a row of halves; a label that does not fit its half — the column, the main one first */}

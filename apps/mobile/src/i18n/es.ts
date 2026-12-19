@@ -4743,6 +4743,13 @@ export const es: Dict = {
   // M8b (spec 33 П23.8): «Смета» from the measurement
   // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
   "mod.gutters.draw.est": "Presupuesto",
+  // #537: «Обновить цены» — the note of a draft priced by an older price list
+  "mod.gutters.est.prices": "La lista de precios cambió",
+  "mod.gutters.est.pricesHint": "La lista de precios cambió después de este presupuesto. Los precios escritos a mano no cambian.",
+  "mod.gutters.est.pricesUpdate": "Actualizar precios",
+  "mod.gutters.est.pricesDone": "Precios actualizados",
+  "mod.gutters.est.pricesNone": "Los precios ya están al día",
+  "mod.gutters.est.pricesTech": "Los precios los actualiza el dueño o la oficina",
   "mod.gutters.est.make": "Hacer presupuesto",
   "mod.gutters.est.update": "Actualizar presupuesto",
   "mod.gutters.est.whyMake": "La medición está lista — aún no hay presupuesto",
@@ -6781,4 +6788,6 @@ export const es: Dict = {
   "e4590.dsMany": "Catálogo: varios",
   "e4590.manyHint": "Marque lo que necesite — «Agregar» está abajo",
   "e4590.pickMany": "Elegir varios",
+  // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
+  "plan.rej.notPaid": "El plan no está pagado: el cambio espera en este teléfono y se guarda justo después del pago. No se pierde nada",
 };

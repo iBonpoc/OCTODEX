@@ -259,6 +259,13 @@
   --component-brand-intro: 200px;
   --component-est-row-qty: 80;
   --component-est-row-unit: 88;
+  --component-card-bar-h: 52px;
+  --component-card-bar-side: 60;
+  --component-card-bar-icon: 20px;
+  --component-card-bar-main-text: 16;
+  --component-card-bar-hint-icon: 15;
+  --component-card-bar-pad-top: 8;
+  --component-card-bar-pad-bottom: 30;
   --component-hairline: 1px;
   --component-drag-handle: 16;
   --component-lift-shadow: 0.35;
