@@ -3034,7 +3034,7 @@ export const en: Dict = {
   "ds.cv.plate": "Summary plate: length, drop, “Check N”",
   "ds.cv.plateOk": "Plate without checks",
   "ds.cv.tools": "Toolbar: chosen tool, storey (ring), a cell that is off",
-  "ds.cv.check": "Check: {n}",
+  "ds.cv.check": "Check {n}",
   "ds.cv.shrink": "A button that gives way in a tight row (`shrink`)",
   "ds.cv.long": "1234 Very Long Street Name Avenue, Springfield",
   "ds.btn.askHint": "A sheet, a form screen and a tab over a form ask the same way.",

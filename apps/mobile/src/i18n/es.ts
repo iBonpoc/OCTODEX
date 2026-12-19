@@ -3034,7 +3034,7 @@ export const es: Dict = {
   "ds.cv.plate": "Placa de resumen: largo, bajada, «Revisar N»",
   "ds.cv.plateOk": "Placa sin revisiones",
   "ds.cv.tools": "Barra: herramienta elegida, piso (anillo), celda apagada",
-  "ds.cv.check": "Revisar: {n}",
+  "ds.cv.check": "Revisar {n}",
   "ds.cv.shrink": "Un botón que cede sitio en una fila estrecha (`shrink`)",
   "ds.cv.long": "Calle de Nombre Muy Largo 1234, Springfield",
   "ds.btn.askHint": "Una hoja, una pantalla de formulario y una pestaña sobre un formulario preguntan igual.",
