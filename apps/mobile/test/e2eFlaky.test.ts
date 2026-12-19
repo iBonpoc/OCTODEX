@@ -70,7 +70,7 @@ describe("e2e retry and FLAKY marks (#4741, measure Г)", () => {
     expect(log.filter((l) => l.includes("повтор"))).toHaveLength(2);
   });
   it("the report is stamped with the real clock, not the spec clock the runner installs", () => {
-    const fake = class extends Date { constructor(...a: unknown[]) { super(...(a.length ? (a as [number]) : [0])); } };
+    const fake = class extends Date { constructor(t?: number) { super(t ?? 0); } };
     const real = globalThis.Date;
     const dir = mkdtempSync(join(tmpdir(), "flaky-"));
     (globalThis as { Date: unknown }).Date = fake; // what run.cjs does to Date
