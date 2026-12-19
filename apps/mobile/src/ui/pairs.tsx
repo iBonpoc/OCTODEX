@@ -10,6 +10,10 @@ import { RowView } from "./surfaces";
 
 type ButtonProps = ComponentProps<typeof Button>;
 
+/** rule 3 (#4669, #4804, DS §7.1): a MAIN button (`primary`, also the idle one) is seen 44 — `component.mainBar`; a lone secondary or a pair of
+ *  two secondaries keeps 40 / 36. What stands in a row with such a main one (the second, the square, the menu's round) is 44 too — one height in a row */
+const isMain = (b: ButtonProps) => b.variant === undefined || b.variant === "primary";
+
 /**
  * Two buttons of a form, a sheet or a card (DS §7.3 «Порядок в паре», §7.4; founder 21.11.2026, #2350: «две кнопки в ряд»): in a row
  * `space[2]` apart when both labels fit (`buttonPairLayout`): the `second` (the cell `surf2`, yellow words) on the LEFT, the filled
@@ -41,31 +45,31 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
     if (width) setW(width);
   }, [w]);
   const shell = pairShell(w);
-  const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
+  const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
+  const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} size={big ? "bar" : undefined} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
   const mainFirst = pairOrder(how, equal && !!second)[0] === "main";
-  // rule 3 (#4669, #4804): the main one is seen 44 high; a second one in the same row is 44 too (one height in a row), in a column it stays 40
   const byWords = {
     main: (
       <View testID={ids?.main}>
-        <Button size="bar" {...main} />
+        <Button size={big ? "bar" : undefined} {...main} />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second}>
-        <Button size="bar" {...second} variant={second.variant ?? "secondary"} />
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} />
       </View>
     ) : null,
   };
   const halves = {
     main: (
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button size="bar" {...main} full />
+        <Button size={big ? "bar" : undefined} {...main} full />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
-        <Button size="bar" {...second} variant={second.variant ?? "secondary"} full />
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} full />
       </View>
     ) : null,
   };
@@ -89,13 +93,13 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
           {icon && !second ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Button size="bar" {...main} full />
+                <Button size={big ? "bar" : undefined} {...main} full />
               </View>
               {square}
             </View>
           ) : (
             <View testID={ids?.main}>
-              <Button size="bar" {...main} full />
+              <Button size={big ? "bar" : undefined} {...main} full />
             </View>
           )}
           {/* the square at the end of the last row, not a line of its own (DS §7.4, #3780: «✎ отдельной строкой — в конец ряда») */}
@@ -129,11 +133,11 @@ export function ButtonMenu({ main, menu, testID, ids }: {
   return (
     <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button size="bar" {...main} full />
+        <Button size={isMain(main) ? "bar" : undefined} {...main} full />
       </View>
       {menu.items.length ? (
         <View ref={ref} collapsable={false} testID={menu.testID}>
-          <IconButton icon={menu.icon} label={menu.a11y} onPress={() => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h }))} />
+          <IconButton size={isMain(main) ? "bar" : undefined} icon={menu.icon} label={menu.a11y} onPress={() => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h }))} />
           <Menu visible={!!at} anchor={at} items={menu.items} onSelect={menu.onSelect} onClose={() => setAt(null)} />
         </View>
       ) : null}
