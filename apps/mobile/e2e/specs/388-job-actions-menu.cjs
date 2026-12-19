@@ -34,7 +34,7 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   await tid("job-next-start").waitFor({ timeout: 8000 });
   // #4810: the visit step of TODAY from the template (the demo day, the visit passed: «Перенести» for the office; «В пути» for a tech on it)
-  h.expect(/Открыть выезд|В пути/.test(await tid("job-next-start").innerText()), "the main step of a job with a visit today is the visit's step");
+  h.expect(/Открыть выезд|Выезжаю/.test(await tid("job-next-start").innerText()), "the main step of a job with a visit today is the visit's step");
   h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step");
   // above the tabs: the same step on every tab
   const tabs = await tid("job-screen-sections-overview").boundingBox();
@@ -67,7 +67,7 @@ exports.run = async (h) => {
   const order = await menuOrder();
   // «Добавить фото на выезде…» left «⋯»: it is «＋ → Добавить фото» (#4015 PR 6 — one place)
   // #4295: «Наряд — PDF без цен» by its name, after «В пути»
-  const mainIsEnRoute = /В пути/.test(await tid("job-next-start").innerText());
+  const mainIsEnRoute = /Выезжаю/.test(await tid("job-next-start").innerText());
   const want = [...(mainIsEnRoute ? [] : ["job-act-enRoute"]), ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
   h.expect(JSON.stringify(order) === JSON.stringify(want), `the menu: ${order.join(", ")}`);
   const words = await p.evaluate(() => [...document.querySelectorAll('[data-testid="menu-items"] [data-testid^="job-act-"]')].filter((e) => e.offsetParent !== null).map((e) => e.innerText.trim()));
@@ -98,7 +98,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("job-next-enroute").locator("visible=true").count()) === 0, "the tech: no second button beside «Начать выезд»");
   await openMenu();
   // #4812: «В пути» as the main step leaves «⋯» (one step — one place)
-  h.expect(/В пути/.test(await tid("job-next-start").innerText()) && !(await menuOrder()).includes("job-act-enRoute"), "the tech: «В пути» is the main step, not in «⋯» twice");
+  h.expect(/Выезжаю/.test(await tid("job-next-start").innerText()) && !(await menuOrder()).includes("job-act-enRoute"), "the tech: «В пути» is the main step, not in «⋯» twice");
   await closeMenu();
   await h.seed("octo.role.v1", "director");
 

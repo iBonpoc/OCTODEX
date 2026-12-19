@@ -61,6 +61,7 @@ exports.run = async (h) => {
 
   // an open visit: «Завершить работу» explains, closes nothing; no question while a visit is open
   await h.go(`/job/${job.id}`);
+  await p.getByTestId("job-now").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-next-close").count()) === 0, "no question while a visit is open");
   // #4812 review: with an open visit the main button is NOT «Завершить работу» (it would only refuse); the refusal is told from «⋯»
   h.expect((await p.getByTestId("job-next-complete").locator("visible=true").count()) === 0, "no «Завершить работу» as the main step while a visit is open");

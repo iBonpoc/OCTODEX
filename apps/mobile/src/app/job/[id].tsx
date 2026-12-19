@@ -8,7 +8,7 @@ import { placeActions } from "@/modules/registry";
 import { space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
-import type { Estimate } from "@/data/types";
+import type { Estimate, Visit } from "@/data/types";
 import { canOpen, canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
 import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
@@ -38,6 +38,8 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
+import { lateMinutes } from "@/features/visitStatus";
+import { useConsentQuestion } from "@/features/LocationParts";
 import { useToast, useToastShown } from "@/ui/overlays";
 import { useWorkOrder } from "@/features/useWorkOrder";
 import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
@@ -231,10 +233,16 @@ export default function JobScreen() {
   // «Маршрут»: the platform's own maps (#2353) through the one shared rule
   const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
   // «В пути»: until our own number (#2352) the phone's SMS opens with a ready text in the CLIENT's language (rule 7) — nothing is promised as sent
-  const enRoute = () => {
-    if (!tel) return toast.show(t("job3.noPhone"));
-    Linking.openURL(smsWithBody(tel, enRouteSms(db, c?.id, time(next?.start ?? new Date().toISOString())))).catch(() => {});
-  };
+  // #4812 review: «В пути» does the step — as the visit's own screen: the consent question, the step is set (the toast carries «Вернуть»),
+  // then the phone's SMS with the time of THIS visit; with no phone the step is still set and the toast says the SMS did not go
+  const consent = useConsentQuestion(next);
+  const enRouteFor = (v: Visit | undefined) =>
+    consent.ask(() => {
+      if (!v) return;
+      const undo = store.advanceVisit(v.id);
+      toast.show(store.online ? (tel ? t("proto.visit.enRouteDone") : t("job4812.enRouteNoPhone")) : t("offline.queued"), undo);
+      if (tel) Linking.openURL(smsWithBody(tel, enRouteSms(db, c?.id, time(v.start)))).catch(() => {});
+    });
   const addNote = () => {
     const body = noteText.trim();
     if (!body) return;
@@ -333,7 +341,7 @@ export default function JobScreen() {
           : { main: { label: label(main0), onPress: complete, reason: t("proto.job.completeWhy"), testID: "job-next-complete" } };
       case "on_my_way":
         // the step is DONE here, by the same handler as «⋯» «Сообщить «В пути»» (which then leaves the menu)
-        return todayVisit ? { main: { label: label(main0), onPress: enRoute, reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
+        return todayVisit ? { main: { label: label(main0), onPress: () => enRouteFor(todayV), reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
       case "arrived":
       case "start":
       case "finish_visit":
@@ -377,7 +385,7 @@ export default function JobScreen() {
   const more: MoreAction = [
     // with the bar the step pair is gone from the summary — the awaiting-done question's second answer is here (one step — one place)
     ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
-    ...(next && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
+    ...(next && next.step === "scheduled" && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
     // «Наряд» is the summary's «Открыть PDF» button only (design review 19.12: not twice) — the «Линия работы» look has no summary: it is here
     ...(look === "line" ? [{ key: "workOrder", label: t("wo.open"), icon: "doc" as const, testID: "job-act-work-order" }] : []),
     // the rest is billed from here when «Принять оплату» (the template: a balance first) is the main step — no dead end
@@ -393,7 +401,7 @@ export default function JobScreen() {
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "stepSecond") step?.second?.onPress();
-    else if (k === "enRoute") enRoute();
+    else if (k === "enRoute") enRouteFor(next);
     else if (k === "workOrder") void workOrder();
     else if (k === "invoiceRest") invoiceRest();
     else if (k === "pay" && payTo) router.push(payTo as never);
@@ -487,7 +495,7 @@ export default function JobScreen() {
       main={step && !footerOn ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
       second={step?.second && !footerOn ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
       // #4260: «Наряд» — the job's paper for the crew, no prices (as the estimate's and the invoice's PDF circle); in the app's language
-      square={{ icon: "doc", glyph: "PDF", a11y: t("wo.open"), onPress: () => void workOrder(), testID: "job-pdf" }}
+      square={{ icon: "doc", glyph: "PDF", a11y: t("wo.title"), onPress: () => void workOrder(), testID: "job-pdf" }}
     />
   );
   // DS §12.13.0 part 2: the status and ONE fact of what next — the next visit and who, or why this step; without the sums (the tech)
@@ -848,7 +856,14 @@ export default function JobScreen() {
     <CardBar
       testID="job-bar"
       // the next visit is already the line under the title — never twice (and never cut): the hint says only a reason that line does not
-      hint={!next && step?.main.reason ? { text: step.main.reason, tone: "info" } : undefined}
+      hint={
+        // a late / missed visit of today says so in the tone of the problem (the status line under the title does not repeat it)
+        todayVisit?.problem && todayV
+          ? { text: todayVisit.problem === "late" ? t("v2799.lateFor", { d: duration(lateMinutes(todayV)) }) : t("st.missed"), tone: todayVisit.problem === "late" ? "warn" : "bad" }
+          : !next && step?.main.reason
+            ? { text: step.main.reason, tone: "info" }
+            : undefined
+      }
       side={cardSide({
         t,
         id: "job-contact",
@@ -867,6 +882,7 @@ export default function JobScreen() {
   return (
     <>
       {dialog}
+      {consent.sheet}
       <ObjectScreen<Section>
         testID="job-screen"
         back={back}

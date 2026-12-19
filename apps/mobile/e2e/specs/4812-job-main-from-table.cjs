@@ -35,6 +35,21 @@ exports.run = async (h) => {
   await vis("job-next-start").first().waitFor({ timeout: 8000 });
   h.expect((await vis("job-next-start").count()) === 1, "С2: a visit today — its step, one button");
 
+  // С2б (#4812 review): «Выезжаю» DOES the step — the visit's step is set (en_route), the main becomes «Открыть выезд»
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/job/j1");
+  const go = vis("job-next-start").first();
+  await go.waitFor({ timeout: 8000 });
+  if (/Выезжаю/.test(await go.innerText())) {
+    await go.click();
+    await p.waitForFunction(() => /Открыть выезд/.test(document.querySelector('[data-testid="job-next-start"]')?.textContent || ""), null, { timeout: 8000 });
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k) ?? "{}")?.db?.visits?.some((x) => x.jobId === "j1" && x.step === "en_route"), KEY, { timeout: 8000 });
+    h.expect(true, "С2б: the visit is «en_route» after the press");
+    const menu = await p.evaluate(() => [...document.querySelectorAll('[data-testid="job-act-enRoute"]')].length);
+    h.expect(menu === 0, "С2б: «Сообщить «В пути»» is not in «⋯» once the step is made");
+  }
+  await h.seed("octo.role.v1", "director");
+
   // С3
   await h.go("/job/j4812n");
   await vis("job-next-schedule").first().waitFor({ timeout: 8000 });

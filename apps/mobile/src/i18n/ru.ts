@@ -2464,8 +2464,6 @@ export const ru = {
   "job3.tab.money": "Деньги",
   "job3.tab.history": "История",
   // job card #1474: the main step and the «⋯» items — verbs (DS Б4)
-  "job3.main.start": "Начать выезд",
-  "job3.main.pay": "Принять оплату",
   // DS §12.11 wave 3 Э4: job and visit (BUILD-SPEC §2.5–2.6)
   "proto.job.sections": "Разделы работы",
   "proto.job.expand": "Раскрыть",
@@ -2478,10 +2476,8 @@ export const ru = {
   "proto.job.create": "Создать от работы",
   "proto.job.enRoute": "В пути",
   "proto.job.openVisit": "Открыть выезд",
-  "proto.job.schedule": "Запланировать работу",
   "proto.job.rest": "Счёт на остаток · {amount}",
   "proto.job.pay": "Принять оплату · {amount}",
-  "proto.job.complete": "Завершить работу",
   "proto.job.completeWhy": "Счета оплачены — работу можно закрыть",
   "proto.job.nextVisit": "Ближайший выезд: {when} · {who}",
   "proto.job.gateLater": "Код откроется в день выезда",
@@ -2575,6 +2571,7 @@ export const ru = {
   "job3.positionsLater": "Позиции работы без сметы появятся в следующей версии",
   "job3.etaSms": "Здравствуйте, {name}! {company}: мастер выехал к вам, будет примерно в {time}.",
   "job3.noPhone": "У клиента нет телефона",
+  "job4812.enRouteNoPhone": "Отметили: вы в пути. SMS не ушло — у клиента нет телефона",
   "job3.makeEstimate": "Сделать смету",
   "job3.f.all": "Всё",
   "job3.f.action": "Действия",
@@ -6871,7 +6868,7 @@ export const ru = {
 
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Записать на оценку",
-  "card.main.on_my_way": "В пути",
+  "card.main.on_my_way": "Выезжаю",
   "card.main.start_measurement": "Начать замер",
   "card.main.create_estimate": "Составить смету",
   "card.main.send": "Отправить",
