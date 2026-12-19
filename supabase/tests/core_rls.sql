@@ -24937,4 +24937,78 @@ select tst.ok(has_function_privilege('anon', 'public.portal_plan(text)', 'execut
   'T779 rule 18: portal_plan for the page, company_sign_open internal; memberships carry the guard');
 \echo 'T776-T779 the unpaid company and the outside: the link''s day, the tech''s cash, joining'
 
+-- T780–T782 (#4721, migration 20261118190000; spec 44 §8а «запись ❌»): an unpaid company's team changes like the rest of
+-- its data — refused while the plan is unpaid; deleting the account, handing the company over before it and taking one's own
+-- location consent back stay allowed. Before #4721 only joining was checked.
+-- T780: the office's changes of the team are refused in read_only
+begin;
+:as_super
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_owner_a
+-- switching a person off takes access away — it goes (security-check Ж1); bringing him back waits
+select public.set_member_status('ca000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000003', 'disabled');
+select tst.fails_like($q$select public.set_member_status('ca000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000003', 'active')$q$,
+  '%plan is not paid%', 'T780 bringing a person back waits for the payment');
+select tst.fails_like($q$update public.memberships set title = 'T780 Lead' where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000003'$q$,
+  '%plan is not paid%', 'T780 a person''s title is not changed');
+select tst.fails_like($q$update public.memberships set can_sign_contracts = false where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000002'$q$,
+  '%plan is not paid%', 'T780 the right to sign is not changed');
+select tst.fails_like($q$update public.memberships set his_registration_number = 'T780', color = '#000000' where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000001'$q$,
+  '%plan is not paid%', 'T780 …nor one''s own number and colour (the company''s data)');
+:as_super
+select tst.ok((select status = 'disabled' and title is distinct from 'T780 Lead' from public.memberships
+                where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000003'),
+  'T780 the person is off (access taken away), nothing else changed');
+-- paid again: bringing him back goes
+update public.company_plans set status = 'active', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_owner_a
+select public.set_member_status('ca000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000003', 'active');
+:as_super
+select tst.ok((select status = 'active' from public.memberships where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000003'),
+  'T780 paid — bringing back works again');
+rollback;
+\echo 'T780 the team is not changed in an unpaid company'
+
+-- T781: what stays allowed — location sharing off (by the person or the office; on waits), handing the company over (the
+-- way to delete the account)
+begin;
+:as_super
+insert into app.company_flags (company_id, location_sharing) values ('ca000000-0000-0000-0000-000000000000', true)
+  on conflict (company_id) do update set location_sharing = true;
+-- the fixture past the triggers (only the person switches sharing on)
+set session_replication_role = replica;
+update public.memberships set share_location = true, location_notice_ack_at = now()
+ where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id in ('a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004');
+set session_replication_role = origin;
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_tech_a
+select public.set_share_location('ca000000-0000-0000-0000-000000000000', false);
+select tst.fails_like($q$select public.set_location_consent('ca000000-0000-0000-0000-000000000000', true)$q$,
+  '%plan is not paid%', 'T781 sharing on again waits for the payment');
+:as_owner_a
+select public.stop_member_location('ca000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000004');
+:as_super
+select tst.ok((select bool_and(not share_location) from public.memberships where company_id = 'ca000000-0000-0000-0000-000000000000'
+                and user_id in ('a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004')),
+  'T781 location sharing is switched off in read_only — by the person and by the office (privacy is never behind a payment)');
+:as_owner_a
+select public.transfer_ownership('ca000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000002');
+:as_super
+select tst.ok((select role from public.memberships where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000002') = 'owner'
+          and (select role from public.memberships where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000001') = 'admin',
+  'T781 the owner hands the company over in read_only (the last owner''s way to delete the account)');
+-- deleting the account itself in read_only — T774 (a person of his own: owner_a is the last owner elsewhere)
+rollback;
+\echo 'T781 location off and handing over stay allowed'
+
+-- T782: a write that changes nothing (sharing already off) is still a write: refused (security-check М1, М2)
+begin;
+:as_super
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_owner_a
+select tst.fails_like($q$update public.memberships set color = color where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000003'$q$,
+  '%plan is not paid%', 'T782 an empty update of a member is refused in read_only');
+rollback;
+\echo 'T780-T782 the unpaid company''s team'
+
 \echo 'ALL TESTS PASSED'

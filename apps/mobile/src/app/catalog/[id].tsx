@@ -150,11 +150,9 @@ export default function CatalogItemScreen() {
             <T v="caption" tone="mut">{t("cat.kind.locked")}</T>
           </View>
         ) : null}
-        {/* the name: its label over the field (spec 56 §3а.4), as the price and the cost below */}
+        {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
-          <Labeled label={t("cat.name")}>
-            <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} placeholder={t("cat.name")} label={t("cat.name")} />
-          </Labeled>
+          <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" />
         </View>
         <SelectField<string>
           testID="catalog-unit"
@@ -174,14 +172,13 @@ export default function CatalogItemScreen() {
 
       {it.kind === "service" || it.kind === "labor" || (it.kind === "material" && noCosts) ? (
         <FieldGroup block>
-          <Labeled label={t("cat.price")}>
-            <View testID="catalog-price">
-              {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
-              <ReadOnly value={locked || outerRo}>
-                <MoneyField cents={it.priceCents} onChange={(c) => set({ priceCents: c })} />
-              </ReadOnly>
-            </View>
-          </Labeled>
+          <View testID="catalog-price">
+            {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
+            {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
+            <ReadOnly value={locked || outerRo}>
+              <MoneyField cents={it.priceCents} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
+            </ReadOnly>
+          </View>
           {locked ? (
             <View testID="catalog-price-locked">
               <T v="caption" tone="mut">{t("price.fromCost.locked")}</T>
