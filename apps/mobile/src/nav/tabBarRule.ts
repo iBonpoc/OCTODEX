@@ -105,6 +105,19 @@ export function formsAbove(routes: readonly string[]): string[] {
 }
 
 /**
+ * #4661 PR-3: «Вернуться к форме» of the one unsaved question — how many screens to close down to the top form under this card
+ * (a new lead → «already a client» → the client: 1). 0 — no form under the card.
+ */
+export function stepsToForm(routes: readonly string[]): number {
+  const tabsAt = routes.lastIndexOf("(tabs)");
+  for (let i = routes.length - 1; i > tabsAt; i--) {
+    const k = tabRouteKey(routes[i]!);
+    if (hidden.has(k) && !notAForm.has(k)) return routes.length - 1 - i;
+  }
+  return 0;
+}
+
+/**
  * How a tab leaves the current screen (e2e 134): «dismissTo» — a card lies over the tabs, close it down to them;
  * «navigate» — the tabs are on top already (or not in the stack at all), just switch the tab. dismissTo on the tabs
  * themselves is a no-op: after a role change from /settings (navigate pushed a second copy of the tabs) every tab but «＋»
