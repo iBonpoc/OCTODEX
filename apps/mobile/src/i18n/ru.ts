@@ -5541,7 +5541,7 @@ export const ru = {
   "sup.terms.net_60": "Net 60",
   "sup.terms.custom": "Свои",
   "sup.termsNote": "Ваши условия",
-  "sup.tax": "Налог при покупке, %",
+  "sup.tax": "Налог, %",
   "sup.taxShort": "налог {pct}%",
   "sup.taxHint": "Подставляется в позицию каталога, когда выбираете этого поставщика. Цены поставщика — без налога.",
   "sup.notes": "Заметки",

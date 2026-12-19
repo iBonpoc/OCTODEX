@@ -5541,7 +5541,7 @@ export const es: Dict = {
   "sup.terms.net_60": "Net 60",
   "sup.terms.custom": "Otras",
   "sup.termsNote": "Sus condiciones",
-  "sup.tax": "Impuesto de compra, %",
+  "sup.tax": "Impuesto, %",
   "sup.taxShort": "impuesto {pct}%",
   "sup.taxHint": "Se copia al artículo del catálogo al elegir este proveedor. Los precios del proveedor son sin impuesto.",
   "sup.notes": "Notas",
