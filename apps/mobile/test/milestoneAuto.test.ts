@@ -24,9 +24,10 @@ describe("milestone auto (#4741)", () => {
   it("Rule 22 prints the ready command for a task without the milestone", async () => {
     const r = await decide({ body: "Closes #4692", prLabels: [], files: ["apps/mobile/src/a.ts"], getIssue: async () => ({ labels: ["до-1.0"], milestone: null }), getParent: async () => null });
     expect(r.ok).toBe(false);
-    expect(r.message).toContain(`gh issue edit 4692`);
-    expect(r.message).toContain(`--milestone "Запуск 1.0"`);
-    expect(fixCommand(7, "o/r")).toBe(`gh issue edit 7 --repo o/r --milestone "Запуск 1.0"`);
+    expect(r.message).toContain("env -u GH_TOKEN gh api -X PATCH repos/");
+    expect(r.message).toContain("/issues/4692 -F milestone=1");
+    expect(r.message).not.toContain("gh issue edit"); // porcelain is refused in cloud chats
+    expect(fixCommand(7, "o/r")).toBe("env -u GH_TOKEN gh api -X PATCH repos/o/r/issues/7 -F milestone=1");
   });
   it("the workflow runs the script on issues opened/labeled, never on pull requests", () => {
     const y = readFileSync(new URL("../../../.github/workflows/milestone-auto.yml", import.meta.url), "utf8");

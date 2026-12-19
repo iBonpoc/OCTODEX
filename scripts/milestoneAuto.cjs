@@ -16,9 +16,10 @@ function needsMilestone(issue) {
 }
 
 /** the command that fixes a task by hand (printed by rule22.cjs) */
-const fixCommand = (n, repo = "<owner>/<repo>") => `gh issue edit ${n} --repo ${repo} --milestone "${MILESTONE}"`;
+const MILESTONE_NUMBER = 1; // «Запуск 1.0» (checked with `gh api repos/<repo>/milestones`); cloud chats allow only `gh api`, not `gh issue edit`
+const fixCommand = (n, repo = "ibonpoc/octodex") => `env -u GH_TOKEN gh api -X PATCH repos/${repo}/issues/${n} -F milestone=${MILESTONE_NUMBER}`;
 
-module.exports = { LABEL, MILESTONE, SKIP_LABEL, needsMilestone, fixCommand };
+module.exports = { LABEL, MILESTONE, SKIP_LABEL, needsMilestone, fixCommand, MILESTONE_NUMBER };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
