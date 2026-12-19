@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const root = new URL("../../../", import.meta.url);
-const { GUARD_TESTS, taskFromBranch, hookDecision } = require("../../../scripts/checkPr.cjs") as {
+const { GUARD_TESTS, taskFromBranch, hookDecision, rule22Source } = require("../../../scripts/checkPr.cjs") as {
   GUARD_TESTS: string[];
   taskFromBranch: (b: string) => number | null;
+  rule22Source: (a: { pr?: unknown; task?: number | null }) => string;
   hookDecision: (a: { branch: string; deleting?: boolean; hasModules: boolean; override?: string }) => { action: string; message: string; log?: boolean };
 };
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
@@ -46,5 +47,17 @@ describe("check:pr and the pre-push hook (#4741)", () => {
     for (const t of GUARD_TESTS) expect(existsSync(new URL(`apps/mobile/test/${t}.test.ts`, root)), t).toBe(true);
     const src = text("scripts/checkPr.cjs");
     for (const g of ["numbersGuard.cjs", "scenarioGuard.cjs", "rule22.cjs"]) expect(src).toContain(g);
+  });
+  it("a branch without a PR and without a task number is a warning, never a blocked push", () => {
+    expect(rule22Source({ pr: undefined, task: taskFromBranch("claude/fix-thing") })).toBe("none");
+    expect(rule22Source({ pr: undefined, task: 4741 })).toBe("task");
+    expect(rule22Source({ pr: {}, task: null })).toBe("pr");
+    const src = text("scripts/checkPr.cjs");
+    expect(src).toMatch(/=== "none"\) return console\.log\(/); // returns without failures.push
+  });
+  it("gh is called as `env -u GH_TOKEN gh api` first (cloud chats), plain gh as a fallback", () => {
+    const src = text("scripts/checkPr.cjs");
+    expect(src).toContain('"env", ["-u", "GH_TOKEN", "gh", "api"');
+    expect(src).toContain('ghRun("gh", ["api", p])');
   });
 });

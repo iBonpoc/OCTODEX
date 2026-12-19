@@ -22,7 +22,12 @@ function hookDecision({ branch, deleting, hasModules, override }) {
   return { action: "run", message: "" };
 }
 
-module.exports = { GUARD_TESTS, taskFromBranch, hookDecision };
+/** where Rule 22 gets its task: the branch's open PR, a task number, or nowhere (the first push is always before the PR: only a warning) */
+function rule22Source({ pr, task }) {
+  return pr ? "pr" : task ? "task" : "none";
+}
+
+module.exports = { GUARD_TESTS, taskFromBranch, hookDecision, rule22Source };
 
 if (require.main === module) {
   const { spawnSync, execFileSync } = require("node:child_process");
@@ -63,13 +68,15 @@ if (require.main === module) {
   // Rule 22: the task from --task, the branch's open PR, or the branch name; no gh / no task — told, not blocked
   const files = tryGit("diff", "--name-only", base, "HEAD").split("\n").filter(Boolean);
   const repo = process.env.GITHUB_REPOSITORY || (/github\.com[:/]([^/]+\/[^/.]+)/.exec(tryGit("remote", "get-url", "origin")) || [])[1];
-  const ghApi = (p) => { try { return JSON.parse(execFileSync("gh", ["api", p], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) || "null"); } catch { return null; } };
+  // cloud chats: only `env -u GH_TOKEN gh api` works; elsewhere plain `gh` (the first form fails without `env`/with another auth)
+  const ghRun = (cmd, a) => JSON.parse(execFileSync(cmd, a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) || "null");
+  const ghApi = (p) => { try { return ghRun("env", ["-u", "GH_TOKEN", "gh", "api", p]); } catch { try { return ghRun("gh", ["api", p]); } catch { return null; } } };
   const runRule22 = async () => {
     console.log("\n▶ rule 22 (task of the stage / milestone «Запуск 1.0»)");
     if (!repo || ghApi(`repos/${repo}`) === null) return console.log("rule 22 не проверено: gh не отвечает (CI проверит)");
     const pr = (ghApi(`repos/${repo}/pulls?head=${repo.split("/")[0]}:${branch}&state=open`) || [])[0];
     const task = Number(arg("--task")) || taskFromBranch(branch);
-    if (!pr && !task) { console.log("✖ rule 22: задача не найдена по ветке — укажите `npm run check:pr -- --task N`"); return failures.push("rule 22"); }
+    if (rule22Source({ pr, task }) === "none") return console.log("rule 22 не проверено: у ветки ещё нет PR и в имени нет номера задачи (первый пуш до PR — норма); `npm run check:pr -- --task N` проверит. CI проверит после PR.");
     const res = await require("./rule22.cjs").decide({
       body: pr ? pr.body : `Closes #${task}`, prLabels: pr ? pr.labels.map((l) => l.name) : [], files,
       getIssue: async (n) => { const i = ghApi(`repos/${repo}/issues/${n}`); return i && !i.pull_request ? { labels: i.labels.map((l) => (typeof l === "string" ? l : l.name)), milestone: i.milestone?.title ?? null } : null; },
