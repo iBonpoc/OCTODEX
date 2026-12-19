@@ -44,9 +44,10 @@ function Sample({ group, path, value }: { group: string; path: string; value: st
   if (isColor(value)) {
     sample = <View style={{ width: box, height: box, borderRadius: radius.tip, backgroundColor: value, borderWidth: component.hairline, borderColor: c.bd }} />;
   } else if (typeof value === "number" && (group === "space" || group === "spaceHalf")) {
-    sample = <View style={{ width: Math.max(value, spaceHalf.hair), height: space[2], backgroundColor: c.mut, borderRadius: spaceHalf.hair }} />;
+    sample = <View style={{ width: Math.max(value, spaceHalf.hair), height: space[2], backgroundColor: c.mut }} />;
   } else if (typeof value === "number" && group === "radius") {
-    sample = <View style={{ width: box, height: box, borderWidth: component.hairline, borderColor: c.mut, borderRadius: Math.min(value, box / 2) }} />;
+    // a corner larger than half the side draws a circle (the platform clamps it): the round roles show as circles
+    sample = <View style={{ width: box, height: box, borderWidth: component.hairline, borderColor: c.mut, borderRadius: value }} />;
   }
   // #2741 п.3: a long value (four colours, a font file) took the row and broke the token's name letter by letter —
   // such a value goes on a line of its own under the name, the name keeps the whole width
@@ -72,6 +73,51 @@ function Sample({ group, path, value }: { group: string; path: string; value: st
   );
 }
 
+/** #4694, #4710 (DS §2.2а): what in `radius` is not a role — the legacy capsules (the niche module and nav until their PRs) and the floor of
+ *  the nesting formula; every other key is a role and is drawn below, read from the token, so the sample cannot drift */
+const NOT_ROLES = new Set(["pill", "chip", "nestMin"]);
+
+/** «Формы»: each role of `radius` as a small control-sized box with its own corner, its token name and number; then the round ones */
+function Shapes() {
+  const { c } = useTheme();
+  const roles = Object.entries(radius).flatMap(([k, r]): [string, number][] => (typeof r === "number" && !NOT_ROLES.has(k) ? [[k, r]] : []));
+  const round = Object.entries(radius.round);
+  const plate = { backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.mut };
+  const label = (name: string, value: string) => (
+    <>
+      <T v="caption" tone="mut">{name}</T>
+      <T v="caption" tabular>{value}</T>
+    </>
+  );
+  return (
+    <View testID="showcase-shapes" style={{ gap: space[3], paddingVertical: space[2] }}>
+      <RowView style={{ flexWrap: "wrap", gap: space[3], alignItems: "flex-start" }}>
+        {roles.map(([k, r]) => (
+          <View key={k} testID={`showcase-shape-${k}`} style={{ alignItems: "center", gap: spaceHalf.hair }}>
+            {/* the sheet rounds its top corners only (DS Б1) */}
+            <View
+              style={[
+                { width: space[8] + space[6], height: component.button.phone },
+                plate,
+                k === "sheet" ? { borderTopLeftRadius: r, borderTopRightRadius: r } : { borderRadius: r },
+              ]}
+            />
+            {label(`radius.${k}`, String(r))}
+          </View>
+        ))}
+      </RowView>
+      <RowView style={{ flexWrap: "wrap", gap: space[3], alignItems: "flex-start" }}>
+        {round.map(([k, r]) => (
+          <View key={k} testID={`showcase-shape-round-${k}`} style={{ alignItems: "center", gap: spaceHalf.hair }}>
+            <View style={[{ width: space[8], height: space[8], borderRadius: r }, plate]} />
+            {label(`round.${k}`, "○")}
+          </View>
+        ))}
+      </RowView>
+    </View>
+  );
+}
+
 export function TokenSection({ s }: { s: ShowcaseSection }) {
   const { t } = useI18n();
   const { name } = useTheme();
@@ -91,6 +137,7 @@ export function TokenSection({ s }: { s: ShowcaseSection }) {
             ) : rows.some(([p]) => MODULE_ONLY.test(p)) ? (
               <T v="caption" tone="mut">{t("ds.moduleOnlySome")}</T>
             ) : null}
+            {g === "radius" ? <Shapes /> : null}
             {rows.map(([p, v], i) => (
               <Fragment key={`${p}-${i}`}>
                 {i ? <Divider /> : null}

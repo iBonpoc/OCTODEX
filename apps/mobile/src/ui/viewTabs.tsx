@@ -161,7 +161,7 @@ function Tabs<K extends string>({
                 setBoxes((p) => (p[it.key]?.x === x && p[it.key]?.w === w ? p : { ...p, [it.key]: { x, w } }));
               }}
               // the zone is the whole 44 (a real box, not a hit slop: a slop is cut at the strip's edge and the web has none;
-              // nor do two neighbours' zones overlap) — the visible pill of 30 sits in its middle (#1343 review)
+              // nor do two neighbours' zones overlap) — the visible tab of 30 sits in its middle (#1343 review)
               style={{ minHeight: size.hitMin, justifyContent: "center" }}
             >
               {chips ? (
@@ -170,7 +170,7 @@ function Tabs<K extends string>({
                   style={{
                     minHeight: component.button.sm,
                     paddingHorizontal: space[3],
-                    borderRadius: radius.pill,
+                    borderRadius: radius.filter,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: space[1],
@@ -193,7 +193,7 @@ function Tabs<K extends string>({
                 style={{
                   minHeight: component.tab.h,
                   paddingHorizontal: space[3],
-                  borderRadius: radius.pill,
+                  borderRadius: radius.tab,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: space[1],
@@ -267,7 +267,7 @@ export function ViewSteps<K extends string>({ items, value, label, testID }: Vie
             style={{
               minHeight: component.tab.h,
               paddingHorizontal: space[3],
-              borderRadius: radius.pill,
+              borderRadius: radius.tab,
               flexDirection: "row",
               alignItems: "center",
               gap: space[1],

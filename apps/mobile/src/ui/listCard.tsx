@@ -112,7 +112,7 @@ function Lead({ lead, small }: { lead: CardLead; small: boolean }) {
   // #4098: the time column lies in the record — the record's pair (14 − 12 → the floor 4); outside a record — its own field radius
   const timeR = useNestedRadius(radius.field);
   const s = small ? component.avatar.sm : component.avatar.md;
-  const round: ViewStyle = { width: s, height: s, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" };
+  const round: ViewStyle = { width: s, height: s, borderRadius: radius.round.avatar, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" };
   switch (lead.kind) {
     case "initials":
       return (
@@ -122,7 +122,7 @@ function Lead({ lead, small }: { lead: CardLead; small: boolean }) {
       );
     case "icon":
       return (
-        <View style={round}>
+        <View style={[round, { borderRadius: radius.inner }]}>
           <Icon name={lead.icon} s={small ? size.iconSm : size.iconMd} color={lead.tone && lead.tone !== "neutral" ? c.status[lead.tone].text : c.ink} />
         </View>
       );
@@ -168,7 +168,7 @@ function Chip({ tone, label, onPress, a11y, draft }: { tone: StatusName; label: 
   // #4589 (founder 17.12, #4586): the icon and the coloured word, no plate; a frame (`bdField`) only when it presses
   const fg = st.text;
   const body = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.chip, borderWidth: onPress ? component.hairline : 0, borderColor: c.bdField }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: onPress ? component.hairline : 0, borderColor: c.bdField }}>
       <Icon name={statusGlyph(tone, draft)} s={size.iconSm} color={fg} />
       <Txt v="caption" w="semibold" color={fg}>{label}</Txt>
       {onPress ? <Icon name="chevronDown" s={size.iconXs} color={fg} /> : null}
@@ -181,7 +181,7 @@ function Chip({ tone, label, onPress, a11y, draft }: { tone: StatusName; label: 
 function Tag({ label, icon }: { label: string; icon?: IconKey }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.chip, borderWidth: component.hairline, borderColor: c.bd }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: c.bd }}>
       {icon ? <Icon name={icon} s={size.iconXs} color={c.mut} /> : null}
       <Txt v="caption" w="medium" color={icon ? c.ink : c.mut}>{label}</Txt>
     </View>
@@ -373,7 +373,7 @@ export function ListCard(p: ListCardProps) {
               </Pressable>
               {r.action ? (
                 <Tap visible={component.button.sm} onPress={r.action.onPress} label={r.action.label}>
-                  <View style={{ height: component.button.sm, paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, justifyContent: "center" }}>
+                  <View style={{ height: component.button.sm, paddingHorizontal: space[3], borderRadius: radius.button, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, justifyContent: "center" }}>
                     <Txt v="button" w="semibold" color={c.ink}>{r.action.label}</Txt>
                   </View>
                 </Tap>
@@ -411,7 +411,7 @@ export function ListCard(p: ListCardProps) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], paddingTop: space[2], borderTopWidth: component.hairline, borderTopColor: c.bd }}>
           {actions.map((a) => (
             <Tap key={a.kind} visible={btn} onPress={open(a)} label={t(`card.act.${a.kind}`, { v: a.value })}>
-              <View style={{ width: btn, height: btn, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: btn, height: btn, borderRadius: radius.iconButton, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
                 <Icon name={a.icon} s={size.iconMd} color={c.ink} />
               </View>
             </Tap>
@@ -419,7 +419,7 @@ export function ListCard(p: ListCardProps) {
           <View style={{ flex: 1 }} />
           {p.action ? (
             <Tap visible={btn} onPress={p.action.onPress} label={p.action.label}>
-              <View style={{ height: btn, paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, justifyContent: "center" }}>
+              <View style={{ height: btn, paddingHorizontal: space[3], borderRadius: radius.button, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, justifyContent: "center" }}>
                 <Txt v="button" w="semibold" color={c.ink}>{p.action.label}</Txt>
               </View>
             </Tap>
@@ -471,7 +471,7 @@ function QuickContacts({ contact, title, open }: { contact: Contact; title: stri
             label={t("contact.writeTo", { name: title })}
             onPress={() => (write.length === 1 ? open(write[0]!)() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h })))}
           >
-            <View testID="card-quick-write" style={{ height: component.button.sm, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd }}>
+            <View testID="card-quick-write" style={{ height: component.button.sm, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[3], borderRadius: radius.button, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd }}>
               <Icon name="sms" s={size.iconSm} color={c.ink} />
               <Txt v="button" w="semibold" color={c.ink}>{t("contact.write")}</Txt>
             </View>
@@ -557,14 +557,14 @@ function ListCardRow(p: ListCardProps) {
       <View style={{ width: ROW_ACTIONS_W, flexDirection: "row", justifyContent: "flex-end", gap: space[1] }}>
         {actions.map((a) => (
           <Tap key={a.kind} visible={btn} onPress={() => (p.onContact ? p.onContact(a) : openContact(a))} label={t(`card.act.${a.kind}`, { v: a.value })}>
-            <View style={{ width: btn, height: btn, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: btn, height: btn, borderRadius: radius.iconButton, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
               <Icon name={a.icon} s={size.iconSm} color={c.ink} />
             </View>
           </Tap>
         ))}
         {p.action ? (
           <Tap visible={btn} onPress={p.action.onPress} label={p.action.label}>
-            <View style={{ width: btn, height: btn, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: btn, height: btn, borderRadius: radius.iconButton, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
               <Icon name={p.action.icon ?? "send"} s={size.iconSm} color={c.ink} />
             </View>
           </Tap>

@@ -39,8 +39,8 @@ export function PartsVisual() {
   const [kind, setKind] = useState("a");
   return (
     <View style={{ gap: rhythm.blockGap }} testID="showcase-parts-visual">
-      {/* #4661 (founder 18.12, «Дизайн-аудит GoRix»; DS §6.1): the flat ground; a block — `radius.card` 22, a list's record — its own
-          card `radius.inner` 14, `rhythm.cardGap` 8 apart; neither has a shadow (only what floats has one) */}
+      {/* #4661 (founder 18.12, «Дизайн-аудит GoRix»; DS §6.1): the flat ground; a block — `radius.card` (16, #4694), a list's record — its own
+          card `radius.inner` (12), `rhythm.cardGap` 8 apart; neither has a shadow (only what floats has one) */}
       <View testID="showcase-vis-block">
         <Card>
           <T v="heading">{t("ds.vis.sum")}</T>

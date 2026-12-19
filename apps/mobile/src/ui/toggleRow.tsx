@@ -7,7 +7,6 @@ import { Toggle } from "./controls";
 import { haptics } from "./haptics";
 import { Press, T } from "./primitives";
 import { useReadOnly } from "./readOnly";
-import { useNestedRadius } from "./nestedRadius";
 
 /**
  * One property on / off (DS §9 А5, spec 56 §3 rows 1–2): the label on the left (and a `mut` caption), the switch on the right;
@@ -42,8 +41,6 @@ export function ToggleRow({
 }) {
   const { wide } = useDevice();
   const { c } = useTheme();
-  // #4098: the field frame in a form — in a sheet the sheet's pair (24 − 16 = 8), on the screen's ground its own 12
-  const frameR = useNestedRadius(radius.field);
   const framed = variant === "field";
   const inBlock = useInBlock();
   const ro = useReadOnly();
@@ -68,7 +65,7 @@ export function ToggleRow({
             } as object)
           : null)}
         // #3970: in a form — the field's frame around the row (the frame is a View: the Press stays a switch, not a button)
-        style={framed && !inBlock ? { borderRadius: frameR, borderWidth: 1, borderColor: c.bdField, backgroundColor: c.in } : undefined}
+        style={framed && !inBlock ? { borderRadius: radius.field, borderWidth: 1, borderColor: c.bdField, backgroundColor: c.in } : undefined}
       >
         <Press
           testID={testID}

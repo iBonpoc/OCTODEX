@@ -300,7 +300,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
           {"initials" in lead ? (
             <Avatar initials={lead.initials} s={component.avatar.md} />
           ) : (
-            <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.inner, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
               <Icon name={(lead as { icon: IconKey }).icon} s={size.iconMd} color={leadColor} />
             </View>
           )}
@@ -333,7 +333,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
           ) : null}
         </View>
       ) : "icon" in lead ? (
-        <View testID={lead.tone ? `row-lead-${lead.tone}` : undefined} style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+        <View testID={lead.tone ? `row-lead-${lead.tone}` : undefined} style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.inner, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
           <Icon name={lead.icon} s={size.iconMd} color={leadColor} />
         </View>
       ) : null}

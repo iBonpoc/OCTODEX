@@ -105,12 +105,12 @@ export function DatePick({ value, onPick, min, testID }: { value: DayKey | null;
                   containerStyle={{ flex: 1, minWidth: 0 }}
                   style={{ height: size.hitMin, alignItems: "center", justifyContent: "center", opacity: s.before ? component.dimOpacity : 1 }}
                 >
-                  {/* the shape: an ink circle — chosen; an ink ring — today; nothing — any other day */}
+                  {/* the shape: an ink square (`radius.filter`) — chosen; an ink frame — today; nothing — any other day */}
                   <View
                     style={{
                       width: component.dockBtn,
                       height: component.dockBtn,
-                      borderRadius: radius.pill,
+                      borderRadius: radius.filter,
                       alignItems: "center",
                       justifyContent: "center",
                       backgroundColor: s.selected ? c.ink : "transparent",

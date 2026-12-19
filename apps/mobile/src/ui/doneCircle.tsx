@@ -81,7 +81,7 @@ export function DoneMark({ done, look, testID }: { done: boolean; look?: "list";
       style={{
         width: s,
         height: s,
-        borderRadius: radius.pill,
+        borderRadius: radius.round.done,
         borderWidth: done ? 0 : list ? k.dash : component.checkbox.border,
         borderStyle: "solid",
         borderColor: c.mut,

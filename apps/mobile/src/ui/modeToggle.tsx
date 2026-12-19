@@ -59,7 +59,7 @@ export function ModeToggle<K extends string>({
   const content = (
     <>
       {/* the track, centred in the box (drawn only: the presses are the zones over the whole box, below) */}
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, top, width: box.w, height: h, borderRadius: radius.pill, borderWidth: 1, borderColor: c.bd, backgroundColor: on ? c.acc : c.track, justifyContent: "center" }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, top, width: box.w, height: h, borderRadius: radius.round.switch, borderWidth: 1, borderColor: c.bd, backgroundColor: on ? c.acc : c.track, justifyContent: "center" }}>
       {/* the signs of the positions, written on the track (the chosen one is under the knob, which carries it) */}
       <View pointerEvents="none" style={{ position: "absolute", left: -1, top: 0, bottom: 0, flexDirection: "row" }}>
         {items.map((i) => (
@@ -67,7 +67,7 @@ export function ModeToggle<K extends string>({
             {i.key === off && on ? (
               // a value on: the middle «Выкл.» keeps a quiet mark, so the place to press to turn it off is seen (design review)
               // `onAccMut` (#4416 design review: `onAcc` at `dimOpacity` ≈ 2.5:1 — the one hint where «off» is, graphics want 3:1)
-              <View style={{ width: component.modeToggle.dot, height: component.modeToggle.dot, borderRadius: component.modeToggle.dot / 2, backgroundColor: c.onAccMut }} />
+              <View style={{ width: component.modeToggle.dot, height: component.modeToggle.dot, borderRadius: radius.round.dot, backgroundColor: c.onAccMut }} />
             ) : null}
             {i.sign ? (
               // on the yellow track the sign of the other position is quieter (only the knob's sign reads as chosen — crm-reviewer), but
@@ -79,7 +79,7 @@ export function ModeToggle<K extends string>({
           </View>
         ))}
       </View>
-      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: inset - 1, width: knob, height: knob, borderRadius: knob / 2, backgroundColor: on ? c.onAcc : c.mut, alignItems: "center", justifyContent: "center" }, a]}>
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: inset - 1, width: knob, height: knob, borderRadius: radius.round.switch, backgroundColor: on ? c.onAcc : c.mut, alignItems: "center", justifyContent: "center" }, a]}>
         {on && sign ? (
           <T v="body" w="semibold" style={{ color: c.acc }}>
             {sign}
