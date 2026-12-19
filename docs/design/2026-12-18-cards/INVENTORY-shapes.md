@@ -1,5 +1,7 @@
 # One shape: rounded square — what changes (inventory for #4694)
 
+Статус: материал · 18.12.2026 · #4694.
+
 Design reviewer, 18.12.2026. Sources: `design/gorix-ds/GORIX-DS.md` (§2.2, §6.1, §6.1а, §7, §8.9, §9 А1/А1п/А5/А10, §12.11–12.12, Б1/Б7/Б8/Б13), `packages/design-tokens/src/index.ts`, `design/gorix-ds/tokens/*.css`, `apps/mobile/src/ui/*.tsx`, `nav/*`, and the live showcase (https://gorix.expo.app/settings/design-system/* with dev mode on, 390×844, dark theme). Screenshots: `shots/<section>-NN.png` (91 files), contact sheets: `sheets/*.png`, DOM measurements: `probe.json`.
 
 What the showcase has today (DOM measurements, all 14 sections): **capsules** at heights 4, 18, 19, 20, 24, 30, 32, 36, 37, 38, 40, 42, 43, 44, 54, 64; **circles** at 4, 6, 8, 10, 12, 13, 18, 22, 24, 28, 32, 36, 40, 44, 47, 68. Rounded-square radii in use: 4, 6, 8, 12, 14, 22 (plus the sheet at 24). That makes 16 capsule heights and 16 circle sizes, against a field that is already a square with radius 12. The founder is right that the app currently has two shape languages.
