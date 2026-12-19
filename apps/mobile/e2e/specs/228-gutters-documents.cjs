@@ -128,7 +128,8 @@ exports.run = async (h) => {
   const copy = mid();
   await tid("view-screen").waitFor({ timeout: 8000 });
   await waitFor(async () => { const x = await g(); return x.measurements.some((m) => m.id === copy && m.propertyId === place.id && m.status === "draft") && x.elements.filter((e) => e.measurementId === copy).length === 1; }, "a draft copy: the same address, its own gutter");
-  await waitFor(async () => /Без сметы/.test(await text("view-head-status")), "the copy has no estimate");
+  // #4677: the job's estimate is the original's — the copy's head says no «Без сметы из замера» (it argued with that estimate): no state word
+  await waitFor(async () => (await tid("view-head-status").count()) === 0 || /^Без сметы$/.test((await text("view-head-status")).trim()), "the copy: no word that argues with the job's estimate");
   await h.shot("copy");
   await pressUndo(p);
   await waitFor(async () => !(await g()).measurements.some((m) => m.id === copy), "«Отменить»: the copy is gone");

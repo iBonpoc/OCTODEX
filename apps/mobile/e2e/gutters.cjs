@@ -77,12 +77,22 @@ async function stands(el) {
 
 // «Готово» (#698): the drawing saved → «Просмотр замера»; waits until the review is up AND has stopped sliding in — the
 // next press on it (a «Сделать смету», a «PDF», «Править чертёж») is cancelled while it moves (167, 152, 222; CHECKS §9 п.11)
+// #4677: with an estimate to make / update / open, the header's main button is the estimate's and «Готово» is the first row of «⋯»
 async function openView(p) {
-  await p.getByTestId("draw-done").locator("visible=true").first().getByRole("button").click();
+  const done = p.getByTestId("draw-done").locator("visible=true").first();
+  await headMain(p).waitFor({ timeout: 8000 });
+  if (await done.count()) await done.getByRole("button").click();
+  else {
+    await p.getByTestId("draw-who").locator("visible=true").first().getByRole("button").click();
+    await p.getByTestId("draw-who-done").locator("visible=true").first().click();
+  }
   const view = p.getByTestId("view-screen").locator("visible=true").first();
   await view.waitFor({ timeout: 8000 });
   await stands(view);
 }
+
+// #4677: the canvas header's main button — «Готово», or the estimate's step («Сделать / Обновить / Открыть смету»)
+const headMain = (p) => p.locator('[data-testid="draw-done"], [data-testid^="draw-estimate-"]').locator("visible=true").first();
 
 // a button where it stays: a screen that has just come in can still be sliding, and a press on a button that moves under
 // the finger is cancelled (no press at all — 152 / 222 on GitHub and under load, about 1 run in 40). Wait for two equal
@@ -595,5 +605,6 @@ async function setPick(p, field, key) {
 const setShown = async (p, field) => (await p.getByTestId(`${field}-button`).locator("visible=true").innerText()).replace(/\s+/g, " ").trim();
 
 module.exports = {
+  headMain,
   openSetPage, setPick, setShown,
   DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

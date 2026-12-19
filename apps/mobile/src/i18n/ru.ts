@@ -4741,6 +4741,8 @@ export const ru = {
   "mod.gutters.photo.element": "Фото для бригады",
   "mod.gutters.photo.open": "Фото",
   // M8b (spec 33 П23.8): «Смета» from the measurement
+  // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
+  "mod.gutters.draw.est": "Смета",
   // #537: «Обновить цены» — the note of a draft priced by an older price list
   "mod.gutters.est.prices": "Цены в прайсе изменились",
   "mod.gutters.est.pricesHint": "После сметы поменялся прайс. Цены, набранные вручную, останутся как есть.",

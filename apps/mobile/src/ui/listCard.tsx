@@ -316,11 +316,8 @@ export function ListCard(p: ListCardProps) {
         backgroundColor: p.selected ? c.surf2 : c.surf,
         borderWidth: component.hairline,
         borderColor: p.selected ? "transparent" : c.bd,
+        // #4661: a record has no shadow (only what floats has one) — its hairline `bd` frame and `surf` set it off the flat ground
         overflow: "hidden",
-        shadowColor: c.shadow.color,
-        shadowOpacity: compact ? 0 : c.shadow.opacity,
-        shadowRadius: c.shadow.radius,
-        shadowOffset: { width: 0, height: c.shadow.offsetY },
       }}
     >
       {edge ? <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: component.statusEdge, backgroundColor: c.status[edge].fill }} /> : null}

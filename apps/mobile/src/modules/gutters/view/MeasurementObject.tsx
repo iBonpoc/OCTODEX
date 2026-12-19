@@ -54,7 +54,10 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
   const status =
     v.state === "signed" ? { name: "ok" as const, label: t("mod.gutters.list.s.signed") }
     : est ? { name: est.s, label: t(est.l), ...(est.d ? { draft: true } : {}) }
-    : { name: "neutral" as const, label: t(v.state === "unlinked" ? "mod.gutters.list.draft" : otherEstimates(db, m).length ? "mod.gutters.card.noEstHere" : "mod.gutters.list.s.noEstimate"), ...(v.state === "unlinked" ? { draft: true } : {}) };
+    // #4677 (the leader's answer (б), #4660 «меньше слов»): the job has an estimate, only not from this measurement — no word («No estimate
+    // from it» argued with the EST on screen); «Сделать смету» puts the measurement into it (#3027)
+    : v.state !== "unlinked" && otherEstimates(db, m).length ? undefined
+    : { name: "neutral" as const, label: t(v.state === "unlinked" ? "mod.gutters.list.draft" : "mod.gutters.list.s.noEstimate"), ...(v.state === "unlinked" ? { draft: true } : {}) };
   // what changed since the estimate — in «⌄» (one line of state on top, not a row of chips)
   const flags = [
     ...(v.changed ? [<View key="c" testID="view-changed"><StatusChip status="warn" label={t(v.state === "signed" ? "mod.gutters.list.s.changedSigned" : "mod.gutters.list.s.changed")} /></View>] : []),
@@ -83,7 +86,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
           testID: "view-head",
           title,
           ...(kindWord ? { kindWord } : {}),
-          status,
+          ...(status ? { status } : {}),
           ...(where ? { address: { text: where, onPress: () => void Linking.openURL(mapsUrl(where, Platform.OS as OS)).catch(() => {}) } } : {}),
           ...(client || lead ? { avatar: initialsOf(title) } : {}),
           ...(flags.length ? { details: <View style={{ gap: space[2] }}>{flags}</View>, defaultOpen: false } : {}),

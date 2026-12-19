@@ -49,7 +49,7 @@ import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
 import { dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
-import { GroupHead, GroupRow, ListGroup, useGroupEdge } from "@/ui/groupedList";
+import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { visibleClients } from "@/features/clients";
 import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
 import { foldStart, foldStep, type FoldState } from "@/ui/totalFold";
@@ -179,7 +179,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [openId, setOpenId] = useState<string | null>(null);
   // «Кратко / Подробно» of the folded rows — the device remembers it (DS §8.3)
   const [rowLook, setRowLook] = useRowView();
-  const groupEdge = useGroupEdge();
+  const recordEdge = useRecordEdge();
   // a finger went down on the open row: a scroll that starts there leaves it open (DS §8.3, spec §11 п.5)
   const touchInOpen = useRef(0);
   const [focusRow, setFocusRow] = useState<{ id: string; field: "name" | "qty" | "price" | "cost" } | null>(null);
@@ -1518,9 +1518,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           {/* (code review: a section added to an empty estimate must show — the list is there once it has a section, lines or not) */}
           <ListFrame empty={option.lines.length === 0 && !(option.sections ?? []).length} missing={missing === "lines"}>
             <SortableList
-              // #4497: each line its own card (ui/groupedList `useGroupEdge`, all corners), `rhythm.cardGap` between two lines — the gap
+              // #4497: each line its own card (ui/groupedList `useRecordEdge`: all corners `radius.inner` 14, #4661), `rhythm.cardGap` between two lines — the gap
               // is part of the row's height (the drag counts it) and outside its card (features/estimate/rowCards)
-              rowLook={(r, i) => rowCardLook(r, i, groupEdge, space[3])}
+              rowLook={(r, i) => rowCardLook(r, i, recordEdge, space[3])}
               rowGap={(r, i) => rowCardGap(view, r, i, rhythm.cardGap)}
               // #2424: a hidden line's dashed frame goes around the whole line, its «≡» too
               rowFrame={(r) => r.type === "line" && isHidden(r.line)}

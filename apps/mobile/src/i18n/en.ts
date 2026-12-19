@@ -4741,6 +4741,8 @@ export const en: Dict = {
   "mod.gutters.photo.element": "Photos for the crew",
   "mod.gutters.photo.open": "Photos",
   // M8b (spec 33 П23.8): «Смета» from the measurement
+  // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
+  "mod.gutters.draw.est": "Estimate",
   // #537: «Обновить цены» — the note of a draft priced by an older price list
   "mod.gutters.est.prices": "Price list changed",
   "mod.gutters.est.pricesHint": "The price list changed after this estimate. Prices typed by hand stay as they are.",
