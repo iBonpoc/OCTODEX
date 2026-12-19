@@ -115,7 +115,7 @@ exports.run = async (h) => {
   await placeTo("right");
   const side = await tid("draw-toolbar").boundingBox();
   // from the right to the left: the chip sits in the bottom-left corner now, the stroke starts on the free canvas and passes over it
-  await stroke([Math.min(side.x - 24, s.x + s.width * 0.6), at[1]], [s.x + 12, at[1]]);
+  await stroke([side.x - 12, at[1]], [s.x + 12, at[1]]); // #4750: the plate (with «Проверить N») is wider — the stroke starts right of it, between it and the toolbar
   await runs(2, "a second gutter, under the cell");
   await p.mouse.click(empty[0], empty[1]);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent), null, { timeout: 3000 });

@@ -66,10 +66,12 @@ exports.run = async (h) => {
   h.expect((await tid("draw-estimate-make").getByRole("button", { name: "Сделать смету" }).count()) === 1, "С1: its full words are its name (a11y)");
   h.expect((await tid("draw-done").count()) === 0, "С1: «Готово» is not in the header");
   await tid("draw-who").getByRole("button").click();
-  await tid("draw-who-done").waitFor({ timeout: 5000 });
-  h.expect(/Просмотр замера/.test(await tid("draw-who-done").innerText()), "С1: the row says where it goes");
+  const menu = p.getByRole("menu").locator("visible=true").first();
+  await menu.waitFor({ timeout: 5000 });
+  // #4787 (founder 19.12): five rows — «Просмотр замера» is not one of them (the plate, «Готово», the list and the lead's card open it)
+  h.expect((await tid("draw-who-done").count()) === 0 && !(await menu.getByRole("menuitem").allInnerTexts()).some((x) => /Просмотр замера/.test(x)), "С1: no «Просмотр замера» row in «⋯»");
   await h.shot("menu");
-  await pressEscUntilClosed(p, tid("draw-who-done").first());
+  await pressEscUntilClosed(p, menu);
   await h.shot("make");
   await tid("draw-estimate-make").getByRole("button").click();
   const eid = await toEditor();

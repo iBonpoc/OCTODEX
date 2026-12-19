@@ -164,10 +164,10 @@ exports.run = async (h) => {
   h.expect(!/3×4/.test(await chosen("attr-ds-size")), "«Сбросить»: the company's size again");
   await closeNew();
 
-  // «⋯ → Как рисовать новые» (#2987): the same window, without knowing the double tap
+  // «⋯ → Свойства» (#2987, #4750): the same window, without knowing the double tap
   await pastDoubleTap(p);
   await tid("draw-who").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Как рисовать новые", exact: true }).click();
+  await p.getByRole("menuitem", { name: "Свойства", exact: true }).click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   await closeNew();
 
