@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const client = db.customers[0].id;
   const job = db.jobs[0].id;
 
-  for (const url of ["/jobs", "/tasks", "/calls", "/invoice", "/catalog", "/team", "/company", "/settings", `/job/${job}`, "/clients"]) {
+  for (const url of ["/jobs", "/tasks", "/calls", "/invoice", "/catalog", "/team", "/company", "/settings", "/clients"]) {
     await h.go(url);
     await p.waitForTimeout(400);
     const n = await bars();
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   }
   // forms and the signature: none
   const item = db.catalog?.[0]?.id ?? db.catalogItems?.[0]?.id;
-  for (const url of ["/lead/new", "/lead/l1", "/estimate/signature", "/estimate/e6", "/client/edit", `/client/${client}`, ...(item ? [`/catalog/${item}`] : [])]) {
+  for (const url of ["/lead/new", "/lead/l1", "/estimate/signature", "/estimate/e6", "/client/edit", `/client/${client}`, `/job/${job}`, ...(item ? [`/catalog/${item}`] : [])]) {
     await h.go(url);
     await p.waitForTimeout(400);
     h.expect((await bars()) === 0, `${url}: no bottom bar`);
