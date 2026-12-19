@@ -9,15 +9,33 @@ const role = (h, r) => h.page.evaluate((v) => localStorage.setItem("octo.role.v1
 const panel = (h) => h.page.getByTestId("list-panel").locator("visible=true");
 const openIs = (h, id) => h.page.waitForFunction((w) => (new URLSearchParams(location.search).get("open") ?? "") === w, id, { timeout: 4000 }).then(() => true, () => false);
 
-/** the lead's last tab «Файлы», tapped: it is inside `box` (the screen or the panel) */
+/** the lead's last tab «Файлы», tapped: it is inside `box` (the screen or the panel).
+ * Found by testID; the strip scrolls it to the middle only after its pills are measured (`ready`), so the box is read
+ * once it has come to rest — a box read right after the tap can still be the one at the edge (#4780, CHECKS §9). */
 async function filesTabInside(h, scope, outer, where) {
-  let box = outer;
-  const tab = scope.getByRole("tab", { name: /^Файлы/ }).first();
-  await tab.click();
-  const b = await tab.boundingBox();
   // the content's gutter (space[4] = 16) on both sides: a tab past it is cut by the capsule's end
-  box = { x: box.x + 16, width: box.width - 32 };
-  h.expect(b && b.x >= box.x - 1 && b.x + b.width <= box.x + box.width + 1, `${where}: «Файлы» inside (${JSON.stringify(b)} in ${JSON.stringify(box)})`);
+  const box = { x: outer.x + 16, width: outer.width - 32 };
+  const tab = scope.getByTestId("lead-screen-sections-files").locator("visible=true").first();
+  await tab.click();
+  await h.page.waitForFunction((el) => el.getAttribute("aria-selected") === "true", await tab.elementHandle(), { timeout: 4000 });
+  // in the page: the tab's box inside and the same on two frames in a row (the strip's scroll has stopped)
+  // not at rest in 4 s: the check below says where it stopped
+  await h.page
+    .waitForFunction(
+      ({ el, lo, hi }) => {
+        const r = el.getBoundingClientRect();
+        const ok = r.left >= lo - 1 && r.right <= hi + 1;
+        const same = el.__lastLeft === r.left;
+        el.__lastLeft = r.left;
+        return ok && same;
+      },
+      { el: await tab.elementHandle(), lo: box.x, hi: box.x + box.width },
+      { timeout: 4000, polling: "raf" },
+    )
+    .then(() => true, () => false);
+  const b = await tab.boundingBox();
+  const inside = !!b && b.x >= box.x - 1 && b.x + b.width <= box.x + box.width + 1;
+  h.expect(inside, `${where}: «Файлы» inside (${JSON.stringify(b)} in ${JSON.stringify(box)})`);
 }
 
 exports.run = async (h) => {
