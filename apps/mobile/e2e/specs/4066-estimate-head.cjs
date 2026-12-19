@@ -28,15 +28,15 @@ exports.run = async (h) => {
   // the pair: «Напомнить» the main, «Подписать здесь» the second — both in the summary
   const sum = await tid("est-summary").boundingBox();
   const main = await tid("est-send").boundingBox();
-  const second = await tid("est-sign-here").boundingBox();
-  const inside = (b) => b.y >= sum.y - 1 && b.y + b.height <= sum.y + sum.height + 1;
-  // 390 (#4692): «Напомнить» is the bar's yellow button; «Подписать здесь» stays alone in the summary
   const barOn = (await visCount("est-bar")) > 0;
+  // 390 (#4692, design review): one step — one place: the bar holds «Напомнить»; «Подписать здесь» is the strip's tab, not a button
+  const second = barOn ? null : await tid("est-sign-here").boundingBox();
+  const inside = (b) => b.y >= sum.y - 1 && b.y + b.height <= sum.y + sum.height + 1;
   if (barOn) {
     const bar = await tid("est-bar").boundingBox();
-    h.expect(inside(second) && main.y >= bar.y - 1 && !inside(main), `${w}: «Напомнить» in the bottom bar, «Подписать здесь» in the summary`);
+    h.expect(main.y >= bar.y - 1 && !inside(main) && (await visCount("est-sign-here")) === 0 && (await visCount("estimate-screen-sections-sign")) === 1, `${w}: «Напомнить» in the bottom bar, «Подписать здесь» is the strip's tab, no button in the summary`);
   } else h.expect(inside(main) && inside(second), `${w}: both steps stand in the summary`);
-  const inRow = Math.abs(main.y - second.y) <= 2;
+  const inRow = !!second && Math.abs(main.y - second.y) <= 2;
   if (!barOn) h.expect(inRow ? second.x < main.x : main.y < second.y, `${w}: ${inRow ? "«Подписать здесь» left of «Напомнить»" : "«Напомнить» over «Подписать здесь»"}`);
   if (w >= 1280) {
     const side = await tid("estimate-screen-side").boundingBox();

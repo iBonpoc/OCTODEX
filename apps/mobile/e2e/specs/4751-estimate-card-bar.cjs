@@ -2,7 +2,7 @@
  * e2e 4751 — the estimate card's bottom bar on a phone (#4692, SPEC «Вёрстка шаблона»).
  * С1. ДАНО отправленная смета e6, директор. КОГДА телефон (390). ТОГДА внизу панель `est-bar`: Call · Text · Route клиента
  *     (`est-contact-call/sms/map`) и жёлтая «Напомнить» (`est-send`) — под вкладками разделов; строки клиента (`est-contact`) нет;
- *     «Подписать здесь» одна в итоге (`est-summary`), не в панели.
+ *     в итоге (`est-summary`) кнопок шага нет — «Подписать здесь» это вкладка полосы.
  * С2. ДАНО то же. КОГДА 820 / 1280. ТОГДА панели нет, «Напомнить» и «Подписать здесь» — пара в итоге, строка клиента на месте.
  * С3. ДАНО смета e6 на 390. КОГДА «Подпись на месте». ТОГДА панель убрана (площадка подписи — на весь экран), строка клиента не
  *     возвращается и вкладки разделов не двигаются.
@@ -25,9 +25,8 @@ exports.run = async (h) => {
     const secs = await tid("estimate-screen-sections").boundingBox();
     h.expect(send.y >= bar.y - 1 && send.y > secs.y, `С1: «Напомнить» is the bar's yellow button, under the strip (${send.y} / ${bar.y} / ${secs.y})`);
     h.expect(/Напомнить/.test((await tid("est-send").innerText()) || ""), "С1: the sent estimate's step is «Напомнить»");
-    const sum = await tid("est-summary").boundingBox();
-    const sign = await tid("est-sign-here").boundingBox();
-    h.expect(sign.y >= sum.y - 1 && sign.y + sign.height <= sum.y + sum.height + 1, "С1: «Подписать здесь» stands alone in the summary");
+    // one step — one place (design review 19.12, rule 34): no step button in the summary; «Подписать здесь» is the strip's tab
+    h.expect((await vis("est-sign-here").count()) === 0 && (await vis("estimate-screen-sections-sign").count()) === 1, "С1: no «Подписать здесь» button in the summary — it is the strip's tab");
     await h.shot("bar");
     // С3: the signature section gives the pad the whole screen
     const strip = await tid("estimate-screen-sections").boundingBox();
