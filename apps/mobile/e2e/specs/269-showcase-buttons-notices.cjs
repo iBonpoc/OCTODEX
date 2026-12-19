@@ -4,6 +4,7 @@
  * - «＋» of the header opens its sheet;
  * - a toast shows; a toast with «Отменить» undoes and goes by itself after about 5 seconds;
  * - «нет сети» shows the badge and the network comes back on the next press;
+ * - CardBar (#4692): the side buttons 60 × 52, the main step on the rest, each presses;
  * - «Текст в цвете статуса» (DS §3.1 п.2, #1386): each of ok / info / warn / bad has its icon before its words.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -31,6 +32,19 @@ exports.run = async (h) => {
   h.expect((await counter()) === n, "a disabled button does not press");
   await vis("showcase-btn-iconbutton").getByRole("button").first().click();
   h.expect((await counter()) === n + 1, "the round button presses");
+  // CardBar (#4692, SPEC 18.12): Call · Text · Route 60 × 52 and the main step on the rest of the row; each presses
+  const bar = vis("showcase-cardbar");
+  await bar.evaluate((e) => e.scrollIntoView({ block: "center" }));
+  const barBox = await bar.boundingBox();
+  const mainBox = await vis("showcase-cardbar-main").boundingBox();
+  const sideBox = await vis("showcase-cardbar-call").boundingBox();
+  h.expect(Math.round(sideBox.width) === 60 && Math.round(sideBox.height) === 52 && Math.round(mainBox.height) === 52, `side 60 × 52, main 52 high (${sideBox.width} × ${sideBox.height}, ${mainBox.height})`);
+  h.expect(Math.abs(mainBox.width - (barBox.width - 2 * 16 - 3 * 60 - 3 * 8)) <= 1, `the main step takes the rest (${mainBox.width} of ${barBox.width})`);
+  h.expect(Math.abs(mainBox.x + mainBox.width - (barBox.x + barBox.width - 16)) <= 1, "…up to the right side");
+  await vis("showcase-cardbar-main").click();
+  await vis("showcase-cardbar-route").click();
+  h.expect((await counter()) === n + 3, "the bar's main step and Route press");
+  h.expect((await vis("showcase-cardbar-hint").count()) === 1 && (await p.getByTestId("showcase-cardbar-nomain-hint").count()) === 0, "the hint stands only where it is given");
   const sizes = await Promise.all(["size-phone", "size-md", "size-sm"].map((id) => vis(`showcase-btn-${id}`).innerText()));
   // rule 3 (founder 21.11, #2350): visible 40 on a phone, 36 tablet/desktop, 32 small; the touch zone 44 for all
   h.expect(/\b40\b/.test(sizes[0]) && /\b36\b/.test(sizes[1]) && /\b32\b/.test(sizes[2]) && sizes.every((x) => /\b44\b/.test(x)), `sizes name the live tokens (${sizes.map((x) => x.replace(/\n/g, " ")).join(" | ")})`);
