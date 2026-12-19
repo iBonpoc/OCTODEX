@@ -435,7 +435,10 @@ describe("stand.yml: who writes, where the code of the PRs runs, where the key i
     expect(s).not.toMatch(/^ {2}pull_request/m);
     // #3173: the group is on the jobs after «should», never on the workflow — an event that is not the stand's cancels nothing
     expect(s).not.toMatch(/^concurrency:/m);
-    expect(job("should")).not.toMatch(/concurrency:/);
+    // #4741 (stop of 19.12): «should» has ITS OWN group per PR (the answer is read live, the newest event of a PR says what the older would);
+    // never the group `stand` — that one cancels a build in progress — and a main event (no PR number) is its own group by run id
+    expect(job("should")).toMatch(/concurrency:\n\s+group: stand-should-\$\{\{ github\.event\.workflow_run\.pull_requests\[0\]\.number \|\| github\.run_id \}\}\n\s+cancel-in-progress: true/);
+    expect(job("should")).not.toMatch(/group: stand\n/);
     for (const j of ["merge", "build", "merge-again", "deploy"]) expect(job(j), j).toMatch(/concurrency:\n\s+group: stand\n\s+cancel-in-progress: true/);
   });
   it("the trigger takes only the label «стенд» (put on / off) or closing such a PR, and runs nothing of the PR", () => {
