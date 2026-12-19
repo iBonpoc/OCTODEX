@@ -1725,7 +1725,7 @@ function DrawCanvas() {
   // «⋯» (founder 09.11, #692 #690; spec 33 П24 Б5, Б6): link to another, unlink back to the drafts, delete the measurement
   const whoRef = useRef<React.ComponentRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  type WhoKey = "done" | "newdef" | "props" | "layers" | "plan" | "client" | "delete";
+  type WhoKey = "newdef" | "props" | "layers" | "plan" | "client" | "delete";
   // #4677 (founder 18.12, #4669: «С чертежа сразу смета»): the header's main button is the estimate's step — «Сделать смету» /
   // «Обновить смету» / «Открыть смету» (signed: its card); «Готово» (to the measurement's review) goes to «⋯». Who makes no estimate
   // (a tech, no money), a drawing with no lead or client («Сделать заявкой» is the review's), nothing drawn — «Готово» as before
@@ -1742,9 +1742,7 @@ function DrawCanvas() {
   const whoItems: { key: WhoKey; label: string; icon: IconKey; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
-    // «Просмотр замера» stays here until the plate (PR 3 of #4750) is the way to it with the estimate as the header's main button
-    ...(estMain ? [{ key: "done" as const, label: t("mod.gutters.view.title"), icon: "ruler" as const, testID: "draw-who-done" }] : []),
-    // #4750 (founder 19.12): five flat rows — Свойства · Слои · Чертёж по фото · Клиент… · Удалить замер. «Просмотр замера» is the plate's,
+    // #4750 (founder 19.12, #4787): five flat rows; «Просмотр замера» is not here — the plate, «Готово», the list and the lead's card open it — Свойства · Слои · Чертёж по фото · Клиент… · Удалить замер. «Просмотр замера» is the plate's,
     // «Весь рисунок» the button under the compass; «Свойства» is the picked one's window, else the properties of the new ones (#2987)
     ...(canSave ? [{ key: sel && !wide ? ("props" as const) : ("newdef" as const), label: t("mod.gutters.attr.props"), icon: "sliders" as const, testID: "draw-who-props" }] : []),
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
@@ -1757,7 +1755,6 @@ function DrawCanvas() {
     ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
   const onWho = (k: WhoKey) => {
-    if (k === "done") return void done();
     if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
     if (k === "newdef") return openNew(cur.current.tool);
     if (k === "layers") return setMoreSheet(k);

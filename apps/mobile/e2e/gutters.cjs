@@ -77,14 +77,15 @@ async function stands(el) {
 
 // «Готово» (#698): the drawing saved → «Просмотр замера»; waits until the review is up AND has stopped sliding in — the
 // next press on it (a «Сделать смету», a «PDF», «Править чертёж») is cancelled while it moves (167, 152, 222; CHECKS §9 п.11)
-// #4677: with an estimate to make / update / open, the header's main button is the estimate's and «Готово» is the first row of «⋯»
+// #4677, #4787: with an estimate to make / update / open, the header's main button is the estimate's and there is no «Готово»; the review
+// opens by the plate's figures (a downspout is on the drawing) — else by its address, as the list of measurements does
 async function openView(p) {
   const done = p.getByTestId("draw-done").locator("visible=true").first();
   await headMain(p).waitFor({ timeout: 8000 });
   if (await done.count()) await done.getByRole("button").click();
   else {
-    await p.getByTestId("draw-who").locator("visible=true").first().getByRole("button").click();
-    await p.getByTestId("draw-who-done").locator("visible=true").first().click();
+    const m = new URL(p.url()).searchParams.get("m");
+    await p.goto(new URL(`/module/gutters/view?m=${encodeURIComponent(m)}&from=draw`, p.url()).href);
   }
   const view = p.getByTestId("view-screen").locator("visible=true").first();
   await view.waitFor({ timeout: 8000 });
