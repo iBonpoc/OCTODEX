@@ -41,11 +41,10 @@ exports.run = async (h) => {
   h.expect(before.replied === false && viaCard.firstResponseAt && viaCard.status === "replied", `SMS from the row stops the timer (${JSON.stringify(shape(viaCard))})`);
   await h.go("/lead/l2");
   await noOpen();
+  // #4692 (rule 7): «Text» on the lead page opens the reply sheet (templates, the client's language) — the timer stops when it is SENT
   await tid("lead-sms").click();
-  await p.waitForFunction(() => !!JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((l) => l.id === "l2")?.firstResponseAt, null, { timeout: 5000 });
-  const viaPage = await lead("l2");
-  h.expect(JSON.stringify(shape(viaPage)) === JSON.stringify(shape(viaCard)), `SMS: page ${JSON.stringify(shape(viaPage))} = row ${JSON.stringify(shape(viaCard))}`);
-  h.expect(JSON.stringify(await acts("l2")).replace(/l2/g, "") === JSON.stringify(await acts("l1")).replace(/l1/g, ""), "SMS: same history records");
+  await h.sheet().locator("textarea, input").first().waitFor({ timeout: 5000 });
+  h.expect(!(await lead("l2")).firstResponseAt, "«Text» on the page only opens the reply — nothing is marked as answered yet");
   await h.go("/leads");
   await noOpen();
 

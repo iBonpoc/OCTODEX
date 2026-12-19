@@ -33,7 +33,10 @@ describe("unit:tabBarRule — the bottom bar on the phone", () => {
       expect(showsTabBar(r), r).toBe(true);
     for (const r of ["lead/new", "estimate/signature", "client/edit", "p/[token]", "auth/sign-in", "catalog/[id]"]) expect(showsTabBar(r), r).toBe(false);
     // founder 21.11 (#2350): an object's card keeps the tab bar — no pinned slab; its next step sits in the «Сейчас» card
-    for (const r of ["client/[id]", "job/[id]", "visit/[id]", "lead/[id]", "property/[id]"]) expect(showsTabBar(r), r).toBe(true);
+    for (const r of ["client/[id]", "job/[id]", "visit/[id]", "property/[id]"]) expect(showsTabBar(r), r).toBe(true);
+    // #4692 (SPEC 18.12): the lead's card has its own bottom bar (CardBar) — no tab bar, and not a form (nothing typed to lose)
+    expect(showsTabBar("lead/[id]")).toBe(false);
+    expect(formsAbove(["(tabs)", "lead/[id]"])).toEqual([]);
   });
   it("route names and segments are read the same", () => {
     expect(tabRouteKey("(tabs)/clients")).toBe("clients");

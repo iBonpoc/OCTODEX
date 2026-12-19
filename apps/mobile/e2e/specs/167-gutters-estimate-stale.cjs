@@ -91,7 +91,7 @@ exports.run = async (h) => {
   // #4493: on the lead, «Сейчас» gives the module's step «Обновить смету» and says why under it
   await h.go(`/lead/${lead.id}`);
   await tid("lead-next-module-update").waitFor({ timeout: 8000 });
-  h.expect(/Замер изменился после сметы/.test(await tid("lead-now").first().innerText()), `the step says why: ${await tid("lead-now").first().innerText()}`);
+  h.expect(/Замер изменился после сметы/.test(await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()), `the step says why: ${await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()}`);
   await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "draft"), "the measurement changed");
   const g = (await estimatesOf(mid))[0].doc.options[0].lines.find((l) => ofM(l, mid) && l.source.section === "gutter");
   const q1 = Number(g.quantity);
