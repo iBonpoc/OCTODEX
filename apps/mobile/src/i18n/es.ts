@@ -5531,7 +5531,7 @@ export const es: Dict = {
   "sup.email": "Email para pedidos",
   "sup.emailBad": "Revise el email: como nombre@empresa.com",
   "sup.account": "Número de cuenta",
-  "sup.address": "Dirección de recogida",
+  "sup.address": "Dirección",
   "sup.terms": "Condiciones de pago",
   "sup.terms.none": "Sin indicar",
   "sup.terms.cod": "Contra entrega",

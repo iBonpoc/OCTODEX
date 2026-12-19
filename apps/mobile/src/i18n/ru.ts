@@ -5531,7 +5531,7 @@ export const ru = {
   "sup.email": "Email для заказов",
   "sup.emailBad": "Проверьте email: нужен вид name@company.com",
   "sup.account": "Номер аккаунта",
-  "sup.address": "Адрес самовывоза",
+  "sup.address": "Адрес",
   "sup.terms": "Условия оплаты",
   "sup.terms.none": "Не указаны",
   "sup.terms.cod": "При получении",

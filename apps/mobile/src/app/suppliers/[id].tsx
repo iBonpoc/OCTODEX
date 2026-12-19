@@ -15,11 +15,12 @@ import type { PaymentTerms, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { applyTaxUndo, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, PAYMENT_TERMS } from "@/features/suppliers";
-import { mailtoHref, telHref } from "@/features/contactLinks";
-import { Labeled } from "@/features/fields";
+import { mailtoHref } from "@/features/contactLinks";
+import { FieldRow } from "@/ui/pairs";
+import { SelectField } from "@/ui/selectField";
 import { parsePctToBps } from "@octo/estimating-engine";
 import { CostHistory } from "@/features/SupplierParts";
-import { Button, ChoiceChips, TextField } from "@/ui/controls";
+import { Button, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardList, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
@@ -112,7 +113,6 @@ export default function SupplierScreen() {
       </Screen>
     );
   }
-  const tel = telHref(s.phone);
   const mail = mailtoHref(s.email);
   const terms: TermsKey = s.terms ?? "none";
 
@@ -131,26 +131,24 @@ export default function SupplierScreen() {
           <TextField type="identifier" value={s.accountNumber ?? ""} onChangeText={(v) => set({ accountNumber: v })} placeholder={t("sup.account")} />
         </View>
         <TextField type="street" value={s.address ?? ""} onChangeText={(v) => set({ address: v })} placeholder={t("sup.address")} />
-        {tel || mail ? (
+        {mail ? (
           <RowView>
-            {tel ? <Button label={t("sup.call")} icon="phone" variant="secondary" size="sm" onPress={() => void Linking.openURL(tel).catch(() => undefined)} /> : null}
             {mail ? <Button label={t("sup.write")} icon="mail" variant="secondary" size="sm" onPress={() => void Linking.openURL(mail).catch(() => undefined)} /> : null}
           </RowView>
         ) : null}
       </FieldGroup>
 
       <FieldGroup>
-        <ChoiceChips<TermsKey>
-          label={t("sup.terms")}
-          testID="supplier-terms"
-          value={terms}
-          onChange={(k) => set({ terms: k === "none" ? undefined : k })}
-          items={[{ key: "none", label: t("sup.terms.none") }, ...PAYMENT_TERMS.map((k) => ({ key: k as TermsKey, label: t(`sup.terms.${k}` as DictKey) }))]}
-        />
-        {s.terms === "custom" ? (
-          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} placeholder={t("sup.termsNote")} />
-        ) : null}
-        <Labeled label={t("sup.tax")}>
+        {/* founder 19.12 (#4797): the terms and the tax — one line of two fields (as «Город / ZIP»); the empty tax is «not set», not 0% */}
+        <FieldRow testID="sup-terms-tax">
+          <View testID="supplier-terms">
+            <SelectField<TermsKey>
+              label={t("sup.terms")}
+              value={terms}
+              onChange={(k) => set({ terms: k === "none" ? undefined : k })}
+              items={[{ key: "none", label: t("sup.terms.none") }, ...PAYMENT_TERMS.map((k) => ({ key: k as TermsKey, label: t(`sup.terms.${k}` as DictKey) }))]}
+            />
+          </View>
           <View testID="sup-tax">
             {/* empty = not set (not 0%): its own text, the engine parses it */}
             <TextField
@@ -163,17 +161,15 @@ export default function SupplierScreen() {
                 else if (b !== null) set({ taxBps: Math.min(b, 10000) });
               }}
               placeholder={t("sup.taxNone")}
+              label={t("sup.tax")}
             />
           </View>
-        </Labeled>
-        {/* not set ≠ 0%: a supplier without a tax leaves an item's own when picked (spec 36 §1г) */}
-        {s.taxBps !== undefined ? (
-          <View testID="sup-tax-clear">
-            <Button label={t("sup.taxClear")} variant="ghost" size="sm" onPress={() => { set({ taxBps: undefined }); setTaxText(""); }} />
-          </View>
-        ) : (
-          <T v="caption" tone="mut">{t("sup.taxNotSet")}</T>
-        )}
+        </FieldRow>
+        {s.terms === "custom" ? (
+          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} placeholder={t("sup.termsNote")} />
+        ) : null}
+        {/* not set ≠ 0%: a supplier without a tax leaves an item's own when picked (spec 36 §1г); clear the field to unset it */}
+        {s.taxBps === undefined ? <T v="caption" tone="mut">{t("sup.taxNotSet")}</T> : null}
         <T v="caption" tone="mut">{t("sup.taxHint")}</T>
         <TextField type="note" value={s.notes ?? ""} onChangeText={(v) => set({ notes: v })} placeholder={t("sup.notes")} multiline />
       </FieldGroup>
