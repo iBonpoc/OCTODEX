@@ -55,6 +55,7 @@ exports.run = async (h) => {
   // no plan: no group
   await openLayers();
   h.expect((await p.getByTestId("draw-plan-layers").count()) === 0, "no underlay — no group «Чертёж»");
+  await h.shot("before");
   await closeLayers();
 
   // an underlay with its photo, put into the phone's data (the screens that make one come in 83-1б-2 B and C)
