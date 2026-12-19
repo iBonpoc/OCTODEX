@@ -82,3 +82,10 @@ export function variantLabel(t: (key: DictKey, p?: Record<string, string | numbe
   const [shape, style, size] = key.split(":");
   return `${t(`mod.gutters.attr.kind.${dsKindOf(shape ?? "rect", style).key}` as DictKey).replace("\n", " ")} ${sizeText(size ?? "")}`;
 }
+
+/** #4776 «Выбрать конец» of «Концы почти сходятся»: the end of the first gutter of the pair — the one the person pulls to the other.
+ *  null — the hint is of another kind or carries no ends */
+export function nearCornerPick(h: Pick<DrawingHint, "code" | "runIds" | "ends">): { id: string; end: 0 | 1 } | null {
+  if (h.code !== "near_corner" || !h.ends || !h.runIds[0]) return null;
+  return { id: h.runIds[0], end: h.ends[0] };
+}

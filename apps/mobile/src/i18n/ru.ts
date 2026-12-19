@@ -4423,6 +4423,7 @@ export const ru = {
   "mod.gutters.check.none": "Всё в порядке",
   "mod.gutters.check.no_ds": "Нет downspout — воде некуда уйти",
   "mod.gutters.check.far_ds": "Вода идёт {len} до downspout — перепад {drop}",
+  "mod.gutters.check.pickEnd": "Выбрать конец — потяните его к другому",
   "mod.gutters.check.near_corner": "Концы почти сходятся ({gap})",
   "mod.gutters.check.along_run": "Gutter лежит вдоль другого — материал посчитан дважды",
   "mod.gutters.check.along_runWhere": "Gutter {n} и gutter {m} · общий кусок {len}",

@@ -106,7 +106,8 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
         title={x.title}
         wrap
         subtitle={x.where}
-        lines={x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : undefined}
+        // rule 33 (#4776): «Концы почти сходятся» says what to do — the row's press picks the end (the button is the row's own words)
+        lines={x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : h.code === "near_corner" && !isKept ? [{ text: t(k("pickEnd")), testID: `draw-check-pick-${h.key}` }] : undefined}
         onPress={() => onGo(h)}
         verb={{ label: act.label, onPress: act.onPress, testID: act.testID, a11y: `${act.label}: ${x.title}` }}
         swipe={swipe ? { right: [act] } : undefined}

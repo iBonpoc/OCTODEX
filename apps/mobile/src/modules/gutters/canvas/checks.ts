@@ -82,8 +82,7 @@ export const FALL_IN_PER_10FT = 0.25;
 export const NEAR_CORNER_MIN_IN = 12;
 /** ends this close are one point (the drawing's joins — geometry's `tolIn`) */
 const JOIN_IN = 1;
-/** how close two free ends must be for «Концы почти сходятся»: max(12″, ¼ of the shorter DRAWN gutter) — spec 79 §5.1; «Соединить углом»
- *  (#4212, canvas/edit.ts `joinEnds`) moves the ends no farther */
+/** how close two free ends must be for «Концы почти сходятся»: max(12″, ¼ of the shorter DRAWN gutter) — spec 79 §5.1 */
 export const nearCornerLimIn = (A: DrawnRun, B: DrawnRun) => Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(drawnLengthIn(A), drawnLengthIn(B)));
 
 const dist = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);

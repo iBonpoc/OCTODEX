@@ -57,7 +57,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
-import { autoDownspouts, autoManaged, commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
+import { commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
 import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
@@ -111,6 +111,7 @@ import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff,
 import { localUndo, type GuardedUndo } from "@/data/undo";
 import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
+import { nearCornerPick } from "./hintText";
 import { SameSheet } from "./SameSheet";
 import { sameDownspouts, sameGutters } from "../canvas/same";
 import { canvasNoPrice, checksCount, variantNoPrice } from "./checksPrice";
@@ -2578,6 +2579,9 @@ function DrawCanvas() {
             return;
           }
           if (h.runIds[0]) setSelected(h.runIds[0]);
+          // #4776 «Выбрать конец» (near_corner has no button of its own on the canvas any more): the first gutter's end of the pair is the picked one — the person pulls it to the other
+          const pe = nearCornerPick(h);
+          if (pe) setPickedEnd(pe);
           // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the place is brought into sight — its gutters (two almost-meeting
           // ends: those ends) — at the person's scale; already seen — nothing moves
           const d = cur.current.drawing;

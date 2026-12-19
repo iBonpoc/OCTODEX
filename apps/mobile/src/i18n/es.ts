@@ -4423,6 +4423,7 @@ export const es: Dict = {
   "mod.gutters.check.none": "Todo bien",
   "mod.gutters.check.no_ds": "Sin downspout — el agua no tiene salida",
   "mod.gutters.check.far_ds": "El agua recorre {len} hasta un downspout — caída de {drop}",
+  "mod.gutters.check.pickEnd": "Elegir el extremo — llévelo al otro",
   "mod.gutters.check.near_corner": "Los extremos casi se juntan ({gap})",
   "mod.gutters.check.along_run": "Un canalón queda a lo largo de otro: el material se cuenta dos veces",
   "mod.gutters.check.along_runWhere": "Gutter {n} y gutter {m} · tramo común {len}",

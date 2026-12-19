@@ -9,7 +9,6 @@ import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attr
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
 import { deg1 } from "./cornerAngle";
-import { nearCornerLimIn } from "./checks";
 
 /** shorter than this is a slip of the finger, not a line */
 export const MIN_RUN_IN = 12;
