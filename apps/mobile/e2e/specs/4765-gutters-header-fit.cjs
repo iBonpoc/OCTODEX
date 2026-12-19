@@ -1,5 +1,5 @@
 /**
- * e2e 4750 — the canvas header on the shared parts (founder 19.12): «Весь рисунок» left «⋯» and is a button under the compass,
+ * e2e 4765 — the canvas header on the shared parts (founder 19.12): «Весь рисунок» left «⋯» and is a button under the compass,
  * shown only while the view is away from the whole drawing; the main button of the header («Готово») is visible ≥ 44 (rule 3).
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
