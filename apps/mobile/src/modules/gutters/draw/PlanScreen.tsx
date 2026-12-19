@@ -22,7 +22,8 @@ import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { EditorScreen } from "@/ui/templates/EditorScreen";
 import { moduleHref } from "../../registry";
-import { addPhoto, removePhoto, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
+import { addPhoto, gutterData, removePhoto, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
+import { liveUri } from "@/features/photoUri";
 import { underlayFits, underlayFromJson } from "../canvas/underlay";
 import { PAPERS, type Paper } from "../canvas/underlay";
 import { cornersError, defaultCorners, dragCorner, nudgeCorner, offered, PAPER_LIST, type Corners } from "../canvas/planCorners";
@@ -40,12 +41,15 @@ export default function PlanScreen() {
   const store = useStore();
   const win = useWindowDimensions();
   const draftIn = getPlanDraft(m);
-  const [uri, setUri] = useState<string | undefined>(draftIn?.uri);
+  // «Изменить углы и масштаб» of a plan that is set (Слои → Чертёж): no new photo — the plan's own, its corners and paper as kept
+  const own = !draftIn && m ? gutterData(store.db).measurements.find((x) => x.id === m)?.underlay : undefined;
+  const ownUri = own ? liveUri((store.db.files ?? []).find((f) => f.id === own.photoId)?.uri) : undefined;
+  const [uri, setUri] = useState<string | undefined>(draftIn?.uri ?? ownUri);
   const [aspect, setAspect] = useState<number | null>(null); // the photo's width / height; null — not read yet
   const [broken, setBroken] = useState(false);
-  const [corners, setCorners] = useState<Corners>(defaultCorners);
-  const [paper, setPaper] = useState<Paper | null>(null); // the person's own choice; null — what is offered
-  const [landscape, setLandscape] = useState<boolean | null>(null);
+  const [corners, setCorners] = useState<Corners>(() => (own ? (own.corners.map((p) => [...p]) as Corners) : defaultCorners()));
+  const [paper, setPaper] = useState<Paper | null>(own?.paper ?? null); // the person's own choice; null — what is offered
+  const [landscape, setLandscape] = useState<boolean | null>(own ? own.landscape : null);
   const [asked, setAsked] = useState(false); // «Далее» was pressed with a wrong sheet
   const [dirty, setDirty] = useState(false);
   const [width, setWidth] = useState(0);
@@ -116,20 +120,27 @@ export default function PlanScreen() {
       going.current = false;
       setFailed(true);
     };
-    const id = Crypto.randomUUID();
-    const u = { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null };
-    // said BEFORE the photo is added: a photo left with no plan is a file nobody sees
-    const v = underlayFromJson(u);
-    if (!v || !underlayFits(v)) return fail();
-    addPhoto(store, { id, measurementId: m, uri, at: new Date().toISOString() });
-    const r = setUnderlay(store, m, u);
-    if (r === UNDERLAY_TOO_BIG || r === null) {
-      removePhoto(store, id);
-      return fail();
+    if (own) {
+      // the corners changed: the scale's points were on the old sheet — it is set again on the next step
+      const r = setUnderlay(store, m, { ...own, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
+      // null here is «nothing changed» (the same corners and paper again): the step goes on; only a sheet too big is a failure
+      if (r === UNDERLAY_TOO_BIG) return fail();
+    } else {
+      const id = Crypto.randomUUID();
+      const u = { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null };
+      // said BEFORE the photo is added: a photo left with no plan is a file nobody sees
+      const v = underlayFromJson(u);
+      if (!v || !underlayFits(v)) return fail();
+      addPhoto(store, { id, measurementId: m, uri, at: new Date().toISOString() });
+      const r = setUnderlay(store, m, u);
+      if (r === UNDERLAY_TOO_BIG || r === null) {
+        removePhoto(store, id);
+        return fail();
+      }
     }
     setPlanDraft(null);
     setDirty(false);
-    router.replace(draw as Href);
+    router.replace(`${moduleHref("gutters", "scale")}?m=${encodeURIComponent(m)}` as Href);
   };
 
   const poly = corners.map((p) => px(p).join(",")).join(" ");

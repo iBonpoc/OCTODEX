@@ -221,7 +221,7 @@ const gutters: ModuleDef = {
   rebuild: rebuildOp,
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
-  fullScreen: ["draw", "plan", ...(benchOfferedHere() ? ["bench"] : [])],
+  fullScreen: ["draw", "plan", "scale", ...(benchOfferedHere() ? ["bench"] : [])],
   // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house); #4533: and its price list
   // (the founder's starting costs) — a draft from a measurement in the demo has a sum
   demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db) },
@@ -229,6 +229,7 @@ const gutters: ModuleDef = {
     draw: () => require("./draw/DrawScreen").default,
     // «Чертёж по фото» (#3557, spec 83): «Выпрямить лист» — a full-screen step
     plan: () => require("./draw/PlanScreen").default,
+    scale: () => require("./draw/ScaleScreen").default,
     view: () => require("./view/ViewScreen").default,
     list: () => require("./list/MeasurementsScreen").default,
     start: () => require("./list/StartScreen").default,
