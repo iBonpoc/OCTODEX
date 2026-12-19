@@ -7,7 +7,7 @@
  */
 import { moduleHref, type ModuleDef } from "../registry";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp } from "./data";
-import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, staleMeasurements } from "./estimateLink";
+import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
@@ -208,6 +208,10 @@ const gutters: ModuleDef = {
     if (m) notes.push({ id: "stale", labelKey: "mod.gutters.est.stale" as const, hintKey: "mod.gutters.est.staleHint" as const, action: { id: "stale-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` } });
     // #1165: the engine's rule changed since the estimate was computed → «Обновить» (a signed estimate is not offered notes at all)
     if (eng) notes.push({ id: "engine", labelKey: "mod.gutters.est.engine" as const, hintKey: "mod.gutters.est.engineHint" as const, action: { id: "engine-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(eng.id)}&estimate=1` } });
+    // #537 (founder 18.12, answer А: «Обновить цены. Да, надо делать»): a draft whose drawing is as estimated, priced by an older price
+    // list — one press puts the prices of now on the module's lines nobody priced by hand, «Вернуть» 5 s. A changed drawing says
+    // «Замер изменился» instead (its «Обновить смету» takes the new prices too — one action, one place)
+    if (!m && !eng && stalePriceCount(db, e) > 0) notes.push({ id: "prices", labelKey: "mod.gutters.est.prices" as const, hintKey: "mod.gutters.est.pricesHint" as const, run: { id: "prices-update", labelKey: "mod.gutters.est.pricesUpdate" as const, icon: "refresh" as const, run: repriceRun(e.id) } });
     // #4338 (rule 33): an estimate holds 4 pages — a measurement's «Materials» list that did not fit is said, never dropped in silence
     const dropped = appendixDropped(e, db);
     if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
