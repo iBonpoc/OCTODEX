@@ -213,7 +213,7 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   );
 }
 
-function AddressSheet({ l, focus, visible, onClose }: { l: Lead; focus?: "zip"; visible: boolean; onClose: () => void }) {
+export function AddressSheet({ l, focus, visible, onClose }: { l: Lead; focus?: "zip"; visible: boolean; onClose: () => void }) {
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
