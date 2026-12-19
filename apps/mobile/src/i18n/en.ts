@@ -4417,7 +4417,7 @@ export const en: Dict = {
   "mod.gutters.prices.swapDo": "Use supplier prices",
   "mod.gutters.prices.swapDone": "Supplier prices used: {n}",
   // spec 79 (#3449): the drawing's checks
-  "mod.gutters.check.row": "Check: {n}",
+  "mod.gutters.check.row": "Check {n}",
   "mod.gutters.check.title": "Drawing check",
   "mod.gutters.check.hint": "Tap a hint to see the place on the drawing.",
   "mod.gutters.check.none": "All good",

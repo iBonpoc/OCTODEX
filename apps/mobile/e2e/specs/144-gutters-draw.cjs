@@ -189,7 +189,7 @@ exports.run = async (h) => {
   // the chip says what is picked while the new gutter is; the hint «Дальше: водостоки» is for nothing picked (#1274): a tap on the empty canvas
   await p.mouse.click(b2.x + b2.width * 0.5, b2.y + b2.height * 0.65);
   await tid("draw-next").waitFor({ timeout: 3000 });
-  h.expect(/Дальше: downspout/.test(await tid("draw-next").innerText()), "what next: the downspouts (in the summary chip)");
+  h.expect(/^\d+′/.test((await tid("draw-next").innerText()).trim()), "what next: the downspouts (in the summary chip)");
   await h.shot("next");
   await tid("draw-next").click(); // the hint is the chip: a tap puts the downspout tool on
   await tid("draw-hint").waitFor({ timeout: 3000 });

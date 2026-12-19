@@ -4417,7 +4417,7 @@ export const ru = {
   "mod.gutters.prices.swapDo": "Взять цены из прайса",
   "mod.gutters.prices.swapDone": "Цены взяты из прайса: {n}",
   // spec 79 (#3449): the drawing's checks
-  "mod.gutters.check.row": "Проверить: {n}",
+  "mod.gutters.check.row": "Проверить {n}",
   "mod.gutters.check.title": "Проверка чертежа",
   "mod.gutters.check.hint": "Нажмите на подсказку — покажем место на чертеже.",
   "mod.gutters.check.none": "Всё в порядке",

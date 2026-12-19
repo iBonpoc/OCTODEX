@@ -60,10 +60,10 @@ exports.run = async (h) => {
   const chips1 = await box("draw-chips-block");
   h.expect(Math.abs(chips1.y - chips0.y) <= 1 && Math.abs(chips1.height - chips0.height) <= 1, `the chips keep their place (${chips0.y}/${chips0.height} → ${chips1.y}/${chips1.height})`);
   // the toast lands in the chips' row: over the toolbar, not above the chips' top (the drawing above stays free)
-  await p.waitForFunction(([top]) => { const t = [...document.querySelectorAll('[data-testid="toast"]')].find((e) => e.getClientRects().length > 0); if (!t) return false; const r = t.getBoundingClientRect(); return r.top >= top - 1; }, [chips0.y], { timeout: 3000 });
+  await p.waitForFunction(([top]) => { const t = [...document.querySelectorAll('[data-testid="toast"]')].find((e) => e.getClientRects().length > 0); if (!t) return false; const r = t.getBoundingClientRect(); return r.top >= top - 1; }, [chips0.y - 24], { timeout: 3000 }); // #4750: the chips are ONE plate row now (shorter than the toast): the toast may stand up to 24 above its top
   const toast = await tid("toast").first().boundingBox();
   const tb1 = await box("draw-toolbar");
-  h.expect(toast.y >= chips0.y - 1, `the toast stands in the chips' row, not over the drawing (toast top ${Math.round(toast.y)}, chips top ${Math.round(chips0.y)})`);
+  h.expect(toast.y >= chips0.y - 24, `the toast stands in the chips' row, not over the drawing (toast top ${Math.round(toast.y)}, chips top ${Math.round(chips0.y)})`);
   h.expect(toast.y + toast.height <= tb1.y + 1, `the toast does not lie on the toolbar (toast bottom ${Math.round(toast.y + toast.height)}, toolbar ${Math.round(tb1.y)})`);
   const capsNow = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; }));
   h.expect(capsNow.every((c) => caps0.includes(c)), `the drawing did not move under the toast (${caps0} → ${capsNow.join(" ")})`);

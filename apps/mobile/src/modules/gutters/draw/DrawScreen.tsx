@@ -41,6 +41,8 @@ import { useHideTabBar } from "@/nav/tabBarHide";
 import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
+import { Toolbar, ToolButton } from "@/ui/toolbar";
+import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { fitTurned, hitsBox, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
 import { fitLabels } from "../canvas/fitLabels";
@@ -130,56 +132,6 @@ const MULTI_TAP_MS = motion.durSlow * 2;
 const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
-/** one cell of the canvas toolbar (spec 33 П20.8; #1274, founder 12.11: «без длинных надписей, значки»): a 36 circle (44 to touch, rule 3), ONLY the picture —
- *  its word is read aloud (`accessibilityLabel`), shown on the web by `title`, and written over it on a long press (`ToolHint`, a bubble for a moment).
- *  `body` replaces the icon (the storey: «Эт N» in its colour) */
-function ToolCell({ icon, body, label, a11y, active, onPress, ring, grow, disabled, dim, below }: { icon?: IconKey; body?: string; label: string; a11y?: string; active?: boolean; onPress: () => void; ring?: string; grow?: boolean; /** nothing to act on (the bin without a pick): muted, no action — but the long press still says its name */ disabled?: boolean; /** looks off, still answers a tap (it says why): the muted look of `disabled` without the lock */ dim?: boolean; /** the toolbar is at the top: the caption goes under it */ below?: boolean }) {
-  const { c } = useTheme();
-  const s = component.dockBtn;
-  const [tip, setTip] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const showTip = () => {
-    setTip(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setTip(false), motion.longPressMs * 3);
-  };
-  return (
-    <Press
-      onPress={disabled ? () => {} : onPress}
-      onLongPress={showTip}
-      delayLongPress={motion.longPressMs}
-      accessibilityRole="button"
-      accessibilityLabel={a11y ?? label}
-      accessibilityState={{ selected: !!active, disabled: !!disabled }}
-      // a tool is a toggle: the web says «pressed» (accessibilityState.selected is not rendered on a button there)
-      {...({ title: label, ...(active !== undefined ? { "aria-pressed": !!active } : {}) } as object)}
-      containerStyle={grow ? { flex: 1 } : undefined}
-      style={{ alignItems: "center", minWidth: sizes.hitMin }}
-    >
-      {/* DS §19а (#1426): the chosen tool is the ONLY filled circle of the bar — inverted (ink + shadow-sm, the icon in bg); the other tool —
-          no fill, mut; the actions (↶ ↷ 🗑) — the icon alone in ink, as an iOS toolbar; the bin with nothing picked — dimOpacity; the
-          storey — its colour ring, no fill. Never acc: yellow is the screen's main action */}
-      <View
-        style={[
-          { minWidth: s, height: s, paddingHorizontal: body ? space[2] : 0, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-          // the chosen tool: inverted — an ink circle, the icon in the background's colour (DS §19а: the most visible thing of the bar,
-          // in the sun too; surf2 was 1.07:1 to the bar in the light theme and the storey's ring looked chosen instead)
-          active ? [fillStyle(c), { backgroundColor: c.ink }] : ring ? { borderWidth: dt.runW / 2, borderColor: ring } : null,
-          disabled ? { opacity: component.dimOpacity } : null,
-        ]}
-      >
-        {body ? <T v="caption" center w="semibold">{body}</T> : icon ? <Icon name={icon} s={sizes.iconMd} color={active ? c.bg : active === false || dim ? c.mut : c.ink} /> : null}
-      </View>
-      {tip ? (
-        <View pointerEvents="none" style={{ position: "absolute", [below ? "top" : "bottom"]: s + space[1], alignSelf: "center", paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.chip, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
-          <T v="caption" w="semibold">{label}</T>
-        </View>
-      ) : null}
-    </Press>
-  );
-}
-
 /** a downspout size for the bar: «3×4», a round one «3″» */
 const dsSizeText = sizeText; // one format everywhere (#1916)
 
@@ -204,25 +156,9 @@ function SwingChip({ swing, view, box, gap, out = (q) => q }: { swing: { a: P; b
   );
 }
 
-/** the look of the summary chip (not glass: the overlay colour and a hairline, DS «Экран-холст») */
-const SUMMARY_CHIP = (c: { ov: string; bd: string }) => ({ height: component.button.phone, flexDirection: "row" as const, alignItems: "center" as const, gap: space[2], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd });
 /** spec 79 §5.3 («Дизайн-система» №4): with the drawing's checks the chip is ONE plate of two rows — the summary and «Проверить: N» — not a
  *  second plate; the rows lose the chip's own frame, the plate keeps it */
-const SUMMARY_ROW = { height: component.button.phone, flexDirection: "row" as const, alignItems: "center" as const, gap: space[2], paddingHorizontal: space[3] };
-// no `overflow: hidden`: it would cut the rows' 44 touch zone at the plate's edge (code review 79-2 №5) — the rows have no fill to clip
-const SUMMARY_BOX = (c: { ov: string; bd: string }) => ({ borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd });
 
-/** «86′ · Дальше: водостоки» — the hint with its action */
-function NextDsLine({ gutterFt, icon, text }: { gutterFt: number; icon: IconKey; text: string }) {
-  const { c } = useTheme();
-  return (
-    <View testID="draw-next" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-      <Icon name={icon} s={sizes.iconSm} color={c.ink} />
-      <T v="caption" w="semibold">{`${gutterFt}′`}</T>
-      <T v="caption" tone="mut">{text}</T>
-    </View>
-  );
-}
 
 /**
  * #2273: an old link «Смета из замера» to the canvas (estimate=1 with a measurement) goes to the review at once — the canvas never
@@ -2008,19 +1944,28 @@ function DrawCanvas() {
   const dsIcon = (() => { const a = dsFor(ch, newDef); return dsKindOf(a.shape, a.dsStyle).icon; })(); // never a chain: «Новые» do not carry it
   const tools = (
     // #4615 design-review: while the measurement is read nothing on the toolbar works — it looks off (DS §7 «Недоступно»), as the panel under a window
-    <View testID="draw-toolbar" pointerEvents={waitRead ? "none" : "auto"} aria-disabled={waitRead || undefined} accessibilityState={waitRead ? { disabled: true } : undefined} onLayout={onLay("tbW", (l) => l.width)} style={{ opacity: waitRead ? component.dimOpacity : 1, flexDirection: side ? "column" : "row", alignSelf: grow ? "stretch" : undefined, gap: space[1], alignItems: "center", padding: space[2], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: gripping ? dt.runW / 2 : 1, borderColor: gripping ? c.ink : c.bd, flexShrink: 0, transform: [{ translateX: gripAt[0] }, { translateY: gripAt[1] }] }}>
-      {grip}
-      <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon={lineIcon} label={t("mod.gutters.draw.line")} active={tool === "line"} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon={dsIcon} label={t("mod.gutters.draw.downspout")} active={tool === "ds"} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-story" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-undo" {...({ "aria-disabled": !canUndo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} disabled={!canUndo} /></View>
+    <Toolbar
+      testID="draw-toolbar"
+      row={!side}
+      held={gripping}
+      pointerEvents={waitRead ? "none" : "auto"}
+      aria-disabled={waitRead || undefined}
+      accessibilityState={waitRead ? { disabled: true } : undefined}
+      onLayout={onLay("tbW", (l) => l.width)}
+      style={{ opacity: waitRead ? component.dimOpacity : 1, alignSelf: grow ? "stretch" : undefined, flexShrink: 0, transform: [{ translateX: gripAt[0] }, { translateY: gripAt[1] }] }}
+    >
+      <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={lineIcon} label={t("mod.gutters.draw.line")} selected={tool === "line"} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={dsIcon} label={t("mod.gutters.draw.downspout")} selected={tool === "ds"} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-story" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-undo" {...({ "aria-disabled": !canUndo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} disabled={!canUndo} /></View>
       {/* «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from
           the accuracy mark at the top */}
-      <View testID="draw-redo" {...({ "aria-disabled": !canRedo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon="redo" label={t("mod.gutters.draw.redoShort")} onPress={doRedo} grow={grow} below={at === "top"} disabled={!canRedo} /></View>
+      <View testID="draw-redo" {...({ "aria-disabled": !canRedo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="redo" label={t("mod.gutters.draw.redoShort")} onPress={doRedo} grow={grow} below={at === "top"} disabled={!canRedo} /></View>
       {/* the bin (#1274, founder 12.11: «🗑 в панели, виден всегда, активен только при выборе»): «Отменить» for 5 s after (rule 5) */}
       {/* the bin without a pick: a `disabled` button is deaf to the long press that says its name, so the cell is not disabled — it answers nothing, and the state is said here */}
-      <View testID="draw-delete" {...({ "aria-disabled": (!sel && !pickedC) || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon="trash" label={t("mod.gutters.draw.delete")} onPress={doDelete} grow={grow} disabled={!sel && !pickedC} below={at === "top"} /></View>
-    </View>
+      <View testID="draw-delete" {...({ "aria-disabled": (!sel && !pickedC) || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={doDelete} grow={grow} disabled={!sel && !pickedC} below={at === "top"} /></View>
+      {grip}
+    </Toolbar>
   );
   // the summary chip: the parts are the engine's (rule 8) from the drawing as it is when the finger rests — not on every frame of a drag
   const calmDrawing = useDeferredValue(drawing);
@@ -2366,62 +2311,47 @@ function DrawCanvas() {
             what is picked, else «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
         {(summary && !gripping && (!flat || summary.kind === "selected")) || showChecks ? (
           <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
-            <View testID={showChecks ? "draw-summary-box" : undefined} style={showChecks ? SUMMARY_BOX(c) : undefined}>
-            {summary && !gripping && (!flat || summary.kind === "selected") ? (
-            <Press
-              testID="draw-summary"
-              // «Дальше: водостоки» is a hint with its action (the downspout tool); the rest opens the measurement's «Просмотр»
-              onPress={() => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(inStore.id)}`); }}
-              disabled={!canSave || (summary.kind !== "nextDs" && !inStore && !pickedC)}
-              visibleHeight={component.button.phone}
-              accessibilityRole="button"
-              accessibilityLabel={summaryA11y}
-              style={showChecks ? SUMMARY_ROW : SUMMARY_CHIP(c)}
+            {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
+                opens «Просмотр замера» (the hint «Дальше» — the downspout tool; a picked corner — its window), on «Проверить N» — the checks */}
+            <SummaryPlate
+              testID={summary && !gripping && (!flat || summary.kind === "selected") ? "draw-summary" : undefined}
+              onPress={summary && !gripping && (!flat || summary.kind === "selected") && canSave && (summary.kind === "nextDs" || inStore || pickedC) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(inStore.id)}` as Href); } : undefined}
+              label={summaryA11y}
+              alert={showChecks ? { text: t("mod.gutters.check.row", { n: checksN }), onPress: () => setChecksOpen(true), testID: "draw-checks" } : undefined}
             >
-              {summary.kind === "selected" ? (
-                <View testID="draw-selected" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                  {summary.dsIcon ? <View testID="draw-selected-kind"><Icon name={summary.dsIcon} s={sizes.iconSm} color={c.ink} /></View> : null}
-                  <T v="caption" w="semibold" numberOfLines={1}>{summary.text}</T>
-                </View>
-              ) : summary.kind === "nextDs" ? (
-                <NextDsLine gutterFt={summary.gutterFt} icon={lineIcon} text={t("mod.gutters.draw.nextDsShort")} />
-              ) : (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                  <Icon name={lineIcon} s={sizes.iconSm} color={c.ink} />
-                  <T v="caption" w="semibold">{`${summary.gutterFt}′`}</T>
-                  <T v="caption" tone="mut">·</T>
-                  <Icon name={dsIcon} s={sizes.iconSm} color={c.ink} />
-                  <T v="caption" w="semibold">{`${summary.dsCount} · ${summary.pipeFt}′`}</T>
-                  {/* it opens «Просмотр замера»: the chevron says it is pressable */}
-                  <Icon name="chevronRight" s={sizes.iconSm} color={c.mut} />
-                </View>
-              )}
-            </Press>
-            ) : null}
-            {/* spec 79 §5.2–5.3 (#3449): «Проверить: N» — the warn icon and the word (rule 2), the whole row a press; N = 0 — no row */}
-            {showChecks ? (
-              <Press testID="draw-checks" onPress={() => setChecksOpen(true)} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.row", { n: checksN })} style={summary && (!flat || summary.kind === "selected") ? { ...SUMMARY_ROW, borderTopWidth: component.hairline, borderTopColor: c.bd } : SUMMARY_ROW}>
-                <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
-                <T v="caption" w="semibold" tone="warn">{t("mod.gutters.check.row", { n: checksN })}</T>
-              </Press>
-            ) : null}
-            </View>
+              {summary && !gripping && (!flat || summary.kind === "selected") ? (
+                summary.kind === "selected" ? (
+                  <View testID="draw-selected" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                    {summary.dsIcon ? <View testID="draw-selected-kind"><Icon name={summary.dsIcon} s={sizes.iconSm} color={c.ink} /></View> : null}
+                    <T v="caption" w="semibold" numberOfLines={1}>{summary.text}</T>
+                  </View>
+                ) : summary.kind === "nextDs" ? (
+                  <View testID="draw-next" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                    <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
+                    <PlateSep />
+                    {/* «＋ downspout» where the downspout's figure will stand: the plus and the downspout's own icon, no words (they do not fit beside «Проверить N» at 390) */}
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+                      <Icon name="plus" s={sizes.iconSm} color={c.ink} />
+                      <Icon name={dsIcon} s={sizes.iconSm} color={c.ink} />
+                    </View>
+                  </View>
+                ) : (
+                  <>
+                    <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
+                    <PlateSep />
+                    <PlateStat icon={dsIcon} text={`${summary.pipeFt}′`} />
+                  </>
+                )
+              ) : null}
+            </SummaryPlate>
 
             {/* #4221: «Поставить downspout» under the picked gutter the water from above falls on (the hint's row shows the place and picks it) */}
             {summary?.kind === "selected" && loadable && !flat ? (
-              <Press testID="draw-ds-load" onPress={loadNow} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.ds_loadPut")} style={SUMMARY_CHIP(c)}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                  <Icon name="plus" s={sizes.iconSm} color={c.ink} />
-                  <T v="caption" w="semibold">{t("mod.gutters.check.ds_loadPut")}</T>
-                </View>
-              </Press>
+              <SummaryPlate testID="draw-ds-load" onPress={loadNow} label={t("mod.gutters.check.ds_loadPut")}>
+                <PlateStat icon="plus" text={t("mod.gutters.check.ds_loadPut")} />
+              </SummaryPlate>
             ) : null}
-            {/* a picked one hides nothing: «Дальше: водостоки» stays under it until the first downspout is there (founder 12.11) */}
-            {summary?.kind === "selected" && summary.next !== null && !flat && canSave ? (
-              <Press testID="draw-summary-next" onPress={() => pick("ds")} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.draw.nextDs")} style={SUMMARY_CHIP(c)}>
-                <NextDsLine gutterFt={summary.next} icon={lineIcon} text={t("mod.gutters.draw.nextDsShort")} />
-              </Press>
-            ) : null}
+            
           </View>
         ) : null}
         </View>
