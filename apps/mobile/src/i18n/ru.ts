@@ -4747,6 +4747,13 @@ export const ru = {
   // M8b (spec 33 П23.8): «Смета» from the measurement
   // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
   "mod.gutters.draw.est": "Смета",
+  // #537: «Обновить цены» — the note of a draft priced by an older price list
+  "mod.gutters.est.prices": "Цены в прайсе изменились",
+  "mod.gutters.est.pricesHint": "После сметы поменялся прайс. Цены, набранные вручную, останутся как есть.",
+  "mod.gutters.est.pricesUpdate": "Обновить цены",
+  "mod.gutters.est.pricesDone": "Цены обновлены",
+  "mod.gutters.est.pricesNone": "Цены уже актуальны",
+  "mod.gutters.est.pricesTech": "Цены обновит директор или офис",
   "mod.gutters.est.make": "Сделать смету",
   "mod.gutters.est.update": "Обновить смету",
   "mod.gutters.est.whyMake": "Замер готов — сметы по нему ещё нет",
@@ -4858,6 +4865,14 @@ export const ru = {
   "mod.gutters.draw.layer.labels": "Подписи (длины, углы)",
   "mod.gutters.draw.layer.ds": "Downspout",
   "mod.gutters.draw.layer.dsHint": "Значки и подписи downspout",
+  // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
+  "mod.gutters.plan.title": "Чертёж",
+  "mod.gutters.plan.show": "Показать план",
+  "mod.gutters.plan.opacity": "Яркость плана",
+  "mod.gutters.plan.opacityHint": "Ярче — план виднее, линии чертежа бледнее",
+  "mod.gutters.plan.remove": "Убрать план",
+  "mod.gutters.plan.removed": "План убран",
+  "mod.gutters.plan.tooBig": "План слишком большой, чтобы сохранить правку. Уберите план и добавьте его заново.",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Загружаем замер…",
   "mod.gutters.draw.loadingOffline": "Замер загрузится, когда будет сеть",
@@ -6788,6 +6803,8 @@ export const ru = {
   "e4590.pickMany": "Выбрать несколько",
   // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
   "plan.rej.notPaid": "Тариф не оплачен — правка ждёт на телефоне и сохранится сразу после оплаты. Ничего не потеряно",
+  // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
+  "plan.rej.title": "Изменения пока не на сервере: тариф не оплачен ({count})",
 } as const;
 
 export type DictKey = keyof typeof ru;

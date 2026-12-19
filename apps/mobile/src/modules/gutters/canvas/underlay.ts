@@ -213,6 +213,14 @@ const KNOWN = new Set(["photoId", "corners", "paper", "landscape", "scale", "opa
 /** the photo's id is a file id (the server's trigger casts it to uuid: anything else is refused there) */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** the column's size cap (review of #4709): corners, scale and a few numbers are well under it; the keys of a newer version kept as they came are the only thing that can grow */
+export const UNDERLAY_MAX_BYTES = 4096;
+/** the underlay as the queue would carry it fits the cap (UTF-8 bytes of its JSON) */
+export const underlayFits = (u: Underlay): boolean => {
+  const json = JSON.stringify(u);
+  return json !== undefined && new TextEncoder().encode(json).length <= UNDERLAY_MAX_BYTES;
+};
+
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const ptOf = (v: unknown): Pt | null => (Array.isArray(v) && v.length === 2 && finite(v as Pt) ? [v[0] as number, v[1] as number] : null);
 

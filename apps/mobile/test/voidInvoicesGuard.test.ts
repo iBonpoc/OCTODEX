@@ -13,6 +13,8 @@ const ALLOWED = new Set([
   "app/invoice/[id].tsx",
   "cloud/repo.ts",
   "data/normalize.ts",
+  // #4722: a read while changes wait for the company plan keeps the server's voided invoices (keepWhilePlanParked), no sum
+  "data/plan.ts",
   "data/seed.ts",
   "data/store.tsx",
   "data/types.ts",

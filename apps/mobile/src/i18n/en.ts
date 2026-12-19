@@ -4747,6 +4747,13 @@ export const en: Dict = {
   // M8b (spec 33 П23.8): «Смета» from the measurement
   // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
   "mod.gutters.draw.est": "Estimate",
+  // #537: «Обновить цены» — the note of a draft priced by an older price list
+  "mod.gutters.est.prices": "Price list changed",
+  "mod.gutters.est.pricesHint": "The price list changed after this estimate. Prices typed by hand stay as they are.",
+  "mod.gutters.est.pricesUpdate": "Update prices",
+  "mod.gutters.est.pricesDone": "Prices updated",
+  "mod.gutters.est.pricesNone": "Prices are already up to date",
+  "mod.gutters.est.pricesTech": "Prices are updated by the owner or the office",
   "mod.gutters.est.make": "Make an estimate",
   "mod.gutters.est.update": "Update estimate",
   "mod.gutters.est.whyMake": "The measurement is ready — no estimate from it yet",
@@ -4858,6 +4865,14 @@ export const en: Dict = {
   "mod.gutters.draw.layer.labels": "Labels (lengths, angles)",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Downspout marks and labels",
+  // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
+  "mod.gutters.plan.title": "Drawing",
+  "mod.gutters.plan.show": "Show the plan",
+  "mod.gutters.plan.opacity": "Plan brightness",
+  "mod.gutters.plan.opacityHint": "Brighter — the plan shows more, the drawing's lines fade",
+  "mod.gutters.plan.remove": "Remove the plan",
+  "mod.gutters.plan.removed": "Plan removed",
+  "mod.gutters.plan.tooBig": "The plan is too large to save this change. Remove the plan and add it again.",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Loading the measurement…",
   "mod.gutters.draw.loadingOffline": "The measurement will load when you are online",
@@ -6787,4 +6802,6 @@ export const en: Dict = {
   "e4590.pickMany": "Select several",
   // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
   "plan.rej.notPaid": "The plan is not paid — the change waits on this phone and is saved right after the payment. Nothing is lost",
+  // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
+  "plan.rej.title": "Changes not on the server yet: the plan is not paid ({count})",
 };

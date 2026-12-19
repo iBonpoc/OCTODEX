@@ -14,6 +14,7 @@
 import { fromLegacyTrades } from "@/features/serviceCategories";
 import { normalizeDoc } from "@/features/estimateDoc";
 import { nextJobNumber } from "./jobs";
+import { planOf } from "./plan";
 import { makeSeed, SEED_JOB_TYPES, SEED_SERVICE_CATEGORIES, SEED_SOURCES, SEED_TAGS } from "./seed";
 import { MEMBER_PREFS_DEFAULT, type Customer, type DB, type Job, type Property, type Visit } from "./types";
 
@@ -58,7 +59,7 @@ function normalizeFields(d: DB, mode: "demo" | "cloud"): DB {
     // phone's own copy at the start too, not only the cloud's — a priced line marked hidden is visible, sections in limits
     estimates: (d.estimates ?? []).map((e) => (e.doc && Array.isArray(e.doc.options) ? { ...e, doc: normalizeDoc(e.doc).doc } : e)),
     ...invoicesApart(d),
-    company: d.company ?? null,
+    company: companyWithPlan(d.company ?? null),
     sources,
     tags: Array.isArray(d.tags) && d.tags.length ? d.tags : mode === "demo" ? SEED_TAGS : [],
     serviceCategories: serviceCategoriesOf(d, mode),
@@ -84,6 +85,15 @@ function normalizeFields(d: DB, mode: "demo" | "cloud"): DB {
       mode,
     ),
   };
+}
+
+/** #4722 (#3371 PR-D2): a saved plan the app does not understand is as if not read (the company writes) — never a broken one */
+function companyWithPlan(c: DB["company"]): DB["company"] {
+  if (!c || c.plan === undefined) return c;
+  const plan = planOf(c.plan);
+  if (plan) return { ...c, plan };
+  const { plan: _p, ...rest } = c;
+  return rest;
 }
 
 /** В1-5 (#1107): a voided invoice never stays among the live ones (an older record, a copy from the server) — it moves
