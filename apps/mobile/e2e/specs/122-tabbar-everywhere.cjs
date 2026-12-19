@@ -11,16 +11,14 @@ exports.run = async (h) => {
   const client = db.customers[0].id;
   const job = db.jobs[0].id;
 
-  for (const url of ["/jobs", "/tasks", "/calls", "/invoice", "/catalog", "/team", "/company", "/settings", `/client/${client}`, `/job/${job}`, "/clients"]) {
+  for (const url of ["/jobs", "/tasks", "/calls", "/invoice", "/catalog", "/team", "/company", "/settings", `/job/${job}`, "/clients"]) {
     await h.go(url);
     await p.waitForTimeout(400);
     const n = await bars();
     h.expect(wide ? n === 0 : n === 1, `${url}: ${wide ? "no bottom bar at " + h.layout.width : "the bottom bar"} (${n})`);
   }
   if (!wide) {
-    // a card lights its section's tab (a client → «Клиенты»); v2: a section of «Ещё» (the avatar) lights no tab (HIG)
-    await h.go(`/client/${client}`);
-    h.expect((await p.getByRole("tab", { name: "Клиенты", selected: true }).count()) === 1, "a client card lights «Клиенты»");
+    // v2: a section of «Ещё» (the avatar) lights no tab (HIG)
     await h.go("/jobs");
     await p.getByTestId("back-more").locator("visible=true").first().waitFor({ timeout: 5000 });
     h.expect((await p.locator('[data-testid="tab-bar"]:visible [role="tab"][aria-selected="true"]').count()) === 0, "Jobs (a section of «Ещё») lights no tab");
@@ -28,19 +26,20 @@ exports.run = async (h) => {
     // a card opened FROM a tab, then another tab: the card is closed (dismissTo), back never walks into it, the history
     // does not grow with every round (before: navigate pushed a new copy of the tabs, review #274)
     const len = () => p.evaluate(() => history.length);
-    await h.go("/clients");
-    await p.locator('[data-testid^="client-row-c"]:not([data-testid^="client-row-call-"]):visible').first().click();
+    // (#4692: the client's card has its own bottom bar now — a visit's card, opened from «Главная», keeps the tab bar)
+    await h.go("/today");
+    await p.getByTestId("crew-row").locator("visible=true").first().click();
     await p.waitForTimeout(700);
-    h.expect(/^\/client\//.test(new URL(p.url()).pathname), `a client card from the tab (${p.url()})`);
+    h.expect(/^\/visit\//.test(new URL(p.url()).pathname), `a card from the tab (${p.url()})`);
     h.expect((await bars()) === 1, "the card opened from the tab has the bar");
     await p.getByRole("tab", { name: "Календарь", exact: true }).click();
     await p.waitForTimeout(700);
     h.expect(new URL(p.url()).pathname === "/plan", `the tab from the card → /plan (${p.url()})`);
     const after1 = await len();
     for (let i = 0; i < 2; i++) {
-      await p.getByRole("tab", { name: "Клиенты", exact: true }).click();
+      await p.getByRole("tab", { name: "Главная", exact: true }).click();
       await p.waitForTimeout(500);
-      await p.locator('[data-testid^="client-row-c"]:not([data-testid^="client-row-call-"]):visible').first().click();
+      await p.getByTestId("crew-row").locator("visible=true").first().click();
       await p.waitForTimeout(600);
       await p.getByRole("tab", { name: "Календарь", exact: true }).click();
       await p.waitForTimeout(600);
@@ -48,11 +47,11 @@ exports.run = async (h) => {
     h.expect((await len()) <= after1 + 4, `the history does not grow without limit (${after1} → ${await len()})`);
     await p.goBack();
     await p.waitForTimeout(700);
-    h.expect(!/^\/client\//.test(new URL(p.url()).pathname), `back from the tab does not return into the closed card (${p.url()})`);
+    h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `back from the tab does not return into the closed card (${p.url()})`);
   }
   // forms and the signature: none
   const item = db.catalog?.[0]?.id ?? db.catalogItems?.[0]?.id;
-  for (const url of ["/lead/new", "/estimate/signature", "/estimate/e6", "/client/edit", ...(item ? [`/catalog/${item}`] : [])]) {
+  for (const url of ["/lead/new", "/estimate/signature", "/estimate/e6", "/client/edit", `/client/${client}`, ...(item ? [`/catalog/${item}`] : [])]) {
     await h.go(url);
     await p.waitForTimeout(400);
     h.expect((await bars()) === 0, `${url}: no bottom bar`);
