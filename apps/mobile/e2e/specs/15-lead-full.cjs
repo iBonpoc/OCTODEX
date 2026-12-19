@@ -37,10 +37,11 @@ exports.run = async (h) => {
   let l = db.leads.find((x) => x.id === id);
   h.expect(l && l.sourceId === src.id && l.assigneeId === "m-alex" && l.status === "new" && l.phone === "(626) 555-0111", `lead saved: ${JSON.stringify(l)}`);
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
-  const now = () => tid("lead-now").innerText();
+  const now = () => p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText();
   // «Сейчас»: whose turn — the client waits for our reply, the step «Ответить»
-  h.expect(/Клиент ждёт \d+ мин/.test(await now()), `reply timer (whose turn): ${await now()}`);
-  await tid("lead-next-reply").waitFor();
+  // 390: the bar's hint «Ждёт 4 мин · первые 15 мин решают» (#4692); 820/1280: «Сейчас»
+  h.expect(/(Клиент ждёт|Ждёт) \d+ мин/.test(await now()), `reply timer (whose turn): ${await now()}`);
+  await tid("lead-next-book").waitFor();
   h.expect(/^LEA-\d{4}$/.test(l.number ?? ""), `the lead has its number (${l.number})`);
   await h.shot("card-new");
 
@@ -50,7 +51,7 @@ exports.run = async (h) => {
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === id)?.callAttempts === 1, id, { timeout: 5000 });
   l = await lead(id);
   h.expect(l.status === "new" && !l.firstResponseAt && l.callAttempts === 1, "no answer = attempt, timer keeps going");
-  await tid("lead-next-reply").waitFor();
+  await tid("lead-next-book").waitFor();
   await tid("lead-call").click();
   await h.sheet().getByRole("button", { name: "Да, поговорили" }).waitFor();
   h.expect(/попыток: 1/.test(await h.sheet().innerText()), "the call sheet says the attempts");
@@ -69,7 +70,7 @@ exports.run = async (h) => {
   await objSection(p, "lead-screen", "overview");
   await tid("lead-next-next").waitFor();
   h.expect(/Шага нет/.test(await now()), "no next step (whose turn)");
-  await objSection(p, "lead-screen", "tasks");
+  // #4692: the tasks are in «Обзор» now (the strip has no «Задачи»)
   await tid("lead-task-new").click();
   await h.sheet().getByPlaceholder(/перезвонить/).fill("Call back about the date");
   await h.sheet().getByTestId("task-when-button").click(); // «Когда ⌄» is a row with a menu (spec 56 wave 5а)
@@ -82,7 +83,7 @@ exports.run = async (h) => {
   await tid(`lead-task-${task.id}`).waitFor();
   h.expect((await p.getByTestId("lead-next-next").locator("visible=true").count()) === 0, "no-step gone with a task");
   const doneIs = (v) => p.waitForFunction(([tk, v]) => !!JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.tasks.find((x) => x.id === tk)?.doneAt === v, [task.id, v], { timeout: 5000 });
-  // on «Задачи» the main step is the task itself: «Выполнено»
+  // on «Обзор» (where the tasks are, #4692) the main step is the task itself: «Выполнено»
   await tid("lead-next-tasks").click();
   await doneIs(true);
   // B3 (recipe E): «Отменить» in the toast takes it back (armed after toastArmMs)

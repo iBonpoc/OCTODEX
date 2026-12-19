@@ -25,7 +25,7 @@ exports.run = async (h) => {
   await h.seed(KEY, raw);
 
   await h.go(`/lead/${id}`);
-  await tid("lead-next-reply").click();
+  await tid("lead-sms").click();
   const field = h.sheet().locator("textarea, input").first();
   await field.waitFor({ timeout: 5000 });
   const text = await field.inputValue();
