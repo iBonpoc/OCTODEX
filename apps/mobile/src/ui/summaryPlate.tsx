@@ -32,6 +32,7 @@ export function SummaryPlate({
   label,
   disabled,
   testID,
+  then,
   alert,
 }: {
   /** the stats: `PlateStat`s with `PlateSep`s, or one line of words */
@@ -42,6 +43,9 @@ export function SummaryPlate({
   label: string;
   disabled?: boolean;
   testID?: string;
+  /** #4819: a second zone of its own right after the figures (the «＋ downspout» cell while there is none: a tap puts the tool on, the figures still open
+   *  the review) — its own press, its own words for the reader */
+  then?: { children: ReactNode; onPress: () => void; label: string; testID?: string };
   /** «Проверить N»: the warn icon and the word, the same size as the figures; none — no segment */
   alert?: { text: string; label?: string; onPress: () => void; testID?: string };
 }) {
@@ -69,6 +73,19 @@ export function SummaryPlate({
         {children}
         {onPress ? <Icon name="chevronRight" s={sizes.iconSm} color={c.mut} /> : null}
       </Press>
+      ) : null}
+      {then ? (
+        <Press
+          testID={then.testID}
+          onPress={then.onPress}
+          visibleHeight={h}
+          accessibilityRole="button"
+          accessibilityLabel={then.label}
+          style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingRight: space[3], paddingLeft: space[1] }}
+        >
+          {then.children}
+          <Icon name="chevronRight" s={sizes.iconSm} color={c.mut} />
+        </Press>
       ) : null}
       {alert ? (
         <Press
