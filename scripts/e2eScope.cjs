@@ -132,8 +132,9 @@ function uiReach({ changedUi, sources, specs }) {
  *   uiSpecs?: string[] | null, paths?: string[] | null}} a  changedSpecs null = the diff is unknown; helper = an e2e helper changed; draft = the PR is a
  *   draft now; uiSpecs = the specs a changed shared component reaches (uiReach), null = it could not be read; paths = all the
  *   PR's added / changed / renamed / deleted files (#4711 viewOnly), null = unknown
- * @returns {{mode: "full" | "changed" | "none", views: string[], parts: number[], specs: string[], draft: boolean, message: string}}
- *   draft true = a draft without the label: e2e and the bundle are skipped (checks.yml reads it as green)
+ * @returns {{mode: "full" | "changed" | "none", views: string[], parts: number[], specs: string[], draft: boolean, web?: boolean, message: string}}
+ *   draft true = a draft without the label: e2e and the bundle are skipped (checks.yml reads it as green); web true = a look-only
+ *   PR (#4711): no e2e, but the web build still runs (checks.yml build-web)
  */
 function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE, paths = null }) {
   const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2], specs: [], draft: false, message: `full e2e matrix: ${why}` });
@@ -151,7 +152,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   if (changedSpecs == null) return full("the PR's diff could not be read");
   if (helper) return full("an e2e helper changed (it reaches every spec)");
   // #4711: only the look — no e2e on the PR, the nightly full matrix checks the screens
-  if (viewOnly(paths)) return { mode: "none", views: [], parts: [], specs: [], draft: false, message: "only the look changed (#4711): no e2e on the PR — the nightly full matrix checks the screens" };
+  if (viewOnly(paths)) return { mode: "none", views: [], parts: [], specs: [], draft: false, web: true, message: "only the look changed (#4711): no e2e on the PR, the web build stays — the nightly full matrix checks the screens" };
   // #3807: a shared component — every spec naming its testIDs (or those of the screens built on it)
   if (uiSpecs == null) return full("a shared component (src/ui) changed and its specs could not be found");
   if (uiSpecs.length > UI_WIDE) return full(`a shared component (src/ui) changed: it reaches ${uiSpecs.length} specs (more than ${UI_WIDE})`);
@@ -219,7 +220,7 @@ if (require.main === module) {
   }
   const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs, paths });
   console.log(r.message);
-  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`];
+  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`, `web=${r.web === true}`];
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, out.join("\n") + "\n");
   else console.log(out.join("\n"));
 }

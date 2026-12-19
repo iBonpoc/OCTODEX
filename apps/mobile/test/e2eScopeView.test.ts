@@ -7,13 +7,13 @@
  */
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-type Scope = { mode: string; views: string[]; parts: number[]; specs: string[]; draft: boolean; message: string };
+type Scope = { mode: string; views: string[]; parts: number[]; specs: string[]; draft: boolean; web?: boolean; message: string };
 const S = require("../../../scripts/e2eScope.cjs") as {
   MERGE_LABEL: string;
   viewOnly: (p: unknown) => boolean;
@@ -40,6 +40,7 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
     for (const other of [
       "apps/mobile/src/app/job/[id].tsx",
       "apps/mobile/src/features/attention.ts",
+      "apps/mobile/src/i18n/ru.ts",
       "apps/mobile/src/data/store.tsx",
       "packages/estimating-engine/src/index.ts",
       "supabase/migrations/20261219000000_x.sql",
@@ -56,8 +57,27 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
 
   it("decide: a look-only PR — mode none, not a draft (the phone bundle still runs)", () => {
     const r = pr(LOOK);
-    expect(r).toMatchObject({ mode: "none", views: [], parts: [], specs: [], draft: false });
+    expect(r).toMatchObject({ mode: "none", views: [], parts: [], specs: [], draft: false, web: true });
     expect(r.message).toContain("#4711");
+  });
+
+  it("decide: the look plus new i18n keys — as before, and no «web» flag", () => {
+    const r = pr([...LOOK, "apps/mobile/src/i18n/ru.ts", "apps/mobile/src/i18n/en.ts"]);
+    expect(r.mode).toBe("changed");
+    expect(r.specs).toEqual(["304-estimate-editor-drag.cjs"]);
+    expect(r.web).toBeUndefined();
+    expect(pr([...LOOK, "apps/mobile/src/i18n/ru.ts"], { uiSpecs: [] }).mode).toBe("none");
+    expect(pr([...LOOK, "apps/mobile/src/i18n/ru.ts"], { uiSpecs: [] }).web).toBeUndefined();
+  });
+
+  it("checks.yml: the web build runs on a look-only PR, and «checks» is red unless it is green", () => {
+    const wf = readFileSync(join(__dirname, "../../../.github/workflows/checks.yml"), "utf8");
+    const job = (n: string) => (new RegExp(`\\n  ${n}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n|$)`).exec(wf) || ["", ""])[1];
+    expect(job("changes")).toContain("web: ${{ steps.views.outputs.web }}");
+    expect(job("build-web")).toContain("(needs.changes.outputs.e2e != 'none' || needs.changes.outputs.web == 'true')");
+    const checks = job("checks");
+    expect(checks).toMatch(/if \[ "\$\{\{ needs\.changes\.outputs\.web \}\}" = "true" \]; then \[ "\$web" = "success" \] && web=skipped \|\| web=failed; fi/);
+    expect(checks).toContain('[ "$e2e" = "skipped" ] && [ "$web" = "skipped" ]; then e2e=success; fi');
   });
 
   it("decide: the look plus any other file — as before (the shared component's specs)", () => {
@@ -101,7 +121,7 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
     expect(S.viewOnly(withRenames)).toBe(true);
     expect(S.viewOnly(noRenames)).toBe(false);
     // the CLI asks git with --no-renames
-    const cli = require("node:fs").readFileSync(join(__dirname, "../../../scripts/e2eScope.cjs"), "utf8") as string;
+    const cli = readFileSync(join(__dirname, "../../../scripts/e2eScope.cjs"), "utf8");
     expect(cli).toMatch(/paths = sh\("git", \["diff", "--name-only", "--no-renames"/);
   });
 });
