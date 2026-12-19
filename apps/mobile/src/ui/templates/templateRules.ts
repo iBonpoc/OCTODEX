@@ -204,3 +204,11 @@ export function objectStepPlace(p: { cardBar: boolean; footerOn: boolean; sectio
   if (p.sectioned) return p.footerOn ? "bar" : "underStrip";
   return "top";
 }
+
+/**
+ * The person's row (☎ · SMS · route) on an object's left column: not on the 1280 aside (it stands in the right column) and not
+ * where the card bar holds Call · Text · Route (#4692, rule 34: one action — one place, no twin buttons).
+ */
+export function objectContactShown(p: { aside: boolean; place: ObjectStepPlace }): boolean {
+  return !p.aside && p.place !== "cardBar";
+}

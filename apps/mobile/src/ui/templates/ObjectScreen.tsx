@@ -19,7 +19,7 @@ import { Card, Screen, useFooterShown } from "../surfaces";
 import { ViewTabs } from "../viewTabs";
 import { T } from "../primitives";
 import { CreateButton, MoreButton, TemplateFrame } from "./parts";
-import { SECOND_KEY, moreItems, objectColumns, objectStepPlace, templateLayout } from "./templateRules";
+import { SECOND_KEY, moreItems, objectColumns, objectContactShown, objectStepPlace, templateLayout } from "./templateRules";
 import type { CreateAction, MainAction, MoreAction } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
 import { useDevice } from "@/theme/ThemeProvider";
@@ -177,7 +177,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       </View>
       {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
           right edges are one line on 820 (a form's 560 stayed only for the quick actions row above) */}
-      {aside ? null : p.contact ?? null}
+      {objectContactShown({ aside, place }) ? p.contact ?? null : null}
       {/* the summary (part 4) before the «now» card: the visit's step pair at the top, over its work card (#4015 PR 7б) */}
       {p.summary ? (aside ? null : p.summary) : null}
       {p.now ?? null}

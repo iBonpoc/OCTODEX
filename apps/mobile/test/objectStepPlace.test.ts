@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { objectStepPlace } from "../src/ui/templates/templateRules";
+import { objectContactShown, objectStepPlace } from "../src/ui/templates/templateRules";
 
 // #4692 (SPEC 18.12): one main step on an object — in the card's bottom bar on a phone, in the content on 820/1280
 describe("unit:objectStepPlace — where an object's main step stands", () => {
@@ -19,5 +19,16 @@ describe("unit:objectStepPlace — where an object's main step stands", () => {
     expect(objectStepPlace({ cardBar: false, footerOn: true, sectioned: true, main: true })).toBe("bar");
     expect(objectStepPlace({ cardBar: false, footerOn: false, sectioned: true, main: true })).toBe("underStrip");
     expect(objectStepPlace({ cardBar: false, footerOn: true, sectioned: false, main: false })).toBe("none");
+  });
+});
+
+describe("unit:objectContactShown — no twin Call · Text · Route (rule 34)", () => {
+  it("the card bar holds them: the contact row is not drawn on the left", () => {
+    expect(objectContactShown({ aside: false, place: "cardBar" })).toBe(false);
+  });
+  it("without the bar the row stays; on the 1280 aside it moves to the right column", () => {
+    expect(objectContactShown({ aside: false, place: "top" })).toBe(true);
+    expect(objectContactShown({ aside: false, place: "none" })).toBe(true);
+    expect(objectContactShown({ aside: true, place: "top" })).toBe(false);
   });
 });
