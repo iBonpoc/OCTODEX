@@ -19,5 +19,7 @@ exports.run = async (h) => {
   // in the row it follows both buttons; in the column it follows the second (the main above takes the whole width)
   const before = column ? second.x + second.width : Math.max(main.x + main.width, second.x + second.width);
   h.expect(sq.x >= before - 1, `the square is at the row's end (${sq.x.toFixed(0)} after ${before.toFixed(0)})`);
+  // #4804: one height in a row — the square is as high as the button it stands beside (44 beside the main, 40 beside the column's second)
+  h.expect(Math.abs(sq.height - rowOf.height) <= 1, `the square is as high as its row's button (${sq.height} vs ${rowOf.height}, ${column ? "column" : "row"})`);
   await h.shot("pair");
 };
