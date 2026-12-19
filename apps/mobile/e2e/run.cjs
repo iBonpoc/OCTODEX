@@ -169,15 +169,9 @@ async function waitPastCompanyMidnight() {
     // a spec that loops over widths/themes itself (08-layouts) runs once
     if (require(path.join(__dirname, "specs", file)).ownLayouts && (layout !== layouts[0] || process.env.E2E_OWN_LAYOUTS === "0")) continue;
     runs++;
-    let problem = await runOne(file, layout);
     // #4741 мера Г: only on a pull request (E2E_RETRY=1), once; green on the retry is named FLAKY, never hidden (e2e/flaky.cjs)
-    if (flaky.shouldRetry({ enabled: flaky.retryEnabled(process.env), attempt: 1, red: problem !== null })) {
-      const tag = `${file} @${layout.width} ${layout.theme}`;
-      console.log(`  ↻ повтор (один): ${tag}`);
-      const again = await runOne(file, layout);
-      if (again === null) flakyRuns.push({ tag, firstError: problem });
-      problem = again;
-    }
+    const { problem, flaky: mark } = await flaky.runWithRetry(() => runOne(file, layout), { tag: `${file} @${layout.width} ${layout.theme}`, enabled: flaky.retryEnabled(process.env) });
+    if (mark) flakyRuns.push(mark);
     if (problem !== null) failed++;
   }
   flaky.report(flakyRuns, { out: OUT, summaryFile: process.env.GITHUB_STEP_SUMMARY });
