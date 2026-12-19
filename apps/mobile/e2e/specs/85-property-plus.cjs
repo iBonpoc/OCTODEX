@@ -12,7 +12,8 @@ exports.run = async (h) => {
   const db0 = await h.db();
   const prop = db0.properties.find((x) => x.id === "p1");
   h.expect((await anyFab().count()) === 0, "the property card has no «＋»");
-  h.expect((await vis("prop-new-estimate").count()) === 1 && (await vis("prop-new-job").count()) === 1, "its own «Создать смету» and «Работа без сметы» are on the card");
+  // rule 34 + DS §12.2а п.10 (#4733 Г11): an address has no «＋»; «Смета» and «Работа» are in the actions row under the header
+  h.expect((await vis("prop-new-estimate").count()) === 1 && (await vis("prop-new-job").count()) === 1, "its own «Смета» and «Работа» are in the card's actions row");
   h.expect((await p.getByRole("button", { name: "Записать на оценку", exact: true }).count()) === 1, "«Записать на оценку» stays on the card (its next step, #1474)");
   await h.shot("buttons");
   await vis("prop-new-job").click(); await p.waitForTimeout(600);
