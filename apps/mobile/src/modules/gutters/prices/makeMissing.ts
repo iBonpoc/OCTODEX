@@ -58,3 +58,18 @@ export function madeText(t: (key: DictKey, params?: Record<string, string | numb
   const at = t(where === "list" ? "mod.gutters.pr.madeBelow" : "mod.gutters.pr.madeInPrices");
   return !s.sample ? t("mod.gutters.pr.madePriced", { n: s.n, where: at }) : !s.priced ? t("mod.gutters.pr.madeSample", { n: s.n, where: at }) : t("mod.gutters.pr.madeMix", { n: s.n, where: at, k: s.priced, m: s.sample });
 }
+
+/** #4766: the price sheet open on an item — `series`: opened by «Назначить цены» of the samples' banner (it goes through them) */
+export type QuickAt = { id: string; series: boolean };
+
+/** #4766 (director's review of #4770 №1): the next of a series — an item: its sheet, still the series; a kit: no sheet, the series ends
+ *  (its own editor), so a row opened later is never taken for one of the series */
+export function seriesNext(n: Pick<CatalogItem, "id" | "kind">): { at: QuickAt | null; route?: string } {
+  return n.kind === "kit" ? { at: null, route: `/catalog/${n.id}` } : { at: { id: n.id, series: true } };
+}
+
+/** #4766: «Сохранить» on an untouched sample in the series — the module settings with these ids kept (`samplesOk`, as «Всё верно») */
+export function withSamplesKept(raw: unknown, ids: readonly string[]): Record<string, unknown> {
+  const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return { ...base, samplesOk: [...new Set([...samplesKept(raw), ...ids])] };
+}
