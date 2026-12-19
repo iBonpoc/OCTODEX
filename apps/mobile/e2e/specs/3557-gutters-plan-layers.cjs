@@ -99,4 +99,24 @@ exports.run = async (h) => {
   await pressUndo(p, "План убран");
   await waitFor(async () => !!(await row(mid))?.underlay && !!(await planFile()), "С4: «Вернуть» — both are back");
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С4: the plan is on the canvas again");
+
+  // a plan over 4 KB (keys of a newer version kept as they came): a step of the brightness is NOT saved and says why — the way out is in the banner
+  // (rule 33), and the group's own «Убрать план» row is not shown beside it; the banner's action removes the plan and the group goes
+  await waitFor(async () => !!(await row(mid))?.underlay, "the plan is back for the big one");
+  const raw3 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  raw3.db.moduleData.gutters.measurements.find((x) => x.id === mid).underlay.more = "x".repeat(5000);
+  await h.seed(KEY, raw3);
+  await h.go(`/module/gutters/draw?m=${mid}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await openLayers();
+  h.expect((await p.getByTestId("draw-plan-toobig").count()) === 0, "С5: no banner before a step");
+  const before = (await row(mid)).underlay.opacity;
+  await tid("draw-plan-opacity").getByRole("button").last().click();
+  await tid("draw-plan-toobig").waitFor({ timeout: 5000 });
+  h.expect((await row(mid)).underlay.opacity === before, "С5: the step is not saved");
+  h.expect((await p.getByTestId("draw-plan-remove").count()) === 0, "С5: no second «Убрать план» beside the banner's");
+  await h.shot("toobig");
+  await tid("draw-plan-toobig").getByRole("button").click();
+  await waitFor(async () => !(await row(mid))?.underlay, "С5: the banner's action removes the plan");
+  await waitFor(async () => (await p.getByTestId("draw-plan-layers").count()) === 0, "С5: the group and the banner are gone");
 };

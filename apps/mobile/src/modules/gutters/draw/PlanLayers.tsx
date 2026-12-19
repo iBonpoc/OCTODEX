@@ -8,7 +8,8 @@ import { View } from "react-native";
 import { drawing, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { Button, Stepper } from "@/ui/controls";
+import { Stepper } from "@/ui/controls";
+import { ActionRow } from "@/ui/multiValueField";
 import { ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
 import { Banner } from "@/ui/banner";
@@ -36,15 +37,15 @@ export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOn
   };
   return (
     <View testID="draw-plan-layers" style={{ gap: space[2] }}>
-      <ListGroup title={t("mod.gutters.plan.title")}>
-        <View testID="draw-plan-show"><ToggleRow label={t("mod.gutters.plan.show")} value={show} onChange={onShow} /></View>
-        <View testID="draw-plan-opacity">
-          <Stepper label={t("mod.gutters.plan.opacity")} unit="%" value={pct} min={lo} max={hi} step={PCT(drawing.underlayOpacityStep)} onChange={(v) => !readOnly && setTooBig(setUnderlay(store, measurementId, { ...underlay, opacity: v / 100 }) === UNDERLAY_TOO_BIG)} />
-        </View>
-      </ListGroup>
-      <T v="caption" tone="mut">{t("mod.gutters.plan.opacityHint")}</T>
       {tooBig ? <View testID="draw-plan-toobig"><Banner tone="warn" title={t("mod.gutters.plan.tooBig")} action={readOnly ? undefined : { label: t("mod.gutters.plan.remove"), onPress: remove }} /></View> : null}
-      {readOnly ? null : <Button label={t("mod.gutters.plan.remove")} variant="danger" icon="trash" onPress={remove} testID="draw-plan-remove" />}
+      <ListGroup title={t("mod.gutters.plan.title")}>
+        <View testID="draw-plan-show"><ToggleRow variant="row" label={t("mod.gutters.plan.show")} value={show} onChange={onShow} /></View>
+        <View testID="draw-plan-opacity" style={{ gap: space[1] }}>
+          <Stepper label={t("mod.gutters.plan.opacity")} unit="%" value={pct} min={lo} max={hi} step={PCT(drawing.underlayOpacityStep)} onChange={(v) => !readOnly && setTooBig(setUnderlay(store, measurementId, { ...underlay, opacity: v / 100 }) === UNDERLAY_TOO_BIG)} />
+          <T v="caption" tone="mut">{t("mod.gutters.plan.opacityHint")}</T>
+        </View>
+        {readOnly || tooBig ? null : <ActionRow inGroup tone="bad" icon="trash" label={t("mod.gutters.plan.remove")} onPress={remove} testID="draw-plan-remove" />}
+      </ListGroup>
     </View>
   );
 }
