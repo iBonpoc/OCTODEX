@@ -6,6 +6,7 @@
  * untouched test price never makes it a real one (the full editor does the same, catalog/[id].tsx `set`).
  */
 import type { CatalogItem } from "@/data/types";
+import { priceGroupOf } from "@/data/priceGroup";
 import { countsFromCost, editClean, priceLocked } from "./catalogEdit";
 
 export type QuickPriceInput = { costCents?: number; markupBps?: number; priceCents?: number };
@@ -66,3 +67,20 @@ export function quickPack(it: Pick<CatalogItem, "unit" | "purchaseUnit" | "packS
  * own key, so the typed cost, markup and price never carry over.
  */
 export const quickSheetKey = (opening: number, item: { id: string } | null | undefined): string => `${opening}:${item?.id ?? ""}`;
+
+/**
+ * #4766 (the founder 19.12: «назначил вырезку угла — оно сразу 4 позиции пропустило»): the items a price save changes — the
+ * item and every item of its price group (#1913: one price for the group; the server spreads it). One item without a group.
+ */
+export function quickGroupIds(it: Pick<CatalogItem, "id" | "attributes">, catalog: readonly Pick<CatalogItem, "id" | "attributes">[]): string[] {
+  const g = priceGroupOf(it);
+  if (!g) return [it.id];
+  const ids = catalog.filter((x) => priceGroupOf(x) === g).map((x) => x.id);
+  return ids.includes(it.id) ? ids : [it.id, ...ids];
+}
+
+/** #4766: the next item of a series of sample prices («Сохранить и дальше»): the first one this save does not cover */
+export function quickNextOf<T extends { id: string }>(series: readonly T[], done: readonly string[]): T | null {
+  const gone = new Set(done);
+  return series.find((x) => !gone.has(x.id)) ?? null;
+}

@@ -1,7 +1,7 @@
 /** unit:quickPrice — spec 53 §6.3 (wave 53-1): one item's price from a sheet, pure. */
 import { describe, expect, it } from "vitest";
 import { catalogPrice } from "@octo/estimating-engine";
-import { quickChanged, quickNeed, quickNoMarkup, quickPack, quickPriceItem } from "../src/features/quickPrice";
+import { quickChanged, quickGroupIds, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem } from "../src/features/quickPrice";
 import type { CatalogItem } from "../src/data/types";
 
 // a material made by «Создать позиции сразу»: a TEST price, cost = the price, no tax, no markup (prices.ts missingItems)
@@ -56,5 +56,21 @@ describe("unit:quickPrice — what the sheet says", () => {
     expect(quickPack({ unit: "ea", purchaseUnit: "box" })).toEqual({ buy: "box", unit: "ea" });
     expect(quickPack({ unit: "ea", purchaseUnit: "EA", packSize: "1" })).toBeNull();
     expect(quickPack({ unit: "ea" })).toBeNull();
+  });
+});
+
+// #4766 (the founder 19.12): «назначил вырезку угла — оно сразу 4 позиции пропустило»; «Сохранить и дальше»
+describe("unit:quickPrice — #4766 the price group and the series of samples", () => {
+  const cut = (id: string, color: string): CatalogItem => ({ id, kind: "labor", name: `Corner cut ${color}`, unit: "ea", priceCents: 2500, placeholder: true, attributes: { priceGroup: "gut:cut" } });
+  const cat = [cut("c1", "white"), cut("c2", "brown"), cut("c3", "black"), cut("c4", "almond"), labor];
+  it("one item of a group of four colours: the save changes all four", () => {
+    expect(quickGroupIds(cat[1], cat)).toEqual(["c1", "c2", "c3", "c4"]);
+  });
+  it("no group: only the item", () => {
+    expect(quickGroupIds(labor, cat)).toEqual(["l1"]);
+  });
+  it("the next sample skips the whole group just priced", () => {
+    expect(quickNextOf(cat, quickGroupIds(cat[0], cat))?.id).toBe("l1");
+    expect(quickNextOf([cat[0], cat[1]], ["c1", "c2"])).toBeNull();
   });
 });

@@ -6,6 +6,8 @@
  * С4 (#4364) КОГДА «Создать позиции» ТОГДА тост говорит, сколько с ценой поставщика / с образцом и где они («ниже в списке»).
  * С5 (#4364) КОГДА баннер «цена-образец» → «Назначить цены» ТОГДА шторка цены первой позиции-образца.
  * С6 (#4364) КОГДА «Всё верно» ТОГДА баннер уходит («Всё есть»), «Вернуть» — снова «цена-образец».
+ * С7 (#4766, основатель 19.12: «соглашаюсь, что 25, — и не пропускает дальше»; «сохранить и продолжить или выход») КОГДА «Назначить цены» →
+ *    «Сохранить и дальше» без правки ТОГДА образец оставлен, открыта следующая позиция; «Сохранить и выйти» — шторка ушла, образцов меньше.
  * By testID (rule 19): `draw-surface`, `draw-done`, `view-noprice`, `gpr-missing-n`, `gpr-all-found`, `gpr-miss-*`.
  */
 const { skipLength, enableGutters, openView, sheetGone, pressUndo } = require("../gutters.cjs");
@@ -98,4 +100,21 @@ exports.run = async (h) => {
   await pressUndo(p);
   await tid("gpr-samples").waitFor({ timeout: 8000 });
   h.expect(true, "С6: «Вернуть» — the samples banner is back");
+
+  // С7 (#4766): the series — «Сохранить и дальше» on an untouched sample keeps it and opens the next one; «Сохранить и выйти» closes
+  const count = async () => Number(((await tid("gpr-samples").innerText()).match(/\d+/) ?? ["0"])[0]);
+  const before = await count();
+  h.expect(before > 1, `С7: more than one sample to go through (${before})`);
+  await tid("gpr-samples-action").getByRole("button").click();
+  await tid("qp-sheet").waitFor({ timeout: 8000 });
+  const first = await tid("qp-name").innerText();
+  await tid("qp-save-next").getByRole("button").click();
+  await p.waitForFunction((was) => [...document.querySelectorAll("[data-testid=qp-name]")].some((e) => e.offsetParent && e.textContent !== was), first, { timeout: 8000 });
+  const second = await tid("qp-name").innerText();
+  h.expect(second !== first, `С7: «Сохранить и дальше» — the next sample (${first} → ${second})`);
+  await h.shot("series-next");
+  await tid("qp-save").getByRole("button").click();
+  await sheetGone(p);
+  const after = (await p.getByTestId("gpr-samples").locator("visible=true").count()) ? await count() : 0;
+  h.expect(after < before, `С7: «Сохранить» on an untouched sample keeps it — fewer samples (${before} → ${after})`);
 };

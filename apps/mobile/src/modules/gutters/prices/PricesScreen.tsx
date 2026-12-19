@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { motion, space } from "@octo/design-tokens";
 import type { PartQty } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
@@ -30,7 +30,7 @@ import { bindable, bindItem, findPriced, laborRows, makeItems, missingItems, par
 import { founderSwaps, PRICE_LIST_DAY } from "../founderPrices";
 import { formatDateUS } from "@/ui/inputFormat";
 import { withAfter } from "@/data/undo";
-import { QuickPriceSheet } from "@/features/QuickPriceSheet";
+import { QuickPriceSheet, type QuickSeries } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { seeCosts } from "@/features/access";
@@ -62,6 +62,8 @@ export default function GutterPricesScreen() {
   const [bindFor, setBindFor] = useState<PriceRow | null>(null);
   /** spec 53 §6.3 (53-1): the price of a found item in a sheet — two taps (a kit keeps the full editor) */
   const [quickId, setQuickId] = useState<string | null>(null);
+  /** #4766: the sheet was opened by «Назначить цены» of the samples' banner — it goes through them («Сохранить и дальше»), not one */
+  const [inSeries, setInSeries] = useState(false);
   /** the item just made from a row's sheet: its «Цена» opens when that sheet has left (never two sheets at once — #743;
    *  founder 18.11, #2155: «она создалась и не спросила меня цену») */
   const priceNext = useRef<string | null>(null);
@@ -105,8 +107,28 @@ export default function GutterPricesScreen() {
   }, [labor, parts, catalog, raw]);
   const setSample = () => {
     const it = samples[0];
-    if (it) (it.kind === "kit" ? router.push(`/catalog/${it.id}`) : setQuickId(it.id));
+    if (!it) return;
+    if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
+    setInSeries(true);
+    setQuickId(it.id);
   };
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
+  const keepIds = (ids: string[]) => {
+    const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(raw), ...ids])] });
+    if (undo) toast.show(store.online ? t(k("samplesOkDone")) : t("offline.queued"), undo);
+  };
+  const series: QuickSeries | undefined = inSeries
+    ? {
+        items: samples,
+        onKeep: keepIds,
+        onNext: (n) => {
+          if (n.kind !== "kit") return setQuickId(n.id);
+          setQuickId(null);
+          router.push(`/catalog/${n.id}` as Href);
+        },
+      }
+    : undefined;
   const keepSamples = () => {
     const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(raw), ...samples.map((it) => it.id)])] });
@@ -264,7 +286,7 @@ export default function GutterPricesScreen() {
       </View>
 
       <TransitionSheet visible={pgOpen && canGroup && groups.length > 0} groups={groups} onClose={() => setPgOpen(false)} onDone={doGroups} />
-      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickId(null)} />
+      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => { setQuickId(null); setInSeries(false); }} series={series} />
       <Sheet
         visible={!!bindFor}
         onClose={() => setBindFor(null)}

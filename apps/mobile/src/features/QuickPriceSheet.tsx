@@ -19,7 +19,18 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { priceLocked } from "./catalogEdit";
-import { quickAsksCost, quickChanged, quickNeed, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
+import { quickAsksCost, quickChanged, quickGroupIds, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
+
+/**
+ * #4766 (the founder 19.12: «соглашаюсь, что 25, — и меня не пропускает дальше»; «сохранить и продолжить или выход»): the sheet opened
+ * from a banner of sample prices goes through them. `items` — the samples left (the open one among them); `onKeep` — «Сохранить» on an
+ * untouched sample keeps it as it is (the owner's «Всё верно», `samplesOk`) instead of doing nothing; `onNext` — open the next one.
+ */
+export interface QuickSeries {
+  items: readonly CatalogItem[];
+  onKeep: (ids: string[]) => void;
+  onNext: (next: CatalogItem) => void;
+}
 
 /** a rate as the US writes it (rule 7: numbers en-US in every language) */
 const pctText = (bps: number) => `${formatBps(bps)}%`;
@@ -28,9 +39,9 @@ const pctText = (bps: number) => `${formatBps(bps)}%`;
  * `item` — the item while the sheet is open and the last one while it goes out (the owner holds it: `useHeldSheet`, DS Б1
  * #1163); `visible` — open; `onExited` — it has left. The owner keys it by the opening, so each opening starts fresh.
  */
-export function QuickPriceSheet({ item, visible, onClose, onExited }: { item: CatalogItem | null; visible: boolean; onClose: () => void; onExited: () => void }) {
+export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { item: CatalogItem | null; visible: boolean; onClose: () => void; onExited: () => void; series?: QuickSeries }) {
   const store = useStore();
-  const { t, money } = useI18n();
+  const { t, tn, money } = useI18n();
   const toast = useToast();
   const [input, setInput] = useState<QuickPriceInput>({});
   /** «Сохранить» was pressed with something missing: the hint under the field (the button is never pale, DS §11 п.3) */
@@ -50,12 +61,17 @@ export function QuickPriceSheet({ item, visible, onClose, onExited }: { item: Ca
     setNeed(false);
     setInput((x) => ({ ...x, ...p }));
   };
-  const save = () => {
+  // #4766: one price for the item's whole price group (#1913) — said in the sheet and in the toast, so a save that changes N items is no surprise
+  const groupIds = quickGroupIds(item, store.db.catalog);
+  const nextOne = series ? quickNextOf(series.items, groupIds) : null;
+  const save = (go: "next" | "exit" = "exit") => {
     if (missing) return setNeed(true);
-    onClose();
-    if (!changed) return;
-    const undo = store.saveCatalogItem(next);
-    toast.show(store.online ? t("price.quick.saved") : t("offline.queued"), undo);
+    if (changed) {
+      const undo = store.saveCatalogItem(next);
+      toast.show(store.online ? (groupIds.length > 1 ? tn("price.quick.savedN", groupIds.length) : t("price.quick.saved")) : t("offline.queued"), undo);
+    } else if (series && item.placeholder) series.onKeep(groupIds);
+    if (go === "next" && nextOne && series) series.onNext(nextOne);
+    else onClose();
   };
 
   return (
@@ -65,14 +81,20 @@ export function QuickPriceSheet({ item, visible, onClose, onExited }: { item: Ca
       onExited={onExited}
       title={t("price.quick.title")}
       dirty={changed}
-      onSave={missing ? undefined : save}
+      onSave={missing ? undefined : () => save()}
       footer={
         <View style={{ gap: space[1] }}>
+          {/* #4766: in a series of samples — «Сохранить и дальше» first while one is left, «Сохранить и выйти» under it */}
+          {nextOne ? (
+            <View testID="qp-save-next">
+              <Button label={t("price.quick.saveNext")} icon="check" full onPress={() => save("next")} />
+            </View>
+          ) : null}
           <View testID="qp-save">
-            <Button label={t("price.quick.save")} icon="check" full onPress={save} />
+            <Button label={t(series ? "price.quick.saveExit" : "price.quick.save")} icon={nextOne ? undefined : "check"} variant={nextOne ? "secondary" : "primary"} full onPress={() => save("exit")} />
           </View>
           {/* the full editor; once something is typed it is saved here first (no way to lose it unasked) */}
-          {changed ? null : (
+          {changed || series ? null : (
             <View testID="qp-open">
               <Button
                 label={t("price.quick.open")}
@@ -93,6 +115,16 @@ export function QuickPriceSheet({ item, visible, onClose, onExited }: { item: Ca
         <View testID="qp-name">
           <T v="heading">{item.name}</T>
         </View>
+        {groupIds.length > 1 ? (
+          <View testID="qp-group">
+            <T v="caption" tone="mut">{tn("price.quick.group", groupIds.length)}</T>
+          </View>
+        ) : null}
+        {series && series.items.length > 1 ? (
+          <View testID="qp-left">
+            <T v="caption" tone="mut">{t("price.quick.left", { n: series.items.length })}</T>
+          </View>
+        ) : null}
         {asksCost ? (
           <>
             <View style={{ flexDirection: "row", gap: space[3] }}>
