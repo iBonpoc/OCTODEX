@@ -395,14 +395,29 @@ export function removePhoto(store: ModuleStore, id: string) {
 /** «по чертежу — проверьте на месте» (§5.1 п.5, §8 №6): drawn over a plan and not checked with a tape — worked out, no new value */
 export const byPlan = (m: Pick<MeasurementRow, "underlay" | "accuracy">) => !!m.underlay && m.accuracy !== "tape";
 
-/** the underlay put, changed or (null) taken away — its own op (§8 №1); the same again or an unknown measurement — nothing */
+/** the underlay put, changed or (null) taken away — its own op (§8 №1). What the screen gives goes through the same check as a read
+ *  (a sheet that is no sheet is never queued: the server would refuse it and hold the queue); the same again or an unknown
+ *  measurement — nothing. The apply works on the row as it is then (what else changed meanwhile stays) */
 export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null): GuardedUndo | null {
+  const v = u === null ? null : underlayFromJson(u);
+  if (u !== null && !v) return null;
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
-  if (!m || JSON.stringify(m.underlay ?? null) === JSON.stringify(u)) return null;
-  const { underlay: _old, ...rest } = m;
-  const next: MeasurementRow = u ? { ...rest, underlay: u } : rest;
-  return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: u }, apply: (d) => withGutterData(d, putMeasurement(next)), coalesceKey: `underlay:${m.id}` }));
+  if (!m || JSON.stringify(m.underlay ?? null) === JSON.stringify(v)) return null;
+  return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}` }));
 }
+/** the underlay of the row as it is (absent — nothing) */
+const putUnderlay = (id: string, u: Underlay | null) => (g: GutterData): GutterData => {
+  const cur = g.measurements.find((x) => x.id === id);
+  if (!cur) return g;
+  const { underlay: _old, ...rest } = cur;
+  return putMeasurement(u ? { ...rest, underlay: u } : rest)(g);
+};
+/** measurement.save on the phone: its own fields; the underlay is not one of them (its own op) — the row's stays (review of #4709 №1) */
+export const putSaved = (row: MeasurementRow) => (g: GutterData): GutterData => {
+  const keep = g.measurements.find((x) => x.id === row.id)?.underlay;
+  const { underlay: _drop, ...own } = row;
+  return putMeasurement(keep ? { ...own, underlay: keep } : own)(g);
+};
 
 /* ---------- module.op → the server ---------- */
 export const measurementToDb = (m: MeasurementRow, companyId: string) => ({
@@ -427,7 +442,11 @@ export const guttersOps: ModuleOpHandler = async (op, { companyId, run }) => {
       const id = str(p.id);
       const u = p.underlay === null ? null : underlayFromJson(p.underlay);
       if (!id || (u === null && p.underlay !== null)) throw bad("measurement.underlay without a measurement or an underlay");
-      return run(supabase.from("gutter_measurements").update({ underlay: u }).eq("id", id).eq("company_id", companyId));
+      // an update RLS does not let see the row changes nothing and says nothing: read back, none — refused (review of #4709 №4)
+      const res = await supabase.from("gutter_measurements").update({ underlay: u }).eq("id", id).eq("company_id", companyId).select("id");
+      await run(Promise.resolve(res));
+      if (!Array.isArray(res.data) || !res.data.length) throw new PermanentError("gutters: measurement.underlay — no such measurement for me", 403, "42501");
+      return;
     }
     case K.eSave: {
       const e = isObj(p.e) ? elementFromRow({ ...p.e, measurement_id: p.e.measurementId }) : null;

@@ -205,7 +205,13 @@ export interface Underlay {
   scale: { a: Pt; b: Pt; lengthIn: number } | null;
   opacity?: number;
   at?: Pt;
+  /** keys a newer version added (spec 83 §8 №5: the JSON grows without a migration) — kept and written back as they came (rule 16) */
+  [more: string]: unknown;
 }
+
+const KNOWN = new Set(["photoId", "corners", "paper", "landscape", "scale", "opacity", "at"]);
+/** the photo's id is a file id (the server's trigger casts it to uuid: anything else is refused there) */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const ptOf = (v: unknown): Pt | null => (Array.isArray(v) && v.length === 2 && finite(v as Pt) ? [v[0] as number, v[1] as number] : null);
@@ -214,10 +220,10 @@ const ptOf = (v: unknown): Pt | null => (Array.isArray(v) && v.length === 2 && f
  * What was read (the server's column, the phone's copy, an op's payload) → an underlay that can be drawn, or null. The server keeps
  * only what holds the data together (a photo, four corners, a paper of the list); the numbers are checked here (spec 83 §5.2): corners
  * that are no sheet — no underlay; a scale that gives no number — no scale (calibrate again); an opacity or a place that is not
- * one — left out. Never a wrong number.
+ * one — left out. Never a wrong number. Keys this version does not know are kept as they came (a newer phone's, rule 16).
  */
 export function underlayFromJson(v: unknown): Underlay | null {
-  if (!isRec(v) || typeof v.photoId !== "string" || !v.photoId) return null;
+  if (!isRec(v) || typeof v.photoId !== "string" || !UUID.test(v.photoId)) return null;
   if (typeof v.paper !== "string" || !Object.prototype.hasOwnProperty.call(PAPERS, v.paper)) return null;
   if (!Array.isArray(v.corners) || v.corners.length !== 4) return null;
   const c = v.corners.map(ptOf);
@@ -231,5 +237,6 @@ export function underlayFromJson(v: unknown): Underlay | null {
   const scale = a && b && calibrate(a, b, lengthIn) ? { a, b, lengthIn } : null;
   const opacity = typeof v.opacity === "number" && v.opacity >= 0 && v.opacity <= 1 ? v.opacity : undefined;
   const at = ptOf(v.at);
-  return { photoId: v.photoId, corners, paper: v.paper as Paper, landscape: v.landscape === true, scale, ...(opacity !== undefined ? { opacity } : {}), ...(at ? { at } : {}) };
+  const more = Object.fromEntries(Object.entries(v).filter(([k]) => !KNOWN.has(k)));
+  return { ...more, photoId: v.photoId, corners, paper: v.paper as Paper, landscape: v.landscape === true, scale, ...(opacity !== undefined ? { opacity } : {}), ...(at ? { at } : {}) };
 }

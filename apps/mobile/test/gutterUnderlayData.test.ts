@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Call = { table: string; verb: string; row?: unknown; eq: [string, unknown][] };
 const calls: Call[] = [];
+const answer = { rows: [{ id: "m1" }] as unknown[] };
 vi.mock("@/cloud/client", () => ({
   supabase: {
     from: (table: string) => {
@@ -18,7 +19,8 @@ vi.mock("@/cloud/client", () => ({
         upsert: (row: unknown) => ((c.verb = "upsert"), (c.row = row), chain),
         update: (row: unknown) => ((c.verb = "update"), (c.row = row), chain),
         eq: (k: string, v: unknown) => (c.eq.push([k, v]), chain),
-        then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ error: null, status: 204 }).then(ok, no),
+        select: () => ((c.verb += "+select"), chain),
+        then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ error: null, status: 200, data: answer.rows }).then(ok, no),
       };
       return chain;
     },
@@ -29,9 +31,14 @@ import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, mea
 import { underlayFromJson, type Underlay } from "../src/modules/gutters/canvas/underlay";
 import type { DB } from "../src/data/types";
 import { markUndo } from "../src/data/undo";
+import { makeModuleStore } from "../src/modules/gutters/canvas/moduleStore";
+import { coalesceAt } from "../src/data/outboxCoalesce";
+import type { Op } from "../src/cloud/ops";
+import type { OwnedItem } from "../src/data/outboxOwner";
 
+const PLAN = "0b6f1c2e-5d1a-4f6e-9b1a-2c3d4e5f6a7b";
 const U: Underlay = {
-  photoId: "p-plan",
+  photoId: PLAN,
   corners: [[100, 120], [3900, 80], [3950, 2900], [60, 2950]],
   paper: "tabloid",
   landscape: true,
@@ -43,9 +50,10 @@ function fakeStore(m: Record<string, unknown> = M) {
   const s = {
     db: {
       moduleData: { gutters: { measurements: [m], elements: [] } },
+      leads: [],
       files: [
         { id: "p1", kind: "photo", measurementId: "m1", at: "2026-12-19T01:00:00Z" },
-        { id: "p-plan", kind: "photo", measurementId: "m1", at: "2026-12-19T01:01:00Z" },
+        { id: PLAN, kind: "photo", measurementId: "m1", at: "2026-12-19T01:01:00Z" },
       ],
     } as unknown as DB,
     ops: [] as { kind: string; payload: Record<string, unknown>; coalesceKey?: string }[],
@@ -58,14 +66,16 @@ function fakeStore(m: Record<string, unknown> = M) {
   };
   return s;
 }
-beforeEach(() => void (calls.length = 0));
+beforeEach(() => void ((calls.length = 0), (answer.rows = [{ id: "m1" }])));
 
 describe("underlayFromJson — what is read is drawn, or nothing", () => {
-  it("a whole underlay as kept; unknown keys left out", () => {
-    expect(underlayFromJson({ ...U, opacity: 0.5, at: [12, -30], extra: 1 })).toEqual({ ...U, opacity: 0.5, at: [12, -30] });
+  it("a whole underlay as kept; keys of a newer version kept as they came (rule 16: written back, never wiped)", () => {
+    expect(underlayFromJson({ ...U, opacity: 0.5, at: [12, -30], rotation: 90 })).toEqual({ ...U, opacity: 0.5, at: [12, -30], rotation: 90 });
+    // a known key with a bad value is dropped, not kept as «unknown»
+    expect(underlayFromJson({ ...U, opacity: 7 })).not.toHaveProperty("opacity");
   });
   it("without what the server requires, or with corners that are no sheet — null", () => {
-    for (const bad of [null, 1, [], {}, { ...U, photoId: "" }, { ...U, paper: "b5" }, { ...U, corners: U.corners.slice(0, 3) },
+    for (const bad of [null, 1, [], {}, { ...U, photoId: "" }, { ...U, photoId: "p-plan" }, { ...U, paper: "b5" }, { ...U, corners: U.corners.slice(0, 3) },
       { ...U, corners: [[0, 0], [10, 10], [10, 0], [0, 10]] }, { ...U, corners: [[0, 0], [1, 0], ["x", 1], [0, 1]] }])
       expect(underlayFromJson(bad)).toBeNull();
   });
@@ -125,6 +135,45 @@ describe("setUnderlay — its own op", () => {
   });
 });
 
+describe("the canvas's save keeps it (review №1)", () => {
+  it("a drawing change (ready → draft) and a new name: measurement.save on the phone leaves the underlay, its photo stays out of the strip", async () => {
+    const st = fakeStore({ ...M, status: "ready", underlay: U });
+    const ms = makeModuleStore(() => st as never, "m1");
+    await ms.load();
+    const E = { id: "e1", measurementId: "m1", kind: "run" as const, geom: { a: [0, 0], b: [480, 0] }, attrs: {}, confidence: "drawn" as const };
+    await ms.save({ ...M, label: "Front" }, { save: [E], remove: [] });
+    const m = gutterData(st.db).measurements[0]!;
+    expect(m).toMatchObject({ status: "draft", label: "Front", underlay: U });
+    expect(st.ops.filter((o) => o.kind === K.mSave).every((o) => !("underlay" in (o.payload.m as object)))).toBe(true);
+    expect(photosOf(st.db, "m1").map((f) => f.id)).toEqual(["p1"]);
+    expect(byPlan(m)).toBe(true);
+  });
+  it("a sheet that is no sheet from the screen is never queued (the server would refuse it and hold the queue)", () => {
+    const st = fakeStore();
+    expect(setUnderlay(st, "m1", { ...U, corners: [[0, 0], [10, 10], [10, 0], [0, 10]] })).toBeNull();
+    expect(setUnderlay(st, "m1", { ...U, corners: [[Number.NaN, 0], [1, 0], [1, 1], [0, 1]] })).toBeNull();
+    expect(st.ops).toEqual([]);
+  });
+  it("the same underlay with its keys in another order — no op", () => {
+    const st = fakeStore({ ...M, underlay: U });
+    const { photoId, ...rest } = U;
+    expect(setUnderlay(st, "m1", { ...rest, photoId } as Underlay)).toBeNull();
+  });
+});
+
+describe("the queue: a new underlay is not folded in front of its own photo (coalesceAt)", () => {
+  const who = { userId: "u1", companyId: "c1" };
+  const P2 = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+  const M1 = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a";
+  const uOp = (photoId: string): Op => ({ k: "module.op", module: "gutters", kind: K.mUnderlay, payload: { id: M1, underlay: { ...U, photoId } }, coalesceKey: `underlay:${M1}` }) as Op;
+  const item = (id: string, op: Op, made?: string[]): OwnedItem => ({ id, op, owner: who, ...(made ? { made } : {}) }) as OwnedItem;
+  it("the photo of the new one between them — not folded (it would go before its photo); nothing between — folded", () => {
+    const photo = item("q2", { k: "module.op", module: "gutters", kind: K.pAdd, payload: { f: { id: P2, measurementId: M1 } } } as Op, [P2]);
+    expect(coalesceAt([item("q1", uOp(PLAN)), photo], uOp(P2), who, null)).toBe(-1);
+    expect(coalesceAt([item("q1", uOp(PLAN))], uOp(PLAN), who, null)).toBe(0);
+  });
+});
+
 describe("guttersOps measurement.underlay → one column of my company's row", () => {
   const run = async (p: PromiseLike<{ error: unknown }>) => void (await p);
   const ctx = { companyId: "c1", userId: "u1", run };
@@ -132,9 +181,13 @@ describe("guttersOps measurement.underlay → one column of my company's row", (
     await guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: U } }, ctx);
     await guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: null } }, ctx);
     expect(calls.map((c) => [c.table, c.verb, c.row, c.eq])).toEqual([
-      ["gutter_measurements", "update", { underlay: U }, [["id", "m1"], ["company_id", "c1"]]],
-      ["gutter_measurements", "update", { underlay: null }, [["id", "m1"], ["company_id", "c1"]]],
+      ["gutter_measurements", "update+select", { underlay: U }, [["id", "m1"], ["company_id", "c1"]]],
+      ["gutter_measurements", "update+select", { underlay: null }, [["id", "m1"], ["company_id", "c1"]]],
     ]);
+  });
+  it("a row I may not see (RLS): no row changed — refused, not a silent «done» (review №4)", async () => {
+    answer.rows = [];
+    await expect(guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: U } }, ctx)).rejects.toMatchObject({ name: "PermanentError", code: "42501" });
   });
   it("no id, or an underlay that is not one — the phone's «no», nothing sent", async () => {
     for (const payload of [{ underlay: U }, { id: "m1", underlay: { photoId: "x" } }, { id: "m1" }])
@@ -146,7 +199,7 @@ describe("guttersOps measurement.underlay → one column of my company's row", (
 describe("the photo strip and «по чертежу»", () => {
   it("the underlay's photo is not a photo of the measurement", () => {
     expect(photosOf(fakeStore({ ...M, underlay: U }).db, "m1").map((f) => f.id)).toEqual(["p1"]);
-    expect(photosOf(fakeStore().db, "m1").map((f) => f.id)).toEqual(["p1", "p-plan"]);
+    expect(photosOf(fakeStore().db, "m1").map((f) => f.id)).toEqual(["p1", PLAN]);
   });
   it("by the plan: an underlay and not checked with a tape", () => {
     expect(byPlan({ ...M, underlay: U })).toBe(true);
