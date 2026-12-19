@@ -9,7 +9,7 @@
  * so the screen takes the whole photo through ONE 3×3 matrix — drawn by the platform as a perspective transform.
  */
 import { drawing } from "@octo/design-tokens";
-import type { H, Pt } from "./underlay";
+import { calibrate, straighten, type H, type Paper, type Pt } from "./underlay";
 
 export const UNDERLAY_BOX = 1000;
 
@@ -43,3 +43,15 @@ export function matrix4(g: H): number[] {
 
 /** the photo's four corners (0..1) in the layout box, the order the straightening takes */
 export const boxCorners = (c: readonly [Pt, Pt, Pt, Pt]): [Pt, Pt, Pt, Pt] => c.map((p) => [p[0] * UNDERLAY_BOX, p[1] * UNDERLAY_BOX] as Pt) as [Pt, Pt, Pt, Pt];
+
+/** the plan's sheet on the canvas — its four corners, inches of the house (top-left, top-right, bottom-right, bottom-left; the canvas's y runs UP, the sheet hangs
+ *  down from `at`) — for the view to take in (the canvas opens on the plan, not on empty ground beside it); none while the sheet or its scale is not there */
+export function planBounds(u: { corners: readonly [Pt, Pt, Pt, Pt]; paper: Paper; landscape: boolean; scale: { a: Pt; b: Pt; lengthIn: number } | null; at?: Pt }): Pt[] {
+  const sc = u.scale ? calibrate(u.scale.a, u.scale.b, u.scale.lengthIn) : null;
+  const sheet = sc ? straighten(boxCorners(u.corners), u.paper, u.landscape) : null;
+  if (!sc || !sheet) return [];
+  const [x, y] = u.at ?? [0, 0];
+  const w = sheet.size[0] * sc;
+  const h = sheet.size[1] * sc;
+  return [[x, y], [x + w, y], [x + w, y - h], [x, y - h]];
+}

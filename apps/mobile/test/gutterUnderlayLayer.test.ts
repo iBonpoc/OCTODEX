@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { drawing } from "@octo/design-tokens";
 import { apply, photoToCanvas, straighten, type Pt } from "../src/modules/gutters/canvas/underlay";
-import { boxCorners, matrix4, photoToScreen, underlayOpacityOf, UNDERLAY_BOX } from "../src/modules/gutters/canvas/underlayPlace";
+import { boxCorners, matrix4, planBounds, photoToScreen, underlayOpacityOf, UNDERLAY_BOX } from "../src/modules/gutters/canvas/underlayPlace";
 import { toScreen } from "../src/modules/gutters/canvas/scene";
 
 const CORNERS: [Pt, Pt, Pt, Pt] = [[0.12, 0.08], [0.86, 0.14], [0.91, 0.92], [0.06, 0.88]];
@@ -55,5 +55,14 @@ describe("unit:gutterUnderlayLayer — the plan on the screen", () => {
     expect(underlayOpacityOf(undefined, false)).toBe(drawing.underlayOpacity);
     expect(underlayOpacityOf(undefined, true)).toBe(drawing.underlayOpacityDark);
     expect(underlayOpacityOf(7, true)).toBe(drawing.underlayOpacityDark);
+  });
+  it("the plan's sheet on the canvas for the view to take in: its corners, hanging down from `at`; none without a scale", () => {
+    const u = { corners: CORNERS, paper: "letter" as const, landscape: false, scale: { a: [1, 1] as Pt, b: [7, 1] as Pt, lengthIn: 240 }, at: [10, 20] as Pt };
+    const b = planBounds(u);
+    expect(b).toHaveLength(4);
+    expect(b[0]).toEqual([10, 20]);
+    expect(b[1]![0]).toBeCloseTo(10 + 8.5 * 40, 6); // 40 house-in per paper-in
+    expect(b[3]![1]).toBeCloseTo(20 - 11 * 40, 6);
+    expect(planBounds({ ...u, scale: null })).toEqual([]);
   });
 });
