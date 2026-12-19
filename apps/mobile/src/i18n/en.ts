@@ -6825,4 +6825,6 @@ export const en: Dict = {
   "e4590.pickMany": "Select several",
   // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
   "plan.rej.notPaid": "The plan is not paid — the change waits on this phone and is saved right after the payment. Nothing is lost",
+  // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
+  "plan.rej.title": "Changes not on the server yet: the plan is not paid ({count})",
 };
