@@ -77,14 +77,14 @@ export function ButtonsSection() {
         <SectionTitle title={t("ds.cv.title")} />
         <View testID="showcase-btn-plate" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.plate")}</T>
-          <SummaryPlate label="86′ · 3 · 30′" onPress={press} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="channel" text="86′" />
+          <SummaryPlate label="86′ · 30′" onPress={press} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
+            <PlateStat icon="xsK" text="86′" />
             <PlateSep />
             <PlateStat icon="downspout" text="30′" />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press}>
-            <PlateStat icon="channel" text="86′" />
+            <PlateStat icon="xsK" text="86′" />
             <PlateSep />
             <PlateStat icon="downspout" text="30′" />
           </SummaryPlate>

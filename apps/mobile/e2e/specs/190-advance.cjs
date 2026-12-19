@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await h.go("/receipt/e2e-adv-190");
   await p.getByTestId("rcpt-advance-hint").locator("visible=true").first().waitFor({ timeout: 5000 });
   await p.getByTestId("rcpt-advance").locator("visible=true").first().waitFor({ timeout: 3000 });
-  await p.getByTestId("rcpt-apply").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("rcpt-apply").locator("visible=true").first().click();
   const sheet = h.sheet();
   await sheet.getByTestId("advance-form").waitFor({ timeout: 5000 });
   const row = sheet.getByTestId(`advance-inv-${inv.id}`);
