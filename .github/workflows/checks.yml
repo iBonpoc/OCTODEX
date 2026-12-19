@@ -335,6 +335,9 @@ jobs:
         working-directory: apps/mobile
         env:
           SPECS: ${{ needs.changes.outputs.specs }}
+          # #4741 мера Г: a red spec run is repeated ONCE on a pull request only (e2e/flaky.cjs); green on the retry is named FLAKY in the
+          # summary, never hidden. The nightly full matrix, a push to main and a manual run are strict: no retry
+          E2E_RETRY: ${{ github.event_name == 'pull_request' && '1' || '' }}
           # CHECKS §9 №87: a failed run of these specs keeps a Playwright trace in the artifact (e2e/traceOnFail.cjs); only the
           # specs whose red is not understood yet — tracing costs CPU. Take a spec off once its cause is found
           E2E_TRACE_SPECS: 37-service-categories.cjs 480-gutters-done-slow-network.cjs 12-tech-day.cjs 284-invoice-void.cjs 283-contract-invoices-tax.cjs 164-estimate-send-check.cjs 304-estimate-editor-drag.cjs

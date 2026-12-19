@@ -15,6 +15,7 @@ const { chromium } = require("playwright");
 const { serveDist } = require("./serve.cjs");
 const { helpers } = require("./h.cjs");
 const settleStats = require("./settle.cjs").stats;
+const flaky = require("./flaky.cjs");
 
 // The clock (e2e/clock.cjs): before each spec the specs' Date is moved to the spec's start (noon of the company's day by
 // default); installClock puts a browser context on the same clock. `shift` is 0 for a spec on the real time.
@@ -81,11 +82,10 @@ async function waitPastCompanyMidnight() {
     .filter((_, i) => i % shardN === shardK - 1);
   let failed = 0;
   let runs = 0;
-  for (const layout of layouts)
-  for (const file of specs) {
-    // a spec that loops over widths/themes itself (08-layouts) runs once
-    if (require(path.join(__dirname, "specs", file)).ownLayouts && (layout !== layouts[0] || process.env.E2E_OWN_LAYOUTS === "0")) continue;
-    runs++;
+  const flakyRuns = [];
+  // one spec run in one layout in a fresh context; null = green, else the error text (#4741 мера Г: a red run may be repeated once)
+  const runOne = async (file, layout) => {
+    let problem = null;
     const spec = require(path.join(__dirname, "specs", file));
     startClock(spec);
     // only a spec on the real time can start near the company's midnight
@@ -155,18 +155,36 @@ async function waitPastCompanyMidnight() {
       if (left.length) throw new Error(left.join("\n"));
       console.log(`✓ ${tag} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
     } catch (e) {
-      failed++;
+      problem = String(e.message || e);
       runFailed = true;
       await page.screenshot({ path: path.join(OUT, `${file}-${layout.width}-${layout.theme}-FAIL.png`) }).catch(() => {});
       console.log(`✗ ${tag}\n  ${String(e.message || e).split("\n").slice(0, 6).join("\n  ")}`);
     }
     await stopTrace(runFailed);
     await ctx.close();
+    return problem;
+  };
+  for (const layout of layouts)
+  for (const file of specs) {
+    // a spec that loops over widths/themes itself (08-layouts) runs once
+    if (require(path.join(__dirname, "specs", file)).ownLayouts && (layout !== layouts[0] || process.env.E2E_OWN_LAYOUTS === "0")) continue;
+    runs++;
+    let problem = await runOne(file, layout);
+    // #4741 мера Г: only on a pull request (E2E_RETRY=1), once; green on the retry is named FLAKY, never hidden (e2e/flaky.cjs)
+    if (flaky.shouldRetry({ enabled: flaky.retryEnabled(process.env), attempt: 1, red: problem !== null })) {
+      const tag = `${file} @${layout.width} ${layout.theme}`;
+      console.log(`  ↻ повтор (один): ${tag}`);
+      const again = await runOne(file, layout);
+      if (again === null) flakyRuns.push({ tag, firstError: problem });
+      problem = again;
+    }
+    if (problem !== null) failed++;
   }
+  flaky.report(flakyRuns, { out: OUT, summaryFile: process.env.GITHUB_STEP_SUMMARY });
   await browser.close();
   server.close();
   if (settleStats.capped) console.log(`\n⚠ settle was ended by its real-time cap ${settleStats.capped} time(s): a page that never went quiet`);
   if (!runs) { console.error("no spec ran — check the spec filter / --shard"); process.exit(2); }
-  console.log(failed ? `\n${failed} of ${runs} spec runs FAILED` : `\nALL ${runs} E2E SPEC RUNS PASSED (${layouts.map((l) => `${l.width} ${l.theme}`).join(", ")})`);
+  console.log(failed ? `\n${failed} of ${runs} spec runs FAILED` : `\nALL ${runs} E2E SPEC RUNS PASSED (${layouts.map((l) => `${l.width} ${l.theme}`).join(", ")})${flakyRuns.length ? ` — ⚠ ${flakyRuns.length} FLAKY (green only on the retry)` : ""}`);
   process.exit(failed ? 1 : 0);
 })();
