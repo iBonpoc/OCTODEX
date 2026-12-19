@@ -877,6 +877,7 @@ export const en: Dict = {
   "estSend.no_service": "The client is marked «Do not service» — the estimate cannot be sent.",
   "estSend.slow": "The server did not answer. Close «Send» and open it again.",
   "estSend.server": "The link is not ready. Close «Send» and open it again.",
+  "estSend.stuck": "The estimate has unsent changes — open «Queue» and try again.",
   "estSend.portalNotReady": "This link was not found or is not ready yet. If it was just sent, refresh the page; otherwise ask the company to send a new one.",
   "estSend.portalRetry": "Refresh",
   "portal.preview": "This is what the client sees by the link",

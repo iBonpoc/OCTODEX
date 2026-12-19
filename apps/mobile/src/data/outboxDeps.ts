@@ -256,7 +256,9 @@ export function waitingFor(items: readonly OwnedItem[], who: Owner | null, id: s
 export function releaseOpsOf<T extends OwnedItem>(items: readonly T[], who: Owner | null, id: string): T[] {
   const past = new Date(0).toISOString();
   const mineIds = new Set(mineOf(items, who).map((o) => o.id));
-  return items.map((o) => (mineIds.has(o.id) && allIdsOf(o.op).has(id) && o.at !== past ? { ...o, at: past } : o));
+  return items.map((o) => (mineIds.has(o.id) && isEstimateOp(o) && allIdsOf(o.op).has(id) && o.at !== past ? { ...o, at: past } : o));
 }
-/** the person's ops still waiting that are about this object */
-export const opsAbout = (items: readonly OwnedItem[], who: Owner | null, id: string): OwnedItem[] => mineOf(items, who).filter((o) => allIdsOf(o.op).has(id));
+/** only the estimate's own changes («estimate.*»): a note or a task that mentions the estimate does not have to be on the server for its link */
+const isEstimateOp = (o: OwnedItem) => String((o.op as { k?: string }).k ?? "").startsWith("estimate.");
+/** the person's ops still waiting that change this estimate (the link needs the estimate on the server) */
+export const opsAbout = (items: readonly OwnedItem[], who: Owner | null, id: string): OwnedItem[] => mineOf(items, who).filter((o) => isEstimateOp(o) && allIdsOf(o.op).has(id));

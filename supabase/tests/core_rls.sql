@@ -25028,6 +25028,12 @@ update public.estimates set current_version_id = 'e4828000-0000-4000-8000-000000
 select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 a tech does not publish a link');
 :as_owner_b
 select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 another company does not');
+:as_sales_a
+select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 a salesman does not publish a link of an estimate that is not his deal');
+:as_office_a
+select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') as t4828_office \gset
+select tst.ok(length(:'t4828_office') = 48, 'T4828 the office (not the owner) gets the link too');
+select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-0000000000ff')$q$, '%only the office or the director%', 'T4828 a missing estimate — the same refusal');
 :as_owner_a
 select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') as t4828_tok \gset
 select tst.ok(length(:'t4828_tok') = 48, 'T4828 the owner gets a 192-bit link');
@@ -25041,6 +25047,26 @@ select tst.ok(public.send_estimate('e4828000-0000-4000-8000-000000000001', :'t48
 select tst.ok((select status = 'sent' from public.estimates where id = 'e4828000-0000-4000-8000-000000000001'), 'T4828 …and only now it is sent');
 select public.revoke_estimate_link('e4828000-0000-4000-8000-000000000001');
 select tst.ok(public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') <> :'t4828_tok', 'T4828 after a revoke a NEW link is made, never the old one');
+-- a signed estimate: no new link, the current one comes back; a deleted one — the same refusal as a missing one
+:as_super
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = 'e4828000-0000-4000-8000-000000000001';
+set session_replication_role = origin;
+:as_owner_a
+select tst.ok(public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') is not null, 'T4828 a signed estimate: the current link comes back, nothing new');
+:as_super
+set session_replication_role = replica;
+update public.estimates set status = 'draft', deleted_at = now() where id = 'e4828000-0000-4000-8000-000000000001';
+set session_replication_role = origin;
+:as_owner_a
+select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 a deleted estimate — the same refusal');
+-- a client «do not service» gets no new link (the token trigger refuses)
+:as_super
+update public.estimates set deleted_at = null where id = 'e4828000-0000-4000-8000-000000000001';
+delete from app.estimate_tokens where estimate_id = 'e4828000-0000-4000-8000-000000000001';
+update public.customers set status = 'do_not_service', do_not_service_reason = 'T4828' where id = 'c4828000-0000-4000-8000-000000000001';
+:as_owner_a
+select tst.dns($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, 'T4828 a client «do not service»: no link is made');
 select tst.ok(not has_function_privilege('anon', 'public.publish_estimate_link(uuid)', 'EXECUTE')
           and has_function_privilege('authenticated', 'public.publish_estimate_link(uuid)', 'EXECUTE'), 'T4828 not for anon (rule 18)');
 rollback;

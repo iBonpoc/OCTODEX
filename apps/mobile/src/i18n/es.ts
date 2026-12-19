@@ -877,6 +877,7 @@ export const es: Dict = {
   "estSend.no_service": "El cliente está en «No atender» — no se puede enviar el presupuesto.",
   "estSend.slow": "El servidor no respondió. Cierre «Enviar» y ábralo otra vez.",
   "estSend.server": "El enlace no está listo. Cierre «Enviar» y ábralo otra vez.",
+  "estSend.stuck": "El presupuesto tiene cambios sin enviar — abra «Cola» e inténtelo de nuevo.",
   "estSend.portalNotReady": "No se encontró el enlace o aún no está listo. Si lo acaban de enviar, actualice la página; si no, pida a la empresa un enlace nuevo.",
   "estSend.portalRetry": "Actualizar",
   "portal.preview": "Así ve el cliente el presupuesto por el enlace",

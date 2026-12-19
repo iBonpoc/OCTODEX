@@ -16,7 +16,9 @@ as $$
 declare e public.estimates; v_token text;
 begin
   select * into e from public.estimates where id = p_estimate_id and deleted_at is null for update;
-  if not found or not app.is_staff(e.company_id) or not app.can_edit_estimate(e.id) then
+  -- a salesman only on the estimate of his own deal (as the money views, 20261117560000); a deleted or missing estimate — the same refusal
+  if not found or not app.is_staff(e.company_id) or not app.can_edit_estimate(e.id)
+     or (app.has_role(e.company_id, array['sales']) and not app.sales_deal_estimate(e.id)) then
     raise exception 'only the office or the director sends an estimate' using errcode = '42501';
   end if;
   v_token := app.estimate_current_token(e.id);

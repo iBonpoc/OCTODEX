@@ -33,3 +33,73 @@ describe("unit:releaseOpsOf — only the estimate's own ops go now", () => {
     expect(opsAbout([], OWNER, EST)).toEqual([]);
   });
 });
+
+describe("unit:releaseOpsOf — only the estimate's own changes", () => {
+  it("a note or a task that mentions the estimate is not released and not waited for", () => {
+    const q = [item("n", { k: "note.add", subjectType: "estimate", subjectId: EST, body: "x" }), item("e", { k: "estimate.save", id: EST })];
+    const out = releaseOpsOf(q, OWNER, EST);
+    expect(out.find((o) => o.id === "n")!.at).toBe(q[0]!.at);
+    expect(out.find((o) => o.id === "e")!.at).toBe(new Date(0).toISOString());
+    expect(opsAbout(q, OWNER, EST).map((o) => o.id)).toEqual(["e"]);
+  });
+});
+
+import { publishFlow, type PublishDeps } from "../src/features/publishLink";
+
+describe("unit:publishFlow — the order of making the link live (offline / stuck / timeout / success)", () => {
+  const deps = (over: Partial<PublishDeps> = {}, log: string[] = []): PublishDeps => {
+    let t = 0;
+    return {
+      cloud: true,
+      online: () => true,
+      localToken: () => "local-token",
+      release: () => void log.push("release"),
+      waiting: () => ({ count: 0, stuck: false }),
+      nudge: () => void log.push("nudge"),
+      rpc: async () => (log.push("rpc"), { ok: true, token: "server-token" }),
+      now: () => t,
+      sleep: async (ms) => void (t += ms),
+      waitMs: 1000,
+      ...over,
+    };
+  };
+  it("success: release → rpc, the server's token", async () => {
+    const log: string[] = [];
+    expect(await publishFlow(deps({}, log))).toEqual({ ok: true, token: "server-token" });
+    expect(log).toEqual(["release", "rpc"]);
+  });
+  it("offline: nothing asked, not even in the demo", async () => {
+    const log: string[] = [];
+    expect(await publishFlow(deps({ online: () => false }, log))).toEqual({ ok: false, reason: "offline" });
+    expect(await publishFlow(deps({ online: () => false, cloud: false }, log))).toEqual({ ok: false, reason: "offline" });
+    expect(log).toEqual([]);
+  });
+  it("demo: a local token at once, no server", async () => {
+    const log: string[] = [];
+    expect(await publishFlow(deps({ cloud: false }, log))).toEqual({ ok: true, token: "local-token" });
+    expect(log).toEqual([]);
+  });
+  it("a stuck change of the estimate: at once, no waiting, no server call", async () => {
+    const log: string[] = [];
+    expect(await publishFlow(deps({ waiting: () => ({ count: 1, stuck: true }) }, log))).toEqual({ ok: false, reason: "stuck" });
+    expect(log).toEqual([]);
+  });
+  it("the estimate's own changes go first: waits until they are on the server, then asks", async () => {
+    const log: string[] = [];
+    let left = 2;
+    const r = await publishFlow(deps({ waiting: () => ({ count: left > 0 ? left-- : 0, stuck: false }) }, log));
+    expect(r).toEqual({ ok: true, token: "server-token" });
+    expect(log[0]).toBe("release");
+    expect(log.at(-1)).toBe("rpc");
+    expect(log.includes("nudge")).toBe(true);
+  });
+  it("they do not reach the server in time: «slow», the server is not asked", async () => {
+    const log: string[] = [];
+    expect(await publishFlow(deps({ waiting: () => ({ count: 1, stuck: false }) }, log))).toEqual({ ok: false, reason: "slow" });
+    expect(log.includes("rpc")).toBe(false);
+  });
+  it("the server's own refusal / timeout comes through", async () => {
+    expect(await publishFlow(deps({ rpc: async () => ({ ok: false, reason: "slow" }) }))).toEqual({ ok: false, reason: "slow" });
+    expect(await publishFlow(deps({ rpc: async () => ({ ok: false, reason: "no_service" }) }))).toEqual({ ok: false, reason: "no_service" });
+  });
+});

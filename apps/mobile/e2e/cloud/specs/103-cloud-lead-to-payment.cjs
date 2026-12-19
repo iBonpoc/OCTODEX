@@ -110,7 +110,8 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
 
   // S10: a payment on it
   await h.go(`/invoice/${inv.id}`);
-  await p.getByRole("button", { name: "Принять оплату" }).click();
+  // #4847: the main button of the invoice is found by its testID (its words are the template's: «Принять $…», the bottom bar on a phone)
+  await p.getByTestId("invoice-take-payment").locator("visible=true").first().click();
   await p.waitForTimeout(300);
   await h.sheet().locator('input[inputmode="decimal"]').fill(String(inv.total_cents / 100));
   await h.sheet().getByRole("radio", { name: "Наличные" }).click();

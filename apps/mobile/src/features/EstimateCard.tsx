@@ -844,7 +844,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
  * once (MAP §13 п.1: no countdown, the press is the confirmation) and the sheet goes; the send's own toast carries «Вернуть» for a
  * draft (rule 5), so the rows carry no `done` of their own.
  */
-type PublishFail = "offline" | "no_service" | "slow" | "server";
+type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server";
 
 function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
   const store = useStore();
@@ -853,7 +853,6 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   // #4828: the client's link is made LIVE on the server when the sheet opens; the ways to send wait for it (no dead link goes out)
   const needsPublish = e.status === "draft" || !!e.linkRevokedAt || !e.token;
   const [link, setLink] = useState<{ state: "making" | "ready" | PublishFail; token?: string }>({ state: needsPublish && store.mode === "cloud" ? "making" : "ready", ...(needsPublish ? {} : { token: e.token }) });
-  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!visible || !needsPublish) return;
     let live = true;
@@ -863,7 +862,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, e.id, tries]);
+  }, [visible, e.id, store.online]);
   const { customer, notes, issues, go: send } = useSendGo(e, force, link.state === "ready" ? link.token : undefined);
   const close = () => {
     setForce(false);
@@ -886,7 +885,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     { key: "copy", title: t("est.menu.copyLink"), icon: "link", dim: why, onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
   ];
   /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
-  const look: ActionItem[] = e.token && link.state === "ready" ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${e.token}`) }] : [];
+  const look: ActionItem[] = link.state === "ready" && link.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${link.token}`) }] : [];
   return (
     <Sheet visible={visible} onClose={close} title={t("ue.send")}>
       <View style={{ gap: space[3] }}>

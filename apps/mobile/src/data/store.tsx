@@ -76,6 +76,7 @@ import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, rel
 const PUBLISH_WAIT_MS = 12_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
+import { publishFlow } from "@/features/publishLink";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
@@ -1570,22 +1571,31 @@ export function StoreProvider({
 
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
-    async (id: ID): Promise<PublishLink> => {
-      const cur = dbRef.current.estimates.find((e) => e.id === id);
-      if (mode !== "cloud") return { ok: true, token: cur?.token && !cur.linkRevokedAt ? cur.token : newToken() };
-      if (!onlineRef.current) return { ok: false, reason: "offline" };
-      // the estimate's own ops go now (not after the «Отменить» window), and the call waits until they are on the server
-      setOutbox((prev) => (outboxRef.current = releaseOpsOf(prev, whoRef.current, id)));
-      nextTry.current = 0;
-      const until = Date.now() + PUBLISH_WAIT_MS;
-      while (opsAbout(outboxRef.current, whoRef.current, id).length > 0) {
-        if (Date.now() > until) return { ok: false, reason: "slow" };
-        void flush();
-        await new Promise((r) => setTimeout(r, 300));
-      }
-      return publishEstimateLinkRpc(id);
-    },
-    [mode, flush, setOutbox],
+    (id: ID): Promise<PublishLink> =>
+      publishFlow({
+        cloud: mode === "cloud",
+        online: () => onlineRef.current,
+        localToken: () => {
+          const cur = dbRef.current.estimates.find((e) => e.id === id);
+          return cur?.token && !cur.linkRevokedAt ? cur.token : newToken();
+        },
+        // the estimate's own changes go now (not after the «Отменить» window); the other tabs see it at once (outboxTabs)
+        release: () => {
+          setOutbox((prev) => (outboxRef.current = releaseOpsOf(prev, whoRef.current, id)));
+          nextTry.current = 0;
+          void outboxTabs.commit(outboxRef.current);
+        },
+        waiting: () => {
+          const w = opsAbout(outboxRef.current, whoRef.current, id);
+          return { count: w.length, stuck: w.some((o) => !!o.stuck) };
+        },
+        nudge: () => void flush(),
+        rpc: () => publishEstimateLinkRpc(id),
+        now: () => Date.now(),
+        sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+        waitMs: PUBLISH_WAIT_MS,
+      }),
+    [mode, flush, setOutbox, outboxTabs],
   );
 
   useEffect(() => {

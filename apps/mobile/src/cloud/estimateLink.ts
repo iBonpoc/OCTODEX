@@ -5,19 +5,24 @@
  */
 import { supabase } from "./client";
 
-export type PublishLink = { ok: true; token: string } | { ok: false; reason: "offline" | "no_service" | "slow" | "server" };
+/** how long the server may think before «Сервер не ответил» */
+export const RPC_TIMEOUT_MS = 10_000;
+
+export type PublishLink = { ok: true; token: string } | { ok: false; reason: "offline" | "no_service" | "slow" | "stuck" | "server" };
 
 export async function publishEstimateLinkRpc(id: string): Promise<PublishLink> {
   try {
-    const { data, error } = await supabase.rpc("publish_estimate_link", { p_estimate_id: id });
+    // the server does not answer in time — «slow» (the sheet says so), never a hang
+    const { data, error } = await supabase.rpc("publish_estimate_link", { p_estimate_id: id }).abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS));
     if (error) {
       const m = `${error.message ?? ""} ${(error as { hint?: string }).hint ?? ""}`;
       if (/customer_do_not_service/i.test(m)) return { ok: false, reason: "no_service" };
-      if (/fetch|network|timeout|abort/i.test(m)) return { ok: false, reason: "offline" };
+      if (/timeout|abort/i.test(m)) return { ok: false, reason: "slow" };
+      if (/fetch|network/i.test(m)) return { ok: false, reason: "offline" };
       return { ok: false, reason: "server" };
     }
     return typeof data === "string" && data.length >= 20 ? { ok: true, token: data } : { ok: false, reason: "server" };
-  } catch {
-    return { ok: false, reason: "offline" };
+  } catch (e) {
+    return { ok: false, reason: /timeout|abort/i.test(String((e as Error)?.name ?? e)) ? "slow" : "offline" };
   }
 }
