@@ -36,6 +36,9 @@ import { fabItems } from "@/nav/sections";
 import { StatusPicker } from "@/ui/listCard";
 import { useToast } from "@/ui/overlays";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
+import { CardBar } from "@/ui/actionBar";
+import { cardSide } from "@/features/card/cardSide";
+import { useFooterShown } from "@/ui/surfaces";
 import { ContactRow } from "@/ui/contactRow";
 import type { ContactAction } from "@/ui/listCardLayout";
 
@@ -65,6 +68,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const f = useClientFacts(c);
   const { r, office, status } = f;
   const dial = useDialThenAsk();
+  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the «Сейчас» card's step
+  const barOn = useFooterShown();
   const [picking, setPicking] = useState(false);
   const [sheet, setSheet] = useState<null | "tags" | "status" | "people">(null);
   const [calling, setCalling] = useState<CallPreset | null>(null);
@@ -242,6 +247,27 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       <ClientOverview c={c} f={f} onSection={onSection} />
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
+  // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
+  const cardBar = barOn ? (
+    <CardBar
+      testID="client-bar"
+      // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
+      hint={mainStep?.reason ? { text: mainStep.reason, tone: step?.kind === "pay" ? "warn" : "info" } : undefined}
+      side={cardSide({
+        t,
+        id: "client-contact",
+        name: c.name,
+        phone: tel || undefined,
+        address: place ? propertyMapQuery(place) : undefined,
+        onCall: call,
+        onText: () => sms(),
+        onRoute: () => (place ? route(place) : undefined),
+        onFixPhone: () => (office ? router.push(`/client/edit?id=${c.id}`) : toast.show(t("w2b.client.noPhone"))),
+        onFixAddress: () => (canServe(db, c.id) ? setNewProp(newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
+      })}
+      main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID } : undefined}
+    />
+  ) : undefined;
   const statusWord = status === "active" ? t("w2b.client.active") : t(chip.l);
 
   return (
@@ -268,13 +294,14 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
         }}
         // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
-        contact={contact}
+        contact={barOn ? undefined : contact}
+        cardBar={cardBar}
         // #4259: the status a line under the name (no column right of the rule) — «◷ Активный · VIP»: the first tag after it
         statusLine
         subtitle={headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1)[0]?.label}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
         // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
-        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={mainStep} /></>}
+        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={barOn ? undefined : mainStep} /></>}
         sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}

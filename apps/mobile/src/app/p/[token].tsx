@@ -317,8 +317,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
                         ) : null}
                       </Card>
                       {online === inv.id ? (
-                        <StripeCheckout /* ds-allow: a Modal, not a Sheet — the gate and the way out for such Modals are a separate task */
-                          visible
+                        <StripeCheckout
                           token={token}
                           invoiceId={inv.id}
                           title={[inv.number, inv.title].filter(Boolean).join(" · ")}
