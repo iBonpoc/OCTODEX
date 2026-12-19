@@ -286,8 +286,12 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     // an own line on the item itself names no colour (picked by hand, or by an old phone): it holds back every colour of it, as before
     if (n.catalogItemId && (ownItems.has(pairOf(n.catalogItemId, n.source.variant)) || ownItems.has(n.catalogItemId))) continue;
     const at = sectionAt(n.source.section);
-    // before the first module line of a later section; else after the module's last line; else at the end (review №10)
-    const later = out.findIndex((l) => mine(l) && sectionAt(l.source.section) > at);
+    // #4839 (founder 19.12, #4832): the module's lines may be put in an order by hand — then the order is the person's and a new part goes
+    // to the END of its estimate section (after the module's last line); while they stand in the module's own order, a new part takes its
+    // group's place, as before: before the first module line of a later group; else after the module's last line; else at the end (review №10)
+    const modLines = out.filter(mine);
+    const byHand = modLines.some((l, i) => i > 0 && sectionAt(l.source.section) < sectionAt(modLines[i - 1]!.source.section));
+    const later = byHand ? -1 : out.findIndex((l) => mine(l) && sectionAt(l.source.section) > at);
     let pos = later;
     if (later < 0) {
       pos = out.length;

@@ -1015,6 +1015,7 @@ export const es: Dict = {
   "est.sec.moveNone": "Sin sección",
   "est.sec.moved": "Artículo movido",
   "est.sec.moduleBlocked": "La medición define el orden de estos artículos",
+  "est.sec.moduleLineStays": "Una línea de la medición se queda en su sección: solo se puede cambiar su lugar en ella",
   "est.sec.limit": "Máximo 40 secciones",
   "est.sec.nothingToLay": "Nada que agrupar",
   "est.sec.toggle": "Contraer o expandir la sección",

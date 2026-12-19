@@ -169,4 +169,26 @@ exports.run = async (h) => {
   await waitFor(async () => Number((await lineOf(eid, g.id))?.quantity) > q2, "the gutter line took the new quantity");
   const lines2 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
   h.expect(!lines2.some((l) => l.source.key === victim.source.key), `the deleted part is not back (${victim.source.key})`);
+
+  // #4839 (founder 19.12, #4832): the order the person put the measurement's lines in stays at the next «Перенести изменения» (the drag itself —
+  // e2e 304): the module's lines turned upside down in the estimate, the drawing changes again, the update — the same order, a new part at the end
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
+  const o3 = raw.db.estimates.find((e) => e.id === eid).doc.options[0];
+  const at = o3.lines.map((l, i) => (ofM(l, mid) ? i : -1)).filter((i) => i >= 0);
+  const turned = at.map((i) => o3.lines[i]).reverse();
+  at.forEach((i, k) => { o3.lines[i] = turned[k]; });
+  const idsTurned = turned.map((l) => l.id);
+  await h.seed("octo.db.v5", raw);
+  const q3 = Number((await lineOf(eid, g.id))?.quantity);
+  await h.go(`/module/gutters/draw?m=${encodeURIComponent(mid)}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await drawRun(0.6);
+  await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "draft"), "the measurement changed once more");
+  await h.go(`/estimate/${eid}`);
+  await tid("module-gutters-stale-update").getByRole("button").click();
+  await tid("view-estimate-ask-action").getByRole("button").click();
+  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  await waitFor(async () => Number((await lineOf(eid, g.id))?.quantity) > q3, "the gutter line took the new quantity again");
+  const after = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid)).map((l) => l.id);
+  h.expect(after.filter((id) => idsTurned.includes(id)).join(" ") === idsTurned.filter((id) => after.includes(id)).join(" "), "the update kept the hand order of the lines (turned upside down)");
 };

@@ -251,3 +251,26 @@ describe("«Обновить смету» — правки руками и св�
     expect(JSON.stringify(l.source)).not.toMatch(/cost/i);
   });
 });
+
+describe("порядок строк из замера, расставленный вручную (#4839, решение основателя 19.12, #4832)", () => {
+  const key = (l: ModuleLine) => ours(l).key;
+  it("«Обновить» оставляет ручной порядок; новая позиция замера — в конец раздела; ушедшая с чертежа — уходит, остальные не двигаются", () => {
+    const all = linesFromParts(parts, list(), name, uid);
+    const first = all.slice(0, 6);
+    const extra = all[6]!;
+    // the person turned the module's lines upside down (the section's order is theirs now)
+    const byHand = [...first].reverse();
+    const synced = resyncLines(byHand, [...first.slice(1), extra]); // `first[0]` left the drawing, `extra` is new
+    // the removed line is gone (nobody changed it), the others keep their hand order, the new one is at the END of the section
+    expect(synced.map(key)).toEqual([...byHand.filter((l) => l !== first[0]).map(key), key(extra)]);
+  });
+  it("без ручного порядка новая позиция по-прежнему занимает место своей группы (порядок модуля)", () => {
+    const all = linesFromParts(parts, list(), name, uid);
+    // the last line of a group in the middle of the list — the new part comes back before the first line of a later group
+    const hole = all.findIndex((l, i) => i > 1 && i < all.length - 2 && sectionAt(ours(l).section) < sectionAt(ours(all[i + 1]!).section));
+    const without = all.filter((_, i) => i !== hole);
+    const synced = resyncLines(without, all);
+    expect(synced.map(key)).toEqual(all.map(key));
+  });
+});
+

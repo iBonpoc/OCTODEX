@@ -1014,6 +1014,7 @@ export const ru = {
   "est.sec.moveNone": "Без раздела",
   "est.sec.moved": "Позиция перенесена",
   "est.sec.moduleBlocked": "Порядок этих позиций ведёт замер",
+  "est.sec.moduleLineStays": "Позиция замера остаётся в своём разделе — менять можно только её место в нём",
   "est.sec.limit": "Разделов не больше 40",
   "est.sec.nothingToLay": "Нечего раскладывать",
   "est.sec.toggle": "Свернуть или развернуть раздел",

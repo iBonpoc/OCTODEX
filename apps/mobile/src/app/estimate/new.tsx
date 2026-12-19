@@ -632,7 +632,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
     const r = moveLine(option, lineId, { sectionId: key === "__none__" ? undefined : key });
     // only a real refusal speaks; «moved» is said only after a move
-    if (!r.ok) return r.reason === "module" || r.reason === "moduleLine" ? void toast.show(t("est.sec.moduleBlocked")) : undefined;
+    if (!r.ok) return r.reason === "module" || r.reason === "moduleLine" ? void toast.show(t(r.reason === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked")) : undefined;
     setOption(() => r.option);
     toast.show(t("est.sec.moved"), back);
   };
@@ -641,8 +641,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const option = layoutOpt; // the shown layout: a move makes the auto groups the option's own
     if (signed) return "same";
     const refuse = (why: string): DropResult => {
-      toast.show(t("est.sec.moduleBlocked"));
-      void why;
+      // #4839: a line of the measurement stays in its own section; nothing is put into a module's section by hand
+      toast.show(t(why === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked"));
       return "refused";
     };
     if (d.kind === "line") {

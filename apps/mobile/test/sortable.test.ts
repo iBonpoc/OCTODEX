@@ -105,12 +105,33 @@ describe("the page follows a held row (edgeStep, #1245 Б1)", () => {
   });
 });
 
-describe("module lines are not carried (#1245 Б4)", () => {
-  it("a line of the measurement has no handle and no hold — as in «⋯» there is no «Переместить»", () => {
-    const m = opt([L("a1", "A"), { ...L("m1", "A"), source: { module: "gutters", key: "run" } as never }], [{ id: "A", title: "A" }]);
-    expect(viewRows(m).map((r) => dragKind(r))).toEqual(["section", "line", null]);
+describe("module lines are carried inside their own section (#4839, founder 19.12 #4832; was #1245 Б4)", () => {
+  const mod = (id: string, sectionId?: string): CustomLine => ({ ...L(id, sectionId), source: { module: "gutters", key: id } as never });
+  it("a line of the measurement has its handle and its hold — it is a «line» like any", () => {
+    const m = opt([L("a1", "A"), mod("m1", "A")], [{ id: "A", title: "A" }]);
+    expect(viewRows(m).map((r) => dragKind(r))).toEqual(["section", "line", "line"]);
+  });
+  it("inside its own section a module's line takes any place — before another, or at the end", () => {
+    const m = opt([mod("m1", "M"), mod("m2", "M"), mod("m3", "M")], [{ id: "M", kind: "module", module: "gutters" } as never]);
+    const up = moveLine(m, "m3", { sectionId: "M", beforeId: "m1" });
+    expect(up.ok && up.option.lines.map((l) => l.id)).toEqual(["m3", "m1", "m2"]);
+    const end = moveLine(m, "m1", { sectionId: "M" });
+    expect(end.ok && end.option.lines.map((l) => l.id)).toEqual(["m2", "m3", "m1"]);
+  });
+  it("another section (or «без раздела») is the drawing's — refused", () => {
+    const m = opt([mod("m1", "M"), L("a1", "A")], [{ id: "M", kind: "module", module: "gutters" } as never, { id: "A", title: "A" }]);
+    expect(moveLine(m, "m1", { sectionId: "A" })).toMatchObject({ ok: false, reason: "moduleLine" });
+    expect(moveLine(m, "m1", {})).toMatchObject({ ok: false, reason: "moduleLine" });
+  });
+  it("the drop inside the module's section resolves to that section (the held line is not given away by the geometry)", () => {
+    const m = opt([mod("m1", "M"), mod("m2", "M"), mod("m3", "M")], [{ id: "M", kind: "module", module: "gutters" } as never]);
+    const rows = viewRows(m);
+    const key = rowKey(rows.find((r) => r.type === "line" && r.line.id === "m3")!);
+    const d = resolveDrop(rows, key, 1);
+    expect(d).toEqual({ kind: "line", id: "m3", to: { sectionId: "M", beforeId: "m1" } });
   });
 });
+
 
 describe("a drop that changes nothing is no move (#1245 Б3)", () => {
   it("the last subsection let go a little above the middle of its section's last line: the same order", () => {
