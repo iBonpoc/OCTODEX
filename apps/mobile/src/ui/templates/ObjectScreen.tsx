@@ -224,6 +224,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
   return (
     <Screen
       footer={bar ?? undefined}
+      footerFlush={!!p.cardBar && bar === p.cardBar}
       side={side ?? (room ? { node: null, testID: `${p.testID}-room`, empty: true } : undefined)}
       testID={p.testID}
       title={p.header.title}
