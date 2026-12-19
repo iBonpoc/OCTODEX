@@ -1,6 +1,6 @@
 /* Основы: типографика, отступы, размеры, движение, слои. Темы и цвета: theme.css, status.css */
 :root{
- --font:'Onest',system-ui,sans-serif;
+ --font:'Inter',system-ui,sans-serif;
  --fs-display:30px;--fs-title:22px;--fs-heading:17px;--fs-body:15px;--fs-btn:15px;--fs-caption:13px;--fs-micro:12px;--fs-input:16px;--fs-figure:26px;--fs-figure-sm:18px;--tracking-display:-0.02em;--tracking-figure:-0.01em;
  --lh-tight:1.15;--lh-body:1.45;--lh-snug:1.35;
  --fw-regular:400;--fw-medium:500;--fw-semibold:600;--fw-bold:700;

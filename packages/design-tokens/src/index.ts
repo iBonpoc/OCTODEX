@@ -8,15 +8,14 @@ export { extraIcons } from "./extraIcons";
 
 /* ---------- foundation.css ---------- */
 export const font = {
-  /** redesign #2348 (decision 06): the system font — SF on iOS, Roboto on Android, system-ui on the web */
-  /** founder 21.11 (#2350): a geometric sans like his references (Poppins has no Cyrillic → Manrope) */
-  family: "Manrope",
+  /** founder 18.12 (#4694): «Перейти на Inter» — was Manrope (21.11, #2350); Inter has Cyrillic, tabular figures, and reads at 13 */
+  family: "Inter",
   /** RN needs one family per weight (custom fonts ignore fontWeight on Android). */
   families: {
-    regular: "Manrope_400Regular",
-    medium: "Manrope_500Medium",
-    semibold: "Manrope_600SemiBold",
-    bold: "Manrope_700Bold",
+    regular: "Inter_400Regular",
+    medium: "Inter_500Medium",
+    semibold: "Inter_600SemiBold",
+    bold: "Inter_700Bold",
   },
   /** visual language v2 (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами», founder 21.11): the screen title 30/600, a tile's figure
    *  26/700 (two in a row) and `figureSm` 18/700 (three in a row), a card 17/700, text 15/500–600, the second line 13/500, a caption 12/600;
@@ -386,7 +385,7 @@ export const component = {
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
    *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;
    *  `meridiemShift` 1 — the column moved down so its top and bottom meet the digits' top and bottom (founder 02.12, #3234: «криво стоит,
-   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px);
+   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px; Inter (#4694) — the baseline 0.02 em higher, 0.26 px at 13, within it);
    *  `meridiemLg` 8 on `meridiemLineLg` 6, `meridiemShiftLg` 1 — the same column beside the big hour 17 of the calendar row's time lead (the Plan's
    *  day and week), in proportion 17 / 13 (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655) */
   timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1, meridiemLg: 8, meridiemLineLg: 6, meridiemShiftLg: 1 },
