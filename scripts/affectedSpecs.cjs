@@ -27,14 +27,15 @@ function removedLines(diff) {
 function testIdsOf(line) {
   const ids = [];
   const unparsed = [];
-  for (const m of line.matchAll(/testID(?:=\{?|:\s*)(`[^`]*`|"[^"]*"|'[^']*')?(\{?[^\s}>,;]*)?/g)) {
+  // also props that carry a testID: valueTestID=, openTestID=, testIDBase= …
+  for (const m of line.matchAll(/\b\w*[tT]estID\w*(?:=\{?|:\s*)(`[^`]*`|"[^"]*"|'[^']*')?(\{?[^\s}>,;]*)?/g)) {
     const lit = m[1];
     if (lit) {
       const body = lit.slice(1, -1);
       const prefix = lit[0] === "`" ? body.split("${")[0] : body;
       if (prefix.length >= 3) ids.push(prefix);
       else unparsed.push(lit);
-    } else if (/^testID(?:=\{|:)/.test(m[0])) unparsed.push(m[0].replace(/\s+/g, " ").trim());
+    } else if (/^\w*[tT]estID\w*(?:=\{|:)/.test(m[0])) unparsed.push(m[0].replace(/\s+/g, " ").trim());
   }
   return { ids, unparsed };
 }
@@ -95,7 +96,16 @@ function affected(diff, specs, helpers = {}) {
   return [...hits].map(([spec, why]) => ({ spec, why })).sort((a, b) => a.spec.localeCompare(b.spec));
 }
 
-module.exports = { RUN_MAX, removedLines, removedTokens, testIdsOf, affected };
+/** what `--run` does with the hits: local specs up to RUN_MAX run; the rest, and the cloud specs, are NAMED, never dropped silently.
+ *  `run` empty -> nothing is started (check:e2e without names would be the full run, rule 13) */
+function runPlan(hits, max = RUN_MAX) {
+  const names = hits.map((h) => h.spec);
+  const cloud = names.filter((n) => n.startsWith("e2e/cloud/"));
+  const local = names.filter((n) => !n.startsWith("e2e/cloud/"));
+  return { run: local.slice(0, max), notRun: local.slice(max), cloud };
+}
+
+module.exports = { RUN_MAX, runPlan, removedLines, removedTokens, testIdsOf, affected };
 
 if (require.main === module) {
   const { execFileSync, spawnSync } = require("node:child_process");
@@ -114,7 +124,10 @@ if (require.main === module) {
   }
   const helpers = {};
   const hdir = path.join(root, "apps/mobile/e2e");
-  for (const f of fs.readdirSync(hdir)) if (f.endsWith(".cjs") && f !== "run.cjs") helpers[`e2e/${f}`] = fs.readFileSync(path.join(hdir, f), "utf8");
+  for (const sub of ["", "cloud"]) {
+    const d = path.join(hdir, sub);
+    if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith(".cjs") && f !== "run.cjs") helpers[`e2e/${sub ? sub + "/" : ""}${f}`] = fs.readFileSync(path.join(d, f), "utf8");
+  }
   const hits = affected(diff, specs, helpers);
   const warnings = removedTokens(diff).warnings;
   for (const w of warnings) console.log(`⚠ ${w}`);
@@ -122,10 +135,14 @@ if (require.main === module) {
   console.log(`affectedSpecs: ${hits.length} спек читают изменённое:`);
   for (const h of hits) console.log(`  ${h.spec} — ${h.why.slice(0, 3).join("; ")}`);
   if (process.argv.includes("--run")) {
-    const local = hits.map((h) => h.spec).filter((s) => !s.startsWith("e2e/cloud/")).slice(0, RUN_MAX);
-    console.log(`\nприпускаю ${local.length} спек на 6 видах (облачные — по CHECKS §9 №6, отдельно):`);
-    const r = spawnSync("npm", ["run", "check:e2e", "--", "--all-layouts", ...local.map((s) => s.replace(/^e2e\/specs\//, ""))], { cwd: root, stdio: "inherit" });
-    process.exit(r.status ?? 1);
+    const plan = runPlan(hits);
+    if (plan.cloud.length) console.log(`\n⚠ облачные спеки не запускаются здесь (CHECKS §9 №6, местный Supabase): ${plan.cloud.join(", ")}`);
+    if (plan.notRun.length) console.log(`\n⚠ не запущены (больше ${RUN_MAX}): ${plan.notRun.join(", ")}\n  запустите сами: npm run check:e2e -- --all-layouts <спека>`);
+    if (!plan.run.length) { console.log("\nлокальных спек для запуска нет — ничего не запущено (check:e2e без имён был бы полным прогоном)."); process.exit(plan.cloud.length ? 3 : 0); }
+    console.log(`\nзапускаю ${plan.run.length} спек на 6 видах:`);
+    const r = spawnSync("npm", ["run", "check:e2e", "--", "--all-layouts", ...plan.run.map((x) => x.replace(/^e2e\/specs\//, ""))], { cwd: root, stdio: "inherit" });
+    // 3 = everything that ran is green, but some specs were NOT run: not a clean pass
+    process.exit(r.status ? r.status : plan.notRun.length || plan.cloud.length ? 3 : 0);
   }
   console.log("\nзапустить: `npm run check:e2e:affected -- --run` (или `npm run check:e2e -- --all-layouts <спека>`).");
 }
