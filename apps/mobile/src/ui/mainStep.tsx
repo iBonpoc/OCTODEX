@@ -30,7 +30,7 @@ export interface MainStepTotal {
  * the hint over the row. The estimate's bar with its `total` keeps «Итого ˅» 13 and the sum 22 on the left and the buttons by their
  * words on the right. A second step that does not stand there (with a total, or a label longer than `pair.labelMax`) is not drawn —
  * the screen puts it into «⋯» (`mainStepLayout().secondInMore`). `outline` (or `main.outline`) — the main one outlined when the step is not about selling.
- * `placement="top"` — in the content (an object: right under its header and quick actions): the button 40, the reason under it;
+ * `placement="top"` — in the content (an object: right under its header and quick actions): the button 44 (rule 3, #4804), the reason under it;
  * `fit` — the button by its words on the left line (an object), else across the column.
  * Loading (`loading`): nothing for `spinnerDelayMs`, then a spinner by the reason, after `actionTimeoutMs` the reason reads `failedLabel`.
  * Disabled (`main.disabled`) — the reason says why. testIDs: `main.testID`, `second.testID`, `total.testID`, `<main.testID>-reason`,
@@ -125,7 +125,8 @@ export function MainStep({
       onPress={main.onPress}
       disabled={main.disabled || phase === "spinner" || phase === "wait"}
       variant={outline || main.outline ? (wholeBar ? "outline" : "secondary") : "primary"}
-      size={wholeBar ? "bar" : undefined}
+      // rule 3 (#4669, #4804, DS §7.1): the main (primary) button is seen 44 high — on an object (`top`) too; an outlined one («not about selling») stays 40
+      size={wholeBar || (placement === "top" && !(outline || main.outline)) ? "bar" : undefined}
       full={!byWords}
       grow={stackedMain}
     />
