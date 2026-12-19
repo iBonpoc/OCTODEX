@@ -5,6 +5,8 @@
  * - What is typed on a step is kept by «Назад» (saved quietly), and the step before opens with its own fields.
  * - The required field of the step before is asked again there: an empty name keeps «Сохранить и дальше» off.
  * - A list step (licenses) goes back too.
+ * - #4661 PR-3 (#4691 п.2): the header «‹» over typed work asks the one question; its «Сохранить» keeps it and goes to the step
+ *   BEFORE (never on to the next step).
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -47,6 +49,21 @@ exports.run = async (h) => {
   await p.waitForURL((u) => u.pathname === "/company/address", { timeout: 8000 });
   await p.getByPlaceholder(/улица|Street|Улица/i).locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByPlaceholder(/улица|Street|Улица/i).locator("visible=true").first().inputValue()) === "471 Back Street", "step 2 shows the kept street");
+
+  // the header «‹» over typed work → «Сохранить» in the question: the step before, the work kept (never the next step)
+  // (the phone's header «‹»; from 820 the way back is the trail and the wizard's own «Назад» — checked above)
+  await h.go("/company/address?wizard=1");
+  await tid("co-wizard-back").waitFor({ timeout: 8000 });
+  if (await p.getByTestId("hdr-back").locator("visible=true").count()) {
+  await p.getByPlaceholder(/улица|Street|Улица/i).locator("visible=true").first().fill("472 Ask Street");
+  await tid("hdr-back").click();
+  await tid("unsaved-save").waitFor({ timeout: 8000 });
+  await tid("unsaved-save").click();
+  await p.waitForURL((u) => u.pathname === "/company/profile" && u.search.includes("wizard=1"), { timeout: 8000 });
+  h.expect(true, `«‹» → «Сохранить»: the step before (${path()})`);
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.company?.address?.line1 === "472 Ask Street", null, { timeout: 8000 });
+  h.expect(true, "«‹» → «Сохранить»: what was typed is kept");
+  }
 
   // a list step goes back too
   await h.go("/company/licenses?wizard=1");
