@@ -3,6 +3,7 @@
  * shown only while the view is away from the whole drawing; the main button of the header («Готово») is visible ≥ 44 (rule 3).
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
@@ -40,8 +41,7 @@ exports.run = async (h) => {
   const menu = p.getByRole("menu").locator("visible=true").first();
   await menu.waitFor({ timeout: 4000 });
   h.expect(!(await menu.getByRole("menuitem").allInnerTexts()).some((x) => /Весь рисунок/.test(x)), "«⋯» has no «Весь рисунок»");
-  await p.keyboard.press("Escape");
-  await menu.waitFor({ state: "hidden", timeout: 4000 });
+  await pressEscUntilClosed(p, menu);
   await tid("draw-fit").getByRole("button").click();
   await p.getByTestId("draw-fit").waitFor({ state: "detached", timeout: 5000 });
   h.expect(true, "a press fits the drawing and the button goes");

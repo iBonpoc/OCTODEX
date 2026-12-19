@@ -93,7 +93,7 @@ describe("design system: components", () => {
     "features/PhotoStrip.tsx": 2,
     "features/estimate/SwipeRow.tsx": 1,
     "features/showcase/Rows.tsx": 1,
-    "modules/gutters/draw/DrawScreen.tsx": 2,
+    "modules/gutters/draw/DrawScreen.tsx": 1,
     "nav/Fab.tsx": 2, // the header «＋» is the one header's HeaderButton now (visual-v2)
     "nav/NavMenu.tsx": 2,
     "nav/SearchEntry.tsx": 1,
