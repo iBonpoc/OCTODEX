@@ -58,7 +58,7 @@ import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
-import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -1703,14 +1703,6 @@ function DrawCanvas() {
   /** the toast «Водостоков стало N» (kept fresh each render: `commit` is made once) */
   const announceDs = useRef<(n: number, undo: GuardedUndo) => void>(() => {});
   announceDs.current = (n, undo) => toast.show(t("mod.gutters.draw.dsAutoCount", { n }), undo);
-  /** «Расставить водостоки»: every chain of an old measurement gets its downspouts — one step of «Назад» (#1246) */
-  const placeAutoDs = () => {
-    const o = cur.current.autoDs;
-    if (!o) return;
-    const next = autoDownspouts(cur.current.drawing, { ...o, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() }, undefined, true);
-    if (!layers.ds) setLayers((x) => ({ ...x, ds: true }));
-    commit(next, cur.current.drawing, true);
-  };
   // the properties of new objects of this drawing, kept on this phone per measurement (#1563 PR B, option Б; canvas/toolDefaults.ts): read
   // when the measurement is known — a choice made before (a new drawing, or during the read) wins and is written (`adopt`); every write
   // re-reads the stored map in one queue; the entries of measurements that are gone are pruned once the phone's data is loaded (not at the
@@ -1796,7 +1788,7 @@ function DrawCanvas() {
   // «⋯» (founder 09.11, #692 #690; spec 33 П24 Б5, Б6): link to another, unlink back to the drafts, delete the measurement
   const whoRef = useRef<React.ComponentRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  type WhoKey = "done" | "fit" | "newdef" | "props" | "acc" | "layers" | "plan" | "autods" | "relink" | "unlink" | "delete";
+  type WhoKey = "done" | "newdef" | "props" | "layers" | "plan" | "client" | "delete";
   // #4677 (founder 18.12, #4669: «С чертежа сразу смета»): the header's main button is the estimate's step — «Сделать смету» /
   // «Обновить смету» / «Открыть смету» (signed: its card); «Готово» (to the measurement's review) goes to «⋯». Who makes no estimate
   // (a tech, no money), a drawing with no lead or client («Сделать заявкой» is the review's), nothing drawn — «Готово» as before
@@ -1813,20 +1805,18 @@ function DrawCanvas() {
   const whoItems: { key: WhoKey; label: string; icon: IconKey; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
+    // «Просмотр замера» stays here until the plate (PR 3 of #4750) is the way to it with the estimate as the header's main button
     ...(estMain ? [{ key: "done" as const, label: t("mod.gutters.view.title"), icon: "ruler" as const, testID: "draw-who-done" }] : []),
-    // what a double tap opens, as a row too (a screen reader has no double tap, a phone on its side has no panel): the properties of the
-    // picked gutter / downspout; «Gutter end · L/R» are rows of that window (#4100), not of this menu
-    ...(canSave && sel && !wide ? [{ key: "props" as const, label: t("mod.gutters.attr.props"), icon: "sliders" as const }] : []),
-    // «Как рисовать новые» (#2987): what two taps on «Желоб» / «Водосток» in the toolbar open, as a row — no need to know the double tap
-    ...(canSave ? [{ key: "newdef" as const, label: t("mod.gutters.draw.newDefaults.item"), icon: "settings" as const, testID: "draw-who-newdef" }] : []),
+    // #4750 (founder 19.12): five flat rows — Свойства · Слои · Чертёж по фото · Клиент… · Удалить замер. «Просмотр замера» is the plate's,
+    // «Весь рисунок» the button under the compass; «Свойства» is the picked one's window, else the properties of the new ones (#2987)
+    ...(canSave ? [{ key: sel && !wide ? ("props" as const) : ("newdef" as const), label: t("mod.gutters.attr.props"), icon: "sliders" as const, testID: "draw-who-props" }] : []),
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
     { key: "layers", label: t("mod.gutters.draw.layersItem"), icon: "layers" },
     // «Чертёж по фото» (#3557, DS §19а): the photo of a plan under the drawing — only of a measurement the server can hold a photo of; with a plan
     // already set it leads to «Слои → Чертёж» (one place to set it, no second way in)
     ...(canSave && inStore ? [{ key: "plan" as const, label: t("mod.gutters.plan.src.title"), icon: "image" as const, testID: "draw-who-plan" }] : []),
-    // a measurement from before the automatic downspouts gets them only when asked (#1246): not silently, the estimate would change
-    ...(canSave && autoDs && drawing.runs.length > 0 && !autoManaged(drawing) ? [{ key: "autods" as const, label: t("mod.gutters.draw.autoDsItem"), icon: "downspout" as const }] : []),
-    ...(linked ? [{ key: "relink" as const, label: t("mod.gutters.link.relink"), icon: "link" as const }, { key: "unlink" as const, label: t("mod.gutters.link.unlink"), icon: "unlink" as const }] : []),
+    // «Клиент…»: the window of the link — pick another, and «Отвязать» when it is linked
+    ...(inStore ? [{ key: "client" as const, label: t("mod.gutters.link.menu"), icon: "link" as const, testID: "draw-who-client" }] : []),
     ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
   const onWho = (k: WhoKey) => {
@@ -1835,11 +1825,9 @@ function DrawCanvas() {
     if (k === "newdef") return openNew(cur.current.tool);
     if (k === "layers") return setMoreSheet(k);
     if (k === "plan") return planU ? setMoreSheet("layers") : hasCameraSource ? setPlanSource(true) : void (m && startPlanPhoto(m.id, "library"));
-    if (k === "autods") return placeAutoDs();
     if (!m) return;
     flush();
-    if (k === "relink") setLinkSheet(true);
-    else if (k === "unlink") toast.show(t("mod.gutters.link.unlinked"), relink(store, m.id, null) ?? undefined);
+    if (k === "client") setLinkSheet(true);
     else if (deleteBlock(store.db, m.id, who)) toast.show(t(deleteBlock(store.db, m.id, who) === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
     // an open estimate stands on it: asked first (#2013), the question holds what it said while it goes out
     else if (estimatesOn(store.db, m.id).drafts.length || estimatesOn(store.db, m.id).sent.length) setAskDelete(estimatesOn(store.db, m.id));
@@ -2053,25 +2041,6 @@ function DrawCanvas() {
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
   const noPrice = useMemo(() => canvasNoPrice(store.role, settledParts.length ? measurementTotal(settledParts, store.db.catalog).noPrice : 0), [store.role, settledParts, store.db.catalog]);
   const checksN = checksCount(hints.length, noPrice);
-  // #4212 «Соединить углом»: the picked gutter has «Концы почти сходятся» (not kept) and its ends can meet in a corner — the chip under it
-  const joinable = useMemo(() => {
-    if (!selected || !canSave) return null;
-    for (const h of hints) {
-      if (h.code !== "near_corner" || !h.ends || !h.runIds.includes(selected)) continue;
-      const ids = [h.runIds[0]!, h.runIds[1]!] as const, ends = [h.ends[0], h.ends[1]] as const;
-      if (joinEnds(drawing, ids, ends)) return { ids, ends, other: nos.run.get(ids[0] === selected ? ids[1] : ids[0]) ?? 0 };
-    }
-    return null;
-  }, [selected, canSave, hints, drawing, nos]);
-  /** the two ends go to their corner: one step of «Назад»; «Вернуть» puts the whole drawing back (and so the estimate's corner) */
-  const joinNow = () => {
-    if (!joinable) return;
-    const before = cur.current.drawing;
-    const j = joinEnds(before, joinable.ids, joinable.ends);
-    if (!j) return;
-    commit(j);
-    toast.show(t("mod.gutters.check.joinDone"), localUndo(() => commit(before, cur.current.drawing, true)));
-  };
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the chip under it, as «Соединить углом»
   const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.code === "ds_load" && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
@@ -2437,15 +2406,6 @@ function DrawCanvas() {
             ) : null}
             </View>
 
-            {/* #4212: «Соединить углом» under the picked gutter whose ends almost meet another's (the hint's row shows the place and picks it) */}
-            {summary?.kind === "selected" && joinable && !flat ? (
-              <Press testID="draw-join" onPress={joinNow} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.join", { n: joinable.other })} style={SUMMARY_CHIP(c)}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                  <Icon name="cornerOut" s={sizes.iconSm} color={c.ink} />
-                  <T v="caption" w="semibold">{t("mod.gutters.check.join", { n: joinable.other })}</T>
-                </View>
-              </Press>
-            ) : null}
             {/* #4221: «Поставить downspout» under the picked gutter the water from above falls on (the hint's row shows the place and picks it) */}
             {summary?.kind === "selected" && loadable && !flat ? (
               <Press testID="draw-ds-load" onPress={loadNow} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.ds_loadPut")} style={SUMMARY_CHIP(c)}>
@@ -2568,7 +2528,7 @@ function DrawCanvas() {
         onStart={() => { if (askDraft) setNewDef(askDraft); setAskDraft(null); setAsking(false); }}
         onClose={(answered) => { setAskDraft(null); setAsking(false); if (!answered) back(); }}
       />
-      {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} /> : null}
+      {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} linked={linked} /> : null}
       <ChecksSheet
         visible={checksOpen}
         hints={hints}

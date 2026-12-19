@@ -35,7 +35,7 @@ type Tab = "leads" | "clients";
  * comes by itself right after the link, ONE toast with ONE «Вернуть» takes back the estimate, the link and the new lead together
  * (never an estimate left on a lead that is gone). None — the sheet says it, as before.
  */
-export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "leads" }: { visible: boolean; onClose: () => void; measurementId: string; onLinked?: (undo: GuardedUndo | null, who: string) => void; /** #4364 PR-В: «Выбрать клиента» opens on the clients */ start?: Tab }) {
+export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "leads", linked }: { /** #4750: the measurement is linked — «Отвязать (в черновики)» is the first row (it left «⋯») */ linked?: boolean; visible: boolean; onClose: () => void; measurementId: string; onLinked?: (undo: GuardedUndo | null, who: string) => void; /** #4364 PR-В: «Выбрать клиента» opens on the clients */ start?: Tab }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -152,6 +152,11 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
           </View>
         ) : (
           <>
+            {linked ? (
+              <View testID="link-unlink">
+                <ListRow title={t("mod.gutters.link.unlink")} left={<Icon name="unlink" />} onPress={() => { reset(); onClose(); toast.show(t("mod.gutters.link.unlinked"), relink(store, measurementId, null) ?? undefined); }} />
+              </View>
+            ) : null}
             <View testID="link-tabs">
               <Segmented full items={[{ key: "leads", label: t("mod.gutters.link.leads") }, { key: "clients", label: t("mod.gutters.link.clients") }]} value={tab} onChange={setTab} />
             </View>
