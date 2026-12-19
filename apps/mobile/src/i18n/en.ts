@@ -4854,6 +4854,13 @@ export const en: Dict = {
   "mod.gutters.draw.layer.labels": "Labels (lengths, angles)",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Downspout marks and labels",
+  // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
+  "mod.gutters.plan.title": "Drawing",
+  "mod.gutters.plan.show": "Show the plan",
+  "mod.gutters.plan.opacity": "Plan brightness",
+  "mod.gutters.plan.opacityHint": "Brighter — the plan shows more, the drawing's lines fade",
+  "mod.gutters.plan.remove": "Remove the plan",
+  "mod.gutters.plan.removed": "Plan removed",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Loading the measurement…",
   "mod.gutters.draw.loadingOffline": "The measurement will load when you are online",

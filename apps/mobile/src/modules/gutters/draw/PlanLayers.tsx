@@ -1,0 +1,45 @@
+/**
+ * «Слои → Чертёж» — the one place the plan under the drawing is set (DS §19а «Чертёж по фото», rule 34; spec 83 §5.4, #3557 83-1б-2):
+ * one `ListGroup` — «Показать план», «Яркость плана» (a stepper, kept in the measurement), then «Убрать план» apart (`bad`, with «Вернуть»).
+ * The brightness and the removal go through the module's own op (`setUnderlay`); the photo goes with the plan (§8 №2) in ONE undo.
+ */
+import { View } from "react-native";
+import { drawing, space } from "@octo/design-tokens";
+import { useStore } from "@/data/store";
+import { useI18n } from "@/i18n";
+import { Button, Stepper } from "@/ui/controls";
+import { ListGroup } from "@/ui/groupedList";
+import { useToast } from "@/ui/overlays";
+import { T } from "@/ui/primitives";
+import { ToggleRow } from "@/ui/toggleRow";
+import { underlayOpacityOf } from "../canvas/underlayLayer";
+import { removePlan, setUnderlay } from "../data";
+import type { Underlay } from "../canvas/underlay";
+
+const PCT = (x: number) => Math.round(x * 100);
+
+export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOnly, onRemoved }: { measurementId: string; underlay: Underlay; dark: boolean; show: boolean; onShow: (on: boolean) => void; readOnly?: boolean; onRemoved?: () => void }) {
+  const store = useStore();
+  const toast = useToast();
+  const { t } = useI18n();
+  const pct = PCT(underlayOpacityOf(underlay.opacity, dark));
+  const lo = PCT(drawing.underlayOpacityMin);
+  const hi = PCT(drawing.underlayOpacityMax);
+  const remove = () => {
+    const undo = removePlan(store, measurementId);
+    onRemoved?.();
+    if (undo) toast.show(t("mod.gutters.plan.removed"), undo);
+  };
+  return (
+    <View testID="draw-plan-layers" style={{ gap: space[2] }}>
+      <ListGroup title={t("mod.gutters.plan.title")}>
+        <View testID="draw-plan-show"><ToggleRow label={t("mod.gutters.plan.show")} value={show} onChange={onShow} /></View>
+        <View testID="draw-plan-opacity">
+          <Stepper label={t("mod.gutters.plan.opacity")} unit="%" value={pct} min={lo} max={hi} step={PCT(drawing.underlayOpacityStep)} onChange={(v) => !readOnly && setUnderlay(store, measurementId, { ...underlay, opacity: v / 100 })} />
+        </View>
+      </ListGroup>
+      <T v="caption" tone="mut">{t("mod.gutters.plan.opacityHint")}</T>
+      {readOnly ? null : <Button label={t("mod.gutters.plan.remove")} variant="danger" icon="trash" onPress={remove} testID="draw-plan-remove" />}
+    </View>
+  );
+}

@@ -405,6 +405,16 @@ export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null)
   if (!m || JSON.stringify(m.underlay ?? null) === JSON.stringify(v)) return null;
   return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}` }));
 }
+/** «Убрать план» (§8 №2, review of #4709 №3): the underlay AND its photo go together, and one «Вернуть» puts both back (a plan taken off
+ *  with its photo kept would leave a file nobody sees: the strip hides the plan's photo). None to remove — null */
+export function removePlan(store: ModuleStore, ref: string): GuardedUndo | null {
+  const m = gutterData(store.db).measurements.find((x) => x.id === ref);
+  const photoId = m?.underlay?.photoId;
+  if (!m || !photoId) return null;
+  const a = setUnderlay(store, ref, null);
+  const b = (store.db.files ?? []).some((f) => f.id === photoId) ? removePhoto(store, photoId) : null;
+  return a || b ? undoAll(store, [a, b]) : null;
+}
 /** the underlay of the row as it is (absent — nothing) */
 const putUnderlay = (id: string, u: Underlay | null) => (g: GutterData): GutterData => {
   const cur = g.measurements.find((x) => x.id === id);

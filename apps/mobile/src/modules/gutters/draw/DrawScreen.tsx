@@ -81,6 +81,9 @@ import { fmtLen, type LenUnit } from "../canvas/format";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, relink } from "../data";
+import { UnderlayLayer } from "../canvas/UnderlayLayer";
+import { PlanLayers } from "./PlanLayers";
+import { liveUri } from "@/features/photoUri";
 import { joinedSaid } from "../view/autoStep";
 import { estimateHref, exitStep } from "../view/exitStep";
 import { estimateFromDrawing } from "../view/estimateInput";
@@ -241,7 +244,7 @@ export default function DrawScreen() {
 
 function DrawCanvas() {
   const { t, money } = useI18n();
-  const { c } = useTheme();
+  const { c, name: themeName } = useTheme();
   const { wide: wideScreen, device } = useDevice();
   // a phone on its side (founder 08.11): a clean sheet — no app menu, no side panel, only «назад» and «вписать»;
   // the attributes come in a sheet as on the phone held upright
@@ -367,6 +370,8 @@ function DrawCanvas() {
   const [moreSheet, setMoreSheet] = useState<"acc" | "layers" | null>(null);
   // the layers of the view (#930): on this screen only, not saved with the measurement; all on to begin with
   const [layers, setLayers] = useState({ grid: true, labels: true, ds: true });
+  // «Чертёж по фото» (#3557): the plan under the drawing is shown or not — on this screen only, like the layers; its brightness is the measurement's
+  const [showPlan, setShowPlan] = useState(true);
   /** the gutter just drawn: its length by hand at once (просьба основателя 08.11) */
   const [quickRun, setQuickRun] = useState<string | null>(null);
   // #3919: the unit picked in a length window — the next length windows of this canvas open in it; leaving the canvas (or another
@@ -1337,6 +1342,9 @@ function DrawCanvas() {
   // module does not save (off, past the trial — founder О2): the photos it has are shown, nothing is added (M5e)
   const stored = gutterData(store.db);
   const mStored = !!m && stored.measurements.some((x) => x.id === m.id);
+  // the plan under the drawing: the measurement's underlay and its photo as this page can read it (a photo only the server has — no plan drawn)
+  const planU = m ? stored.measurements.find((x) => x.id === m.id)?.underlay : undefined;
+  const planUri = planU ? liveUri((store.db.files ?? []).find((f) => f.id === planU.photoId)?.uri) : undefined;
   const has = (elementId?: string) => !!m && photosOf(store.db, m.id, elementId).length > 0;
   const elPhotos =
     sel && m && stored.elements.some((e) => e.id === sel.id) && (canSave || has(sel.id)) ? (
@@ -2161,7 +2169,12 @@ function DrawCanvas() {
           gestures={canvas}
           testID="draw-canvas"
           // the grid (#1434): a screen-sized layer under the drawing, following the live view on the UI thread — not clipped on an iPhone
-          under={layers.grid && view && size.w > 0 ? <GridLayer live={live} size={size} minPx={space[6]} pad={pad} testID="draw-grid" /> : null}
+          under={size.w > 0 && view ? (
+            <>
+              {showPlan && planU && planUri ? <UnderlayLayer live={live} size={size} pad={pad} uri={planUri} underlay={planU} testID="draw-plan" /> : null}
+              {layers.grid ? <GridLayer live={live} size={size} minPx={space[6]} pad={pad} testID="draw-grid" /> : null}
+            </>
+          ) : null}
         >
           <GestureDetector gesture={fingers}>
             <View style={{ width: size.w, height: size.h }} testID="draw-surface">
@@ -2710,6 +2723,7 @@ function DrawCanvas() {
                   <ToggleRow label={t(`mod.gutters.draw.layer.${l}`)} caption={l === "ds" ? t("mod.gutters.draw.layer.dsHint") : undefined} value={layers[l]} onChange={(on) => toggleLayer(l, on)} />
                 </View>
               ))}
+              {planU && m ? <PlanLayers measurementId={m.id} underlay={planU} dark={themeName === "dark"} show={showPlan} onShow={setShowPlan} readOnly={!canSave} onRemoved={() => setMoreSheet(null)} /> : null}
               <View testID="draw-layers-hint"><T v="caption" tone="mut">{t("mod.gutters.draw.layersHint")}</T></View>
             </View>
           ) : null}

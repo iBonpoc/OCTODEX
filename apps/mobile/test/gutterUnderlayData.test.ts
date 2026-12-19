@@ -27,7 +27,7 @@ vi.mock("@/cloud/client", () => ({
   },
 }));
 
-import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, photosOf, rebuildOp, setUnderlay } from "../src/modules/gutters/data";
+import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, photosOf, rebuildOp, removePlan, setUnderlay } from "../src/modules/gutters/data";
 import { underlayFromJson, type Underlay } from "../src/modules/gutters/canvas/underlay";
 import type { DB } from "../src/data/types";
 import { markUndo } from "../src/data/undo";
@@ -63,6 +63,7 @@ function fakeStore(m: Record<string, unknown> = M) {
       s.ops.push({ kind: ch.kind, payload: ch.payload, ...(ch.coalesceKey ? { coalesceKey: ch.coalesceKey } : {}) });
       return markUndo(() => ((s.db = before), s.ops.pop(), true));
     },
+    undoTogether: (parts: (() => unknown)[]) => markUndo(() => (parts.slice().reverse().forEach((u) => u()), true)),
   };
   return s;
 }
@@ -132,6 +133,27 @@ describe("setUnderlay — its own op", () => {
     const none = fakeStore();
     expect(rebuildOp({ kind: K.mUnderlay, payload: { id: "m1", underlay: U } }, none.db)).toEqual({ id: "m1", underlay: null });
     expect(rebuildOp({ kind: K.mUnderlay, payload: { id: "m9", underlay: U } }, st.db)).toBeNull();
+  });
+});
+
+describe("removePlan — «Убрать план»: the underlay and its photo go together, one «Вернуть»", () => {
+  it("both ops queued, the plan's photo gone from the phone; the undo puts the row and the photo back", () => {
+    const st = fakeStore({ ...M, underlay: U });
+    const undo = removePlan(st, "m1");
+    expect(st.ops.map((o) => o.kind)).toEqual([K.mUnderlay, K.pRemove]);
+    expect(gutterData(st.db).measurements[0]).not.toHaveProperty("underlay");
+    expect((st.db.files ?? []).some((f) => f.id === PLAN)).toBe(false);
+    expect((st.db.files ?? []).some((f) => f.id === "p1")).toBe(true);
+    undo!();
+    expect(gutterData(st.db).measurements[0]!.underlay).toEqual(U);
+    expect((st.db.files ?? []).some((f) => f.id === PLAN)).toBe(true);
+    expect(st.ops).toEqual([]);
+  });
+  it("no underlay, or no such measurement — nothing", () => {
+    const st = fakeStore();
+    expect(removePlan(st, "m1")).toBeNull();
+    expect(removePlan(fakeStore({ ...M, underlay: U }), "m9")).toBeNull();
+    expect(st.ops).toEqual([]);
   });
 });
 

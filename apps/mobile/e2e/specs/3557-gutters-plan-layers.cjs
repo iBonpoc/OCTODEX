@@ -1,0 +1,103 @@
+/**
+ * e2e 3557 — «Слои → Чертёж»: the plan under the drawing (#3557, 83-1б-2, DS §19а; spec 83 §5.4, §8 №2). Every view.
+ * - a measurement that has an underlay (put into the phone's data with its photo): «⋯» → «Слои» has the group «Чертёж»
+ *   (a measurement with none — no group); the plan is on the canvas (`draw-plan`, a perspective matrix, the theme's pale default);
+ * - «Показать план» off: the layer is gone, the underlay stays; on: it is back;
+ * - «Яркость плана» + : 20 % → the measurement's underlay.opacity 0.2 (its own op), the layer's opacity follows;
+ * - «Убрать план»: the underlay AND its photo go in one step, the toast «План убран» with «Вернуть»; «Вернуть» puts both back.
+ * Finds things by testID; waits on what it checks (CHECKS §9).
+ */
+const { skipLength, savedOnce, enableGutters } = require("../gutters.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
+const { pressUndo, sheetGone } = require("../gutters.cjs");
+const { settle } = require("../settle.cjs");
+const KEY = "octo.db.v5";
+const PLAN = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+// a 2×2 grey PNG: a plan the page can load without the network
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGNkYGD4z8DAwMgABXAGAB6AAgQ0lD9vAAAAAElFTkSuQmCC";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true");
+  const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db, KEY);
+  const row = async (mid) => ((await db())?.moduleData?.gutters?.measurements ?? []).find((m) => m.id === mid);
+  const planFile = async () => ((await db())?.files ?? []).find((f) => f.id === PLAN);
+  const waitFor = async (ok, what, tries = 60) => {
+    let v = await ok();
+    for (let i = 0; i < tries && !v; i++) { await settle(p, { quietMs: 100, maxMs: 400 }); v = await ok(); }
+    h.expect(!!v, what);
+  };
+  const openLayers = async () => {
+    await tid("draw-who").getByRole("button").click();
+    const item = p.getByRole("menuitem", { name: "Слои…", exact: true });
+    await item.waitFor({ timeout: 4000 });
+    await item.click();
+    await tid("draw-layers").waitFor({ timeout: 5000 });
+  };
+  const closeLayers = async () => { await pressEscUntilClosed(p); await sheetGone(p); };
+
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
+  await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
+  await h.go("/module/gutters/draw");
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  const b = await p.getByTestId("draw-surface").boundingBox();
+  const y = b.y + b.height * 0.42;
+  await p.mouse.move(b.x + b.width * 0.15, y);
+  await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + b.width * (0.15 + (0.4 * i) / 12), y);
+  await p.mouse.up();
+  await skipLength(p);
+  await savedOnce(p);
+  await waitFor(() => !!new URL(p.url()).searchParams.get("m"), "saved: the address names the measurement");
+  const mid = new URL(p.url()).searchParams.get("m");
+
+  // no plan: no group
+  await openLayers();
+  h.expect((await p.getByTestId("draw-plan-layers").count()) === 0, "no underlay — no group «Чертёж»");
+  await closeLayers();
+
+  // an underlay with its photo, put into the phone's data (the screens that make one come in 83-1б-2 B and C)
+  await p.waitForTimeout(600); // the phone's copy is written with a pause: let it land before editing it
+  await p.evaluate(([k, id, plan, png]) => {
+    const raw = JSON.parse(localStorage.getItem(k));
+    const m = raw.db.moduleData.gutters.measurements.find((x) => x.id === id);
+    m.underlay = { photoId: plan, corners: [[0.1, 0.08], [0.88, 0.12], [0.92, 0.9], [0.06, 0.86]], paper: "letter", landscape: false, scale: { a: [1, 1], b: [7, 1], lengthIn: 240 } };
+    raw.db.files = [...(raw.db.files ?? []), { id: plan, kind: "photo", measurementId: id, uri: png, at: new Date().toISOString() }];
+    localStorage.setItem(k, JSON.stringify(raw));
+  }, [KEY, mid, PLAN, PNG]);
+  await h.go(`/module/gutters/draw?m=${mid}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С1: the plan is on the canvas");
+  const style = () => p.getByTestId("draw-plan").locator("img").first().evaluate((i) => { const s = getComputedStyle(i.parentElement.parentElement); return { m: s.transform, o: s.opacity }; });
+  await waitFor(async () => /matrix/.test((await style()).m), "С1: the plan lies through a matrix (not an unplaced photo) ");
+  h.expect(Math.abs(Number((await style()).o) - 0.15) < 0.01 || Math.abs(Number((await style()).o) - 0.25) < 0.01, "С1: the pale default of the theme");
+  await h.shot("plan");
+
+  await openLayers();
+  await tid("draw-plan-layers").waitFor({ timeout: 4000 });
+  await h.shot("layers");
+  // «Показать план» off / on
+  await tid("draw-plan-show").getByRole("switch").click();
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 0, "С2: «Показать план» off — the layer is gone");
+  h.expect(!!(await row(mid))?.underlay, "С2: the underlay stays in the measurement");
+  await tid("draw-plan-show").getByRole("switch").click();
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С2: on — it is back");
+
+  // the brightness: a step of 5 % from the theme's default (15 or 25) — its own op, kept in the measurement
+  const plus = tid("draw-plan-opacity").getByRole("button").last();
+  await plus.click();
+  await waitFor(async () => { const o = (await row(mid))?.underlay?.opacity; return typeof o === "number" && o >= 0.19 && o <= 0.31; }, "С3: «Яркость плана» + — underlay.opacity is written");
+  const o1 = (await row(mid)).underlay.opacity;
+  await waitFor(async () => Math.abs(Number((await style()).o) - o1) < 0.01, "С3: the layer's opacity follows");
+  h.expect((await row(mid)).underlay.photoId === PLAN, "С3: the rest of the underlay is as it was");
+
+  // «Убрать план»: the underlay and its photo together; «Вернуть» both back
+  await tid("draw-plan-remove").click();
+  await waitFor(async () => !(await row(mid))?.underlay && !(await planFile()), "С4: the underlay and its photo are gone together");
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 0, "С4: no plan on the canvas");
+  await h.shot("removed");
+  await pressUndo(p, "План убран");
+  await waitFor(async () => !!(await row(mid))?.underlay && !!(await planFile()), "С4: «Вернуть» — both are back");
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С4: the plan is on the canvas again");
+};

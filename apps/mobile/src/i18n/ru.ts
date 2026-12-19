@@ -4854,6 +4854,13 @@ export const ru = {
   "mod.gutters.draw.layer.labels": "Подписи (длины, углы)",
   "mod.gutters.draw.layer.ds": "Downspout",
   "mod.gutters.draw.layer.dsHint": "Значки и подписи downspout",
+  // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
+  "mod.gutters.plan.title": "Чертёж",
+  "mod.gutters.plan.show": "Показать план",
+  "mod.gutters.plan.opacity": "Яркость плана",
+  "mod.gutters.plan.opacityHint": "Ярче — план виднее, линии чертежа бледнее",
+  "mod.gutters.plan.remove": "Убрать план",
+  "mod.gutters.plan.removed": "План убран",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Загружаем замер…",
   "mod.gutters.draw.loadingOffline": "Замер загрузится, когда будет сеть",
