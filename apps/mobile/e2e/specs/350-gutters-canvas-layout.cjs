@@ -52,7 +52,7 @@ exports.run = async (h) => {
   // nothing picked: the chip says what next (no downspout yet); the bin is dimmed
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8); // the empty canvas: nothing picked
   await tid("draw-next").waitFor({ timeout: 5000 });
-  h.expect(/Дальше: downspout/.test(await tid("draw-next").innerText()), "no downspout: «Дальше: downspout» in the chip");
+  h.expect(/^\d+′/.test((await tid("draw-next").innerText()).trim()), "no downspout: the plate says the length and «＋» with the downspout icon (variant Г)");
   h.expect((await tid("draw-delete").getAttribute("aria-disabled")) === "true", "nothing picked: the bin is dimmed");
   // a long press on the dimmed bin still says what it is (it is not locked out of the screen reader's and the finger's help)
   const binBox = await tid("draw-delete").boundingBox();
@@ -68,11 +68,8 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.25, b.y + b.height * 0.4);
   await tid("draw-selected").waitFor({ timeout: 5000 });
   h.expect(/Gutter/.test(await tid("draw-selected").innerText()), "picked: the chip says «Gutter № N · …»");
-  // …and under it «Дальше: водостоки» stays until the first downspout (founder 12.11)
-  await tid("draw-summary-next").waitFor({ timeout: 5000 });
-  h.expect(/Дальше: downspout/.test(await tid("draw-summary-next").innerText()), "picked, no downspout yet: «Дальше: downspout» under the picked one");
-  const sb = await tid("draw-selected").boundingBox(), nb = await tid("draw-summary-next").boundingBox();
-  h.expect(nb.y > sb.y + sb.height - 2, "the hint is a second line under the picked one");
+  // #4750: one plate — «Дальше» is not a second line any more (variant Г)
+  h.expect((await tid("draw-summary-next").count()) === 0, "no second line under the picked one");
   h.expect((await tid("draw-delete").getAttribute("aria-disabled")) !== "true", "picked: the bin is active");
 
   // a downspout: the chip is the totals — gutters · downspouts · pipes (whole 10-ft sticks)

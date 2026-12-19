@@ -35,7 +35,7 @@ export function SummaryPlate({
   alert,
 }: {
   /** the stats: `PlateStat`s with `PlateSep`s, or one line of words */
-  children: ReactNode;
+  children?: ReactNode;
   /** the press on the stats (the measurement's «Просмотр»); none — a plain readout */
   onPress?: () => void;
   /** read aloud instead of the figures */
@@ -54,6 +54,7 @@ export function SummaryPlate({
       testID={testID ? `${testID}-box` : undefined}
       style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, minHeight: h, borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
+      {children ? (
       <Press
         testID={testID}
         onPress={onPress}
@@ -68,6 +69,7 @@ export function SummaryPlate({
         {children}
         {onPress ? <Icon name="chevronRight" s={sizes.iconSm} color={c.mut} /> : null}
       </Press>
+      ) : null}
       {alert ? (
         <Press
           testID={alert.testID}
@@ -75,7 +77,7 @@ export function SummaryPlate({
           visibleHeight={h}
           accessibilityRole="button"
           accessibilityLabel={alert.label ?? alert.text}
-          style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingRight: space[3], paddingLeft: space[1] }}
+          style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingRight: space[3], paddingLeft: children ? space[1] : space[3] }}
         >
           <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
           <T v="caption" w="semibold" tone="warn">{alert.text}</T>

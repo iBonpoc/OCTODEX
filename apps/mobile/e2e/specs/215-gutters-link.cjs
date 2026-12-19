@@ -5,7 +5,7 @@
  * - a lead found by name → linked: the canvas shows the lead, the store has it, «Отменить» in the toast is there;
  * - a second draft → «Клиенты» (founder 09.11, #688: leads and clients apart) → a client with one address → linked to
  *   that address: the canvas shows the address; the store has the property, no lead;
- * - «⋯» (#692): «Привязать к другому» → a lead (the address is gone, the lead is there); «Отвязать» → a draft again;
+ * - «⋯» (#692, #4750): «Клиент…» → a lead (the address is gone, the lead is there); «Клиент…» → «Отвязать (в черновики)» → a draft again;
  * - «⋯» → «Удалить замер» (#690) → back off the canvas, the measurement gone, «Отменить» brings it back; a measurement
  *   under a signed estimate can not be deleted (unit gutterLink.test.ts, db T161).
  * Finds things by testID; waits on what it checks.
@@ -83,13 +83,14 @@ exports.run = async (h) => {
     await item.click();
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
-  await who("Привязать к другому");
+  await who("Клиент…");
   await tid("link-sheet").waitFor({ timeout: 5000 });
   await tid(`link-lead-${lead.id}`).getByRole("button").click();
   await waitFor(async () => { const m = await mOf(m2); return m?.leadId === lead.id && !m.propertyId; }, "relinked: the lead, no address");
   await waitFor(async () => (await tid("draw-lead").count()) === 1, "the canvas shows the lead");
-  // «Отвязать» → a draft again
-  await who("Отвязать (в черновики)");
+  // «Клиент…» → «Отвязать (в черновики)» → a draft again
+  await who("Клиент…");
+  await tid("link-unlink").getByRole("button").click();
   await waitFor(async () => { const m = await mOf(m2); return !!m && !m.leadId && !m.propertyId; }, "unlinked: a draft");
   await waitFor(async () => (await tid("draw-to-lead").count()) === 1, "«Привязать» again");
   // its toast stands above the toolbar (#1819: it lay on the toolbar); the chips are either clear of it or stepped aside under it —

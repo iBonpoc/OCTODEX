@@ -33,15 +33,11 @@ describe("the summary chip", () => {
   });
   it("something picked: the chip says it, whatever else there is", () => {
     const d: Drawing = { runs: [A], downspouts: [ds("d1", "a", 24)] };
-    expect(summaryOf(d, parts(d), { text: "Желоб · 40′", dsIcon: null })).toEqual({ kind: "selected", text: "Желоб · 40′", dsIcon: null, next: null });
+    expect(summaryOf(d, parts(d), { text: "Желоб · 40′", dsIcon: null })).toEqual({ kind: "selected", text: "Желоб · 40′", dsIcon: null });
   });
-  it("picked, gutters drawn, no downspout yet: «Дальше: водостоки» stays under the picked one (founder 12.11)", () => {
+  it("picked, gutters drawn, no downspout yet: the plate says only the picked one — one row, no «Дальше» under it (variant Г, #4750)", () => {
     const d: Drawing = { runs: [A, B], downspouts: [] };
-    expect(summaryOf(d, parts(d), { text: "Желоб · 40′", dsIcon: null })).toEqual({ kind: "selected", text: "Желоб · 40′", dsIcon: null, next: 70 });
-    // gone with the first downspout, and while the downspout tool is on (hideNext)
-    expect(summaryOf(d, parts(d), { text: "x", dsIcon: null }, true)).toMatchObject({ next: null });
-    const d2: Drawing = { runs: [A, B], downspouts: [ds("d1", "a", 24)] };
-    expect(summaryOf(d2, parts(d2), { text: "x", dsIcon: null })).toMatchObject({ next: null });
+    expect(summaryOf(d, parts(d), { text: "Желоб · 40′", dsIcon: null })).toEqual({ kind: "selected", text: "Желоб · 40′", dsIcon: null });
   });
   it("three downspouts of one storey: the pipes are exactly 30 ft — 3 sticks of the engine, not a sum of heights", () => {
     const r = run("c", [0, 0], [312, 0], 312); // 26 ft of gutter
