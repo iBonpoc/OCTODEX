@@ -17,6 +17,10 @@
  *   importing one of them; their testIDs (whole, a fixed start «co-${id}» → «co-», a component's fixed end «${testID}-check»
  *   → «-check») are looked for in the specs. Reaching more than UI_WIDE specs — the full matrix (one job of so many is slower
  *   than the matrix). Twice on 02.12 a PR was green on its own specs and main went red on others reading its component.
+ * ONLY THE LOOK (#4711, founder 19.12.2026): a PR whose every file is the look — tokens (packages/design-tokens/**), the DS
+ *   (design/gorix-ds/**), shared components (apps/mobile/src/ui/**) or the showcase (apps/mobile/src/features/showcase/**) —
+ *   runs no e2e: types, unit tests, guards and the web/phone bundles only; the screens are checked in one batch by the nightly
+ *   full matrix (10:17 UTC), a red night reverts the culprit. One file anywhere else — the usual order above.
  * `decide` is pure; the CLI part reads the diff and the PR's labels NOW (a re-run keeps the old payload, see pipelinePause #1253).
  */
 const MERGE_LABEL = "к-влитию";
@@ -27,6 +31,14 @@ const HELPER_RE = /^apps\/mobile\/e2e\/[\w.-]+\.cjs$/;
 const UI_RE = /^apps\/mobile\/src\/ui\/([\w.-]+)\.tsx?$/;
 /** more specs than this reached by a shared component — the full matrix (#3807) */
 const UI_WIDE = 60;
+/** the look only (#4711): tokens, the DS, shared components, the showcase */
+const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/)/;
+
+/** every path is the look (#4711); an empty or unknown list is not */
+function viewOnly(paths) {
+  const ps = (Array.isArray(paths) ? paths : []).map((p) => String(p).trim()).filter(Boolean);
+  return ps.length > 0 && ps.every((p) => VIEW_RE.test(p));
+}
 
 /** a changed e2e helper (e2e/*.cjs, not a spec) among the paths */
 function helperChanged(paths) {
@@ -117,12 +129,13 @@ function uiReach({ changedUi, sources, specs }) {
 
 /**
  * @param {{event: string, labels: string[], changedSpecs: string[] | null, helper?: boolean, draft?: boolean,
- *   uiSpecs?: string[] | null}} a  changedSpecs null = the diff is unknown; helper = an e2e helper changed; draft = the PR is a
- *   draft now; uiSpecs = the specs a changed shared component reaches (uiReach), null = it could not be read
+ *   uiSpecs?: string[] | null, paths?: string[] | null}} a  changedSpecs null = the diff is unknown; helper = an e2e helper changed; draft = the PR is a
+ *   draft now; uiSpecs = the specs a changed shared component reaches (uiReach), null = it could not be read; paths = all the
+ *   PR's added / changed / renamed / deleted files (#4711 viewOnly), null = unknown
  * @returns {{mode: "full" | "changed" | "none", views: string[], parts: number[], specs: string[], draft: boolean, message: string}}
  *   draft true = a draft without the label: e2e and the bundle are skipped (checks.yml reads it as green)
  */
-function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE }) {
+function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE, paths = null }) {
   const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2], specs: [], draft: false, message: `full e2e matrix: ${why}` });
   if (event === "push" && fast) {
     // fast mode (#3220): the push's own specs at all 6 views; the full matrix comes at night
@@ -137,6 +150,8 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   if (draft === true) return { mode: "none", views: [], parts: [], specs: [], draft: true, message: "draft PR: no e2e and no bundle until «Ready for review» or the label «" + MERGE_LABEL + "»" };
   if (changedSpecs == null) return full("the PR's diff could not be read");
   if (helper) return full("an e2e helper changed (it reaches every spec)");
+  // #4711: only the look — no e2e on the PR, the nightly full matrix checks the screens
+  if (viewOnly(paths)) return { mode: "none", views: [], parts: [], specs: [], draft: false, message: "only the look changed (#4711): no e2e on the PR — the nightly full matrix checks the screens" };
   // #3807: a shared component — every spec naming its testIDs (or those of the screens built on it)
   if (uiSpecs == null) return full("a shared component (src/ui) changed and its specs could not be found");
   if (uiSpecs.length > UI_WIDE) return full(`a shared component (src/ui) changed: it reaches ${uiSpecs.length} specs (more than ${UI_WIDE})`);
@@ -147,7 +162,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")}${ui} (full matrix after the label «${MERGE_LABEL}»)` };
 }
 
-module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
+module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, viewOnly, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
@@ -159,6 +174,7 @@ if (require.main === module) {
   let helper = false;
   let draft = env.PR_DRAFT === "true";
   let uiSpecs = [];
+  let paths = null;
   if (env.EVENT_NAME === "pull_request") {
     // the labels and the draft state the PR has NOW (a removed label counts as removed, «ready for review» as not a draft);
     // the payload only when GitHub cannot be read
@@ -169,10 +185,12 @@ if (require.main === module) {
     } catch { /* the payload's labels and draft */ }
     // the PR's own changes: from the merge-base of its head (main moving on adds nothing here)
     try {
-      const paths = sh("git", ["diff", "--name-only", "--diff-filter=AMR", `${env.BASE_SHA}...${env.PR_HEAD_SHA}`]).split("\n");
-      changedSpecs = specsFrom(paths);
-      helper = helperChanged(paths);
-      const changedUi = uiChanged(paths);
+      // #4711: every file the PR touches — deleted ones and both sides of a rename too (a screen moved into src/ui is not the look)
+      paths = sh("git", ["diff", "--name-only", "--no-renames", `${env.BASE_SHA}...${env.PR_HEAD_SHA}`]).split("\n").map((s) => s.trim()).filter(Boolean);
+      const amr = sh("git", ["diff", "--name-only", "--diff-filter=AMR", `${env.BASE_SHA}...${env.PR_HEAD_SHA}`]).split("\n");
+      changedSpecs = specsFrom(amr);
+      helper = helperChanged(amr);
+      const changedUi = uiChanged(amr);
       if (changedUi.length) {
         // #3807: the specs the shared component reaches, read from the checkout (the PR's code)
         try {
@@ -187,7 +205,7 @@ if (require.main === module) {
           console.log(`shared components changed: ${changedUi.join(" ")} — ${uiSpecs.length} specs name their testIDs`);
         } catch { uiSpecs = null; }
       }
-    } catch { changedSpecs = null; }
+    } catch { changedSpecs = null; paths = null; }
   } else if (env.EVENT_NAME === "push") {
     // fast mode (#3220): what this push brought to main (before..after); an unknown «before» (a new branch, zeros) — the full matrix
     const before = String(env.BEFORE_SHA || "");
@@ -199,7 +217,7 @@ if (require.main === module) {
       } catch { changedSpecs = null; }
     }
   }
-  const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs });
+  const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs, paths });
   console.log(r.message);
   const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`];
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, out.join("\n") + "\n");
