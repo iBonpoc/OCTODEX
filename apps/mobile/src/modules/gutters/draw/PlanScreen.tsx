@@ -123,7 +123,8 @@ export default function PlanScreen() {
     if (own) {
       // the corners changed: the scale's points were on the old sheet — it is set again on the next step
       const r = setUnderlay(store, m, { ...own, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
-      if (r === UNDERLAY_TOO_BIG || r === null) return fail();
+      // null here is «nothing changed» (the same corners and paper again): the step goes on; only a sheet too big is a failure
+      if (r === UNDERLAY_TOO_BIG) return fail();
     } else {
       const id = Crypto.randomUUID();
       const u = { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null };
