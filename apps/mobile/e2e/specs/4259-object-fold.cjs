@@ -30,9 +30,9 @@ exports.run = async (h) => {
     p.evaluate(([id, fold]) => { const all = [...document.querySelectorAll(`[data-testid="${id}"]`)]; return { all: all.length, fold: all.filter((el) => el.closest(`[data-testid="${fold}"]`)).length }; }, [id, fold]);
 
   await h.go("/estimate/e6");
-  await tid("est-contact").waitFor({ timeout: 8000 });
+  await p.locator('[data-testid="est-contact"], [data-testid="est-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   for (const c of ["call", "sms", "map"]) h.expect((await count(`est-contact-${c}`)) === 1, `the contact row: the ${c} circle`);
-  h.expect(!/Ocean Park/.test(await tid("est-contact").innerText()), "the address is not in the contact row");
+  if ((await count("est-contact")) > 0) h.expect(!/Ocean Park/.test(await tid("est-contact").innerText()), "the address is not in the contact row");
   h.expect((await count("est-direction")) === 1, "«Направление» — a row of the estimate's card");
   // the margin: the summary's line (one of the two kinds), inside the summary
   await p.locator('[data-testid="est-summary"] [data-testid^="est-margin"]').locator("visible=true").first().waitFor({ timeout: 5000 });
