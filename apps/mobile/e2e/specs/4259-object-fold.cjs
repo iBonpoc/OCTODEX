@@ -143,7 +143,8 @@ exports.run = async (h) => {
 
   // PR5 — the client (director)
   await h.go("/client/c1");
-  await tid("client-contact").waitFor({ timeout: 8000 });
+  // 390: the card's bottom bar (#4692) holds the circles; 820/1280: the client's row
+  await p.locator('[data-testid="client-contact"], [data-testid="client-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   for (const c of ["call", "sms", "map"]) h.expect((await count(`client-contact-${c}`)) === 1, `the client's row: the ${c} circle`);
   h.expect((await count("client-screen-actions")) === 0 && (await count("client-measure")) === 0, "no row of five icons, no «Замер» on the screen");
   h.expect(/Активный/.test(await tid("client-screen-subtitle").innerText()), "the status a line under the name");
