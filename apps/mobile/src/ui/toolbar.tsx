@@ -82,7 +82,7 @@ export function ToolButton({
       <View
         style={[
           { minWidth: s, height: s, paddingHorizontal: body ? space[2] : 0, borderRadius: radius.iconButton, alignItems: "center", justifyContent: "center" },
-          selected ? [fillStyle(c), { backgroundColor: c.ink }] : ring ? { borderWidth: drawing.runW / 2, borderColor: ring } : null,
+          selected ? [fillStyle(c), { backgroundColor: c.ink }] : ring ? { borderWidth: drawing.ringW, borderColor: ring } : null,
           disabled ? { opacity: component.dimOpacity } : null,
         ]}
       >

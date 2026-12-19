@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { component, radius, size as sizes, space } from "@octo/design-tokens";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 
 /** an icon and its figure — «86′», «3 · 30′» */
@@ -46,7 +46,9 @@ export function SummaryPlate({
   alert?: { text: string; label?: string; onPress: () => void; testID?: string };
 }) {
   const { c } = useTheme();
-  const h = component.button.phone;
+  // the height of a button on this width: 40 on a phone, 36 on a tablet / a computer (DS §7.1, rule 3)
+  const { wide } = useDevice();
+  const h = wide ? component.button.md : component.button.phone;
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}

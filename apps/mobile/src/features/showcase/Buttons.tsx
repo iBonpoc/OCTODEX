@@ -78,13 +78,13 @@ export function ButtonsSection() {
         <View testID="showcase-btn-plate" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.plate")}</T>
           <SummaryPlate label="86′ · 3 · 30′" onPress={press} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="ruler" text="86′" />
+            <PlateStat icon="channel" text="86′" />
             <PlateSep />
             <PlateStat icon="downspout" text="30′" />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press}>
-            <PlateStat icon="ruler" text="86′" />
+            <PlateStat icon="channel" text="86′" />
             <PlateSep />
             <PlateStat icon="downspout" text="30′" />
           </SummaryPlate>
@@ -94,7 +94,7 @@ export function ButtonsSection() {
           <Toolbar>
             <ToolButton icon="pencil" label="Line" selected onPress={press} />
             <ToolButton icon="downspout" label="Drop" selected={false} onPress={press} />
-            <ToolButton body="1" label="Floor 1" ring={c.status.info.text} onPress={press} />
+            <ToolButton body="1" label="Floor 1" ring={c.drawing.story[0]} onPress={press} />
             <ToolButton icon="trash" label="Delete" disabled onPress={press} />
           </Toolbar>
         </View>
