@@ -143,13 +143,16 @@ export default function SupplierScreen() {
         <FieldRow testID="sup-terms-tax">
           <View testID="supplier-terms">
             <SelectField<TermsKey>
+              labelAbove
               label={t("sup.terms")}
               value={terms}
               onChange={(k) => set({ terms: k === "none" ? undefined : k })}
               items={[{ key: "none", label: t("sup.terms.none") }, ...PAYMENT_TERMS.map((k) => ({ key: k as TermsKey, label: t(`sup.terms.${k}` as DictKey) }))]}
             />
           </View>
-          <View testID="sup-tax">
+          <View testID="sup-tax" style={{ gap: space[1] }}>
+            {/* the caption over the frame, as the terms field beside it (DS §8.3 a row of narrow fields: the label over) */}
+            <T v="caption" tone="mut" numberOfLines={1}>{t("sup.tax")}</T>
             {/* empty = not set (not 0%): its own text, the engine parses it */}
             <TextField
               type="percent"
@@ -161,7 +164,7 @@ export default function SupplierScreen() {
                 else if (b !== null) set({ taxBps: Math.min(b, 10000) });
               }}
               placeholder={t("sup.taxNone")}
-              label={t("sup.tax")}
+              a11yLabel={t("sup.tax")}
             />
           </View>
         </FieldRow>
