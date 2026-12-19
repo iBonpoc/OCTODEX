@@ -444,6 +444,9 @@ export function useClientVisitRow(f: ClientFacts) {
         // only who can plan (director, dispatcher) moves a visit — the visit screen has «Перенести» only for them (crm review)
         verb={step && canPlan([f.role]) && canReschedule(v) ? { label: t("vw.reschedule"), onPress: () => router.push(`/visit/${v.id}`), testID: `${testID}-reschedule` } : undefined}
         status={{ status: st.status, label: t(st.label) }}
+        // #4763 (design review 19.12): a long status («Опаздывает · не выехал») squeezed the day and the time to «…» on 390 — the status
+        // stands in the row's last line, the day and the time keep the whole width
+        statusBelow
         wrap
         onPress={() => router.push(`/visit/${v.id}`)}
       />
