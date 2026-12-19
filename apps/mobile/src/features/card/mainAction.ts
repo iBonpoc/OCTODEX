@@ -34,6 +34,7 @@ export type MainAction =
   | { key: "book_visit" }
   // the lead's own ladder (#4810 part 2): the turn the card is in — the client wrote / called, who is not served, what next, waiting, a task, snoozed, closed
   | { key: "reply" }
+  | { key: "call_back" }
   | { key: "open_client" }
   | { key: "next" }
   | { key: "low_or_wait" }
@@ -106,6 +107,10 @@ export interface LeadFacts {
   reachable?: boolean;
   /** won: the job already has a visit */
   jobScheduled?: boolean;
+  /** won: the lead's job exists (a won lead without one opens the client) */
+  hasJob?: boolean;
+  /** may send / remind about the lead's estimate (access.canMakeEstimateAt): default — the office */
+  canRemind?: boolean;
   /**
    * The «turn» of the lead (features/leads.leadTurn) and what is known of it — the facts the ladder asks (#4810 part 2; the founder's
    * and the manager's decisions of 16.12 stand: #4491 / #4498 / #4529 / #4530 / #2760 / #4473): the client's message or a missed call
@@ -143,36 +148,42 @@ export function leadMainWithStep(f: LeadFacts): LeadMainResult {
     draftEmpty: f.draftEmpty,
   });
   const done = (action: MainAction | null): LeadMainResult => ({ action, step });
-  if (f.status === "won") return done(f.jobScheduled ? { key: "open_job" } : isOffice(f.role) ? { key: "schedule_job" } : step === "client" ? { key: "open_client" } : null);
+  const office = isOffice(f.role);
+  if (f.status === "won") {
+    if (!f.hasJob) return done({ key: "open_client" });
+    return done(f.jobScheduled || !office ? { key: "open_job" } : { key: "schedule_job" });
+  }
+  // the visit day, for the one on the visit: his own step stands above a message (the message goes to the hint) — On my way → Start measurement
+  const v = f.visitToday;
+  if (step && step !== "reopen" && step !== "unsnooze" && step !== "client" && v?.onVisit && v.step === "scheduled") return done({ key: "on_my_way" });
+  if (step && step !== "reopen" && step !== "unsnooze" && step !== "client" && v?.onVisit && v.step === "en_route") return done({ key: "start_measurement" });
   switch (step) {
     case null:
       return done(null);
     case "reply": {
-      // «Book visit» only for a lead nobody has talked to: a call we missed or a second message from the client is answered first (#4530, #4498)
-      const missed = f.turn.kind === "reply" && !!f.turn.missedIn;
+      // a call we missed: the step is to call back (the call, then its outcome); a second message from the client is answered first (#4530, #4498)
+      if (f.turn.kind === "reply" && f.turn.missedIn) return done({ key: "call_back" });
       const wroteAgain = !!f.lead.lastInboundAt && f.lead.lastInboundAt > f.lead.receivedAt;
-      return done(f.status === "new" && isOffice(f.role) && !missed && !wroteAgain ? { key: "book_visit" } : { key: "reply" });
+      // «Book visit» only for a lead nobody has talked to yet (the office); the others answer
+      return done(f.status === "new" && office && !wroteAgain ? { key: "book_visit" } : { key: "reply" });
     }
     case "client":
       return done({ key: "open_client" });
     case "next":
+      // «What next?» (#2760, spec 539): after only our message the next step is CHOSEN (book, estimate, task, close) — not assumed
       return done({ key: "next" });
     case "lowOrWait":
       return done({ key: "low_or_wait" });
     case "remind":
-      return done(isOffice(f.role) && f.reachable !== false ? { key: "remind", name: f.firstName } : { key: "next" });
+      return done((f.canRemind ?? office) && f.reachable !== false ? { key: "remind", name: f.firstName } : { key: "next" });
     case "module":
       return done({ key: "create_estimate" });
     case "send":
       return done({ key: "send" });
     case "estimate":
-    case "tasks": {
-      // the visit day, for the one on the visit: the visit's own step first (a tech has no estimate step: his is the visit)
-      const v = f.visitToday;
-      if (f.status === "booked" && v?.onVisit && v.step === "scheduled") return done({ key: "on_my_way" });
-      if (f.status === "booked" && v?.onVisit && v.step === "en_route") return done({ key: "start_measurement" });
-      return done(step === "estimate" ? { key: "create_estimate" } : { key: "tasks" });
-    }
+      return done({ key: "create_estimate" });
+    case "tasks":
+      return done({ key: "tasks" });
     case "unsnooze":
       return done({ key: "unsnooze" });
     case "reopen":

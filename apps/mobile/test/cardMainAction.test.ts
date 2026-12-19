@@ -41,9 +41,9 @@ describe("card template: lead main button — the table (status × role)", () =>
     for (const role of OFFICE) expect(step(lf("new", role))).toBe("book_visit");
     for (const role of ["sales", "tech"] as Role[]) expect(step(lf("new", role))).toBe("reply");
   });
-  it("replied: the client wrote after our answer → Reply for everyone (the client first); noStep → What next?", () => {
+  it("replied: the client wrote after our answer → Reply for everyone (the client first); nothing planned → What next? (the step is chosen, #2760)", () => {
     for (const role of ROLES) expect(step(lf("replied", role, { turn: { kind: "reply", minutes: 5, attempts: 0, status: "warn" } }))).toBe("reply");
-    expect(step(lf("replied", "director"))).toBe("next");
+    for (const role of ROLES) expect(step(lf("replied", role))).toBe("next");
   });
   it("booked → Create estimate; a draft worth sending → Send (no second estimate); an empty draft ($0) is never Send", () => {
     expect(step(lf("booked", "director"))).toBe("create_estimate");
@@ -57,15 +57,19 @@ describe("card template: lead main button — the table (status × role)", () =>
     // the office opening the salesman's lead does not mark itself on the way
     expect(step(lf("booked", "director", { visitToday: { step: "scheduled", onVisit: false } }))).toBe("create_estimate");
   });
-  it("estimate_sent → Remind <name> for the office with a reachable client; others — What next?", () => {
+  it("estimate_sent → Remind <name> for who may make estimates here (the office; a salesman of his deal) with a reachable client; else What next?", () => {
     for (const role of OFFICE) expect(leadMain(lf("estimate_sent", role, { firstName: "Maria" }))).toEqual({ key: "remind", name: "Maria" });
+    expect(leadMain(lf("estimate_sent", "sales", { canRemind: true, firstName: "Maria" }))).toEqual({ key: "remind", name: "Maria" });
     expect(step(lf("estimate_sent", "director", { reachable: false }))).toBe("next");
     expect(step(lf("estimate_sent", "sales"))).toBe("next");
+    expect(step(lf("estimate_sent", "tech", { canRemind: false }))).toBe("next");
   });
-  it("won → Schedule job (office), Open job once scheduled; Open client for the rest", () => {
-    expect(step(lf("won", "dispatcher"))).toBe("schedule_job");
-    expect(step(lf("won", "sales"))).toBe("open_client");
-    expect(step(lf("won", "director", { jobScheduled: true }))).toBe("open_job");
+  it("won → Schedule job (office) / Open job once scheduled; the salesman and the tech open the job; no job yet — Open client", () => {
+    expect(step(lf("won", "dispatcher", { hasJob: true }))).toBe("schedule_job");
+    expect(step(lf("won", "sales", { hasJob: true }))).toBe("open_job");
+    expect(step(lf("won", "tech", { hasJob: true }))).toBe("open_job");
+    expect(step(lf("won", "director", { hasJob: true, jobScheduled: true }))).toBe("open_job");
+    for (const role of ROLES) expect(step(lf("won", role))).toBe("open_client");
   });
   it("lost / declined → Return to work, for everyone", () => {
     for (const role of ROLES) {
@@ -80,9 +84,16 @@ describe("card template: lead main button — the table (status × role)", () =>
 
 describe("card template: lead main button — the «moves» of 16.12 stand over the status (#4491 / #4498 / #4529 / #4530)", () => {
   const newLead = { status: "new" as const, customerId: "c1", receivedAt: "2026-12-19T10:00:00Z", lastInboundAt: undefined };
-  it("a call we missed: Reply first, even with a ready draft or the module's step (#4530)", () => {
+  it("a call we missed: Call back first (the call, then its outcome), even with a ready draft or the module's step (#4530)", () => {
     const f = lf("new", "director", { turn: { kind: "reply", minutes: 40, attempts: 1, status: "bad", missedIn: 1 }, draft: true, module: "make", lead: { ...newLead, lastInboundAt: "2026-12-19T11:00:00Z" } });
-    expect(step(f)).toBe("reply");
+    expect(step(f)).toBe("call_back");
+    expect(step({ ...f, role: "sales" })).toBe("call_back");
+  });
+  it("the visit day: his own step stands above a message — the one on the visit goes (On my way), the message is in the hint (crm review #4851)", () => {
+    const reply = { kind: "reply" as const, minutes: 5, attempts: 0, status: "warn" as const };
+    expect(step(lf("booked", "sales", { turn: reply, lead: { ...newLead, status: "booked", lastInboundAt: "2026-12-19T12:00:00Z" } as never, visitToday: onIt("scheduled") }))).toBe("on_my_way");
+    // not the one on the visit — the message stays the step
+    expect(step(lf("booked", "director", { turn: reply, visitToday: { step: "scheduled", onVisit: false } }))).toBe("reply");
   });
   it("the client wrote again after the first message: Reply, not the draft (#4498)", () => {
     expect(step(lf("new", "director", { draft: true, lead: { ...newLead, lastInboundAt: "2026-12-19T12:00:00Z" } }))).toBe("reply");

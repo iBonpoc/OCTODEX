@@ -1,8 +1,8 @@
 /**
  * e2e 4851 — #4810 part 2: the lead's main button and the job's hint come from ONE rule (features/card/mainAction.ts).
  * С1. ДАНО демо-лид l1 (новый, офис). КОГДА карточка. ТОГДА главная — «Записать на оценку» (`lead-next-book`), одна кнопка.
- * С2. ДАНО тот же лид, клиент не дозвонился (отметка «Пропущенный звонок» в «⋯»). КОГДА карточка. ТОГДА главная — «Ответить»
- *     (`lead-next-reply`): ход 16.12 выше статуса; «Записать на оценку» ушла.
+ * С2. ДАНО тот же лид, клиент не дозвонился (отметка «Пропущенный звонок» в «⋯»). КОГДА карточка. ТОГДА главная — «Перезвонить»
+ *     (`lead-next-callback`): ход 16.12 выше статуса; «Записать на оценку» ушла.
  * С3. ДАНО работа с выездом, который сегодня уже опаздывает (не мой), офис, ширина 820 и 1280. КОГДА карточка. ТОГДА причина шага
  *     («Опаздывает…») видна в сводке рядом с «Открыть выезд» (на 390 — в нижней панели): одна подсказка, то же место.
  * Finds things by testID; waits on what it checks.
@@ -21,8 +21,8 @@ exports.run = async (h) => {
   // С2: a call we missed
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("lead-act-missed-call").click();
-  await tid("lead-next-reply").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("lead-next-book").locator("visible=true").count()) === 0, "С2: a missed call — «Reply» first, no «Book visit»");
+  await tid("lead-next-callback").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("lead-next-book").locator("visible=true").count()) === 0, "С2: a missed call — «Call back» first, no «Book visit»");
 
   // С3: a late visit of another, today
   await h.go("/today");

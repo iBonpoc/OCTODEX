@@ -31,11 +31,11 @@ exports.run = async (h) => {
   h.expect(ins.length === 1 && ins[0].meta?.outcome === "no_answer" && ins[0].actorId === db1.me, `one incoming missed call by me: ${JSON.stringify(ins)}`);
   h.expect(!!l1.lastInboundAt && l1.status === "replied" && (l1.callAttempts ?? 0) === (lead.callAttempts ?? 0), "lastInboundAt moved; status and our attempts stay");
 
-  // after: «Ответить» first, the reason says one missed call
+  // after: «Перезвонить» first (crm review #4851), the reason says one missed call
   await h.go(`/lead/${lead.id}`);
-  await tid("lead-next-reply").waitFor({ timeout: 8000 });
+  await tid("lead-next-callback").waitFor({ timeout: 8000 });
   const now = await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText();
-  h.expect(now.includes("Клиент звонил, не взяли: 1"), `the reason says the client called once: ${now}`);
+  h.expect(now.includes("Пропущенный звонок — перезвоните"), `the reason says the client called once: ${now}`);
   await h.shot("lead-missed-call");
 
   // the lead's history: the line says so

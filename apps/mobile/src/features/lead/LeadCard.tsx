@@ -88,7 +88,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   useTick();
   const store = useStore();
   const { db, role } = store;
-  const { t, day, time, moneyWhole } = useI18n();
+  const { t, tn, day, time, moneyWhole } = useI18n();
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(null);
@@ -200,6 +200,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ...(todayVisit ? { visitToday: todayVisit } : {}),
     reachable: !!(l.phone || l.email),
     jobScheduled: !!wonJob && db.visits.some((v) => v.jobId === wonJob.id),
+    hasJob: !!wonJob,
+    canRemind: mayMakeEstimate,
     lead: l,
     turn,
     servable,
@@ -214,7 +216,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     switch (s) {
       case "reply":
         // #4530: the client called and nobody took it — say how many times, the step is to call back
-        if (turn.kind === "reply" && turn.missedIn) return t("lead.call.whyMissed", { n: turn.missedIn });
+        if (turn.kind === "reply" && turn.missedIn) return tn("lead.call.missed", turn.missedIn);
         return turn.kind === "reply" ? t("proto.leads.why.reply", { time: fmtWait(turn.minutes, t), n: settings.replyBadMin }) : undefined;
       case "client":
         return t(servable ? "proto.leads.why.won" : "proto.leads.why.noService");
@@ -240,7 +242,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return l.lostReason ? t("proto.leads.why.closed", { r: l.lostReason === "other" && l.lostReasonText ? l.lostReasonText : t(`lead.reason.${l.lostReason}` as DictKey) }) : undefined;
     }
   };
-  const mainFor = (a: NonNullable<typeof main0>): MainAction => {
+  const mainFor = (a: NonNullable<typeof main0>): MainAction | undefined => {
     const label = mainLabel(t as never, a, moneyWhole);
     const reason = step ? reasonOf(step) : undefined;
     const base = { reason };
@@ -249,6 +251,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, testID: "lead-next-book", label, onPress: () => setSheet("book") };
       case "reply":
         return { ...base, testID: "lead-next-reply", label, onPress: () => setSheet("reply") };
+      case "call_back":
+        // the call, then its outcome (CallResultSheet); «SMS» stays beside it
+        return { ...base, testID: "lead-next-callback", label, onPress: call };
       case "open_client":
         return { ...base, testID: "lead-next-client", label, onPress: () => router.push(`/client/${l.customerId}`) };
       case "next":
@@ -256,9 +261,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "low_or_wait":
         return { ...base, testID: "lead-next-lowOrWait", label, onPress: () => setSheet("low") };
       case "remind":
-        return { ...base, testID: "lead-next-remind", label, onPress: remind };
+        return { ...base, testID: "lead-next-remind", label: t("lead.remind"), onPress: remind };
       case "send":
-        return { ...base, testID: "lead-next-send", label, onPress: () => draft && router.push(`/estimate/${draft.id}?send=1`) };
+        return { ...base, testID: "lead-next-send", label: t("cc.next.send"), onPress: () => draft && router.push(`/estimate/${draft.id}?send=1`) };
       case "on_my_way":
       case "start_measurement":
         return { ...base, testID: "lead-next-visit", label, onPress: () => todayVisit && router.push(`/visit/${todayVisit.id}` as Href) };
@@ -268,7 +273,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           : { ...base, testID: "lead-next-estimate", label, onPress: makeEstimate };
       case "schedule_job":
       case "open_job":
-        return { ...base, testID: "lead-next-job", label, onPress: () => router.push(wonJob ? (`/job/${wonJob.id}` as Href) : (`/client/${l.customerId}` as Href)) };
+        return { ...base, testID: "lead-next-job", label, onPress: () => wonJob && router.push(`/job/${wonJob.id}` as Href) };
       case "tasks": {
         // on «Задачи» itself the step is the task: «Выполнено» (with «Отменить»), not a jump to where you already are
         const first = openTasks(db, l.id)[0];
@@ -285,7 +290,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "reopen":
         return { ...base, testID: "lead-next-reopen", label, onPress: () => toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id)) };
       default:
-        return { ...base, testID: `lead-next-${a.key}`, label, onPress: () => {} };
+        return undefined;
     }
   };
   const bookFirst = main0?.key === "book_visit";
