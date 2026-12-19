@@ -55,7 +55,7 @@ exports.run = async (h) => {
   // Spanish terms kept from before (the data stays: a company that wrote them earlier) — a Spanish-reading client still gets them
   const raw2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
   raw2.db.company.estimate.termsByLang = { ...raw2.db.company.estimate.termsByLang, es: "Neto 15. Arbitraje vinculante (pruebas)." };
-  await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [DB_KEY, raw2]);
+  await h.seed(DB_KEY, raw2);
 
   // a new estimate of the Spanish-reading client takes it
   await h.go("/estimate/new?customerId=c2&propertyId=p2");

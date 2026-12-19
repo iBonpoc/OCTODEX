@@ -126,7 +126,7 @@
  "e2e/specs/247-storage-errors.cjs": 2,
  "e2e/specs/248-gutters-unit-convert.cjs": 1,
  "e2e/specs/249-gutters-unit-menu.cjs": 2,
- "e2e/specs/25-doc-language.cjs": 2,
+ "e2e/specs/25-doc-language.cjs": 1,
  "e2e/specs/250-gutters-input-window.cjs": 3,
  "e2e/specs/251-gutters-end-pull.cjs": 5,
  "e2e/specs/252-gutters-corner-angle.cjs": 2,
