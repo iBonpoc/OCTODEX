@@ -144,7 +144,9 @@ export function SelectField<K extends string>({
             minHeight: size.fieldPhone,
             flexDirection: "row",
             alignItems: "center",
-            gap: space[2],
+            // the label above (or none): the row holds only the value and «⌄» — they stand close, as a menu button's (#4707: Inter is wider,
+            // «Onto lower roof» in a half-width field at 1280 had no room left at 8); a label in the row keeps 8 from its value
+            gap: labelAbove || bare ? space[1] : space[2],
             paddingHorizontal: inBlock ? 0 : space[3],
             borderRadius: nestField,
             borderWidth: inBlock && !shownError ? 0 : component.hairline,
