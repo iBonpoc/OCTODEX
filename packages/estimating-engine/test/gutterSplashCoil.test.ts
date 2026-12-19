@@ -28,12 +28,12 @@ const clientParts = (parts: PartQty[]) => parts.filter((p) => p.use !== "purchas
 describe("#4305: a splash guard made of the coil", () => {
   it("С9 the engine's default is 0 — bought: the coil as before", () => {
     expect(resolveGutterRules().splashCoilIn).toBe(0);
-    const { parts } = computeGutterParts(inside());
+    const { parts } = computeGutterParts(inside(), { wasteFt: 10 }); // #4704: the waste is 0 by default now; 10 ft keeps the numbers
     expect(q(parts, "coil.k.6.alu_032.white")).toBe("50"); // (480 + 120) / 12
     expect(parts.find((p) => p.key.startsWith("coil."))!.coilBreakdown!.splashIn).toBeUndefined();
   });
   it("С8 30″ each: the coil of the corner's stock gets 30″ (and says so in its breakdown)", () => {
-    const { parts } = computeGutterParts(inside(), { splashCoilIn: 30 });
+    const { parts } = computeGutterParts(inside(), { splashCoilIn: 30, wasteFt: 10 }); // #4704: 10 ft of waste passed (0 by default now)
     expect(q(parts, "coil.k.6.alu_032.white")).toBe("53"); // (480 + 120 + 30) / 12 = 52.5 → 53
     expect(parts.find((p) => p.key === "coil.k.6.alu_032.white")!.coilBreakdown!.splashIn).toBe(30);
   });

@@ -14,6 +14,7 @@ import { readRules, toRulesOverride } from "@/modules/gutters/settings";
 /** #4334, #4335: the frozen output is of rivets and the wall's fasteners for the order only, the masonry anchor — the new defaults are tested apart (gutterJoinFasteners, gutterWallEstimate) */
 const OLD = { use: { dsJoin: "rivet", joinInEstimate: false, wallInEstimate: false, anchor: "masonry" } };
 import { BELOW_GOLDEN } from "./gutterBelowGoldenInputs";
+import { V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
 
 type Out = { below: [string, string | null, boolean][]; parts: { parts: { key: string; attrs: { part?: string } }[] } & Record<string, unknown> };
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterBelowMain.json", import.meta.url), "utf8")) as { out: Record<string, Out> };
@@ -22,7 +23,8 @@ const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterBelowMain.json"
 const BOUGHT = { rules: { splashCoil: false }, use: OLD.use };
 const outOf = (d: Drawing, settings: unknown = BOUGHT): Out => ({
   below: d.downspouts.map((x) => [x.id, runBelow(d, x)?.id ?? null, outletNowhere(d, x)]),
-  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)))),
+  // #4704: frozen with the v13 defaults (gutterV13Defaults) — the output to the letter proves the formulas did not change
+  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), { ...toRulesOverride(withV13(settings as { rules?: object; use?: object })), wallKits: V13_WALL_KITS }))),
 });
 
 describe("unit:gutterBelowGolden — no estimate changes but the far porch's (#4225)", () => {

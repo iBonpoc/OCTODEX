@@ -61,8 +61,13 @@ exports.run = async (h) => {
   await tid("gset-rule-storyFt").getByRole("button", { name: "Высота этажа +1" }).click();
   await waitFor(async () => (await settings()).rules?.storyFt === 11, "story height 11 ft saved");
   await openSetPage(h, "estimate");
-  // waste (#1355, founder 14.11): a fixed 10 ft for every gutter stock by default, the number can be changed; a switch takes it away («без запаса» = 0)
-  h.expect(/10/.test(await tid("gset-rule-wasteFt").innerText()), "waste: 10 ft by default");
+  // waste (#1355): a fixed length for every gutter stock; #4704 (founder 19.12): none by default, the «Запас» row stays — switched on it
+  // takes 10 ft (WASTE_ON_FT), the number can be changed; switched off — 0 («без запаса»)
+  await tid("gset-rule-wasteOn").scrollIntoViewIfNeeded();
+  h.expect((await tid("gset-rule-wasteFt").count()) === 0, "waste: none by default — no number under the switch");
+  await tid("gset-rule-wasteOn").getByRole("switch").click();
+  await waitFor(async () => (await settings()).rules?.wasteFt === 10, "«Считать запас» on: 10 ft saved");
+  await waitFor(async () => /10/.test(await tid("gset-rule-wasteFt").innerText()), "…and the number 10 is shown");
   await tid("gset-rule-wasteFt").getByRole("button", { name: "Запас на отход +1" }).click();
   await waitFor(async () => (await settings()).rules?.wasteFt === 11, "waste 11 ft saved");
   await tid("gset-rule-wasteOn").getByRole("switch").click();
