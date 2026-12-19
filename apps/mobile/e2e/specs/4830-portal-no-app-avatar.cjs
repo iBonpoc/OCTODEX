@@ -15,9 +15,13 @@ exports.run = async (h) => {
   await h.expectText(/Document|Documento|Документ/, "С1: the client page is open");
   h.expect((await avatars()) === 0, "С1: /p/ — no app avatar in the header");
   await h.go("/f/tok_e2e4830_0123456789abcd");
-  await p.getByTestId("screen-head-title").locator("visible=true").first().waitFor({ timeout: 8000 }).catch(() => {});
+  await h.expectText(/./, "С2: the form page is open");
+  await p.waitForFunction(() => location.pathname.startsWith("/f/"), null, { timeout: 8000 });
   h.expect((await avatars()) === 0, "С2: /f/ — no app avatar in the header");
-  await h.go("/clients");
-  await p.locator('[data-testid="hdr-avatar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
-  h.expect((await avatars()) >= 1, "С3: the app's own screen keeps its avatar");
+  // from 820 the profile is in the side menu — the header has no avatar on any screen (only a phone's root has it)
+  if (p.viewportSize().width < 600) {
+    await h.go("/clients");
+    await p.locator('[data-testid="hdr-avatar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
+    h.expect((await avatars()) >= 1, "С3: the app's own screen keeps its avatar");
+  }
 };
