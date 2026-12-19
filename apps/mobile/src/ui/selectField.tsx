@@ -1,4 +1,3 @@
-import { useInBlock } from "./inBlock";
 import { useRef, useState } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { View } from "react-native";
@@ -82,7 +81,6 @@ export function SelectField<K extends string>({
   /** a word after the value that never gives way («+2» after the names of `PeopleField multiple`): the value is cut first */
   more?: string;
 }) {
-  const inBlock = useInBlock();
   const { c } = useTheme();
   const { t } = useI18n();
   const ro = useReadOnly();
@@ -145,11 +143,11 @@ export function SelectField<K extends string>({
             // the label above (or none): the row holds only the value and «⌄» — they stand close, as a menu button's (#4707: Inter is wider,
             // «Onto lower roof» in a half-width field at 1280 had no room left at 8); a label in the row keeps 8 from its value
             gap: labelAbove || bare ? space[1] : space[2],
-            paddingHorizontal: inBlock ? 0 : space[3],
+            paddingHorizontal: space[3],
             borderRadius: radius.field,
-            borderWidth: inBlock && !shownError ? 0 : component.hairline,
+            borderWidth: component.hairline,
             borderColor: shownError ? c.status.bad.text : c.bdField,
-            backgroundColor: inBlock ? "transparent" : c.in,
+            backgroundColor: c.in,
           }}
         >
           {labelAbove || bare ? null : (

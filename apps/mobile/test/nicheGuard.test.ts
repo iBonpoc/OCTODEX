@@ -24,6 +24,9 @@ const LINES: Record<string, string[]> = {
   // a direction preset of the company (docs/specs/11-trade.md), not the module
   "src/features/companySetup.ts": ['"roofing", "gutters", "landscaping", "fencing", "pest", "other",'],
   // the name of a chat in a comment
+  // the showcase of the colour field shows the module's own samples (colorHex) instead of its own hex (#4733 Г13)
+  "src/features/showcase/ArcPicker.tsx": ['import { colorHex } from "@/modules/gutters/colorHex";'],
+  "src/features/showcase/Selectors.tsx": ['import { colorHex } from "@/modules/gutters/colorHex";'],
   "src/data/store.tsx": ["/** for the estimate screen (chat «Сметы и модуль Gutters») */"],
 };
 /** dictionary keys that may carry the word besides mod.gutters.* */
