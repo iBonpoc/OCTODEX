@@ -216,35 +216,51 @@ describe("unit:tariffStore — #4722", () => {
     expect(server.sends.map((x) => JSON.stringify(x.op)).some((x) => x.includes("Parked in its toast"))).toBe(false);
   }, 20000);
 
-  it("#4725: refused while the read says the company writes (the same row: a skew) — one probe on open, then once per 10 minutes", async () => {
+  it("#4725: refused while the read says the company writes (the same row: a skew) — a probe 10 minutes after the refusal and on open", async () => {
     const r = await signedIn(PAID);
     valueOf(r).updateCustomer(valueOf(r).db.customers[0]!.id, { name: "Skew (test)" });
     await tick();
     server.sends.shift()!.d.reject(await tariffError());
     await settle();
-    // the first read since the app opened: a probe — it goes again
-    await read(r, companyWith(PAID));
-    await tick();
-    const again = server.sends.shift()!;
-    expect(JSON.stringify(again.op)).toContain("Skew (test)");
-    again.d.reject(await tariffError());
-    await settle();
-    // refused again: parked, the card back; the next read within 10 minutes — nothing goes
-    expect(card(r)).toBeDefined();
+    // the next read right after the refusal: nothing goes (not a second request within a minute — review Д1)
     await read(r, companyWith(PAID));
     await tick();
     expect(server.sends).toEqual([]);
-    // 10 minutes later: one more probe
+    expect(card(r)).toBeDefined();
+    // 10 minutes later: one probe; refused again — parked again
     const real = Date.now.bind(Date);
     const spy = vi.spyOn(Date, "now").mockImplementation(() => real() + 11 * 60_000);
     try {
       await read(r, companyWith(PAID));
       await tick();
-      expect(server.sends.map((x) => JSON.stringify(x.op)).some((x) => x.includes("Skew (test)"))).toBe(true);
+      const again = server.sends.shift()!;
+      expect(JSON.stringify(again.op)).toContain("Skew (test)");
+      again.d.reject(await tariffError());
+      await settle();
+      expect(card(r)).toBeDefined();
     } finally {
       spy.mockRestore();
     }
-  }, 30000);
+    // the clock moved back (the phone corrected it): the next probe is not held for hours (review Д2)
+    const back = vi.spyOn(Date, "now").mockImplementation(() => real() - 11 * 60_000);
+    try {
+      await read(r, companyWith(PAID));
+      await tick();
+      const third = server.sends.shift();
+      expect(JSON.stringify(third?.op)).toContain("Skew (test)");
+      third!.d.reject(await tariffError());
+      await settle();
+    } finally {
+      back.mockRestore();
+    }
+    // the app opened again: its first read probes
+    await wait(300); // the outbox written
+    r.unmount();
+    root = null;
+    await signedIn(PAID);
+    await tick();
+    expect(server.sends.map((x) => JSON.stringify(x.op)).some((x) => x.includes("Skew (test)"))).toBe(true);
+  }, 40000);
 
   it("#4725: a read whose plan request failed keeps the plan the phone knew (not «no plan»), the parked changes stay", async () => {
     const r = await signedIn(READ_ONLY);

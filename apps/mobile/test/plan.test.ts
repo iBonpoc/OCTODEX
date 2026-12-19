@@ -72,6 +72,11 @@ describe("unit:plan — #4722", () => {
     expect(out.company?.plan).toEqual({ status: "read_only", rowVersion: 2 });
     expect(out.company).not.toHaveProperty("planUnread");
     expect(withKnownPlan(cur, mine)).toBe(cur);
+    // another company's plan is never taken (security-check of #4725 Ж2)
+    const other = { ...mine, company: { ...mine.company!, id: "another-company-test" } };
+    const outOther = withKnownPlan(unread, other);
+    expect(outOther.company).not.toHaveProperty("plan");
+    expect(outOther.company).not.toHaveProperty("planUnread");
     expect(normalizeDB(unread, "cloud").company).not.toHaveProperty("planUnread");
   });
 });

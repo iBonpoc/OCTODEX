@@ -1061,13 +1061,15 @@ export function StoreProvider({
           }
         }
         // #4722 (#3371 PR-D2): the plan is paid — the company writes again with another plan row: the waiting changes go in
-        // their order, the card goes. Never by the phone's clock alone: the read's row must differ from the one they waited on
+        // their order, the card goes. The same row read as writing (#4725) — only as a probe; the server decides either way
         if (planParked) {
           // the read's plan (a failed plan read keeps the phone's — withKnownPlan above). The same row the server refused for, read
           // as writing (the phone's clock, a race): one probe per TARIFF_PROBE_MS and one on open (#4725)
           const plan = next.company?.plan;
-          const probe = Date.now() - tariffProbeAt.current >= TARIFF_PROBE_MS;
-          const back = unparkTariff(outboxRef.current, whoRef.current, planWrites(plan), planRowSig(plan), probe);
+          // the distance either way: a clock moved back after a probe must not stop the next one for hours (review of #4725 Д2)
+          const probe = Math.abs(Date.now() - tariffProbeAt.current) >= TARIFF_PROBE_MS;
+          // no plan in the read (no row: the server's «ok») lets them go only as a probe (security-check of #4725 Ж1)
+          const back = plan || probe ? unparkTariff(outboxRef.current, whoRef.current, planWrites(plan), planRowSig(plan), probe) : { items: outboxRef.current, released: 0 };
           if (back.released) {
             tariffProbeAt.current = Date.now();
             outboxRef.current = [...back.items];
@@ -1328,6 +1330,8 @@ export function StoreProvider({
             const { items: next, parked } = parkTariffOps(outboxRef.current, w, planRowSig(dbRef.current.company?.plan), item.id);
             outboxRef.current = next;
             for (const g of parked) opPause.current.delete(g.id);
+            // #4725: the next probe 10 minutes from this refusal (not at the very next read); on open the count starts at 0
+            tariffProbeAt.current = Date.now();
             // only the refused one was sent (past its toast, #1266); the others are still in the queue — their «Вернуть» takes
             // them out as before (review of #4722 Ж1)
             deadOps.current.add(item.id);

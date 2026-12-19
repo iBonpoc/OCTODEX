@@ -110,8 +110,8 @@ export function unparkUsable(
 // ---------------------------------------------------------------------------------------------------------------------
 // #3371 PR-D1 (spec 44 §7.0 п.5, spec 62 §5.5; the server's refusal — #4675): the company plan is not paid. The server
 // answers every write of the company with «tariff»; the person's changes are parked (not erased, not a refusal) and go
-// after the payment in their order. Let go only on a read that shows the company writing with ANOTHER plan row — never by
-// the phone's clock (the same rule as a module's, №1 above).
+// after the payment in their order. Let go on a read that shows the company writing with ANOTHER plan row; the same row read
+// as writing — only as a probe (#4725: one on open, then one per TARIFF_PROBE_MS); the server decides either way.
 
 /** the company's plan as a read shows it (Company.plan), in one string */
 export const planRowSig = (plan: {
@@ -176,8 +176,8 @@ export function parkTariffOps(items: readonly OwnedItem[], who: Owner | null, ro
 
 /**
  * A read: `writes` — the company writes again (the plan as the read shows it); `rowSig` — its plan row then. The parked
- * changes go back to the queue in their order only when both hold and the row is not the one they were parked against.
- * The same array when nothing goes.
+ * changes go back to the queue in their order when both hold and the row is not the one they were parked against — or,
+ * with `probe` (#4725), when the company writes by the same row. The same array when nothing goes.
  */
 export function unparkTariff(
   items: readonly OwnedItem[], who: Owner | null, writes: boolean, rowSig: string, probe = false,
