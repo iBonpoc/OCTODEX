@@ -4076,7 +4076,8 @@ begin
     from pg_proc p
    where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'EXECUTE')
      and p.proname not in ('portal_estimate', 'portal_accept', 'portal_pay_simulated', 'uuid_generate_v7',
-                          'portal_change_order', 'portal_accept_change_order', 'portal_decline_change_order');  -- #3131 В1
+                          'portal_change_order', 'portal_accept_change_order', 'portal_decline_change_order',  -- #3131 В1
+                         'portal_plan');  -- #3371 PR-C: the page's signing window of an unpaid company
   perform tst.ok(bad is null, 'anon runs only the client-link functions in public: ' || coalesce(bad, ''));
 
   -- authenticated: only the functions on this list, by full signature (a new RPC or overload is added here by its PR — review of 14.11)
@@ -4103,6 +4104,7 @@ begin
                         'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text)',
+                        'portal_plan(text)',  -- #3371 PR-C: the link's page, signed in or not
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
                         'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
@@ -24784,5 +24786,155 @@ select tst.fails_like($q$insert into public.payments (id, company_id, invoice_id
 :as_super
 update public.company_plans set status = 'active', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
 \echo 'T775 the plan is not shown to outsiders; past payments stay in read_only'
+
+-- T776–T779 (#3371 PR-C, migration 20261118180000; spec 44 §7.1–§7.2, §8а ред. 6): an unpaid company and the outside —
+-- the client's link signs for 1 day only (whoever opens it), the page learns the window; the tech's cash on site is
+-- recorded always (the founder 18.12); joining by an old invitation waits for the payment.
+-- T776: the client's signature — inside the day yes, after it no (anon and a person signed in to another company)
+begin;
+:as_owner_a
+do $t$
+declare i int;
+begin
+  for i in 1..3 loop
+    insert into public.estimates (id, company_id, number, customer_id, property_id, title) values
+      (('77600000-0000-4000-8000-00000000000' || i)::uuid, 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001',
+       'd1a00000-0000-0000-0000-000000000001', 'T776 ' || i);
+    perform tst.set_token(('77600000-0000-4000-8000-00000000000' || i)::uuid, 'tok_t776_' || i || '_0123456789abcdef');
+    insert into public.estimate_versions (id, company_id, estimate_id, version_no) values
+      (('77610000-0000-4000-8000-00000000000' || i)::uuid, 'ca000000-0000-0000-0000-000000000000', ('77600000-0000-4000-8000-00000000000' || i)::uuid, 1);
+    update public.estimates set current_version_id = ('77610000-0000-4000-8000-00000000000' || i)::uuid where id = ('77600000-0000-4000-8000-00000000000' || i)::uuid;
+    insert into public.estimate_options (id, company_id, version_id, name) values
+      (('77620000-0000-4000-8000-00000000000' || i)::uuid, 'ca000000-0000-0000-0000-000000000000', ('77610000-0000-4000-8000-00000000000' || i)::uuid, 'Standard');
+    insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values
+      ('ca000000-0000-0000-0000-000000000000', ('77620000-0000-4000-8000-00000000000' || i)::uuid, 'labor', 'Porch', 1, 100000, false);
+    perform tst.server(format($q$update public.estimate_versions set locked_at = now(), sent_at = now() where id = %L$q$, '77610000-0000-4000-8000-00000000000' || i));
+    perform tst.server(format($q$update public.estimates set status = 'sent', sent_version_id = %L where id = %L$q$,
+                              '77610000-0000-4000-8000-00000000000' || i, '77600000-0000-4000-8000-00000000000' || i));
+  end loop;
+end $t$;
+:as_super
+update public.company_plans set status = 'read_only', read_only_since = now() - interval '2 hours' where company_id = 'ca000000-0000-0000-0000-000000000000';
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((public.portal_plan('tok_t776_1_0123456789abcdef') ->> 'can_sign')::boolean
+          and (public.portal_plan('tok_t776_1_0123456789abcdef') ->> 'sign_until')::timestamptz between now() + interval '21 hours' and now() + interval '23 hours'
+          and not public.portal_plan('tok_t776_1_0123456789abcdef') ? 'read_only',
+  'T776 inside the day the page may sign until read_only_since + 1 day (the reason is not told)');
+select tst.ok(public.portal_accept('tok_t776_1_0123456789abcdef', '77620000-0000-4000-8000-000000000001', null, 'T776 Client', 'M0 0 L5 5', true) ->> 'status'
+              = 'awaiting_countersign', 'T776 inside the day the client signs');
+:as_super
+update public.company_plans set read_only_since = now() - interval '2 days' where company_id = 'ca000000-0000-0000-0000-000000000000';
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(not (public.portal_plan('tok_t776_2_0123456789abcdef') ->> 'can_sign')::boolean
+          and public.portal_plan('tok_t776_2_0123456789abcdef') -> 'sign_until' = 'null'::jsonb,
+  'T776 after the day the page may not sign and learns no date (sign_until null: nobody with the link sees when the plan stopped)');
+select tst.fails_like($q$select public.portal_accept('tok_t776_2_0123456789abcdef', '77620000-0000-4000-8000-000000000002', null, 'T776 Late', 'M0 0 L5 5', true)$q$,
+  '%not available right now%', 'T776 after the day the client''s signature is refused');
+:as_owner_b
+select tst.fails_like($q$select public.portal_accept('tok_t776_3_0123456789abcdef', '77620000-0000-4000-8000-000000000003', null, 'T776 Other', 'M0 0 L5 5', true)$q$,
+  '%not available right now%', 'T776 …and for a person signed in to another company (the link runs without his account)');
+:as_super
+select tst.ok((select count(*) from public.estimate_approvals where estimate_id in ('77600000-0000-4000-8000-000000000002', '77600000-0000-4000-8000-000000000003')) = 0
+          and (select status from public.estimates where id = '77600000-0000-4000-8000-000000000002') = 'sent',
+  'T776 nothing was signed after the day');
+-- the job and the invoices of the signed estimate wait: the countersign is the company's write
+:as_owner_a
+select tst.fails_like($q$select public.countersign_estimate('77600000-0000-4000-8000-000000000001', 'M0 0 L3 3')$q$,
+  '%plan is not paid%', 'T776 the contractor''s countersign (the job and invoices) waits for the payment');
+:as_super
+update public.company_plans set status = 'active', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((public.portal_plan('tok_t776_2_0123456789abcdef') ->> 'can_sign')::boolean and public.portal_plan('tok_t776_2_0123456789abcdef') -> 'sign_until' = 'null'::jsonb,
+  'T776 the plan paid — the link signs again, no window');
+select tst.ok(public.portal_plan('tok_t776_nope_0123456789abcdef') is null and public.portal_plan(null) is null and public.portal_plan('short') is null,
+  'T776 an unknown link learns nothing');
+-- the trial ended but the server has not moved the status yet: the client still has the day from the trial's end
+:as_super
+update public.company_plans set status = 'trialing', trial_ends_at = now() - interval '3 hours', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((public.portal_plan('tok_t776_2_0123456789abcdef') ->> 'can_sign')::boolean, 'T776 an ended trial not yet moved to read_only: the day counts from its end');
+:as_super
+update public.company_plans set trial_ends_at = now() - interval '25 hours' where company_id = 'ca000000-0000-0000-0000-000000000000';
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(not (public.portal_plan('tok_t776_2_0123456789abcdef') ->> 'can_sign')::boolean, 'T776 …and ends a day after it');
+:as_super
+update public.company_plans set status = 'active', trial_ends_at = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+-- a deleted estimate's link learns nothing either
+update public.estimates set deleted_at = now() where id = '77600000-0000-4000-8000-000000000003';
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_plan('tok_t776_3_0123456789abcdef') is null, 'T776 a deleted estimate''s link: null');
+rollback;
+
+-- T776б: a change order by its link — the same day (the page learns it by the change order's token)
+begin;
+select tst.co_fix('776', true, 100000);
+select tst.co_inv('776', 'final', 100000, 100000) as t776_fin \gset
+reset role; select tst.co_as('776', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('776', 'a1'), tst.co_id('776', '31'), tst.co_doc(tst.co_line('a', '1', 20000)), null, 20000);
+select public.send_change_order(tst.co_id('776', 'a1')) ->> 'token' as t776_cotok \gset
+reset role;
+insert into public.company_plans (company_id, plan_key, status, source, read_only_since)
+  values (tst.co_id('776', '01'), 'company', 'read_only', 'manual', now() - interval '2 days')
+  on conflict (company_id) do update set status = 'read_only', read_only_since = now() - interval '2 days';
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(not (public.portal_plan(:'t776_cotok') ->> 'can_sign')::boolean, 'T776б the change order''s page learns the day is over');
+select tst.fails_like(format($q$select public.portal_accept_change_order(%L, '<svg>s</svg>', true, 20000)$q$, :'t776_cotok'),
+  '%not available right now%', 'T776б after the day the client does not approve the change order');
+reset role;
+select tst.ok((select status from public.change_orders where id = tst.co_id('776', 'a1')) = 'sent'
+          and not exists (select 1 from public.change_order_approvals where change_order_id = tst.co_id('776', 'a1')),
+  'T776б nothing was approved, no invoice came');
+rollback;
+
+-- T777: the tech's cash on site is recorded in an unpaid company (the visit is completed, the payment goes on the final)
+begin;
+select tst.co_fix('777', true, 120000);
+select tst.co_inv('777', 'final', 120000) as t777_fin \gset
+insert into public.company_plans (company_id, plan_key, status, source, read_only_since)
+  values (tst.co_id('777', '01'), 'company', 'read_only', 'manual', now() - interval '40 days')
+  on conflict (company_id) do update set status = 'read_only', read_only_since = now() - interval '40 days';
+-- the office (not on the visit) records through the same function: refused — only the tech on this visit (the director 19.12)
+reset role; select tst.co_as('777', '12'); set role authenticated;
+select tst.fails_like(format($q$select public.record_visit_payment(%L, %L, %L, 'cash', null, 10000)$q$, tst.co_id('777', '41'), tst.co_id('777', 'b1'), tst.co_id('777', 'e2')),
+  '%plan is not paid%', 'T777 the office''s visit payment in a read_only company is refused (only the tech on the visit)');
+reset role; select tst.co_as('777', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('777', '41'), tst.co_id('777', 'b1'), tst.co_id('777', 'e1'), 'cash', null, 10000) ->> 'invoice_id')::uuid = :'t777_fin',
+  'T777 the tech records the cash on his visit in a read_only company');
+select tst.fails_like(format($q$insert into public.notes (company_id, subject_type, subject_id, body, visibility) values (%L, 'customer', %L, 'T777 note', 'team')$q$,
+                             tst.co_id('777', '01'), tst.co_id('777', '21')),
+  '%plan is not paid%', 'T777 …while his other writes (a note) are refused');
+reset role;
+select tst.ok((select amount_cents = 10000 from public.payments where id = tst.co_id('777', 'e1')), 'T777 the payment is there');
+rollback;
+
+-- T778: joining by an old invitation waits for the payment (the guard checks only a new membership: T774 deletes an
+-- account in a read_only company)
+begin;
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('a7780000-0000-4000-8000-000000000001', 'joe778@a.test', '{"full_name":"Joe Join"}');
+select tst.agree('a7780000-0000-4000-8000-000000000001');
+:as_owner_a
+select public.invite_member('ca000000-0000-0000-0000-000000000000', 'joe778@a.test', 'tech') ->> 'token' as t778_tok \gset
+:as_super
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+reset role; set request.jwt.claim.sub = 'a7780000-0000-4000-8000-000000000001'; reset request.jwt.claims; set role authenticated;
+select tst.fails_like(format($q$select public.accept_invitation(%L)$q$, :'t778_tok'), '%joining waits%',
+  'T778 an old invitation does not add a member to an unpaid company');
+:as_super
+select tst.ok(not exists (select 1 from public.memberships where user_id = 'a7780000-0000-4000-8000-000000000001'), 'T778 nobody joined');
+update public.company_plans set status = 'active', read_only_since = null where company_id = 'ca000000-0000-0000-0000-000000000000';
+reset role; set request.jwt.claim.sub = 'a7780000-0000-4000-8000-000000000001'; reset request.jwt.claims; set role authenticated;
+select tst.ok((public.accept_invitation(:'t778_tok') ->> 'company_id') = 'ca000000-0000-0000-0000-000000000000', 'T778 the plan paid — the same invitation joins');
+rollback;
+
+-- T779: rights — the page's window is for anon and authenticated; the new internal function is nobody's; memberships guarded
+:as_super
+select tst.ok(has_function_privilege('anon', 'public.portal_plan(text)', 'execute') and has_function_privilege('authenticated', 'public.portal_plan(text)', 'execute')
+          and not has_function_privilege('anon', 'app.company_sign_open(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.company_sign_open(uuid)', 'execute')
+          and not has_function_privilege('anon', 'app.company_read_only_from(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.company_read_only_from(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.tariff_visit_assignee(text,jsonb)', 'execute') and not has_function_privilege('anon', 'app.tariff_visit_assignee(text,jsonb)', 'execute')
+          and exists (select 1 from pg_trigger t where t.tgrelid = 'public.memberships'::regclass and t.tgname = 't00_tariff_guard'),
+  'T779 rule 18: portal_plan for the page, company_sign_open internal; memberships carry the guard');
+\echo 'T776-T779 the unpaid company and the outside: the link''s day, the tech''s cash, joining'
 
 \echo 'ALL TESTS PASSED'
