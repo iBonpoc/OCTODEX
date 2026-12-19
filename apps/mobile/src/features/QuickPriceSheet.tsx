@@ -84,36 +84,36 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
       dirty={changed}
       onSave={missing ? undefined : () => save()}
       footer={
-        <View style={{ gap: space[1] }}>
-          {/* #4766 (crm- and design-review 19.12, DS §7.3): in a series of samples — the shared pair in one row, «Сохранить» (save and
-              close) on the left, «Продолжить» (save, the next one) — the main — on the right; the last one of the series — «Сохранить цену» */}
-          {nextOne ? (
-            <ButtonPair
-              testID="qp-series"
-              ids={{ second: "qp-save", main: "qp-save-next" }}
-              second={{ label: t("price.quick.saveExit"), variant: "secondary", size: "bar", onPress: () => save("exit") }}
-              main={{ label: t("price.quick.saveNext"), size: "bar", onPress: () => save("next") }}
-            />
-          ) : (
+        nextOne ? (
+          // #4766 (crm- and design-review 19.12, DS §7.3, Б1): in a series of samples — the shared pair in one row, «Сохранить» (save and
+          // close) on the left, «Продолжить» (save, the next one) — the main — on the right; the last one of the series — «Сохранить цену»
+          <ButtonPair
+            testID="qp-series"
+            ids={{ second: "qp-save", main: "qp-save-next" }}
+            second={{ label: t("price.quick.saveExit"), variant: "secondary", size: "bar", onPress: () => save("exit") }}
+            main={{ label: t("price.quick.saveNext"), size: "bar", onPress: () => save("next") }}
+          />
+        ) : (
+          <View style={{ gap: space[1] }}>
             <View testID="qp-save">
               <Button label={t("price.quick.save")} icon="check" full {...(series ? { size: "bar" as const } : {})} onPress={() => save("exit")} />
             </View>
-          )}
-          {/* the full editor; once something is typed it is saved here first (no way to lose it unasked) */}
-          {changed || series ? null : (
-            <View testID="qp-open">
-              <Button
-                label={t("price.quick.open")}
-                variant="ghost"
-                full
-                onPress={() => {
-                  onClose();
-                  router.push(`/catalog/${item.id}`);
-                }}
-              />
-            </View>
-          )}
-        </View>
+            {/* the full editor; once something is typed it is saved here first (no way to lose it unasked); not in a series */}
+            {changed || series ? null : (
+              <View testID="qp-open">
+                <Button
+                  label={t("price.quick.open")}
+                  variant="ghost"
+                  full
+                  onPress={() => {
+                    onClose();
+                    router.push(`/catalog/${item.id}`);
+                  }}
+                />
+              </View>
+            )}
+          </View>
+        )
       }
     >
       <View testID="qp-sheet" style={{ gap: space[3] }}>
