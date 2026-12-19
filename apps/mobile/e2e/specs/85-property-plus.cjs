@@ -12,12 +12,17 @@ exports.run = async (h) => {
   const db0 = await h.db();
   const prop = db0.properties.find((x) => x.id === "p1");
   h.expect((await anyFab().count()) === 0, "the property card has no «＋»");
-  h.expect((await vis("prop-new-estimate").count()) === 1 && (await vis("prop-new-job").count()) === 1, "its own «Создать смету» and «Работа без сметы» are on the card");
+  // rule 34 (#4733 Г11): «Смета» and «Работа без сметы» are the card's «＋» menu (the ObjectScreen's create), not two buttons on the card
+  await vis("property-screen-create").first().getByRole("button").first().click();
+  await vis("menu-items").waitFor({ timeout: 3000 });
+  h.expect((await vis("prop-new-estimate").count()) === 1 && (await vis("prop-new-job").count()) === 1, "its own «Создать смету» and «Работа без сметы» are in the card's «＋» menu");
   h.expect((await p.getByRole("button", { name: "Записать на оценку", exact: true }).count()) === 1, "«Записать на оценку» stays on the card (its next step, #1474)");
   await h.shot("buttons");
   await vis("prop-new-job").click(); await p.waitForTimeout(600);
   h.expect(p.url().includes(`/job/new`) && p.url().includes(`customerId=${prop.customerId}`) && p.url().includes("propertyId=p1"), `«Новая работа» is tied to the client and the property (${p.url()})`);
   await h.go("/property/p1");
+  await vis("property-screen-create").first().getByRole("button").first().click();
+  await vis("menu-items").waitFor({ timeout: 3000 });
   await vis("prop-new-estimate").click(); await p.waitForTimeout(600);
   h.expect(p.url().includes("/estimate/new") && p.url().includes("propertyId=p1"), `«Смета» is tied to the property (${p.url()})`);
 
@@ -30,7 +35,7 @@ exports.run = async (h) => {
   }, prop.customerId);
   await h.go("/property/p1");
   await h.expectText(new RegExp(prop.address.split(",")[0]), "the property opens");
-  h.expect((await vis("prop-new-estimate").count()) + (await vis("prop-new-job").count()) === 0, "no new estimate or job for a «do not service» client");
+  h.expect((await vis("property-screen-create").count()) === 0, "no new estimate or job for a «do not service» client");
   h.expect((await p.getByRole("button", { name: "Записать на оценку", exact: true }).count()) === 0, "no «Записать на оценку» either");
   await h.shot("no-service");
   await h.go("/property/p1?s=jobs");
@@ -45,6 +50,6 @@ exports.run = async (h) => {
     localStorage.setItem("octo.role.v1", JSON.stringify("tech"));
   }, prop.customerId);
   await h.go("/property/p1");
-  h.expect((await vis("prop-new-estimate").count()) + (await vis("prop-new-job").count()) + (await anyFab().count()) === 0, "the technician: nothing new on a property");
+  h.expect((await vis("property-screen-create").count()) + (await anyFab().count()) === 0, "the technician: nothing new on a property");
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
 };

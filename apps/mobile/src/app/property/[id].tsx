@@ -16,18 +16,19 @@ import { useI18n, type DictKey } from "@/i18n";
 import { canSeeGateCode, canSeeProperty, propertyMapQuery, propertyHead, propertyNow, propertyTitle } from "@/features/properties";
 import { isPropertyRow, propertyCounts, propertyRecords, propertyRowsFor, type PropertyRow } from "@/features/propertyRows";
 import { PropertySection, propertyRowLabel, RowCount } from "@/features/client/PropertySections";
-import { AddObject } from "@/features/client/AddObject";
 import { AccessSheet, PropertySheet } from "@/features/client/PropertySheets";
 import { jobStatusView } from "@/features/jobs";
 import { canServe, visibleClients } from "@/features/clients";
-import { Button, IconButton, StatusChip } from "@/ui/controls";
-import { ActionTile } from "@/features/ActionTile";
+import { StatusChip } from "@/ui/controls";
+import { ObjectScreen } from "@/ui/templates";
+import type { CreateAction, IconAction } from "@/ui/templates";
+import type { IconRowItem } from "@/ui/iconRow";
 import { useDevice } from "@/theme/ThemeProvider";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { Card, Empty, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { estView } from "@/features/boards";
-import { component, space } from "@octo/design-tokens";
+import { space } from "@octo/design-tokens";
 import { useToast } from "@/ui/overlays";
 import { VisitFormSheet } from "@/features/VisitForm";
 import { ModulePlaces } from "@/modules/ModulePlaces";
@@ -77,15 +78,15 @@ export default function PropertyScreen() {
   // «не обслуживаем»: nothing new for this property — no «＋», no inspection (S4 / S5 / S17, Customer §5)
   const servable = canServe(db, p.customerId);
   const rows = propertyRowsFor(role);
-  // from 820 the list's «＋ …» button stands in the header on the right, not over the grid (DS §12.2, #1664); an empty list keeps its own
-  const listAdd =
-    wide && (sec === "jobs" || sec === "estimates") && propertyRecords(db, p, role)[sec].length ? (
-      <AddObject kind={sec === "jobs" ? "job" : "estimate"} customerId={p.customerId} propertyId={p.id} testID={`property-section-new-${sec === "jobs" ? "job" : "estimate"}`} />
-    ) : undefined;
+  // from 820 the list's «＋» stands in the header on the right, not over the grid (DS §12.2, #1664); an empty list keeps its own
+  const listAdd: IconAction[] | undefined =
+    wide && (sec === "jobs" || sec === "estimates") && propertyRecords(db, p, role)[sec].length && office && servable
+      ? [{ icon: "plus", a11y: t(sec === "jobs" ? "path.jobNew" : "path.estimateNew"), testID: `property-section-new-${sec === "jobs" ? "job" : "estimate"}`, onPress: () => router.push((sec === "jobs" ? `/job/new?customerId=${p.customerId}&propertyId=${p.id}` : `/estimate/new?customerId=${p.customerId}&propertyId=${p.id}`) as never) }]
+      : undefined;
   // a row's own list: the same address with ?s=<row>
   if (isPropertyRow(sec) && rows.includes(sec))
     return (
-      <Screen title={t(propertyRowLabel(sec))} subtitle={propertyTitle(p)} back={back} right={listAdd}>
+      <Screen title={t(propertyRowLabel(sec))} subtitle={propertyTitle(p)} back={back} headerIcons={listAdd}>
         <PropertySection p={p} s={sec} />
       </Screen>
     );
@@ -95,60 +96,36 @@ export default function PropertyScreen() {
   const gateOk = canSeeGateCode(db, role, p.id);
   const route = () => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(propertyMapQuery(p))}`);
   const open = (k: typeof sheet) => setSheet(k);
-  const pencil = (k: "edit" | "access", title: string) =>
-    office ? <IconButton icon="pencil" label={`${t("common.edit")}: ${title}`} onPress={() => open(k)} /> : undefined;
-
   const overview = (
     <>
-      <Card>
-        {/* the address is the header's (once); here — what kind of place it is and the pencil, one line */}
-        <RowView style={{ justifyContent: "space-between" }}>
+      {p.label || p.kind || p.stories ? (
+        <Card>
+          {/* the address is the header's (once); here — what kind of place it is */}
           <RowView style={{ flex: 1, minWidth: 0 }}>
             {p.label ? <StatusChip status="neutral" label={p.label} soft /> : null}
             {p.kind ? <StatusChip status="neutral" label={t(`prop.kind.${p.kind}` as DictKey)} soft /> : null}
             {!p.label && !p.kind ? (
               <T v="caption" tone="mut" numberOfLines={1}>
-                {p.stories ? tn("ov3068.stories", p.stories, { n: p.stories }) : t("prop.card")}
+                {tn("ov3068.stories", p.stories ?? 0, { n: p.stories ?? 0 })}
               </T>
             ) : null}
           </RowView>
-          {pencil("edit", t("prop.card"))}
-        </RowView>
-        {/* Маршрут · Клиент — round tiles with a word, as on the client's and the job's cards (#1474) */}
-        <View testID="prop-tiles" style={{ flexDirection: "row", gap: space[2], maxWidth: wide ? component.panelW : undefined }}>
-          <ActionTile testID="prop-route" icon="navigate" label={t("client.route")} onPress={route} />
-          {c ? <ActionTile testID="prop-client" icon="user" label={t("prop.tile.client")} onPress={() => router.push(`/client/${c.id}`)} /> : null}
-        </View>
-        {office && servable ? (
-          <VisitFormSheet
-            visible={inspect}
-            onClose={() => setInspect(false)}
-            title={t("lead.next.book")}
-            saveLabel={t("lead.next.book")}
-            init={{ durationMin: scheduleSettingsOf(db.company).inspectionMin, propertyId: p.id }}
-            onSave={(v) => {
-              const visitId = uid();
-              const r = store.addInspection(p.id, { ...v, visitId });
-              toast.show(t("vf.inspectionSaved", { date: day(v.start), time: time(v.start) }), r.undo);
-              return visitId;
-            }}
-          />
-        ) : null}
-      </Card>
-      {/* #1474: the card's step, under the tiles as on the client's card — a returning client wants a new estimate: an
-          inspection without a lead (docs/specs/03 §5.1); the office only, never for «не обслуживаем». Secondary: the screen has no yellow «＋» any more (#1395) */}
-      {office && servable ? (
-        <View testID="prop-main" style={{ alignSelf: wide ? "flex-start" : "stretch" }}>
-          <Button label={t("lead.next.book")} icon="calendar" variant="secondary" full={!wide} onPress={() => setInspect(true)} />
-        </View>
+        </Card>
       ) : null}
-      {/* the card has no «＋» (#1395): «Смета» and «Работа без сметы» for this client and this address are named here */}
       {office && servable ? (
-        <View testID="prop-add" style={{ flexDirection: "row", gap: space[2], alignSelf: wide ? "flex-start" : "stretch" }}>
-          {/* two equal halves on the phone, one row (the review of #1395) */}
-          <View style={{ flex: wide ? undefined : 1 }}><AddObject kind="estimate" customerId={p.customerId} propertyId={p.id} testID="prop-new-estimate" full={!wide} short /></View>
-          <View style={{ flex: wide ? undefined : 1 }}><AddObject kind="job" customerId={p.customerId} propertyId={p.id} testID="prop-new-job" full={!wide} short /></View>
-        </View>
+        <VisitFormSheet
+          visible={inspect}
+          onClose={() => setInspect(false)}
+          title={t("lead.next.book")}
+          saveLabel={t("lead.next.book")}
+          init={{ durationMin: scheduleSettingsOf(db.company).inspectionMin, propertyId: p.id }}
+          onSave={(v) => {
+            const visitId = uid();
+            const r = store.addInspection(p.id, { ...v, visitId });
+            toast.show(t("vf.inspectionSaved", { date: day(v.start), time: time(v.start) }), r.undo);
+            return visitId;
+          }}
+        />
       ) : null}
 
       <SectionTitle title={t("prop.now")} />
@@ -204,7 +181,7 @@ export default function PropertyScreen() {
         </T>
       )}
 
-      <SectionTitle title={t("prop.access")} right={pencil("access", t("prop.access"))} />
+      <SectionTitle title={t("prop.access")} />
       <Card>
         <T v="body" tone={p.accessNotes ? undefined : "mut"}>
           {p.accessNotes || t("prop.noAccess")}
@@ -246,19 +223,47 @@ export default function PropertyScreen() {
     </>
   );
 
+  // rule 34: «Изменить адрес» — in the actions row under the header; «Код доступа» — rare, in «⋯»; the new estimate / job — «＋» (menu)
+  const actions: IconRowItem[] = [
+    { icon: "navigate", a11y: t("client.route"), label: t("client.route"), testID: "prop-route", onPress: route },
+    ...(c ? [{ icon: "user" as const, a11y: t("prop.tile.client"), label: t("prop.tile.client"), testID: "prop-client", onPress: () => router.push(`/client/${c.id}`) }] : []),
+    ...(office ? [{ icon: "pencil" as const, a11y: t("prop.card"), label: t("common.edit"), testID: "prop-edit", onPress: () => open("edit") }] : []),
+  ];
+  const create: CreateAction | undefined =
+    office && servable
+      ? { a11y: t("nav.create"), items: [{ key: "estimate", label: t("path.estimateNew"), icon: "invoice", testID: "prop-new-estimate" }, { key: "job", label: t("path.jobNew"), icon: "wrench", testID: "prop-new-job" }] }
+      : undefined;
+  const q = `?customerId=${p.customerId}&propertyId=${p.id}`;
   return (
-    <Screen
+    <ObjectScreen
+      testID="property-screen"
+      back={back}
       // DS §12.13 «Шапка» (#2841, ревью design/crm): the object is named by its street, one line fitted like any title; the city,
       // state and zip — a whole line under it (no column right of the rule, no «…»)
-      title={propertyHead(p).title}
+      header={{
+        testID: "prop-head",
+        title: propertyHead(p).title,
+        labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (k) => t("ds.proto.moreN", { n: k }) },
+      }}
       subtitle={propertyHead(p).subtitle}
-      head={{ kind: "object" }}
-      back={back}
+      actions={actions}
+      // the card's step: an inspection without a lead (docs/specs/03 §5.1); the office only, never for «не обслуживаем» (#1474)
+      main={office && servable ? { label: t("lead.next.book"), onPress: () => setInspect(true), testID: "prop-main" } : undefined}
+      create={create}
+      onCreate={(k) => router.push((k === "job" ? `/job/new${q}` : `/estimate/new${q}`) as never)}
+      sections={[]}
+      section=""
+      onSection={() => {}}
+      sectionsLabel={t("prop.card")}
+      more={office ? [{ key: "access", label: t("prop.access"), icon: "home2", testID: "prop-act-access" }] : []}
+      onMore={(k) => {
+        if (k === "access") open("access");
+      }}
     >
       {overview}
 
       <PropertySheet value={sheet === "edit" ? p : null} onClose={() => setSheet(null)} />
       <AccessSheet value={sheet === "access" ? p : null} onClose={() => setSheet(null)} />
-    </Screen>
+    </ObjectScreen>
   );
 }

@@ -43,17 +43,18 @@ exports.run = async (h) => {
   h.expect(q().searchParams.get("propertyId") === "p1", `property «Создать смету» is tied to p1 (${p.url()})`);
 
   // the cards themselves: nothing floats, nothing in the header
-  for (const [path, ready] of [["/client/c1", "client-screen-sections"], ["/property/p1", "prop-tiles"], ["/job/j1", "job-screen-sections"]]) {
+  for (const [path, ready] of [["/client/c1", "client-screen-sections"], ["/property/p1", "prop-route"], ["/job/j1", "job-screen-sections"]]) {
     await h.go(path);
     await vis(ready).first().waitFor({ timeout: 8000 });
     h.expect((await anyFab().count()) === 0, `${path}: no «＋»`);
   }
   await h.shot("property-lists");
 
-  // the two buttons of an address stand in one row and are not cut, in every language of the app (the review of #1663: «Работа без см…»)
+  // the address's two new things are in its «＋» menu (#4733 Г11): the words are whole in every language of the app
   for (const lang of ["ru", "en", "es"]) {
     await h.seed("octo.lang.v1", lang);
     await h.go("/property/p1");
+    await vis("property-screen-create").first().getByRole("button").first().click();
     await vis("prop-new-job").first().waitFor({ timeout: 8000 });
     const cut = await p.evaluate(() =>
       ["prop-new-estimate", "prop-new-job"].map((id) => {
@@ -62,9 +63,7 @@ exports.run = async (h) => {
         return label ? label.scrollWidth > label.clientWidth + 1 : "missing";
       }),
     );
-    h.expect(cut.every((x) => x === false), `${lang}: the address buttons' words are whole (${cut.join(", ")})`);
-    const [b1, b2] = await Promise.all([vis("prop-new-estimate").first().boundingBox(), vis("prop-new-job").first().boundingBox()]);
-    h.expect(Math.abs(b1.y - b2.y) < 2, `${lang}: the two buttons stand in one row`);
+    h.expect(cut.every((x) => x === false), `${lang}: the menu words are whole (${cut.join(", ")})`);
   }
   await h.seed("octo.lang.v1", "ru");
 
