@@ -514,8 +514,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // #4692: the main step moves into the bar's yellow button; a held / greyed step and the signature pad's own button stay in the summary
   const barMode = footerOn && !!customer && !!main && !heldStep(main.testID) && main.testID !== "est-sign-back";
   const inBar = barMode && !onSign;
-  // with the bar the summary keeps only «Подписать здесь» (a different act: the client is beside you; on «Подпись» the way back), alone and quiet — one layout on both sections
-  const sumMain = barMode ? (signSecond ?? (onSign && signHere ? second : undefined)) : headMain;
+  // with the bar the summary holds no step button at all (design review 19.12, rule 34: one step — one place): the step is the bar's, «Подписать здесь» is the strip's tab «Подпись на месте»
+  const sumMain = barMode ? undefined : headMain;
   const summary = (
     <HeadSummary
       testID="est-summary"
@@ -534,7 +534,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
             : null
       }
       // the greyed «Подписать здесь» says why under the pair (#4093 п.б)
-      reason={signShownGrey ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
+      reason={signShownGrey && !barMode ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
       // #4093 п.б: the PDF — a round «PDF» at the pair's end, the same before and after the signature (the signed one carries it)
       square={universal ? { icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-pdf" } : null}
       filledBelow={onSign}
@@ -589,7 +589,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     customer && footerOn && !onSign ? (
       <CardBar
         testID="est-bar"
-        hint={main?.reason ? { text: main.reason } : undefined}
+        // the one fact of what next, with the status tone's icon; the header's status line keeps the status alone (never the same words twice)
+        hint={step?.reason ? { text: step.reason, tone: st.s } : undefined}
         side={cardSide({
           t,
           id: "est-contact",
@@ -625,7 +626,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         // DS §12.13.0 part 2 (#4015 PR 5): the status and ONE fact of what next under the work's title («ⓘ Отправлена · Нет ответа
         // 5 дн») — what stood as the reason under the step; the sum moved to the summary (it was said here and on the step)
         // no step (signed and planned, declined): the day it was signed — the status always stands as one line under the title
-        subtitle={step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
+        subtitle={cardBar ? undefined : step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
         statusLine
         actions={mods.map((a) => ({ icon: a.icon, label: t(a.labelKey), a11y: t(a.labelKey), onPress: () => modPress.press(a), testID: `est-act-${a.id}` }))}
         // on a phone the client's row is the bar's Call · Text · Route (also on «Подпись», where the bar gives the pad the whole screen)
