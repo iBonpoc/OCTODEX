@@ -47,7 +47,7 @@ describe("e2e clock: the runner and the specs", () => {
   it("the runner moves the clock before each spec and puts its context on it", () => {
     const src = readFileSync(join(e2e, "run.cjs"), "utf8");
     expect(src).toMatch(/clockFor\(spec, process\.env, Real\.now\(\)\)/);
-    const loop = src.slice(src.indexOf("for (const file of specs)"));
+    const loop = src.slice(src.indexOf("const runOne = async")); // #4741: the body of the loop is runOne (one retry on a pull request)
     expect(loop.indexOf("startClock(spec)")).toBeGreaterThan(-1);
     expect(loop.indexOf("startClock(spec)")).toBeLessThan(loop.indexOf(".newContext("));
     expect(loop.indexOf("await installClock(ctx)")).toBeGreaterThan(loop.indexOf(".newContext("));
