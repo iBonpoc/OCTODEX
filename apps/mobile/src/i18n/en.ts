@@ -2552,7 +2552,7 @@ export const en: Dict = {
   "proto.visit.photos": "Photos",
   "proto.visit.photoBeforeReq": "“Before” photo — required",
   "proto.visit.workLink": "{job} ›",
-  "job3.more.enRoute": "Send “On my way”",
+  "job3.more.enRoute": "On my way",
   "job3.more.pay": "Take payment",
   "job3.more.note": "Add a note…",
   "job3.more.file": "Add photos on the visit…",

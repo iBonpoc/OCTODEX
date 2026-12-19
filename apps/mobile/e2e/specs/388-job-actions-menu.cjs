@@ -45,7 +45,7 @@ exports.run = async (h) => {
     h.expect(side && main.x >= side.x - 1 && main.x + main.width <= side.x + side.width + 1, "1280: the main step stands in the right column");
   } else if (h.layout.width < 820) h.expect(tabs && main.y > tabs.y, "390 (#4692): the main step is the bottom bar's button, under the content"); // the bar
   else h.expect(tabs && main.y < tabs.y, "the main step stands above the sections' line");
-  // #2995 (crm + design review 27.11): ONE button — no «В пути» beside it; «Сообщить «В пути»» lives in «⋯» (checked below)
+  // #2995 (crm + design review 27.11): ONE button — no «В пути» beside it; «Выезжаю» lives in «⋯» (checked below)
   h.expect((await p.getByTestId("job-next-enroute").locator("visible=true").count()) === 0, "no second button «В пути» beside the main step");
   const more = await tid("job-screen-more").boundingBox();
   const create = await tid("job-screen-create").boundingBox();
@@ -71,7 +71,7 @@ exports.run = async (h) => {
   const want = [...(mainIsEnRoute ? [] : ["job-act-enRoute"]), ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
   h.expect(JSON.stringify(order) === JSON.stringify(want), `the menu: ${order.join(", ")}`);
   const words = await p.evaluate(() => [...document.querySelectorAll('[data-testid="menu-items"] [data-testid^="job-act-"]')].filter((e) => e.offsetParent !== null).map((e) => e.innerText.trim()));
-  for (const w of [...(mainIsEnRoute ? [] : ["Сообщить «В пути»"]), "Завершить работу", "Отменить работу…"]) h.expect(words.includes(w), `a verb in «⋯»: «${w}» (${words.join(" | ")})`);
+  for (const w of [...(mainIsEnRoute ? [] : ["Выезжаю"]), "Завершить работу", "Отменить работу…"]) h.expect(words.includes(w), `a verb in «⋯»: «${w}» (${words.join(" | ")})`);
   // two lines (#3124 В1): one before the look's own group (one item «Вид: линия работы» since the menu-fits fix, DS Б0), one before the only dangerous item
   // («Отменить работу…», #2015) — that last line stands between the look and «Отменить работу…»
   const lines = await p.evaluate(() => {
@@ -91,7 +91,7 @@ exports.run = async (h) => {
   await objSection(p, "job-screen", "notes");
   await p.getByPlaceholder("Собака во дворе, где парковаться…").locator("visible=true").first().waitFor({ timeout: 4000 });
 
-  // the technician (#2995): one button «Начать выезд» (the visit's own screen holds «В путь»); «Сообщить «В пути»» in «⋯»
+  // the technician (#2995): one button «Начать выезд» (the visit's own screen holds «В путь»); «Выезжаю» in «⋯»
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j1");
   await tid("job-next-start").waitFor({ timeout: 8000 });

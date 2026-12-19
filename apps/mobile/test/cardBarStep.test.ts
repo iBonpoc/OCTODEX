@@ -68,3 +68,13 @@ describe("unit:jobMain — status × role × today's visit → the key the card 
     expect(at([other, mine])?.id).toBe("mine");
   });
 });
+
+describe("unit:the visit the location question is about (#4812 review)", () => {
+  it("main «Выезжаю» → today's visit; not the next open one (yesterday's, another's)", () => {
+    const yesterday = visit({ id: "old", start: "2026-12-18T22:00:00Z" });
+    const today = visit({ id: "today" });
+    const f = (vs: Visit[]) => at(vs);
+    // the next open visit by date is yesterday's; the card's step is on today's
+    expect(f([yesterday, today])?.id).toBe("today");
+  });
+});

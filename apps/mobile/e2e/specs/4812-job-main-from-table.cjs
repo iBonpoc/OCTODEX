@@ -40,14 +40,12 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   const go = vis("job-next-start").first();
   await go.waitFor({ timeout: 8000 });
-  if (/Выезжаю/.test(await go.innerText())) {
-    await go.click();
-    await p.waitForFunction(() => /Открыть выезд/.test(document.querySelector('[data-testid="job-next-start"]')?.textContent || ""), null, { timeout: 8000 });
-    await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k) ?? "{}")?.db?.visits?.some((x) => x.jobId === "j1" && x.step === "en_route"), KEY, { timeout: 8000 });
-    h.expect(true, "С2б: the visit is «en_route» after the press");
-    const menu = await p.evaluate(() => [...document.querySelectorAll('[data-testid="job-act-enRoute"]')].length);
-    h.expect(menu === 0, "С2б: «Сообщить «В пути»» is not in «⋯» once the step is made");
-  }
+  h.expect(/Выезжаю/.test(await go.innerText()), "С2б: my visit today, not started — the main step is «Выезжаю»");
+  await go.click();
+  await p.waitForFunction(() => /Открыть выезд/.test(document.querySelector('[data-testid="job-next-start"]')?.textContent || ""), null, { timeout: 8000 });
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k) ?? "{}")?.db?.visits?.some((x) => x.jobId === "j1" && x.step === "en_route"), KEY, { timeout: 8000 });
+  const menu = await p.evaluate(() => [...document.querySelectorAll('[data-testid="job-act-enRoute"]')].length);
+  h.expect(menu === 0, "С2б: «Выезжаю» is not in «⋯» once the step is made");
   await h.seed("octo.role.v1", "director");
 
   // С3

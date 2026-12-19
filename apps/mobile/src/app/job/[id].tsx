@@ -39,6 +39,7 @@ import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
 import { lateMinutes } from "@/features/visitStatus";
+import { haptics } from "@/ui/haptics";
 import { useConsentQuestion } from "@/features/LocationParts";
 import { useToast, useToastShown } from "@/ui/overlays";
 import { useWorkOrder } from "@/features/useWorkOrder";
@@ -232,17 +233,6 @@ export default function JobScreen() {
   };
   // «Маршрут»: the platform's own maps (#2353) through the one shared rule
   const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
-  // «В пути»: until our own number (#2352) the phone's SMS opens with a ready text in the CLIENT's language (rule 7) — nothing is promised as sent
-  // #4812 review: «В пути» does the step — as the visit's own screen: the consent question, the step is set (the toast carries «Вернуть»),
-  // then the phone's SMS with the time of THIS visit; with no phone the step is still set and the toast says the SMS did not go
-  const consent = useConsentQuestion(next);
-  const enRouteFor = (v: Visit | undefined) =>
-    consent.ask(() => {
-      if (!v) return;
-      const undo = store.advanceVisit(v.id);
-      toast.show(store.online ? (tel ? t("proto.visit.enRouteDone") : t("job4812.enRouteNoPhone")) : t("offline.queued"), undo);
-      if (tel) Linking.openURL(smsWithBody(tel, enRouteSms(db, c?.id, time(v.start)))).catch(() => {});
-    });
   const addNote = () => {
     const body = noteText.trim();
     if (!body) return;
@@ -321,6 +311,18 @@ export default function JobScreen() {
     unbilled: restShown,
   });
   const todayV = todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined;
+  // #4812 review: «В пути» does the step — as the visit's own screen: the consent question, the step is set (the toast carries «Вернуть»),
+  // then the phone's SMS with the time of THIS visit; with no phone the step is still set and the toast says the SMS did not go
+  // the question is about the visit the step is made on: today's one when the main button is «Выезжаю», else the next open one
+  const consent = useConsentQuestion(main0?.key === "on_my_way" ? todayV : next);
+  const enRouteFor = (v: Visit | undefined) =>
+    consent.ask(() => {
+      if (!v) return;
+      haptics.medium();
+      const undo = store.advanceVisit(v.id);
+      toast.show(store.online ? (tel ? t("proto.visit.enRouteDone") : t("job4812.enRouteNoPhone")) : t("offline.queued"), undo);
+      if (tel) Linking.openURL(smsWithBody(tel, enRouteSms(db, c?.id, time(v.start)))).catch(() => {});
+    });
   const todayWhen = todayV ? `${day(todayV.start)} ${visitWhen(todayV, time, t("plan5.allDay"), false)}` : nextWhen;
   const label = (a: MainAction0) => mainLabel(t as never, a, moneyWhole);
   const step: Step | null = (() => {
@@ -385,7 +387,7 @@ export default function JobScreen() {
   const more: MoreAction = [
     // with the bar the step pair is gone from the summary — the awaiting-done question's second answer is here (one step — one place)
     ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
-    ...(next && next.step === "scheduled" && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
+    ...(next && todayVisit?.id === next.id && next.step === "scheduled" && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
     // «Наряд» is the summary's «Открыть PDF» button only (design review 19.12: not twice) — the «Линия работы» look has no summary: it is here
     ...(look === "line" ? [{ key: "workOrder", label: t("wo.open"), icon: "doc" as const, testID: "job-act-work-order" }] : []),
     // the rest is billed from here when «Принять оплату» (the template: a balance first) is the main step — no dead end
