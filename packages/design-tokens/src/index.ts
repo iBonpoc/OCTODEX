@@ -74,9 +74,9 @@ export const radius = {
   sheet: 24,
   /** round only — a circle at any side (DS §6.1): avatar, status dot, unread count, radio, the done circle, the switch 51 × 31 */
   round: { avatar: 999, dot: 999, count: 999, radio: 999, done: 999, switch: 999 },
-  /** a legacy capsule — only `src/modules/gutters/**` and `src/nav/**` until their own PRs (#4694; the guard `radiusRoles.test.ts`) */
+  /** a legacy capsule — only the niche module's own canvas and `src/nav/**` until their own PRs (#4694; the guard `radiusRoles.test.ts`) */
   pill: 999,
-  /** legacy — the same: Gutters moves to `filter` in its PR (7857753905) */
+  /** legacy — the same: the niche module moves to `filter` in its PR (7857753905) */
   chip: 999,
   /** DS §6.1а (#4045): a nested surface's corner is never sharper than this — the formula's floor (the shift lead, 10.12.2026) */
   nestMin: 4,

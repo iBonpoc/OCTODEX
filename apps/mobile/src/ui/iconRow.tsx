@@ -48,9 +48,9 @@ export function IconRow({ actions, variant = "row", testID }: { actions: IconRow
           containerStyle={inline ? undefined : cellStyle}
           style={{ alignItems: "center", gap: component.iconRow.gap }}
         >
-          {/* the circle is the look this component defines (BUILD-SPEC §1 QuickActions); the touch is the whole column */}
+          {/* the square (`radius.iconButton`) is the look this component defines (BUILD-SPEC §1 QuickActions); the touch is the whole column */}
           {/* DS §12.12 «Круглые кнопки»: the quick row's 44 is a card on the screen (`surf` + the top highlight); inline — the cell */}
-          <View style={{ width: d, height: d, borderRadius: radius.pill, backgroundColor: inline ? c.surf2 : c.surf, borderTopWidth: inline ? 0 : component.hairline, borderTopColor: c.hl, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: d, height: d, borderRadius: radius.iconButton, backgroundColor: inline ? c.surf2 : c.surf, borderTopWidth: inline ? 0 : component.hairline, borderTopColor: c.hl, alignItems: "center", justifyContent: "center" }}>
             <Icon name={a.icon} s={size.iconMd} color={c.ink} />
           </View>
           {!inline && a.label ? (

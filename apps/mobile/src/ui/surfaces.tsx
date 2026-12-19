@@ -168,7 +168,7 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
     return (
       <View style={{ gap: space[3] }}>
         {arr.map((ch, i) => (
-          <View key={i} style={{ zIndex: raise === i ? 10 : 0 }}>
+          <View key={i} style={{ zIndex: raise === i ? z.dragged : z.under }}>
             {ch}
           </View>
         ))}
@@ -180,12 +180,12 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   return (
     <View style={{ gap: space[3] }}>
       {gridRows(arr.length, cols).map((row, r) => (
-        <View key={r} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start", zIndex: raise !== undefined && row.includes(raise) ? 10 : 0 }}>
+        <View key={r} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start", zIndex: raise !== undefined && row.includes(raise) ? z.dragged : z.under }}>
           {row.map((i, k) =>
             i === null ? (
               <View key={`f${k}`} style={{ flex: 1, minWidth: 0 }} />
             ) : (
-              <View key={i} style={{ flex: 1, minWidth: 0, zIndex: raise === i ? 10 : 0 }}>
+              <View key={i} style={{ flex: 1, minWidth: 0, zIndex: raise === i ? z.dragged : z.under }}>
                 {arr[i]}
               </View>
             ),
@@ -372,7 +372,7 @@ export function Empty({ icon, title, hint, action, testID }: { icon: IconKey; ti
         style={{
           width: component.fab + space[4],
           height: component.fab + space[4],
-          borderRadius: radius.pill,
+          borderRadius: radius.inner,
           backgroundColor: c.surf2,
           alignItems: "center",
           justifyContent: "center",
@@ -414,7 +414,7 @@ export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the scre
           alignItems: "center",
           height: component.chip.h,
           paddingHorizontal: component.chip.px,
-          borderRadius: radius.pill,
+          borderRadius: radius.badge,
           backgroundColor: c.status.bad.fill,
           gap: space[1],
         }}
@@ -447,7 +447,7 @@ function SyncChip({ compact }: { compact?: boolean }) {
         alignSelf: compact ? "center" : "flex-start",
         height: component.chip.h,
         paddingHorizontal: component.chip.px,
-        borderRadius: radius.pill,
+        borderRadius: radius.badge,
         backgroundColor: tone.fill,
         gap: space[1],
       }}
@@ -825,7 +825,7 @@ export function Screen({
                 visibleHeight={component.button.md}
                 accessibilityRole="button"
                 accessibilityLabel={upLabel ? t("nav.backTo", { to: upLabel }) : t("common.back")}
-                style={{ width: component.button.md, height: component.button.md, borderRadius: radius.pill, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
+                style={{ width: component.button.md, height: component.button.md, borderRadius: radius.iconButton, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
               >
                 <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
               </Press>

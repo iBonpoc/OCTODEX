@@ -656,11 +656,8 @@ describe("design system: a record's card has no row of pill buttons (#1412)", ()
 describe("design system: no curve, animation time or layer written in place (Ш III-1)", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { scan } = require("../../../scripts/codemod/motionLiterals.cjs") as { scan: () => { file: string; line: number; kind: string; text: string; hasToken: boolean }[] };
-  const DEBT = new Set([
-    "src/ui/overlays.tsx zIndex 100", // PR 1996 / 1975 / 1964 hold the file; the toast layer has no token yet (z.toast is 8, the toast is above the modal)
-    "src/ui/surfaces.tsx zIndex 10", // PR 2141 holds the file
-    "src/ui/surfaces.tsx zIndex 0",
-  ]);
+  // #4710: paid — the toast's layer is `z.toast`, a lifted grid cell `z.dragged` over `z.under`
+  const DEBT = new Set<string>([]);
   const left = () => scan().map((h) => ({ ...h, key: `${h.file.split("\\").join("/")} ${h.kind} ${h.text}` }));
   it("every literal that has a token is already written as the token", () => {
     expect(left().filter((h) => h.hasToken && !DEBT.has(h.key)).map((h) => `${h.file}:${h.line} ${h.kind} ${h.text}`)).toEqual([]);

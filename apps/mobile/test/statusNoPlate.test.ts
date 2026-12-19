@@ -39,10 +39,10 @@ describe("#4589: statuses without a plate", () => {
     expect(src("app/estimate/new.tsx")).toMatch(/kind: "editor", stateStatus:/);
     expect(src("ui/templates/screenHeader.tsx")).toMatch(/statusGlyph\(stateStatus\.status, stateStatus\.draft\)/);
   });
-  it("the brighter tones: the dark red and green are the iOS ones, the light warn is orange-brown", () => {
-    expect(themes.dark.status.ok.text).toBe("#30D158");
+  it("the brighter tones (#4694, SPEC 18.12 «Status colours»): the dark green and orange are the bright ones, the light warn is orange-brown", () => {
+    expect(themes.dark.status.ok.text).toBe("#32D74B");
     expect(themes.dark.status.warn.text).toBe("#FF9F0A");
-    expect(themes.light.status.info.text).toBe("#0040DD");
-    expect(themes.light.status.warn.text).toBe("#8E4100");
+    expect(themes.light.status.info.text).toBe("#0042E2");
+    expect(themes.light.status.warn.text).toBe("#8D4000");
   });
 });
