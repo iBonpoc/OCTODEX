@@ -14,6 +14,7 @@ const G = require("../../../scripts/viewGate.cjs") as {
   newFindings: (l: unknown[], p: unknown[]) => unknown[];
   summarize: (r: Row[]) => string[];
   exitCode: (r: Row[], m?: number | null) => number;
+  table: (r: Row[]) => string[];
 };
 const L = require("../../../scripts/viewGateScreens.cjs") as { SCREENS: { id: string; path: string }[]; VIEWS: { id: string; width: number }[]; THEMES: string[] };
 
@@ -72,6 +73,16 @@ describe("view:gate summary and exit code", () => {
     expect(G.exitCode([{ ...ok, error: "x" }])).toBe(1);
     expect(G.exitCode([ok, changed], 5)).toBe(0);
     expect(G.exitCode([ok, changed], 3)).toBe(1);
+  });
+});
+
+describe("view:gate final table", () => {
+  it("one line per screen: the biggest difference, new findings, verdict", () => {
+    const base = { view: "390", theme: "dark", fresh: [] as Row["fresh"] };
+    const t = G.table([{ ...base, screen: "today", diff: 0 }, { ...base, screen: "today", view: "820", diff: 2 }, { ...base, screen: "job", diff: 0, fresh: [{ kind: "hit", testId: "b", text: "" }] }]);
+    expect(t).toHaveLength(3);
+    expect(t[1]).toMatch(/^today\s+2\s+0\s+≠$/);
+    expect(t[2]).toMatch(/^job\s+0\s+1\s+✗$/);
   });
 });
 

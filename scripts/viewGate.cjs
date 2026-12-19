@@ -73,7 +73,21 @@ function exitCode(rows, maxDiff = null) {
   return 0;
 }
 
-module.exports = { LIVE, PIXEL_TOL, DIFF_FLAG, parseArgs, diffShare, newFindings, summarize, exitCode };
+/** the final table: one line per screen — the biggest difference over its 6 shots, the new findings, the verdict */
+function table(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    const t = by.get(r.screen) || { screen: r.screen, diff: 0, fresh: 0, errors: 0 };
+    t.diff = Math.max(t.diff, r.diff); t.fresh += r.fresh.length; t.errors += r.error ? 1 : 0;
+    by.set(r.screen, t);
+  }
+  const out = [["экран", "макс. разница %", "новые находки", "итог"]];
+  for (const t of by.values()) out.push([t.screen, String(t.diff), String(t.fresh + t.errors), t.fresh || t.errors ? "✗" : t.diff > DIFF_FLAG ? "≠" : "✓"]);
+  const w = out[0].map((_, i) => Math.max(...out.map((r) => [...r[i]].length)));
+  return out.map((r) => r.map((c, i) => c + " ".repeat(w[i] - [...c].length)).join("  ").trimEnd());
+}
+
+module.exports = { table, LIVE, PIXEL_TOL, DIFF_FLAG, parseArgs, diffShare, newFindings, summarize, exitCode };
 
 if (require.main === module) {
   (async () => {
@@ -142,6 +156,7 @@ if (require.main === module) {
     }
     await browser.close();
     fs.writeFileSync(path.join(out, "report.json"), JSON.stringify({ preview: args.preview, base: args.base, rows }, null, 2));
+    console.log(`\n${table(rows).join("\n")}`);
     const bad = rows.filter((r) => r.error || r.fresh.length).length;
     console.log(`\nview:gate: ${rows.length} снимков, новых нарушений на ${bad}; «было | стало» — ${out}`);
     process.exit(exitCode(rows, args.maxDiff));
