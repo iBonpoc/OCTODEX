@@ -7,21 +7,11 @@
  *   «Слои → Чертёж» shows the plan group.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const zlib = require("zlib");
 const { skipLength, savedOnce, enableGutters, sheetGone } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
-// a grey 64×48 PNG made here: a photo with a shape (the frame is the photo's own)
-const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-const chunk = (type, data) => { const t = Buffer.from(type); const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, crc]); };
-const png = (w, h) => {
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 0;
-  const raw = Buffer.alloc((w + 1) * h, 0x90);
-  for (let y = 0; y < h; y++) raw[y * (w + 1)] = 0;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
-};
+const { planPng } = require("../planPng.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -58,7 +48,7 @@ exports.run = async (h) => {
   await item.waitFor({ timeout: 4000 });
   const [chooser] = await Promise.all([p.waitForEvent("filechooser"), item.click()]);
   h.expect((await p.getByTestId("draw-plan-source").count()) === 0, "С1: no sheet of one row on the web");
-  await chooser.setFiles({ name: "plan.png", mimeType: "image/png", buffer: png(64, 48) });
+  await chooser.setFiles({ name: "plan.png", mimeType: "image/png", buffer: planPng(320, 240) });
   await tid("plan-straighten").waitFor({ timeout: 10000 });
   h.expect(/\/module\/gutters\/plan/.test(p.url()), "С1: «Выпрямить лист» is its own screen");
   await tid("plan-corner-tl").waitFor({ timeout: 8000 });
@@ -115,6 +105,9 @@ exports.run = async (h) => {
   const f = ((await db())?.files ?? []).find((x) => x.id === u.photoId);
   h.expect(!!f && f.measurementId === mid, "С1: the photo is a file of the measurement");
   h.expect(((await db())?.files ?? []).filter((x) => x.measurementId === mid && x.kind === "photo").length === 1, "С1: a double press added one photo, not two");
+  // the next step is «Масштаб» (spec 83 §5.1 п.3): its own screen; the plan stays without a scale until it is set (e2e 3559)
+  await tid("plan-scale").waitFor({ timeout: 8000 });
+  await h.go(`/module/gutters/draw?m=${mid}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-who").getByRole("button").click();
   await p.getByRole("menuitem", { name: "Слои…", exact: true }).click();
