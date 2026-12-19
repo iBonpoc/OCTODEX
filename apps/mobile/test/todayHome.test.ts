@@ -39,7 +39,8 @@ describe("the two Overviews are the template «Обзор»", () => {
     });
   }
   it("the office (DS макет 1): «Требует действия» is the 2 × 2 tiles under the block's title, «Все ›» opens Triage; the crews are rows of one group (rule 12, #2363 F20)", () => {
-    expect(today).toMatch(/<ListGroup title=\{t\("todayR\.action"\)\} all=\{\{.*\/triage.*\bbare\b/);
+    // #4691 п.5: «Все ›» only when there is something to act on
+    expect(today).toMatch(/<ListGroup title=\{t\("todayR\.action"\)\} all=\{attention\.length \? \{.*\/triage.*\bbare\b/);
     expect(today).toMatch(/<ListGroup title=\{t\("proto\.home\.crews"\)\}/);
     expect(today).not.toMatch(/<ListGroup title=\{t\("proto\.home\.crews"\)\}.*\bbare\b/);
     expect(today).toMatch(/<GroupRow\s+key=\{x\.id\}\s+testID="crew-row"/);

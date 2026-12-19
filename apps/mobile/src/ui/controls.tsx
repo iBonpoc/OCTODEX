@@ -993,7 +993,9 @@ export function TextField({
         // the attribute stays, so the field is still found by it
         // #4358 (design review А2): in a block the caption over the value names the field — the example only while focused too («Pasadena»,
         // «(555) 555-0100» at rest read as filled in)
-        placeholderTextColor={(isFloat && !showExample(fState)) || (capOk && !focused) ? "transparent" : c.mut}
+        // #4691 п.8 (DS §11 п.5, #3478): the caption over the value in a block names the field — no example in focus either («Фамилия»
+        // over the raised caption read as a second label)
+        placeholderTextColor={(isFloat || capOk) && !showExample(fState) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}

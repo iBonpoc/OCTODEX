@@ -9,7 +9,7 @@ const GROUPS = {
   "/company/profile": ["co-group-profile"],
   "/company/address": ["co-group-address", "co-group-mailing"],
   "/company/insurance": ["co-group-cgl", "co-group-wc", "co-group-cancel"],
-  "/company/documents": ["co-group-doclang", "co-group-estimate", "co-group-terms", "co-group-payment"],
+  "/company/documents": ["co-group-estimate", "co-group-terms", "co-group-payment"],
   "/company/brand": ["co-group-logo", "co-group-color"],
 };
 

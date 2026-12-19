@@ -10,14 +10,15 @@ const APP = { web: false, standalone: false };
 const bare: DB = {
   ...seed,
   jobs: [],
+  estimates: [],
   members: seed.members.filter((m) => m.id === seed.me),
   company: { ...seed.company!, legalName: "", contacts: [], licenses: [], brand: { ...seed.company!.brand, logo: undefined } },
 };
 
 describe("unit:firstSteps — the owner's first steps (13 §3.11 п.2)", () => {
-  it("профиль · первая работа · команда · установить (browser only); no import or online payments yet (Apple 2.1)", () => {
-    expect(firstSteps(bare, "director", WEB).map((s) => s.id)).toEqual(["profile", "job", "team", "install"]);
-    expect(firstSteps(bare, "director", APP).map((s) => s.id)).toEqual(["profile", "job", "team"]);
+  it("профиль · первая смета (#4691 п.7) · команда · установить (a browser tab only); no import or online payments yet (Apple 2.1)", () => {
+    expect(firstSteps(bare, "director", WEB).map((s) => s.id)).toEqual(["profile", "estimate", "team", "install"]);
+    expect(firstSteps(bare, "director", APP).map((s) => s.id)).toEqual(["profile", "estimate", "team"]);
   });
   it("only the owner, only with a company", () => {
     for (const r of ["dispatcher", "sales", "tech"] as const) expect(firstSteps(bare, r, WEB), r).toEqual([]);
@@ -26,17 +27,17 @@ describe("unit:firstSteps — the owner's first steps (13 §3.11 п.2)", () => {
   it("each step opens its screen; install shows how", () => {
     const by = Object.fromEntries(firstSteps(bare, "director", WEB).map((s) => [s.id, s]));
     expect(by.profile!.href).toBe("/company/profile?wizard=1");
-    expect(by.job!.href).toBe("/job/new");
+    expect(by.estimate!.href).toBe("/estimate/new");
     expect(by.team!.href).toBe("/team");
     expect(by.install!.href).toBeUndefined();
   });
-  it("done by the data: a job, a second person, the app on the home screen, the document header", () => {
+  it("done by the data: an estimate, a second person, the document header; on the home screen «Установить» is gone (#4691 п.6)", () => {
     expect(firstStepsLeft(firstSteps(bare, "director", WEB))).toBe(4);
-    const withJob = { ...bare, jobs: seed.jobs.slice(0, 1) };
-    expect(firstSteps(withJob, "director", APP).find((s) => s.id === "job")!.done).toBe(true);
+    const withEstimate = { ...bare, estimates: seed.estimates.slice(0, 1) };
+    expect(firstSteps(withEstimate, "director", APP).find((s) => s.id === "estimate")!.done).toBe(true);
     const withTeam = { ...bare, members: seed.members };
     expect(firstSteps(withTeam, "director", APP).find((s) => s.id === "team")!.done).toBe(seed.members.length > 1);
-    expect(firstSteps(bare, "director", { web: true, standalone: true }).find((s) => s.id === "install")!.done).toBe(true);
+    expect(firstSteps(bare, "director", { web: true, standalone: true }).find((s) => s.id === "install")).toBeUndefined();
     const c = seed.company!;
     const full = { ...bare, company: { ...c, name: "Acme", legalName: "Acme LLC", entityType: c.entityType ?? "llc", contacts: [{ ...(c.contacts[0] ?? {}), phone: "6265550100" }], licenses: c.licenses.length ? c.licenses : [{ kind: "cslb", number: "1" }], brand: { ...c.brand, logo: "data:image/png;base64,AA" } } } as DB;
     expect(firstSteps(full, "director", APP).find((s) => s.id === "profile")!.done).toBe(true);

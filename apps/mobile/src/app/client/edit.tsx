@@ -262,6 +262,8 @@ export default function EditClient() {
           placeholder={t("src.choose")}
           onChange={setSourceId}
           onOpen={() => setSourceOpen(true)}
+          // #4740: the company's list opens — «›», as the lead's source (one look for one field)
+          opens="list"
         />
       </FieldGroup>
       {/* outside the block: a sheet is not a row of it */}
