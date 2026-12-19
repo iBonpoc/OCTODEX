@@ -83,6 +83,7 @@ import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, relink } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { PlanLayers } from "./PlanLayers";
+import { PlanSource } from "./PlanSource";
 import { liveUri } from "@/features/photoUri";
 import { joinedSaid } from "../view/autoStep";
 import { estimateHref, exitStep } from "../view/exitStep";
@@ -372,6 +373,7 @@ function DrawCanvas() {
   const [layers, setLayers] = useState({ grid: true, labels: true, ds: true });
   // «Чертёж по фото» (#3557): the plan under the drawing is shown or not — on this screen only, like the layers; its brightness is the measurement's
   const [showPlan, setShowPlan] = useState(true);
+  const [planSource, setPlanSource] = useState(false);
   /** the gutter just drawn: its length by hand at once (просьба основателя 08.11) */
   const [quickRun, setQuickRun] = useState<string | null>(null);
   // #3919: the unit picked in a length window — the next length windows of this canvas open in it; leaving the canvas (or another
@@ -1794,7 +1796,7 @@ function DrawCanvas() {
   // «⋯» (founder 09.11, #692 #690; spec 33 П24 Б5, Б6): link to another, unlink back to the drafts, delete the measurement
   const whoRef = useRef<React.ComponentRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  type WhoKey = "done" | "fit" | "newdef" | "props" | "acc" | "layers" | "autods" | "relink" | "unlink" | "delete";
+  type WhoKey = "done" | "fit" | "newdef" | "props" | "acc" | "layers" | "plan" | "autods" | "relink" | "unlink" | "delete";
   // #4677 (founder 18.12, #4669: «С чертежа сразу смета»): the header's main button is the estimate's step — «Сделать смету» /
   // «Обновить смету» / «Открыть смету» (signed: its card); «Готово» (to the measurement's review) goes to «⋯». Who makes no estimate
   // (a tech, no money), a drawing with no lead or client («Сделать заявкой» is the review's), nothing drawn — «Готово» as before
@@ -1820,6 +1822,9 @@ function DrawCanvas() {
     ...(canSave ? [{ key: "newdef" as const, label: t("mod.gutters.draw.newDefaults.item"), icon: "settings" as const, testID: "draw-who-newdef" }] : []),
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
     { key: "layers", label: t("mod.gutters.draw.layersItem"), icon: "layers" },
+    // «Чертёж по фото» (#3557, DS §19а): the photo of a plan under the drawing — only of a measurement the server can hold a photo of; with a plan
+    // already set it leads to «Слои → Чертёж» (one place to set it, no second way in)
+    ...(canSave && inStore ? [{ key: "plan" as const, label: t("mod.gutters.plan.src.title"), icon: "image" as const, testID: "draw-who-plan" }] : []),
     // a measurement from before the automatic downspouts gets them only when asked (#1246): not silently, the estimate would change
     ...(canSave && autoDs && drawing.runs.length > 0 && !autoManaged(drawing) ? [{ key: "autods" as const, label: t("mod.gutters.draw.autoDsItem"), icon: "downspout" as const }] : []),
     ...(linked ? [{ key: "relink" as const, label: t("mod.gutters.link.relink"), icon: "link" as const }, { key: "unlink" as const, label: t("mod.gutters.link.unlink"), icon: "unlink" as const }] : []),
@@ -1831,6 +1836,7 @@ function DrawCanvas() {
     if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
     if (k === "newdef") return openNew(cur.current.tool);
     if (k === "layers") return setMoreSheet(k);
+    if (k === "plan") return planU ? setMoreSheet("layers") : setPlanSource(true);
     if (k === "autods") return placeAutoDs();
     if (!m) return;
     flush();
@@ -2725,6 +2731,7 @@ function DrawCanvas() {
           ) : null}
         </View>
       </Sheet>
+      {m && inStore ? <PlanSource visible={planSource} measurementId={m.id} onClose={() => setPlanSource(false)} /> : null}
       <Sheet visible={!wide && photoSheet && !!mPhotos} onClose={() => setPhotoSheet(false)}>
         {mPhotos}
       </Sheet>
