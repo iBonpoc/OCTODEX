@@ -33,7 +33,8 @@ exports.run = async (h) => {
   // 1) j1: a client with a phone, an address and an open visit
   await h.go("/job/j1");
   await tid("job-next-start").waitFor({ timeout: 8000 });
-  h.expect((await tid("job-next-start").innerText()).includes("Начать выезд"), "the main step of a job with an open visit is «Начать выезд»");
+  // #4810: the visit step of TODAY from the template (the demo day, the visit passed: «Перенести» for the office; «В пути» for a tech on it)
+  h.expect(/Открыть выезд|В пути/.test(await tid("job-next-start").innerText()), "the main step of a job with a visit today is the visit's step");
   h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step");
   // above the tabs: the same step on every tab
   const tabs = await tid("job-screen-sections-overview").boundingBox();
@@ -66,10 +67,11 @@ exports.run = async (h) => {
   const order = await menuOrder();
   // «Добавить фото на выезде…» left «⋯»: it is «＋ → Добавить фото» (#4015 PR 6 — one place)
   // #4295: «Наряд — PDF без цен» by its name, after «В пути»
-  const want = ["job-act-enRoute", "job-act-work-order", ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
+  const mainIsEnRoute = /В пути/.test(await tid("job-next-start").innerText());
+  const want = [...(mainIsEnRoute ? [] : ["job-act-enRoute"]), ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
   h.expect(JSON.stringify(order) === JSON.stringify(want), `the menu: ${order.join(", ")}`);
   const words = await p.evaluate(() => [...document.querySelectorAll('[data-testid="menu-items"] [data-testid^="job-act-"]')].filter((e) => e.offsetParent !== null).map((e) => e.innerText.trim()));
-  for (const w of ["Сообщить «В пути»", "Завершить работу", "Отменить работу…"]) h.expect(words.includes(w), `a verb in «⋯»: «${w}» (${words.join(" | ")})`);
+  for (const w of [...(mainIsEnRoute ? [] : ["Сообщить «В пути»"]), "Завершить работу", "Отменить работу…"]) h.expect(words.includes(w), `a verb in «⋯»: «${w}» (${words.join(" | ")})`);
   // two lines (#3124 В1): one before the look's own group (one item «Вид: линия работы» since the menu-fits fix, DS Б0), one before the only dangerous item
   // («Отменить работу…», #2015) — that last line stands between the look and «Отменить работу…»
   const lines = await p.evaluate(() => {
@@ -95,7 +97,8 @@ exports.run = async (h) => {
   await tid("job-next-start").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-next-enroute").locator("visible=true").count()) === 0, "the tech: no second button beside «Начать выезд»");
   await openMenu();
-  h.expect((await menuOrder()).includes("job-act-enRoute"), "the tech: «Сообщить «В пути»» is in «⋯»");
+  // #4812: «В пути» as the main step leaves «⋯» (one step — one place)
+  h.expect(/В пути/.test(await tid("job-next-start").innerText()) && !(await menuOrder()).includes("job-act-enRoute"), "the tech: «В пути» is the main step, not in «⋯» twice");
   await closeMenu();
   await h.seed("octo.role.v1", "director");
 
@@ -109,13 +112,14 @@ exports.run = async (h) => {
   raw.db.visits = raw.db.visits.filter((v) => v.jobId !== job.id);
   await h.seed("octo.db.v5", raw);
   await h.go(`/job/${job.id}`);
-  await tid("job-next-pay").waitFor({ timeout: 8000 });
-  h.expect((await tid("job-next-pay").innerText()).includes("Принять оплату"), "no open visit, money owed: the main step is «Принять оплату»");
+  // #4810: a scheduled job with no visit today and no balance on a DONE job has no main step in the template's table (`jobMain`);
+  // the money owed is reached from «⋯» — «Оплата» (no dead end)
+  await tid("job-now").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("job-next-pay").locator("visible=true").count()) === 0, "no open visit, money owed on a job not done: no main step (the template's table)");
   await openMenu();
   const order2 = await menuOrder();
-  h.expect(JSON.stringify(order2) === JSON.stringify(["job-act-work-order", "job-act-complete", "job-act-cancel"]), `no visit: «Завершить» and «Отменить работу» in «⋯», no second «Оплата» (${order2.join(", ")})`);
-  await closeMenu();
-  await tid("job-next-pay").click();
+  h.expect(JSON.stringify(order2) === JSON.stringify(["job-act-pay", "job-act-complete", "job-act-cancel"]), `no visit: «Оплата», «Завершить» and «Отменить работу» in «⋯» (${order2.join(", ")})`);
+  await tid("job-act-pay").click();
   await p.waitForURL((u) => u.pathname.startsWith("/invoice/"), { timeout: 5000 });
   h.expect(new URL(p.url()).pathname === `/invoice/${inv.id}`, `«Оплата» opens the owed invoice of the job (${p.url()})`);
 };

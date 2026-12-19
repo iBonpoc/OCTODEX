@@ -71,7 +71,7 @@ exports.run = async (h) => {
     if (usd(due) !== usd(inv.totalCents)) h.expect(!txt.includes(usd(inv.totalCents)), `tech: no invoice total (${usd(inv.totalCents)})`);
   }
   await p.getByTestId("job-screen-sections-overview").locator("visible=true").click();
-  await p.getByTestId("job-next-start").locator("visible=true").first().click();
-  await p.waitForURL(/\/visit\/e2e63/, { timeout: 5000 });
-  h.expect(path(h) === "/visit/e2e63", `«Начать» → the next visit (${p.url()})`);
+  // #4812 review: the main step «В пути» DOES the step (the same handler as «⋯» «Сообщить «В пути»» — which then leaves the menu), not opens the visit
+  const main = p.getByTestId("job-next-start").locator("visible=true").first();
+  h.expect(/В пути/.test(await main.innerText()), "my visit today, not started: the main step is «В пути»");
 };
