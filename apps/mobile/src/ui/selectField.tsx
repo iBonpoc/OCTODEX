@@ -1,5 +1,4 @@
 import { useInBlock } from "./inBlock";
-import { useNestedRadius } from "./nestedRadius";
 import { useRef, useState } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { View } from "react-native";
@@ -84,7 +83,6 @@ export function SelectField<K extends string>({
   more?: string;
 }) {
   const inBlock = useInBlock();
-  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
   const ro = useReadOnly();
@@ -148,7 +146,7 @@ export function SelectField<K extends string>({
             // «Onto lower roof» in a half-width field at 1280 had no room left at 8); a label in the row keeps 8 from its value
             gap: labelAbove || bare ? space[1] : space[2],
             paddingHorizontal: inBlock ? 0 : space[3],
-            borderRadius: nestField,
+            borderRadius: radius.field,
             borderWidth: inBlock && !shownError ? 0 : component.hairline,
             borderColor: shownError ? c.status.bad.text : c.bdField,
             backgroundColor: inBlock ? "transparent" : c.in,

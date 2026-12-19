@@ -46,18 +46,18 @@
 | `c.blur` | 20 | 20 |
 | `c.blurOverlay` | 24 | 24 |
 | `c.blurTint` | `light` | `dark` |
-| `c.status.ok.fill` | `#CFEFD7` | `#123D20` |
-| `c.status.ok.text` | `#0E6529` | `#30D158` |
-| `c.status.ok.on` | `#0E6529` | `#30D158` |
-| `c.status.info.fill` | `#D9E6FF` | `#13304F` |
-| `c.status.info.text` | `#0040DD` | `#5DABFF` |
-| `c.status.info.on` | `#0040DD` | `#5DABFF` |
-| `c.status.warn.fill` | `#FFE3C4` | `#45300C` |
-| `c.status.warn.text` | `#8E4100` | `#FF9F0A` |
-| `c.status.warn.on` | `#8E4100` | `#FF9F0A` |
-| `c.status.bad.fill` | `#FFDAD6` | `#4D1D1B` |
-| `c.status.bad.text` | `#B2000F` | `#FF817A` |
-| `c.status.bad.on` | `#B2000F` | `#FF817A` |
+| `c.status.ok.fill` | `#C1D2C3` | `#30563B` |
+| `c.status.ok.text` | `#006529` | `#32D74B` |
+| `c.status.ok.on` | `#006429` | `#4BDC61` |
+| `c.status.info.fill` | `#C1CCE1` | `#374B63` |
+| `c.status.info.text` | `#0042E2` | `#5FABFF` |
+| `c.status.info.on` | `#0041DD` | `#85BFFF` |
+| `c.status.warn.fill` | `#D7CCBD` | `#5E4A2D` |
+| `c.status.warn.text` | `#8D4000` | `#FF9F0A` |
+| `c.status.warn.on` | `#8D4000` | `#FFB036` |
+| `c.status.bad.fill` | `#DEC2BF` | `#5E3E40` |
+| `c.status.bad.text` | `#B10011` | `#FF817A` |
+| `c.status.bad.on` | `#AA0010` | `#FF9A95` |
 | `c.status.neutral.fill` | `#CDCEC8` | `#3A3C42` |
 | `c.status.neutral.text` | `#3E4147` | `#B9BCC4` |
 | `c.status.neutral.on` | `#17181B` | `#EEEFF1` |
@@ -66,17 +66,17 @@
 | `c.drawing.story.1` | `#A0327A` | `#FF8FD0` |
 | `c.drawing.story.2` | `#7A3DB8` | `#D59BFF` |
 | `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
-| `c.tape.value` | `#B2000F` | `#FF817A` |
+| `c.tape.value` | `#B10011` | `#FF817A` |
 
 ## Повышение контраста (`highContrast`) — когда в системе включено «Повышение контраста»
 
 | Токен | Светлая | Тёмная |
 | --- | --- | --- |
 | `hc.mut` | `#33353A` | `#BDC0C7` |
-| `hc.status.ok` | `#093E19` | `#52D973` |
-| `hc.status.info` | `#00298F` | `#8EC5FF` |
-| `hc.status.warn` | `#582800` | `#FFB034` |
-| `hc.status.bad` | `#72000A` | `#FFAAA5` |
+| `hc.status.ok` | `#003E19` | `#7CE58C` |
+| `hc.status.info` | `#00298C` | `#ACD3FF` |
+| `hc.status.warn` | `#572800` | `#FFC56C` |
+| `hc.status.bad` | `#71000B` | `#FFC0BD` |
 | `hc.status.neutral` | `#33353A` | `#BDC0C7` |
 
 ## Текст (`font`)
@@ -148,12 +148,28 @@
 
 | Токен | Значение |
 | --- | --- |
-| `radius.pill` | 999 |
+| `radius.button` | 12 |
 | `radius.field` | 12 |
-| `radius.chip` | 999 |
-| `radius.card` | 22 |
-| `radius.inner` | 14 |
+| `radius.iconButton` | 12 |
+| `radius.fab` | 12 |
+| `radius.toast` | 12 |
+| `radius.filter` | 8 |
+| `radius.tab` | 8 |
+| `radius.segment` | 8 |
+| `radius.badge` | 8 |
 | `radius.tip` | 8 |
+| `radius.checkbox` | 6 |
+| `radius.inner` | 12 |
+| `radius.card` | 16 |
+| `radius.sheet` | 24 |
+| `radius.round.avatar` | 999 |
+| `radius.round.dot` | 999 |
+| `radius.round.count` | 999 |
+| `radius.round.radio` | 999 |
+| `radius.round.done` | 999 |
+| `radius.round.switch` | 999 |
+| `radius.pill` | 999 |
+| `radius.chip` | 999 |
 | `radius.nestMin` | 4 |
 
 ## Размеры (`size`)
@@ -402,7 +418,7 @@
 | `component.dragHandle` | 16 |
 | `component.liftShadow` | 0.35 |
 | `component.checkbox.size` | 22 |
-| `component.checkbox.radius` | 7 |
+| `component.checkbox.radius` | 6 |
 | `component.checkbox.border` | 1.5 |
 | `component.photoThumb` | 72 |
 | `component.sheetHeightRatio` | 0.88 |
@@ -465,7 +481,7 @@
 | `component.checkList.bar` | 4 |
 | `component.figureRow.h` | 64 |
 | `component.figureRow.icon` | 40 |
-| `component.figureRow.iconRadius` | 10 |
+| `component.figureRow.iconRadius` | 12 |
 | `component.figureRow.colW` | 64 |
 | `component.timeSlot.timeW` | 44 |
 | `component.timeSlot.interval` | 26 |

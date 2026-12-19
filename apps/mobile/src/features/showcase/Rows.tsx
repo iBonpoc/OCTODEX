@@ -1,7 +1,6 @@
-import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useState } from "react";
 import { Platform, View } from "react-native";
-import { nestedRadius, radius, size, space } from "@octo/design-tokens";
+import { radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import type { CustomLine } from "@octo/estimating-engine";
@@ -43,8 +42,6 @@ const demoLines = (): CustomLine[] => [1, 2, 3, 4].map((n) => ({ id: `demo${n}`,
 
 /** «Заливка» (DS «Выделение выбранного», #1306): the chosen one is a raised neutral fill with a small shadow — never `acc`, never a status colour */
 function FillSample() {
-  // DS §6.1а (#4045): the sample lies in its own Card (drawn here) — the card's pair, not the context outside it
-  const nestInner = nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad);
   const { t } = useI18n();
   const { c } = useTheme();
   const [sel, setSel] = useState("brief");
@@ -73,7 +70,7 @@ function FillSample() {
                 {...({ "aria-checked": on } as object)}
                 accessibilityLabel={it.label}
                 style={[
-                  { minHeight: size.controlLg, paddingHorizontal: space[4], borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+                  { minHeight: size.controlLg, paddingHorizontal: space[4], borderRadius: radius.filter, alignItems: "center", justifyContent: "center" },
                   on ? fillStyle(c) : null,
                 ]}
               >
@@ -85,7 +82,7 @@ function FillSample() {
           })}
         </RowView>
         {/* a chosen card or day: the same fill and the check in its corner (the fill alone is quiet: contrast ≈ 1.4) */}
-        <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: nestInner }, fillStyle(c)]}>
+        <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
           <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
           <SelectedCheck />
         </View>
@@ -312,7 +309,7 @@ export function RowsSection() {
           <PhotoStrip grid photos={["g1", "g2", "g3", "g4", "g5", "g6"].map((id, i) => ({ id, kind: i < 3 ? "before" : "after" }))} />
         </View>
       </Card>
-      {/* DS §6.1а (#4045): the nested corners live — a cell in the card rounds 22 − 16 = 6, what lies in the cell 6 − 12 → 4 */}
+      {/* DS §6.1а (#4045; #4694 — only the passive plates now): the nested corners live — a cell in the card rounds 16 − 16 → 4 (the floor), what lies in the cell → 4 */}
       <Card>
         <View testID="showcase-rows-nest" style={{ gap: space[2] }}>
           <T v="heading">{t("c4045.ds.nest")}</T>

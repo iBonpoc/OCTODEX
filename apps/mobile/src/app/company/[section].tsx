@@ -601,7 +601,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
             <TextField type="color" value={hex} onChangeText={(v) => set({ brand: { ...draft.brand, color: v.trim() || undefined } })} placeholder="#1E6FD9" />
           </View>
           {validHex ? (
-            <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.pill, backgroundColor: hex }} accessibilityLabel={hex} />
+            <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.button, backgroundColor: hex }} accessibilityLabel={hex} />
           ) : null}
         </RowView>
         <T v="caption" tone="mut">
