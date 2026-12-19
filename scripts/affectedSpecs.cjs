@@ -22,39 +22,80 @@ function removedLines(diff) {
   return out;
 }
 
-/** what the branch removed or changed that a spec could read: i18n texts (any language), testIDs */
+/** the testID strings of one removed source line: whole ids, the static start of a template («row-${id}» → «row-»); an expression
+ *  that is neither (testID={variable}) cannot be read — it is returned as `unparsed` */
+function testIdsOf(line) {
+  const ids = [];
+  const unparsed = [];
+  for (const m of line.matchAll(/testID(?:=\{?|:\s*)(`[^`]*`|"[^"]*"|'[^']*')?(\{?[^\s}>,;]*)?/g)) {
+    const lit = m[1];
+    if (lit) {
+      const body = lit.slice(1, -1);
+      const prefix = lit[0] === "`" ? body.split("${")[0] : body;
+      if (prefix.length >= 3) ids.push(prefix);
+      else unparsed.push(lit);
+    } else if (/^testID(?:=\{|:)/.test(m[0])) unparsed.push(m[0].replace(/\s+/g, " ").trim());
+  }
+  return { ids, unparsed };
+}
+
+/** one removed i18n value -> its longest plain piece (a placeholder splits the text), or null when too short */
+function textPiece(raw) {
+  return raw.replace(/\\"/g, '"').split(/\{\w+\}/).sort((a, b) => b.length - a.length)[0].trim();
+}
+
+/** what the branch removed or changed that a spec could read: i18n texts (any language, also a value on the next line), testIDs.
+ *  `warnings` — what could not be searched (a too short text, a testID that is a variable): never lost silently */
 function removedTokens(diff) {
   const texts = new Set();
   const ids = new Set();
+  const warnings = [];
+  let pendingKey = false;
   for (const { file, line } of removedLines(diff)) {
     if (I18N_RE.test(file)) {
+      let raw = null;
       const m = /^\s*"[\w.-]+":\s*"((?:[^"\\]|\\.)*)"/.exec(line);
-      if (m) {
-        // a placeholder splits the text: the longest plain piece is what a spec would type or read
-        const piece = m[1].replace(/\\"/g, '"').split(/\{\w+\}/).sort((a, b) => b.length - a.length)[0].trim();
+      if (m) { raw = m[1]; pendingKey = false; }
+      else if (/^\s*"[\w.-]+":\s*$/.test(line)) { pendingKey = true; continue; }
+      else if (pendingKey) { const v = /^\s*"((?:[^"\\]|\\.)*)"/.exec(line); if (v) raw = v[1]; pendingKey = false; }
+      if (raw !== null) {
+        const piece = textPiece(raw);
         if (piece.length >= MIN_LEN) texts.add(piece);
+        else if (piece) warnings.push(`короткий текст «${piece}» не искался (слишком общий): проверьте спеки вручную`);
       }
     } else if (SRC_RE.test(file)) {
-      for (const m of line.matchAll(/testID(?:=\{?|:\s*)["'`]([\w:.-]+?)["'`]/g)) ids.add(m[1]);
+      const t = testIdsOf(line);
+      for (const id of t.ids) ids.add(id);
+      for (const u of t.unparsed) warnings.push(`testID не разобран: ${u} (${file}) — найдите спеки вручную`);
     }
   }
-  return { texts: [...texts], ids: [...ids] };
+  return { texts: [...texts], ids: [...ids], warnings: [...new Set(warnings)] };
 }
 
-/** specs: {name: text} -> [{spec, why: [..]}] sorted by name */
-function affected(diff, specs) {
+/** specs: {name: text} (e2e/specs/*, e2e/cloud/specs/*; helpers e2e/*.cjs have `helper: true` in `helpers`) ->
+ *  [{spec, why: [..]}] sorted by name. A helper that reads the old text reaches every spec that requires it. */
+function affected(diff, specs, helpers = {}) {
   const { texts, ids } = removedTokens(diff);
-  const hits = [];
-  for (const [spec, text] of Object.entries(specs)) {
+  const reads = (text) => {
     const why = [];
     for (const t of texts) if (text.includes(t)) why.push(`текст «${t.length > 40 ? t.slice(0, 40) + "…" : t}»`);
     for (const id of ids) if (text.includes(id)) why.push(`testID ${id}`);
-    if (why.length) hits.push({ spec, why });
+    return why;
+  };
+  const hits = new Map();
+  const add = (spec, why) => hits.set(spec, [...(hits.get(spec) ?? []), ...why]);
+  for (const [spec, text] of Object.entries(specs)) { const why = reads(text); if (why.length) add(spec, why); }
+  for (const [helper, text] of Object.entries(helpers)) {
+    const why = reads(text);
+    if (!why.length) continue;
+    const base = helper.split("/").pop().replace(/\.cjs$/, "");
+    const re = new RegExp(`require\\(["'](?:\\.\\.?/)+${base}(?:\\.cjs)?["']\\)`);
+    for (const [spec, t] of Object.entries(specs)) if (re.test(t)) add(spec, why.map((w) => `${w} (в хелпере ${base})`));
   }
-  return hits.sort((a, b) => a.spec.localeCompare(b.spec));
+  return [...hits].map(([spec, why]) => ({ spec, why })).sort((a, b) => a.spec.localeCompare(b.spec));
 }
 
-module.exports = { RUN_MAX, removedLines, removedTokens, affected };
+module.exports = { RUN_MAX, removedLines, removedTokens, testIdsOf, affected };
 
 if (require.main === module) {
   const { execFileSync, spawnSync } = require("node:child_process");
@@ -71,8 +112,13 @@ if (require.main === module) {
     const abs = path.join(root, dir);
     if (fs.existsSync(abs)) for (const f of fs.readdirSync(abs)) if (f.endsWith(".cjs")) specs[`${dir}/${f}`.replace("apps/mobile/", "")] = fs.readFileSync(path.join(abs, f), "utf8");
   }
-  const hits = affected(diff, specs);
-  if (!hits.length) { console.log("affectedSpecs: изменённые/удалённые тексты и testID ни одна спека не читает."); process.exit(0); }
+  const helpers = {};
+  const hdir = path.join(root, "apps/mobile/e2e");
+  for (const f of fs.readdirSync(hdir)) if (f.endsWith(".cjs") && f !== "run.cjs") helpers[`e2e/${f}`] = fs.readFileSync(path.join(hdir, f), "utf8");
+  const hits = affected(diff, specs, helpers);
+  const warnings = removedTokens(diff).warnings;
+  for (const w of warnings) console.log(`⚠ ${w}`);
+  if (!hits.length) { console.log(`affectedSpecs: разобранные тексты и testID ни одна спека не читает${warnings.length ? " — но есть непроверенное (⚠ выше)" : ""}.`); process.exit(0); }
   console.log(`affectedSpecs: ${hits.length} спек читают изменённое:`);
   for (const h of hits) console.log(`  ${h.spec} — ${h.why.slice(0, 3).join("; ")}`);
   if (process.argv.includes("--run")) {

@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { removedTokens, affected, RUN_MAX } = require("../../../scripts/affectedSpecs.cjs") as {
-  removedTokens: (d: string) => { texts: string[]; ids: string[] };
-  affected: (d: string, s: Record<string, string>) => { spec: string; why: string[] }[];
+const { removedTokens, affected, testIdsOf, RUN_MAX } = require("../../../scripts/affectedSpecs.cjs") as {
+  removedTokens: (d: string) => { texts: string[]; ids: string[]; warnings: string[] };
+  testIdsOf: (l: string) => { ids: string[]; unparsed: string[] };
+  affected: (d: string, s: Record<string, string>, h?: Record<string, string>) => { spec: string; why: string[] }[];
   RUN_MAX: number;
 };
 
@@ -48,7 +49,32 @@ describe("affected specs (#4741, measure В)", () => {
   });
   it("a deleted line of a non-source file is ignored", () => {
     const d = "--- a/docs/readme.md\n+++ b/docs/readme.md\n-Мои настройки";
-    expect(removedTokens(d)).toEqual({ texts: [], ids: [] });
+    expect(removedTokens(d)).toEqual({ texts: [], ids: [], warnings: [] });
+  });
+  it("a template testID is searched by its static start (row-${id} → row-)", () => {
+    expect(testIdsOf("  <View testID={`row-${id}`}>").ids).toEqual(["row-"]);
+    expect(testIdsOf("  testID: `co-${c.id}-check`,").ids).toEqual(["co-"]);
+    const d = "--- a/apps/mobile/src/ui/Row.tsx\n+++ b/apps/mobile/src/ui/Row.tsx\n-  <View testID={`row-${id}`}>";
+    expect(affected(d, { "e2e/specs/10-rows.cjs": 'page.getByTestId("row-42")', "e2e/specs/11-x.cjs": "nothing" }).map((x) => x.spec)).toEqual(["e2e/specs/10-rows.cjs"]);
+  });
+  it("testID={variable} and a too short text are warnings, not lost silently", () => {
+    const d = [
+      "--- a/apps/mobile/src/ui/A.tsx", "+++ b/apps/mobile/src/ui/A.tsx", "-  <View testID={props.id}>",
+      "--- a/apps/mobile/src/i18n/ru.ts", "+++ b/apps/mobile/src/i18n/ru.ts", '-  "a.b": "Да",',
+    ].join("\n");
+    const w = removedTokens(d).warnings.join("\n");
+    expect(w).toContain("testID не разобран");
+    expect(w).toContain("«Да»");
+  });
+  it("a multi-line i18n value is read from the next line", () => {
+    const d = "--- a/apps/mobile/src/i18n/ru.ts\n+++ b/apps/mobile/src/i18n/ru.ts\n-  \"long.key\":\n-    \"Очень длинная надпись\",";
+    expect(removedTokens(d).texts).toEqual(["Очень длинная надпись"]);
+  });
+  it("a helper that reads the old text reaches the specs that require it", () => {
+    const d = "--- a/apps/mobile/src/i18n/ru.ts\n+++ b/apps/mobile/src/i18n/ru.ts\n-  \"menu.more\": \"Ещё действия\",";
+    const r = affected(d, { "e2e/specs/20-a.cjs": 'const menu = require("../menu.cjs");', "e2e/specs/21-b.cjs": "nothing" }, { "e2e/menu.cjs": 'click("Ещё действия")' });
+    expect(r.map((x) => x.spec)).toEqual(["e2e/specs/20-a.cjs"]);
+    expect(r[0].why[0]).toContain("в хелпере menu");
   });
   it("package.json has the script; --run is capped", () => {
     expect(JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).scripts["check:e2e:affected"]).toBe("node scripts/affectedSpecs.cjs");
