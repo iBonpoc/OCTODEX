@@ -66,7 +66,8 @@ export default function PurchaseOrderScreen() {
   const dirty = !!o && (isNew ? touched : touched && JSON.stringify(o) !== JSON.stringify(found));
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the order has unsaved edits (`dirty` was
   // there, the back did not look at it); a save of a new order, «Отправить», «Отменить заказ» go on their own (`lift`)
-  const guard = useLeaveGuard({ dirty, back });
+  // #4661 PR-3: the question's «Сохранить» — the order's own save (a bad date — the form stays and says why)
+  const guard = useLeaveGuard({ dirty, back, save: () => { if (!dateBad) save(); } });
   const done = () => {
     guard.lift();
     back();

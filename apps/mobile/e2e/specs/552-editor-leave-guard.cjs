@@ -3,11 +3,13 @@
  * src/ui/templates/leaveGuard.ts). The browser's back stands here for the iOS back swipe and the Android system «Назад»: all
  * three are a removal of the screen that the editor holds while it is `dirty` (usePreventRemove).
  * С1 ДАНО новый лид без правок КОГДА «назад» браузера ТОГДА экран уходит без вопроса.
- * С2 ДАНО новый лид с набранным именем КОГДА «назад» браузера ТОГДА окно «Выйти без сохранения?», экран и имя на месте;
- *    «Отмена» — остаёмся с именем; снова «назад» и «Выйти» — экран уходит.
- * С3 ДАНО новый клиент с набранным именем КОГДА «назад» браузера ТОГДА то же окно; «Выйти» — к списку клиентов.
+ * С2 ДАНО новый лид с набранным именем КОГДА «назад» браузера ТОГДА окно «Сохранить изменения?», экран и имя на месте;
+ *    «Продолжить правку» — остаёмся с именем; снова «назад» и «Не сохранять» — экран уходит.
+ * С3 ДАНО новый клиент с набранным именем КОГДА «назад» браузера ТОГДА то же окно; «Не сохранять» — к списку клиентов.
  * С4 ДАНО новый лид, всё заполнено КОГДА «Сохранить» ТОГДА лид открыт, окна нет (сохранение — не потеря).
- * By testID (rule 19): `new-lead`, `client-form`, the question's `tpl-confirm-yes` / `tpl-confirm-no`, `lead-save`.
+ * С5 (#4661 PR-3) ДАНО новый лид, всё заполнено КОГДА «назад» браузера и в вопросе «Сохранить» ТОГДА лид сохранён и открыт;
+ *    ДАНО только имя (нет телефона) КОГДА «назад» и «Сохранить» ТОГДА форма на месте, вопроса нет (форма показывает, чего не хватает).
+ * By testID (rule 19): `new-lead`, `client-form`, the question's `unsaved-save` / `unsaved-discard` / `unsaved-keep`, `lead-save`.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 
@@ -17,8 +19,8 @@ exports.run = async (h) => {
   const path = () => new URL(p.url()).pathname;
   const onPath = (re, what) => waited(p.waitForFunction((src) => new RegExp(src).test(location.pathname), re.source, { timeout: 8000 })).then(() => h.expect(re.test(path()), `${what} (${path()})`));
   const askShown = async (what) => {
-    await tid("tpl-confirm-yes").waitFor({ state: "visible", timeout: 8000 });
-    h.expect(await tid("tpl-confirm-yes").isVisible(), what);
+    await tid("unsaved-discard").waitFor({ state: "visible", timeout: 8000 });
+    h.expect(await tid("unsaved-discard").isVisible(), what);
   };
   // the list's «＋»: one kind goes straight to the form; a menu of kinds — its item
   const create = async (list, item, form) => {
@@ -35,36 +37,36 @@ exports.run = async (h) => {
   await onPath(/^\/lead\/new$/, "the new lead is open from the list");
   await p.goBack();
   await onPath(/^\/leads$/, "С1: no edits — the back leaves at once");
-  h.expect((await p.getByTestId("tpl-confirm-yes").locator("visible=true").count()) === 0, "С1: no question");
+  h.expect((await p.getByTestId("unsaved-discard").locator("visible=true").count()) === 0, "С1: no question");
 
-  // С2: a name typed — the back is held and asks; «Отмена» keeps the form and the name
+  // С2: a name typed — the back is held and asks; «Продолжить правку» keeps the form and the name
   await create("leads", "leads-create-new", "new-lead");
   await leadName().fill("Guarded Lead");
   await p.goBack();
-  await askShown("С2: the back over a typed name asks «Выйти без сохранения?»");
-  await h.expectText(/Выйти без сохранения\?/, "С2: the question's words");
+  await askShown("С2: the back over a typed name asks «Сохранить изменения?»");
+  await h.expectText(/Сохранить изменения\?/, "С2: the question's words");
   h.expect(/^\/lead\/new$/.test(path()) || (await tid("new-lead").isVisible()), `С2: the form stays under the question (${path()})`);
   await h.shot("lead-back-asks");
-  await tid("tpl-confirm-no").click();
+  await tid("unsaved-keep").click();
   await sheetGone(p);
-  h.expect(await tid("new-lead").isVisible(), "С2: «Отмена» — the form is still open");
-  h.expect((await leadName().inputValue()) === "Guarded Lead", "С2: «Отмена» — the typed name is kept");
+  h.expect(await tid("new-lead").isVisible(), "С2: «Продолжить правку» — the form is still open");
+  h.expect((await leadName().inputValue()) === "Guarded Lead", "С2: «Продолжить правку» — the typed name is kept");
   await p.goBack();
   await askShown("С2: the back asks again");
-  await tid("tpl-confirm-yes").click();
+  await tid("unsaved-discard").click();
   await sheetGone(p);
-  await onPath(/^\/leads$/, "С2: «Выйти» — the back goes on to the list");
+  await onPath(/^\/leads$/, "С2: «Не сохранять» — the back goes on to the list");
 
-  // С3: a new client with a name typed — the same question; «Выйти» goes to the clients
+  // С3: a new client with a name typed — the same question; «Не сохранять» goes to the clients
   await h.go("/clients");
   await create("clients", "clients-create-new", "client-form");
   await p.getByTestId("client-form").getByPlaceholder("Имя", { exact: true }).locator("visible=true").first().fill("Guarded");
   await p.goBack();
   await askShown("С3: the back over a new client's name asks");
   h.expect(await tid("client-form").isVisible(), "С3: the client form stays under the question");
-  await tid("tpl-confirm-yes").click();
+  await tid("unsaved-discard").click();
   await sheetGone(p);
-  await onPath(/^\/clients$/, "С3: «Выйти» — the back goes on to the clients");
+  await onPath(/^\/clients$/, "С3: «Не сохранять» — the back goes on to the clients");
 
   // С4: a filled lead saves and opens — the guard steps aside for the save
   await h.go("/leads");
@@ -73,5 +75,28 @@ exports.run = async (h) => {
   await p.getByTestId("new-lead").getByPlaceholder("(555) 555-0100").locator("visible=true").first().fill("8185550199");
   await tid("lead-save").click();
   await onPath(/^\/lead\/(?!new)[^/]+$/, "С4: the save opens the new lead");
-  h.expect((await p.getByTestId("tpl-confirm-yes").locator("visible=true").count()) === 0, "С4: the save is not asked");
+  h.expect((await p.getByTestId("unsaved-discard").locator("visible=true").count()) === 0, "С4: the save is not asked");
+
+  // С5 (#4661 PR-3): the one question has «Сохранить» — the editor's own save; a filled lead saves and opens
+  await h.go("/leads");
+  await create("leads", "leads-create-new", "new-lead");
+  await leadName().fill("Asked Save");
+  await p.getByTestId("new-lead").getByPlaceholder("(555) 555-0100").locator("visible=true").first().fill("8185550198");
+  await p.goBack();
+  await askShown("С5: the back over a filled lead asks");
+  await tid("unsaved-save").click();
+  await sheetGone(p);
+  await onPath(/^\/lead\/(?!new)[^/]+$/, "С5: «Сохранить» saves and opens the new lead");
+  await h.expectText(/Asked Save/, "С5: the saved lead is the typed one");
+
+  // С5: a required field missing — «Сохранить» does not leave: the form stays and says what is missing
+  await h.go("/leads");
+  await create("leads", "leads-create-new", "new-lead");
+  await leadName().fill("Half Lead");
+  await p.goBack();
+  await askShown("С5: the back over a half lead asks");
+  await tid("unsaved-save").click();
+  await sheetGone(p);
+  h.expect(await tid("new-lead").isVisible(), "С5: a missing field — the form stays");
+  h.expect((await leadName().inputValue()) === "Half Lead", "С5: the typed name is kept");
 };

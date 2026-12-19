@@ -20,6 +20,7 @@ import { isTabScreen } from "@/nav/roles";
 import { BackSwipe } from "@/nav/BackSwipeView";
 import { tabBackSwipe } from "@/nav/backSwipe";
 import { showsTabBar } from "@/nav/tabBarRule";
+import { useTabBarHidden } from "@/nav/tabBarHide";
 import { onTabReselect } from "@/nav/tabReselect";
 import { useAuth } from "@/cloud/auth";
 import { Fab } from "@/nav/Fab";
@@ -559,10 +560,12 @@ const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as V
  */
 /** the pinned bar (`footer`) stands only on a phone, and only where the route has no tab bar (NO_TAB_BAR — a form, an object of
  *  DS §12.11), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
-const footerShown = (wide: boolean, routeName: string) => !wide && !showsTabBar(routeName);
+/** `barAway` — a focused screen has taken the tab bar away (useHideTabBar: a module's full-screen step — «Выпрямить лист», the canvas): no bar to meet */
+const footerShown = (wide: boolean, routeName: string, barAway = false) => !wide && (barAway || !showsTabBar(routeName));
 export function useFooterShown(): boolean {
   const { wide } = useDevice();
-  return footerShown(wide, useRoute().name);
+  const away = useTabBarHidden();
+  return footerShown(wide, useRoute().name, away);
 }
 
 const ScrollLockCtx = createContext<(locked: boolean) => void>(() => {});
@@ -751,7 +754,8 @@ export function Screen({
   };
   const { wide, device } = useDevice();
   /** the pinned bar stands only where the phone has no tab bar (docs: NO_TAB_BAR — a form, a full-screen flow), else the two would meet */
-  const footerOn = !!footer && footerShown(wide, routeName);
+  const barAway = useTabBarHidden();
+  const footerOn = !!footer && footerShown(wide, routeName, barAway);
   /** tablet/desktop: the address bar is pinned above the scroll, with a round «‹» (spec 10, Н2) */
   // a tab opened from «More» (Plan, Triage…) has a parent too, but it lives in the tab navigator that already draws the pill
   const pinned = wide && !!up && !isTabScreen(routeName);

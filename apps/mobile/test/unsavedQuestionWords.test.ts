@@ -22,13 +22,18 @@ describe("the question about unsaved changes — one rule", () => {
       for (const k of ["sheet.unsavedTitle", "sheet.unsavedText", "sheet.discard", "sheet.keepEditing"]) expect(val(lang, k) ?? "").not.toMatch(BAD);
     });
   }
-  it("the sheet and the window dialog use the key, not common.cancel / common.back", () => {
-    const sheet = readFileSync(join(app, "src/ui/overlays.tsx"), "utf8");
-    const j = sheet.indexOf('t("sheet.unsavedTitle")');
-    expect(j).toBeGreaterThan(0);
-    const ask = sheet.slice(j, j + 1800);
+  it("one component asks everywhere (#4661 PR-3): the sheet, a form screen and the tab bar", () => {
+    const ask = readFileSync(join(app, "src/ui/unsavedAsk.tsx"), "utf8");
+    expect(ask).toContain('t("sheet.unsavedTitle")');
     expect(ask).toContain('t("sheet.keepEditing")');
+    expect(ask).toContain('t("sheet.discard")');
     expect(ask).not.toMatch(/common\.(cancel|back)/);
+    // the three places draw the one component, never their own words
+    for (const f of ["src/ui/overlays.tsx", "src/ui/templates/useLeaveGuard.tsx", "src/nav/TabBar.tsx"]) {
+      const src = readFileSync(join(app, f), "utf8");
+      expect(src, f).toMatch(/UnsavedAsk(Sheet)?\b/);
+      expect(src, f).not.toMatch(/t\("(tpl\.leave(Title|Text)?|fr8\.tab\.(leaveTitle|leaveText|stay|leave))"\)/);
+    }
     const draw = readFileSync(join(app, "src/modules/gutters/draw/DrawScreen.tsx"), "utf8");
     const i = draw.indexOf('t("sheet.unsavedTitle")');
     const block = draw.slice(i, i + 1200);
