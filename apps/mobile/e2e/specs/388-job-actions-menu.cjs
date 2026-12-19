@@ -110,13 +110,14 @@ exports.run = async (h) => {
   raw.db.visits = raw.db.visits.filter((v) => v.jobId !== job.id);
   await h.seed("octo.db.v5", raw);
   await h.go(`/job/${job.id}`);
-  await tid("job-next-pay").waitFor({ timeout: 8000 });
-  h.expect((await tid("job-next-pay").innerText()).includes("Принять оплату"), "no open visit, money owed: the main step is «Принять оплату»");
+  // #4810: a scheduled job with no visit today and no balance on a DONE job has no main step in the template's table (`jobMain`);
+  // the money owed is reached from «⋯» — «Оплата» (no dead end)
+  await tid("job-now").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("job-next-pay").locator("visible=true").count()) === 0, "no open visit, money owed on a job not done: no main step (the template's table)");
   await openMenu();
   const order2 = await menuOrder();
-  h.expect(JSON.stringify(order2) === JSON.stringify(["job-act-complete", "job-act-cancel"]), `no visit: «Завершить» and «Отменить работу» in «⋯», no second «Оплата» (${order2.join(", ")})`);
-  await closeMenu();
-  await tid("job-next-pay").click();
+  h.expect(JSON.stringify(order2) === JSON.stringify(["job-act-pay", "job-act-complete", "job-act-cancel"]), `no visit: «Оплата», «Завершить» and «Отменить работу» in «⋯» (${order2.join(", ")})`);
+  await tid("job-act-pay").click();
   await p.waitForURL((u) => u.pathname.startsWith("/invoice/"), { timeout: 5000 });
   h.expect(new URL(p.url()).pathname === `/invoice/${inv.id}`, `«Оплата» opens the owed invoice of the job (${p.url()})`);
 };
