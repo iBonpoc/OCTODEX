@@ -88,7 +88,7 @@ type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
 function useEstimateCore(e: Estimate, openSend?: boolean) {
   const store = useStore();
   const { db } = store;
-  const { t, money, day } = useI18n();
+  const { t, tn, money, day } = useI18n();
   const toast = useToast();
   const [method, setMethod] = useState<PaymentMethod>("card");
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
@@ -174,7 +174,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { store, db, t, money, day, toast, method, setMethod, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { store, db, t, tn, money, day, toast, method, setMethod, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
@@ -347,7 +347,7 @@ type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink" | "cha
  * «Сохранить как шаблон», «Не подписывать — изменить», «Отказать», «Отозвать ссылку» (red, last).
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { store, db, t, money, day, toast, method, setMethod, maySend, setSendOpen, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { store, db, t, tn, money, day, toast, method, setMethod, maySend, setSendOpen, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the summary
   const footerOn = useFooterShown();
   const [section, setSection] = useState<EstSection>("doc");
@@ -374,12 +374,12 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const sentReason = !remind
     ? sentOn
     : remind.overdue
-      ? t("oc.est.noAnswer", { n: remind.days })
+      ? tn("oc.est.noAnswer", remind.days)
       : e.viewedAt
         ? t("proto.est.reason.viewed", { date: day(e.viewedAt) })
         : remind.days === 0
           ? t("est.head.sentToday")
-          : t("est.head.sentAgo", { n: remind.days });
+          : tn("est.head.sentAgo", remind.days);
 
   // ONE main step by the state (object-cards «Смета»), always under the header (спека 68 В1 (а), #2997): it stands on both
   // sections, so the strip under it never moves; in «Подпись на месте» the signature's own button is the yellow one — the step is quiet there

@@ -40,7 +40,9 @@ exports.run = async (h) => {
   await h.go("/clients");
   await vis("client-row-c1").click();
   await p.waitForURL(/\/client\/c1/, { timeout: 5000 });
-  await vis("tab-clients").click();
+  // #4692: the client's card has its own bottom bar and no tab bar — the way back to the list is the card's «←»
+  h.expect((await vis("tab-clients").count()) === 0, "2 the client's card has no tab bar");
+  await vis("hdr-back").click();
   await vis("client-row-c1").waitFor({ timeout: 5000 });
-  h.expect(new URL(p.url()).pathname === "/clients", `2 from a client the tab «Клиенты» goes back to the list (${p.url()})`);
+  h.expect(new URL(p.url()).pathname === "/clients", `2 from a client «←» goes back to the list (${p.url()})`);
 };

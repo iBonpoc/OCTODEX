@@ -69,7 +69,6 @@ describe("design system: components", () => {
   // screens and modules are built from src/ui only. Counts below are the debt found on 16.11 — they may only go down;
   // fixing goes with the waves of spec 56 (Gutters draw/** — wave G). A new place is an exception in DS §8.0 first.
   const RULE29_MODAL: Record<string, number> = {
-    "features/SignatureFullscreen.tsx": 1,
     "modules/gutters/draw/InputWindow.tsx": 1,
     "nav/NavMenu.tsx": 1,
   };
@@ -93,7 +92,7 @@ describe("design system: components", () => {
     "features/PhotoStrip.tsx": 2,
     "features/estimate/SwipeRow.tsx": 1,
     "features/showcase/Rows.tsx": 1,
-    "modules/gutters/draw/DrawScreen.tsx": 2,
+    "modules/gutters/draw/DrawScreen.tsx": 1,
     "nav/Fab.tsx": 2, // the header «＋» is the one header's HeaderButton now (visual-v2)
     "nav/NavMenu.tsx": 2,
     "nav/SearchEntry.tsx": 1,
