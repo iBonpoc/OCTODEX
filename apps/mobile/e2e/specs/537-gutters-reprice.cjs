@@ -8,6 +8,7 @@
  */
 const { skipLength, savedOnce, enableGutters, freeLead, openView, autoEstimateOf, pressUndo } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
+const { waited } = require("../sheet.cjs");
 const DB_KEY = "octo.db.v5";
 // the module's demo price list (#4533, the founder's starting costs): the lines of a drawing have prices to change
 exports.moduleDemo = "on";
@@ -59,16 +60,15 @@ exports.run = async (h) => {
   h.expect((await tid("module-gutters-prices").count()) === 0, "С5: no word while the prices are the list's");
 
   // С2: one price typed by hand; С1: the price list changes (+$1.00 on every item of the lines)
-  await p.evaluate(({ k, eid, mid, handId, items }) => {
-    const st = JSON.parse(localStorage.getItem(k));
-    const e = st.db.estimates.find((x) => x.id === eid);
-    for (const l of e.doc.options[0].lines) if (l.id === handId) l.unitPriceCents = 4242;
-    for (const it of st.db.catalog) if (items.includes(it.id)) {
-      it.priceCents = (it.priceCents || 0) + 100;
-      if (typeof it.costCents === "number") it.costCents += 100;
-    }
-    localStorage.setItem(k, JSON.stringify(st));
-  }, { k: DB_KEY, eid, mid, handId: hand.id, items: priced.map((l) => l.catalogItemId) });
+  // written from a page without the app (h.seed, CHECKS §9 №12): the running app would write its own state over it when left
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  const items = priced.map((l) => l.catalogItemId);
+  for (const l of st.db.estimates.find((x) => x.id === eid).doc.options[0].lines) if (l.id === hand.id) l.unitPriceCents = 4242;
+  for (const it of st.db.catalog) if (items.includes(it.id)) {
+    it.priceCents = (it.priceCents || 0) + 100;
+    if (typeof it.costCents === "number") it.costCents += 100;
+  }
+  await h.seed(DB_KEY, st);
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-prices").waitFor({ timeout: 8000 });
   h.expect(/Цены в прайсе изменились/.test(await tid("module-gutters-prices").innerText()), "С1: the estimate says the price list changed");
@@ -82,8 +82,7 @@ exports.run = async (h) => {
   const after = await linesOf(eid, mid);
   h.expect(after.find((l) => l.id === hand.id)?.unitPriceCents === 4242, "С2: the price typed by hand stays");
   for (const o of others) h.expect(String(after.find((l) => l.id === o.id)?.quantity) === String(o.quantity), "С1: quantities stay");
-  await tid("module-gutters-prices").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-  h.expect((await tid("module-gutters-prices").count()) === 0, "С1: no word after the update");
+  h.expect(await waited(tid("module-gutters-prices").first().waitFor({ state: "detached", timeout: 8000 })), "С1: no word after the update");
 
   // «Вернуть» — the old prices back
   await pressUndo(p, "Цены обновлены");
