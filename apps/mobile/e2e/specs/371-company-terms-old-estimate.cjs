@@ -1,7 +1,7 @@
 /**
  * e2e 371 — the company's Terms by language and an estimate made before #1304 (DS §8.12, spec 40 §6, #1304), every view:
- * - «Компания → Документы»: English always; «Добавить: Español» adds a field; arbitration — «согласуйте с юристом»; saved
- *   into termsByLang; a new estimate of a Spanish-reading client takes it;
+ * - «Компания → Документы»: one terms field (#4740: no per-language fields, founder #4691); arbitration — «согласуйте с юристом»;
+ *   saved into termsByLang.en; Spanish terms kept from before — a new estimate of a Spanish-reading client takes them;
  * - no Spanish at the company: «подставлен English»; a signed estimate (a signature, another status): Terms read only;
  * - an estimate without the `terms` key: its row shows the company's default; opened, closed unchanged and saved —
  *   still no key (its client goes on reading the default, as before).
@@ -41,19 +41,21 @@ exports.run = async (h) => {
   await tid("est-terms-row").waitFor({ timeout: 8000 });
   h.expect((await tid("est-terms-row").getByRole("button").count()) === 0, "signed (a signature, another status): Terms read only");
 
-  // the company: English always, Spanish added
+  // the company (#4740, founder 18.12 #4691: he keeps a template per language): one terms field, its label inside, no language over it
+  // and no «Добавить: Español»; arbitration still warns; saved into termsByLang.en
   await h.go("/company/documents");
   await tid("co-terms-en").waitFor({ timeout: 8000 });
-  h.expect((await count("co-terms-es")) === 0, "Spanish is not there until added");
-  await tid("co-terms-add-es").getByRole("button").click();
-  const esField = tid("co-terms-es").locator("textarea, input").first();
-  await esField.waitFor({ timeout: 3000 });
-  await esField.fill("Neto 15. Arbitraje vinculante (pruebas).");
-  await tid("co-terms-arb-es").waitFor({ timeout: 3000 });
-  h.expect((await count("co-terms-arb-en")) === 0, "no warning on the English text");
+  h.expect((await count("co-terms-es")) === 0 && (await count("co-terms-add-es")) === 0 && (await count("co-terms-add-ru")) === 0, "one terms field, no «Добавить: Español / Русский»");
+  const enField = tid("co-terms-en").locator("textarea, input").first();
+  await enField.fill("Net 15. Binding arbitration (тестовые).");
+  await tid("co-terms-arb-en").waitFor({ timeout: 3000 });
   await h.shot("company");
   await tid("co-save").getByRole("button").click();
-  await p.waitForFunction((k) => /Arbitraje/.test(JSON.parse(localStorage.getItem(k))?.db?.company?.estimate?.termsByLang?.es || ""), DB_KEY, { timeout: 5000 });
+  await p.waitForFunction((k) => /Binding arbitration/.test(JSON.parse(localStorage.getItem(k))?.db?.company?.estimate?.termsByLang?.en || ""), DB_KEY, { timeout: 5000 });
+  // Spanish terms kept from before (the data stays: a company that wrote them earlier) — a Spanish-reading client still gets them
+  const raw2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  raw2.db.company.estimate.termsByLang = { ...raw2.db.company.estimate.termsByLang, es: "Neto 15. Arbitraje vinculante (pruebas)." };
+  await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [DB_KEY, raw2]);
 
   // a new estimate of the Spanish-reading client takes it
   await h.go("/estimate/new?customerId=c2&propertyId=p2");

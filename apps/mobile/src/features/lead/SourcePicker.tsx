@@ -6,6 +6,7 @@ import { useStore } from "@/data/store";
 import { SOURCE_KINDS, type Source, type SourceKind } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled } from "@/features/fields";
+import { withOptional } from "@/ui/floatLabelRule";
 import { sourceGroups, sourceInUse, sourceOf } from "@/features/leads";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { CheckMark } from "@/ui/checkMark";
@@ -24,18 +25,22 @@ export function SourceField({ value, onChange, label, field, optional, testID }:
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const s = sourceOf(db, value);
+  // #4740 (founder 19.12 #4729 «всё в единой дизайн-системе»): the field as the client's — «Источник · Google ›» in a frame
+  // (`SelectField` + the company's list in the sheet, spec 56 §3а.5), not a caption over a bare row
   const body = (
-    <Labeled label={label ?? t("lead.source")} optional={optional}>
-      <View testID={testID}>
-        <ListRow
-          title={s?.name ?? t("src.choose")}
-          subtitle={s ? t(sourceKindLabel(s.kind)) : undefined}
-          left={<Icon name="star" />}
-          onPress={() => setOpen(true)}
-        />
-      </View>
+    <View testID={testID}>
+      <SelectField
+        testID={testID ? `${testID}-field` : undefined}
+        label={withOptional(label ?? t("lead.source"), optional, t("w3760.optional"))}
+        value={s ? value : null}
+        items={s ? [{ key: value, label: s.name }] : []}
+        placeholder={t("src.choose")}
+        onChange={onChange}
+        onOpen={() => setOpen(true)}
+        opens="list"
+      />
       <SourceSheet visible={open} value={value} onClose={() => setOpen(false)} onPick={(id) => { onChange(id); field?.clear(); setOpen(false); }} />
-    </Labeled>
+    </View>
   );
   return field ? <Anchored field={field}>{body}</Anchored> : body;
 }

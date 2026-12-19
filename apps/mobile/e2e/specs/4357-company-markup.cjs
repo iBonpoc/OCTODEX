@@ -1,6 +1,6 @@
 /**
  * e2e 4357 — the company's markup on materials, part Б (#2437, founder 13.12 #4343), every view, by testID and the store:
- * - «Настройки компании → Документы»: «Наценка на материалы, %» with «?» right after its words; a company without its own
+ * - «Настройки компании → Документы»: «Новые сметы» (the block's title) with the markup's «?» right after its words; «Срок, дней · Депозит, % · Наценка, %» in one row (#4740); a company without its own
  *   number — the field EMPTY and a warning that says what to do (the server's 15 % is never offered as a choice);
  *   18 typed: the way up asks «Выйти без сохранения?»; saved → the company's number 1800, the material «as the company» follows;
  * - the screen stays after the save; «Применить 18% к материалам: 1» → the question → «Применить» → the material gets the company's markup,
@@ -35,10 +35,10 @@ exports.run = async (h) => {
 
   // 1. no number of its own: the field is empty, the warning says what to do
   await h.go("/company/documents");
-  await tid("co-group-markup").waitFor({ timeout: 8000 });
+  await tid("co-group-estimate").waitFor({ timeout: 8000 });
   h.expect((await tid("co-markup").locator("input").first().inputValue()) === "", "the markup field starts empty (no ready 15 %)");
   await tid("co-markup-error").waitFor({ timeout: 3000 });
-  h.expect((await tid("co-markup-help").count()) === 1, "«?» stands by «Наценка на материалы»");
+  h.expect((await tid("co-markup-help").count()) === 1, "the markup's «?» stands by the block's title (#4740)");
   h.expect((await p.getByTestId("co-markup-apply").locator("visible=true").count()) === 0, "no «Применить» before the company has its own number");
   await h.shot("documents-unset");
 
@@ -48,7 +48,7 @@ exports.run = async (h) => {
   h.expect(/не задана/.test(await tid("catalog-markup-co").innerText()), "the card: «Как у компании (не задана)»");
   await h.shot("card-unset");
   await h.go("/company/documents");
-  await tid("co-group-markup").waitFor({ timeout: 8000 });
+  await tid("co-group-estimate").waitFor({ timeout: 8000 });
 
   // 2. 18 % saved: the company's number, the material «as the company» follows
   await tid("co-markup").locator("input").first().fill("18");
