@@ -338,7 +338,8 @@ export default function JobScreen() {
       case "start":
       case "finish_visit":
       case "reschedule":
-        return todayVisit ? { main: { label: label(main0), onPress: () => openVisit(todayVisit.id), reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
+        // the card does not do this step (the visit's own screen has the gates: photos, signature) — the button says what it does
+        return todayVisit ? { main: { label: t("proto.job.openVisit"), onPress: () => openVisit(todayVisit.id), reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
       default:
         return null;
     }
@@ -377,7 +378,8 @@ export default function JobScreen() {
     // with the bar the step pair is gone from the summary — the awaiting-done question's second answer is here (one step — one place)
     ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
     ...(next && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
-    // «Наряд» is the summary's «Открыть PDF» button only (design review 19.12: not twice)
+    // «Наряд» is the summary's «Открыть PDF» button only (design review 19.12: not twice) — the «Линия работы» look has no summary: it is here
+    ...(look === "line" ? [{ key: "workOrder", label: t("wo.open"), icon: "doc" as const, testID: "job-act-work-order" }] : []),
     // the rest is billed from here when «Принять оплату» (the template: a balance first) is the main step — no dead end
     ...(restShown && step?.main.testID !== "job-next-rest" ? [{ key: "invoiceRest", label: t("w2b.job.rest"), icon: "invoice" as const, testID: "job-act-rest" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
@@ -392,6 +394,7 @@ export default function JobScreen() {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "stepSecond") step?.second?.onPress();
     else if (k === "enRoute") enRoute();
+    else if (k === "workOrder") void workOrder();
     else if (k === "invoiceRest") invoiceRest();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();

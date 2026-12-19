@@ -34,7 +34,7 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   await tid("job-next-start").waitFor({ timeout: 8000 });
   // #4810: the visit step of TODAY from the template (the demo day, the visit passed: «Перенести» for the office; «В пути» for a tech on it)
-  h.expect(/Перенести|В пути|На месте|Начать|Завершить выезд/.test(await tid("job-next-start").innerText()), "the main step of a job with a visit today is the visit's step");
+  h.expect(/Открыть выезд|В пути/.test(await tid("job-next-start").innerText()), "the main step of a job with a visit today is the visit's step");
   h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step");
   // above the tabs: the same step on every tab
   const tabs = await tid("job-screen-sections-overview").boundingBox();
