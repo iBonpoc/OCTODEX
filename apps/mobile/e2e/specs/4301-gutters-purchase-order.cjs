@@ -3,8 +3,8 @@
  * never pounds; the waste fixed). Every view.
  * - the demo's price list has its items (#4533: the founder's starting costs — nothing to make), the demo measurement (Gutter № 1 · 34′, Gutter № 2 · 22′, an outside
  *   corner, one downspout) makes its estimate — the client's gutter line is 56 ft (С6: the estimate as before);
- * - the job of that estimate → «Заказ поставщику»: the gutter item is ONE line in the coil's feet (more than 56 — the 10 ft waste and
- *   the corner), its note names the coil and the runs «34′ · 22′» (С1); the downspout — whole 10′ pieces (С4); no pounds anywhere.
+ * - the job of that estimate → «Заказ поставщику»: the gutter item is ONE line in the coil's feet (more than 56 — the corner; no waste
+ *   by default since #4704, the 10 ft one is the unit test's), its note names the coil and the runs «34′ · 22′» (С1); the downspout — whole 10′ pieces (С4); no pounds anywhere.
  * - #495 (б): the demo's downspout without a kind of its own is priced as plain (the founder's price), not a sample.
  * Finds things by testID / stored data; waits on what it checks.
  */
@@ -61,7 +61,7 @@ exports.run = async (h) => {
   const g = all.filter((l) => l.catalogItemId === gutterItem.id);
   const gq = Number(g[0] && (g[0].bomQty || g[0].qty));
   h.expect(g.length === 1 && gq > 56, `С1: one gutter line in the coil's feet, more than the drawn 56 (${JSON.stringify(g.map((x) => [x.qty, x.bomQty, x.unit]))})`);
-  h.expect(/^Coil 5″ K-Style · runs/.test(g[0].note || "") && !/11 7\/8″/.test(g[0].note || "") && /runs 34′ · 22′/.test(g[0].note || "") && /waste 10′/.test(g[0].note || ""), `С1: the note names the coil, the runs and the waste (${g[0].note})`);
+  h.expect(/^Coil 5″ K-Style · runs/.test(g[0].note || "") && !/11 7\/8″/.test(g[0].note || "") && /runs 34′ · 22′/.test(g[0].note || "") && !/waste/.test(g[0].note || ""), `С1: the note names the coil and the runs; no waste by default (#4704) (${g[0].note})`);
   const d = all.find((l) => l.catalogItemId === dsItem.id);
   h.expect(d && /10′ pieces: \d+/.test(d.note || "") && Number(d.bomQty || d.qty) % 10 === 0, `С4: the downspout in whole 10′ pieces (${d && [d.qty, d.bomQty, d.note]})`);
   h.expect(!all.some((l) => /\blb\b/.test(`${l.unit} ${l.note || ""}`)), "no pounds");

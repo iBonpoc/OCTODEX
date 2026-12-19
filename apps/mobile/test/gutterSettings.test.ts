@@ -6,7 +6,7 @@ import { setCornerMethod, setDsAttrs, setRunAttrs } from "../src/modules/gutters
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { cornerChoiceOf, findCorners, toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import {
-  choicesFor, colorName, DEFAULT_PALETTE, MAX_PALETTE, PALETTE_ALL, MODULE_CHOICES, MODULE_OFFER, newDsAttrs, newRunAttrs, PALETTES, readPalette, readRules, readUse, RULE_NUMS, setPath, settingsFit, toggleOffer, toRulesOverride,
+  choicesFor, colorName, DEFAULT_PALETTE, MAX_PALETTE, PALETTE_ALL, MODULE_CHOICES, MODULE_OFFER, newDsAttrs, newRunAttrs, PALETTES, readPalette, readRules, readUse, RULE_NUMS, setPath, WASTE_ON_FT, settingsFit, toggleOffer, toRulesOverride,
 } from "../src/modules/gutters/settings";
 
 describe("чтение настроек", () => {
@@ -220,14 +220,15 @@ describe("M7c: правила и расходники компании → дв�
   };
   const qty = (ps: ReturnType<typeof parts>, pred: (p: ReturnType<typeof parts>[number]) => boolean) => ps.filter(pred).reduce((s, p) => s + Number(p.qty), 0);
 
-  it("пустые настройки считают как движок по умолчанию — кроме #4334 и #4335: стыки на цветных саморезах и шурупы крепежа downspout к стене — в смете", () => {
+  it("пустые настройки считают как движок по умолчанию — кроме #4334 и #4335: стыки на цветных саморезах, шурупы и пластиковые дюбели крепежа downspout к стене — в смете", () => {
     // #4335: with the wall's screws for the order only — exactly the engine's default
-    expect(parts({ use: { wallInEstimate: false, dsJoin: "rivet", joinInEstimate: false } })).toEqual(computeGutterParts(toMeasurement(D)).parts);
+    // #4704: a wood wall takes anchors too now — the app's default anchor is plastic (#4335), the engine's «any» (masonry)
+    expect(parts({ use: { wallInEstimate: false, dsJoin: "rivet", joinInEstimate: false, anchor: "masonry" } })).toEqual(computeGutterParts(toMeasurement(D)).parts);
     // the default: the same parts, only the wall kit's wood screw is an estimate line under its own key
-    const norm = (ps: ReturnType<typeof parts>) => ps.map((p) => (p.attrs.fastens === "ds" ? { ...p, key: p.key.replace(".ds.", "."), use: "purchase" as const, attrs: Object.fromEntries(Object.entries(p.attrs).filter(([k]) => k !== "fastens")) } : p));
+    const norm = (ps: ReturnType<typeof parts>) => ps.map((p) => (p.attrs.fastens === "ds" ? { ...p, key: p.key.replace(/\.ds(\.|$)/, "$1"), use: "purchase" as const, attrs: Object.fromEntries(Object.entries(p.attrs).filter(([k]) => k !== "fastens")) } : p));
     const strip = (ps: ReturnType<typeof parts>) => ps.map(({ why: _w, ...p }) => p);
     const merged = (ps: ReturnType<typeof parts>) => Object.values(strip(norm(ps)).reduce<Record<string, ReturnType<typeof strip>[number]>>((m, p) => { const c = m[p.key]; m[p.key] = c ? { ...c, qty: String(Number(c.qty) + Number(p.qty)) } : p; return m; }, {})).sort((a, b) => a.key.localeCompare(b.key));
-    expect(merged(parts({ use: { dsJoin: "rivet", joinInEstimate: false } }))).toEqual(merged(computeGutterParts(toMeasurement(D)).parts));
+    expect(merged(parts({ use: { dsJoin: "rivet", joinInEstimate: false, anchor: "masonry" } }))).toEqual(merged(computeGutterParts(toMeasurement(D)).parts));
     expect(parts({}).some((p) => p.attrs.fastens === "ds" && p.use === "both")).toBe(true);
     // #4334: the joints on coloured screws in the estimate, no rivets
     expect(parts({}).some((p) => p.attrs.part === "screw" && p.attrs.screw === "8x0.5" && p.use === "both")).toBe(true);
@@ -237,7 +238,7 @@ describe("M7c: правила и расходники компании → дв�
   it("чужие и вне диапазона значения — умолчание", () => {
     const r = readRules({ rules: { storyFt: 99, wastePct: -1, hangerSpacingIn: 24.5, dsStickFt: 11, corner: "glue", rainBasis: "x" } });
     expect(r).not.toHaveProperty("rainBasis"); // #4463: nothing read it
-    expect(r).toMatchObject({ storyFt: 10, wasteFt: 10, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
+    expect(r).toMatchObject({ storyFt: 10, wasteFt: 0, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
     const u = readUse({ use: { joints: { endcap: { rivets: 99 } }, pointsPerTube: 0 } });
     expect(u.joints.endcap).toEqual({ rivets: 2, sealant: 1 });
     expect(u.pointsPerTube).toBe(8);
@@ -375,27 +376,30 @@ describe("#1355: запас на угол по виду", () => {
 });
 
 
-describe("#1355: запас на отход — 10 ft на каждый вид желоба (14.11: «на каждый вид желоба берём 10 фит запас, значение можно менять»)", () => {
+describe("#1355, #4704: запас на отход — фиксированные футы на каждый вид желоба; по умолчанию 0 (основатель 19.12: «стандартно давай будет запас… 0. Но где-то должна быть строка такая, что типа запас»)", () => {
   const one: Drawing = { runs: [{ id: "r1", a: [0, 0], b: [3600, 0], lengthIn: 3600, attrs: { ...DEFAULT_RUN_ATTRS } }], downspouts: [] }; // 300 ft
   const coil = (raw: unknown) => Number(computeGutterParts(toMeasurement(one), toRulesOverride(raw)).parts.find((p) => p.key.startsWith("coil."))!.qty);
-  it("по умолчанию — 10 ft (на 300 ft это 310, а не 330)", () => {
-    expect(readRules({})).toMatchObject({ wasteFt: 10 });
-    expect(toRulesOverride({})).toMatchObject({ wasteFt: 10 });
-    expect(coil({})).toBe(310);
+  it("по умолчанию — 0 ft (#4704): на 300 ft это 300; 10 ft компании — 310, а не 330", () => {
+    expect(readRules({})).toMatchObject({ wasteFt: 0 });
+    expect(toRulesOverride({})).toMatchObject({ wasteFt: 0 });
+    expect(coil({})).toBe(300);
+    expect(coil({ rules: { wasteFt: 10 } })).toBe(310);
+    // «Запас» включают снова — 10 ft, если своих футов не было (переключатель не даёт 0)
+    expect(WASTE_ON_FT).toBe(10);
   });
   it("футы 0–100, меняется; 0 — «без запаса»", () => {
     expect(readRules({ rules: { wasteFt: 100 } }).wasteFt).toBe(100);
-    expect(readRules({ rules: { wasteFt: 101 } }).wasteFt).toBe(10);
+    expect(readRules({ rules: { wasteFt: 101 } }).wasteFt).toBe(0);
     expect(readRules({ rules: { wasteFt: 0 } }).wasteFt).toBe(0);
     expect(coil({ rules: { wasteFt: 0 } })).toBe(300);
     expect(coil({ rules: { wasteFt: 25 } })).toBe(325);
-    expect(RULE_NUMS.wasteFt).toMatchObject({ min: 0, max: 100, def: 10 });
+    expect(RULE_NUMS.wasteFt).toMatchObject({ min: 0, max: 100, def: 0 });
   });
-  it("процент прежних настроек (`wastePct`) остаётся в данных (правило 16), но не считается: компания, сохранившая 8 %, получает 10 ft, как все", () => {
+  it("процент прежних настроек (`wastePct`) остаётся в данных (правило 16), но не считается: компания, сохранившая 8 %, получает умолчание, как все (0 с #4704)", () => {
     const saved = { v: 2, rules: { storyFt: 11, wastePct: 8 } };
-    expect(readRules(saved)).toMatchObject({ storyFt: 11, wasteFt: 10 });
-    expect(toRulesOverride(saved)).toMatchObject({ wasteFt: 10 });
-    expect(coil(saved)).toBe(310);
+    expect(readRules(saved)).toMatchObject({ storyFt: 11, wasteFt: 0 });
+    expect(toRulesOverride(saved)).toMatchObject({ wasteFt: 0 });
+    expect(coil(saved)).toBe(300);
     // …and the saved data itself is not touched by reading
     expect(JSON.stringify(saved)).toContain('"wastePct":8');
     // «без запаса», выбранный по-старому (`wastePct: 0`), остаётся выбором компании: не отменяется молча (ревью #1399)

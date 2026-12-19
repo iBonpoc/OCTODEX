@@ -5,6 +5,7 @@
  * Nothing here changes a quantity (the parts version stays).
  */
 import { describe, expect, it } from "vitest";
+import { V13_DEFAULTS } from "./fixtures/gutterV13Defaults.js";
 import { computeGutterParts, GUTTER_PARTS_VERSION, WHY_RULES, type MeasuredDownspout, type MeasuredRun, type MeasurementInput, type PartQty, type PartWhy } from "../src/gutterParts.js";
 
 const run = (o: Partial<MeasuredRun> & { id: string; lengthIn: number }): MeasuredRun => ({
@@ -121,7 +122,7 @@ describe("every derived part says why (§2.13)", () => {
     }
   });
   it("the parts version is 8 (spec 73; 7 — G2; 6 was «Расход v2» PR-2, which changed what a copper or zinc drawing counts (the soldering kit and work, fasteners' metal, expansion joints by metal)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("13"); // 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
+    expect(GUTTER_PARTS_VERSION).toBe("14"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
   });
   it("a big drawing still fits the revision (the server takes elements + parts up to 512 KB): the parts of 200 runs and 200 downspouts stay under 384 KB", () => {
     const colors = ["white", "brown", "black", "almond", "bronze"];
@@ -162,7 +163,8 @@ describe("the numbers of a reason", () => {
   });
   it("one screw line from two rules (the downspout's straps and the guard pieces): one line, both reasons, the screws add up to it", () => {
     const i: MeasurementInput = { runs: [run({ id: "1", lengthIn: 240, guardsIn: 240, guardType: "micromesh" })], corners: [], downspouts: [ds({ id: "d", runId: "1" })] };
-    const sc = computeGutterParts(i).parts.find((p) => p.key === "screw.8x05" || (p.attrs.part === "screw" && p.attrs.screw === "8x0.5"))!;
+    // #4704: the v13 strap kit — since #4704 a painted downspout's strap screws are a line of their colour (gutterDefaults4704.test.ts)
+    const sc = computeGutterParts(i, V13_DEFAULTS).parts.find((p) => p.key === "screw.8x05" || (p.attrs.part === "screw" && p.attrs.screw === "8x0.5"))!;
     const all = [sc.why!, ...(sc.why!.also ?? [])];
     expect(all.length).toBeGreaterThan(1);
     expect(all.reduce((n, w) => n + Number(w.params.screws ?? 0), 0)).toBe(Number(sc.qty));
@@ -204,7 +206,7 @@ describe("the gutter stock line: drawn + corners + reserve (§2.12)", () => {
   });
   const coil = (i: MeasurementInput, over?: object) => computeGutterParts(i, over as never).parts.find((p) => p.key.startsWith("coil."))!;
   it("one run of 22 ft and an outside corner: 264 + 14 + the reserve; the sum before rounding up is the line", () => {
-    const c = coil(job("out"));
+    const c = coil(job("out"), { wasteFt: 10 }); // #4704: the reserve is 0 by default now; the company's 10 ft keeps the formula visible
     expect(c.coilBreakdown).toEqual({ drawnIn: 264, cornersIn: 14, wasteIn: 120 });
     const sum = c.coilBreakdown!.drawnIn + c.coilBreakdown!.cornersIn + c.coilBreakdown!.wasteIn;
     expect(Number(c.qty)).toBe(Math.ceil(sum / 12));
@@ -222,7 +224,8 @@ describe("the gutter stock line: drawn + corners + reserve (§2.12)", () => {
     expect(none.why!.also).toBeUndefined();
   });
   it("sections: the same breakdown on the section line", () => {
-    const s = computeGutterParts(job("out"), { seamless: false } as never).parts.find((p) => p.key.startsWith("section."))!;
+    // #4704: 10 ft of waste passed — no longer the default
+    const s = computeGutterParts(job("out"), { seamless: false, wasteFt: 10 } as never).parts.find((p) => p.key.startsWith("section."))!;
     expect(s.coilBreakdown).toEqual({ drawnIn: 264, cornersIn: 14, wasteIn: 120 });
   });
   it("two runs of one stock: their lengths add, two runs", () => {

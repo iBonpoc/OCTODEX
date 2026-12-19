@@ -34,7 +34,7 @@ const itemOf = (id: string) => catalog.find((c) => c.id === id)!;
 describe("#4301: the supplier order's gutter lines", () => {
   it("С1: the coil in feet — the drawn feet, the corner and the 10 ft waste, on the estimate's gutter item; the note names the runs", () => {
     const m = job();
-    const parts = partsOf(m);
+    const parts = partsOf(m, { rules: { wasteFt: 10 } }); // #4704: no waste by default — the company's 10 ft here
     const coil = parts.find((p) => p.key.startsWith("coil."))!;
     const lines = purchaseLinesOf(parts, m, catalog);
     const est = linesFromParts(parts, catalog, name, () => "x");
@@ -69,7 +69,7 @@ describe("#4301: the supplier order's gutter lines", () => {
 
   it("С2: two colours — two coil lines, each with its own 10 ft waste", () => {
     const m = job({ color2: "brown" });
-    const parts = partsOf(m);
+    const parts = partsOf(m, { rules: { wasteFt: 10 } }); // #4704: no waste by default — the company's 10 ft here
     const coils = parts.filter((p) => p.key.startsWith("coil."));
     expect(coils).toHaveLength(2);
     const notes = purchaseLinesOf(parts, m, catalog).filter((l) => /^Coil /.test(l.note ?? "")).map((l) => l.note!);
