@@ -16,6 +16,10 @@ export interface ShownDoc {
 }
 
 let current: ShownDoc | null = null;
+/** how many times a document was opened — the view is mounted anew at each opening, so it stands over a sheet opened before it
+ *  (a later window is drawn over an earlier one); at the close it stays, so it fades out */
+let opened = 0;
+export const openedCount = () => opened;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 export const subscribeDocument = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
@@ -24,6 +28,7 @@ export const readDocument = () => current;
 /** Opens the document in the viewer (web). Nothing prints. */
 export function showDocument(doc: ShownDoc): void {
   current = doc;
+  opened++;
   emit();
 }
 export function closeDocument(): void {

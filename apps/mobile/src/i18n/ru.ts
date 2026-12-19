@@ -6919,8 +6919,8 @@ export const ru = {
   "plan.rej.title": "Изменения пока не на сервере: тариф не оплачен ({count})",
   // #4821: просмотр документа на сайте (DS Б11)
   "doc.view.print": "Печать / PDF",
-  "doc.view.actual": "Настоящий размер",
-  "doc.view.fit": "По ширине экрана",
+  "doc.view.page": "Лист целиком",
+  "doc.view.read": "Крупно по ширине",
   "ds.doc.view": "Просмотр документа",
   "ds.doc.sample": "Образец документа",
 } as const;

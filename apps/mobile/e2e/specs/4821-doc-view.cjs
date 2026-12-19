@@ -5,6 +5,8 @@
  * С2. ДАНО счёт i1. КОГДА «Открыть PDF». ТОГДА просмотр счёта; `print` не вызван; «Закрыть» убирает просмотр.
  * С3. ДАНО квитанция. КОГДА «⋯ → PDF». ТОГДА просмотр; `print` не вызван.
  * С3б. ДАНО кредит-нота cn-demo-1. КОГДА «⋯ → PDF». ТОГДА просмотр; `print` не вызван.
+ * С5. ДАНО просмотр сметы на телефоне (390). ТОГДА документ читается по ширине экрана (лист не уже экрана); «Лист целиком»
+ *     (`doc-view-mode`) — весь лист Letter, уменьшенный; Esc закрывает просмотр. То же на 820; на 1280 переключателя нет.
  * С4. ДАНО просмотр счёта. КОГДА «Печать / PDF». ТОГДА print вызван ровно один раз — только по нажатию.
  * Finds things by testID; waits on what it checks.
  */
@@ -37,7 +39,21 @@ exports.run = async (h) => {
   h.expect(/EST-/.test(est), "С1: the estimate's document is in the view");
   h.expect((await printCount(p)) === 0, "С1: nothing printed by «PDF»");
   await h.shot("estimate");
-  await closeDoc(p);
+  // С5: a phone reads at the screen's width; «Лист целиком» — the whole sheet; Esc closes
+  const sheetW = async () => (await p.getByTestId("doc-view-sheet").locator("visible=true").first().boundingBox()).width;
+  const mode = p.getByTestId("doc-view-mode").locator("visible=true");
+  if (h.layout.width < 1280) {
+    // the frame's own width: the text laid out at the screen's width, or the paper's (8.5 in) drawn smaller
+    const frameW = () => p.evaluate(() => document.querySelector('[data-testid="doc-view-frame"]').offsetWidth);
+    const read = await frameW();
+    h.expect(read <= h.layout.width && (await sheetW()) >= h.layout.width - 40, `С5: the text at the screen's width (${read})`);
+    await mode.first().click();
+    await openedDoc(p);
+    const whole = await frameW();
+    h.expect(whole === 816, `С5: «Лист целиком» is the whole Letter sheet (${whole})`);
+  } else h.expect((await mode.count()) === 0, "С5: no switch at 1280 — the sheet itself");
+  await p.keyboard.press("Escape");
+  await p.getByTestId("doc-view").waitFor({ state: "detached", timeout: 4000 });
 
   // С2 + С4: the invoice
   await h.go("/invoice/i1");

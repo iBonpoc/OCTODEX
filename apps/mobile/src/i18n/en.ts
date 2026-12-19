@@ -6918,8 +6918,8 @@ export const en: Dict = {
   "plan.rej.title": "Changes not on the server yet: the plan is not paid ({count})",
   // #4821: the document view on the web (DS Б11)
   "doc.view.print": "Print / PDF",
-  "doc.view.actual": "Actual size",
-  "doc.view.fit": "Fit to screen",
+  "doc.view.page": "Whole page",
+  "doc.view.read": "Fit text to screen",
   "ds.doc.view": "Document view",
   "ds.doc.sample": "Sample document",
 };

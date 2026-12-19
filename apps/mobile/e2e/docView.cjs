@@ -46,6 +46,8 @@ async function openedDoc(p, has = "", timeout = 8000) {
 async function closeDoc(p) {
   await p.getByTestId("doc-view-close").locator("visible=true").first().click();
   await p.getByTestId("doc-view").waitFor({ state: "detached", timeout: 4000 });
+  // the window fades out and only then leaves the page (it would still take an Esc meant for a sheet under it)
+  await p.getByTestId("doc-view-frame").waitFor({ state: "detached", timeout: 4000 });
 }
 
 module.exports = { watchPrint, printCount, openedDoc, closeDoc };
