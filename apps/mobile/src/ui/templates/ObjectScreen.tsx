@@ -2,7 +2,7 @@
  * Шаблон «Объект» (BUILD-PLAN §1 поток Г, BUILD-SPEC §1, DS §12.2–§12.3): Клиент, Работа, Выезд, Счёт, Лид.
  * Guarantees: «‹ назад» at the top left; «＋» (if something is made from the object) and «⋯» on the right, «⋯» the last;
  * the name once (ObjectHeader — the Screen's title is not drawn, П7); IconRow under the header; ONE main step — `main` is a single
- * slot — right under the header and its quick actions: MainStep "top", a 40 button by its words, not across the screen (LAYOUT-RULES
+ * slot — right under the header and its quick actions: MainStep "top", a 44 button by its words (#4804), not across the screen (LAYOUT-RULES
  * П3, the founder 21.11 #2350: no pinned plate on an object — the tab bar stays seen, a plate always lit was too loud); a second
  * step always goes into «⋯»; then the sections strip (ViewTabs), sticking under the one header's row on scroll. The name is the one
  * header's big block (templates/screenHeader.tsx «Объект»: «Имя | две строки», a client's «⌄»); folded (from 112) the row reads
@@ -28,7 +28,7 @@ export interface ObjectScreenProps<S extends string> {
   header: ObjectHeaderProps;
   /** QuickActions `row` under the header: 3–5, the fifth «Ещё» */
   actions?: IconRowItem[];
-  /** THE main step — under the header and its quick actions, a 40 button by its words (no pinned plate on an object) */
+  /** THE main step — under the header and its quick actions, a 44 button by its words (#4804) (no pinned plate on an object) */
   main?: MainAction;
   /** #2363 (founder 21.11: «кнопка „Напомнить“ сдвигает контент… продумай»; both design reviews: the pinned bottom bar): a screen
    *  whose step exists in one section only (Смета · Подпись на месте) pins it at the BOTTOM (MainStep "bar", the Screen's footer) —
@@ -110,7 +110,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const layout = templateLayout("object", { back: true, create: !!p.create, more: true, main: p.main, second: p.second, total: p.total, sections: p.sections.length > 0 });
   const items = useMemo(() => moreItems(p.more, p.second, p.total, true), [p.more, p.second, p.total]);
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore(k));
-  // the one step under the header: a 40 button by its words (never a plate across the screen, never two)
+  // the one step under the header: a 44 button by its words (#4804) (never a plate across the screen, never two)
   // the pinned bar exists only where the Screen has a footer (a phone, no tab bar): 820/1280 keep the step under the header
   const footerOn = useFooterShown();
   const sectioned = !!p.mainBelowSections && p.sections.length > 0;

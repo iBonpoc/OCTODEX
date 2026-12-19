@@ -25,7 +25,7 @@ describe("mainStepLayout", () => {
   it("#3348 (founder 02.12 «на всю длину и подсказку над ней»): the bar without a total — the hint first, then the button 44 across the bar", () => {
     const s = readFileSync(join(__dirname, "..", "src", "ui", "mainStep.tsx"), "utf8");
     expect(s).toMatch(/const wholeBar = placement === "bar" && layout !== "total"/);
-    expect(s).toMatch(/size=\{wholeBar \? "bar" : undefined\}/);
+    expect(s).toMatch(/size=\{wholeBar \|\| \(placement === "top" && !\(outline \|\| main\.outline\)\) \? "bar" : undefined\}/);   // #4804: the object's main one is 44 too
     expect(s).toMatch(/full=\{!byWords\}/);
     expect(s).toMatch(/const byWords = \(placement === "bar" && !wholeBar\) \|\| fit/);
     // the hint is drawn BEFORE the row of buttons in the whole bar
