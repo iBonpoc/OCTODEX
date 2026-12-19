@@ -1,4 +1,4 @@
-import type { DB, Visit } from "./types";
+import type { CompanyPlan, DB, Lead, Visit } from "./types";
 import { dayKeyIn, daysBetween, dueDayKey, getZone } from "@/features/zone";
 import { invoicesOwe } from "@octo/estimating-engine";
 
@@ -50,4 +50,16 @@ export function isOverdue(dueDate: string, now = Date.now(), tz: string = getZon
 /** whole calendar days of the company past the due day (0 on the due day and before) */
 export function daysOverdue(dueDate: string, now = Date.now(), tz: string = getZone()): number {
   return Math.max(0, daysBetween(dueDayKey(dueDate, tz), dayKeyIn(now, tz)));
+}
+
+/**
+ * #3371 PR-D1 (spec 44 §7.1; the founder 18.12, #4644): the site's leads that came while the company plan is not paid —
+ * the owner's banner «N leads wait — pay». A lead from the form (no author) received since the company stopped writing and
+ * still new. A plan that writes (or none read) — 0.
+ */
+export function leadsWaitingPlan(leads: readonly Pick<Lead, "receivedAt" | "status" | "createdBy">[], plan: CompanyPlan | undefined): number {
+  if (!plan || plan.status !== "read_only" || !plan.readOnlySince) return 0;
+  const since = Date.parse(plan.readOnlySince);
+  if (Number.isNaN(since)) return 0;
+  return leads.filter((l) => !l.createdBy && l.status === "new" && Date.parse(l.receivedAt) >= since).length;
 }

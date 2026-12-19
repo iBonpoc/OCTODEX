@@ -55,6 +55,10 @@ export const MODULE_INACTIVE = "module_inactive";
 /** Р-7: company.save saved the settings, but the chosen default lead assignee has left the team */
 export const LEAD_ASSIGNEE_GONE = "lead_assignee_gone";
 export const isModuleInactive = (e: unknown) => field(e, "hint") === MODULE_INACTIVE;
+/** #3371 PR-D1 (#4675): the company plan is not paid — the server keeps nothing (PT402, HTTP 402, hint «tariff»); the
+ *  change waits parked until the company writes again (outboxParked.parkTariffOps), never a refusal of the change itself */
+export const TARIFF = "tariff";
+export const isTariff = (e: unknown) => field(e, "hint") === TARIFF;
 /** «someone else changed it first» (module_save_settings: 40001 + hint row_version_conflict) */
 export const isRowConflict = (e: unknown) => field(e, "hint") === "row_version_conflict";
 export const isNetworkError = (e: unknown) => classify(e) === "network";
