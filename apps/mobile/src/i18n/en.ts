@@ -4743,6 +4743,13 @@ export const en: Dict = {
   // M8b (spec 33 П23.8): «Смета» from the measurement
   // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
   "mod.gutters.draw.est": "Estimate",
+  // #537: «Обновить цены» — the note of a draft priced by an older price list
+  "mod.gutters.est.prices": "Price list changed",
+  "mod.gutters.est.pricesHint": "The price list changed after this estimate. Prices typed by hand stay as they are.",
+  "mod.gutters.est.pricesUpdate": "Update prices",
+  "mod.gutters.est.pricesDone": "Prices updated",
+  "mod.gutters.est.pricesNone": "Prices are already up to date",
+  "mod.gutters.est.pricesTech": "Prices are updated by the owner or the office",
   "mod.gutters.est.make": "Make an estimate",
   "mod.gutters.est.update": "Update estimate",
   "mod.gutters.est.whyMake": "The measurement is ready — no estimate from it yet",
