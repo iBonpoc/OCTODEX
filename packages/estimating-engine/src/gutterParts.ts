@@ -319,7 +319,9 @@ export interface GutterRules {
 
 export const DEFAULT_GUTTER_RULES: GutterRules = {
   storyHeightIn: 120,
-  wasteFt: 10,
+  // #4704 (the founder 19.12: «стандартно давай будет запас… 0. Но где-то должна быть строка такая, что типа запас»): none by default;
+  // the company's «Запас» in Gutters settings → Estimate sets it
+  wasteFt: 0,
   cutCornerAllowanceIn: 6,
   cutCornerOutAllowanceIn: 14,
   splashCoilIn: 0,
@@ -569,7 +571,7 @@ export function knownMetal(material: string | undefined): string | undefined {
 /** fasteners every kit and joint share (screws, anchors): one section whatever brought them first */
 const CONSUMABLE_PARTS = new Set(["screw", "anchor"]);
 
-interface KitCtx { gutter?: GutterStock; ds?: { shape: string; size: string; material: string }; kitId?: string }
+interface KitCtx { gutter?: GutterStock; ds?: { shape: string; size: string; material: string; finish?: string; color?: string }; kitId?: string }
 /** the fasteners whose metal follows the gutter's or the downspout's (М8) */
 const METAL_FASTENERS = new Set(["screw", "anchor", "flat_coil"]);
 /** a fastener's metal on this material (М8): copper — copper, zinc — stainless; other metals none (their keys stay as they were) */
@@ -706,7 +708,7 @@ export function outletSplashRun<R extends Pick<MeasuredRun, "id" | "size" | "ins
   return r && r.install !== false && r.size ? r : undefined;
 }
 
-export const GUTTER_PARTS_VERSION = "13"; // 13: #4191 — a flex extension is one piece (ea, 1), not feet; its length is the crew's only; // 12: #4197 PR-2b — a splash guard on the gutter under an outlet only (`splashGuardOn`, rule `splash_guard_outlet`); a drawing without it counts as before; // 11: #4190 — an extension's length is bought as pipe: the downspout sticks (`dsstick`, the supplier's «Order materials» sheet) include it; the estimate, the joints and the extension's piece are as before; // 10: #4160 — an outlet only (`outletOnly`): the outlet, its kit and screen, «Outlet cut» labor; no pipe or anything of it; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
+export const GUTTER_PARTS_VERSION = "14"; // 14: #4704 (the founder 19.12) — defaults: a corner 5 rivets (was 6 cut, 8 strip and prefab), no waste (was 10 ft), a downspout strap on any wall 2 wall screws + 2 anchors and 2 #8 screws of the downspout's colour; formulas unchanged; // 13: #4191 — a flex extension is one piece (ea, 1), not feet; its length is the crew's only; // 12: #4197 PR-2b — a splash guard on the gutter under an outlet only (`splashGuardOn`, rule `splash_guard_outlet`); a drawing without it counts as before; // 11: #4190 — an extension's length is bought as pipe: the downspout sticks (`dsstick`, the supplier's «Order materials» sheet) include it; the estimate, the joints and the extension's piece are as before; // 10: #4160 — an outlet only (`outletOnly`): the outlet, its kit and screen, «Outlet cut» labor; no pipe or anything of it; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
 
 /**
  * How a downspout's elbows are made (spec 33-gutters-consumption §2.1 п.2, founder 16.11 «гнут по месту только гладкий
@@ -886,7 +888,10 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
       if (ctx.ds && rules.dsJoin === "screw" && rules.dsScrewsPerDs > 0 && p.part === "screw" && p.attrs?.screw === "8x0.5") continue;
       // #4335: a wall kit's wood screw and anchor — the client's lines, apart from a hanger kit's same screw
       const wallUp = !!host?.toEstimate && ((p.part === "screw" && p.attrs?.screw === WOOD_SCREW) || p.part === "anchor");
-      const { key, attrs } = kitPart(wallUp ? { ...p, attrs: { ...p.attrs, fastens: "ds" } } : p, ctx, rules);
+      const made = kitPart(wallUp ? { ...p, attrs: { ...p.attrs, fastens: "ds" } } : p, ctx, rules);
+      // #4704: a painted downspout's strap screws are its colour — the same item as a coloured joint screw (key `screw[.metal].8x05.<colour>`)
+      const tint = p.byColor && ctx.ds?.color && painted(ctx.ds) ? { finish: "painted", color: ctx.ds.color } : undefined;
+      const { key, attrs } = tint ? { key: `${made.key}.${tint.color}`, attrs: { ...made.attrs, ...tint } } : made;
       if (p.stripInBySize) {
         const per = ctx.ds ? p.stripInBySize[ctx.ds.size] : undefined;
         if (per === undefined || !strips) {

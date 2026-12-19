@@ -4633,7 +4633,7 @@ export const en: Dict = {
   "mod.gutters.pr.v.eaveBox.open": "open",
   "mod.gutters.pr.v.eaveBox.closed": "closed",
   "mod.gutters.pr.v.eaveBox.sloped": "sloped",
-  "mod.gutters.pr.v.anchor.masonry": "masonry",
+  "mod.gutters.pr.v.anchor.masonry": "for masonry",
   "mod.gutters.pr.side.L": "Left",
   "mod.gutters.pr.side.R": "Right",
   "mod.gutters.set.notActive": "Not saved: the module is off or its trial is over.",

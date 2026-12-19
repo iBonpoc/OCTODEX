@@ -6,11 +6,14 @@
  * было | стало: «bottom.flex.rect.3x4 · 4 ft» → «· 1 ea»; every other part, quantity, reason and advice — version 11's to the letter.
  * #4479 (founder 16.12, #4411): the coil line carries no blank width — the frozen output lost its `blankIn` attributes (было | стало:
  * 3 coil lines of K 5″/6″ without «blankIn»; no part, quantity, reason or advice changes); #4406's `coil_blank_missing` is gone with it.
+ * #4704 (version 14): frozen with the v13 defaults — the engine counts the goldens with the defaults #4704 changed passed back
+ * (`V13_DEFAULTS`: 10 ft of waste, corner rivets 6/8/8, the strap kits without anchors and colour); a match proves the formulas did not change.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { computeGutterParts, GUTTER_PARTS_VERSION } from "../src/gutterParts.js";
 import { GOLDEN } from "./fixtures/gutterGoldenInputs.js";
+import { V13_DEFAULTS } from "./fixtures/gutterV13Defaults.js";
 
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterV11Parts.json", import.meta.url), "utf8")) as { version: string; parts: Record<string, unknown> };
 const plain = (x: unknown) => JSON.parse(JSON.stringify(x));
@@ -19,14 +22,15 @@ type Part = { key: string; unit: string; qty: string };
 const flexByPiece = (out: { parts: Part[] }) => ({ ...out, parts: out.parts.map((p) => (p.key.startsWith("bottom.flex.") ? { ...p, unit: "ea", qty: "1" } : p)) });
 
 describe("unit:gutterV11Golden — no estimate changes without the switch (#4197 PR-2b)", () => {
-  it("the frozen parts are version 11's, the engine is 13", () => {
+  it("the frozen parts are version 11's, the engine is 14 (#4704: new defaults, the goldens run on the v13 ones)", () => {
     expect(frozen.version).toBe("11");
-    expect(GUTTER_PARTS_VERSION).toBe("13");
+    expect(GUTTER_PARTS_VERSION).toBe("14");
     expect(Object.keys(frozen.parts).sort()).toEqual(Object.keys(GOLDEN).sort());
   });
   for (const [name, input] of Object.entries(GOLDEN)) {
     it(`${name}: the parts, quantities, reasons and advice are version 11's to the letter (a flex extension by the piece, #4191)`, () => {
-      const out = plain(computeGutterParts(structuredClone(input)));
+      // #4704: frozen with the v13 defaults — proves the formulas did not change
+      const out = plain(computeGutterParts(structuredClone(input), V13_DEFAULTS));
       expect(out).toEqual(flexByPiece(frozen.parts[name] as { parts: Part[] }));
     });
   }
