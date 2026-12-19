@@ -1,6 +1,6 @@
 /**
  * e2e 3449 — spec 79 (#3449, the look — «Дизайн-система» №4): the drawing's checks. Every view.
- * - С1: two gutters of 30 ft, a downspout on the first only → in the summary plate «Проверить: 1» (warn icon and word, one plate of
+ * - С1: two gutters of 30 ft, a downspout on the first only → in the summary plate «Проверить 1» (warn icon and word, one plate of
  *   two rows), nothing popped up;
  * - the row opens «Проверка чертежа»; a press on «Gutter 2 · 30′» closes it and picks that gutter;
  * - С5: «Всё верно» (#4163: the row's word step on every view; a native phone also a swipe) → in «Отмечено верным»; «Вернуть» on the toast brings it
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   // С8: the drawing's hint and the price item — one count
-  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 8000 });
   h.expect((await tid("draw-summary-box").count()) === 1, "one plate of two rows, not a second plate (DS №4)");
   h.expect((await tid("draw-checks-sheet").count()) === 0, "nothing popped up by itself (#1856)");
   await h.shot("plate");
@@ -121,16 +121,16 @@ exports.run = async (h) => {
   // the toast stands over the canvas: the sheet goes first
   await pressEscUntilClosed(p);
   // kept: only the price item is left (it has no «Всё верно»)
-  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 5000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 5000 });
   h.expect(await undo(h), "«Вернуть» on the toast");
-  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 5000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 5000 });
   // kept again: no «Проверить»; after a reload still kept (the drawing carries it — rule 6)
   await openSheet();
   await tid(`draw-check-ok-${HINT}`).click();
   await tid("draw-checks-kept").waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
   // kept: only the price item is left (it has no «Всё верно»)
-  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 5000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 5000 });
   await h.go(`/module/gutters/draw?m=${M}&checks=1`);
   await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
   await tid("draw-checks-kept").waitFor({ timeout: 5000 });
@@ -142,7 +142,7 @@ exports.run = async (h) => {
   await tid(`draw-check-back-${HINT}`).click();
   await tid(`draw-check-ok-${HINT}`).waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
-  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 5000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 5000 });
 
   // С8: the group «Цены» — the price item, no «Всё верно»; a press → the module's prices; «Назад» → the same drawing, the same count
   await openSheet();
@@ -158,7 +158,7 @@ exports.run = async (h) => {
   await p.goBack();
   await p.waitForURL(new RegExp(`draw\\?m=${M}`), { timeout: 8000 });
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 8000 });
 
   // #4257 (founder 12.12; was С12, С13 of #4177): a corner of K-Style 5″ and Half Round 6″ — no hint of it (different kinds on a corner do
   // not happen: they are repairs, not counted). The sheet's rows are read once it has them (the price item: the demo prices are empty)
@@ -198,7 +198,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 8000 });
   await openSheet();
   await tid(`draw-check-${HINT}`).first().waitFor({ timeout: 5000 });
   h.expect((await tid("draw-check-price").count()) === 0, "С9: no price item for the technician");

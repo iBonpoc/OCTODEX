@@ -20,9 +20,9 @@ exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  const count = async () => Number(((await tid("draw-checks").first().innerText()).match(/Проверить: (\d+)/) || [])[1]);
+  const count = async () => Number(((await tid("draw-checks").first().innerText()).match(/Проверить (\d+)/) || [])[1]);
   const openChecks = async () => {
-    await tid("draw-checks").filter({ hasText: /Проверить: \d+/ }).waitFor({ timeout: 8000 });
+    await tid("draw-checks").filter({ hasText: /Проверить \d+/ }).waitFor({ timeout: 8000 });
     await tid("draw-checks").click();
     await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
   };
@@ -79,6 +79,6 @@ exports.run = async (h) => {
     .catch(() => h.expect(false, "С27: the key is kept on the outlet in the store"));
   await tid("draw-checks-kept").filter({ hasText: /Отмечено верным/ }).waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
-  if (before > 1) await tid("draw-checks").filter({ hasText: `Проверить: ${before - 1}` }).waitFor({ timeout: 8000 });
+  if (before > 1) await tid("draw-checks").filter({ hasText: `Проверить ${before - 1}` }).waitFor({ timeout: 8000 });
   else await tid("draw-checks").waitFor({ state: "detached", timeout: 8000 });
 };
