@@ -22,8 +22,9 @@ import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { EditorScreen } from "@/ui/templates/EditorScreen";
 import { moduleHref } from "../../registry";
-import { addPhoto, gutterData, setUnderlay } from "../data";
+import { addPhoto, gutterData, removePhoto, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import { liveUri } from "@/features/photoUri";
+import { underlayFits, underlayFromJson } from "../canvas/underlay";
 import { PAPERS, type Paper } from "../canvas/underlay";
 import { cornersError, defaultCorners, dragCorner, nudgeCorner, offered, PAPER_LIST, type Corners } from "../canvas/planCorners";
 import { PlanHandle } from "./PlanHandle";
@@ -105,17 +106,36 @@ export default function PlanScreen() {
     if (!next || !m) return;
     setPlanDraft({ measurementId: m, uri: next });
     setUri(next);
+    setFailed(false);
+    going.current = false;
     reset();
   };
+  const [failed, setFailed] = useState(false); // the plan could not be set (a sheet the server would refuse): the words and the way out beside them (rule 33)
+  const going = useRef(false); // a second press while the first is being done adds no second photo
   const next = () => {
-    if (!uri || !m || broken || aspect === null) return;
+    if (!uri || !m || broken || aspect === null || going.current) return;
     if (error) return setAsked(true);
-    // the corners changed: the scale's points were on the old sheet — it is set again on the next step
-    if (own) setUnderlay(store, m, { ...own, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
-    else {
+    going.current = true;
+    const fail = () => {
+      going.current = false;
+      setFailed(true);
+    };
+    if (own) {
+      // the corners changed: the scale's points were on the old sheet — it is set again on the next step
+      const r = setUnderlay(store, m, { ...own, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
+      if (r === UNDERLAY_TOO_BIG || r === null) return fail();
+    } else {
       const id = Crypto.randomUUID();
+      const u = { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null };
+      // said BEFORE the photo is added: a photo left with no plan is a file nobody sees
+      const v = underlayFromJson(u);
+      if (!v || !underlayFits(v)) return fail();
       addPhoto(store, { id, measurementId: m, uri, at: new Date().toISOString() });
-      setUnderlay(store, m, { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
+      const r = setUnderlay(store, m, u);
+      if (r === UNDERLAY_TOO_BIG || r === null) {
+        removePhoto(store, id);
+        return fail();
+      }
     }
     setPlanDraft(null);
     setDirty(false);
@@ -151,6 +171,9 @@ export default function PlanScreen() {
               return <PlanHandle key={CORNER_KEYS[i]} testID={`plan-corner-${CORNER_KEYS[i]}`} x={x} y={y} label={t(`mod.gutters.plan.corner.${CORNER_KEYS[i]!}`)} onDrag={drag(i)} onNudge={nudge(i)} />;
             })}
           </View>
+        ) : null}
+        {failed ? (
+          <View testID="plan-set-error"><Banner tone="warn" title={t("mod.gutters.plan.err.set")} action={{ label: t("mod.gutters.plan.err.pick"), onPress: () => void choose() }} /></View>
         ) : null}
         {asked && error ? (
           <View testID="plan-order-error"><Banner tone="warn" title={t("mod.gutters.plan.err.order")} action={{ label: t("mod.gutters.plan.reset"), onPress: reset }} /></View>

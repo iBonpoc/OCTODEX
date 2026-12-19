@@ -1,6 +1,6 @@
 /**
  * e2e 3558 — «Чертёж по фото → Выпрямить лист» (#3557, 83-1б-2 B, DS §19а; spec 83 §5.1 п.2, §7 С1, С7, С8). Every view.
- * - «⋯ → Чертёж по фото»: the source sheet (on the web no «Снять фото»); «Выбрать из фото» → a file → the full-screen step «Выпрямить лист»;
+ * - «⋯ → Чертёж по фото»: on the web one source — no sheet, the file is chosen at once → the full-screen step «Выпрямить лист» (the sheet of the phone: camera + photos);
  * - four handles, each a touch zone of 44; a drag moves the handle by the finger's travel (no jump); the arrows move it too (web);
  * - corners out of order → «Далее» does not go on: the words and «Сбросить углы» beside them (rule 33), «Сбросить» puts the corners back;
  * - «Альбомный» (С7) and «Далее»: the photo is a file of the measurement and the measurement has its underlay (corners, paper, how it lies, no scale yet);
@@ -42,19 +42,23 @@ exports.run = async (h) => {
   const mid = new URL(p.url()).searchParams.get("m");
   await waitFor(async () => !!(await row(mid)), "the measurement is in the phone's copy");
 
-  // the source sheet: no «Снять фото» on the web
+  // the web has one source (no camera): no sheet of one row — the menu item picks the photo at once (DS §19а)
   await tid("draw-who").getByRole("button").click();
   const item = p.getByRole("menuitem", { name: "Чертёж по фото", exact: true });
   await item.waitFor({ timeout: 4000 });
-  await item.click();
-  await tid("draw-plan-source").waitFor({ timeout: 5000 });
-  h.expect((await p.getByText("Снять фото", { exact: true }).count()) === 0, "С1: the web has no «Снять фото»");
-  await h.shot("source");
-  const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.getByText("Выбрать из фото", { exact: true }).locator("visible=true").first().click()]);
+  const [chooser] = await Promise.all([p.waitForEvent("filechooser"), item.click()]);
+  h.expect((await p.getByTestId("draw-plan-source").count()) === 0, "С1: no sheet of one row on the web");
   await chooser.setFiles({ name: "plan.png", mimeType: "image/png", buffer: planPng(320, 240) });
   await tid("plan-straighten").waitFor({ timeout: 10000 });
   h.expect(/\/module\/gutters\/plan/.test(p.url()), "С1: «Выпрямить лист» is its own screen");
   await tid("plan-corner-tl").waitFor({ timeout: 8000 });
+  // nothing of the menu is left over the step, and «Далее» is pinned to the bottom of the screen (phone)
+  h.expect((await p.getByTestId("draw-who-done").count()) === 0 && (await p.getByRole("menuitem").locator("visible=true").count()) === 0, "С1: no menu or sheet left over the step");
+  if (h.layout.width <= 390) {
+    const nb = await tid("plan-next").boundingBox();
+    const vh = await p.evaluate(() => innerHeight);
+    h.expect(nb.y + nb.height > vh - 80, "С1: «Далее» is pinned to the bottom (" + Math.round(nb.y + nb.height) + " of " + vh + ")");
+  }
   await h.shot("straighten");
 
   // four handles of a touch zone of 44; none is outside the photo's frame
@@ -93,12 +97,14 @@ exports.run = async (h) => {
 
   // С7: «Альбомный», then «Далее»: the plan is set on the measurement
   await p.getByTestId("plan-landscape-seg-land").locator("visible=true").click();
-  await tid("plan-next").click();
+  // two presses at once (a double tap): one photo, one underlay — never a second photo of the same plan (code-review of #4734)
+  await p.evaluate(() => { const b = document.querySelector('[data-testid="plan-next"]'); b.click(); b.click(); });
   await waitFor(async () => !!(await row(mid))?.underlay, "С1: «Далее» — the measurement has its underlay");
   const u = (await row(mid)).underlay;
   h.expect(u.landscape === true && Array.isArray(u.corners) && u.corners.length === 4 && typeof u.paper === "string" && u.scale === null, "С7: corners, paper, «Альбомный», no scale yet");
   const f = ((await db())?.files ?? []).find((x) => x.id === u.photoId);
   h.expect(!!f && f.measurementId === mid, "С1: the photo is a file of the measurement");
+  h.expect(((await db())?.files ?? []).filter((x) => x.measurementId === mid && x.kind === "photo").length === 1, "С1: a double press added one photo, not two");
   // the next step is «Масштаб» (spec 83 §5.1 п.3): its own screen; the plan stays without a scale until it is set (e2e 3559)
   await tid("plan-scale").waitFor({ timeout: 8000 });
   await h.go(`/module/gutters/draw?m=${mid}`);

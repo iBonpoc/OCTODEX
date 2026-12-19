@@ -84,7 +84,8 @@ import { gutterData, measurementOf, photosOf, relink } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { planBounds } from "../canvas/underlayPlace";
 import { PlanLayers } from "./PlanLayers";
-import { PlanSource } from "./PlanSource";
+import { PlanSource, startPlanPhoto } from "./PlanSource";
+import { hasCameraSource } from "./planPick";
 import { liveUri } from "@/features/photoUri";
 import { joinedSaid } from "../view/autoStep";
 import { estimateHref, exitStep } from "../view/exitStep";
@@ -1840,7 +1841,7 @@ function DrawCanvas() {
     if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
     if (k === "newdef") return openNew(cur.current.tool);
     if (k === "layers") return setMoreSheet(k);
-    if (k === "plan") return planU ? setMoreSheet("layers") : setPlanSource(true);
+    if (k === "plan") return planU ? setMoreSheet("layers") : hasCameraSource ? setPlanSource(true) : void (m && startPlanPhoto(m.id, "library"));
     if (k === "autods") return placeAutoDs();
     if (!m) return;
     flush();
