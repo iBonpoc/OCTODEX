@@ -110,8 +110,8 @@ export function unparkUsable(
 // ---------------------------------------------------------------------------------------------------------------------
 // #3371 PR-D1 (spec 44 §7.0 п.5, spec 62 §5.5; the server's refusal — #4675): the company plan is not paid. The server
 // answers every write of the company with «tariff»; the person's changes are parked (not erased, not a refusal) and go
-// after the payment in their order. Let go only on a read that shows the company writing with ANOTHER plan row — never by
-// the phone's clock (the same rule as a module's, №1 above).
+// after the payment in their order. Let go on a read that shows the company writing with ANOTHER plan row; the same row read
+// as writing — only as a probe (#4725: one on open, then one per TARIFF_PROBE_MS); the server decides either way.
 
 /** the company's plan as a read shows it (Company.plan), in one string */
 export const planRowSig = (plan: {
@@ -140,6 +140,9 @@ const about = (o: OwnedItem, made: ReadonlySet<string>): boolean => {
  */
 const TARIFF_EXEMPT_OPS: ReadonlySet<string> = new Set(["payment.record", "invoice.pay", "visit.pay", "estimate.revoke", "co.revoke"]);
 export const tariffExemptOp = (op: { k: string }): boolean => TARIFF_EXEMPT_OPS.has(op.k);
+
+/** #4725: how often the phone tries again the changes parked against a plan row it reads as writing (the row the same) */
+export const TARIFF_PROBE_MS = 10 * 60_000;
 
 /** the person has changes waiting for the company plan */
 export const tariffParked = (items: readonly OwnedItem[], who: Owner | null): boolean =>
@@ -173,13 +176,18 @@ export function parkTariffOps(items: readonly OwnedItem[], who: Owner | null, ro
 
 /**
  * A read: `writes` — the company writes again (the plan as the read shows it); `rowSig` — its plan row then. The parked
- * changes go back to the queue in their order only when both hold and the row is not the one they were parked against.
- * The same array when nothing goes.
+ * changes go back to the queue in their order when both hold and the row is not the one they were parked against — or,
+ * with `probe` (#4725), when the company writes by the same row. The same array when nothing goes.
  */
-export function unparkTariff(items: readonly OwnedItem[], who: Owner | null, writes: boolean, rowSig: string): { items: readonly OwnedItem[]; released: number } {
+export function unparkTariff(
+  items: readonly OwnedItem[], who: Owner | null, writes: boolean, rowSig: string, probe = false,
+): { items: readonly OwnedItem[]; released: number } {
   if (!who || !writes) return { items, released: 0 };
   const mine = mineOf(items, who).filter(isTariffParked);
-  if (!mine.length || mine.every((o) => o.parkedFor === TARIFF_MARK + rowSig)) return { items, released: 0 };
+  // #4725: the same row — the server refused while the phone's clock says the company writes (a skew, a race with the
+  // server's own move of the status): let go only as a probe (the store allows one per TARIFF_PROBE_MS and one on open);
+  // refused again — parked again against the same row, nothing lost
+  if (!mine.length || (!probe && mine.every((o) => o.parkedFor === TARIFF_MARK + rowSig))) return { items, released: 0 };
   let released = 0;
   const out = items.map((o) => {
     if (!isTariffParked(o) || !isMine(o, who)) return o;

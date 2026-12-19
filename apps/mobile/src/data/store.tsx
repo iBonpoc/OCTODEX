@@ -82,9 +82,9 @@ import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
 import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
-import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, unparkTariff, unparkUsable } from "./outboxParked";
+import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
-import { keepWhilePlanParked } from "./plan";
+import { keepWhilePlanParked, withKnownPlan } from "./plan";
 import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUnsent } from "@/features/closedCompany";
 export { mineOf, type OwnedItem } from "./outboxOwner";
 import { companyToday, setZone } from "@/features/zone";
@@ -1007,6 +1007,8 @@ export function StoreProvider({
     setDb(dbRef.current);
     settingsStale.current.delete(mod);
   };
+  /** #4725: when the changes waiting for the plan were last let go (0 — not since the app opened: the first read may probe) */
+  const tariffProbeAt = useRef(0);
   const refresh = useCallback(async () => {
     if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
@@ -1017,7 +1019,8 @@ export function StoreProvider({
     setLoading(true);
     const askedRole = company.role;
     try {
-      const next = await loadCompanyDB(company.companyId, auth.userId);
+      // #4725: a failed read of the plan keeps the plan the phone knew
+      const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId), dbRef.current);
       // signed out, another company or the device wiped while it loaded: the answer is not for this store (19 §6.12)
       if (stale(gen) || modeRef.current !== "cloud" || cacheKeyRef.current !== cloudCacheKey(company.companyId, auth.userId)) return;
       // #1633 A2: read with the role before (it changed meanwhile) — not this role's truth
@@ -1058,12 +1061,17 @@ export function StoreProvider({
           }
         }
         // #4722 (#3371 PR-D2): the plan is paid — the company writes again with another plan row: the waiting changes go in
-        // their order, the card goes. Never by the phone's clock alone: the read's row must differ from the one they waited on
+        // their order, the card goes. The same row read as writing (#4725) — only as a probe; the server decides either way
         if (planParked) {
-          // no plan in the read while the server refused for it: the plan's read failed — not known, nothing goes (review Ж2)
+          // the read's plan (a failed plan read keeps the phone's — withKnownPlan above). The same row the server refused for, read
+          // as writing (the phone's clock, a race): one probe per TARIFF_PROBE_MS and one on open (#4725)
           const plan = next.company?.plan;
-          const back = unparkTariff(outboxRef.current, whoRef.current, !!plan && planWrites(plan), planRowSig(plan));
+          // the distance either way: a clock moved back after a probe must not stop the next one for hours (review of #4725 Д2)
+          const probe = Math.abs(Date.now() - tariffProbeAt.current) >= TARIFF_PROBE_MS;
+          // no plan in the read (no row: the server's «ok») lets them go only as a probe (security-check of #4725 Ж1)
+          const back = plan || probe ? unparkTariff(outboxRef.current, whoRef.current, planWrites(plan), planRowSig(plan), probe) : { items: outboxRef.current, released: 0 };
           if (back.released) {
+            tariffProbeAt.current = Date.now();
             outboxRef.current = [...back.items];
             setOutbox(outboxRef.current);
             setRejected((prev) => [...withoutTariffCard(prev, whoRef.current)]);
@@ -1322,6 +1330,8 @@ export function StoreProvider({
             const { items: next, parked } = parkTariffOps(outboxRef.current, w, planRowSig(dbRef.current.company?.plan), item.id);
             outboxRef.current = next;
             for (const g of parked) opPause.current.delete(g.id);
+            // #4725: the next probe 10 minutes from this refusal (not at the very next read); on open the count starts at 0
+            tariffProbeAt.current = Date.now();
             // only the refused one was sent (past its toast, #1266); the others are still in the queue — their «Вернуть» takes
             // them out as before (review of #4722 Ж1)
             deadOps.current.add(item.id);

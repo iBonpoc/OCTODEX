@@ -296,8 +296,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const companyModules = companyModulesFromRows(moduleRows);
   // #4722 (#3371 PR-D2): the company's plan (company_plans, #4675; RLS: members read it). No table yet, no row or a failed
   // read — no plan: the company writes as before (as the server's own rule: no row = ok)
-  const planRows = await every<Row>("company_plans", "status, trial_ends_at, paid_until, grace_until, read_only_since, source, row_version", key("company_id")).catch(() => [] as Row[]);
-  const companyPlan = planFromRow(planRows[0]);
+  // #4725: a failed read (not «no table») is not «no plan»: the company says so (planUnread) and the store keeps the plan it knew
+  const planRows = await every<Row>("company_plans", "status, trial_ends_at, paid_until, grace_until, read_only_since, source, row_version", key("company_id"))
+    .catch((e: unknown) => (isMissingTable(e) ? ([] as Row[]) : null));
+  const companyPlan = planRows ? planFromRow(planRows[0]) : undefined;
   // spec 33 П21: each module reads its own tables (the core knows no trade); a failed read keeps the phone's copy
   const moduleData = await loadModuleData(companyModules, { live: (table, cols) => live<Row>(table, cols) });
   // step 14 (migration 20261108140000): the items of visits as rows, the templates. A server before it has no table:
@@ -938,6 +940,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
           // #2410: the developer's company — its modules without a term (as app.module_active reads the flag)
           modules: companyRows[0].developer_account === true ? (withoutTerm(companyModules) ?? {}) : companyModules,
           ...(companyPlan ? { plan: companyPlan } : {}),
+          ...(planRows ? {} : { planUnread: true as const }),
           // #2437: only who sees our costs; no row — the default (DEFAULT_COMPANY_MATERIAL_MARKUP_BPS), read where it is used
           ...(typeof costSettings[0]?.material_markup_bps === "number" ? { materialMarkupBps: costSettings[0].material_markup_bps as number } : {}),
           visitSettings: visitSettingsFromDb(companyRows[0].visit_settings), checklistSince: (companyRows[0].checklist_since as string | null) ?? undefined,

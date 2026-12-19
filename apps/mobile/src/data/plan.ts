@@ -46,13 +46,13 @@ export function planOf(v: unknown): CompanyPlan | undefined {
  * but takes from the read what the server does take in an unpaid company (S93а, spec 44 §7.1; review of #4722 Б3): money
  * (payments by other people, the client's card on /p/, refunds, invoices' paid amounts), the team, the notices, the plan
  * itself and the site's new leads («N заявок ждут — оплатите», #4644). A record only on the phone (made by a waiting
- * change) stays. No plan in the read (its read failed — the server did refuse for it) — the phone's plan stays (review Ж2).
+ * change) stays. A plan read that failed is handled before (withKnownPlan, #4725).
  */
 export function keepWhilePlanParked(next: DB, cur: DB): DB {
   const known = new Set(cur.leads.map((l) => l.id));
   const fresh = next.leads.filter((l) => !known.has(l.id));
   const company = cur.company && next.company && cur.company.id === next.company.id
-    ? withPlan(cur.company, next.company.plan ?? cur.company.plan)
+    ? withPlan(cur.company, next.company.plan)
     : next.company;
   return {
     ...cur,
@@ -68,6 +68,17 @@ export function keepWhilePlanParked(next: DB, cur: DB): DB {
     creditNotes: serverFirst(next.creditNotes, cur.creditNotes),
     creditApplications: serverFirst(next.creditApplications, cur.creditApplications),
   };
+}
+
+/**
+ * #4725: the read's company_plans request failed (planUnread, cloud/repo.ts) — the plan the phone knew stays (never «no plan»:
+ * that would let the parked changes go and hide «оплатите»); the mark itself is never kept.
+ */
+export function withKnownPlan(next: DB, cur: DB): DB {
+  if (!next.company?.planUnread) return next;
+  const { planUnread: _u, plan: _p, ...company } = next.company;
+  const known = cur.company?.id === company.id ? cur.company?.plan : undefined;
+  return { ...next, company: known ? { ...company, plan: known } : company };
 }
 
 /** the server's records, then the phone's that the server does not have (made by a change still waiting) */

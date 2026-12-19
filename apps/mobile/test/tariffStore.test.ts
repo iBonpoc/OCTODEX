@@ -215,4 +215,66 @@ describe("unit:tariffStore — #4722", () => {
     await tick();
     expect(server.sends.map((x) => JSON.stringify(x.op)).some((x) => x.includes("Parked in its toast"))).toBe(false);
   }, 20000);
+
+  it("#4725: refused while the read says the company writes (the same row: a skew) — a probe 10 minutes after the refusal and on open", async () => {
+    const r = await signedIn(PAID);
+    valueOf(r).updateCustomer(valueOf(r).db.customers[0]!.id, { name: "Skew (test)" });
+    await tick();
+    server.sends.shift()!.d.reject(await tariffError());
+    await settle();
+    // the next read right after the refusal: nothing goes (not a second request within a minute — review Д1)
+    await read(r, companyWith(PAID));
+    await tick();
+    expect(server.sends).toEqual([]);
+    expect(card(r)).toBeDefined();
+    // 10 minutes later: one probe; refused again — parked again
+    const real = Date.now.bind(Date);
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => real() + 11 * 60_000);
+    try {
+      await read(r, companyWith(PAID));
+      await tick();
+      const again = server.sends.shift()!;
+      expect(JSON.stringify(again.op)).toContain("Skew (test)");
+      again.d.reject(await tariffError());
+      await settle();
+      expect(card(r)).toBeDefined();
+    } finally {
+      spy.mockRestore();
+    }
+    // the clock moved back (the phone corrected it): the next probe is not held for hours (review Д2)
+    const back = vi.spyOn(Date, "now").mockImplementation(() => real() - 11 * 60_000);
+    try {
+      await read(r, companyWith(PAID));
+      await tick();
+      const third = server.sends.shift();
+      expect(JSON.stringify(third?.op)).toContain("Skew (test)");
+      third!.d.reject(await tariffError());
+      await settle();
+    } finally {
+      back.mockRestore();
+    }
+    // the app opened again: its first read probes
+    await wait(300); // the outbox written
+    r.unmount();
+    root = null;
+    await signedIn(PAID);
+    await tick();
+    expect(server.sends.map((x) => JSON.stringify(x.op)).some((x) => x.includes("Skew (test)"))).toBe(true);
+  }, 40000);
+
+  it("#4725: a read whose plan request failed keeps the plan the phone knew (not «no plan»), the parked changes stay", async () => {
+    const r = await signedIn(READ_ONLY);
+    valueOf(r).updateCustomer(valueOf(r).db.customers[0]!.id, { name: "Unread plan (test)" });
+    await tick();
+    server.sends.shift()!.d.reject(await tariffError());
+    await settle();
+    const db = companyWith();
+    await read(r, { ...db, company: { ...db.company!, planUnread: true } });
+    expect(valueOf(r).db.company?.plan?.status).toBe("read_only");
+    expect(valueOf(r).db.company).not.toHaveProperty("planUnread");
+    await tick();
+    expect(server.sends).toEqual([]);
+    expect(card(r)).toBeDefined();
+  }, 20000);
 });
+
