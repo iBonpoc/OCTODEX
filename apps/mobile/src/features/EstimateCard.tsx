@@ -4,7 +4,7 @@ import { keepCosts, seeCosts } from "./access";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
@@ -32,7 +32,10 @@ import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
-import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
+import { Card, Divider, RowView, SectionTitle, useFooterShown } from "@/ui/surfaces";
+import { CardBar } from "@/ui/actionBar";
+import { cardSide } from "@/features/card/cardSide";
+import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { canCountersign, canManageLinkAs, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
@@ -54,7 +57,7 @@ import { canOpen } from "@/nav/roles";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { estimateRemind } from "@/features/estimateRemind";
 import { leadSettingsOf } from "@/features/leadSettings";
-import { mailtoHref } from "@/features/contactLinks";
+import { mailtoHref, smsHref, telHref } from "@/features/contactLinks";
 
 
 /** under the estimate's title (its screen and the panel on 1280): «client · address, city» */
@@ -85,7 +88,7 @@ type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
 function useEstimateCore(e: Estimate, openSend?: boolean) {
   const store = useStore();
   const { db } = store;
-  const { t, money, day } = useI18n();
+  const { t, tn, money, day } = useI18n();
   const toast = useToast();
   const [method, setMethod] = useState<PaymentMethod>("card");
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
@@ -171,7 +174,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { store, db, t, money, day, toast, method, setMethod, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { store, db, t, tn, money, day, toast, method, setMethod, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
@@ -344,7 +347,9 @@ type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink" | "cha
  * «Сохранить как шаблон», «Не подписывать — изменить», «Отказать», «Отозвать ссылку» (red, last).
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { store, db, t, money, day, toast, method, setMethod, maySend, setSendOpen, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { store, db, t, tn, money, day, toast, method, setMethod, maySend, setSendOpen, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the summary
+  const footerOn = useFooterShown();
   const [section, setSection] = useState<EstSection>("doc");
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
   // #4435 (DS §12.2а): the estimate's row of actions — a module's place «estimate» («Чертёж» of a drawing); «Изменить» comes with #4436
@@ -369,12 +374,12 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const sentReason = !remind
     ? sentOn
     : remind.overdue
-      ? t("oc.est.noAnswer", { n: remind.days })
+      ? tn("oc.est.noAnswer", remind.days)
       : e.viewedAt
         ? t("proto.est.reason.viewed", { date: day(e.viewedAt) })
         : remind.days === 0
           ? t("est.head.sentToday")
-          : t("est.head.sentAgo", { n: remind.days });
+          : tn("est.head.sentAgo", remind.days);
 
   // ONE main step by the state (object-cards «Смета»), always under the header (спека 68 В1 (а), #2997): it stands on both
   // sections, so the strip under it never moves; in «Подпись на месте» the signature's own button is the yellow one — the step is quiet there
@@ -447,7 +452,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, place: "send" as const, testID: "est-act-copy-link" }] : []),
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
     ...(e.status === "approved" && job && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
-    // «Подписать здесь» keeps its place in «⋯» when «Позвонить» holds the second step
+    // «Подписать здесь» keeps its place in «⋯» when «Позвонить» holds the second step; 
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
   ];
   const onMore = (k: string) => {
@@ -506,14 +511,19 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const headMain = main ?? signSecond;
   const headSecond = main ? second : undefined;
   const signShownGrey = [headMain, headSecond].some((x) => x?.testID === "est-sign-here") && (!!signWhy || heldStep("est-sign-here"));
+  // #4692: the main step moves into the bar's yellow button; a held / greyed step and the signature pad's own button stay in the summary
+  const barMode = footerOn && !!customer && !!main && !heldStep(main.testID) && main.testID !== "est-sign-back";
+  const inBar = barMode && !onSign;
+  // with the bar the summary holds no step button at all (design review 19.12, rule 34: one step — one place): the step is the bar's, «Подписать здесь» is the strip's tab «Подпись на месте»
+  const sumMain = barMode ? undefined : headMain;
   const summary = (
     <HeadSummary
       testID="est-summary"
       label={t("ue.total")}
       figure={shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents)}
       note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
-      main={headMain ? { label: headMain.label, onPress: headMain.onPress, testID: headMain.testID, idle: heldStep(headMain.testID), disabled: headMain.testID === "est-sign-here" && !!signWhy, outline: headMain.testID === "est-sign-here" } : null}
-      second={headSecond ? { label: headSecond.label, onPress: headSecond.onPress, testID: headSecond.testID, disabled: heldStep(headSecond.testID) || (headSecond.testID === "est-sign-here" && !!signWhy) } : null}
+      main={sumMain ? { label: sumMain.label, onPress: sumMain.onPress, testID: sumMain.testID, idle: heldStep(sumMain.testID), disabled: sumMain.testID === "est-sign-here" && !!signWhy, outline: sumMain.testID === "est-sign-here" } : null}
+      second={headSecond && !barMode ? { label: headSecond.label, onPress: headSecond.onPress, testID: headSecond.testID, disabled: heldStep(headSecond.testID) || (headSecond.testID === "est-sign-here" && !!signWhy) } : null}
       // #4259 (founder via #4093): the margin — a line of the summary, only for who sees costs (`margin` is null for the others);
       // not counted — the warn line with the way to the lines without a cost (the editor), for who edits the estimate
       row={
@@ -524,7 +534,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
             : null
       }
       // the greyed «Подписать здесь» says why under the pair (#4093 п.б)
-      reason={signShownGrey ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
+      reason={signShownGrey && !barMode ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
       // #4093 п.б: the PDF — a round «PDF» at the pair's end, the same before and after the signature (the signed one carries it)
       square={universal ? { icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-pdf" } : null}
       filledBelow={onSign}
@@ -574,6 +584,30 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     </>
   );
 
+  // #4692: the bottom bar on a phone — the hint (why this step), Call · Text · Route of the client, the one step
+  const cardBar =
+    customer && footerOn && !onSign ? (
+      <CardBar
+        testID="est-bar"
+        // the one fact of what next, with the status tone's icon; the header's status line keeps the status alone (never the same words twice)
+        hint={step?.reason ? { text: step.reason, tone: st.s } : undefined}
+        side={cardSide({
+          t,
+          id: "est-contact",
+          name: customer.name,
+          phone: customer.phone,
+          address: addr,
+          onCall: () => void Linking.openURL(telHref(customer.phone) ?? "").catch(() => undefined),
+          onText: () => void Linking.openURL(smsHref(customer.phone) ?? "").catch(() => undefined),
+          onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
+          // no phone / address: the client's card is where they are set (the office), else a word
+          onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
+          onFixAddress: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
+        })}
+        main={inBar && main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined}
+      />
+    ) : undefined;
+
   return (
     <>
       <ObjectScreen<EstSection>
@@ -592,10 +626,12 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         // DS §12.13.0 part 2 (#4015 PR 5): the status and ONE fact of what next under the work's title («ⓘ Отправлена · Нет ответа
         // 5 дн») — what stood as the reason under the step; the sum moved to the summary (it was said here and on the step)
         // no step (signed and planned, declined): the day it was signed — the status always stands as one line under the title
-        subtitle={step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
+        subtitle={cardBar ? undefined : step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
         statusLine
         actions={mods.map((a) => ({ icon: a.icon, label: t(a.labelKey), a11y: t(a.labelKey), onPress: () => modPress.press(a), testID: `est-act-${a.id}` }))}
-        contact={contact}
+        // on a phone the client's row is the bar's Call · Text · Route (also on «Подпись», where the bar gives the pad the whole screen)
+        contact={footerOn && customer ? undefined : contact}
+        cardBar={cardBar}
         summary={
           held ? (
             <View style={{ gap: space[3] }}>

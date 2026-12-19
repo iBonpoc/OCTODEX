@@ -370,7 +370,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const where = routeAction(addr ? ["addr"] : []);
   const barHint =
     step === "reply" && turn.kind === "reply" && !turn.missedIn
-      ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "clock" as const }
+      ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: bookFirst ? t("card.hint.leadBook") : t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "clock" as const }
       : main?.reason || turnWord
         ? { text: (main?.reason ?? turnWord)!, tone: urgent ?? undefined }
         : undefined;
@@ -560,7 +560,11 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf
           {open.map(row)}
         </ListGroup>
       ) : (
-        <Empty icon="check" title={t("task.none")} action={<Button testID="lead-task-new" label={t("task.new")} icon="plus" variant="secondary" onPress={onNew} />} />
+        // #4763 (design review 19.12): no open task — one quiet row with «＋ Новая задача» in the title line, not a 220 px empty plate that
+        // pushed «Замер» and «Чего не хватает» down the first screen
+        <ListGroup title={t("task.title")} all={{ label: t("task.new"), onPress: onNew, testID: "lead-task-new" }}>
+          <GroupRow compact testID="lead-task-none" lead={{ icon: "check" }} title={t("task.none")} />
+        </ListGroup>
       )}
       <ListGroup title={t("task.doneList")}>{done.map(row)}</ListGroup>
       <ListGroup separate title={t("lead.visits")} testID="lead-visits">
