@@ -33,7 +33,7 @@ describe("DS §11 п.17: a screen moved to blocks keeps every form group a block
   const MOVED: Record<string, { block: number; plain: number }> = {
     "app/catalog/[id].tsx": { block: 3, plain: 0 },
     // «Сметы и оплата» (documents) — 5 blocks; the other sections of the file (profile, address, insurance, brand, people) — next PRs
-    "app/company/[section].tsx": { block: 5, plain: 10 },
+    "app/company/[section].tsx": { block: 3, plain: 10 }, // #4740: «Язык документов» taken off (founder #4691), the markup in the row of «Новые сметы»
     // PR А2: «Новый лид» (Кто · Что нужно) and the client (Кто · Связь · Адрес · Ещё; on an existing one — tax and billing too)
     "app/lead/new.tsx": { block: 2, plain: 0 },
     // the billing address's fields stand under its switch inside the block (`FieldGroup under`, DS §11 п.19) — not a group of their own

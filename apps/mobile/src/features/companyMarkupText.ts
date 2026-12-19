@@ -9,8 +9,8 @@ export const markupPct = (bps: number): string => `${formatBps(bps)}%`;
  * The text typed → the markup: empty → null (not chosen yet), a percent 0…1000 → its bps, «12,» → unfinished (the value
  * waits), anything else → «bad» (the value stays, the field says why). Pure: test/companyMarkupUi.test.ts.
  */
-export function readMarkup(text: string): { bps: number | null; bad: boolean; unfinished?: true } {
-  const p = parseBpsUpTo(text, CATALOG_MARKUP_MAX_BPS);
+export function readMarkup(text: string, maxBps: number = CATALOG_MARKUP_MAX_BPS): { bps: number | null; bad: boolean; unfinished?: true } {
+  const p = parseBpsUpTo(text, maxBps);
   if (p.state === "empty") return { bps: null, bad: false };
   if (p.state === "ok") return { bps: p.value, bad: false };
   // «12,» — not a number yet, not an error either: the value waits

@@ -15,11 +15,11 @@ import { companyTermsWrite, termsLangsShown } from "@/features/estimate/notesTer
  * says «согласуйте с юристом» when it speaks of arbitration. Writes `termsByLang` (the store keeps the old single `terms`
  * equal to English, rule 16 step 1).
  */
-export function CompanyTerms({ est, onChange, noTitle, noHint }: { est: Company["estimate"]; onChange: (next: Company["estimate"]) => void; noTitle?: boolean; /** #4358: the hint goes under the block (`FieldGroup note`) */ noHint?: boolean }) {
+export function CompanyTerms({ est, onChange, noTitle, noHint, oneLang }: { est: Company["estimate"]; onChange: (next: Company["estimate"]) => void; noTitle?: boolean; /** #4358: the hint goes under the block (`FieldGroup note`) */ noHint?: boolean; /** #4740 (founder 18.12 #4691): one terms field (English), no language over it, no «Добавить: Español» — he keeps a template per language */ oneLang?: boolean }) {
   const { t } = useI18n();
   const ro = useReadOnly();
   const [added, setAdded] = useState<DocLang[]>([]);
-  const shown = termsLangsShown(est, added);
+  const shown = oneLang ? (["en"] as DocLang[]) : termsLangsShown(est, added);
   const valueOf = (l: DocLang) => est.termsByLang?.[l] ?? (l === "en" ? (est.terms ?? "") : "");
   const write = (l: DocLang, v: string) => onChange({ ...est, termsByLang: companyTermsWrite(est, l, v) });
   return (
@@ -33,14 +33,16 @@ export function CompanyTerms({ est, onChange, noTitle, noHint }: { est: Company[
       {shown.map((l) => (
         <View key={l} testID={`co-terms-${l}`} style={{ gap: space[1] }}>
           {/* the language above its field, on the screen (design review: two fields with no name get mixed up) */}
-          <T v="caption" w="semibold">
-            {DOC_LANG_LABEL[l]}
-          </T>
-          <TextField type="note" label={t("co.tl.field", { lang: DOC_LANG_LABEL[l] })} value={valueOf(l)} onChangeText={(v) => write(l, v)} />
+          {oneLang ? null : (
+            <T v="caption" w="semibold">
+              {DOC_LANG_LABEL[l]}
+            </T>
+          )}
+          <TextField type="note" float={oneLang} label={oneLang ? t("company.terms") : t("co.tl.field", { lang: DOC_LANG_LABEL[l] })} value={valueOf(l)} onChangeText={(v) => write(l, v)} />
           <ArbitrationWarn text={valueOf(l)} testID={`co-terms-arb-${l}`} />
         </View>
       ))}
-      {ro ? null : (
+      {ro || oneLang ? null : (
         // DS §7.5 / А14а (#3065): «⊕ Добавить …» rows, one per language not shown yet — not a row of buttons
         <View>
           {DOC_LANGS.filter((l) => !shown.includes(l)).map((l) => (
