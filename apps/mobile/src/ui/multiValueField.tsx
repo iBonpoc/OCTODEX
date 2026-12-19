@@ -178,9 +178,7 @@ export function MultiValueField<L extends string>({
                   <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={fieldLabel ?? typeName} float={!!fieldLabel} invalid={invalid && i === 0} autoFocus={!!autoFocusId && r.id === autoFocusId} a11yLabel={fieldLabel ? typeName : undefined} testID={id ? `${id}-value` : undefined} />
                 )}
               </View>
-              {/* #2954 (founder 26.11: «почему это всё в отдельной строке?»): «＋» stands in the last row, after «🗑» and a gap — no line
-                  of its own; every row keeps both places, so the fields and the «🗑» stand in one column (design review). A lone empty
-                  row has no «🗑»: removing it would leave a bare «＋» (crm-reviewer) */}
+              {/* #2954 (founder 26.11: «почему это всё в отдельной строке?»): the add action is the row «⊕ Add …» under the last value (#4726 review) */}
               {inBlock ? <KindButton row={r} icon={kind} labels={labels} actions={actionsFor?.(r, i) ?? []} menuTitle={menuTitle} onPick={(l) => onChange(r.id, { label: l })} testID={id ? `${id}-label` : undefined} /> : null}
               {ro ? null : (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
@@ -190,9 +188,6 @@ export function MultiValueField<L extends string>({
                       <IconButton bare icon="trash" label={removeLabel} onPress={() => onRemove(r.id)} testID={id ? `${id}-remove` : undefined} />
                     </View>
                   )}
-                  <View style={{ width: size.hitMin, alignItems: "center" }}>
-                    {i === rows.length - 1 ? <IconButton icon="plus" label={addLabel} onPress={onAdd} testID={testID ? `${testID}-add` : undefined} /> : null}
-                  </View>
                 </View>
               )}
             </View>
@@ -206,11 +201,8 @@ export function MultiValueField<L extends string>({
           </View>
         );
       })}
-      {ro || rows.length ? null : (
-        <View style={{ width: size.hitMin, alignItems: "center" }}>
-          <IconButton icon="plus" label={addLabel} onPress={onAdd} testID={testID ? `${testID}-add` : undefined} />
-        </View>
-      )}
+      {/* #4726 review: «＋» without a word is not understood — the row says what it adds («⊕ Add phone»; DS §9 А14а ActionRow) */}
+      {ro ? null : <ActionRow icon="plusCircle" label={addLabel} onPress={onAdd} testID={testID ? `${testID}-add` : undefined} />}
     </View>
   );
 }
