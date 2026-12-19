@@ -73,9 +73,9 @@ describe("ChoiceChips name their field (#1095)", () => {
   });
   it("the parser sees the chips (guards the guard)", () => {
     // 80 → 75: the accuracy choice left the canvas and the card (#768, #1764); 75 → 70: spec 56 wave 4 (client) took 8 away; 70 → 67: wave 4б took 3; 67 → 61: wave 5а took 5 (job/new 2, task sheet 3); 61 → 58: wave 5б (the visit day and start); 58 → 54: Gutters windows G1 (#2412) took 4 (the attribute panel picks through SelectField); 54 → 50: #3603 (close reasons — ChoiceList) and #3576 (interest — SelectField, «выполненные» — ToggleRow), 02.12; 50 → 47: the showcase «Селекторы» took 3 (#3571: a view — Segmented, a value — SelectField); 47 → 45: the event form took 2 (#3940: «Кто» — PeopleField, «Весь день» — ToggleRow);
-    // 45 → 28: the Gutters settings v2 took 17 (#4463: one value — SelectField, several — OptionRows multiple)
+    // 45 → 28: the Gutters settings v2 took 17 (#4463: one value — SelectField, several — OptionRows multiple); 28 → 27: the supplier's terms became a SelectField beside the tax (#4797)
     // the parser still sees every chip
-    expect(all).toBeGreaterThan(28);
+    expect(all).toBeGreaterThan(27);
     expect(all - legacy.length).toBeGreaterThanOrEqual(5);
   });
 });

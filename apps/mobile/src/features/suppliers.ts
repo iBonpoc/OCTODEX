@@ -14,7 +14,8 @@ const BAD = /[\u0000-\u001f\u007f‪-‮⁦-⁩]/;
 // the notes keep line breaks
 // eslint-disable-next-line no-control-regex
 const BAD_NOTE = /[\u0000-\u0009\u000b-\u001f\u007f‪-‮⁦-⁩]/;
-const EMAIL = /^[^@\s]+@[^@\s]+$/;
+/** #4797: letters or digits first (not «:maria@…»), no spaces, a domain with a dot; the server's own check is looser */
+const EMAIL = /^[\p{L}\p{N}][\p{L}\p{N}._%+'-]*@[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)+$/u;
 
 /** owner, admin, office (director, dispatcher): sales and the tech never (the account number; spec 36 §4 №9) */
 export const canSeeSuppliers = (role: Role) => role === "director" || role === "dispatcher";
