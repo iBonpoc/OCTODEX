@@ -5815,7 +5815,7 @@ export const es: Dict = {
   "ds.ch.tile.moreLabel": "En lugar del downspout",
   "ds.ch.tile.unlinked": "Separado",
   "ds.ch.toggle.title": "Interruptor en una fila (A5)",
-  "ds.ch.toggle.hint": "Se pulsa toda la fila. Los campos que dependen van justo debajo. Encendido — amarillo, bola oscura 18.",
+  "ds.ch.toggle.hint": "Se pulsa toda la fila. Los campos que dependen van justo debajo. Encendido — amarillo, bola oscura 18; apagado — bola clara sobre pista oscura.",
   "ds.ch.toggle.billing": "Facturar a otra dirección",
   "ds.ch.toggle.billingCaption": "Por ejemplo, una administradora",
   "ds.ch.toggle.street": "Dirección de facturación",
