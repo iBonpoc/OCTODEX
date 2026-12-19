@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
 
   await h.go("/lead/l1");
-  await objSection(p, "lead-screen", "tasks");
+  // #4692: the lead's tasks are in «Обзор» (no «Задачи» in the strip)
   await tid("lead-task-new").click();
   await tid("task-save").waitFor({ timeout: 5000 });
   await tid("task-title").locator("input, textarea").first().fill(TITLE);

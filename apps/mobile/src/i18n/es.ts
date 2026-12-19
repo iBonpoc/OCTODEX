@@ -1122,8 +1122,12 @@ export const es: Dict = {
   "co.color": "Color de marca",
   "co.colorNote": "HEX, p. ej. #1E6FD9. Solo en documentos para el cliente.",
   "co.tradesNote": "La línea de trabajo no cambia presupuestos, clientes ni facturas: funcionan igual para todos. Elíjala en el lead, el presupuesto o el trabajo para ver cuál rinde más.",
-  "co.validDays": "Validez del presupuesto, días",
-  "co.defaultDeposit": "Depósito en presupuestos nuevos",
+  "co.validDays": "Días",
+  "co.defaultDeposit": "Depósito",
+  // #4740 company.*: the deposit field and the terms field — their labels inside the frame
+  "company.chooseShort": "Elegir",
+  "company.terms": "Términos",
+  "company.depositPct": "Anticipo",
   // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
   "co.blk.newEstimates": "Presupuestos nuevos",
   "co.payment": "Cómo le pagan",
@@ -1152,7 +1156,7 @@ export const es: Dict = {
   "first.go": "Empezar",
   /* «Каркас», волна 7-1: первый вход (13 §3.11, 19) */
   "first.profile": "Perfil de la empresa: nombre, teléfono, licencia, logo",
-  "first.job": "Primer trabajo",
+  "first.estimate": "Primer presupuesto",
   "first.team": "Invitar a su equipo",
   "first.install": "Instalar en el teléfono",
   "first.install.ios": "iPhone: en Safari toque Compartir → Agregar a inicio. Deje activado «Abrir como app web».",
@@ -6759,7 +6763,7 @@ export const es: Dict = {
   "wo.none": "Ninguno",
   "wo.signDate": "Fecha",
   // #2437 Б: the company's markup on materials (cmk.*)
-  "cmk.label": "Margen sobre materiales, %",
+  "cmk.label": "Margen",
   "cmk.ask": "Su margen sobre materiales, %",
   "cmk.hint": "Normalmente 15–20 %. Se suma al precio del proveedor de los materiales que compra; nunca a mano de obra ni servicios. Cámbielo después: Ajustes → Presupuestos y pago.",
   "cmk.need": "Escriba su margen sobre materiales — 0 también vale.",

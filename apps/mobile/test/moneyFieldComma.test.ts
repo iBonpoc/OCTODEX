@@ -77,7 +77,8 @@ describe("#869 the fields use the shared reading (source guard)", () => {
     for (const p of ["features/ContractStatement.tsx", "app/catalog/[id].tsx", "app/company/[section].tsx"]) {
       const s = src(p);
       expect(s, p).not.toMatch(/<PctField[^>]*Math\.min\(b, 10000\)/);
-      expect(s, p).toMatch(/<PctField[^>]*maxBps=\{10000\}/);
+      // #4740: the company's deposit is `MarkupInput` (empty = none) with the same ceiling — over 100 % is an error, never a cut
+      expect(s, p).toMatch(/<(PctField|MarkupInput)[^>]*maxBps=\{10000\}/);
     }
   });
 });

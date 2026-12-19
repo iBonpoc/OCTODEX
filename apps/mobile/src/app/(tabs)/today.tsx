@@ -266,7 +266,7 @@ export default function Today() {
           ))}
         </ListGroup>
       ) : null}
-      <ListGroup title={t("todayR.action")} all={{ label: t("todayR.all"), onPress: () => router.push("/triage"), testID: "home-attention-all" }} bare testID="today-attention">
+      <ListGroup title={t("todayR.action")} all={attention.length ? { label: t("todayR.all"), onPress: () => router.push("/triage"), testID: "home-attention-all" } : undefined} bare testID="today-attention">
         <StatGrid testID="today-tiles">
           <StatTile testID="tile-leads" icon="leads" dense label={t("proto.home.tile.leads")} value={leadsWaiting.length} unit={longest ? t("px1.tile.leadsWait", { m: waitShort(longest, t) }) : undefined} onPress={() => router.push("/leads")} />
           <StatTile testID="tile-estimates" icon="doc" dense label={t("px1.tile.estimates")} value={estWaiting} unit={estDays ? t("px1.tile.estDays", { n: estDays }) : undefined} onPress={() => router.push("/estimates")} />

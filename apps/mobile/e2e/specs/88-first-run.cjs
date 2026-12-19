@@ -2,8 +2,9 @@
  * Wave 7-1 — first run (docs/specs/13 §3.11, 19 §2 п.1–2; 15-flows §1.8):
  * - «Чем вы занимаетесь?» (/auth/trade): search, pick presets and «Другое» → the company's directions, then the profile wizard;
  *   «Пропустить» goes on without adding anything;
- * - «Первые шаги» on the owner's Главная: профиль компании · первая работа · пригласить команду · установить на телефон
- *   (browser); each step opens its screen, «Установить» shows how; «Скрыть» hides it for good; the office does not see it.
+ * - «Первые шаги» on the owner's Главная: профиль компании · первая смета (#4691 п.7) · пригласить команду · установить на телефон
+ *   (browser); each step opens its screen, «Установить» shows how; «Скрыть» hides it for good; the office does not see it;
+ * - nothing needs action: «Требует действия» has no «Все ›» to an empty list (#4691 п.5).
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
@@ -16,10 +17,10 @@ exports.run = async (h) => {
 
   await h.go("/today");
   await setRole(h, "director");
-  // a fresh company: no jobs yet, only me, no logo
+  // a fresh company: no work yet (nothing to act on), only me, no logo
   await p.evaluate(() => {
     const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.jobs = [];
+    for (const k of ["jobs", "leads", "estimates", "invoices", "visits", "tasks", "notices", "creditApplications", "creditNotes", "cancelledVisits"]) raw.db[k] = [];
     raw.db.members = raw.db.members.filter((m) => m.id === raw.db.me);
     raw.db.company.brand = { ...raw.db.company.brand, logo: undefined };
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
@@ -30,14 +31,17 @@ exports.run = async (h) => {
   // «Первые шаги»: 4 steps, none done
   const card = () => vis("first-steps");
   await card().waitFor({ timeout: 4000 });
-  for (const id of ["profile", "job", "team", "install"]) h.expect((await vis(`first-${id}`).count()) === 1, `step «${id}»`);
+  // #4691 п.5: nothing needs action — no «Все ›» to an empty «Требует действия»
+  await vis("today-attention").first().waitFor({ timeout: 4000 });
+  h.expect((await vis("home-attention-all").count()) === 0, "no «Все ›» when nothing needs action");
+  for (const id of ["profile", "estimate", "team", "install"]) h.expect((await vis(`first-${id}`).count()) === 1, `step «${id}»`);
   const text = await card().innerText();
-  for (const s of ["Профиль компании", "Первая работа", "Пригласить команду", "Установить на телефон"]) h.expect(text.includes(s), `the card has «${s}»`);
+  for (const s of ["Профиль компании", "Первая смета", "Пригласить команду", "Установить на телефон"]) h.expect(text.includes(s), `the card has «${s}»`);
   for (const s of ["каталог", "Составьте и отправьте смету", "Импорт", "Оплаты онлайн"]) h.expect(!text.includes(s), `no «${s}» (only what works)`);
   await h.shot("first-steps");
 
   // each step opens its screen
-  for (const [id, to] of [["job", "/job/new"], ["team", "/team"], ["profile", "/company/profile"]]) {
+  for (const [id, to] of [["estimate", "/estimate/new"], ["team", "/team"], ["profile", "/company/profile"]]) {
     await h.go("/today");
     // DS: a step is one row, the row itself opens its screen (no «Начать» button)
     await vis(`first-${id}`).first().click();
