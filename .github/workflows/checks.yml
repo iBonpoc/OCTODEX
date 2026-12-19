@@ -127,6 +127,8 @@ jobs:
       parts: ${{ steps.views.outputs.parts }}
       specs: ${{ steps.views.outputs.specs }}
       draft: ${{ steps.views.outputs.draft }}
+      # #4711: a look-only PR runs no e2e, but the web build stays
+      web: ${{ steps.views.outputs.web }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -267,7 +269,7 @@ jobs:
   build-web:
     name: Web build (once for all e2e jobs)
     needs: changes
-    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.e2e != 'none'
+    if: needs.changes.outputs.app == 'true' && (needs.changes.outputs.e2e != 'none' || needs.changes.outputs.web == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -457,7 +459,10 @@ jobs:
           if [ "$docs" = true ] && [ "$e2e" = "skipped" ]; then e2e=success; fi
           # a PR (or, in fast mode #3220, a push to main) that changed no spec runs no e2e (scripts/e2eScope.cjs mode none);
           # the full matrix (mode full) skipped is red
-          if [ "${{ needs.changes.outputs.e2e }}" = "none" ] && [ "$e2e" = "skipped" ] && [ "${{ needs.build-web.result }}" = "skipped" ]; then e2e=success; fi
+          # a look-only PR (#4711, web true): no e2e, the web build must be green
+          web="${{ needs.build-web.result }}"
+          if [ "${{ needs.changes.outputs.web }}" = "true" ]; then [ "$web" = "success" ] && web=skipped || web=failed; fi
+          if [ "${{ needs.changes.outputs.e2e }}" = "none" ] && [ "$e2e" = "skipped" ] && [ "$web" = "skipped" ]; then e2e=success; fi
           echo "e2e mode: ${{ needs.changes.outputs.e2e }}"
           if [ "$docs" = true ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
           # a draft PR without «к-влитию» (#3117 А): no bundle, no e2e (mode none above) — green on the quick checks
