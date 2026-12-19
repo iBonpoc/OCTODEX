@@ -24,7 +24,13 @@ exports.run = async (h) => {
   await skipLength(p);
   await fitAll(p);
   await tid("draw-north").waitFor({ timeout: 5000 });
-  h.expect((await tid("draw-fit").count()) === 0, "the whole drawing is in view: no «Весь рисунок»");
+  // the plate and the toolbar take their places after the stroke: the whole drawing then differs a little from the view the stroke left, and
+  // the button shows (right: it is the way to the whole) — a press brings the whole drawing, and it goes
+  for (let i = 0; i < 3 && (await tid("draw-fit").count()); i++) {
+    await tid("draw-fit").getByRole("button").click();
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  }
+  await p.getByTestId("draw-fit").waitFor({ state: "detached", timeout: 5000 }).catch(() => h.expect(false, "the whole drawing is in view: no «Весь рисунок»"));
 
   // Ctrl + the wheel: the drawing gets smaller — away from the whole
   await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -51,6 +57,20 @@ exports.run = async (h) => {
   await tid("draw-fit").getByRole("button").click();
   await p.getByTestId("draw-fit").waitFor({ state: "detached", timeout: 5000 });
   h.expect(true, "a press fits the drawing and the button goes");
+
+  // #4776 (code-review): on a TURNED canvas the whole drawing is counted at its turn — a press goes away and the turn stays (it did not
+  // go away: the button hung there and reset the turn)
+  await tid("draw-north").getByRole("button").click();
+  const turnText = async () => (await tid("draw-north").getByRole("button").getAttribute("aria-valuetext")) || "";
+  const turned = await turnText();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await p.keyboard.down("Control");
+  for (let i = 0; i < 3; i++) await p.mouse.wheel(0, 60);
+  await p.keyboard.up("Control");
+  await tid("draw-fit").waitFor({ timeout: 5000 });
+  await tid("draw-fit").getByRole("button").click();
+  await p.getByTestId("draw-fit").waitFor({ state: "detached", timeout: 5000 });
+  h.expect((await turnText()) === turned, `a press on a turned canvas keeps the turn («${turned}»)`);
 
   // the main button of the header: visible ≥ 44
   const done = await tid("draw-done").or(tid("draw-estimate-make")).first().boundingBox().catch(() => null);

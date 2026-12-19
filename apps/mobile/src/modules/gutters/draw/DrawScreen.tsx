@@ -40,7 +40,6 @@ import { Empty, ListRow, RowView } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
 import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
-import { fillStyle } from "@/ui/fill";
 import { Toolbar, ToolButton } from "@/ui/toolbar";
 import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
@@ -82,7 +81,7 @@ import { MeasurePhotos } from "./Photos";
 import { fmtLen, type LenUnit } from "../canvas/format";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
-import { gutterData, measurementOf, photosOf, relink } from "../data";
+import { gutterData, measurementOf, photosOf } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { planBounds } from "../canvas/underlayPlace";
 import { PlanLayers } from "./PlanLayers";
@@ -113,7 +112,6 @@ import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff,
 import { localUndo, type GuardedUndo } from "@/data/undo";
 import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
-import { nearCornerPick } from "./hintText";
 import { SameSheet } from "./SameSheet";
 import { sameDownspouts, sameGutters } from "../canvas/same";
 import { canvasNoPrice, checksCount, variantNoPrice } from "./checksPrice";
@@ -534,21 +532,15 @@ function DrawCanvas() {
   const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }) => Scene) | null>(null);
   /** the plan's sheet on the canvas (set below): the view takes it in with the drawing — the canvas opens on the plan (#3557) */
   const planPtsRef = useRef<[number, number][]>([]);
-  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => {
+  const fit = useCallback((d: Drawing, s: { w: number; h: number }, th = 0) => {
     const pts = [...d.runs.flatMap((r) => [r.a, r.b]), ...planPtsRef.current];
     // room for each length and downspout word where it wants to stand — outside from the house (#4248: by the edge a vertical gutter's
     // length went to the house side); the labels are counted once, at the plain fit: their offsets are px, the same at any scale
     const v0 = fitView(pts, s, freeInsets());
     const sc = d.runs.length ? fitSceneRef.current?.(d, v0, s) : undefined;
-    const ls = sc ? fitLabels(sc, d, v0, { th: 0, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
-    return clearOfCompass((m) => (ls.length ? fitTurned(pts, s, m, 0, ls) : fitView(pts, s, m)), pts, 0, s);
+    const ls = sc ? fitLabels(sc, d, v0, { th, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
+    return clearOfCompass((m) => (ls.length ? fitTurned(pts, s, m, th, ls) : fitView(pts, s, m)), pts, th, s);
   }, [clearOfCompass, freeInsets]);
-  /** #4750: the view is away from the whole drawing — «Весь рисунок» shows; near it (a few px) it does not */
-  const away = useMemo(() => {
-    if (!view || !size.w || !drawing.runs.length) return false;
-    const f = fit(drawing, size);
-    return !!f && (Math.abs(f.k - view.k) > f.k * 0.02 || Math.abs(f.ox - view.ox) > space[2] || Math.abs(f.oy - view.oy) > space[2]);
-  }, [view, size, drawing, fit]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -1921,6 +1913,14 @@ function DrawCanvas() {
     return { t: L.header, b: Math.max(0, H - L.colY), l: 0, r: 0 };
   }, [layN, size.h, at, side, ins.left, ins.right]);
   coverRef.current = covers;
+  /** #4750: the view is away from the whole drawing — «Весь рисунок» shows; near it (a few px) it does not */
+  const away = useMemo(() => {
+    if (!view || !size.w || !drawing.runs.length) return false;
+    // counted at the turn the canvas stands at (a turned canvas has its own whole-drawing view, `fitTurned`); the plan's sheet and the bars'
+    // cover are part of what «the whole» is — they are in the deps (`planU`, `showPlan`, the compass' place comes with `fit`)
+    const f = fit(drawing, size, turnRad);
+    return !!f && (Math.abs(f.k - view.k) > f.k * 0.02 || Math.abs(f.ox - view.ox) > space[2] || Math.abs(f.oy - view.oy) > space[2]);
+  }, [view, size, drawing, fit, turnRad, planU, showPlan, covers]);
   useEffect(() => {
     if (!m || size.w <= 0 || size.h <= 0) return;
     const next = autoFitView(touched.current, view, fit(drawing, size));
@@ -2312,7 +2312,7 @@ function DrawCanvas() {
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool; a picked corner — its window), on «Проверить N» — the checks */}
             <SummaryPlate
               testID={summary && !gripping && (!flat || summary.kind === "selected") ? "draw-summary" : undefined}
-              onPress={summary && !gripping && (!flat || summary.kind === "selected") && canSave && (summary.kind === "nextDs" || inStore || pickedC) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(inStore.id)}` as Href); } : undefined}
+              onPress={summary && !gripping && (!flat || summary.kind === "selected") && canSave && (summary.kind === "nextDs" || inStore || pickedC) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) void done(); } : undefined}
               label={summaryA11y}
               alert={showChecks ? { text: t("mod.gutters.check.row", { n: checksN }), onPress: () => setChecksOpen(true), testID: "draw-checks" } : undefined}
             >
@@ -2383,7 +2383,7 @@ function DrawCanvas() {
       {/* #4750 (founder 19.12: «Весь рисунок» in «⋯» is a double): a button under the compass, only while the view is away from the whole drawing */}
       {drawing.runs.length && compassAt && away ? (
         <View pointerEvents="box-none" style={{ position: "absolute", top: compassAt.y1 + space[2], right: ins.right + space[3] + panelSide }}>
-          <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (size.w) setView(fit(drawing, size)); }} /></View>
+          <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (size.w) setView(fit(drawing, size, turnRad)); }} /></View>
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
@@ -2506,9 +2506,6 @@ function DrawCanvas() {
             return;
           }
           if (h.runIds[0]) setSelected(h.runIds[0]);
-          // #4776 «Выбрать конец» (near_corner has no button of its own on the canvas any more): the first gutter's end of the pair is the picked one — the person pulls it to the other
-          const pe = nearCornerPick(h);
-          if (pe) setPickedEnd(pe);
           // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the place is brought into sight — its gutters (two almost-meeting
           // ends: those ends) — at the person's scale; already seen — nothing moves
           const d = cur.current.drawing;

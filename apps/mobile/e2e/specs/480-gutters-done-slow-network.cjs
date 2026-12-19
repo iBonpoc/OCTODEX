@@ -29,6 +29,8 @@ exports.run = async (h) => {
   };
   /** «Готово» → «Просмотр замера» within `ms` (measured on the page's clock of the test runner) */
   const doneWithin = async (ms, what) => {
+    // the plate steps aside under a toast (#3895: unseen, untouchable) — «Замер добавлен в смету» of the drawing's first run must be gone
+    await p.getByTestId("toast").waitFor({ state: "detached", timeout: 10000 });
     const t0 = Date.now();
     // #4677, #4787: the lead's drawing has an estimate step as its main button — no «Готово»; the plate's figures open the review
     if (await tid("draw-done").count()) await tid("draw-done").first().getByRole("button").click();

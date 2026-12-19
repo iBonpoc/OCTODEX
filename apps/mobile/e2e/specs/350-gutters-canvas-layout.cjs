@@ -52,7 +52,7 @@ exports.run = async (h) => {
   // nothing picked: the chip says what next (no downspout yet); the bin is dimmed
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8); // the empty canvas: nothing picked
   await tid("draw-next").waitFor({ timeout: 5000 });
-  h.expect(/^\d+′/.test((await tid("draw-next").innerText()).trim()), "no downspout: «Дальше: downspout» in the chip");
+  h.expect(/^\d+′/.test((await tid("draw-next").innerText()).trim()), "no downspout: the plate says the length and «＋» with the downspout icon (variant Г)");
   h.expect((await tid("draw-delete").getAttribute("aria-disabled")) === "true", "nothing picked: the bin is dimmed");
   // a long press on the dimmed bin still says what it is (it is not locked out of the screen reader's and the finger's help)
   const binBox = await tid("draw-delete").boundingBox();
