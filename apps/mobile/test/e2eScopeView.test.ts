@@ -44,7 +44,6 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
       "apps/mobile/src/data/store.tsx",
       "packages/estimating-engine/src/index.ts",
       "supabase/migrations/20261219000000_x.sql",
-      "apps/mobile/test/designSystem.test.ts",
       "apps/mobile/e2e/specs/304-estimate-editor-drag.cjs",
       ".github/workflows/checks.yml",
       "CLAUDE.md",
@@ -53,6 +52,15 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
       "packages/design-tokens-extra/x.ts",
       "design/other/x.md",
     ]) expect(S.viewOnly([...LOOK, other]), other).toBe(false);
+  });
+
+  it("viewOnly: unit tests beside the look do not count (shift 53, after #4719); tests alone are not the look", () => {
+    expect(S.viewOnly([...LOOK, "apps/mobile/test/designSystem.test.ts", "apps/mobile/test/radiusRoles.test.ts"])).toBe(true);
+    expect(S.viewOnly(["apps/mobile/test/designSystem.test.ts"])).toBe(false);
+    // e2e specs and helpers are not unit tests
+    expect(S.viewOnly([...LOOK, "apps/mobile/e2e/specs/253-x.cjs"])).toBe(false);
+    expect(S.viewOnly([...LOOK, "apps/mobile/e2e/sheet.cjs"])).toBe(false);
+    expect(pr([...LOOK, "apps/mobile/test/fontScale.test.ts"])).toMatchObject({ mode: "none", web: true });
   });
 
   it("decide: a look-only PR — mode none, not a draft (the phone bundle still runs)", () => {
