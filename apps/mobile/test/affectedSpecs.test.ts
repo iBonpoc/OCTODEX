@@ -86,6 +86,10 @@ describe("affected specs (#4741, measure В)", () => {
     expect(src).toContain("не запущены (больше");
     expect(src).toMatch(/process\.exit\(r\.status \? r\.status : plan\.notRun\.length/); // not a clean pass when something was not run
   });
+  it("--run: a run killed by a signal or failing to start is exit 1, never 0", () => {
+    const src = readFileSync(new URL("../../../scripts/affectedSpecs.cjs", import.meta.url), "utf8");
+    expect(src).toMatch(/if \(r\.error \|\| r\.status === null\)[^\n]*process\.exit\(1\)/);
+  });
   it("--run: only cloud specs — nothing is started (no names = the full run, rule 13)", () => {
     const p = runPlan([{ spec: "e2e/cloud/specs/114-x.cjs" }]);
     expect(p.run).toEqual([]);

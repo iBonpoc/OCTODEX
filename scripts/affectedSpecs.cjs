@@ -141,6 +141,7 @@ if (require.main === module) {
     if (!plan.run.length) { console.log("\nлокальных спек для запуска нет — ничего не запущено (check:e2e без имён был бы полным прогоном)."); process.exit(plan.cloud.length ? 3 : 0); }
     console.log(`\nзапускаю ${plan.run.length} спек на 6 видах:`);
     const r = spawnSync("npm", ["run", "check:e2e", "--", "--all-layouts", ...plan.run.map((x) => x.replace(/^e2e\/specs\//, ""))], { cwd: root, stdio: "inherit" });
+    if (r.error || r.status === null) { console.error(`affectedSpecs: запуск не завершился (${r.error ? r.error.message : "сигнал " + r.signal})`); process.exit(1); }
     // 3 = everything that ran is green, but some specs were NOT run: not a clean pass
     process.exit(r.status ? r.status : plan.notRun.length || plan.cloud.length ? 3 : 0);
   }
