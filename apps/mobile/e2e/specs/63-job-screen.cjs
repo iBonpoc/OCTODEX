@@ -30,7 +30,7 @@ exports.run = async (h) => {
   // #4015 PR 6 (DS §12.13.0): the next visit is the one fact under the name; the step is in the summary `job-now`
   const now = await p.getByTestId("job-screen-subtitle").locator("visible=true").first().innerText();
   h.expect(/Ближайший выезд/i.test(now), `the next visit is the fact under the name (${now.replace(/\n/g, " | ")})`);
-  h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step «Начать выезд»");
+  h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step «шаг выезда»");
   await h.shot("details");
 
   // Расходы: the office sees the profit

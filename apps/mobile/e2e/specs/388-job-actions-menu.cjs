@@ -95,7 +95,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j1");
   await tid("job-next-start").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("job-next-enroute").locator("visible=true").count()) === 0, "the tech: no second button beside «Начать выезд»");
+  h.expect((await p.getByTestId("job-next-enroute").locator("visible=true").count()) === 0, "the tech: no second button beside «шаг выезда»");
   await openMenu();
   // #4812: «В пути» as the main step leaves «⋯» (one step — one place)
   h.expect(/Выезжаю/.test(await tid("job-next-start").innerText()) && !(await menuOrder()).includes("job-act-enRoute"), "the tech: «В пути» is the main step, not in «⋯» twice");
