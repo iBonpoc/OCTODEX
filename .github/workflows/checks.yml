@@ -133,8 +133,8 @@ jobs:
       parts: ${{ steps.views.outputs.parts }}
       specs: ${{ steps.views.outputs.specs }}
       draft: ${{ steps.views.outputs.draft }}
-      # #4711: a look-only PR runs no e2e, but the web build stays
-      web: ${{ steps.views.outputs.web }}
+      # #4838 (the fast lane, founder 19.12): a look-only PR (tokens, DS, src/ui, texts) = types, unit tests and guards only
+      lane: ${{ steps.views.outputs.lane }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -188,6 +188,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # #4838: a look-only PR skips the database steps below (scripts/viewLane.cjs; one classifier with e2eScope)
+      - id: lane
+        name: Is the PR only the look? (fast lane)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/viewLane.cjs
       # #621: the base the old-labels guard (apps/mobile/test/i18nStale.test.ts) compares src/i18n with — the PR's base,
       # the commit before a push to main; the night and a run by hand compare the commit with itself (nothing changed)
       - name: The base for the old-labels guard
@@ -209,16 +217,19 @@ jobs:
         run: node scripts/failureHint.cjs --log "$RUNNER_TEMP/unit.log"
       # the built libfaketime (when Ubuntu's mirrors do not resolve) is kept between runs; scripts/dbTools.sh decides what is needed
       - uses: actions/cache@v4
+        if: steps.lane.outputs.lane != 'view'
         with:
           path: ~/libfaketime
           key: libfaketime-v0.9.10-${{ runner.os }}-${{ runner.arch }}-d475b925943ad404c6c728ac868dc73949e7281c
       # PostgreSQL 17 is not on the image: its packages (PGDG + what the image lacks) are kept between runs, so a run installs
       # them with dpkg and needs no mirror (#806, #1060); a new image that no longer fits them — apt again (scripts/dbTools.sh)
       - uses: actions/cache@v4
+        if: steps.lane.outputs.lane != 'view'
         with:
           path: ~/pg17-debs
           key: pg17-debs-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-v1
       - name: Database tests (PostgreSQL 17)
+        if: steps.lane.outputs.lane != 'view'
         run: |
           bash scripts/aptRetries.sh
           bash scripts/dbTools.sh postgres faketime
@@ -226,10 +237,12 @@ jobs:
       # #620: the same tests with the database's clock at 23:40 in Los Angeles — the UTC date is tomorrow already, so a
       # test taking «today» from current_date goes red here, not on main for 8 hours in the company's evening (T147, #476)
       - name: Database tests at 23:40 Los Angeles (UTC is a day ahead)
+        if: steps.lane.outputs.lane != 'view'
         run: sudo DB_NOW=la-2340 FAKETIME_LIB="${FAKETIME_LIB:-}" bash supabase/tests/run.sh
       # docs/specs/21 §5: the app's calls against the LIVE catalog the run above wrote (pg_proc, EXECUTE rights).
       # CATALOG_REQUIRED=1: without the file the test fails instead of skipping.
       - name: The app's server calls against the live catalog
+        if: steps.lane.outputs.lane != 'view'
         working-directory: apps/mobile
         env:
           CATALOG_JSON: ${{ runner.temp }}/catalog.json
@@ -284,7 +297,7 @@ jobs:
   build-web:
     name: Web build (once for all e2e jobs)
     needs: changes
-    if: needs.changes.outputs.app == 'true' && (needs.changes.outputs.e2e != 'none' || needs.changes.outputs.web == 'true')
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.e2e != 'none'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -386,8 +399,8 @@ jobs:
   # not reserved for another task (supabase/migrations/RESERVED.md); a new e2e spec's number and a new T in core_rls.sql — the same.
   numbers:
     name: Unique numbers (migrations, e2e, T)
-    needs: pause
-    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
+    needs: [pause, changes]
+    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request' && needs.changes.outputs.lane != 'view'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -436,8 +449,8 @@ jobs:
   # ТОГДА …»; new tests then name a С<n>. Old specs are not checked (only what the PR adds). Runs on docs-only PRs too.
   scenarios:
     name: Scenarios in specs (С1 ДАНО/КОГДА/ТОГДА)
-    needs: pause
-    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
+    needs: [pause, changes]
+    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request' && needs.changes.outputs.lane != 'view'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -527,9 +540,8 @@ jobs:
           if [ "$docs" = true ] && [ "$e2e" = "skipped" ]; then e2e=success; fi
           # a PR (or, in fast mode #3220, a push to main) that changed no spec runs no e2e (scripts/e2eScope.cjs mode none);
           # the full matrix (mode full) skipped is red
-          # a look-only PR (#4711, web true): no e2e, the web build must be green
+          # a look-only PR (#4711, fast lane #4838): no e2e, no web build — green on types, unit tests and guards
           web="${{ needs.build-web.result }}"
-          if [ "${{ needs.changes.outputs.web }}" = "true" ]; then [ "$web" = "success" ] && web=skipped || web=failed; fi
           if [ "${{ needs.changes.outputs.e2e }}" = "none" ] && [ "$e2e" = "skipped" ] && [ "$web" = "skipped" ]; then e2e=success; fi
           echo "e2e mode: ${{ needs.changes.outputs.e2e }}"
           if [ "$docs" = true ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
