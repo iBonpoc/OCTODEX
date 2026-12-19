@@ -25,6 +25,7 @@ import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { accEdgeFrame } from "./accEdge";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
@@ -408,7 +409,7 @@ export function Sheet({
   const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow });
   if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow };
   const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help } = seen.current;
-  const { c } = useTheme();
+  const { c, highContrast } = useTheme();
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -914,7 +915,8 @@ export function Sheet({
                     visibleHeight={component.button.phone}
                     accessibilityRole="button"
                     accessibilityLabel={t("ue.save")}
-                    style={{ height: component.button.phone, borderRadius: radius.pill, backgroundColor: c.acc, alignItems: "center", justifyContent: "center" }}
+                    // #4661: the yellow fill's dark edge, as `Button` primary (the question becomes one component in #4661 PR-3)
+                    style={{ height: component.button.phone, borderRadius: radius.pill, backgroundColor: c.acc, ...accEdgeFrame(c, highContrast), alignItems: "center", justifyContent: "center" }}
                   >
                     <T v="button" style={{ color: c.onAcc }}>{t("ue.save")}</T>
                   </Press>

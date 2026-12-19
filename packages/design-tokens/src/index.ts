@@ -298,6 +298,10 @@ export const component = {
   brand: { mark: 48, wait: 56, about: 160, splash: 120, intro: 200 },
   /** DS §8.3 (#1307): the open estimate line's numbers in one row — the quantity and the unit narrow, the price takes the rest */
   estRow: { qty: 80, unit: 88 },
+  /** #4692 (SPEC «Вёрстка шаблона», 18.12): the card's bottom bar `CardBar` — buttons `h` high; Call · Text · Route `side` wide each,
+   *  their icon `icon` over the 12 label; the yellow main takes the rest, its words `mainText`/700; the hint's icon `hintIcon`;
+   *  the bar's padding `padTop` over, `padBottom` under (the home bar; a larger device inset wins). Corners — `radius.field`. */
+  cardBar: { h: 52, side: 60, icon: 20, mainText: 16, hintIcon: 15, padTop: 8, padBottom: 30 },
   /** hairline border */
   hairline: 1,
   /** drag preview handle */
@@ -487,6 +491,11 @@ export interface ThemeColors {
   /** the frame of an input field (DS §8.1, #1594): ≥ 3:1 to the screen `bg` (WCAG 1.4.11); `bd` stays for cards and quiet lines */
   bdField: string;
   track: string;
+  /** #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the switch's OFF knob — light in both themes, on the `bdField` track (≥ 3:1);
+   *  the ON knob stays `onAcc` on `acc` — off and on no longer look alike in the light theme */
+  knobOff: string;
+  /** #4661: the switch's OFF track — opaque, dark enough that the light `knobOff` holds ≥ 3:1 (and dimmed ≥ the disabled floor) */
+  trackOff: string;
   ov: string;
   /** `ov` without the transparency: the glass of a floating layer where the glass must not show the content (the tab bar's fallback panel, DS §6.4; «Reduce transparency», #1467) */
   ovSolid: string;
@@ -574,12 +583,15 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#3A3C42",
     bd: "rgba(255,255,255,0.07)",
     bdField: "#80838C",
+    knobOff: "#EEEFF1",
+    trackOff: "#5A5D64",
     track: "rgba(255,255,255,0.10)",
     ov: "rgba(44,46,51,0.86)",
     ovSolid: "#2C2E33",
     acc: "#E2C15E",
     onAcc: "#1C1A12",
-    accEdge: "transparent",
+    // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow main button has its dark edge in both themes
+    accEdge: "#7A6418",
     accText: "#E2C15E",
     tint: "rgba(226,193,94,0.16)",
     tint2: "rgba(226,193,94,0.20)",
@@ -624,6 +636,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#DBDCD6",
     bd: "rgba(20,21,24,0.08)",
     bdField: "#6F7279",
+    knobOff: "#FFFFFF",
+    trackOff: "#3E4147",
     track: "rgba(20,21,24,0.09)",
     ov: "rgba(222,223,217,0.88)",
     ovSolid: "#DEDFD9",
@@ -746,8 +760,15 @@ export const print = {
  *  the gap between a length label and its line; colours are themes[t].drawing;
  *  a run's guard (a module's drawing, #3352): cross ticks of the line's own colour every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
  *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick — no new colour (rule 2);
- *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`) */
-export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3 } as const;
+ *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
+ *  «Чертёж по фото» (#3557, spec 83 §5.4, DS §19а): a handle of a sheet's corner or a scale point — the canvas's handle ring (`labelGap`
+ *  thick, `drawing.node`, `radius.chip`), `handle` across (the touch zone is `size.hitMin`); over a photo every mark (the ring, the sheet's
+ *  frame, the scale line, the loupe's cross) has an `edgeW` edge of the theme's `bg` outside — one of the two is ≥ 3:1 over ANY photo
+ *  (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo `loupeZoom` times larger, `loupeGap` beyond the finger's
+ *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
+ *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
+ *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep` */
+export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

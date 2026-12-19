@@ -17,12 +17,14 @@
 | `c.in` | `#DBDCD6` | `#3A3C42` |
 | `c.bd` | `rgba(20,21,24,0.08)` | `rgba(255,255,255,0.07)` |
 | `c.bdField` | `#6F7279` | `#80838C` |
+| `c.knobOff` | `#FFFFFF` | `#EEEFF1` |
+| `c.trackOff` | `#3E4147` | `#5A5D64` |
 | `c.track` | `rgba(20,21,24,0.09)` | `rgba(255,255,255,0.10)` |
 | `c.ov` | `rgba(222,223,217,0.88)` | `rgba(44,46,51,0.86)` |
 | `c.ovSolid` | `#DEDFD9` | `#2C2E33` |
 | `c.acc` | `#E2C15E` | `#E2C15E` |
 | `c.onAcc` | `#1C1A12` | `#1C1A12` |
-| `c.accEdge` | `#7A6418` | `transparent` |
+| `c.accEdge` | `#7A6418` | `#7A6418` |
 | `c.accText` | `#5E4C0C` | `#E2C15E` |
 | `c.tint` | `rgba(226,193,94,0.30)` | `rgba(226,193,94,0.16)` |
 | `c.tint2` | `rgba(226,193,94,0.50)` | `rgba(226,193,94,0.20)` |
@@ -389,6 +391,13 @@
 | `component.brand.intro` | 200 |
 | `component.estRow.qty` | 80 |
 | `component.estRow.unit` | 88 |
+| `component.cardBar.h` | 52 |
+| `component.cardBar.side` | 60 |
+| `component.cardBar.icon` | 20 |
+| `component.cardBar.mainText` | 16 |
+| `component.cardBar.hintIcon` | 15 |
+| `component.cardBar.padTop` | 8 |
+| `component.cardBar.padBottom` | 30 |
 | `component.hairline` | 1 |
 | `component.dragHandle` | 16 |
 | `component.liftShadow` | 0.35 |

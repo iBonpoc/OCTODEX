@@ -190,3 +190,61 @@ export function photoToCanvas(s: { h: H; front: 1 | -1 }, scale: number, p: Pt):
   const q = apply(s.h, p);
   return q ? [q[0] * scale, q[1] * scale] : null;
 }
+
+/**
+ * The underlay as kept with the measurement (`gutter_measurements.underlay`, spec 83 §5.2, §8 №5): the photo (a file of this
+ * measurement), its four corners in the photo (top-left, top-right, bottom-right, bottom-left), the paper and how it lies, the
+ * scale — two points on the straightened sheet (inches of paper) and the real length between them, inches — or none yet, how pale
+ * (unset — `drawing.underlayOpacity`) and where the sheet's top-left corner lies on the canvas (inches of the house; unset — 0, 0).
+ */
+export interface Underlay {
+  photoId: string;
+  corners: [Pt, Pt, Pt, Pt];
+  paper: Paper;
+  landscape: boolean;
+  scale: { a: Pt; b: Pt; lengthIn: number } | null;
+  opacity?: number;
+  at?: Pt;
+  /** keys a newer version added (spec 83 §8 №5: the JSON grows without a migration) — kept and written back as they came (rule 16) */
+  [more: string]: unknown;
+}
+
+const KNOWN = new Set(["photoId", "corners", "paper", "landscape", "scale", "opacity", "at"]);
+/** the photo's id is a file id (the server's trigger casts it to uuid: anything else is refused there) */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** the column's size cap (review of #4709): corners, scale and a few numbers are well under it; the keys of a newer version kept as they came are the only thing that can grow */
+export const UNDERLAY_MAX_BYTES = 4096;
+/** the underlay as the queue would carry it fits the cap (UTF-8 bytes of its JSON) */
+export const underlayFits = (u: Underlay): boolean => {
+  const json = JSON.stringify(u);
+  return json !== undefined && new TextEncoder().encode(json).length <= UNDERLAY_MAX_BYTES;
+};
+
+const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const ptOf = (v: unknown): Pt | null => (Array.isArray(v) && v.length === 2 && finite(v as Pt) ? [v[0] as number, v[1] as number] : null);
+
+/**
+ * What was read (the server's column, the phone's copy, an op's payload) → an underlay that can be drawn, or null. The server keeps
+ * only what holds the data together (a photo, four corners, a paper of the list); the numbers are checked here (spec 83 §5.2): corners
+ * that are no sheet — no underlay; a scale that gives no number — no scale (calibrate again); an opacity or a place that is not
+ * one — left out. Never a wrong number. Keys this version does not know are kept as they came (a newer phone's, rule 16).
+ */
+export function underlayFromJson(v: unknown): Underlay | null {
+  if (!isRec(v) || typeof v.photoId !== "string" || !UUID.test(v.photoId)) return null;
+  if (typeof v.paper !== "string" || !Object.prototype.hasOwnProperty.call(PAPERS, v.paper)) return null;
+  if (!Array.isArray(v.corners) || v.corners.length !== 4) return null;
+  const c = v.corners.map(ptOf);
+  if (c.some((p) => !p)) return null;
+  const corners = c as [Pt, Pt, Pt, Pt];
+  if (!quadTurn(corners)) return null;
+  const s = isRec(v.scale) ? v.scale : null;
+  const a = s && ptOf(s.a);
+  const b = s && ptOf(s.b);
+  const lengthIn = s && typeof s.lengthIn === "number" ? s.lengthIn : NaN;
+  const scale = a && b && calibrate(a, b, lengthIn) ? { a, b, lengthIn } : null;
+  const opacity = typeof v.opacity === "number" && v.opacity >= 0 && v.opacity <= 1 ? v.opacity : undefined;
+  const at = ptOf(v.at);
+  const more = Object.fromEntries(Object.entries(v).filter(([k]) => !KNOWN.has(k)));
+  return { ...more, photoId: v.photoId, corners, paper: v.paper as Paper, landscape: v.landscape === true, scale, ...(opacity !== undefined ? { opacity } : {}), ...(at ? { at } : {}) };
+}

@@ -109,10 +109,8 @@ describe.each(names)("%s input frame (DS §8.1, #1594: ≥ 3:1 to the screen, WC
     expect(ratio(over(c.bdField, c.bg), parse(c.bg))).toBeGreaterThanOrEqual(3);
     expect(ratio(over(c.bdField, c.bg), over(c.in, c.bg))).toBeGreaterThanOrEqual(2.5);
   });
-  it("#3970: a switch in a form stands in the field's frame — the off knob `ink` on its track over the field `in` ≥ 3:1 (WCAG 1.4.11)", () => {
-    const field = over(c.in, c.bg);
-    const track = over(c.track, `rgb(${field.join(",")})`);
-    expect(ratio(parse(c.ink), track)).toBeGreaterThanOrEqual(3);
+  it("#3970 / #4661: a switch in a form — the off knob `knobOff` on its opaque `trackOff` ≥ 3:1 (WCAG 1.4.11)", () => {
+    expect(ratio(parse(c.knobOff), parse(c.trackOff))).toBeGreaterThanOrEqual(3);
   });
   it("#3760: the error frame `status.bad.text` is seen ≥ 3:1 on the field's fill `in` and on the screen `bg` (`bad.fill` was ~1.3:1)", () => {
     const field = over(c.in, c.bg);
@@ -187,7 +185,7 @@ describe("print contrast on paper (documents for the client: text ≥ 4.5:1)", (
 /**
  * The switch (DS §9 А5, §21.2 п.27.13, spec 56 §3.3): the knob stands out from its track ≥ 3:1 (WCAG 1.4.11) — off (`track` +
  * knob `ink`) on a card (`surf`) and on a raised settings group (`surf2`, §11 п.17), on (`acc` + knob `onAcc`), and switched off
- * (`dimOpacity` over the whole switch). The track is translucent: it is laid over the surface, the surface over the screen.
+ * (`dimOpacity` over the whole switch). #4661: the off track is the opaque `trackOff`, its knob `knobOff` (light in both themes).
  * Switched off falls under 3:1 (measured 16.11.2026, knob 18: dark 3.00 / 2.81 off on surf / surf2, light 2.69 / 2.71 off and
  * 3.01 / 2.98 on): WCAG 1.4.11 does not ask it of an inactive control, so the floor there is `DISABLED_MIN` until the DS decides
  * (a reported question of wave 1а, not a passed 3:1). The live pairs — off and on — hold 3:1.
@@ -203,9 +201,10 @@ describe.each(names)("%s switch (DS §9 А5: knob ≥ 3:1 to its track, off / on
   const grounds = { surf: over(c.surf, c.bg), surf2: over(c.surf2, c.bg) };
   for (const [gname, g] of Object.entries(grounds)) {
     const toRgb = (x: RGBA) => `rgb(${x[0]},${x[1]},${x[2]})`;
-    const offTrack = over(c.track, toRgb(g));
-    it(`off on ${gname}: knob ink to the track`, () => expect(ratio(parse(c.ink), offTrack)).toBeGreaterThanOrEqual(3));
-    it(`disabled off on ${gname}: the dimmed knob to the dimmed track`, () => expect(ratio(dimmed(parse(c.ink), g), dimmed(offTrack, g))).toBeGreaterThanOrEqual(DISABLED_MIN));
+    // #4661: the off track is the opaque `trackOff`, the knob `knobOff` (light in both themes)
+    const offTrack = parse(c.trackOff);
+    it(`off on ${gname}: knob knobOff to the trackOff track`, () => expect(ratio(parse(c.knobOff), offTrack)).toBeGreaterThanOrEqual(3));
+    it(`disabled off on ${gname}: the dimmed knob to the dimmed track`, () => expect(ratio(dimmed(parse(c.knobOff), g), dimmed(offTrack, g))).toBeGreaterThanOrEqual(DISABLED_MIN));
     it(`disabled on on ${gname}: the dimmed knob to the dimmed yellow track`, () => expect(ratio(dimmed(parse(c.onAcc), g), dimmed(parse(c.acc), g))).toBeGreaterThanOrEqual(DISABLED_MIN));
   }
   it("on: knob onAcc to the yellow track", () => expect(ratio(parse(c.onAcc), parse(c.acc))).toBeGreaterThanOrEqual(3));

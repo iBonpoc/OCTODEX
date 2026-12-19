@@ -4743,6 +4743,13 @@ export const es: Dict = {
   // M8b (spec 33 П23.8): «Смета» from the measurement
   // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
   "mod.gutters.draw.est": "Presupuesto",
+  // #537: «Обновить цены» — the note of a draft priced by an older price list
+  "mod.gutters.est.prices": "La lista de precios cambió",
+  "mod.gutters.est.pricesHint": "La lista de precios cambió después de este presupuesto. Los precios escritos a mano no cambian.",
+  "mod.gutters.est.pricesUpdate": "Actualizar precios",
+  "mod.gutters.est.pricesDone": "Precios actualizados",
+  "mod.gutters.est.pricesNone": "Los precios ya están al día",
+  "mod.gutters.est.pricesTech": "Los precios los actualiza el dueño o la oficina",
   "mod.gutters.est.make": "Hacer presupuesto",
   "mod.gutters.est.update": "Actualizar presupuesto",
   "mod.gutters.est.whyMake": "La medición está lista — aún no hay presupuesto",
@@ -4854,6 +4861,14 @@ export const es: Dict = {
   "mod.gutters.draw.layer.labels": "Etiquetas (longitudes, ángulos)",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Marcas y etiquetas de downspouts",
+  // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
+  "mod.gutters.plan.title": "Dibujo",
+  "mod.gutters.plan.show": "Mostrar el plano",
+  "mod.gutters.plan.opacity": "Brillo del plano",
+  "mod.gutters.plan.opacityHint": "Más brillo: el plano se ve más y las líneas del dibujo, menos",
+  "mod.gutters.plan.remove": "Quitar el plano",
+  "mod.gutters.plan.removed": "Plano quitado",
+  "mod.gutters.plan.tooBig": "El plano es demasiado grande para guardar el cambio. Quítelo y añádalo de nuevo.",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Cargando la medición…",
   "mod.gutters.draw.loadingOffline": "La medición se cargará cuando haya conexión",
@@ -5808,7 +5823,7 @@ export const es: Dict = {
   "ds.ch.tile.moreLabel": "En lugar del downspout",
   "ds.ch.tile.unlinked": "Separado",
   "ds.ch.toggle.title": "Interruptor en una fila (A5)",
-  "ds.ch.toggle.hint": "Se pulsa toda la fila. Los campos que dependen van justo debajo. Encendido — amarillo, bola oscura 18.",
+  "ds.ch.toggle.hint": "Se pulsa toda la fila. Los campos que dependen van justo debajo. Encendido — amarillo, bola oscura 18; apagado — bola clara sobre pista oscura.",
   "ds.ch.toggle.billing": "Facturar a otra dirección",
   "ds.ch.toggle.billingCaption": "Por ejemplo, una administradora",
   "ds.ch.toggle.street": "Dirección de facturación",
@@ -6825,4 +6840,8 @@ export const es: Dict = {
   "card.bar.textWho": "Mensaje a {name}",
   "card.bar.routeTo": "Ruta a {address}",
   "card.bar.whichAddress": "¿A qué dirección?",
+  // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
+  "plan.rej.notPaid": "El plan no está pagado: el cambio espera en este teléfono y se guarda justo después del pago. No se pierde nada",
+  // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
+  "plan.rej.title": "Cambios aún no en el servidor: el plan no está pagado ({count})",
 };
