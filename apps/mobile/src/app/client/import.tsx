@@ -26,7 +26,8 @@ import { guessMapping, IMPORT_FIELDS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, parseCs
 import { Button, ProgressBar, StatusChip } from "@/ui/controls";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { Card, CardList, Divider, Empty, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
+import { CardList, Divider, Empty, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
+import { ListGroup } from "@/ui/groupedList";
 import { ListCard } from "@/ui/listCard";
 import { localUndo } from "@/data/undo";
 
@@ -266,14 +267,11 @@ export default function ImportClients() {
       {table ? (
         <>
           <SectionTitle title={t("client.import.columns")} />
-          <Card>{/* ds-allow: the fields of ONE import (which column is which), not a list of objects */}
-            {IMPORT_FIELDS.map((f, i) => (
-              <View key={f}>
-                {i > 0 ? <Divider /> : null}
-                <ListRow title={t(FIELD_LABEL[f])} subtitle={colLabel(mapping[f])} onPress={() => setPick(f)} />
-              </View>
+          <ListGroup>
+            {IMPORT_FIELDS.map((f) => (
+              <ListRow key={f} title={t(FIELD_LABEL[f])} subtitle={colLabel(mapping[f])} onPress={() => setPick(f)} />
             ))}
-          </Card>
+          </ListGroup>
           {!hasName ? <StatusChip status="warn" label={t("client.import.needName")} /> : null}
           {!hasContact ? <StatusChip status="warn" label={t("client.import.needContact")} /> : null}
           <SourceField value={sourceId} onChange={setSourceId} label={t("client.import.source")} />

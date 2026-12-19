@@ -66,7 +66,8 @@ exports.run = async (h) => {
   const mailRows = () => p.evaluate(() => document.querySelectorAll('[data-testid^="client-mail-"]').length);
   h.expect((await mailRows()) > 0, "Linda: her mail is a row of «⌄»");
   await h.go("/client/c2");
-  await p.getByTestId("client-contact").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // 390: the card's bottom bar (#4692) holds the circles; 820/1280: the client's row
+  await p.locator('[data-testid="client-contact"], [data-testid="client-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await mailRows()) === 0, "David, no email: no mail row");
   await p.getByTestId("client-contact-sms").locator("visible=true").first().click();
   await p.getByTestId("msg-sheet").locator("visible=true").first().waitFor({ timeout: 4000 });

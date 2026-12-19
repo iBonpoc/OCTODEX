@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Modal, PanResponder, Platform, View, useWindowDimensions } from "react-native";
+import { PanResponder, Platform, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg from "react-native-svg";
 import { SignatureInk } from "./SignatureInkView";
@@ -8,7 +8,7 @@ import { component, radius, size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "@/ui/controls";
-import { ALL_ORIENTATIONS } from "@/ui/overlays";
+import { FullscreenOverlay } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
 import { fullCanvas, turnedToCanvas, uprightToCanvas } from "./signatureCanvas";
@@ -113,7 +113,7 @@ export function SignatureFullscreen({
   const blockW = cv.w;
   const blockH = cv.h + space[2] + bar;
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onCancel} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
+    <FullscreenOverlay visible={visible} onClose={onCancel}>
       <View
         testID="sig-full"
         style={{ flex: 1, backgroundColor: c.bg, alignItems: "center", justifyContent: "center", paddingTop: cv.pad.top, paddingBottom: cv.pad.bottom, paddingLeft: cv.pad.left, paddingRight: cv.pad.right }}
@@ -160,6 +160,6 @@ export function SignatureFullscreen({
           </RowView>
         </View>
       </View>
-    </Modal>
+    </FullscreenOverlay>
   );
 }

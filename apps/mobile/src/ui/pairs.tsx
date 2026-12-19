@@ -7,9 +7,6 @@ import type { IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
 import { buttonPairLayout, fieldRowLayout, pairOrder, pairShell, pairLabels } from "./pairLayout";
 import { RowView } from "./surfaces";
-import { useInBlock } from "./inBlock";
-import { StyleSheet } from "react-native";
-import { useTheme } from "@/theme/ThemeProvider";
 
 type ButtonProps = ComponentProps<typeof Button>;
 
@@ -152,8 +149,6 @@ export function FieldRow({ children, testID }: { children: ReactNode; testID?: s
   const [w, setW] = useState(0);
   const items = Children.toArray(children).filter((c) => isValidElement(c));
   const how = fieldRowLayout(w, items.length);
-  const inBlock = useInBlock();
-  const { c: th } = useTheme();
   if (how === "column")
     return (
       <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: space[3] }}>
@@ -162,10 +157,9 @@ export function FieldRow({ children, testID }: { children: ReactNode; testID?: s
     );
   return (
     <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      <RowView style={{ alignItems: inBlock ? "stretch" : "flex-start", gap: inBlock ? 0 : space[2] }}>
+      <RowView style={{ alignItems: "flex-start", gap: space[2] }}>
         {items.map((c, i) => (
-          // #4358: in a form block the two fields of a row part by a hairline, as the rows do
-          <View key={i} style={{ flex: 1, minWidth: 0, justifyContent: "center", ...(inBlock && i ? { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: th.bd, paddingLeft: space[3] } : null) }}>
+          <View key={i} style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
             {c}
           </View>
         ))}

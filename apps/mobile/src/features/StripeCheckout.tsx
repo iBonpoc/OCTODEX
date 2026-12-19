@@ -33,7 +33,6 @@ const ERR: Record<string, DictKey> = {
  * (3DS, the bank link of ACH), which Stripe.js puts straight into <body> — the client could not type there (review 20в №1).
  */
 export function StripeCheckout({
-  visible,
   token,
   invoiceId,
   title,
@@ -41,7 +40,6 @@ export function StripeCheckout({
   onClose,
   onDone,
 }: {
-  visible: boolean;
   token: string;
   invoiceId: string | null;
   title: string;
@@ -62,7 +60,7 @@ export function StripeCheckout({
   const busy = useRef(false);
 
   useEffect(() => {
-    if (!visible || !invoiceId || Platform.OS !== "web") return;
+    if (!invoiceId || Platform.OS !== "web") return;
     let gone = false;
     setPhase("loading");
     setErr(null);
@@ -111,7 +109,7 @@ export function StripeCheckout({
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, invoiceId, token]);
+  }, [invoiceId, token]);
 
   const pay = async () => {
     const s = session.current;
@@ -132,7 +130,6 @@ export function StripeCheckout({
     onDone(st === "succeeded" ? "succeeded" : "processing");
   };
 
-  if (!visible) return null;
   return (
     <Card>
       <View style={{ gap: space[3] }} testID="stripe-checkout">

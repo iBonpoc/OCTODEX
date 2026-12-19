@@ -29,7 +29,6 @@ const OWN_TOP_ALLOWED: Record<string, string> = {
   "features/EstimateCard.tsx": "1280 panel head with own ⋯ — plan 5/10а",
   "modules/gutters/view/CardHead.tsx": "measurement panel head with own ⋯ — plan 12 (Gutters)",
   "modules/gutters/list/MeasurementsScreen.tsx": "own ⋯ and right= on a plain Screen — plan 12 (Gutters)",
-  "features/SignatureFullscreen.tsx": "own full-screen Modal — to FullscreenOverlay, plan 13",
   // lists and pages that set their own header buttons (right=) on a plain Screen — to ListScreen / the template's `more`/`create`, plan 10в
   "app/team.tsx": "right= on a plain Screen",
   "app/settings/design-system/[section].tsx": "right= theme button of the showcase",

@@ -5,7 +5,7 @@
  * Verbs only for reasons that have an existing action (reply, assign, call, schedule); every row opens its own record.
  */
 import { useState } from "react";
-import { Linking, View } from "react-native"; // ds-allow: layout only
+import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import { visitContext } from "@/data/selectors";
