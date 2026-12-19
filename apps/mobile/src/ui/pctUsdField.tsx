@@ -89,7 +89,7 @@ export function PctUsdField({
           accessibilityRole="radiogroup"
           accessibilityLabel={groupLabel ?? t("ui.pctUsd.group")}
           {...(web ? ({ onKeyDown: (e: Parameters<typeof rovingKeyDown>[0]) => rovingKeyDown(e, '[role="radio"]', (i) => !ro && onUnit(units[i]!.key), "horizontal") } as object) : null)}
-          style={{ height: h, padding: pad, borderRadius: radius.pill, backgroundColor: c.track, flexDirection: "row" }}
+          style={{ height: h, padding: pad, borderRadius: radius.segment, backgroundColor: c.track, flexDirection: "row" }}
         >
           {units.map((u) => {
             const on = u.key === unit;
@@ -107,7 +107,7 @@ export function PctUsdField({
                 style={{
                   minWidth: size.hitMin,
                   height: h - pad * 2,
-                  borderRadius: radius.pill,
+                  borderRadius: radius.segment,
                   alignItems: "center",
                   justifyContent: "center",
                   ...(on ? fillStyleFlat(c) : { backgroundColor: "transparent" }),

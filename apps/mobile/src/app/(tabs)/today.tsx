@@ -231,6 +231,8 @@ export default function Today() {
         // #2363 F24: «работа · мастер» — the tech never stands alone on the second line (no-break spaces around «·»)
         subtitle={[job?.title?.split(":")[0]?.trim() ?? t("st.inspection"), techs].filter(Boolean).join("\u00a0·\u00a0")}
         status={odd ? { status: s.status, label: s.label } : undefined}
+        // #4763 (design review 19.12): the status stands in the row's last line, as on the client's «Впереди» — the name and the line keep the width
+        statusBelow
         onPress={() => router.push(`/visit/${x.id}`)}
       />
     );
@@ -266,7 +268,7 @@ export default function Today() {
           ))}
         </ListGroup>
       ) : null}
-      <ListGroup title={t("todayR.action")} all={{ label: t("todayR.all"), onPress: () => router.push("/triage"), testID: "home-attention-all" }} bare testID="today-attention">
+      <ListGroup title={t("todayR.action")} all={attention.length ? { label: t("todayR.all"), onPress: () => router.push("/triage"), testID: "home-attention-all" } : undefined} bare testID="today-attention">
         <StatGrid testID="today-tiles">
           <StatTile testID="tile-leads" icon="leads" dense label={t("proto.home.tile.leads")} value={leadsWaiting.length} unit={longest ? t("px1.tile.leadsWait", { m: waitShort(longest, t) }) : undefined} onPress={() => router.push("/leads")} />
           <StatTile testID="tile-estimates" icon="doc" dense label={t("px1.tile.estimates")} value={estWaiting} unit={estDays ? t("px1.tile.estDays", { n: estDays }) : undefined} onPress={() => router.push("/estimates")} />

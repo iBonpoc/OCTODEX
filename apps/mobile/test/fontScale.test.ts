@@ -31,7 +31,7 @@ describe("type scale (DS §4.1)", () => {
 describe("controls grow with their text", () => {
   const c = src("ui/controls.tsx");
   it("Button, StatusChip, TagChip, Segmented and ChoiceChips are minHeight", () => {
-    expect(c).toMatch(/minHeight: h,\n\s+paddingHorizontal: space\[4\],\n\s+borderRadius: radius.pill/); // Button
+    expect(c).toMatch(/minHeight: h,\n\s+paddingHorizontal: space\[4\],\n\s+borderRadius: radius.button/); // Button
     expect(c).toMatch(/minHeight: component\.chip\.h,\n\s+paddingHorizontal: component\.chip\.px/); // StatusChip
     expect(c).toMatch(/minHeight: component\.button\.sm,\n\s+paddingHorizontal: space\[3\]/); // TagChip
     expect(c).toMatch(/minHeight: h - pad \* 2/); // a segment

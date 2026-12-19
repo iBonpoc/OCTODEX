@@ -1,4 +1,3 @@
-import { useNestedRadius } from "./nestedRadius";
 import { View } from "react-native";
 import { component, radius, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -16,7 +15,6 @@ export type FracKey = (typeof FRAC_KEYS)[number];
  * A key is read as its fraction («3/8»). A trade module's fraction row moves onto it in wave G of spec 56.
  */
 export function FracKeys({ onKey, value, testID }: { onKey: (k: FracKey) => void; value?: FracKey | null; testID?: string }) {
-  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const ro = useReadOnly();
   const h = component.button.phone;
@@ -39,7 +37,7 @@ export function FracKeys({ onKey, value, testID }: { onKey: (k: FracKey) => void
               minHeight: h,
               // a key, not a chip: a rounded rectangle; not chosen — no fill, the `bd` hairline; chosen — «Заливка» with the field
               // frame `bdField` (the fill alone is ≈ 1.4:1 to a dark card: the frame tells it apart)
-              borderRadius: nestField,
+              borderRadius: radius.button,
               borderWidth: component.hairline,
               borderColor: on ? c.bdField : c.bd,
               alignItems: "center",

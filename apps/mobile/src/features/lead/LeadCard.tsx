@@ -35,7 +35,7 @@ import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { liveUri } from "@/features/photoUri";
 import { usePhotoUrls } from "@/cloud/photoUrl";
-import { liveAssignees } from "@/features/schedule";
+import { isOpenVisit, liveAssignees } from "@/features/schedule";
 import { memberLabel } from "@/features/team";
 import { NotesBlock } from "@/features/NotesBlock";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
@@ -52,25 +52,28 @@ import { ContactRow } from "@/ui/contactRow";
 import { mapsUrl, type ContactAction, type OS } from "@/ui/listCardLayout";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { Sheet, useToast } from "@/ui/overlays";
+import { CardBar } from "@/ui/actionBar";
+import { useFooterShown } from "@/ui/surfaces";
+import { routeAction } from "@/features/card/mainAction";
 import { Icon, T } from "@/ui/primitives";
 import { Empty, Grid } from "@/ui/surfaces";
 import { NowCard } from "@/ui/nowCard";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
-import { CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
+import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, leadStepOf, type LeadStep } from "./leadRows";
 
-export type LeadSectionKey = "overview" | "history" | "tasks" | "estimates" | "files";
-export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "history", "tasks", "estimates", "files"];
+export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
+/** #4692 (SPEC 18.12): Overview · Chat · Estimates · Files — the tasks moved into «Обзор» («Next task»), nothing removed */
+export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "history", "estimates", "files"];
 const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
   overview: "lead.tab.overview",
   history: "lead.tab.conversation",
-  tasks: "lead.tab.tasks",
   estimates: "lead.tab.estimates",
   files: "lead.tab.files",
 };
-/** `?tab=` of the address; an unknown one is the overview */
+/** `?tab=` of the address; an unknown one is the overview (an old `?tab=tasks` too: the tasks are in «Обзор» now, #4692) */
 export const leadSectionOf = (s?: string): LeadSectionKey => (LEAD_SECTIONS.includes(s as LeadSectionKey) ? (s as LeadSectionKey) : "overview");
 
 type SheetName = "won" | "close" | "reply" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
@@ -98,6 +101,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const q = (msg: string) => (store.online ? msg : t("offline.queued"));
   const settings = leadSettingsOf(db.company);
   const office = role !== "tech";
+  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 and the 1280 list panel keep the content's step
+  const barOn = useFooterShown() && !frame;
   const sv = leadStatusView[l.status];
   const turn = leadTurn(db, l, settings);
   const src = sourceOf(db, l.sourceId);
@@ -124,9 +129,12 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const route = () => addr && Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
   // #4259 (founder via #4093 «на экране оставить только значки»): the row of four words-and-icons became the contact row, as the
   // client's — the phone (the name is the big title) and the circles ☎ · SMS · route; the mail, the people and the address are in «⌄»
-  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? touch("sms", smsHref(l.phone)) : a.kind === "email" ? touch("email", a.url) : route());
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? setSheet("reply") : a.kind === "email" ? touch("email", a.url) : route());
   // crm review PR6: a lead with no phone is no dead end — the mail circle (it marks «написал») and «Добавить телефон» (the people sheet)
   const [peopleOpen, setPeopleOpen] = useState(false);
+  // #4692: Route with no address — «Add address» (the lead's address sheet), not a greyed button
+  const [addrOpen, setAddrOpen] = useState(false);
+  const openAddr = useOpening(addrOpen);
   const leadClient = l.customerId ? db.customers.find((c) => c.id === l.customerId) : undefined;
   const canEditPeople = !l.customerId || (!!leadClient && canSeeLeadCost(role));
   const contact = (
@@ -148,7 +156,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const people = peopleForLead(db, l);
   const onFoldContact = (a: ContactAction) => {
     if (a.kind === "call") return dial(a.value, () => setSheet("call"));
-    if (a.kind === "sms") return touch("sms", a.url);
+    if (a.kind === "sms") return setSheet("reply");
   };
   const fold = (
     <ObjectFold
@@ -235,9 +243,12 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "tasks": {
         // on «Задачи» itself the step is the task: «Выполнено» (with «Отменить»), not a jump to where you already are
         const first = openTasks(db, l.id)[0];
-        if (section === "tasks" && first)
+        if (section === "overview" && first)
           return { ...base, label: t("w6.task.doneBtn"), onPress: () => toast.show(q(t("task.doneToast")), store.saveTask({ ...first, doneAt: new Date().toISOString() }).undo) };
-        return { ...base, label: t("lead.tab.tasks"), onPress: () => onSection("tasks") };
+        // crm review #4692: no open task — the step is the lead's estimate visit (the strip has no «Задачи» to jump to any more)
+        const visit = first ? undefined : visits.find((v) => isOpenVisit(v));
+        if (visit) return { ...base, label: t("tday.open"), onPress: () => router.push(`/visit/${visit.id}` as Href) };
+        return { ...base, label: t("lead.tab.tasks"), onPress: () => onSection("overview") };
       }
       case "unsnooze":
         return { ...base, label: t("lead.unsnooze"), onPress: () => toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id)) };
@@ -245,7 +256,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, label: t("lead.reopen"), onPress: () => toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id)) };
     }
   };
-  const main = step ? mainOf(step) : undefined;
+  // #4692 (SPEC, founder 18.12): a NEW lead's one step is «Book visit» (the office books it); the reply is «Text» — it opens the reply sheet (templates, the client's language, rule 7)
+  const bookFirst = step === "reply" && l.status === "new" && office;
+  const main: MainAction | undefined = bookFirst
+    ? { testID: "lead-next-book", label: t("card.main.book_visit"), onPress: () => setSheet("book"), reason: reasonOf("reply") }
+    : step
+      ? mainOf(step)
+      : undefined;
   // #2995 (crm + design review 27.11): the ONE step stands alone — «Потерян?» is in «⋯» (a rare, dangerous step)
   const second: MainAction | undefined = undefined;
 
@@ -292,9 +309,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         key: k,
         label: t(SECTION_LABEL[k]),
         // a number only where it means something (object-cards: «Переписка 2 · Задачи 1»)
-        count: k === "history" && events.length ? events.length : k === "tasks" && openTaskN ? openTaskN : k === "estimates" && estimates.length ? estimates.length : undefined,
+        count: k === "history" && events.length ? events.length : k === "estimates" && estimates.length ? estimates.length : undefined,
       })),
-    [t, events.length, openTaskN, estimates.length],
+    [t, events.length, estimates.length],
   );
 
   /* ---------- the header ---------- */
@@ -313,14 +330,14 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         <NotesBlock subjectType="lead" subjectId={l.id} />
         {events.length ? <LeadHistory l={l} /> : <Empty icon="sms" title={t("lead.conv.empty")} />}
       </View>
-    ) : section === "tasks" ? (
-      <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
     ) : section === "estimates" ? (
       <LeadEstimatesList list={estimates} onNew={open && mayMakeEstimate ? makeEstimate : undefined} />
     ) : section === "files" ? (
       <LeadFiles photos={photos} />
     ) : (
       <View style={{ gap: space[6] }}>
+        {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
+        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
         <LeadDups l={l} />
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on. On top of «Обзор» (#2990, founder 27.11: a linked
             measurement was two buttons under every event — not seen without scrolling) */}
@@ -343,10 +360,37 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const nowCard = (
 
           // «чей ход» once — the card's title (the step's reason, else the turn's word); the step inside without it
-          main || turnWord ? (
+          // #4692: on a phone the bar says it (its hint) and holds the step — no «Сейчас» card twice
+          !barOn && (main || turnWord) ? (
             <NowCard testID="lead-now" urgent={urgent} status={urgentWord} kicker={t("proto.client.now")} title={main?.reason ?? turnWord ?? statusLabel} main={main ? { ...main, reason: undefined } : undefined} second={second} />
           ) : undefined
         
+  );
+  /* ---------- #4692: the card's bottom bar on a phone — Call · Text · Route and the one step (the «Сейчас» card keeps the turn) ---------- */
+  const where = routeAction(addr ? ["addr"] : []);
+  const barHint =
+    step === "reply" && turn.kind === "reply" && !turn.missedIn
+      ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: bookFirst ? t("card.hint.leadBook") : t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "clock" as const }
+      : main?.reason || turnWord
+        ? { text: (main?.reason ?? turnWord)!, tone: urgent ?? undefined }
+        : undefined;
+  const cardBar = (
+    <CardBar
+      testID="lead-bar"
+      hint={barHint}
+      side={[
+        tel
+          ? { icon: "phone", label: t("card.bar.call"), onPress: call, accessibilityLabel: t("card.bar.callWho", { name: l.name }), testID: "lead-call" }
+          : { icon: "phone", label: t("card.bar.call"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-call" },
+        tel
+          ? { icon: "text", label: t("card.bar.text"), onPress: () => setSheet("reply"), accessibilityLabel: t("card.bar.textWho", { name: l.name }), testID: "lead-sms" }
+          : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
+        where.kind === "go"
+          ? { icon: "directions", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
+          : { icon: "directions", label: t("card.bar.route"), onPress: () => setAddrOpen(true), accessibilityLabel: t("card.bar.addAddress"), testID: "lead-map" },
+      ]}
+      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined}
+    />
   );
   const sheets = (
     <>
@@ -382,6 +426,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         />
       </Sheet>
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
+      <AddressSheet key={`addr-${openAddr}`} l={l} visible={addrOpen} onClose={() => setAddrOpen(false)} />
       <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
     </>
   );
@@ -413,7 +458,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           details: fold,
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("cw4.moreTags", { n }) },
         }}
-        contact={contact}
+        contact={barOn ? undefined : contact}
+        cardBar={cardBar}
         // #4259 PR6 (design review): the status a line under the name, as the client's — the «⌄» by the name left no room for the
         // column right of the rule (390: «Смета отпра…»)
         statusLine
@@ -514,7 +560,11 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf
           {open.map(row)}
         </ListGroup>
       ) : (
-        <Empty icon="check" title={t("task.none")} action={<Button testID="lead-task-new" label={t("task.new")} icon="plus" variant="secondary" onPress={onNew} />} />
+        // #4763 (design review 19.12): no open task — one quiet row with «＋ Новая задача» in the title line, not a 220 px empty plate that
+        // pushed «Замер» and «Чего не хватает» down the first screen
+        <ListGroup title={t("task.title")} all={{ label: t("task.new"), onPress: onNew, testID: "lead-task-new" }}>
+          <GroupRow compact testID="lead-task-none" lead={{ icon: "check" }} title={t("task.none")} />
+        </ListGroup>
       )}
       <ListGroup title={t("task.doneList")}>{done.map(row)}</ListGroup>
       <ListGroup separate title={t("lead.visits")} testID="lead-visits">

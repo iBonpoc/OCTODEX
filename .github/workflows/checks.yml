@@ -194,7 +194,13 @@ jobs:
             echo "I18N_BASE=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           fi
       - name: Types + unit tests
-        run: npm run typecheck && npm test
+        run: |
+          set -o pipefail
+          (npm run typecheck && npm test) 2>&1 | tee "$RUNNER_TEMP/unit.log"
+      # #4741 мера Д: a red unit step says how to fix it (scripts/failureHint.cjs; advice only, never fails the job)
+      - name: How to fix (unit tests)
+        if: failure()
+        run: node scripts/failureHint.cjs --log "$RUNNER_TEMP/unit.log"
       # the built libfaketime (when Ubuntu's mirrors do not resolve) is kept between runs; scripts/dbTools.sh decides what is needed
       - uses: actions/cache@v4
         with:
@@ -229,7 +235,10 @@ jobs:
     # Not EAS: no account, no network beyond npm. Skipped for docs-only, like e2e, and for a draft PR (#3117 А).
     name: iOS + Android bundle, Expo checks
     needs: changes
-    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.draft != 'true'
+    # #4741 (queue stop 19.12, lead's decision): «сейчас только веб» (rule 27) — a PR does NOT build the phone bundles; they stay on main,
+    # the nightly and a manual run, and on a PR that carries the label «натив» (put it, then push or re-run). The list «проверить на iPhone»
+    # (#4698) says to bring the bundle back on PRs before the App Store round.
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.draft != 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'натив'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -375,6 +384,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/numbersGuard.cjs
+      - name: How to fix
+        if: failure()
+        run: node scripts/failureHint.cjs --kind numbers
 
   # Rule 22 (CLAUDE.md, #902): the PR refers to a «до-1.0» task inside a release epic. Skipped: documents-only PRs and the
   # label «починка-main» (scripts/rule22.cjs). Reads the PR live (not from the event), so a re-run after editing the body is enough.
@@ -396,6 +408,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/rule22.cjs
+      - name: How to fix
+        if: failure()
+        run: node scripts/failureHint.cjs --kind rule22
 
   # #2068 (rule #2001, story-map §7 п.9): a new spec of a step, or a new section of one, has scenarios «С<n>. ДАНО … КОГДА …
   # ТОГДА …»; new tests then name a С<n>. Old specs are not checked (only what the PR adds). Runs on docs-only PRs too.
@@ -416,6 +431,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/scenarioGuard.cjs
+      - name: How to fix
+        if: failure()
+        run: node scripts/failureHint.cjs --kind scenarios
 
   checks:
     name: checks
@@ -465,6 +483,8 @@ jobs:
           if [ "${{ needs.changes.outputs.e2e }}" = "none" ] && [ "$e2e" = "skipped" ] && [ "$web" = "skipped" ]; then e2e=success; fi
           echo "e2e mode: ${{ needs.changes.outputs.e2e }}"
           if [ "$docs" = true ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
+          # #4741: a PR without the label «натив» builds no phone bundle (rule 27) — skipped is green there; on main, the nightly and a manual run it is not
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ contains(github.event.pull_request.labels.*.name, 'натив') }}" = "false" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
           # a draft PR without «к-влитию» (#3117 А): no bundle, no e2e (mode none above) — green on the quick checks
           if [ "${{ needs.changes.outputs.draft }}" = "true" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
           echo "draft: ${{ needs.changes.outputs.draft }}"

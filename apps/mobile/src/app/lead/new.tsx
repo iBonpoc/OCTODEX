@@ -15,7 +15,6 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { useToast } from "@/ui/overlays";
 import { FieldGroup } from "@/ui/surfaces";
-import { FieldRow } from "@/ui/pairs";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 import { moduleDef } from "@/modules/registry";
@@ -116,14 +115,13 @@ export default function NewLead() {
         <Labeled label={t("co.city")}>
           <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
         </Labeled>
-        <FieldRow>
-          <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
-            <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
-          </Labeled>
-          <Labeled label={t("lead.missing.zip")} optional={isOptionalField("lead/new.tsx", "zip")}>
-            <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
-          </Labeled>
-        </FieldRow>
+        {/* #4740 (design review): «Штат · необязательно» did not fit half a row in RU — each its own row (DS §11 п.4, as «Имя», «Фамилия») */}
+        <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
+          <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
+        </Labeled>
+        <Labeled label={t("lead.missing.zip")} optional={isOptionalField("lead/new.tsx", "zip")}>
+          <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
+        </Labeled>
       </FieldGroup>
 
       {dup.customers.length || dup.leads.length ? (

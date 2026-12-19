@@ -194,8 +194,8 @@ export function HeaderAvatar({ initials, onPress, label, testID = "hdr-avatar" }
   });
   const body = (
     <Animated.View style={[{ width: s, height: s }, look]}>
-      <View pointerEvents="none" style={{ position: "absolute", top: -out, left: -out, right: -out, bottom: -out, borderRadius: radius.pill, borderWidth: H.avatarRing, borderColor: c.acc }} />
-      <View style={{ width: s, height: s, borderRadius: radius.pill, backgroundColor: lav.fill, alignItems: "center", justifyContent: "center" }}>
+      <View pointerEvents="none" style={{ position: "absolute", top: -out, left: -out, right: -out, bottom: -out, borderRadius: radius.round.avatar, borderWidth: H.avatarRing, borderColor: c.acc }} />
+      <View style={{ width: s, height: s, borderRadius: radius.round.avatar, backgroundColor: lav.fill, alignItems: "center", justifyContent: "center" }}>
         <T v="caption" w="bold" style={{ color: lav.text }}>
           {initials}
         </T>
@@ -242,19 +242,19 @@ function Chevron({ open, label, onPress, testID }: { open: boolean; label: strin
   const { c } = useTheme();
   return (
     <Press testID={testID} onPress={onPress} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
-      {/* the circle 24 on the cell tone (DS `.chev`); open — «⌃» */}
-      <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+      {/* the square 24 (`radius.filter`) on the cell tone (DS `.chev`); open — «⌃» */}
+      <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.filter, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
         <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.ink} />
       </View>
     </Press>
   );
 }
 
-/** the «⌄» 24 drawn inside a pressable title (План «Ноябрь ⌄»): the same circle as `Chevron`, not a button of its own */
+/** the «⌄» 24 drawn inside a pressable title (План «Ноябрь ⌄»): the same square as `Chevron`, not a button of its own */
 function ChevronMark({ open }: { open: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.filter, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
       <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.ink} />
     </View>
   );
@@ -659,10 +659,10 @@ export function HeadStatus({ status, icon, label, draft, onPress, testID }: { st
   const { c } = useTheme();
   // #3770: the status's own tone (as StatusPill in a list), not `mut` — the sum beside it stays quiet
   const tone = c.status[status].text;
-  // #4589 (founder 17.12, #4586; DS §3.1 п.10): the pressable status wears the capsule — 32, `pill`, the field's thin frame, no fill;
+  // #4589 (founder 17.12, #4586; DS §3.1 п.10): the pressable status wears the badge — 32, `radius.badge`, the field's thin frame, no fill;
   // the read-only one stays the icon and the word
   const line = (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }, onPress ? { minHeight: component.statusPill.hMenu, paddingLeft: component.statusPill.padL, paddingRight: component.statusPill.padR, borderRadius: radius.pill, borderWidth: component.hairline, borderColor: c.bdField } : null]}>
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }, onPress ? { minHeight: component.statusPill.hMenu, paddingLeft: component.statusPill.padL, paddingRight: component.statusPill.padR, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: c.bdField } : null]}>
       <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={tone} />
       <T v="caption" w="medium" numberOfLines={1} style={{ color: tone, flexShrink: 1 }}>
         {label}
@@ -697,7 +697,7 @@ export function SheetHead({ title, sub, onClose, closeLabel, back, after }: { ti
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: H.sheetRow }}>
       {back ? (
         <Press testID="sheet-back" onPress={back.onPress} visibleHeight={s} accessibilityRole="button" accessibilityLabel={back.label}>
-          <View style={{ width: s, height: s, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: s, height: s, borderRadius: radius.iconButton, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
             <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
           </View>
         </Press>
@@ -718,7 +718,7 @@ export function SheetHead({ title, sub, onClose, closeLabel, back, after }: { ti
       </View>
       {onClose ? (
         <Press testID="sheet-close" onPress={onClose} visibleHeight={s} accessibilityRole="button" accessibilityLabel={closeLabel}>
-          <View style={{ width: s, height: s, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: s, height: s, borderRadius: radius.iconButton, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
             <Icon name="close" s={size.iconSm} color={c.ink} />
           </View>
         </Press>

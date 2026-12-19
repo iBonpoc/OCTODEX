@@ -1,5 +1,4 @@
 import { useInBlock } from "./inBlock";
-import { useNestedRadius } from "./nestedRadius";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { ActivityIndicator, Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
@@ -133,7 +132,7 @@ export function Button({
         {
           minHeight: h,
           paddingHorizontal: space[4],
-          borderRadius: radius.pill,
+          borderRadius: radius.button,
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: bg,
           // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
@@ -283,7 +282,7 @@ export function IconButton({
       style={{
         width: s,
         height: s,
-        borderRadius: radius.pill,
+        borderRadius: radius.iconButton,
         alignItems: "center",
         justifyContent: "center",
         // DS: a round button is a cell on its card, no frame
@@ -330,7 +329,7 @@ export function StatusChip({ status, label, draft }: { status: StatusName; label
       style={{
         minHeight: component.chip.h,
         paddingHorizontal: component.chip.px,
-        borderRadius: radius.chip,
+        borderRadius: radius.badge,
         flexDirection: "row",
         alignItems: "center",
         gap: space[1],
@@ -371,7 +370,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
   const track: ViewStyle = {
     width: w,
     height: h,
-    borderRadius: radius.pill,
+    borderRadius: radius.round.switch,
     borderWidth: 1,
     borderColor: c.bd,
     // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): off — the light knob `knobOff` on the opaque `trackOff`; on — `onAcc` on `acc`.
@@ -380,7 +379,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
     padding: pad,
     justifyContent: "center",
   };
-  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: knob / 2, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
+  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: radius.round.switch, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
   if (part)
     return (
       <View testID="toggle-part" pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={track}>
@@ -492,7 +491,7 @@ export function Segmented<K extends string>({
       style={{
         minHeight: h,
         padding: pad,
-        borderRadius: radius.pill,
+        borderRadius: radius.segment,
         // DS §12.12 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
         backgroundColor: onCard ? c.track : c.surf,
         borderTopWidth: onCard ? 0 : component.hairline,
@@ -504,7 +503,7 @@ export function Segmented<K extends string>({
       {ready ? (
         <Animated.View
           // the chosen: the yellow with `accent` (the screen's one fill), else the chosen cell `surf3`
-          style={[{ position: "absolute", top: pad, bottom: pad, borderRadius: radius.pill, backgroundColor: chosenBg, ...(onCard && !accent ? { borderWidth: component.hairline, borderColor: c.bdField } : null) }, pill]}
+          style={[{ position: "absolute", top: pad, bottom: pad, borderRadius: radius.segment, backgroundColor: chosenBg, ...(onCard && !accent ? { borderWidth: component.hairline, borderColor: c.bdField } : null) }, pill]}
         />
       ) : null}
       {items.map((it) => {
@@ -532,7 +531,7 @@ export function Segmented<K extends string>({
               // a choice in a form never grows past its card: the labels give way, they do not push the segment out (a totals row's
               // three short labels never need it — shrunk, the track ended before «$», CRM review of #2454)
               ...(radio && !onCard ? { flexShrink: 1 } : null),
-              borderRadius: radius.pill,
+              borderRadius: radius.segment,
               backgroundColor: !ready && sel ? chosenBg : "transparent",
             }}
           >
@@ -544,9 +543,9 @@ export function Segmented<K extends string>({
       })}
     </View>
   );
-  // scroll: a fixed capsule the width of the screen; the tabs slide inside it, its rounded ends never get cut
+  // scroll: a fixed track (`radius.segment`) the width of the screen; the tabs slide inside it, its rounded ends never get cut
   return scroll ? (
-    <View style={{ alignSelf: "stretch", borderRadius: radius.pill, overflow: "hidden", backgroundColor: c.surf }}>
+    <View style={{ alignSelf: "stretch", borderRadius: radius.segment, overflow: "hidden", backgroundColor: c.surf }}>
       <ScrollView
         ref={strip}
         horizontal
@@ -577,7 +576,7 @@ export function TagChip({ label, onPress }: { label: string; onPress?: () => voi
       style={{
         minHeight: component.button.sm,
         paddingHorizontal: space[3],
-        borderRadius: radius.pill,
+        borderRadius: radius.filter,
         borderWidth: 1,
         borderColor: c.bd,
         backgroundColor: c.surf2,
@@ -605,7 +604,7 @@ export function Avatar({ initials, s = component.avatar.md, sub }: { initials: s
       style={{
         width: s,
         height: s,
-        borderRadius: s / 2,
+        borderRadius: radius.round.avatar,
         backgroundColor: c.surf2,
         borderWidth: 1,
         borderColor: c.bd,
@@ -625,7 +624,7 @@ export function Avatar({ initials, s = component.avatar.md, sub }: { initials: s
 export function MetaTag({ label, icon }: { label: string; icon?: IconKey }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.chip, borderWidth: component.hairline, borderColor: c.bd }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: c.bd }}>
       {icon ? <Icon name={icon} s={sizes.iconXs} color={c.mut} /> : null}
       <T v="caption" w="medium" style={{ color: icon ? c.ink : c.mut }}>
         {label}
@@ -781,7 +780,6 @@ export function TextField({
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
   invalid?: boolean;
 }) {
-  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
@@ -888,7 +886,7 @@ export function TextField({
         marginHorizontal: -space[2],
         paddingHorizontal: space[2],
         borderWidth: badFrame ? 1 : 0,
-        borderRadius: nestField,
+        borderRadius: radius.field,
         borderColor: badFrame ? c.status.bad.text : "transparent",
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -896,7 +894,7 @@ export function TextField({
         gap: space[2],
       } : {
         minHeight: h,
-        borderRadius: nestField,
+        borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
         borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
@@ -920,7 +918,7 @@ export function TextField({
           testID={tid ? `${tid}-frame` : undefined}
         >
           <SvgPath
-            d={framePath(frameBox.w, frameBox.h, nestField, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
+            d={framePath(frameBox.w, frameBox.h, radius.field, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
             stroke={frameColor}
             strokeWidth={fw}
             fill="none"
@@ -995,7 +993,9 @@ export function TextField({
         // the attribute stays, so the field is still found by it
         // #4358 (design review А2): in a block the caption over the value names the field — the example only while focused too («Pasadena»,
         // «(555) 555-0100» at rest read as filled in)
-        placeholderTextColor={(isFloat && !showExample(fState)) || (capOk && !focused) ? "transparent" : c.mut}
+        // #4691 п.8 (DS §11 п.5, #3478): the caption over the value in a block names the field — no example in focus either («Фамилия»
+        // over the raised caption read as a second label)
+        placeholderTextColor={(isFloat || capOk) && !showExample(fState) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
@@ -1123,7 +1123,7 @@ export function Stepper({
       visibleHeight={b}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      style={{ width: b, height: b, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: 1, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}
+      style={{ width: b, height: b, borderRadius: radius.field, backgroundColor: c.surf2, borderWidth: 1, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}
     >
       <Icon name={icon} s={sizes.iconSm} />
     </Press>
@@ -1225,7 +1225,7 @@ function ChipsRow<K extends string>({ items, value, onChange, nowrap }: { items:
             style={{
               minHeight: h,
               paddingHorizontal: space[3],
-              borderRadius: radius.pill,
+              borderRadius: radius.filter,
               justifyContent: "center",
               // chosen: «Заливка» (DS «Выделение выбранного»); the unchosen keeps a hairline, no fill; yellow is the main action's alone (rule 2)
               ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
@@ -1278,7 +1278,7 @@ export function MultiChips<K extends string>({
             style={{
               minHeight: h,
               paddingHorizontal: space[3],
-              borderRadius: radius.pill,
+              borderRadius: radius.filter,
               justifyContent: "center",
               ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
               flexDirection: "row",

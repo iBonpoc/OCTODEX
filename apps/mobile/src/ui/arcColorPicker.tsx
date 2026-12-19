@@ -392,7 +392,7 @@ function ColorSample<K extends string>({
             <View style={{ flex: 1 }} />
           </Press>
           <View style={{ position: "absolute", top: insets.top + space[2], left: insets.left + space[4] }}>
-            <Glass solid style={{ borderRadius: radius.pill }}>
+            <Glass solid style={{ borderRadius: radius.button }}>
               <Button variant="ghost" icon="close" label={t("ui.arcPicker.close")} onPress={onClose} testID={`${testID}-close`} />
             </Glass>
           </View>

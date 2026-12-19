@@ -11,7 +11,7 @@ export function ActionTile({ icon, label, onPress, testID }: { icon: IconKey; la
   const { c } = useTheme();
   return (
     <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} containerStyle={{ flex: 1 }} style={{ alignItems: "center", gap: space[1], minHeight: size.hitMin }}>
-      <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.iconButton, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
         <Icon name={icon} />
       </View>
       <T v="caption" tone="mut" center>

@@ -13,8 +13,8 @@ const { pressUndo, sheetGone } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 const PLAN = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-// a 2×2 grey PNG: a plan the page can load without the network
-const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGNkYGD4z8DAwMgABXAGAB6AAgQ0lD9vAAAAAElFTkSuQmCC";
+const { planDataUri } = require("../planPng.cjs");
+const PNG = planDataUri(240, 320); // a plan-like photo: the screenshots show a plan, not a flat grey
 
 exports.run = async (h) => {
   const p = h.page;
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await waitFor(async () => !!(await row(mid)), "the measurement is in the phone's copy");
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const mrow = raw.db.moduleData.gutters.measurements.find((x) => x.id === mid);
-  mrow.underlay = { photoId: PLAN, corners: [[0.1, 0.08], [0.88, 0.12], [0.92, 0.9], [0.06, 0.86]], paper: "letter", landscape: false, scale: { a: [1, 1], b: [7, 1], lengthIn: 240 } };
+  mrow.underlay = { photoId: PLAN, corners: [[0.035, 0.025], [0.965, 0.025], [0.965, 0.975], [0.035, 0.975]], paper: "letter", landscape: false, scale: { a: [1, 1], b: [7, 1], lengthIn: 240 } };
   raw.db.files = [...(raw.db.files ?? []), { id: PLAN, kind: "photo", measurementId: mid, uri: PNG, at: new Date().toISOString() }];
   await h.seed(KEY, raw); // a page without the app: the running app cannot overwrite it on pagehide
   await h.go(`/module/gutters/draw?m=${mid}`);
@@ -71,6 +71,15 @@ exports.run = async (h) => {
   const style = () => p.getByTestId("draw-plan").locator("img").first().evaluate((i) => { const s = getComputedStyle(i.parentElement.parentElement); return { m: s.transform, o: s.opacity }; });
   await waitFor(async () => /matrix/.test((await style()).m), "С1: the plan lies through a matrix (not an unplaced photo) ");
   h.expect(Math.abs(Number((await style()).o) - 0.15) < 0.01 || Math.abs(Number((await style()).o) - 0.25) < 0.01, "С1: the pale default of the theme");
+  // the plan is where the person looks: the middle of the sheet lies inside the canvas, not off its edge (the view takes the sheet in — #3557)
+  const whereNow = () => p.getByTestId("draw-plan").locator("img").first().evaluate((i) => {
+    const el = i.parentElement.parentElement;
+    const box = el.parentElement.getBoundingClientRect(); // the layer reaches past the canvas by its pad: its own corner is the origin
+    const m = new DOMMatrix(getComputedStyle(el).transform);
+    const w = m.m14 * 500 + m.m24 * 500 + m.m44;
+    return [box.x + (m.m11 * 500 + m.m21 * 500 + m.m41) / w, box.y + (m.m12 * 500 + m.m22 * 500 + m.m42) / w, innerWidth, innerHeight];
+  });
+  await waitFor(async () => { const w = await whereNow(); return w[0] > 0 && w[0] < w[2] && w[1] > 0 && w[1] < w[3]; }, "С1: the middle of the plan is on the screen, not beyond its edge (the view takes the sheet in)");
   await h.shot("plan");
 
   await openLayers();

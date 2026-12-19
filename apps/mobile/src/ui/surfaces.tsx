@@ -8,8 +8,8 @@ import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
 import { gridRows } from "./gridRules";
-import { Children, Fragment, createContext, isValidElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { ColumnGapCtx, FORM_COLUMN_GAP, InBlockCtx, blockTop } from "./inBlock";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { ColumnGapCtx, FORM_COLUMN_GAP, blockTop } from "./inBlock";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute, type Href } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
@@ -169,7 +169,7 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
     return (
       <View style={{ gap: space[3] }}>
         {arr.map((ch, i) => (
-          <View key={i} style={{ zIndex: raise === i ? 10 : 0 }}>
+          <View key={i} style={{ zIndex: raise === i ? z.dragged : z.under }}>
             {ch}
           </View>
         ))}
@@ -181,12 +181,12 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   return (
     <View style={{ gap: space[3] }}>
       {gridRows(arr.length, cols).map((row, r) => (
-        <View key={r} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start", zIndex: raise !== undefined && row.includes(raise) ? 10 : 0 }}>
+        <View key={r} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start", zIndex: raise !== undefined && row.includes(raise) ? z.dragged : z.under }}>
           {row.map((i, k) =>
             i === null ? (
               <View key={`f${k}`} style={{ flex: 1, minWidth: 0 }} />
             ) : (
-              <View key={i} style={{ flex: 1, minWidth: 0, zIndex: raise === i ? 10 : 0 }}>
+              <View key={i} style={{ flex: 1, minWidth: 0, zIndex: raise === i ? z.dragged : z.under }}>
                 {arr[i]}
               </View>
             ),
@@ -207,19 +207,11 @@ export function SectionTitle({ title, right }: { title: string; right?: ReactNod
 }
 
 /**
- * A group of a form's fields. `block` (DS §11 п.17, founder 14.12, #4358 — «формы в блоках»): the fields stand in one card (`Card`,
- * rows with a hairline between them); a field in it draws no frame and no `in` plate of its own (`InBlockCtx`), its caption stands
- * small over the value; the title is above the card (`rhythm.headGap`), what the block is for — a caption under it (`note`).
- * Without `block` (forms not moved yet, sheets — their fields lie on the glass, §11 п.17б): the fields straight on the background,
- * the title a `SectionTitle` (a group without one keeps the same room above it); fields inside are `space[3]` apart.
+ * A group of a form's fields. `block` (DS §11 п.17; #4728, founder 19.12 #4729 — «всё в единой дизайн-системе»): a group with its
+ * heading (`rhythm.headGap` under it), the fields `space[3]` apart, each in its own frame with the label inside — no card around them
+ * (was #4358: rows of one card with no frames); what the group is for — a caption under it (`note`). Without `block` (forms not moved
+ * yet, sheets — §11 п.17б): the title a `SectionTitle` (a group without one keeps the same room above it).
  */
-/** #4358: the rows of a block — a fragment (`<>…</>`, a branch of the form) gives its own children, each a row with a line between */
-function blockRows(children: ReactNode): ReactNode[] {
-  return Children.toArray(children).flatMap((ch) =>
-    isValidElement<{ children?: ReactNode }>(ch) && ch.type === Fragment ? blockRows(ch.props.children) : [ch],
-  );
-}
-
 export function FieldGroup({
   title,
   right,
@@ -268,17 +260,12 @@ export function FieldGroup({
             </View>
           ) : null)}
           {block ? (
-            <InBlockCtx.Provider value>
-              <Card style={{ paddingVertical: 0, paddingHorizontal: rhythm.cardPad, gap: 0 }}>
-                {blockRows(children).map((ch, i) => (
-                  <View key={i}>
-                    {i ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.bd }} /> : null}
-                    <View style={{ paddingVertical: spaceHalf.tight }}>{ch}</View>
-                  </View>
-                ))}
-              </Card>
+            // founder 19.12 (#4729, #4728): «всё должно быть в единой дизайн-системе… как новый поставщик» — a block is a group with its
+            // title: each field keeps its own frame 44 with the label inside (DS §11 п.3), no card around them (was #4358: rows of one card)
+            <View style={{ gap: space[3] }}>
+              {children}
               {note ? <T v="caption" tone="mut">{note}</T> : null}
-            </InBlockCtx.Provider>
+            </View>
           ) : children}
         </View>
       </FieldGroupAnchorCtx.Provider>
@@ -373,7 +360,7 @@ export function Empty({ icon, title, hint, action, testID }: { icon: IconKey; ti
         style={{
           width: component.fab + space[4],
           height: component.fab + space[4],
-          borderRadius: radius.pill,
+          borderRadius: radius.inner,
           backgroundColor: c.surf2,
           alignItems: "center",
           justifyContent: "center",
@@ -415,7 +402,7 @@ export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the scre
           alignItems: "center",
           height: component.chip.h,
           paddingHorizontal: component.chip.px,
-          borderRadius: radius.pill,
+          borderRadius: radius.badge,
           backgroundColor: c.status.bad.fill,
           gap: space[1],
         }}
@@ -448,7 +435,7 @@ function SyncChip({ compact }: { compact?: boolean }) {
         alignSelf: compact ? "center" : "flex-start",
         height: component.chip.h,
         paddingHorizontal: component.chip.px,
-        borderRadius: radius.pill,
+        borderRadius: radius.badge,
         backgroundColor: tone.fill,
         gap: space[1],
       }}
@@ -833,7 +820,7 @@ export function Screen({
                 visibleHeight={component.button.md}
                 accessibilityRole="button"
                 accessibilityLabel={upLabel ? t("nav.backTo", { to: upLabel }) : t("common.back")}
-                style={{ width: component.button.md, height: component.button.md, borderRadius: radius.pill, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
+                style={{ width: component.button.md, height: component.button.md, borderRadius: radius.iconButton, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
               >
                 <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
               </Press>

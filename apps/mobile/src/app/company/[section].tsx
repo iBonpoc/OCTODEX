@@ -7,18 +7,20 @@ import * as ImageManipulator from "expo-image-manipulator";
 import { component, radius, space, size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Address, Company, CompanyContact, CompanyLicense, EntityType, LicenseKind } from "@/data/types";
-import { DOC_LANG_LABEL, DOC_LANGS, useI18n, type DictKey, type DocLang } from "@/i18n";
+import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
-import { Labeled, PctField } from "@/features/fields";
+import { Labeled } from "@/features/fields";
 import { SETUP_STEPS, stepHint, stepTitle, wizardSteps, type SetupStep } from "@/features/companySetup";
 import { tzLabel } from "@/features/scheduleSettings";
 import { logoFit } from "@/features/logoFit";
 import { ServiceCategoryEditor } from "@/features/ServiceCategoryPicker";
 import { CompanyTerms } from "@/features/CompanyTerms";
-import { Button, ChoiceChips, IconButton, ReadOnly, Segmented, StatusChip, Stepper, TextField, Toggle, useReadOnly } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, ReadOnly, StatusChip, TextField, Toggle, useReadOnly } from "@/ui/controls";
+import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
+import { FieldError } from "@/ui/requiredForm";
 import { StatusNote } from "@/ui/statusNote";
 import { useConfirm } from "@/ui/confirmDialog";
 import { useLeaveGuard } from "@/ui/templates";
@@ -59,6 +61,9 @@ export default function CompanySection() {
   const seesCosts = seeCosts(store.db, store.role, store.mode);
   const [mk, setMk] = useState<number | null>(c?.materialMarkupBps ?? null);
   const [mkBad, setMkBad] = useState(false);
+  // #4740: «Действует, дней» is typed (a field in its frame) — its own text while typing, the stored number on leaving
+  const [validText, setValidText] = useState(String(c?.estimate.validDays ?? ""));
+  const markupUnset = !ro && mk === null && c?.materialMarkupBps === undefined;
   const [dialog, ask] = useConfirm();
   const markupUndo = () =>
     step === "documents" && !ro && seesCosts && mk !== null && !mkBad && mk !== c?.materialMarkupBps ? store.setCompanyMaterialMarkup(mk) : null;
@@ -259,64 +264,59 @@ export default function CompanySection() {
 
       {step === "documents" ? (
         <>
-          <FieldGroup block title={t("co.docLanguage")} note={t("co.docLanguageHint")} testID="co-group-doclang">
-            <ChoiceChips<DocLang> value={draft.docLanguage ?? "en"} onChange={(v) => set({ docLanguage: v })} items={DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))} />
-          </FieldGroup>
-          <FieldGroup block title={t("co.blk.newEstimates")} testID="co-group-estimate">
-            <Stepper label={t("co.validDays")} value={draft.estimate.validDays} min={1} max={180} step={5} onChange={(v) => set({ estimate: { ...draft.estimate, validDays: v } })} />
-            {/* #4358 design review: the deposit's row — its caption small over the choice, as a field's in a block */}
-            <View style={{ gap: space[1] }}>
-              <T v="caption" tone="mut">{t("co.defaultDeposit")}</T>
-              <Segmented
-                full
-                value={draft.estimate.depositBps === null ? "none" : "pct"}
-                onChange={(k) => set({ estimate: { ...draft.estimate, depositBps: k === "none" ? null : 1000 } })}
-                items={[
-                  { key: "pct", label: t("ue.depositPct") },
-                  { key: "none", label: t("ue.none") },
-                ]}
-              />
-            </View>
-            {draft.estimate.depositBps !== null ? (
-              <PctField label={t("ue.depositPct")} float bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} />
-            ) : null}
-          </FieldGroup>
-          {seesCosts ? (
-            <FieldGroup block testID="co-group-markup" head={<MarkupTitle title={t("cmk.help.title")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />}>
-              {/* the founder (#4343): a company without its own number is asked for one — the fallback is said, not offered; said at the field itself (DS §13.2) */}
-              <MarkupInput
-                bps={mk}
-                onChange={setMk}
-                onBad={setMkBad}
-                label={t("cmk.label")}
-                testID="co-markup"
-                error={!ro && mk === null && c.materialMarkupBps === undefined ? t("cmk.unset", { pct: markupPct(companyMarkupBps(c)) }) : undefined}
-              />
-              {/* the founder 13.12: materials with markup 0 get the company's number only by this button — asked, with «Вернуть» */}
-              {!ro && c.materialMarkupBps !== undefined && mk === c.materialMarkupBps && candidates > 0 ? (
-                <View testID="co-markup-apply">
-                  <Button
-                    label={t("cmk.apply", { pct: markupPct(c.materialMarkupBps), n: String(candidates) })}
-                    variant="secondary"
-                    full
-                    onPress={applyMarkup}
-                  />
+          {/* #4740 (founder 18.12 #4691, 19.12): no «Язык документов» and no terms per language — he keeps his own templates in each
+              language; a client's language stays on the person (docLanguageFor), the company's stored default is kept as it is */}
+          {/* #4740 (founder 19.12: «зачем разделил на каждую строку… Valid days, депозит, маркап — на одной»): the three numbers of a new
+              estimate in one row, each in its frame with its label inside; the markup's «?» by the block's title; what is wrong — under the row */}
+          <FieldGroup block testID="co-group-estimate" head={seesCosts ? <MarkupTitle title={t("co.blk.newEstimates")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" /> : undefined} title={seesCosts ? undefined : t("co.blk.newEstimates")}>
+            <RowView style={{ gap: space[2], alignItems: "flex-start" }}>
+              <View testID="co-valid-days" style={{ flex: 1, minWidth: 0 }}>
+                <TextField
+                  type="integer"
+                  float
+                  label={t("co.validDays")}
+                  value={validText}
+                  onChangeText={(v) => {
+                    setValidText(v);
+                    const n = Number.parseInt(v, 10);
+                    if (Number.isFinite(n) && n >= 1) set({ estimate: { ...draft.estimate, validDays: Math.min(n, 180) } });
+                  }}
+                  onBlurText={() => setValidText(String(draft.estimate.validDays))}
+                />
+              </View>
+              {/* empty = no deposit (was «Процент | Нет» and a field under it) */}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <MarkupInput bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} label={t("company.depositPct")} emptyWord={t("ue.none").toLowerCase()} testID="co-deposit" />
+              </View>
+              {seesCosts ? (
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  {/* the founder (#4343): a company without its own number is asked for one — the fallback is said under the row (DS §13.2) */}
+                  <MarkupInput bps={mk} onChange={setMk} onBad={setMkBad} label={t("cmk.label")} testID="co-markup" invalid={markupUnset} />
                 </View>
               ) : null}
-            </FieldGroup>
-          ) : null}
-          <FieldGroup block title={t("co.tl.title")} note={t("co.tl.hint")} testID="co-group-terms">
-            <CompanyTerms noTitle noHint est={draft.estimate} onChange={(estimate) => set({ estimate })} />
+            </RowView>
+            {markupUnset ? <FieldError testID="co-markup-error" text={t("cmk.unset", { pct: markupPct(companyMarkupBps(c)) })} /> : null}
+            {/* the founder 13.12: materials with markup 0 get the company's number only by this button — asked, with «Вернуть» */}
+            {seesCosts && !ro && c.materialMarkupBps !== undefined && mk === c.materialMarkupBps && candidates > 0 ? (
+              <View testID="co-markup-apply">
+                <Button
+                  label={t("cmk.apply", { pct: markupPct(c.materialMarkupBps), n: String(candidates) })}
+                  variant="secondary"
+                  full
+                  onPress={applyMarkup}
+                />
+              </View>
+            ) : null}
+          </FieldGroup>
+          <FieldGroup block title={t("co.tl.title")} testID="co-group-terms">
+            <CompanyTerms noTitle noHint oneLang est={draft.estimate} onChange={(estimate) => set({ estimate })} />
           </FieldGroup>
           <FieldGroup block title={t("co.payment")} testID="co-group-payment">
             {/* #3866 (spec 82 §6, §14.3): «Срок оплаты счетов» — a change order's new invoice is due by it */}
-            <T v="body">{t("co.invoiceDue")}</T>
-            <T v="caption" tone="mut">
-              {t("co.invoiceDueHint")}
-            </T>
-            <Segmented
-              full
+            {/* #4740: one way for every field — «Срок оплаты счетов · Net 15 ⌄» in its frame (was a paragraph, a hint and a segment) */}
+            <SelectField<string>
               testID="co-invoice-due"
+              label={t("co.invoiceDue")}
               value={String(draft.payment.invoiceDueDays ?? 0)}
               onChange={(k) => set({ payment: { ...draft.payment, invoiceDueDays: Number(k) } })}
               items={[
@@ -325,8 +325,8 @@ export default function CompanySection() {
                 { key: "30", label: t("co.invoiceDue30") },
               ]}
             />
-            <TextField type="email" value={draft.payment.zelle ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, zelle: v } })} placeholder={t("co.zelle")} />
-            <TextField type="company" value={draft.payment.checkPayableTo ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, checkPayableTo: v } })} placeholder={t("co.checkTo")} />
+            <TextField type="email" float label={t("co.zelle")} value={draft.payment.zelle ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, zelle: v } })} />
+            <TextField type="company" float label={t("co.checkTo")} value={draft.payment.checkPayableTo ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, checkPayableTo: v } })} />
           </FieldGroup>
         </>
       ) : null}
@@ -601,7 +601,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
             <TextField type="color" value={hex} onChangeText={(v) => set({ brand: { ...draft.brand, color: v.trim() || undefined } })} placeholder="#1E6FD9" />
           </View>
           {validHex ? (
-            <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.pill, backgroundColor: hex }} accessibilityLabel={hex} />
+            <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.button, backgroundColor: hex }} accessibilityLabel={hex} />
           ) : null}
         </RowView>
         <T v="caption" tone="mut">

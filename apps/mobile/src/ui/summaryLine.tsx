@@ -67,7 +67,7 @@ export function SummaryLine({ items, testID }: { items: SummaryItem[]; testID?: 
       </View>
       {items.slice(0, fit.shown).map((x, i) => {
         const body = (
-          <View onLayout={keep(i)} style={{ flexDirection: "row", alignItems: "center", gap: space[1], flexShrink: fit.shown === 1 ? 1 : 0, ...(x.onPress ? { paddingHorizontal: space[1], borderRadius: radius.pill, backgroundColor: x.selected ? c.surf2 : undefined } : null) }}>
+          <View onLayout={keep(i)} style={{ flexDirection: "row", alignItems: "center", gap: space[1], flexShrink: fit.shown === 1 ? 1 : 0, ...(x.onPress ? { paddingHorizontal: space[1], borderRadius: radius.filter, backgroundColor: x.selected ? c.surf2 : undefined } : null) }}>
             {x.status ? <Icon name={statusIcon[x.status]} s={size.iconXs} color={c.status[x.status].text} /> : null}
             <T v="caption" tone="mut" numberOfLines={1}>
               {x.label}
