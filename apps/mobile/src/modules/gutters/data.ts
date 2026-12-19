@@ -11,6 +11,9 @@
  *   photo.remove      {id}  deleted_at of that files row; no key
  *   photo.retry       {id, uri} «Повторить» on a photo the cloud refused (#1441): its file sent again, as the core's photo.retry;
  *                           an older build without this kind never queued one (only this build offers «Повторить»)
+ *   measurement.underlay {id, underlay|null} «Чертёж по фото» (#3557, spec 83 §8 №1): the underlay column only, coalesceKey
+ *                           `underlay:<id>`; after photo.add — the server's trigger wants the photo's row; its refusal does not take
+ *                           the measurement's save with it. measurement.save never carries the underlay (old phones keep it, T492)
  *   revision.add      {r}   a snapshot when «Смета» / «Обновить смету» is pressed (M8b, П23.8): insert or nothing (a replay
  *                           adds nothing); the number is the server's (trigger t03, T98) — the phone sends 1
  * The photos live in the core's DB.files (one list of files), the measurement only names them.
@@ -26,9 +29,10 @@ import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
 import { liveUri } from "@/features/photoUri";
+import { underlayFromJson, type Underlay } from "./canvas/underlay";
 
 export const KEY = "gutters";
-export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add" } as const;
+export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add", mUnderlay: "measurement.underlay" } as const;
 
 export interface GutterData {
   measurements: MeasurementRow[];
@@ -156,6 +160,10 @@ export function rebuildOp(op: { kind: string; payload: Record<string, unknown> }
     const id = (op.payload.m as { id?: unknown } | undefined)?.id;
     const m = g.measurements.find((x) => x.id === id);
     return m ? { ...op.payload, m: ownFields(m) } : null;
+  }
+  if (op.kind === K.mUnderlay) {
+    const m = g.measurements.find((x) => x.id === op.payload.id);
+    return m ? { id: m.id, underlay: m.underlay ?? null } : null;
   }
   if (op.kind === K.eSave) {
     const id = (op.payload.e as { id?: unknown } | undefined)?.id;
@@ -305,6 +313,7 @@ const CONF = new Set(["auto", "drawn", "taped"]);
 export function measurementFromRow(r: Record<string, unknown>): MeasurementRow | null {
   const id = str(r.id);
   if (!id) return null;
+  const u = underlayFromJson(r.underlay);
   return {
     id,
     label: str(r.label),
@@ -312,6 +321,7 @@ export function measurementFromRow(r: Record<string, unknown>): MeasurementRow |
     propertyId: str(r.property_id),
     leadId: str(r.lead_id),
     accuracy: r.accuracy === "tape" ? "tape" : "rough",
+    ...(u ? { underlay: u } : {}),
     ...(str(r.updated_at) ? { updatedAt: str(r.updated_at)! } : {}),
   };
 }
@@ -333,7 +343,7 @@ export function elementFromRow(r: Record<string, unknown>): ElementRow | null {
 /** ModuleDef.load: the company's live measurements and their live elements (RLS: what this person sees) */
 export async function loadGutters(read: ModuleRead): Promise<GutterData> {
   const [ms, es] = await Promise.all([
-    read.live("gutter_measurements", "id, property_id, lead_id, label, status, accuracy, updated_at"),
+    read.live("gutter_measurements", "id, property_id, lead_id, label, status, accuracy, underlay, updated_at"),
     read.live("gutter_measurement_elements", "id, measurement_id, kind, geom, attrs, confidence"),
   ]);
   const measurements = ms.map(measurementFromRow).filter((x): x is MeasurementRow => !!x);
@@ -343,10 +353,12 @@ export async function loadGutters(read: ModuleRead): Promise<GutterData> {
 }
 
 /* ---------- photos (spec П21.10) ---------- */
-/** the photos of a measurement (elementId undefined), of one element (an id), newest last */
-export function photosOf(db: Pick<DB, "files">, measurementId: string, elementId?: string | null): FileItem[] {
+/** the photos of a measurement (elementId undefined), of one element (an id), newest last; the plan under the drawing is not one of
+ *  them (#3557, spec 83 §8 №2: it is the underlay's, «Убрать чертёж» takes it away) */
+export function photosOf(db: Pick<DB, "files"> & Partial<Pick<DB, "moduleData">>, measurementId: string, elementId?: string | null): FileItem[] {
+  const plan = gutterData(db).measurements.find((m) => m.id === measurementId)?.underlay?.photoId;
   return (db.files ?? [])
-    .filter((f) => f.kind === "photo" && f.measurementId === measurementId && (elementId === undefined ? !f.elementId : f.elementId === elementId))
+    .filter((f) => f.kind === "photo" && f.measurementId === measurementId && f.id !== plan && (elementId === undefined ? !f.elementId : f.elementId === elementId))
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
@@ -379,6 +391,19 @@ export function removePhoto(store: ModuleStore, id: string) {
   return asUndo(store.moduleOp(KEY, { kind: K.pRemove, payload: { id }, apply: (d) => ({ ...d, files: (d.files ?? []).filter((y) => y.id !== id) }) }));
 }
 
+/* ---------- «Чертёж по фото» (#3557, spec 83 §8) ---------- */
+/** «по чертежу — проверьте на месте» (§5.1 п.5, §8 №6): drawn over a plan and not checked with a tape — worked out, no new value */
+export const byPlan = (m: Pick<MeasurementRow, "underlay" | "accuracy">) => !!m.underlay && m.accuracy !== "tape";
+
+/** the underlay put, changed or (null) taken away — its own op (§8 №1); the same again or an unknown measurement — nothing */
+export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null): GuardedUndo | null {
+  const m = gutterData(store.db).measurements.find((x) => x.id === ref);
+  if (!m || JSON.stringify(m.underlay ?? null) === JSON.stringify(u)) return null;
+  const { underlay: _old, ...rest } = m;
+  const next: MeasurementRow = u ? { ...rest, underlay: u } : rest;
+  return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: u }, apply: (d) => withGutterData(d, putMeasurement(next)), coalesceKey: `underlay:${m.id}` }));
+}
+
 /* ---------- module.op → the server ---------- */
 export const measurementToDb = (m: MeasurementRow, companyId: string) => ({
   id: m.id, company_id: companyId, property_id: m.propertyId ?? null, lead_id: m.leadId ?? null, label: m.label, status: m.status, ...(m.accuracy ? { accuracy: m.accuracy } : {}), deleted_at: null,
@@ -397,6 +422,12 @@ export const guttersOps: ModuleOpHandler = async (op, { companyId, run }) => {
       const m = isObj(p.m) ? measurementFromRow({ ...p.m, property_id: p.m.propertyId, lead_id: p.m.leadId }) : null;
       if (!m) throw bad("measurement.save without a measurement");
       return run(supabase.from("gutter_measurements").upsert(measurementToDb(m, companyId), { onConflict: "id" }));
+    }
+    case K.mUnderlay: {
+      const id = str(p.id);
+      const u = p.underlay === null ? null : underlayFromJson(p.underlay);
+      if (!id || (u === null && p.underlay !== null)) throw bad("measurement.underlay without a measurement or an underlay");
+      return run(supabase.from("gutter_measurements").update({ underlay: u }).eq("id", id).eq("company_id", companyId));
     }
     case K.eSave: {
       const e = isObj(p.e) ? elementFromRow({ ...p.e, measurement_id: p.e.measurementId }) : null;
