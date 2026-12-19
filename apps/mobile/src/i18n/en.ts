@@ -4861,6 +4861,14 @@ export const en: Dict = {
   "mod.gutters.draw.layer.labels": "Labels (lengths, angles)",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Downspout marks and labels",
+  // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
+  "mod.gutters.plan.title": "Drawing",
+  "mod.gutters.plan.show": "Show the plan",
+  "mod.gutters.plan.opacity": "Plan brightness",
+  "mod.gutters.plan.opacityHint": "Brighter — the plan shows more, the drawing's lines fade",
+  "mod.gutters.plan.remove": "Remove the plan",
+  "mod.gutters.plan.removed": "Plan removed",
+  "mod.gutters.plan.tooBig": "The plan is too large to save this change. Remove the plan and add it again.",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Loading the measurement…",
   "mod.gutters.draw.loadingOffline": "The measurement will load when you are online",
@@ -6790,4 +6798,6 @@ export const en: Dict = {
   "e4590.pickMany": "Select several",
   // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
   "plan.rej.notPaid": "The plan is not paid — the change waits on this phone and is saved right after the payment. Nothing is lost",
+  // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
+  "plan.rej.title": "Changes not on the server yet: the plan is not paid ({count})",
 };

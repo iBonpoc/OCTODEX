@@ -11,6 +11,7 @@
  * Pure: test/outboxParked.test.ts.
  */
 import { mineOf, type Owner, type OwnedItem } from "./outboxOwner";
+import { createdOf, refsOf, uuidsOf } from "./outboxDeps";
 import type { CompanyModule } from "@/modules/registry";
 
 /**
@@ -49,7 +50,12 @@ export function sendableOf(items: readonly OwnedItem[], who: Owner | null): read
   if (!who) return items;
   // the company plan is not paid: every change of the person waits — the parked ones and any later one (#3371 PR-D1)
   // — but what the server takes in an unpaid company (S93а) goes on unless it was refused itself
-  if (tariffParked(items, who)) return items.filter((o) => !isMine(o, who) || (!o.parked && tariffExemptOp(o.op)));
+  // — but what the server takes in an unpaid company (S93а) goes on unless it was refused itself or is about something a
+  // waiting change makes (a payment on an invoice issued without the network: review of #4722 Б1)
+  if (tariffParked(items, who)) {
+    const made = madeByParked(items, who);
+    return items.filter((o) => !isMine(o, who) || (!o.parked && tariffExemptOp(o.op) && !about(o, made)));
+  }
   const parked = parkedModules(items, who);
   if (!parked.size) return items;
   return items.filter((o) => !(isMine(o, who) && waitsParked(o, parked)));
@@ -108,8 +114,24 @@ export function unparkUsable(
 // the phone's clock (the same rule as a module's, №1 above).
 
 /** the company's plan as a read shows it (Company.plan), in one string */
-export const planRowSig = (plan: { status: string; readOnlySince?: string | null; rowVersion?: number } | undefined | null): string =>
-  plan ? [plan.status, plan.readOnlySince ?? "", plan.rowVersion ?? 0].join("|") : "";
+export const planRowSig = (plan: {
+  status: string; readOnlySince?: string | null; rowVersion?: number; trialEndsAt?: string | null; paidUntil?: string | null; graceUntil?: string | null;
+} | undefined | null): string =>
+  // the terms too (review of #4722 Б2): a renewal may move only paid_until / trial_ends_at / grace_until, the row's version stays
+  plan ? [plan.status, plan.readOnlySince ?? "", plan.rowVersion ?? 0, plan.trialEndsAt ?? "", plan.paidUntil ?? "", plan.graceUntil ?? ""].join("|") : "";
+
+/** what the person's parked changes make (lowercase ids) */
+function madeByParked(items: readonly OwnedItem[], who: Owner | null): Set<string> {
+  const made = new Set<string>();
+  for (const o of mineOf(items, who)) if (o.parked) createdOf(o).forEach((x) => made.add(x));
+  return made;
+}
+/** the op is about (or refers to) something in `made` and is not what makes it */
+const about = (o: OwnedItem, made: ReadonlySet<string>): boolean => {
+  if (!made.size) return false;
+  const own = createdOf(o);
+  return [...uuidsOf(o.op), ...refsOf(o.op)].some((x) => made.has(x) && !own.has(x));
+};
 
 /**
  * What the server takes in an unpaid company (spec 44 §7.1, S93а; app.tg_tariff_guard of #4675 / #4700): a payment on an
@@ -125,7 +147,9 @@ export const tariffParked = (items: readonly OwnedItem[], who: Owner | null): bo
 
 /** how many of the person's changes wait for the plan (the card and the banner say it): all of them while it is parked */
 export const tariffParkedCount = (items: readonly OwnedItem[], who: Owner | null): number =>
-  tariffParked(items, who) ? mineOf(items, who).filter((o) => isTariffParked(o) || (!o.parked && !tariffExemptOp(o.op))).length : 0;
+  tariffParked(items, who)
+    ? ((made) => mineOf(items, who).filter((o) => isTariffParked(o) || (!o.parked && (!tariffExemptOp(o.op) || about(o, made)))).length)(madeByParked(items, who))
+    : 0;
 
 /**
  * The server said «tariff» to `refusedId`: every waiting change of the person in this company is parked against the plan
@@ -134,8 +158,11 @@ export const tariffParkedCount = (items: readonly OwnedItem[], who: Owner | null
  */
 export function parkTariffOps(items: readonly OwnedItem[], who: Owner | null, rowSig: string, refusedId?: string): { items: OwnedItem[]; parked: OwnedItem[] } {
   const parked: OwnedItem[] = [];
+  // what the parked changes make, in the queue's order: an exempt op about it waits with them (review of #4722 Б1)
+  const made = madeByParked(items, who);
   const out = items.map((o) => {
-    if (!who || !isMine(o, who) || isModuleParked(o) || (tariffExemptOp(o.op) && o.id !== refusedId)) return o;
+    if (!who || !isMine(o, who) || isModuleParked(o) || (tariffExemptOp(o.op) && o.id !== refusedId && !about(o, made))) return o;
+    createdOf(o).forEach((x) => made.add(x));
     const { fails: _f, failSince: _s, stuck: _st, error: _e, ...rest } = o;
     const p: OwnedItem = { ...rest, tries: 0, parked: true, parkedFor: TARIFF_MARK + rowSig };
     parked.push(p);

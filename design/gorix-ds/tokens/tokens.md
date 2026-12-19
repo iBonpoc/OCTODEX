@@ -391,6 +391,13 @@
 | `component.brand.intro` | 200 |
 | `component.estRow.qty` | 80 |
 | `component.estRow.unit` | 88 |
+| `component.cardBar.h` | 52 |
+| `component.cardBar.side` | 60 |
+| `component.cardBar.icon` | 20 |
+| `component.cardBar.mainText` | 16 |
+| `component.cardBar.hintIcon` | 15 |
+| `component.cardBar.padTop` | 8 |
+| `component.cardBar.padBottom` | 30 |
 | `component.hairline` | 1 |
 | `component.dragHandle` | 16 |
 | `component.liftShadow` | 0.35 |
