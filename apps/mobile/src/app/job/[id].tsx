@@ -45,7 +45,9 @@ import { useConfirm } from "@/ui/confirmDialog";
 import { visitStatus } from "@/features/visits";
 import { Button, IconButton, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
-import { Card, Empty, Screen, SectionTitle } from "@/ui/surfaces";
+import { Card, Empty, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
+import { CardBar } from "@/ui/actionBar";
+import { cardSide } from "@/features/card/cardSide";
 import { fabItems } from "@/nav/sections";
 import { FilterBar } from "@/ui/filterBar";
 import { Banner } from "@/ui/banner";
@@ -159,6 +161,8 @@ export default function JobScreen() {
     setFocusNote(false);
     setTab(k);
   }, []);
+  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the summary
+  const footerOn = useFooterShown();
   const j = findJob(db, id);
   if (!j)
     return (
@@ -347,6 +351,8 @@ export default function JobScreen() {
   };
   // «⋯»: rare and dangerous, «Отменить работу…» red and last; #4102 п.2: the number left it (it stands over the name) — 6 items, DS menuMaxRows
   const more: MoreAction = [
+    // with the bar the step pair is gone from the summary — the awaiting-done question's second answer is here (one step — one place)
+    ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
     ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
     // #4295: «Наряд» by its name too — the round «PDF» sits by the estimate's sum, a director may expect prices there
     { key: "workOrder", label: t("wo.open"), icon: "doc" as const, place: "send" as const, testID: "job-act-work-order" },
@@ -360,7 +366,8 @@ export default function JobScreen() {
   ];
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
-    if (k === "enRoute") enRoute();
+    if (k === "stepSecond") step?.second?.onPress();
+    else if (k === "enRoute") enRoute();
     else if (k === "workOrder") void workOrder();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
@@ -401,7 +408,8 @@ export default function JobScreen() {
       name={who ?? ""}
       places={p ? [{ id: p.id, title: propertyTitle(p), sub: p.city || undefined, addr }] : []}
       onContact={onFoldContact}
-      related={{ of: { type: "job", id: j.id }, hide: ["customer", "property", "job"] }}
+      // with the bottom bar (a phone) the client's row is gone — the client and the property are the «⌄» panel's «Связано» rows
+      related={{ of: { type: "job", id: j.id }, hide: footerOn ? ["job"] : ["customer", "property", "job"] }}
       facts={
         // one group of rows (design review PR2): «Команда · Тип работы · Метки · Направление»
         <View testID="job-kind">
@@ -449,8 +457,8 @@ export default function JobScreen() {
               .join(" · ")
           : undefined
       }
-      main={step ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
-      second={step?.second ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
+      main={step && !footerOn ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
+      second={step?.second && !footerOn ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
       // #4260: «Наряд» — the job's paper for the crew, no prices (as the estimate's and the invoice's PDF circle); in the app's language
       square={{ icon: "doc", glyph: "PDF", a11y: t("wo.open"), onPress: () => void workOrder(), testID: "job-pdf" }}
     />
@@ -459,7 +467,7 @@ export default function JobScreen() {
   // the title's tail stands before it (with them it is the summary's «what it is», as the invoice's)
   // the visit's day and time never break inside (review #4085: «11:00 / PM» on 390) — the line wraps between its parts
   const keep = (x: string) => x.replace(/ /g, "\u00a0");
-  const fact = [figs ? undefined : headRest, next ? t("proto.job.nextVisit", { when: keep(nextWhen), who: nextWho }) : step?.main.reason].filter(Boolean).join(" · ") || undefined;
+  const fact = [figs ? undefined : headRest, next ? t("proto.job.nextVisit", { when: keep(nextWhen), who: nextWho }) : footerOn ? undefined : step?.main.reason].filter(Boolean).join(" · ") || undefined;
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
   // «Доп. работы №N · CO-0001 · статус · +$X» — the money only for who sees it (the tech: number, status and word, §14.5)
@@ -808,6 +816,26 @@ export default function JobScreen() {
                   ? photosSection
                   : notesSection;
 
+  // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
+  const cardBar = footerOn ? (
+    <CardBar
+      testID="job-bar"
+      hint={step?.main.reason ? { text: step.main.reason, tone: "info" } : undefined}
+      side={cardSide({
+        t,
+        id: "job-contact",
+        name: c?.name ?? "",
+        phone: tel || undefined,
+        address: addr || undefined,
+        onCall: () => call(),
+        onText: () => sms(),
+        onRoute: route,
+        onFixPhone: () => (c && canOpen(store.role, `/client/${c.id}`) ? router.push(`/client/${c.id}`) : toast.show(t("w2b.client.noPhone"))),
+        onFixAddress: () => (p && canOpen(store.role, `/property/${p.id}`) ? router.push(`/property/${p.id}`) : toast.show(t("w2b.client.noPhone"))),
+      })}
+      main={step ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : undefined}
+    />
+  ) : undefined;
   return (
     <>
       {dialog}
@@ -830,7 +858,8 @@ export default function JobScreen() {
         // DS §12.13.0 part 2 (#3770: the status under the name in its tone): «◷ Запланирована · Ближайший выезд: …» — one whole line
         subtitle={fact}
         statusLine
-        contact={look === "line" ? undefined : contact}
+        contact={look === "line" || footerOn ? undefined : contact}
+        cardBar={cardBar}
         summary={look === "line" ? undefined : summary}
         sections={look === "line" ? [] : ordered.map((k) => ({ key: k, label: t(SECTION_LABEL[k]), count: counts[k] || undefined }))}
         section={current}
@@ -842,7 +871,7 @@ export default function JobScreen() {
         onCreate={onCreate}
       >
         {look === "line" ? (
-          <JobLine jobId={j.id} showMoney={showMoney} main={step?.main} add={create?.items ?? []} onAdd={onCreate} />
+          <JobLine jobId={j.id} showMoney={showMoney} main={footerOn ? undefined : step?.main} add={create?.items ?? []} onAdd={onCreate} />
         ) : (
           <View testID={`job-section-${current}`} style={{ gap: space[3] }}>
             {body}

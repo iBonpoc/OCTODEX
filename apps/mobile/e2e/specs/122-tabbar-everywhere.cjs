@@ -97,7 +97,8 @@ exports.run = async (h) => {
     await p.getByRole("button", { name: /^Назад/ }).locator("visible=true").first().click();
     await p.waitForTimeout(700);
     h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `left the visit in the app (${p.url()})`);
-    h.expect((await bars()) === 1, "the bar is back on the next screen");
+    // the next screen is the job — its own bottom bar since #4692, no tab bar
+    h.expect((await bars()) === 0 && (await p.getByTestId("job-bar").locator("visible=true").count()) === 1, "the next screen (the job card): its own bottom bar");
 
     // a tab over an unsaved form (review #274: a new lead → «this number is already there» → the client's card → a tab dropped the form):
     // since #4692 the cards of a lead and a client have their own bottom bar and NO tab bar — the way to drop the form by a tab is closed;

@@ -42,7 +42,9 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("related-estimate").locator("visible=true").count()) === 0, "tech: no estimate link (money)");
   // phone: «‹» goes where you came from (#4015 PR 3, DS §12.13 п.1) — here the visit, so the client's row of the head names the client
   // (#4015 PR 6, DS §12.13.0 part 3: `job-contact`, the tap opens the client); 820 / 1280: the client is the trail's crumb (the address bar)
-  const clientLink = h.layout.width >= 820 ? p.locator('[data-testid^="crumb-/client/"]').locator("visible=true").first() : tid("job-contact");
+  // 390 (#4692): the job card has its own bottom bar — the client is the «⌄» panel's «Связано» row
+  if (h.layout.width < 820) await require("../objectScreen.cjs").objOpenHead(p, "job-head");
+  const clientLink = h.layout.width >= 820 ? p.locator('[data-testid^="crumb-/client/"]').locator("visible=true").first() : tid("related-customer");
   h.expect(((await clientLink.getAttribute("aria-label")) ?? "").includes(cust.name) || (await clientLink.innerText()).includes(cust.name), `the job's header names its client (${cust.name})`);
   await clientLink.click();
   await p.waitForURL((u) => u.pathname === `/client/${cust.id}`, { timeout: 8000 });
