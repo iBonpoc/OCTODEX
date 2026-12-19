@@ -23,12 +23,23 @@ import { CUSTOMER_STATUSES, ESTIMATE_STATUSES, JOB_STATUSES, LEAD_STATUSES } fro
 import { canBill } from "@/features/billRights";
 import { canPlan } from "@/features/schedule";
 import { buttonNeed } from "@/ui/pairLayout";
+import type { Lead } from "@/data/types";
+import type { LeadTurn } from "@/features/leads";
+import { leadStepOf, type LeadStep } from "@/features/lead/leadRows";
 
 export type CardKind = "lead" | "estimate" | "job" | "invoice" | "client";
 
 /** What the main button does. `name` — the contact's first name for «Remind <name>»; `cents` — the sum for «Collect $X». */
 export type MainAction =
   | { key: "book_visit" }
+  // the lead's own ladder (#4810 part 2): the turn the card is in — the client wrote / called, who is not served, what next, waiting, a task, snoozed, closed
+  | { key: "reply" }
+  | { key: "open_client" }
+  | { key: "next" }
+  | { key: "low_or_wait" }
+  | { key: "tasks"; done?: boolean }
+  | { key: "unsnooze" }
+  | { key: "reopen" }
   | { key: "on_my_way" }
   | { key: "start_measurement" }
   | { key: "create_estimate" }
@@ -91,40 +102,84 @@ export interface LeadFacts {
   firstName?: string;
   /** today's estimate visit of the lead */
   visitToday?: VisitToday;
-  /** a draft estimate worth sending (> $0, leads.hasEstimateWork) */
-  draftToSend?: boolean;
   /** the client has a phone or an email: «Remind» leads somewhere */
   reachable?: boolean;
   /** won: the job already has a visit */
   jobScheduled?: boolean;
+  /**
+   * The «turn» of the lead (features/leads.leadTurn) and what is known of it — the facts the ladder asks (#4810 part 2; the founder's
+   * and the manager's decisions of 16.12 stand: #4491 / #4498 / #4529 / #4530 / #2760 / #4473): the client's message or a missed call
+   * first; a client we do not serve; the module's «Сделать смету»; a ready draft before «Reply»; waiting; a task; snoozed; closed.
+   */
+  lead: Pick<Lead, "status" | "customerId" | "receivedAt" | "lastInboundAt">;
+  turn: LeadTurn;
+  servable: boolean;
+  /** the module's step from its thing («Make / Update an estimate»); only for who may make one here */
+  module?: "make" | "update";
+  /** a draft estimate of the lead exists (for who may send it) and it is empty ($0) */
+  draft?: boolean;
+  draftEmpty?: boolean;
+  lostReason?: boolean;
+}
+/** the ladder's step and the action it means; `step` words the hint's reason (the card), `action` is the one main button */
+export interface LeadMainResult {
+  action: MainAction | null;
+  step: LeadStep | null;
 }
 /**
- * new / replied → Book visit (SPEC, founder 18.12); booked → Create estimate (Send when a draft is ready; a module's step from
- * its thing is the same «Create estimate»); on the visit day, for the one on it: On my way → Start measurement → Create estimate;
- * estimate_sent → Remind <name> (office, reachable client); won → Schedule job (office) / Open job once scheduled;
- * lost / declined → none (back — the status menu).
+ * ONE source of the lead's main button (rule 34): the turn's ladder first (`leadStepOf`, the decisions of 16.12 — a client who wrote
+ * or called is answered before anything; a ready draft goes before «Reply»; «What next?», «Lost or wait?», a task, snoozed, closed),
+ * then the table of the template over it: a NEW lead the office has not booked — «Book visit» (SPEC, founder 18.12); booked, on the
+ * visit day, for the one on it — On my way → Start measurement; a sent estimate — «Remind <name>» (office, reachable client); won —
+ * Schedule job (office) / Open job once scheduled. A tech never books (his first step stays «Reply»).
  */
-export function leadMain(f: LeadFacts): MainAction | null {
-  switch (f.status) {
-    case "new":
-    case "replied":
-      return { key: "book_visit" };
-    case "booked": {
-      if (f.draftToSend) return { key: "send" };
-      const v = f.visitToday;
-      if (v?.onVisit && v.step === "scheduled") return { key: "on_my_way" };
-      if (v?.onVisit && v.step === "en_route") return { key: "start_measurement" };
-      return { key: "create_estimate" };
+export function leadMainWithStep(f: LeadFacts): LeadMainResult {
+  const step = leadStepOf(f.lead, f.turn, {
+    servable: f.servable,
+    tech: isTech(f.role),
+    lostReason: f.lostReason,
+    ...(f.module ? { module: f.module } : {}),
+    draft: f.draft,
+    draftEmpty: f.draftEmpty,
+  });
+  const done = (action: MainAction | null): LeadMainResult => ({ action, step });
+  if (f.status === "won") return done(f.jobScheduled ? { key: "open_job" } : isOffice(f.role) ? { key: "schedule_job" } : step === "client" ? { key: "open_client" } : null);
+  switch (step) {
+    case null:
+      return done(null);
+    case "reply": {
+      // «Book visit» only for a lead nobody has talked to: a call we missed or a second message from the client is answered first (#4530, #4498)
+      const missed = f.turn.kind === "reply" && !!f.turn.missedIn;
+      const wroteAgain = !!f.lead.lastInboundAt && f.lead.lastInboundAt > f.lead.receivedAt;
+      return done(f.status === "new" && isOffice(f.role) && !missed && !wroteAgain ? { key: "book_visit" } : { key: "reply" });
     }
-    case "estimate_sent":
-      return isOffice(f.role) && f.reachable !== false ? { key: "remind", name: f.firstName } : null;
-    case "won":
-      if (f.jobScheduled) return { key: "open_job" };
-      return isOffice(f.role) ? { key: "schedule_job" } : null;
-    default:
-      return null;
+    case "client":
+      return done({ key: "open_client" });
+    case "next":
+      return done({ key: "next" });
+    case "lowOrWait":
+      return done({ key: "low_or_wait" });
+    case "remind":
+      return done(isOffice(f.role) && f.reachable !== false ? { key: "remind", name: f.firstName } : { key: "next" });
+    case "module":
+      return done({ key: "create_estimate" });
+    case "send":
+      return done({ key: "send" });
+    case "estimate":
+    case "tasks": {
+      // the visit day, for the one on the visit: the visit's own step first (a tech has no estimate step: his is the visit)
+      const v = f.visitToday;
+      if (f.status === "booked" && v?.onVisit && v.step === "scheduled") return done({ key: "on_my_way" });
+      if (f.status === "booked" && v?.onVisit && v.step === "en_route") return done({ key: "start_measurement" });
+      return done(step === "estimate" ? { key: "create_estimate" } : { key: "tasks" });
+    }
+    case "unsnooze":
+      return done({ key: "unsnooze" });
+    case "reopen":
+      return done({ key: "reopen" });
   }
 }
+export const leadMain = (f: LeadFacts): MainAction | null => leadMainWithStep(f).action;
 
 /* ---------- estimate ---------- */
 export interface EstimateFacts {

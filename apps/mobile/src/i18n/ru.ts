@@ -6868,6 +6868,13 @@ export const ru = {
 
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Записать на оценку",
+  "card.main.reply": "Ответить",
+  "card.main.open_client": "Открыть клиента",
+  "card.main.next": "Что дальше?",
+  "card.main.low_or_wait": "Потерян или подождать?",
+  "card.main.tasks": "Задачи",
+  "card.main.unsnooze": "Вернуть сейчас",
+  "card.main.reopen": "Вернуть в работу",
   "card.main.on_my_way": "Выезжаю",
   "card.main.start_measurement": "Начать замер",
   "card.main.create_estimate": "Составить смету",

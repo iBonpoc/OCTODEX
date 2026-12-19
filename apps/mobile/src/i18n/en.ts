@@ -6867,6 +6867,13 @@ export const en: Dict = {
 
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Book visit",
+  "card.main.reply": "Reply",
+  "card.main.open_client": "Open client",
+  "card.main.next": "What next?",
+  "card.main.low_or_wait": "Lost or wait?",
+  "card.main.tasks": "Tasks",
+  "card.main.unsnooze": "Bring back now",
+  "card.main.reopen": "Reopen",
   "card.main.on_my_way": "On my way",
   "card.main.start_measurement": "Start measurement",
   "card.main.create_estimate": "Create estimate",

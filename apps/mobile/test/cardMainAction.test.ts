@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { motion } from "@octo/design-tokens";
 import { CUSTOMER_STATUSES, ESTIMATE_STATUSES, JOB_STATUSES, LEAD_STATUSES, type Role } from "../src/data/types";
 import {
+  type LeadFacts,
   UNDO_MS,
   cardHint,
   clientMain,
@@ -23,41 +24,85 @@ const OFFICE: Role[] = ["director", "dispatcher"];
 const keyOf = (a: { key: string } | null) => a?.key ?? null;
 const onIt = (step: "scheduled" | "en_route" | "on_site" | "working" | "signed" | "paid" | "done") => ({ step, onVisit: true });
 
-describe("card template: lead main button", () => {
-  it("new and replied → Book visit, for every role", () => {
-    for (const role of ROLES) {
-      expect(keyOf(leadMain({ status: "new", role }))).toBe("book_visit");
-      expect(keyOf(leadMain({ status: "replied", role }))).toBe("book_visit");
-    }
+// the lead's facts: a status with the turn the card is in (features/leads.leadTurn); the defaults are an ordinary lead of the office
+const NOW = "2026-12-19T20:00:00Z";
+const lf = (status: (typeof LEAD_STATUSES)[number], role: Role, over: Partial<LeadFacts> = {}): LeadFacts => ({
+  status,
+  role,
+  servable: true,
+  lead: { status, customerId: "c1", receivedAt: "2026-12-19T10:00:00Z", lastInboundAt: undefined },
+  turn: status === "new" ? { kind: "reply", minutes: 30, attempts: 0, status: "warn" } : status === "estimate_sent" ? { kind: "wait", days: 3, action: "remind", status: "warn", about: "estimate" } : status === "booked" ? { kind: "step", status: "info" } : status === "won" || status === "lost" || status === "declined" ? { kind: "done", status: "neutral" } : { kind: "noStep", status: "neutral" },
+  ...over,
+});
+const step = (f: LeadFacts) => leadMain(f)?.key ?? null;
+
+describe("card template: lead main button — the table (status × role)", () => {
+  it("new → Book visit for the office; the others (sales, tech) answer — they do not book", () => {
+    for (const role of OFFICE) expect(step(lf("new", role))).toBe("book_visit");
+    for (const role of ["sales", "tech"] as Role[]) expect(step(lf("new", role))).toBe("reply");
   });
-  it("booked → Create estimate; a draft worth sending → Send (no second estimate)", () => {
-    expect(keyOf(leadMain({ status: "booked", role: "sales" }))).toBe("create_estimate");
-    expect(keyOf(leadMain({ status: "booked", role: "sales", draftToSend: true }))).toBe("send");
+  it("replied: the client wrote after our answer → Reply for everyone (the client first); noStep → What next?", () => {
+    for (const role of ROLES) expect(step(lf("replied", role, { turn: { kind: "reply", minutes: 5, attempts: 0, status: "warn" } }))).toBe("reply");
+    expect(step(lf("replied", "director"))).toBe("next");
+  });
+  it("booked → Create estimate; a draft worth sending → Send (no second estimate); an empty draft ($0) is never Send", () => {
+    expect(step(lf("booked", "director"))).toBe("create_estimate");
+    expect(step(lf("booked", "director", { draft: true }))).toBe("send");
+    expect(step(lf("booked", "director", { draft: true, draftEmpty: true }))).toBe("next");
   });
   it("visit day, only for the one on it: On my way → Start measurement → Create estimate", () => {
-    expect(keyOf(leadMain({ status: "booked", role: "sales", visitToday: onIt("scheduled") }))).toBe("on_my_way");
-    expect(keyOf(leadMain({ status: "booked", role: "sales", visitToday: onIt("en_route") }))).toBe("start_measurement");
-    expect(keyOf(leadMain({ status: "booked", role: "sales", visitToday: onIt("on_site") }))).toBe("create_estimate");
+    expect(step(lf("booked", "director", { visitToday: onIt("scheduled") }))).toBe("on_my_way");
+    expect(step(lf("booked", "director", { visitToday: onIt("en_route") }))).toBe("start_measurement");
+    expect(step(lf("booked", "director", { visitToday: onIt("on_site") }))).toBe("create_estimate");
     // the office opening the salesman's lead does not mark itself on the way
-    expect(keyOf(leadMain({ status: "booked", role: "director", visitToday: { step: "scheduled", onVisit: false } }))).toBe("create_estimate");
+    expect(step(lf("booked", "director", { visitToday: { step: "scheduled", onVisit: false } }))).toBe("create_estimate");
   });
-  it("estimate_sent → Remind <name> for the office with a reachable client; nobody else", () => {
-    for (const role of OFFICE) expect(leadMain({ status: "estimate_sent", role, firstName: "Maria" })).toEqual({ key: "remind", name: "Maria" });
-    expect(leadMain({ status: "estimate_sent", role: "director", reachable: false })).toBeNull();
-    expect(leadMain({ status: "estimate_sent", role: "tech" })).toBeNull();
-    expect(leadMain({ status: "estimate_sent", role: "sales" })).toBeNull();
+  it("estimate_sent → Remind <name> for the office with a reachable client; others — What next?", () => {
+    for (const role of OFFICE) expect(leadMain(lf("estimate_sent", role, { firstName: "Maria" }))).toEqual({ key: "remind", name: "Maria" });
+    expect(step(lf("estimate_sent", "director", { reachable: false }))).toBe("next");
+    expect(step(lf("estimate_sent", "sales"))).toBe("next");
   });
-  it("won → Schedule job (office), Open job once scheduled; lost / declined → none", () => {
-    expect(keyOf(leadMain({ status: "won", role: "dispatcher" }))).toBe("schedule_job");
-    expect(keyOf(leadMain({ status: "won", role: "sales" }))).toBeNull();
-    expect(keyOf(leadMain({ status: "won", role: "director", jobScheduled: true }))).toBe("open_job");
+  it("won → Schedule job (office), Open job once scheduled; Open client for the rest", () => {
+    expect(step(lf("won", "dispatcher"))).toBe("schedule_job");
+    expect(step(lf("won", "sales"))).toBe("open_client");
+    expect(step(lf("won", "director", { jobScheduled: true }))).toBe("open_job");
+  });
+  it("lost / declined → Return to work, for everyone", () => {
     for (const role of ROLES) {
-      expect(leadMain({ status: "lost", role })).toBeNull();
-      expect(leadMain({ status: "declined", role })).toBeNull();
+      expect(step(lf("lost", role, { lostReason: true }))).toBe("reopen");
+      expect(step(lf("declined", role, { lostReason: true }))).toBe("reopen");
     }
   });
   it("every real lead status × role has an answer", () => {
-    for (const s of LEAD_STATUSES) for (const role of ROLES) expect(() => leadMain({ status: s, role })).not.toThrow();
+    for (const s of LEAD_STATUSES) for (const role of ROLES) expect(() => leadMain(lf(s, role))).not.toThrow();
+  });
+});
+
+describe("card template: lead main button — the «moves» of 16.12 stand over the status (#4491 / #4498 / #4529 / #4530)", () => {
+  const newLead = { status: "new" as const, customerId: "c1", receivedAt: "2026-12-19T10:00:00Z", lastInboundAt: undefined };
+  it("a call we missed: Reply first, even with a ready draft or the module's step (#4530)", () => {
+    const f = lf("new", "director", { turn: { kind: "reply", minutes: 40, attempts: 1, status: "bad", missedIn: 1 }, draft: true, module: "make", lead: { ...newLead, lastInboundAt: "2026-12-19T11:00:00Z" } });
+    expect(step(f)).toBe("reply");
+  });
+  it("the client wrote again after the first message: Reply, not the draft (#4498)", () => {
+    expect(step(lf("new", "director", { draft: true, lead: { ...newLead, lastInboundAt: "2026-12-19T12:00:00Z" } }))).toBe("reply");
+  });
+  it("a new lead already measured (the module's step) or with a ready draft: the estimate is the step, not Reply (#4498, #4529)", () => {
+    expect(step(lf("new", "director", { module: "make" }))).toBe("create_estimate");
+    expect(step(lf("new", "director", { draft: true }))).toBe("send");
+    // an empty draft ($0) is never Send
+    expect(step(lf("new", "director", { draft: true, draftEmpty: true }))).toBe("book_visit");
+  });
+  it("a client we do not serve: Open client (not a lead to chase)", () => {
+    expect(step(lf("replied", "director", { servable: false }))).toBe("open_client");
+  });
+  it("lost or wait: after the days of waiting for an answer; snoozed → Return now; a planned task — Tasks", () => {
+    expect(step(lf("estimate_sent", "director", { turn: { kind: "wait", days: 9, action: "lostOrWait", status: "bad", about: "estimate" } }))).toBe("low_or_wait");
+    expect(step(lf("replied", "director", { turn: { kind: "snoozed", until: NOW, status: "neutral" } }))).toBe("unsnooze");
+    expect(step(lf("replied", "tech", { turn: { kind: "step", title: "Call back", status: "info" } }))).toBe("tasks");
+  });
+  it("a tech never gets the estimate step (his is the visit or the task)", () => {
+    expect(step(lf("booked", "tech"))).toBe("tasks");
   });
 });
 
