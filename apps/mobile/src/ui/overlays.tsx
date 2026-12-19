@@ -23,7 +23,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
-import { component, motion, radius, size, space } from "@octo/design-tokens";
+import { component, motion, radius, size, space, z } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
@@ -898,7 +898,7 @@ export function Sheet({
                   accessibilityRole="adjustable"
                   accessibilityLabel={t("sheet.grabber")}
                   accessibilityHint={t("sheet.grabberHint")}
-                  style={{ alignSelf: "center", width: component.grabber.w, height: component.grabber.h, borderRadius: radius.pill, backgroundColor: c.track }}
+                  style={{ alignSelf: "center", width: component.grabber.w, height: component.grabber.h, borderRadius: radius.round.dot, backgroundColor: c.track }}
                 />
               ) : null}
               {title || onBack ? (
@@ -1018,7 +1018,7 @@ function HelpMark({ title, onPress, testID }: { title: string; onPress: () => vo
         style={{
           width: s,
           height: s,
-          borderRadius: s / 2,
+          borderRadius: radius.checkbox,
           borderWidth: 1,
           borderColor: c.bd,
           backgroundColor: c.surf2,
@@ -1043,7 +1043,7 @@ function HelpLink({ to, onPress, testID }: { to: { href: Href; label?: string };
       <View
         style={{
           minHeight: component.button.phone,
-          borderRadius: radius.pill,
+          borderRadius: radius.button,
           borderWidth: 1,
           borderColor: c.bdField,
           backgroundColor: c.surf2,
@@ -1243,7 +1243,7 @@ function ToastStackView({
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: "absolute", left: Math.max(insets.left, space[4]), right: Math.max(insets.right, space[4]) + side, bottom, alignItems: "center", gap: space[2], zIndex: 100 }}
+      style={{ position: "absolute", left: Math.max(insets.left, space[4]), right: Math.max(insets.right, space[4]) + side, bottom, alignItems: "center", gap: space[2], zIndex: z.toast }}
     >
       {stack.map((item) => (
         <OneToast key={item.id} item={item} onDone={onDone} onLate={onLate} onHold={onHold} onLetGo={onLetGo} />
@@ -1293,7 +1293,7 @@ function OneToast({
       <Animated.View style={a}>
       <View
         style={{
-          borderRadius: radius.inner,
+          borderRadius: radius.toast,
           backgroundColor: c.toast,
           paddingLeft: space[4],
           paddingRight: item.undo ? space[1] : space[4],

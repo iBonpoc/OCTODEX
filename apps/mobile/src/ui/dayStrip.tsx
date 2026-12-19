@@ -63,7 +63,7 @@ export function DayCell({ day, load, selected, dim, head, pill: asPill, onPress 
         ? {
             width: pill.w,
             minHeight: pill.h,
-            borderRadius: radius.pill,
+            borderRadius: radius.button,
             backgroundColor: c[look.fill],
             borderWidth: component.checkbox.border,
             borderColor: look.edge === "acc" ? c.acc : "transparent",
@@ -93,7 +93,7 @@ export function DayCell({ day, load, selected, dim, head, pill: asPill, onPress 
             {Number(day.slice(8))}
           </T>
           {/* the day has something: a dot (warn when a visit there has nobody on it); a day off is said to a screen reader */}
-          <View style={{ width: pill.dot, height: pill.dot, borderRadius: radius.pill, backgroundColor: dot === "none" ? "transparent" : dot === "warn" ? c.status.warn.text : c[dot] }} />
+          <View style={{ width: pill.dot, height: pill.dot, borderRadius: radius.round.dot, backgroundColor: dot === "none" ? "transparent" : dot === "warn" ? c.status.warn.text : c[dot] }} />
         </>
       ) : (
         <>

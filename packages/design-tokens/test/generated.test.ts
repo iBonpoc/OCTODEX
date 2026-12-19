@@ -28,7 +28,7 @@ describe("GoRix tokens: the generated files equal index.ts", () => {
     const css = renderCss();
     for (const line of [
       "--space-4: 16px;",
-      "--radius-card: 22px;",
+      "--radius-card: 16px;",
       "--size-hit-min: 44px;",
       "--size-row-max: 60px;",
       "--layout-content-max: 1200px;",

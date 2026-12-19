@@ -1,9 +1,10 @@
 /**
  * Nested corners (DS §6.1а, founder 10.12.2026 #4044, #4045): the inner radius = the outer one − the gap between their edges
- * (padding + the outer frame), not under `radius.nestMin` 4; capsules and circles are not under the rule (no corner).
+ * (padding + the outer frame), not under `radius.nestMin` 4. #4694 (founder 18.12, «одна форма»): it holds for SURFACES only — a
+ * control (button, field, chip, tab, segment, icon button) takes its role's radius wherever it sits (`radiusRoles.test.ts`).
  * (1) the formula and every «outer → nested» pair of DS §6.1а; (2) each outer surface hands its nested radius on through
- * `NestRadius` with its own numbers; (3) a nested surface in `src/ui` takes `useNestedRadius(…)`, not a fixed `radius.inner` /
- * `radius.field` (the old fixed ones — `FIXED_LEFT`, the list only shrinks).
+ * `NestRadius` with its own numbers; (3) a nested surface in `src/ui` takes `useNestedRadius(…)`, not a fixed `radius.inner`
+ * (the old fixed ones — `FIXED_LEFT`, the list only shrinks); (4) a control never reads the nested radius.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -26,7 +27,7 @@ describe("nested corners: the formula (DS §6.1а)", () => {
     expect(radius.nestMin).toBe(4);
   });
   it("the pairs of DS §6.1а", () => {
-    const want: Record<string, number> = { card: 6, cardInner: 4, record: 4, sheet: 8, inputWindow: 8, dialog: 4, listCard: 4, listCardCompact: 4 };
+    const want: Record<string, number> = { card: 4, cardInner: 4, record: 4, sheet: 8, inputWindow: 8, dialog: 4, listCard: 4, listCardCompact: 4 };
     for (const [k, v] of Object.entries(want)) expect([k, nestedRadius(NEST_OUTERS[k as keyof typeof NEST_OUTERS].r, NEST_OUTERS[k as keyof typeof NEST_OUTERS].pad)]).toEqual([k, v]);
   });
   it("the outers' numbers are the surfaces' own tokens", () => {
@@ -37,8 +38,8 @@ describe("nested corners: the formula (DS §6.1а)", () => {
     expect(NEST_OUTERS.listCard).toEqual({ r: radius.inner, pad: space[3] });
     expect(NEST_OUTERS.record).toEqual({ r: radius.inner, pad: space[3] });
   });
-  it("FigureRow: the icon square in the 22 card 12 from its edges", () => {
-    expect(component.figureRow.iconRadius).toBe(nestedRadius(radius.card, space[3]));
+  it("FigureRow: the icon square is a surface inside the card — `radius.inner` (#4694)", () => {
+    expect(component.figureRow.iconRadius).toBe(radius.inner);
   });
 });
 
@@ -67,7 +68,7 @@ describe("nested corners: nested surfaces take the outer's radius", () => {
   // a fixed radius left on a surface that can lie in a card or a sheet; the list only shrinks
   const FIXED_LEFT: Record<string, number> = {};
   const CONSUMERS = [
-    "ui/controls.tsx", "ui/selectField.tsx", "ui/figures.tsx", "ui/accessNote.tsx", "ui/banner.tsx", "ui/optionTile.tsx", "ui/requiredForm.tsx", "ui/fracKeys.tsx",
+    "ui/figures.tsx", "ui/accessNote.tsx", "ui/banner.tsx", "ui/optionTile.tsx",
     // PR Б (#4045): photos, the signature pad, the lead's photos, the company logo — they lie in a card or a sheet
     "features/PhotoStrip.tsx", "features/SignaturePad.tsx", "features/lead/LeadCard.tsx", "app/company/[section].tsx",
     // PR В (#4045 п.49а): the tape of the Gutters input window
@@ -79,12 +80,17 @@ describe("nested corners: nested surfaces take the outer's radius", () => {
       expect(lines.length, lines.join("\n")).toBeLessThanOrEqual(FIXED_LEFT[f] ?? 0);
     });
   // a surface that draws its own outer (the row lies in the FabSheet's own Sheet; the showcase sample in its own Card) takes the pair directly
-  for (const [f, k] of [["nav/Fab.tsx", "sheet"], ["features/showcase/Rows.tsx", "card"]] as const) // #4331: the Gutters overview's parts band is gone
+  for (const [f, k] of [["nav/Fab.tsx", "sheet"]] as const) // #4331: the Gutters overview's parts band is gone; #4694: the showcase's Rows takes `radius.inner`
     it(`${f}: rounds by the ${k}'s pair`, () => {
       expect(read(f)).toMatch(new RegExp(`nestedRadius\\(NEST_OUTERS\\.${k}\\.r, NEST_OUTERS\\.${k}\\.pad\\)`));
     });
   it("each consumer reads useNestedRadius", () => {
     for (const f of CONSUMERS) expect([f, /useNestedRadius\(/.test(read(f))]).toEqual([f, true]);
+  });
+  // #4694 (founder 18.12, «одна форма»): a field, a key, a switch row's frame is a control — its role's radius in a card or a sheet alike
+  const CONTROLS = ["ui/controls.tsx", "ui/selectField.tsx", "ui/requiredForm.tsx", "ui/fracKeys.tsx", "ui/toggleRow.tsx", "features/StripeCheckout.tsx"];
+  it("a control never reads the nested radius (#4694)", () => {
+    for (const f of CONTROLS) expect([f, /useNestedRadius\(|useOuterNest\(|nestedRadius\(/.test(read(f))]).toEqual([f, false]);
   });
 });
 
@@ -94,33 +100,27 @@ describe("nested corners: the whole app (#4098)", () => {
   const { readdirSync, statSync } = require("node:fs") as typeof import("node:fs");
   const walk = (d: string): string[] => readdirSync(join(SRC, d)).flatMap((n) => (statSync(join(SRC, d, n)).isDirectory() ? walk(`${d}/${n}`) : /\.tsx?$/.test(n) ? [`${d}/${n}`] : []));
   // #4045 п.24: a corner in a string too (`${radius.field}px` — the look handed to Stripe's fields)
-  const FIXED = /borderRadius:\s*(`\$\{)?(radius\.(inner|field|card|tip)|\d+)/;
+  // #4694: `radius.inner` is the role of a surface inside a card, `radius.field` a control's — neither is a fixed outer corner now
+  const FIXED = /borderRadius:\s*(`\$\{)?(radius\.(card|tip)|\d+)/;
   const fixedIn = (f: string) => read(f).split("\n").filter((l) => FIXED.test(l) && !/useNestedRadius|nest\b|ds-allow/.test(l)).length;
+  // #4694: a corner by `radius.inner` (a surface in a card) or a control's role is no longer counted here — only `radius.card` / `tip` / a number
   // file → the fixed corners left (#4098, checked one by one 10.12.2026): «outer» — the surface itself (its nested ones take its pair),
   // «flush» — gap 0, the outer's R; «exception N» — DS §6.1а «Исключения». The list only shrinks.
   const ALLOWED: Record<string, number> = {
-    "ui/actionBar.tsx": 2, // exception 3: CardBar (#4692) — the side buttons and the main step on the bar's own ground, not inside a card
-    "ui/surfaces.tsx": 2, // exception 3: the «Esc» key plate in the head's row (784), the one-line hint on the screen's ground (925)
-    "ui/overlays.tsx": 2, // outer: the menu's glass (210) and the toast (1298) — over the screen, not nested
-    "ui/listCard.tsx": 1, // outer: the record itself (527)
-    "ui/pickerSheet.tsx": 2, // exception 2: a part's picture, not at the sheet's corner
+    // #4694 (roles): CardBar, the hint, the menu, the toast and the record now take their role's token — off the list
+    "ui/surfaces.tsx": 1, // exception 3: the «Esc» key plate in the head's row
+    "ui/pickerSheet.tsx": 1, // exception 2: a part's picture, not at the sheet's corner
     "ui/figures.tsx": 2, // outer: the FigureRow card (114) and the TimeSlot card (290)
     "ui/templates/parts.tsx": 1, // outer: the template's framed preview
     "ui/statTile.tsx": 1, // outer: the tile
     "ui/mainStep.tsx": 1, // outer: the step's card
-    "ui/filterBar.tsx": 1, // exception 3: the search field on the ground (1280 row)
-    "ui/dashedFrame.tsx": 1, // exception 2: the dashed frame round a line — at a middle line not at the group's corner
     "ui/collapsible.tsx": 1, // exception 2: the small preview at the row's end
     "ui/arcColorPicker.tsx": 1, // exception 2: the fan's colour cards, free over the window
-    "nav/SearchEntry.tsx": 2, // exception 3: the search entry on «Главная» 820/1280 (25); exception 2: «⌘K» in it (32)
-    "nav/NavMenu.tsx": 1, // exception 2: the profile row of the ☰ drawer
+    "nav/SearchEntry.tsx": 1, // exception 2: «⌘K» in the search entry
     "features/dnd.tsx": 2, // outer: the carried card
-    "features/SortableList.tsx": 2, // flush: the «acc» and flash frames over a whole line
-    "features/SignatureFullscreen.tsx": 1, // exception 3: the signature the whole screen
     "features/showcase/Tokens.tsx": 1, // exception 3: a colour sample of the showcase
     "features/showcase/Rows.tsx": 1, // outer: the showcase's own card
     "app/estimate/new.tsx": 1, // flush: the «bad» frame round the lines' group, the group's R
-    "app/expense/new.tsx": 1, // exception 3: the receipt photo on the ground (the form has no card, DS §11 п.17)
   };
   // the module's own list (DS §6.1а; the Gutters chat takes them, #4098): only shrinks
   const MODULE_LEFT: Record<string, number> = { "modules/gutters/draw/DrawScreen.tsx": 6 };
@@ -135,14 +135,14 @@ describe("nested corners: the whole app (#4098)", () => {
   });
   it("#4098 step 2: the time column of a record, the toggle row's frame, the document's paper take the outer's radius", () => {
     expect(read("ui/listCard.tsx")).toMatch(/const timeR = useNestedRadius\(radius\.field\)/);
-    expect(read("ui/toggleRow.tsx")).toMatch(/const frameR = useNestedRadius\(radius\.field\)/);
+    expect(read("ui/toggleRow.tsx")).toMatch(/borderRadius: radius\.field/); // #4694: a control — the field's role, not the nested radius
     expect(read("features/DocPagesView.tsx")).toMatch(/useNestedRadius\(radius\.tip\)/);
   });
   it("#4045 п.9: the «⌄» panel of ObjectHeader is an outer — it hands its nested ones the card's pair (22 − 16 = 6)", () => {
     expect(read("ui/objectHeader.tsx")).toMatch(/<NestRadius r=\{NEST_OUTERS\.card\.r\} pad=\{NEST_OUTERS\.card\.pad\}>\s*\{p\.details\}/);
   });
-  it("#4045 п.24: Stripe's fields on /p/ round by their Card (22 − 16 = 6), not `radius.field` 12", () => {
-    expect(read("features/StripeCheckout.tsx")).toMatch(/nestedRadius\(useOuterNest\(\) \?\? NEST_OUTERS\.card\.r, NEST_OUTERS\.card\.pad\)/);
+  it("#4694: Stripe's fields on /p/ are fields — `radius.field`, handed to Stripe as px", () => {
+    expect(read("features/StripeCheckout.tsx")).toMatch(/const fieldR = radius\.field;/);
     expect(read("features/StripeCheckout.tsx")).toMatch(/borderRadius: `\$\{fieldR\}px`/);
   });
   it("the portal's company logo rounds by the card's pair (in a Card, 22 − 16 = 6)", () => {

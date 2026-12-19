@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { component, space } from "@octo/design-tokens";
+import { component, radius, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/controls";
@@ -41,7 +41,7 @@ function AppleButton({ dark, height, busy, onPress }: { dark: boolean; height: n
       <Apple.AppleAuthenticationButton
         buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={dark ? Apple.AppleAuthenticationButtonStyle.WHITE : Apple.AppleAuthenticationButtonStyle.BLACK}
-        cornerRadius={height / 2}
+        cornerRadius={radius.button}
         style={{ height, width: "100%" }}
         onPress={onPress}
       />

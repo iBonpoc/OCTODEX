@@ -120,7 +120,7 @@ export function FilterBar<K extends string>({
       style={{
         minHeight: h,
         paddingHorizontal: space[3],
-        borderRadius: radius.pill,
+        borderRadius: radius.filter,
         flexDirection: "row",
         alignItems: "center",
         gap: space[1],
@@ -167,7 +167,7 @@ export function FilterBar<K extends string>({
         minHeight: component.button.phone,
         minWidth: component.button.phone,
         paddingHorizontal: alone ? space[3] : active ? space[2] : 0,
-        borderRadius: radius.pill,
+        borderRadius: radius.filter,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
@@ -286,7 +286,7 @@ export function FilterBar<K extends string>({
               visibleHeight={component.button.sm}
               accessibilityRole="button"
               accessibilityLabel={t("card.filter.remove", { v: chosenLabel(group, option) })}
-              style={{ minHeight: component.button.sm, paddingLeft: space[3], paddingRight: space[2], borderRadius: radius.pill, flexDirection: "row", alignItems: "center", gap: space[1], backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd }}
+              style={{ minHeight: component.button.sm, paddingLeft: space[3], paddingRight: space[2], borderRadius: radius.filter, flexDirection: "row", alignItems: "center", gap: space[1], backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd }}
             >
               <T v="button" w="semibold" style={{ color: c.ink }}>
                 {chosenLabel(group, option)}
@@ -320,7 +320,7 @@ export function FilterRow({ label, count, on, single, onToggle }: { label: strin
         style={{
           width: component.checkbox.size,
           height: component.checkbox.size,
-          borderRadius: single ? radius.pill : component.checkbox.radius,
+          borderRadius: single ? radius.round.radio : component.checkbox.radius,
           borderWidth: component.checkbox.border,
           // not yellow: one accent on the screen is the main action (rule 2)
           borderColor: on ? c.ink : c.mut,
@@ -383,7 +383,7 @@ function SearchToggle({ state, value, placeholder, width, onChange, onEvent }: {
         style={{
           width: h,
           minHeight: h,
-          borderRadius: radius.pill,
+          borderRadius: radius.field,
           alignItems: "center",
           justifyContent: "center",
           // on: «Заливка», like a chosen filter — not a colour (rule 2)

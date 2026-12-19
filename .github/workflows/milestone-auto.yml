@@ -1,0 +1,23 @@
+# #4741 мера 2: a task labelled «до-1.0» gets the milestone «Запуск 1.0» by itself (scripts/milestoneAuto.cjs), so Rule 22 does not
+# fail on a missing milestone. Never touches pull requests or tasks already in another milestone.
+name: Milestone auto
+on:
+  issues:
+    types: [opened, labeled]
+permissions:
+  issues: write
+  contents: read
+jobs:
+  milestone:
+    if: ${{ !github.event.issue.pull_request }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/milestoneAuto.cjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}

@@ -61,7 +61,7 @@ function Dot({ tone, state }: { tone: StatusName | null; state: StepLineState })
       style={{
         width: size.iconSm,
         height: size.iconSm,
-        borderRadius: radius.pill,
+        borderRadius: radius.round.dot,
         borderWidth: tone ? 0 : size.iconStroke,
         borderColor: col,
         backgroundColor: tone ? col : "transparent",
