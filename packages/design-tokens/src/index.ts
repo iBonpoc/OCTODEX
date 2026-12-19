@@ -9,14 +9,14 @@ export { extraIcons } from "./extraIcons";
 /* ---------- foundation.css ---------- */
 export const font = {
   /** redesign #2348 (decision 06): the system font — SF on iOS, Roboto on Android, system-ui on the web */
-  /** founder 21.11 (#2350): a geometric sans like his references (Poppins has no Cyrillic → Manrope) */
-  family: "Manrope",
+  /** founder 18.12 (#4694): «Перейти на Inter» — was Manrope (21.11, #2350); Inter has Cyrillic, tabular figures, and reads at 13 */
+  family: "Inter",
   /** RN needs one family per weight (custom fonts ignore fontWeight on Android). */
   families: {
-    regular: "Manrope_400Regular",
-    medium: "Manrope_500Medium",
-    semibold: "Manrope_600SemiBold",
-    bold: "Manrope_700Bold",
+    regular: "Inter_400Regular",
+    medium: "Inter_500Medium",
+    semibold: "Inter_600SemiBold",
+    bold: "Inter_700Bold",
   },
   /** visual language v2 (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами», founder 21.11): the screen title 30/600, a tile's figure
    *  26/700 (two in a row) and `figureSm` 18/700 (three in a row), a card 17/700, text 15/500–600, the second line 13/500, a caption 12/600;

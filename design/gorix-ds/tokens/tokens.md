@@ -81,11 +81,11 @@
 
 | Токен | Значение |
 | --- | --- |
-| `font.family` | `Manrope` |
-| `font.families.regular` | `Manrope_400Regular` |
-| `font.families.medium` | `Manrope_500Medium` |
-| `font.families.semibold` | `Manrope_600SemiBold` |
-| `font.families.bold` | `Manrope_700Bold` |
+| `font.family` | `Inter` |
+| `font.families.regular` | `Inter_400Regular` |
+| `font.families.medium` | `Inter_500Medium` |
+| `font.families.semibold` | `Inter_600SemiBold` |
+| `font.families.bold` | `Inter_700Bold` |
 | `font.size.display` | 30 |
 | `font.size.title` | 22 |
 | `font.size.heading` | 17 |
