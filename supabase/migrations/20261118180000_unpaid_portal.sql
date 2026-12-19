@@ -12,8 +12,8 @@
 -- * The site form /f/ (lead-intake: anon and the server) — accepted always; the phone counts «N leads wait — pay» itself
 --   from company_plans and its leads (#3371 PR-D).
 -- * The tech's cash on site (public.record_visit_payment) — always (the founder 18.12): with it the visit is completed and
---   the final invoice is made or sent for the rest of the contract (the function checks the company and the role itself;
---   the office calling it records a visit's payment the same way — money that happened).
+--   the final invoice is made or sent for the rest of the contract — only for a person on that visit
+--   (app.tariff_visit_assignee; the director 19.12: the office through the same function is refused).
 -- * Joining by an old invitation — refused while the plan is unpaid (spec 44 §8а: a new member is a write; the director's
 --   default (а), 19.12). Leaving, deleting the account and the rest of a membership's changes stay allowed.
 
@@ -66,6 +66,21 @@ returns boolean language sql stable security definer set search_path = '' as $$
       or coalesce(now() < app.company_read_only_from(p_company) + interval '1 day', false);
 $$;
 revoke all on function app.company_sign_open(uuid) from public, anon, authenticated;
+
+-- the tech's cash on site passes only for a person on that visit (the director 19.12: the office through the same
+-- function is refused like any write). The rows record_visit_payment writes: the visit, the job's invoice, the payment.
+create or replace function app.tariff_visit_assignee(p_table text, p_row jsonb)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select case p_table
+    when 'visits'   then app.is_visit_assignee((p_row ->> 'id')::uuid)
+    when 'payments' then p_row ->> 'visit_id' is not null and app.is_visit_assignee((p_row ->> 'visit_id')::uuid)
+    when 'invoices' then exists (select 1 from public.visits v
+                                  where v.job_id = (p_row ->> 'job_id')::uuid and v.status in ('on_site', 'completed')
+                                    and app.is_visit_assignee(v.id))
+    else false
+  end;
+$$;
+revoke all on function app.tariff_visit_assignee(text, jsonb) from public, anon, authenticated;
 
 create or replace function app.tg_tariff_guard()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -120,7 +135,9 @@ begin
     get diagnostics v_ctx = pg_context;
     -- a frame of the call stack, at the start of its line (not text inside a quoted SQL statement of the stack)
     if exists (select 1 from unnest(app.tariff_exempt_functions()) f(name)
-                where v_ctx ~ ('(^|\n)PL/pgSQL function ' || replace(f.name, '.', '\.') || '\(')) then
+                where v_ctx ~ ('(^|\n)PL/pgSQL function ' || replace(f.name, '.', '\.') || '\(')
+                  and (f.name <> 'public.record_visit_payment'
+                       or app.tariff_visit_assignee(tg_table_name, to_jsonb(case when tg_op = 'DELETE' then old else new end)))) then
       return case when tg_op = 'DELETE' then old else new end;
     end if;
     raise exception 'the company plan is not paid: the change is kept until it is'

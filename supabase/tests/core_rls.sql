@@ -24893,6 +24893,10 @@ select tst.co_inv('777', 'final', 120000) as t777_fin \gset
 insert into public.company_plans (company_id, plan_key, status, source, read_only_since)
   values (tst.co_id('777', '01'), 'company', 'read_only', 'manual', now() - interval '40 days')
   on conflict (company_id) do update set status = 'read_only', read_only_since = now() - interval '40 days';
+-- the office (not on the visit) records through the same function: refused — only the tech on this visit (the director 19.12)
+reset role; select tst.co_as('777', '12'); set role authenticated;
+select tst.fails_like(format($q$select public.record_visit_payment(%L, %L, %L, 'cash', null, 10000)$q$, tst.co_id('777', '41'), tst.co_id('777', 'b1'), tst.co_id('777', 'e2')),
+  '%plan is not paid%', 'T777 the office''s visit payment in a read_only company is refused (only the tech on the visit)');
 reset role; select tst.co_as('777', '13'); set role authenticated;
 select tst.ok((public.record_visit_payment(tst.co_id('777', '41'), tst.co_id('777', 'b1'), tst.co_id('777', 'e1'), 'cash', null, 10000) ->> 'invoice_id')::uuid = :'t777_fin',
   'T777 the tech records the cash on his visit in a read_only company');
@@ -24928,6 +24932,7 @@ rollback;
 select tst.ok(has_function_privilege('anon', 'public.portal_plan(text)', 'execute') and has_function_privilege('authenticated', 'public.portal_plan(text)', 'execute')
           and not has_function_privilege('anon', 'app.company_sign_open(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.company_sign_open(uuid)', 'execute')
           and not has_function_privilege('anon', 'app.company_read_only_from(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.company_read_only_from(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.tariff_visit_assignee(text,jsonb)', 'execute') and not has_function_privilege('anon', 'app.tariff_visit_assignee(text,jsonb)', 'execute')
           and exists (select 1 from pg_trigger t where t.tgrelid = 'public.memberships'::regclass and t.tgname = 't00_tariff_guard'),
   'T779 rule 18: portal_plan for the page, company_sign_open internal; memberships carry the guard');
 \echo 'T776-T779 the unpaid company and the outside: the link''s day, the tech''s cash, joining'
