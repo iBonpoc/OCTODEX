@@ -177,5 +177,14 @@ describe("unit:outboxTariff — review of #4722", () => {
     const { items } = parkTariffOps([item("a", note("n1"))], ME, planRowSig(lapsed));
     expect(unparkTariff(items, ME, true, planRowSig(renewed)).released).toBe(1);
   });
+
+  it("#4725: the same row read as writing lets go only as a probe", () => {
+    const paid = { status: "active" as const, paidUntil: "2099-01-01T00:00:00Z", rowVersion: 7 };
+    const { items } = parkTariffOps([item("a", note("n1"))], ME, planRowSig(paid));
+    expect(unparkTariff(items, ME, true, planRowSig(paid)).released).toBe(0);
+    expect(unparkTariff(items, ME, true, planRowSig(paid), true).released).toBe(1);
+    // a probe never lets go while the read says the company does not write
+    expect(unparkTariff(items, ME, false, planRowSig(paid), true).released).toBe(0);
+  });
 });
 

@@ -3,7 +3,7 @@
  * a read while changes wait for the plan keeps the phone's copy; the tariff card. Test data.
  */
 import { describe, expect, it } from "vitest";
-import { keepWhilePlanParked, planFromRow, planOf } from "../src/data/plan";
+import { keepWhilePlanParked, planFromRow, planOf, withKnownPlan } from "../src/data/plan";
 import { normalizeDB } from "../src/data/normalize";
 import { tariffRejected, withoutTariffCard, withTariffCount } from "../src/data/outboxRejected";
 import { makeSeed } from "../src/data/seed";
@@ -37,9 +37,9 @@ describe("unit:plan — #4722", () => {
     expect(out.company?.plan).toEqual({ status: "read_only", rowVersion: 5 });
     expect(out.leads.map((l) => l.id)).toContain("site-lead-test");
     expect(out.leads.length).toBe(cur.leads.length + 1);
-    // the read has no plan while the server refused for it (its read failed): the phone's plan stays (review Ж2)
+    // the read has no plan row (the server: no row = it writes): none kept (a failed read — withKnownPlan, #4725)
     const withPlan = { ...mine, company: { ...mine.company!, plan: { status: "read_only" as const } } };
-    expect(keepWhilePlanParked(cur, withPlan).company?.plan).toEqual({ status: "read_only" });
+    expect(keepWhilePlanParked(cur, withPlan).company).not.toHaveProperty("plan");
   });
   it("a read while changes wait: money and the team are the server's, a record only on the phone stays (review Б3)", () => {
     const cur = makeSeed();
@@ -63,4 +63,21 @@ describe("unit:plan — #4722", () => {
     expect(withoutTariffCard(a, who)).toEqual([]);
     expect(withoutTariffCard(a, { userId: "u2", companyId: "c1" })).toBe(a);
   });
+
+  it("#4725: withKnownPlan — a failed plan read keeps the phone's plan, the mark goes; normalize never keeps the mark", () => {
+    const cur = makeSeed();
+    const mine = { ...cur, company: { ...cur.company!, plan: { status: "read_only" as const, rowVersion: 2 } } };
+    const unread = { ...cur, company: { ...cur.company!, planUnread: true as const } };
+    const out = withKnownPlan(unread, mine);
+    expect(out.company?.plan).toEqual({ status: "read_only", rowVersion: 2 });
+    expect(out.company).not.toHaveProperty("planUnread");
+    expect(withKnownPlan(cur, mine)).toBe(cur);
+    // another company's plan is never taken (security-check of #4725 Ж2)
+    const other = { ...mine, company: { ...mine.company!, id: "another-company-test" } };
+    const outOther = withKnownPlan(unread, other);
+    expect(outOther.company).not.toHaveProperty("plan");
+    expect(outOther.company).not.toHaveProperty("planUnread");
+    expect(normalizeDB(unread, "cloud").company).not.toHaveProperty("planUnread");
+  });
 });
+
