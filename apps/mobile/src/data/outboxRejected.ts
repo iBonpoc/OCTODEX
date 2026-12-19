@@ -82,6 +82,9 @@ export const REJECT_REASONS = {
   change_order_job_closed: "co.rej.jobClosed",
   change_order_signature_required: "co.rej.signatureRequired",
   change_order_bad_doc: "co.rej.badDoc",
+  // #3371 PR-D1 (migration 20261118170000, #4675: PT402 hint tariff): the company plan is not paid — the change waits, it is
+  // saved after the payment (spec 44 §7.0 п.5); the card's words when the store shows it (D2)
+  tariff: "plan.rej.notPaid",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */

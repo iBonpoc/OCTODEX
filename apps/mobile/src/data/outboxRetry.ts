@@ -36,6 +36,8 @@ export function classify(e: unknown): Failure {
   if (field(e, "hint") === "price_group_full") return "refusal";
   // #1834: a supplier has more than 1000 items (54000) — the same change is refused every time (a queue stuck on it otherwise)
   if (field(e, "hint") === "supplier_tax_too_many") return "refusal";
+  // #3371 PR-D1 (review Ж2): the company plan is not paid — the change waits (the store parks it), it is never dropped
+  if (field(e, "hint") === TARIFF) return "transient";
   if (e instanceof Error && e.name === UNKNOWN_OP) return "transient";
   if (code && TRANSIENT_CODE.test(code)) return "transient";
   if (status) return status >= 500 || TRANSIENT_STATUS.has(status) ? "transient" : "refusal";
@@ -55,6 +57,10 @@ export const MODULE_INACTIVE = "module_inactive";
 /** Р-7: company.save saved the settings, but the chosen default lead assignee has left the team */
 export const LEAD_ASSIGNEE_GONE = "lead_assignee_gone";
 export const isModuleInactive = (e: unknown) => field(e, "hint") === MODULE_INACTIVE;
+/** #3371 PR-D1 (#4675): the company plan is not paid — the server keeps nothing (PT402, HTTP 402, hint «tariff»); the
+ *  change waits parked until the company writes again (outboxParked.parkTariffOps), never a refusal of the change itself */
+export const TARIFF = "tariff";
+export const isTariff = (e: unknown) => field(e, "hint") === TARIFF;
 /** «someone else changed it first» (module_save_settings: 40001 + hint row_version_conflict) */
 export const isRowConflict = (e: unknown) => field(e, "hint") === "row_version_conflict";
 export const isNetworkError = (e: unknown) => classify(e) === "network";

@@ -21,7 +21,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { Screen } from "@/ui/surfaces";
 import { useColorLabel } from "../draw/AttrPanel";
 import { sizeText } from "../sizeText";
-import { BOTTOM_HAS_LEN, choicesFor, notSavedKey, readRules, readUse, RULE_NUMS, setPath, settingsFit, toggleOffer, type OfferGroup } from "../settings";
+import { BOTTOM_HAS_LEN, choicesFor, notSavedKey, readRules, readUse, RULE_NUMS, setPath, settingsFit, toggleOffer, WASTE_ON_FT, type OfferGroup } from "../settings";
 
 export const a = (s: string) => `mod.gutters.attr.${s}` as DictKey;
 export const k = (s: string) => `mod.gutters.set.${s}` as DictKey;
@@ -103,7 +103,7 @@ export function useGutterSettings() {
   // the field's testID: «gset-ds-style» for dsStyle (the others are «gset-ds-<key>»)
   const setDs = (key: string, v: unknown) => put(`gset-ds-${key === "dsStyle" ? "style" : key}`, ["ds", key], v);
   // the feet the company had before «без запаса»: switching it on again brings them back (in this visit; the stored value is 0 meanwhile)
-  const lastWaste = useRef<number>(RULE_NUMS.wasteFt.def);
+  const lastWaste = useRef<number>(WASTE_ON_FT);
   if (rules.wasteFt > 0) lastWaste.current = rules.wasteFt;
   const setRule = (key: string, v: unknown): void => {
     // rule 16, step 1: write the old field too, so a phone with the old app does not buy differently: «без запаса» is the old `wastePct: 0`; on again — the old default 10 %
