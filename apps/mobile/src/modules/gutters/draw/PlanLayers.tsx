@@ -3,6 +3,7 @@
  * one `ListGroup` — «Показать план», «Яркость плана» (a stepper, kept in the measurement), then «Убрать план» apart (`bad`, with «Вернуть»).
  * The brightness and the removal go through the module's own op (`setUnderlay`); the photo goes with the plan (§8 №2) in ONE undo.
  */
+import { useState } from "react";
 import { View } from "react-native";
 import { drawing, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -10,10 +11,11 @@ import { useI18n } from "@/i18n";
 import { Button, Stepper } from "@/ui/controls";
 import { ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
+import { StatusNote } from "@/ui/statusNote";
 import { T } from "@/ui/primitives";
 import { ToggleRow } from "@/ui/toggleRow";
 import { underlayOpacityOf } from "../canvas/underlayPlace";
-import { removePlan, setUnderlay } from "../data";
+import { removePlan, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import type { Underlay } from "../canvas/underlay";
 
 const PCT = (x: number) => Math.round(x * 100);
@@ -22,6 +24,8 @@ export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOn
   const store = useStore();
   const toast = useToast();
   const { t } = useI18n();
+  // the plan carries more than the server keeps (4 KB): the change is not saved — what is wrong and what to do, next to the button that does it (rule 33)
+  const [tooBig, setTooBig] = useState(false);
   const pct = PCT(underlayOpacityOf(underlay.opacity, dark));
   const lo = PCT(drawing.underlayOpacityMin);
   const hi = PCT(drawing.underlayOpacityMax);
@@ -35,10 +39,11 @@ export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOn
       <ListGroup title={t("mod.gutters.plan.title")}>
         <View testID="draw-plan-show"><ToggleRow label={t("mod.gutters.plan.show")} value={show} onChange={onShow} /></View>
         <View testID="draw-plan-opacity">
-          <Stepper label={t("mod.gutters.plan.opacity")} unit="%" value={pct} min={lo} max={hi} step={PCT(drawing.underlayOpacityStep)} onChange={(v) => !readOnly && setUnderlay(store, measurementId, { ...underlay, opacity: v / 100 })} />
+          <Stepper label={t("mod.gutters.plan.opacity")} unit="%" value={pct} min={lo} max={hi} step={PCT(drawing.underlayOpacityStep)} onChange={(v) => !readOnly && setTooBig(setUnderlay(store, measurementId, { ...underlay, opacity: v / 100 }) === UNDERLAY_TOO_BIG)} />
         </View>
       </ListGroup>
       <T v="caption" tone="mut">{t("mod.gutters.plan.opacityHint")}</T>
+      {tooBig ? <View testID="draw-plan-toobig"><StatusNote tone="warn">{t("mod.gutters.plan.tooBig")}</StatusNote></View> : null}
       {readOnly ? null : <Button label={t("mod.gutters.plan.remove")} variant="danger" icon="trash" onPress={remove} testID="draw-plan-remove" />}
     </View>
   );

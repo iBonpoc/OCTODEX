@@ -4861,6 +4861,7 @@ export const es: Dict = {
   "mod.gutters.plan.opacityHint": "Más brillo: el plano se ve más y las líneas del dibujo, menos",
   "mod.gutters.plan.remove": "Quitar el plano",
   "mod.gutters.plan.removed": "Plano quitado",
+  "mod.gutters.plan.tooBig": "El plano es demasiado grande para guardar el cambio. Quítelo y añádalo de nuevo.",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Cargando la medición…",
   "mod.gutters.draw.loadingOffline": "La medición se cargará cuando haya conexión",

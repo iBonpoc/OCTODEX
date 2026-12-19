@@ -397,10 +397,13 @@ export const byPlan = (m: Pick<MeasurementRow, "underlay" | "accuracy">) => !!m.
 
 /** the underlay put, changed or (null) taken away — its own op (§8 №1). What the screen gives goes through the same check as a read
  *  (a sheet that is no sheet is never queued: the server would refuse it and hold the queue); the same again or an unknown
- *  measurement — nothing. The apply works on the row as it is then (what else changed meanwhile stays) */
-export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null): GuardedUndo | null {
+ *  measurement — nothing; over 4 KB — `UNDERLAY_TOO_BIG` (the screen tells what to do). The apply works on the row as it is then (what else changed meanwhile stays) */
+export const UNDERLAY_TOO_BIG = "too-big" as const;
+export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null): GuardedUndo | null | typeof UNDERLAY_TOO_BIG {
   const v = u === null ? null : underlayFromJson(u);
-  if (u !== null && (!v || !underlayFits(v))) return null; // too big: the server would refuse it for good — never queued (review of #4709)
+  if (u !== null && !v) return null;
+  // over its size: the server would refuse it for good — never queued, and SAID to the screen (not «nothing changed»: rule 33, review of #4720 №1)
+  if (v && !underlayFits(v)) return UNDERLAY_TOO_BIG;
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m || JSON.stringify(m.underlay ?? null) === JSON.stringify(v)) return null;
   return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}` }));
@@ -411,7 +414,7 @@ export function removePlan(store: ModuleStore, ref: string): GuardedUndo | null 
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   const photoId = m?.underlay?.photoId;
   if (!m || !photoId) return null;
-  const a = setUnderlay(store, ref, null);
+  const a = setUnderlay(store, ref, null) as GuardedUndo | null; // null is never too big
   const b = (store.db.files ?? []).some((f) => f.id === photoId) ? removePhoto(store, photoId) : null;
   return a || b ? undoAll(store, [a, b]) : null;
 }

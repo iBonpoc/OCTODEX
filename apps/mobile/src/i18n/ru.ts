@@ -4861,6 +4861,7 @@ export const ru = {
   "mod.gutters.plan.opacityHint": "Ярче — план виднее, линии чертежа бледнее",
   "mod.gutters.plan.remove": "Убрать план",
   "mod.gutters.plan.removed": "План убран",
+  "mod.gutters.plan.tooBig": "План слишком большой, чтобы сохранить правку. Уберите план и добавьте его заново.",
   // #4615: the canvas waits for its measurement (opened by its address, the company's data on its way)
   "mod.gutters.draw.loading": "Загружаем замер…",
   "mod.gutters.draw.loadingOffline": "Замер загрузится, когда будет сеть",

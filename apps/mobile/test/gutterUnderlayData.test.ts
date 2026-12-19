@@ -27,7 +27,7 @@ vi.mock("@/cloud/client", () => ({
   },
 }));
 
-import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, photosOf, rebuildOp, removePlan, setUnderlay } from "../src/modules/gutters/data";
+import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, photosOf, rebuildOp, removePlan, setUnderlay, UNDERLAY_TOO_BIG } from "../src/modules/gutters/data";
 import { underlayFromJson, type Underlay } from "../src/modules/gutters/canvas/underlay";
 import type { DB } from "../src/data/types";
 import { markUndo, type GuardedUndo } from "../src/data/undo";
@@ -116,7 +116,7 @@ describe("setUnderlay — its own op", () => {
     expect(gutterData(st.db).measurements[0]!.underlay).toEqual(U);
     expect(st.ops).toEqual([{ kind: K.mUnderlay, payload: { id: "m1", underlay: U }, coalesceKey: "underlay:m1" }]);
     expect(st.ops[0]!.coalesceKey).not.toBe("m1"); // never folded into measurement.save
-    undo!();
+    (undo as () => unknown)();
     expect(gutterData(st.db).measurements[0]).not.toHaveProperty("underlay");
   });
   it("removed: null goes (the column cleared); the same again or an unknown measurement — no op", () => {
@@ -178,7 +178,8 @@ describe("the canvas's save keeps it (review №1)", () => {
   });
   it("an underlay over 4 KB (keys of a newer version kept as they came) is never queued; one under it is", () => {
     const st = fakeStore();
-    expect(setUnderlay(st, "m1", { ...U, extra: "x".repeat(5000) })).toBeNull();
+    expect(setUnderlay(st, "m1", { ...U, extra: "x".repeat(5000) })).toBe(UNDERLAY_TOO_BIG); // said, not «nothing changed» (null)
+    expect(setUnderlay(st, "m1", { ...U, corners: [[0, 0], [10, 10], [10, 0], [0, 10]] })).toBeNull();
     expect(st.ops).toEqual([]);
     expect(setUnderlay(st, "m1", { ...U, extra: "x".repeat(200) })).not.toBeNull();
     expect(st.ops).toHaveLength(1);
