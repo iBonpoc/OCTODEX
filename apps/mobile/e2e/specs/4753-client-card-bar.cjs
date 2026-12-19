@@ -1,5 +1,5 @@
 /**
- * e2e 4752 — the client card's bottom bar on a phone (#4692, SPEC «Вёрстка шаблона»).
+ * e2e 4753 — the client card's bottom bar on a phone (#4692, SPEC «Вёрстка шаблона»).
  * С1. ДАНО клиент c1, директор. КОГДА телефон (390). ТОГДА внизу панель `client-bar`: Call · Text · Route
  *     (`client-contact-call/sms/map`) и главная кнопка шага; строки клиента (`client-contact`) нет; панели вкладок приложения нет.
  * С2. ДАНО то же. КОГДА 820 / 1280. ТОГДА панели нет; строка клиента на месте; шаг — в «Сейчас».
