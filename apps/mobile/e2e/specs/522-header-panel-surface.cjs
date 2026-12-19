@@ -34,6 +34,7 @@ exports.run = async (h) => {
   h.expect(alpha >= 0.9, `the panel's own surface is opaque («${bg}»)`);
   await h.shot("panel");
   // a tap on the veil shuts it
-  await p.mouse.click(200, 760);
+  const pb = await panel.boundingBox();
+  await p.mouse.click(200, Math.min(pb.y + pb.height + 24, 700)); // under the panel, over the bottom bar (#4692)
   await panel.waitFor({ state: "hidden", timeout: 5000 });
 };

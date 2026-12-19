@@ -18,9 +18,12 @@ exports.run = async (h) => {
       return { text: last, cut: a ? a.scrollWidth > a.clientWidth + 1 : null, row: el.innerText };
     });
   await h.go("/estimate/e6");
-  await tid("est-contact").waitFor({ timeout: 8000 });
-  const est = await line("est-contact");
-  h.expect(est.text === "Linda Alvarez" && !/Ocean Park|Santa Monica/.test(est.row), `#4259: the estimate's row — the name only, the address in «⌄» (${JSON.stringify(est)})`);
+  await p.locator('[data-testid="est-contact"], [data-testid="est-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
+  // 390: the bottom bar (#4692) holds the circles, no row
+  if ((await p.getByTestId("est-contact").locator("visible=true").count()) > 0) {
+    const est = await line("est-contact");
+    h.expect(est.text === "Linda Alvarez" && !/Ocean Park|Santa Monica/.test(est.row), `#4259: the estimate's row — the name only, the address in «⌄» (${JSON.stringify(est)})`);
+  }
   h.expect((await p.getByTestId("est-contact-map").locator("visible=true").count()) === 1, "#4259: the route circle stays in the estimate's row");
   await h.shot("estimate");
   await h.go("/invoice/i2");
