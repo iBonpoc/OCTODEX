@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { HeaderButton } from "@/ui/headerIcon";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
@@ -79,7 +78,7 @@ export default function Money() {
       help={t("help.money")}
       hintKey="money"
       back={back}
-      right={<HeaderButton icon="plus" label={t("money.newExpense")} testID="expense-new" onPress={() => router.push("/expense/new")} />}
+      headerIcons={[{ icon: "plus", a11y: t("money.newExpense"), testID: "expense-new", onPress: () => router.push("/expense/new") }]}
     >
       {db.expenses.length === 0 ? <Empty icon="wallet" title={t("money.expenses")} /> : null}
       {db.expenses.length ? (

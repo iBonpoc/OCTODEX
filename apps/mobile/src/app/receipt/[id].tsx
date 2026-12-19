@@ -1,6 +1,6 @@
 import { APP_NAME } from "@/config/product";
 import { recordLine } from "@/ui/recordLine";
-import { useRef, useState, type ComponentRef } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { invoiceOwes } from "@octo/estimating-engine";
@@ -20,11 +20,10 @@ import { receiptHtml, receiptMessage } from "@/features/docPdf";
 import { docLanguageFor } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { openEmail, openSms } from "@/features/sendEstimate";
-import { Button, IconButton, StatusChip } from "@/ui/controls";
+import { StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
-import { Menu, useToast } from "@/ui/overlays";
-import { ActionBar } from "@/ui/actionBar";
-import { useDevice } from "@/theme/ThemeProvider";
+import { useToast } from "@/ui/overlays";
+import { ObjectScreen } from "@/ui/templates";
 import { Card, Divider, Empty, RowView, Screen } from "@/ui/surfaces";
 import { RelatedBlock } from "@/features/RelatedBlock";
 
@@ -39,9 +38,6 @@ export default function ReceiptScreen() {
   const auth = useAuth();
   const [refund, setRefund] = useState(false);
   const [apply, setApply] = useState(false);
-  const { wide } = useDevice();
-  const moreRef = useRef<ComponentRef<typeof View>>(null);
-  const [moreAt, setMoreAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/money"));
   const p = db.payments.find((x) => x.id === id) ?? (db.advances ?? []).find((x) => x.id === id);
   if (!p)
@@ -80,19 +76,12 @@ export default function ReceiptScreen() {
   const sms = cust?.phone ? () => void openSms(cust.phone, msg.text).catch(() => {}) : undefined;
   const email = cust?.email ? () => void openEmail(cust.email!, msg.subject, msg.text).catch(() => {}) : undefined;
   const send = sms ?? email;
-  // the next step: an advance is applied to an invoice; any other receipt goes to the client (by SMS when there is a phone)
-  const applyBtn = (bar: boolean) => (
-    <View testID="rcpt-apply">
-      <Button label={t("mny.adv.apply")} icon="check" size={bar ? "bar" : undefined} full={bar} onPress={() => setApply(true)} />
-    </View>
-  );
-  const sendBtn = (bar: boolean, second: boolean) => (
-    <View testID="rcpt-send">
-      <Button label={t("rcpt.send")} icon="send" variant={second ? "secondary" : undefined} size={bar ? "bar" : undefined} full={bar} onPress={send!} />
-    </View>
-  );
-  const mainBtn = (bar: boolean) => (canApply ? applyBtn(bar) : send ? sendBtn(bar, false) : null);
-  const secondBtn = (bar: boolean) => (canApply && send ? sendBtn(bar, true) : null);
+  // the next step: an advance is applied to an invoice; any other receipt goes to the client (by SMS when there is a phone).
+  // ObjectScreen (as the credit note): the one main step under the header, a second one in «⋯» (DS §12.2, no pinned plate on an object)
+  const applyStep = { label: t("mny.adv.apply"), onPress: () => setApply(true), testID: "rcpt-apply" };
+  const sendStep = send ? { label: t("rcpt.send"), onPress: send, testID: "rcpt-send" } : undefined;
+  const main = canApply ? applyStep : sendStep;
+  const second = canApply ? sendStep : undefined;
   const items = [
     { key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "rcpt-act-pdf" },
     ...(sms ? [{ key: "sms", label: t("ue.sendSms"), icon: "message" as const, testID: "rcpt-act-sms" }] : []),
@@ -101,28 +90,35 @@ export default function ReceiptScreen() {
     ...(canRefund
       ? [openNote
           ? { key: "credit", label: t("cn.refundVia", { number: openNote.number }), icon: "undo" as const, testID: "rcpt-refund-cn" }
-          : { key: "refund", label: t("mny.refund.menu"), icon: "undo" as const, destructive: true, testID: "rcpt-refund" }]
+          : { key: "refund", label: t("mny.refund.menu"), icon: "undo" as const, destructive: true, ownAsk: true, testID: "rcpt-refund" }]
       : []),
   ];
-  const more = (
-    <View ref={moreRef} collapsable={false} testID="rcpt-more">
-      <IconButton
-        icon="more"
-        label={`${t("lead.more")}: ${`${t("rcpt.title")} ${p.receiptNumber ?? ""}`.trim()}`}
-        onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMoreAt({ x, y, w, h }))}
-      />
-    </View>
-  );
-  const barMain = !wide ? mainBtn(true) : null;
   return (
-    <Screen
-      // DS §12.13 Д-шапка-8, вариант B (#3892, #3975): big — who paid (the client), «Квитанция · RCT-0102» in the line over it;
-      // no client — «Квитанция» big, the number over it
-      title={cust?.name || t("rcpt.title")}
-      head={{ kind: "object", kicker: cust?.name ? recordLine(t("rcpt.title"), p.receiptNumber) : p.receiptNumber || undefined }}
+    <ObjectScreen
+      testID="rcpt"
       back={back}
-      right={more}
-      footer={barMain ? <ActionBar testID="rcpt-actionbar" main={barMain} second={secondBtn(true) ?? undefined} /> : undefined}
+      header={{
+        testID: "rcpt-head",
+        // DS §12.13 Д-шапка-8, вариант B (#3892, #3975): big — who paid (the client), «Квитанция · RCT-0102» in the line over it;
+        // no client — «Квитанция» big, the number over it
+        title: cust?.name || t("rcpt.title"),
+        record: cust?.name ? recordLine(t("rcpt.title"), p.receiptNumber) : p.receiptNumber || undefined,
+        labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (k) => t("ds.proto.moreN", { n: k }) },
+      }}
+      main={main}
+      second={second}
+      sections={[]}
+      section=""
+      onSection={() => {}}
+      sectionsLabel={t("rcpt.title")}
+      more={items}
+      onMore={(k) => {
+        if (k === "pdf") void pdf();
+        else if (k === "sms") sms?.();
+        else if (k === "email") email?.();
+        else if (k === "refund") setRefund(true);
+        else if (k === "credit" && openNote) router.push(`/credit-note/${openNote.id}`);
+      }}
     >
       {/* LAYOUT-RULES §3 «Объект», compact (#2350): the invoice, the job and the client — «Связано» rows under the sum (#3065; the client
           is not repeated under the title, the invoice not repeated in the card); the sum large with its status, how and when in one line */}
@@ -179,28 +175,6 @@ export default function ReceiptScreen() {
       </Card>
       {/* #3065 (design + crm review): the sum and its status first, then «Связано» — as Wallet and Jobber put a payment */}
       <RelatedBlock of={{ type: "receipt", id: p.id }} />
-      {/* from 820 the same buttons right after the receipt (the same place on every width, #1474) */}
-      {wide && (mainBtn(false) || secondBtn(false)) ? (
-        <RowView style={{ flexWrap: "wrap" }}>
-          {mainBtn(false)}
-          {secondBtn(false)}
-        </RowView>
-      ) : null}
-      <Menu
-        visible={!!moreAt}
-        anchor={moreAt}
-        title={`${t("rcpt.title")} ${p.receiptNumber ?? ""}`.trim()}
-        items={items}
-        onSelect={(k) => {
-          setMoreAt(null);
-          if (k === "pdf") void pdf();
-          else if (k === "sms") sms?.();
-          else if (k === "email") email?.();
-          else if (k === "refund") setRefund(true);
-          else if (k === "credit" && openNote) router.push(`/credit-note/${openNote.id}`);
-        }}
-        onClose={() => setMoreAt(null)}
-      />
       {canRefund ? (
         <RefundSheet
           visible={refund}
@@ -251,6 +225,6 @@ export default function ReceiptScreen() {
           }}
         />
       ) : null}
-    </Screen>
+    </ObjectScreen>
   );
 }
