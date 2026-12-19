@@ -23,6 +23,12 @@ exports.run = async (h) => {
     h.expect(opened, "the row opened");
     if (!/^\/invoice\/[^/]+$/.test(path()) && (await panel.count())) await panel.getByRole("button").first().click();
   };
+  // the client: the contact row's tap (820/1280); on a phone (#4692) the card has its own bottom bar and no row — the «⌄» panel's «Связано» row
+  const openClient = async () => {
+    if ((await p.getByTestId("invoice-contact").locator("visible=true").count()) > 0) return p.getByTestId("invoice-contact").locator("visible=true").first().click({ position: { x: 40, y: 20 } });
+    await require("../objectScreen.cjs").objOpenHead(p, "invoice-head");
+    return p.getByTestId("related-customer").locator("visible=true").first().click();
+  };
   const at = (re, what) => p.waitForURL((u) => re.test(u.pathname), { timeout: 8000 }).then(() => true, () => false).then((ok) => h.expect(ok, `${what}: ${path()}`));
 
   // the list → an invoice (a phone pushes the card; from 820 the side panel opens it in full)
@@ -36,7 +42,7 @@ exports.run = async (h) => {
   h.expect((await back("Деньги").count()) === 1, "on the invoice «‹ Деньги» (the list's screen title) — where it came from");
   // → its client
   // #4054: the invoice names its client in the contact row (`invoice-contact`): a tap on the row (not its circles) opens the client
-  await p.getByTestId("invoice-contact").locator("visible=true").first().click({ position: { x: 40, y: 20 } });
+  await openClient();
   await at(/^\/client\//, "the client opened");
   const client = path();
   await back("Счёт").waitFor({ timeout: 5000 });
@@ -53,7 +59,7 @@ exports.run = async (h) => {
   await openFull();
   await at(new RegExp(`^/invoice/${id}$`), "the invoice again");
   // #4054: the invoice names its client in the contact row (`invoice-contact`): a tap on the row (not its circles) opens the client
-  await p.getByTestId("invoice-contact").locator("visible=true").first().click({ position: { x: 40, y: 20 } });
+  await openClient();
   await at(/^\/client\//, "the client again");
   await back("Счёт").waitFor({ timeout: 5000 });
   await escOnPage(p);

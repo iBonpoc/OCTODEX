@@ -3,7 +3,7 @@ import { openThen } from "@/features/sendOrder";
 import { recordLine } from "@/ui/recordLine";
 import { findJob } from "@/data/jobs";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
-import { View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { canOpen } from "@/nav/roles";
 import { space } from "@octo/design-tokens";
@@ -31,7 +31,11 @@ import { GroupRow, GroupedList, ListGroup } from "@/ui/groupedList";
 import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
-import { Card } from "@/ui/surfaces";
+import { Card, useFooterShown } from "@/ui/surfaces";
+import { CardBar } from "@/ui/actionBar";
+import { cardSide } from "@/features/card/cardSide";
+import { mapsUrl, type OS } from "@/ui/listCardLayout";
+import { smsHref, telHref } from "@/features/contactLinks";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { MoreButton } from "@/ui/templates/parts";
 import { ContactRow } from "@/ui/contactRow";
@@ -62,6 +66,8 @@ export type InvoiceFrame = (parts: { more: ReactNode; main: ReactNode; body: Rea
 export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice; back: () => void; pay?: boolean; frame?: InvoiceFrame }) {
   const store = useStore();
   const { db } = store;
+  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 and the list panel keep the step in the summary
+  const footerOn = useFooterShown() && !frame;
   const { t, money, day } = useI18n();
   const toast = useToast();
   const remind = useInvoiceRemind();
@@ -186,7 +192,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       people={peopleOf(cust)}
       name={who}
       places={place ? [{ id: place.id, title: propertyTitle(place), sub: place.city || undefined, addr: [place.address, place.city].filter(Boolean).join(", ") }] : []}
-      related={{ of: { type: "invoice", id: inv.id }, hide: ["invoice", "property", "customer"] }}
+      related={{ of: { type: "invoice", id: inv.id }, hide: footerOn ? ["invoice"] : ["invoice", "property", "customer"] }}
       facts={
         <ListGroup testID="invoice-next">
           {sent ? <GroupRow compact testID="invoice-fold-sent" lead={{ icon: "send" }} title={sent} /> : null}
@@ -196,7 +202,10 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       }
     />
   ) : undefined;
+  // with the bottom bar the step pair is gone from the summary — the second step («Отправить» / «Напомнить») is here (one step — one place)
+  const barMode = footerOn && !!cust && !!main;
   const moreList = [
+    ...(barMode && second ? [{ key: "stepSecond", label: second.label, icon: (second.testID === "invoice-send" ? "send" : "bell") as "send" | "bell", place: "send" as const, testID: second.testID }] : []),
     ...(canRemind && second?.testID !== "invoice-remind-main" && main?.testID !== "invoice-remind-main" ? [{ key: "remind", label: t("mny.remind"), icon: "bell" as const, place: "send" as const, testID: "invoice-remind" }] : []),
     ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("inv.act.sendSms"), icon: "sms" as const, place: "send" as const, testID: "invoice-act-sms" }] : []),
     ...(balance > 0 && sendEmail ? [{ key: "email", label: t("inv.act.sendEmail"), icon: "mail" as const, place: "send" as const, testID: "invoice-act-email" }] : []),
@@ -205,6 +214,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     ...(voiding.item ? [voiding.item] : []),
   ];
   const onMore = (k: string) => {
+    if (k === "stepSecond") return second?.onPress();
     if (k === "void") return voiding.pick();
     if (k === "remind") return setRemindOpen(true);
     if (k === "sms") return sendSms?.();
@@ -236,12 +246,33 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       ])
         .filter(Boolean)
         .join(" · ")}
-      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
-      second={second ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
+      main={main && !barMode ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
+      second={second && !barMode ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
       // #4093 п.б: the PDF — a round «PDF» at the pair's end (alone when no step is left: a paid invoice)
       square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" }}
     />
   );
+  // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
+  const cardBar = barMode && cust ? (
+    <CardBar
+      testID="invoice-bar"
+      hint={main?.reason ? { text: main.reason, tone: chip.s } : undefined}
+      side={cardSide({
+        t,
+        id: "invoice-contact",
+        name: cust.name,
+        phone: cust.phone,
+        address: addr,
+        onCall: () => void Linking.openURL(telHref(cust.phone) ?? "").catch(() => undefined),
+        onText: () => void Linking.openURL(smsHref(cust.phone) ?? "").catch(() => undefined),
+        onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
+        onFixPhone: () => (canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"))),
+        onFixAddress: () => (canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"))),
+      })}
+      // the bar's button is 154 wide: «Принять оплату · $680.00» is cut there — the short word of the template with the sum (SPEC «Collect $248»)
+      main={main ? { label: main.testID === "invoice-take-payment" ? t("card.main.collect", { amount: money(payCents) }) : main.label, onPress: main.onPress, testID: main.testID } : undefined}
+    />
+  ) : undefined;
   const body = (
     <GroupedList>
       {pendingCents > 0 || noHow ? (
@@ -397,7 +428,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         // DS §12.13.0 part 2 (#2995: one whole line under the name, never cut): the status and one fact of what next
         subtitle={!fact ? undefined : "text" in fact ? fact.text : t(fact.key, fact.params)}
         statusLine
-        contact={contact}
+        contact={barMode ? undefined : contact}
+        cardBar={cardBar}
         summary={summary}
         sections={[]}
         section=""

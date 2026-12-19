@@ -34,7 +34,8 @@ exports.run = async (h) => {
   // the invoice
   await h.go("/invoice/i1");
   await tid("invoice-pdf").waitFor({ timeout: 8000 });
-  h.expect((await tid("invoice-pdf").innerText()).trim() === "PDF", "the invoice: the round button says «PDF»");
+  // 390 (#4692): no step left in the summary — the PDF is the one button, the whole width (its words)
+  h.expect(/PDF/.test((await tid("invoice-pdf").innerText()).trim()), "the invoice: the button says «PDF»");
 
   // a draft on the technician's phone: «Подписать здесь» greyed with the reason, the PDF beside it
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
