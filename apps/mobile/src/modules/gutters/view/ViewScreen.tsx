@@ -53,8 +53,8 @@ import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
 import { findPriced, makeItems, missingItems, partName, priceFromOtherDegree } from "../prices";
 import { rowsOfParts } from "../priceRows";
-import { madeSummary, madeText, sampleItems, samplesKept, supplierForParts, withSuppliers } from "../prices/makeMissing";
-import { QuickPriceSheet } from "@/features/QuickPriceSheet";
+import { madeSummary, madeText, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "../prices/makeMissing";
+import { QuickPriceSheet, type QuickSeries } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
@@ -365,7 +365,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     return () => clearTimeout(id);
   }, [armed]);
   /** the price sheet of a sample, held while it goes out (DS Б1) */
-  const [quickId, setQuickId] = useState<string | null>(null);
+  /** #4766: which item's price sheet is open, and whether as one of the series of samples (one state: a row opened later is never «in the series») */
+  const [quickAt, setQuickAt] = useState<QuickAt | null>(null);
+  const quickId = quickAt?.id ?? null;
+  const setQuickId = (id: string | null) => setQuickAt(id ? { id, series: false } : null);
   const quick = useHeldSheet(quickId ? store.db.catalog.find((x) => x.id === quickId) ?? null : null);
   const makeHere = () => {
     if (madeHere.current || !missingHere.length) return;
@@ -401,8 +404,27 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   }, [canPrice, parts, settings, store.db.catalog]);
   const setSample = () => {
     const it = samples[0];
-    if (it) (it.kind === "kit" ? router.push(`/catalog/${it.id}` as Href) : setQuickId(it.id));
+    if (!it) return;
+    if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
+    setQuickAt({ id: it.id, series: true });
   };
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
+  const keepIds = (ids: string[]) => {
+    const undo = store.saveModuleSettings("gutters", withSamplesKept(settings, ids));
+    if (undo) toast.show(store.online ? t("mod.gutters.pr.samplesOkDone") : t("offline.queued"), undo);
+  };
+  const series: QuickSeries | undefined = quickAt?.series
+    ? {
+        items: samples,
+        onKeep: keepIds,
+        onNext: (n) => {
+          const step = seriesNext(n);
+          setQuickAt(step.at);
+          if (step.route) router.push(step.route as Href);
+        },
+      }
+    : undefined;
   const keepSamples = () => {
     const base = settings && typeof settings === "object" ? (settings as Record<string, unknown>) : {};
     const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(settings), ...samples.map((it) => it.id)])] });
@@ -611,7 +633,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         </View>
         </View>
       </View>
-      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickId(null)} />
+      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickAt(null)} series={series} />
       <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} start="clients" onLinked={(undo, w) => { linkDone.current = { undo, who: w }; }} />
       {/* «Документы бригады» (#2989): the cut, off the card — kept until the job's card has it (#2729); the shop drawings G-1/G-2 are gone (#3526) */}
       <Sheet visible={crewDocs} onClose={() => setCrewDocs(false)} title={t("mod.gutters.card.crewDocs")}>

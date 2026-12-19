@@ -3,7 +3,6 @@
  * how much came. Owner, admin, office (nav/roles.ts; the tech sees the orders of his jobs on the job). «Новый заказ» —
  * an empty order for stock.
  */
-import { HeaderButton } from "@/ui/headerIcon";
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
@@ -67,7 +66,7 @@ export default function PurchaseOrders() {
       title={t("po.title")}
       back={back}
       help={t("po.help")}
-      right={db.purchaseOrdersLegacy ? undefined : <HeaderButton icon="plus" label={t("po.new")} testID="po-new" onPress={newOrder} />}
+      headerIcons={db.purchaseOrdersLegacy ? undefined : [{ icon: "plus", a11y: t("po.new"), testID: "po-new", onPress: newOrder }]}
     >
       <FilterBar<Lane>
         search={{ value: q, onChange: setQ, placeholder: t("po.title") }}

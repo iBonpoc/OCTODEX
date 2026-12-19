@@ -14,6 +14,7 @@
     "check:scenarios": "node scripts/scenarioLocal.cjs",
     "check:db:night": "DB_NOW=la-2340 bash supabase/tests/run.sh && DB_NOW=la-0020 bash supabase/tests/run.sh",
     "check:e2e": "cd apps/mobile && node e2e/run.cjs",
+    "check:e2e:affected": "node scripts/affectedSpecs.cjs",
     "check:visual": "cd apps/mobile && node e2e/visual/visual.cjs",
     "check:all": "npm run check && npm run check:e2e",
     "shot": "node scripts/shot/client.cjs",
