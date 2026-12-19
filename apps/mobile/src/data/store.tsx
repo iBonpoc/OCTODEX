@@ -71,8 +71,12 @@ import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsew
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
-import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, waitingFor } from "./outboxDeps";
+import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, releaseOpsOf, waitingFor } from "./outboxDeps";
+/** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
+const PUBLISH_WAIT_MS = 12_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
+import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
+import { publishFlow } from "@/features/publishLink";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
@@ -350,6 +354,12 @@ interface StoreCtx {
    * holding the send lock sends them itself. The caller reads the server after it (`refresh`).
    */
   syncNow: () => Promise<void>;
+  /**
+   * #4828: the estimate's client link made LIVE on the server before it leaves the phone (server: publish_estimate_link — it sends
+   * nothing). Called when the «Send» sheet opens. In the demo — a local token at once. In the cloud: online only; the estimate's own
+   * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
+   */
+  publishEstimateLink: (id: ID) => Promise<PublishLink>;
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
@@ -1559,6 +1569,35 @@ export function StoreProvider({
     if (mine(outboxRef.current).length) await flush();
   }, [mode, flush]);
 
+  // #4828: the link is made on the server when the «Send» sheet opens (see the type)
+  const publishEstimateLink = useCallback(
+    (id: ID): Promise<PublishLink> =>
+      publishFlow({
+        cloud: mode === "cloud",
+        online: () => onlineRef.current,
+        localToken: () => {
+          const cur = dbRef.current.estimates.find((e) => e.id === id);
+          return cur?.token && !cur.linkRevokedAt ? cur.token : newToken();
+        },
+        // the estimate's own changes go now (not after the «Отменить» window); the other tabs see it at once (outboxTabs)
+        release: () => {
+          setOutbox((prev) => (outboxRef.current = releaseOpsOf(prev, whoRef.current, id)));
+          nextTry.current = 0;
+          void outboxTabs.commit(outboxRef.current);
+        },
+        waiting: () => {
+          const w = opsAbout(outboxRef.current, whoRef.current, id);
+          return { count: w.length, stuck: w.some((o) => !!o.stuck) };
+        },
+        nudge: () => void flush(),
+        rpc: () => publishEstimateLinkRpc(id),
+        now: () => Date.now(),
+        sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+        waitMs: PUBLISH_WAIT_MS,
+      }),
+    [mode, flush, setOutbox, outboxTabs],
+  );
+
   useEffect(() => {
     if (mode !== "cloud") return;
     refresh();
@@ -2156,6 +2195,7 @@ export function StoreProvider({
       sendBeforeSwitch,
       refresh,
       syncNow,
+      publishEstimateLink,
       loading,
       setOnline: (v) => {
         setOnlineState(v);

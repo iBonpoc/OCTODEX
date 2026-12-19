@@ -41,7 +41,9 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   await h.click("Смета");
   await require("../../estimateLine.cjs").addCustom(h, LINE, PRICE);
   await require("../../estimateLine.cjs").saveSend(h);
-  await p.waitForTimeout(700);
+  // #4828: the client's link is made on the server when the sheet opens — the ways to send wait for it («Готовим ссылку…»)
+  await p.getByTestId("send-copy").waitFor({ timeout: 8000 });
+  await p.waitForFunction(() => !/Готовим ссылку/.test(document.body.innerText), null, { timeout: 20000 });
   await p.getByTestId("send-copy").click();
   await p.waitForTimeout(400);
   const [est] = await waitRows(
@@ -108,7 +110,8 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
 
   // S10: a payment on it
   await h.go(`/invoice/${inv.id}`);
-  await p.getByRole("button", { name: "Принять оплату" }).click();
+  // #4847: the main button of the invoice is found by its testID (its words are the template's: «Принять $…», the bottom bar on a phone)
+  await p.getByTestId("invoice-take-payment").locator("visible=true").first().click();
   await p.waitForTimeout(300);
   await h.sheet().locator('input[inputmode="decimal"]').fill(String(inv.total_cents / 100));
   await h.sheet().getByRole("radio", { name: "Наличные" }).click();
