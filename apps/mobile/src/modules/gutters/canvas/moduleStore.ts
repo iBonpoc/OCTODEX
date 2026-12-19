@@ -7,7 +7,7 @@
 import type { DB } from "@/data/types";
 import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
-import { dropElement, gutterData, K, KEY, measurementOf, ownFields as own, putElement, putMeasurement, withGutterData } from "../data";
+import { dropElement, gutterData, K, KEY, measurementOf, ownFields as own, putElement, putSaved, withGutterData } from "../data";
 import type { ElementRow, MeasurementRow, MeasurementStore } from "./model";
 
 type ModuleOp = (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: DB) => DB; coalesceKey?: string; made?: string[] }) => unknown;
@@ -54,7 +54,7 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
         if (ok == null) throw new ModuleNotActive("the module is not active");
       };
       const was = gutterData(db).measurements.find((x) => x.id === m.id);
-      const putM = (row: MeasurementRow) => send(K.mSave, { m: row }, (d) => withGutterData(d, putMeasurement({ ...row, ...(was?.updatedAt ? { updatedAt: was.updatedAt } : {}) })), m.id);
+      const putM = (row: MeasurementRow) => send(K.mSave, { m: row }, (d) => withGutterData(d, putSaved({ ...row, ...(was?.updatedAt ? { updatedAt: was.updatedAt } : {}) })), m.id);
       const mine = own(m);
       if (!was) {
         putM(mine);

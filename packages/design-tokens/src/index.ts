@@ -486,6 +486,11 @@ export interface ThemeColors {
   /** the frame of an input field (DS §8.1, #1594): ≥ 3:1 to the screen `bg` (WCAG 1.4.11); `bd` stays for cards and quiet lines */
   bdField: string;
   track: string;
+  /** #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the switch's OFF knob — light in both themes, on the `bdField` track (≥ 3:1);
+   *  the ON knob stays `onAcc` on `acc` — off and on no longer look alike in the light theme */
+  knobOff: string;
+  /** #4661: the switch's OFF track — opaque, dark enough that the light `knobOff` holds ≥ 3:1 (and dimmed ≥ the disabled floor) */
+  trackOff: string;
   ov: string;
   /** `ov` without the transparency: the glass of a floating layer where the glass must not show the content (the tab bar's fallback panel, DS §6.4; «Reduce transparency», #1467) */
   ovSolid: string;
@@ -573,12 +578,15 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#3A3C42",
     bd: "rgba(255,255,255,0.07)",
     bdField: "#80838C",
+    knobOff: "#EEEFF1",
+    trackOff: "#5A5D64",
     track: "rgba(255,255,255,0.10)",
     ov: "rgba(44,46,51,0.86)",
     ovSolid: "#2C2E33",
     acc: "#E2C15E",
     onAcc: "#1C1A12",
-    accEdge: "transparent",
+    // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow main button has its dark edge in both themes
+    accEdge: "#7A6418",
     accText: "#E2C15E",
     tint: "rgba(226,193,94,0.16)",
     tint2: "rgba(226,193,94,0.20)",
@@ -623,6 +631,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#DBDCD6",
     bd: "rgba(20,21,24,0.08)",
     bdField: "#6F7279",
+    knobOff: "#FFFFFF",
+    trackOff: "#3E4147",
     track: "rgba(20,21,24,0.09)",
     ov: "rgba(222,223,217,0.88)",
     ovSolid: "#DEDFD9",
