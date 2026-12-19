@@ -247,3 +247,16 @@ export function waitingFor(items: readonly OwnedItem[], who: Owner | null, id: s
   if (!mine.some((o) => o.id === id)) return 0;
   return mine.length - 1 - liveOf(mine, who, (o) => o.id === id).length;
 }
+
+/**
+ * #4828: the person's ops about one estimate leave their «Отменить» window at once (a past «at») — the «Send» sheet is open, the
+ * edits are over, and the link cannot be made on the server before the estimate itself is there. ONLY these ops; the rest of the
+ * queue is as it was (an earlier op of another object still goes first — the queue is in order).
+ */
+export function releaseOpsOf<T extends OwnedItem>(items: readonly T[], who: Owner | null, id: string): T[] {
+  const past = new Date(0).toISOString();
+  const mineIds = new Set(mineOf(items, who).map((o) => o.id));
+  return items.map((o) => (mineIds.has(o.id) && allIdsOf(o.op).has(id) && o.at !== past ? { ...o, at: past } : o));
+}
+/** the person's ops still waiting that are about this object */
+export const opsAbout = (items: readonly OwnedItem[], who: Owner | null, id: string): OwnedItem[] => mineOf(items, who).filter((o) => allIdsOf(o.op).has(id));

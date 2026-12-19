@@ -41,7 +41,9 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   await h.click("Смета");
   await require("../../estimateLine.cjs").addCustom(h, LINE, PRICE);
   await require("../../estimateLine.cjs").saveSend(h);
-  await p.waitForTimeout(700);
+  // #4828: the client's link is made on the server when the sheet opens — the ways to send wait for it («Готовим ссылку…»)
+  await p.getByTestId("send-copy").waitFor({ timeout: 8000 });
+  await p.waitForFunction(() => !/Готовим ссылку/.test(document.body.innerText), null, { timeout: 20000 });
   await p.getByTestId("send-copy").click();
   await p.waitForTimeout(400);
   const [est] = await waitRows(

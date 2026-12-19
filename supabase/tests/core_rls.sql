@@ -4095,7 +4095,7 @@ begin
                         'credit_note_auto(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
                         'portal_decline_change_order(text,text)', 'revoke_change_order_link(uuid)', 'send_change_order(uuid)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
-                        'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)',
+                        'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)', 'publish_estimate_link(uuid)',
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
                         'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)',
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
@@ -25011,4 +25011,40 @@ select tst.fails_like($q$update public.memberships set color = color where compa
 rollback;
 \echo 'T780-T782 the unpaid company''s team'
 
+-- ======================================================================================================================
+-- T4828 — publish_estimate_link: the link is live BEFORE it is sent (migration 20261219220000)
+-- ======================================================================================================================
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c4828000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4828 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4828000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4828000-0000-4000-8000-000000000001', '4828 Link St', 'Pasadena');
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values
+  ('e4828000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4828000-0000-4000-8000-000000000001', 'd4828000-0000-4000-8000-000000000001', 'T4828', 'a0000000-0000-0000-0000-000000000003');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values
+  ('e4828000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'e4828000-0000-4000-8000-000000000001', 1, '{"kind":"none"}');
+update public.estimates set current_version_id = 'e4828000-0000-4000-8000-0000000000a1' where id = 'e4828000-0000-4000-8000-000000000001';
+:as_tech_a
+select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 a tech does not publish a link');
+:as_owner_b
+select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 another company does not');
+:as_owner_a
+select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') as t4828_tok \gset
+select tst.ok(length(:'t4828_tok') = 48, 'T4828 the owner gets a 192-bit link');
+select tst.ok((select status = 'draft' and sent_version_id is null from public.estimates where id = 'e4828000-0000-4000-8000-000000000001')
+          and (select locked_at is null and sent_at is null from public.estimate_versions where id = 'e4828000-0000-4000-8000-0000000000a1'),
+  'T4828 nothing is sent: the status, the version and its lock stay');
+select tst.ok(public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') = :'t4828_tok', 'T4828 idempotent: the same link again');
+select tst.ok((select token from public.estimate_links('ca000000-0000-0000-0000-000000000000') where estimate_id = 'e4828000-0000-4000-8000-000000000001') = :'t4828_tok',
+  'T4828 the office sees the published link');
+select tst.ok(public.send_estimate('e4828000-0000-4000-8000-000000000001', :'t4828_tok') = :'t4828_tok', 'T4828 the send after the window keeps the same link');
+select tst.ok((select status = 'sent' from public.estimates where id = 'e4828000-0000-4000-8000-000000000001'), 'T4828 …and only now it is sent');
+select public.revoke_estimate_link('e4828000-0000-4000-8000-000000000001');
+select tst.ok(public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') <> :'t4828_tok', 'T4828 after a revoke a NEW link is made, never the old one');
+select tst.ok(not has_function_privilege('anon', 'public.publish_estimate_link(uuid)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.publish_estimate_link(uuid)', 'EXECUTE'), 'T4828 not for anon (rule 18)');
+rollback;
+\echo 'T4828 publish_estimate_link'
+
 \echo 'ALL TESTS PASSED'
+

@@ -783,7 +783,7 @@ function OnSiteSign({ e }: { e: Estimate }) {
  * Sending an estimate by SMS, email or its link (C5 first; «do not service» sends nothing; a taxed draft of a now tax-exempt client
  * is re-saved before it goes). The send sheet and the estimate screen's SMS · Почта · Ссылка icons share it. `force` — «Всё равно».
  */
-function useSendGo(e: Estimate, force: boolean) {
+function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -801,7 +801,8 @@ function useSendGo(e: Estimate, force: boolean) {
     if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint")), null) : null;
     if (notes.length && !force) return null;
     // a revoked link is replaced by a new token — the same one in the message and in the store's send (store.sendEstimate)
-    const token = !e.linkRevokedAt && e.token ? e.token : newToken();
+    // #4828: the link the server made when the sheet opened (publish_estimate_link) — never one the server has not seen
+    const token = liveToken ?? (!e.linkRevokedAt && e.token ? e.token : newToken());
     return { token, url: clientLink(token), ...(pre.resave ? { resave: pre.resave } : {}) };
   };
   /** the store's send — into the queue at once (rule 6), its undo (rule 5); a taxed draft of a client who became «Без налога» is
@@ -843,30 +844,49 @@ function useSendGo(e: Estimate, force: boolean) {
  * once (MAP §13 п.1: no countdown, the press is the confirmation) and the sheet goes; the send's own toast carries «Вернуть» for a
  * draft (rule 5), so the rows carry no `done` of their own.
  */
+type PublishFail = "offline" | "no_service" | "slow" | "server";
+
 function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
   const store = useStore();
   const { t } = useI18n();
   const [force, setForce] = useState(false);
-  const { customer, notes, issues, go: send } = useSendGo(e, force);
+  // #4828: the client's link is made LIVE on the server when the sheet opens; the ways to send wait for it (no dead link goes out)
+  const needsPublish = e.status === "draft" || !!e.linkRevokedAt || !e.token;
+  const [link, setLink] = useState<{ state: "making" | "ready" | PublishFail; token?: string }>({ state: needsPublish && store.mode === "cloud" ? "making" : "ready", ...(needsPublish ? {} : { token: e.token }) });
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!visible || !needsPublish) return;
+    let live = true;
+    setLink({ state: "making" });
+    void store.publishEstimateLink(e.id).then((r) => live && setLink(r.ok ? { state: "ready", token: r.token } : { state: r.reason }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, e.id, tries]);
+  const { customer, notes, issues, go: send } = useSendGo(e, force, link.state === "ready" ? link.token : undefined);
   const close = () => {
     setForce(false);
     onClose();
   };
   /** the row closes the sheet itself (ActionList); the send goes into the queue at once (rule 6) and its toast says what happened */
   const go = (how: "sms" | "email" | "copy") => {
+    if (link.state !== "ready") return;
     void send(how);
   };
+  // while the link is not ready (or could not be made) the ways are pale with the reason (ActionItem.dim)
+  const why = link.state === "ready" ? undefined : t(`estSend.${link.state}` as DictKey);
   const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
   const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
-  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater") }).text;
+  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater") }).text;
   const ways: ActionItem[] = [
-    ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "sms" as const, onPress: () => go("sms") }] : []),
-    ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, onPress: () => go("email") }] : []),
-    { key: "copy", title: t("est.menu.copyLink"), icon: "link", onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
+    ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "sms" as const, dim: why, onPress: () => go("sms") }] : []),
+    ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, dim: why, onPress: () => go("email") }] : []),
+    { key: "copy", title: t("est.menu.copyLink"), icon: "link", dim: why, onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
   ];
   /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
-  const look: ActionItem[] = e.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${e.token}`) }] : [];
+  const look: ActionItem[] = e.token && link.state === "ready" ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${e.token}`) }] : [];
   return (
     <Sheet visible={visible} onClose={close} title={t("ue.send")}>
       <View style={{ gap: space[3] }}>
