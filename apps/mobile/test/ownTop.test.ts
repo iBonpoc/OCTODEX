@@ -23,7 +23,6 @@ const OWN_TOP_ALLOWED: Record<string, string> = {
   // forever — the canvas has its own one-row top (DS §19а; founder 12.11, #1274)
   "modules/gutters/draw/DrawScreen.tsx": "forever: Gutters canvas",
   // temporary (#4015 plan PR 4–13) — only shrinks
-  "app/receipt/[id].tsx": "own head on a plain Screen, own ⋯, own bottom bar — plan 10",
   "app/purchase-order/[id].tsx": "own ⋯ and head slots — plan 10б",
   "app/property/[id].tsx": "own head on a plain Screen — plan 10",
   "app/estimate/new.tsx": "editor head and step bar on a plain Screen — plan 10в (EditorScreen)",
