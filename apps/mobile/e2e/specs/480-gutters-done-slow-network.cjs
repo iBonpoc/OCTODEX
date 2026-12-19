@@ -30,7 +30,12 @@ exports.run = async (h) => {
   /** «Готово» → «Просмотр замера» within `ms` (measured on the page's clock of the test runner) */
   const doneWithin = async (ms, what) => {
     const t0 = Date.now();
-    await tid("draw-done").first().getByRole("button").click();
+    // #4677: the lead's drawing has an estimate step as its main button — «Готово» is the first row of «⋯»
+    if (await tid("draw-done").count()) await tid("draw-done").first().getByRole("button").click();
+    else {
+      await tid("draw-who").first().getByRole("button").click();
+      await tid("draw-who-done").first().click();
+    }
     await tid("view-screen").first().waitFor({ timeout: ms });
     h.expect(Date.now() - t0 <= ms, `${what}: «Готово» opened the review in ${Date.now() - t0} ms`);
   };

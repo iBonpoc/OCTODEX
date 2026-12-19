@@ -4741,6 +4741,8 @@ export const es: Dict = {
   "mod.gutters.photo.element": "Fotos para la cuadrilla",
   "mod.gutters.photo.open": "Fotos",
   // M8b (spec 33 П23.8): «Смета» from the measurement
+  // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
+  "mod.gutters.draw.est": "Presupuesto",
   "mod.gutters.est.make": "Hacer presupuesto",
   "mod.gutters.est.update": "Actualizar presupuesto",
   "mod.gutters.est.whyMake": "La medición está lista — aún no hay presupuesto",
@@ -5806,7 +5808,7 @@ export const es: Dict = {
   "ds.ch.tile.moreLabel": "En lugar del downspout",
   "ds.ch.tile.unlinked": "Separado",
   "ds.ch.toggle.title": "Interruptor en una fila (A5)",
-  "ds.ch.toggle.hint": "Se pulsa toda la fila. Los campos que dependen van justo debajo. Encendido — amarillo, bola oscura 18.",
+  "ds.ch.toggle.hint": "Se pulsa toda la fila. Los campos que dependen van justo debajo. Encendido — amarillo, bola oscura 18; apagado — bola clara sobre pista oscura.",
   "ds.ch.toggle.billing": "Facturar a otra dirección",
   "ds.ch.toggle.billingCaption": "Por ejemplo, una administradora",
   "ds.ch.toggle.street": "Dirección de facturación",

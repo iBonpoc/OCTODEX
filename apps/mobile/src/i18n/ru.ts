@@ -4741,6 +4741,8 @@ export const ru = {
   "mod.gutters.photo.element": "Фото для бригады",
   "mod.gutters.photo.open": "Фото",
   // M8b (spec 33 П23.8): «Смета» from the measurement
+  // #4677: the canvas header's main button — one word (the name keeps its room at 390); its full words are its a11y label
+  "mod.gutters.draw.est": "Смета",
   "mod.gutters.est.make": "Сделать смету",
   "mod.gutters.est.update": "Обновить смету",
   "mod.gutters.est.whyMake": "Замер готов — сметы по нему ещё нет",
@@ -5806,7 +5808,7 @@ export const ru = {
   "ds.ch.tile.moreLabel": "Вместо downspout",
   "ds.ch.tile.unlinked": "Разъединено",
   "ds.ch.toggle.title": "Переключатель в строке (А5)",
-  "ds.ch.toggle.hint": "Нажимается вся строка. Зависимые поля — сразу под ней. Вкл — жёлтый, шарик тёмный 18.",
+  "ds.ch.toggle.hint": "Нажимается вся строка. Зависимые поля — сразу под ней. Вкл — жёлтый, шарик тёмный 18; выкл — светлый шарик на тёмной дорожке.",
   "ds.ch.toggle.billing": "Счета на другой адрес",
   "ds.ch.toggle.billingCaption": "Например, управляющая компания",
   "ds.ch.toggle.street": "Адрес для счетов",

@@ -82,6 +82,7 @@ export function Card({
   onPress,
   accessibilityLabel,
   inner,
+  record,
   containerStyle,
 }: {
   children: ReactNode;
@@ -93,13 +94,15 @@ export function Card({
   onPress?: () => void;
   accessibilityLabel?: string;
   inner?: boolean;
+  /** #4661 (DS §8.3а, «Дизайн-аудит GoRix»): a list's record — its own card `radius.inner` 14 (a block stays `radius.card` 22) */
+  record?: boolean;
 }) {
   const { c } = useTheme();
   // DS §6.1а (#4045): a card inside another surface rounds by that one's nested radius; its nested ones — by its radius − its padding
   const outer = useOuterNest();
   // DS §6.1 «L1 в шторке» (#4120, вариант Г): a card straight on a sheet's glass — `surf`, a hairline `bd` frame, no shadow
   const onSheet = useOnSheet() && !inner;
-  const own = inner ? NEST_OUTERS.cardInner : NEST_OUTERS.card;
+  const own = inner ? NEST_OUTERS.cardInner : record ? NEST_OUTERS.record : NEST_OUTERS.card;
   const r = outer ?? own.r;
   const frame = onSheet ? NEST_OUTERS.cardOnSheet.border : 0;
   // DS §12.12 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
@@ -113,10 +116,8 @@ export function Card({
     padding: own.pad,
     gap: space[2],
     overflow: "hidden",
-    shadowColor: c.shadow.color,
-    shadowOpacity: inner || onSheet ? 0 : c.shadow.opacity,
-    shadowRadius: c.shadow.radius,
-    shadowOffset: { width: 0, height: c.shadow.offsetY },
+    // #4661 (founder 18.12, «Дизайн-аудит GoRix»): a card lying on the flat ground has NO shadow — the shadow is only what floats
+    // (a menu, a toast, a sheet, a lifted row); the card stands out by `surf` on `bg` and its `hl` top line
   };
   const edge =
     status && status !== "neutral" ? (
@@ -126,7 +127,7 @@ export function Card({
     return (
       <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[base, style]} containerStyle={containerStyle}>
         {edge}
-        <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad} border={frame}>
+        <NestRadius r={r} pad={own.pad} border={frame}>
           <SheetGround on={false}>{children}</SheetGround>
         </NestRadius>
       </Press>
@@ -134,7 +135,7 @@ export function Card({
   return (
     <View style={[base, style]}>
       {edge}
-      <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad} border={frame}>
+      <NestRadius r={r} pad={own.pad} border={frame}>
           <SheetGround on={false}>{children}</SheetGround>
         </NestRadius>
     </View>

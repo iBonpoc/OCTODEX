@@ -229,16 +229,58 @@ export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "mod
 }
 
 /**
+ * #536 (founder 18.12, answer A): a line of the measurement a person deleted is not written again by «Обновить». The module's
+ * section of the measurement keeps `keys` — the parts the module wrote at its last «Смета / Обновить» (and those deleted since);
+ * a key there with no line of it in the option is one a person deleted (only a person removes lines between two updates; the
+ * toast «Вернуть» puts the line back with its key — then it is not deleted). Kept in the stored document only: the client's
+ * reads take a section's known fields (app.client_sections). No section (an older estimate, 40 sections) — nothing is kept,
+ * the line comes back as before; an estimate written before #536 learns its keys at its first «Обновить».
+ */
+type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections"]>[number] & { keys?: unknown };
+const KEYS_MAX = 400;
+const sectionOf = (o: EstimateDoc["options"][number], measurementId: string): ModuleSection | undefined => {
+  const secs = Array.isArray(o.sections) ? (o.sections as ModuleSection[]) : [];
+  const held = o.lines.find((l) => ofMeasurement(l, measurementId) && !!l.sectionId && secs.some((x) => x?.id === l.sectionId))?.sectionId;
+  const id = held ?? sectionIdOf(measurementId);
+  return secs.find((x) => x?.id === id && x.module === KEY);
+};
+const keysOf = (x: ModuleSection | undefined): string[] => (Array.isArray(x?.keys) ? x!.keys.filter((k): k is string => typeof k === "string") : []);
+/** an extension's key without its colour (#4164, as resyncLines): the extension a person deleted before its line had a colour is
+ *  the same part as a coloured one now; any other part is matched by its whole key only */
+const extNoColour = (key: string) => {
+  const ps = key.split("|");
+  return ps[0] === "ea" && ps.includes("part=extension") ? ps.filter((x) => !x.startsWith("color=")).join("|") : undefined;
+};
+/** a new line is of a part a person deleted: its key, or an extension's key without its colour */
+const isDeleted = (gone: ReadonlySet<string>, key: unknown) => {
+  if (typeof key !== "string") return false;
+  const base = extNoColour(key);
+  return gone.has(key) || (!!base && gone.has(base));
+};
+/** the keys of this measurement's lines in the option; `live` — without the lines marked «нет в замере» (`gone`): a person who
+ *  deletes one only cleans up a part already gone from the drawing — when it is drawn again, it comes back (review #536 №1) */
+const keysIn = (lines: readonly { source?: unknown }[], measurementId: string, live = false) =>
+  new Set(lines.filter((l) => ofMeasurement(l, measurementId) && !(live && sourceOf(l)?.gone)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string"));
+/** the parts of the measurement a person deleted from this option (#536) */
+export function deletedKeys(o: EstimateDoc["options"][number], measurementId: string): Set<string> {
+  const here = keysIn(o.lines, measurementId);
+  if (!here.size) return new Set();
+  return new Set(keysOf(sectionOf(o, measurementId)).filter((k) => !here.has(k)));
+}
+
+/**
  * The document with the measurement's new lines: a new one (one option) when there is none; else every option with
  * lines of this measurement gets «Обновить» (resyncLines: hand changes and own lines stay); an option without them is
  * left alone. Lines of another measurement in the same option are never touched and never hold back this one's
- * (review M8b №5). A line someone deleted comes back on «Обновить» — to keep a part out, set its quantity to 0
- * (a hand change: it stays 0); spec П23.8.
+ * (review M8b №5). A line someone deleted does not come back (#536, spec П23.8б); all the measurement's lines deleted
+ * from the estimate — as before #536 (the first option gets them again).
  */
 export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string): EstimateDoc {
-  const sec = (d: EstimateDoc): EstimateDoc => (section ? { ...d, options: d.options.map((o) => withSection(o, measurementId, section)) } : d);
+  const sec = (d: EstimateDoc): EstimateDoc => (section ? { ...d, options: d.options.map((o) => withKeys(withSection(o, measurementId, section), measurementId, dropped.get(o.id))) } : d);
+  const dropped = new Map<string, Set<string>>();
   if (!prev) {
     const d = fresh();
+    if (d.options[0]) dropped.set(d.options[0].id, new Set());
     return sec({ ...d, options: d.options.map((o, i) => (i === 0 ? { ...o, lines: [...(next as EstimateDoc["options"][number]["lines"])] } : o)) });
   }
   const touched = prev.options.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)));
@@ -248,10 +290,22 @@ export function docWithLines(prev: EstimateDoc | undefined, next: readonly Modul
       const mine = o.lines.some((l) => ofMeasurement(l, measurementId));
       // no option has lines of it (they were all removed by hand): the first option gets them again
       if (!mine && (touched || i > 0)) return o;
-      const out = resyncLines(o.lines as ModuleLine[], next, (l) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId), catalog);
+      const gone = deletedKeys(o, measurementId);
+      dropped.set(o.id, gone);
+      const nextHere = gone.size ? next.filter((n) => !isDeleted(gone, sourceOf(n)?.key)) : next;
+      const out = resyncLines(o.lines as ModuleLine[], nextHere, (l) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId), catalog);
       return { ...o, lines: out as typeof o.lines };
     }),
   });
+}
+
+/** the module's section of the measurement remembers what the module wrote now and what a person deleted (#536) */
+function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, gone: Set<string> | undefined): O {
+  // an option «Обновить» did not look at keeps what it remembers
+  const x = gone ? sectionOf(o, measurementId) : undefined;
+  if (!x || !Array.isArray(o.sections)) return o;
+  const keys = [...new Set([...keysIn(o.lines, measurementId, true), ...(gone ?? [])])].slice(0, KEYS_MAX);
+  return { ...o, sections: (o.sections as ModuleSection[]).map((s) => (s === x ? { ...s, keys } : s)) };
 }
 
 /** the measurement's drawing as the estimate's attached page (spec 33 П24.7, S6g; #705): this measurement's page is
@@ -343,7 +397,9 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   // false «Смета составлена». The property it would be at: the lead's (or its client's), else the measurement's own.
   if (!e && store.mayMakeEstimateAt) {
     const lead = x.m.leadId ? db.leads.find((l) => l.id === x.m.leadId) : undefined;
-    const at = lead ? leadEstimatePropertyId(db, lead) : x.m.propertyId ?? undefined;
+    // #4684: the measurement's own property of the lead's client first (the house it was drawn at)
+    const own = lead?.customerId && x.m.propertyId && db.properties.some((p) => p.id === x.m.propertyId && p.customerId === lead.customerId) ? x.m.propertyId : undefined;
+    const at = own ?? (lead ? leadEstimatePropertyId(db, lead) : x.m.propertyId ?? undefined);
     if (!store.mayMakeEstimateAt(at)) return { ok: false, reason: "notHere" };
   }
   // the client and the property: the estimate's own, else the lead's (made from it when it has none, S3), else the
@@ -352,7 +408,11 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   if (e) target = { customerId: e.customerId, propertyId: e.propertyId, undo: NO_UNDO, ...(e.leadId ? { leadId: e.leadId } : {}) };
   if (!target && x.m.leadId && db.leads.some((l) => l.id === x.m.leadId)) {
     const t = store.leadEstimateTarget(x.m.leadId);
-    if (t) target = { ...t, leadId: x.m.leadId };
+    // #4684 («Мост №4», iPhone 18.12: the route of the estimate led to the client's address, the measurement was at another): the
+    // core gives the lead's property, else the client's FIRST one; a measurement drawn at another property of that client puts its
+    // estimate there. A property of another client is never taken
+    const here = t && x.m.propertyId ? db.properties.find((p) => p.id === x.m.propertyId && p.customerId === t.customerId) : undefined;
+    if (t) target = { ...t, ...(here ? { propertyId: here.id } : {}), leadId: x.m.leadId };
   }
   if (!target && x.m.propertyId) {
     const p = db.properties.find((q) => q.id === x.m.propertyId);

@@ -102,7 +102,7 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     const saved = h.saved[0]!;
     expect(saved).toMatchObject({ id: "e6", customerId: "c-lead", propertyId: "p-lead", title: "Outlet repair" });
     const o = saved.doc.options[0]!;
-    expect(o.sections?.[0]).toEqual({ id: sectionIdOf("m1"), title: SECTION, kind: "module", module: "gutters" });
+    expect(o.sections?.[0]).toEqual({ id: sectionIdOf("m1"), title: SECTION, kind: "module", module: "gutters", keys: expect.any(Array) }); // #536: the parts the module wrote
     const gl = o.lines.filter((l) => ofMeasurement(l, "m1"));
     expect(gl.length).toBeGreaterThan(0);
     expect(gl.every((l) => l.sectionId === sectionIdOf("m1"))).toBe(true);
