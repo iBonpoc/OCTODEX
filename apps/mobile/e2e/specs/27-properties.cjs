@@ -1,4 +1,4 @@
-const { objCreate, objSection } = require("../objectScreen.cjs");
+const { objCreate, objMore, objSection } = require("../objectScreen.cjs");
 /**
  * Properties inside a client (wave C2, docs/specs/04 §7.3): DS (#2350) «＋ → Объект» of the client, its section «Объекты», the property card
  * (address, now at the property, access notes + gate code, people of the property), and "‹ Client" above it.
@@ -38,12 +38,12 @@ exports.run = async (h) => {
   await row.getByRole("button").first().click();
   await p.waitForTimeout(400);
   h.expect(p.url().includes(`/property/${pr.id}`), "card opens the property");
-  await h.expectText(/Сейчас на объекте/, "now at the property");
+  await h.expectText(/На объекте/, "now at the property");
   await h.expectText(/Открытых смет и работ нет/, "nothing open yet");
   await h.expectText(/Многоквартирный/, "kind on the card");
 
   // access: notes + gate code
-  await p.getByRole("button", { name: "Изменить: Доступ" }).click();
+  await objMore(p, "property-screen", "prop-act-access");   // rare — in «⋯» (rule 34, #4733 Г11)
   await p.waitForTimeout(300);
   await h.sheet().getByPlaceholder("Собака, калитка, парковка", { exact: true }).fill("Dog in the yard");
   await h.sheet().getByPlaceholder("#1234", { exact: true }).fill("#4242");

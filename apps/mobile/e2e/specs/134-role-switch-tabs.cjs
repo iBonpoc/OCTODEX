@@ -75,7 +75,8 @@ exports.run = async (h) => {
     // the same stack and the screen's own «‹ Ещё» (goTo): a section from «Ещё» → back to «Ещё» (#286; before: dead).
     // DS: «Лиды» is a tab — «Сообщения» is the tab screen that opens from «Ещё» (from=more)
     const db = await h.db();
-    await h.go(`/client/${db.customers[0].id}`);
+    // a card that keeps the tab bar (#4692: the client's card has its own bottom bar instead)
+    await h.go(`/visit/${db.visits[0].id}`);
     await p.getByRole("tab", { name: "Главная", exact: true }).click();
     await p.waitForFunction(() => location.pathname === "/today", null, { timeout: 4000 });
     await openMore();
@@ -94,7 +95,7 @@ exports.run = async (h) => {
   // a card by a link (a push notification, a typed address): the first tab, then every other one still answers
   if (!wide) {
     const db = await h.db();
-    await h.go(`/client/${db.customers[0].id}`);
+    await h.go(`/visit/${db.visits[0].id}`); // a card that keeps the tab bar (#4692: not the client's)
     await walk("/visits", "a card by a link", false);
   }
 };

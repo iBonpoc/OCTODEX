@@ -38,7 +38,8 @@ exports.run = async (h) => {
   const empty = (await tid("invoice-no-receipts").innerText()).replace(/\s+/g, " ");
   h.expect(/Оплат пока нет/.test(empty), `i2: no receipts yet (${empty})`);
   // DS: where a payment comes from is the main step right under the header, not a hint in the empty text
-  h.expect(/Принять оплату/.test(await tid("invoice-take-payment").innerText()), "i2: «Принять оплату» is the main step");
+  // 390 (#4692): the bar's short «Принять $…» (154 wide)
+  h.expect(/Принять/.test(await tid("invoice-take-payment").innerText()), "i2: «Принять оплату» is the main step");
   const i3 = await headOf("/invoice/i3");
   h.expect(/Оплачено/.test(i3) && (i3.match(/Оплачен/g) ?? []).length === 1, `i3: paid, said once (${i3})`);
   const note = (await tid("invoice-balance").innerText()).replace(/\s+/g, " ");

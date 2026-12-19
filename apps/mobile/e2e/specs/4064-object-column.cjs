@@ -34,20 +34,23 @@ exports.run = async (h) => {
     h.expect((await p.getByTestId("invoice-screen-side").count()) === 0, `${w}: one column, no side column`);
     const right = (b) => Math.round(b.x + b.width);
     // the inner right edge of each block (a card's padding is the same): the row's last round button, the summary, a card below
-    const contact = await box("invoice-contact");
+    const barOn = (await visCount("invoice-bar")) > 0; // 390 (#4692): the bottom bar holds the circles, no client row
+    const contact = barOn ? null : await box("invoice-contact");
     // #4259: the route is the row's last circle now (call · SMS · route on every object)
-    const contactEnd = await box("invoice-contact-map");
+    const contactEnd = await box("invoice-contact-map"); // the bar's or the row's route button
     const sum = await box("invoice-balance");
     const card = await box("invoice-no-how");
-    h.expect(Math.abs(right(contactEnd) - right(card)) <= 1, `${w}: the person's row ends where the cards do (${right(contactEnd)} vs ${right(card)})`);
+    if (!barOn) h.expect(Math.abs(right(contactEnd) - right(card)) <= 1, `${w}: the person's row ends where the cards do (${right(contactEnd)} vs ${right(card)})`);
     h.expect(Math.abs(right(sum) - right(card)) <= 1, `${w}: the summary ends where the cards do (${right(sum)} vs ${right(card)})`);
     // DS §12.13.0 п.4 (#4020): the step pair is the whole width of the summary — «Принять оплату» ends at its right edge (never «by words»)
     const pb0 = await payBox();
     // #4093 п.б: the round «PDF» stands at the row's end — the row (the pair and its circle) is the whole width
     const pdf0 = await box("invoice-pdf");
     const rowEnd = pb0 ? Math.max(right(pb0), pdf0 ? right(pdf0) : 0) : null;
-    h.expect(rowEnd !== null && Math.abs(rowEnd - right(sum)) <= 1, `${w}: the pair is the whole width (${rowEnd ?? "none"} vs ${right(sum)})`);
-    h.expect(sum.y > contact.y, `${w}: the summary stands under the person's row`);
+    // 390 (#4692): the step is the bar's; the summary's one button is the PDF, the whole width
+    if (barOn) h.expect(pdf0 && Math.abs(right(pdf0) - right(sum)) <= 1, `${w}: the PDF button is the whole width (${pdf0 ? right(pdf0) : "none"} vs ${right(sum)})`);
+    else h.expect(rowEnd !== null && Math.abs(rowEnd - right(sum)) <= 1, `${w}: the pair is the whole width (${rowEnd ?? "none"} vs ${right(sum)})`);
+    if (!barOn) h.expect(sum.y > contact.y, `${w}: the summary stands under the person's row`);
     await h.shot("one-column");
     return;
   }
