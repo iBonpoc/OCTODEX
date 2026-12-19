@@ -16,6 +16,7 @@ import { formatBps } from "@/ui/numberInput";
 import { Button, ReadOnly, useReadOnly } from "@/ui/controls";
 import { NumberField } from "@/ui/numberField";
 import { Sheet, useToast } from "@/ui/overlays";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { priceLocked } from "./catalogEdit";
@@ -84,15 +85,20 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
       onSave={missing ? undefined : () => save()}
       footer={
         <View style={{ gap: space[1] }}>
-          {/* #4766: in a series of samples — «Сохранить и дальше» first while one is left, «Сохранить и выйти» under it */}
+          {/* #4766 (crm- and design-review 19.12, DS §7.3): in a series of samples — the shared pair in one row, «Сохранить» (save and
+              close) on the left, «Продолжить» (save, the next one) — the main — on the right; the last one of the series — «Сохранить цену» */}
           {nextOne ? (
-            <View testID="qp-save-next">
-              <Button label={t("price.quick.saveNext")} icon="check" full onPress={() => save("next")} />
+            <ButtonPair
+              testID="qp-series"
+              ids={{ second: "qp-save", main: "qp-save-next" }}
+              second={{ label: t("price.quick.saveExit"), variant: "secondary", size: "bar", onPress: () => save("exit") }}
+              main={{ label: t("price.quick.saveNext"), size: "bar", onPress: () => save("next") }}
+            />
+          ) : (
+            <View testID="qp-save">
+              <Button label={t("price.quick.save")} icon="check" full {...(series ? { size: "bar" as const } : {})} onPress={() => save("exit")} />
             </View>
-          ) : null}
-          <View testID="qp-save">
-            <Button label={t(series ? "price.quick.saveExit" : "price.quick.save")} icon={nextOne ? undefined : "check"} variant={nextOne ? "secondary" : "primary"} full onPress={() => save("exit")} />
-          </View>
+          )}
           {/* the full editor; once something is typed it is saved here first (no way to lose it unasked) */}
           {changed || series ? null : (
             <View testID="qp-open">
