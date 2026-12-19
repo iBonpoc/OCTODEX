@@ -41,6 +41,12 @@ describe("unit:suppliers — the server's rules", () => {
     expect(emailBad("orders@abc.test")).toBe(false);
     expect(emailBad("orders abc")).toBe(true);
     expect(emailBad("")).toBe(false);
+    // #4797: a stray sign at the start (":maria@…") was let through; so were a missing dot and a trailing dot
+    expect(emailBad(":maria@valleygutter.com")).toBe(true);
+    expect(emailBad("maria@valleygutter")).toBe(true);
+    expect(emailBad("maria@valleygutter.")).toBe(true);
+    expect(emailBad("maria.o'neil+gutters@valley-gutter.co.uk")).toBe(false);
+    expect(emailBad("  orders@abc.test ")).toBe(false);
   });
   it("the SKU: cleaned, a blank one is «cleared», a never-set one stays absent", () => {
     expect(cleanSupplierLink(mat({ supplierSku: " 12-345 " })).supplierSku).toBe("12-345");
