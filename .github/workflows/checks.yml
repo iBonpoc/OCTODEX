@@ -59,7 +59,11 @@ concurrency:
   # matrix). A new push (synchronize) still cancels everything older.
   # #3178: a re-run (run_attempt > 1) keeps its old event (synchronize), so without the attempt check it cancelled the
   # «к-влитию» run in progress and that cancelled run's red «checks» blocked the merge. A re-run cancels nothing — it waits.
-  cancel-in-progress: ${{ github.run_attempt == 1 && ((github.event_name == 'pull_request' && github.event.action != 'labeled') || github.event_name == 'push') }}
+  # #4848: a push to main does NOT cancel the run in progress (it was cancelled by every next merge: with merges every 5–15 min no commit
+  # ever turned green and release.yml skipped «Publish (web)» — the site stood still from 20:51 UTC 19.12). The run in progress
+  # finishes; of the runs waiting in the group checks-main GitHub keeps only the newest (the older waiting one is cancelled), so
+  # the queue never grows and the newest commit is always checked. A pull request still cancels its own older run.
+  cancel-in-progress: ${{ github.run_attempt == 1 && github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 jobs:
   # Pipeline pause (#1087, rule 26): while a task labelled «остановка» is open, a pull request without the label «починка» stops
