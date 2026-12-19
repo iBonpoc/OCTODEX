@@ -140,7 +140,7 @@ function NoPage({ loading, failed, unknown, onRetry, back, company }: { loading:
         <Empty
           icon={unknown ? "clock" : "alert"}
           title={failed ? t("portal.offline") : unknown ? t("estSend.portalNotReady") : t("est.portal.invalid")}
-          action={unknown && onRetry ? <Button label={t("estSend.portalRetry")} onPress={onRetry} testID="portal-retry" /> : undefined}
+          action={unknown && onRetry ? <Button label={t("estSend.portalRetry")} variant="secondary" onPress={onRetry} testID="portal-retry" /> : undefined}
         />
       )}
     </Screen>

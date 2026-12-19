@@ -16,16 +16,14 @@ exports.run = async (h) => {
   const est = async () => ((await h.db())?.estimates ?? []).find((e) => e.id === EID);
 
   await h.go("/today");
-  await p.evaluate(({ k, id }) => {
-    const s = JSON.parse(localStorage.getItem(k));
-    const base = s.db.estimates.find((e) => e.doc && e.customerId);
-    const c = s.db.customers.find((x) => x.id === base.customerId);
-    c.phone = "(555) 010-4835";
-    const doc = JSON.parse(JSON.stringify(base.doc));
-    doc.options = [{ ...doc.options[0], lines: [{ id: "l-own", group: "material", name: "Own line", quantity: "10", unit: "ft", unitPriceCents: 500 }] }];
-    s.db.estimates.push({ ...base, id, doc, number: "EST-4835", status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined });
-    localStorage.setItem(k, JSON.stringify(s));
-  }, { k: DB_KEY, id: EID });
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  const base = raw.db.estimates.find((e) => e.doc && e.customerId);
+  raw.db.customers.find((x) => x.id === base.customerId).phone = "(555) 010-4835";
+  const doc = JSON.parse(JSON.stringify(base.doc));
+  doc.options = [{ ...doc.options[0], lines: [{ id: "l-own", group: "material", name: "Own line", quantity: "10", unit: "ft", unitPriceCents: 500 }] }];
+  const draft = { ...base, id: EID, doc, number: "EST-4835", status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined };
+  raw.db.estimates.push(draft);
+  await h.seed(DB_KEY, raw);
 
   // С1: the window sees the send already stored (token and status are in the data when it opens)
   await h.go(`/estimate/${EID}`);
@@ -41,12 +39,10 @@ exports.run = async (h) => {
   h.expect(!!(await est())?.token, "С1: the window opened, the estimate is «sent» with its link token");
 
   // С2: no network — the window stays shut, the estimate stays a draft
-  await p.evaluate(({ k, id }) => {
-    const s = JSON.parse(localStorage.getItem(k));
-    const e = s.db.estimates.find((x) => x.id === id);
-    Object.assign(e, { status: "draft", token: undefined, sentAt: undefined });
-    localStorage.setItem(k, JSON.stringify(s));
-  }, { k: DB_KEY, id: EID });
+  const again = await h.db();
+  again.estimates = again.estimates.map((e) => (e.id === EID ? { ...draft } : e));
+  await h.seed(DB_KEY, { ...raw, db: again });
+
   // the app's own «Проверка: режим без сети» (settings) is the offline switch of the demo
   await h.go("/settings");
   const sw = p.getByRole("switch", { name: "Проверка: режим без сети" }).locator("visible=true").first();

@@ -874,7 +874,7 @@ export const en: Dict = {
   // #4828: the link goes to the server BEFORE the SMS / mail window opens (Safari freezes the page when «Messages» opens)
   "estSend.offline": "No connection — the link will work once you are back online. Send it later.",
   "estSend.slow": "The server did not answer — the estimate was not sent. Tap «Send» again.",
-  "estSend.refused": "The server did not accept the send — the estimate did not go.",
+  "estSend.refused": "The server declined the send — the estimate stays a draft.",
   "estSend.portalNotReady": "This link is not ready yet — refresh the page in a minute.",
   "estSend.portalRetry": "Refresh",
   "portal.preview": "This is what the client sees by the link",
