@@ -21,7 +21,7 @@ import { jobStatusView } from "@/features/jobs";
 import { canServe, visibleClients } from "@/features/clients";
 import { StatusChip } from "@/ui/controls";
 import { ObjectScreen } from "@/ui/templates";
-import type { CreateAction, IconAction } from "@/ui/templates";
+import type { IconAction } from "@/ui/templates";
 import type { IconRowItem } from "@/ui/iconRow";
 import { useDevice } from "@/theme/ThemeProvider";
 import { Icon, T, type IconKey } from "@/ui/primitives";
@@ -223,17 +223,20 @@ export default function PropertyScreen() {
     </>
   );
 
-  // rule 34: «Изменить адрес» — in the actions row under the header; «Код доступа» — rare, in «⋯»; the new estimate / job — «＋» (menu)
+  // rule 34 + DS §12.2а п.10 (an address has no «＋»): «Изменить» and the related ones («Смета», «Работа без сметы») — the actions row
+  // under the header; «Код доступа» — rare, in «⋯»
+  const q = `?customerId=${p.customerId}&propertyId=${p.id}`;
   const actions: IconRowItem[] = [
     { icon: "navigate", a11y: t("client.route"), label: t("client.route"), testID: "prop-route", onPress: route },
     ...(c ? [{ icon: "user" as const, a11y: t("prop.tile.client"), label: t("prop.tile.client"), testID: "prop-client", onPress: () => router.push(`/client/${c.id}`) }] : []),
     ...(office ? [{ icon: "pencil" as const, a11y: t("prop.card"), label: t("common.edit"), testID: "prop-edit", onPress: () => open("edit") }] : []),
+    ...(office && servable
+      ? [
+          { icon: "invoice" as const, a11y: t("path.estimateNew"), label: t("fab.obj.estimate"), testID: "prop-new-estimate", onPress: () => router.push(`/estimate/new${q}` as never) },
+          { icon: "wrench" as const, a11y: t("path.jobNew"), label: t("fab.obj.job"), testID: "prop-new-job", onPress: () => router.push(`/job/new${q}` as never) },
+        ]
+      : []),
   ];
-  const create: CreateAction | undefined =
-    office && servable
-      ? { a11y: t("nav.create"), items: [{ key: "estimate", label: t("path.estimateNew"), icon: "invoice", testID: "prop-new-estimate" }, { key: "job", label: t("path.jobNew"), icon: "wrench", testID: "prop-new-job" }] }
-      : undefined;
-  const q = `?customerId=${p.customerId}&propertyId=${p.id}`;
   return (
     <ObjectScreen
       testID="property-screen"
@@ -249,8 +252,6 @@ export default function PropertyScreen() {
       actions={actions}
       // the card's step: an inspection without a lead (docs/specs/03 §5.1); the office only, never for «не обслуживаем» (#1474)
       main={office && servable ? { label: t("lead.next.book"), onPress: () => setInspect(true), testID: "prop-main" } : undefined}
-      create={create}
-      onCreate={(k) => router.push((k === "job" ? `/job/new${q}` : `/estimate/new${q}`) as never)}
       sections={[]}
       section=""
       onSection={() => {}}

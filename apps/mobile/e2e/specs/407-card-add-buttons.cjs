@@ -50,11 +50,10 @@ exports.run = async (h) => {
   }
   await h.shot("property-lists");
 
-  // the address's two new things are in its «＋» menu (#4733 Г11): the words are whole in every language of the app
+  // the address's two new things are in its actions row (#4733 Г11): the words are whole in every language of the app
   for (const lang of ["ru", "en", "es"]) {
     await h.seed("octo.lang.v1", lang);
     await h.go("/property/p1");
-    await vis("property-screen-create").first().getByRole("button").first().click();
     await vis("prop-new-job").first().waitFor({ timeout: 8000 });
     const cut = await p.evaluate(() =>
       ["prop-new-estimate", "prop-new-job"].map((id) => {
@@ -63,7 +62,7 @@ exports.run = async (h) => {
         return label ? label.scrollWidth > label.clientWidth + 1 : "missing";
       }),
     );
-    h.expect(cut.every((x) => x === false), `${lang}: the menu words are whole (${cut.join(", ")})`);
+    h.expect(cut.every((x) => x === false), `${lang}: the actions' words are whole (${cut.join(", ")})`);
   }
   await h.seed("octo.lang.v1", "ru");
 
