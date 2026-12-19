@@ -820,7 +820,8 @@ export default function JobScreen() {
   const cardBar = footerOn ? (
     <CardBar
       testID="job-bar"
-      hint={step?.main.reason ? { text: step.main.reason, tone: "info" } : undefined}
+      // the next visit is already the line under the title — never twice (and never cut): the hint says only a reason that line does not
+      hint={!next && step?.main.reason ? { text: step.main.reason, tone: "info" } : undefined}
       side={cardSide({
         t,
         id: "job-contact",
