@@ -1,16 +1,14 @@
 /**
- * Client language (founder's rule 05.11.2026, docs/specs/07 §2.1): the company sets the default for client documents;
- * each person of a lead / client can have their own; the card shows it. The app's language does not change.
+ * Client language (founder's rule 05.11.2026, docs/specs/07 §2.1): each person of a lead / client can have their own; the card
+ * shows it. The company's own setting is gone from «Сметы и оплата» (#4740, founder 18.12 #4691). The app's language does not change.
  */
 exports.run = async (h) => {
   const p = h.page;
+  // #4740 (founder 18.12 #4691): no company setting on «Сметы и оплата» — he keeps a template per language; the person's own stays
   await h.go("/company/documents");
-  await h.expectText(/Язык документов для клиентов/, "company setting is there");
-  await p.getByRole("radio", { name: "Español" }).last().click();
-  await h.click("Сохранить");
-  await p.waitForTimeout(400);
+  await p.getByTestId("co-group-estimate").locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByText("Язык документов для клиентов").locator("visible=true").count()) === 0, "no «Язык документов для клиентов» in the company's settings");
   let db = await h.db();
-  h.expect(db.company.docLanguage === "es", "company default for client documents: Spanish");
 
   // a person's own language beats the company's: Tom Becker reads Russian
   const tom = db.leads.find((x) => x.name === "Tom Becker");

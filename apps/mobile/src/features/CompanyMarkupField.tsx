@@ -33,13 +33,13 @@ export function MarkupTitle({ title, to, toLabel, testID }: { title: string; to?
  * The markup field: empty when no number is chosen (null), a percent otherwise. `onChange(null)` — emptied or not a
  * percent yet; `onBad` — the text is not a percent (the caller's «Сохранить» waits).
  */
-export function MarkupInput({ bps, onChange, label, testID, onBad, error }: { bps: number | null; onChange: (b: number | null) => void; label: string; testID?: string; onBad?: (bad: boolean) => void; error?: string }) {
+export function MarkupInput({ bps, onChange, label, testID, onBad, error, invalid, maxBps, emptyWord }: { bps: number | null; onChange: (b: number | null) => void; label: string; testID?: string; onBad?: (bad: boolean) => void; error?: string; /** #4740: the frame red, the words said under the row by the owner (three fields in one row) */ invalid?: boolean; /** #4740: the deposit — up to 100 % (empty = none) */ maxBps?: number; /** #4740 (design review): what an empty field means, in the «%» place («нет» — no deposit) */ emptyWord?: string }) {
   const { t } = useI18n();
   const [text, setText] = useState(bps === null ? "" : formatBps(bps));
   const [bad, setBad] = useState(false);
   // a number set from outside (a sync, «Вернуть») is shown, unless it is what the text already says
   useEffect(() => {
-    if (readMarkup(text).bps !== bps) setText(bps === null ? "" : formatBps(bps));
+    if (readMarkup(text, maxBps).bps !== bps) setText(bps === null ? "" : formatBps(bps));
     // only when the value from outside changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bps]);
@@ -50,12 +50,13 @@ export function MarkupInput({ bps, onChange, label, testID, onBad, error }: { bp
       label={label}
       float
       placeholder=""
-      suffix="%"
+      suffix={emptyWord && text.trim() === "" ? emptyWord : "%"}
       testID={testID}
       error={bad ? t("num.bad.percent") : error}
+      invalid={invalid}
       onChangeText={(v) => {
         setText(v);
-        const r = readMarkup(v);
+        const r = readMarkup(v, maxBps);
         setBad(r.bad);
         onBad?.(r.bad);
         if (!r.bad && !r.unfinished) onChange(r.bps);

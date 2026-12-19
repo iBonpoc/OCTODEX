@@ -53,10 +53,10 @@ exports.run = async (h) => {
     h.expect(d >= GAP && d <= GAP + TITLE_OWN + 1, `${path}: the first block right under the title, no emptiness (${d})`);
   };
 
-  // «Сметы и оплата»: five blocks; the hint is in «?», not a paragraph
+  // «Сметы и оплата»: four blocks (#4740: «Язык документов» off); the hint is in «?», not a paragraph
   await h.go("/company/documents");
-  await tid("co-group-doclang").waitFor({ timeout: 8000 });
-  const first = await blocksApart("documents", ["co-group-doclang", "co-group-estimate", "co-group-markup", "co-group-terms", "co-group-payment"]);
+  await tid("co-group-estimate").waitFor({ timeout: 8000 });
+  const first = await blocksApart("documents", ["co-group-estimate", "co-group-terms", "co-group-payment"]);
   await underTitle("documents", "Сметы и оплата", first);
   h.expect((await p.getByText(/^Срок действия сметы, депозит/).locator("visible=true").count()) === 0, "documents: the screen's hint is not a paragraph (in «?», вариант А)");
   // the markup with no number of the company: the row's frame is «bad», its words under it (DS §13.2)
