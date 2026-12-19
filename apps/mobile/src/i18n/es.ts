@@ -6798,4 +6798,6 @@ export const es: Dict = {
   "e4590.pickMany": "Elegir varios",
   // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
   "plan.rej.notPaid": "El plan no está pagado: el cambio espera en este teléfono y se guarda justo después del pago. No se pierde nada",
+  // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
+  "plan.rej.title": "Cambios aún no en el servidor: el plan no está pagado ({count})",
 };
