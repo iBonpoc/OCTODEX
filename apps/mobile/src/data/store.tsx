@@ -1060,7 +1060,9 @@ export function StoreProvider({
         // #4722 (#3371 PR-D2): the plan is paid — the company writes again with another plan row: the waiting changes go in
         // their order, the card goes. Never by the phone's clock alone: the read's row must differ from the one they waited on
         if (planParked) {
-          const back = unparkTariff(outboxRef.current, whoRef.current, planWrites(next.company?.plan), planRowSig(next.company?.plan));
+          // no plan in the read while the server refused for it: the plan's read failed — not known, nothing goes (review Ж2)
+          const plan = next.company?.plan;
+          const back = unparkTariff(outboxRef.current, whoRef.current, !!plan && planWrites(plan), planRowSig(plan));
           if (back.released) {
             outboxRef.current = [...back.items];
             setOutbox(outboxRef.current);
@@ -1319,11 +1321,10 @@ export function StoreProvider({
           if (isTariff(e)) {
             const { items: next, parked } = parkTariffOps(outboxRef.current, w, planRowSig(dbRef.current.company?.plan), item.id);
             outboxRef.current = next;
-            for (const g of parked) {
-              opPause.current.delete(g.id);
-              // sent once already, past its toast: «Отменить» has nothing to take back — the toast just closes (#1266)
-              deadOps.current.add(g.id);
-            }
+            for (const g of parked) opPause.current.delete(g.id);
+            // only the refused one was sent (past its toast, #1266); the others are still in the queue — their «Вернуть» takes
+            // them out as before (review of #4722 Ж1)
+            deadOps.current.add(item.id);
             setRejected((prev) => tariffRejected(prev, tariffParkedCount(outboxRef.current, w), msg, Date.now(), w));
             setOutbox(outboxRef.current);
             continue;

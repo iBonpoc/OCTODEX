@@ -195,4 +195,24 @@ describe("unit:tariffStore — #4722", () => {
     await tick();
     expect(JSON.stringify(server.sends.shift()!.op)).toContain("Second (test)");
   }, 20000);
+
+  it("review Ж1: a change parked while still in its toast — «Вернуть» takes it back (out of the queue, never sent); the refused one's closes", async () => {
+    const r = await signedIn();
+    const [c1, c2] = valueOf(r).db.customers;
+    const undoA = valueOf(r).updateCustomer(c1!.id, { name: "Refused (test)" }) as () => unknown;
+    await tick();
+    const undoB = valueOf(r).updateCustomer(c2!.id, { name: "Parked in its toast (test)" }) as () => unknown;
+    await settle();
+    server.sends.shift()!.d.reject(await tariffError());
+    await settle();
+    expect(undoB()).toBe(true);
+    await settle();
+    expect(valueOf(r).db.customers.find((x) => x.id === c2!.id)!.name).toBe(c2!.name);
+    await wait(300);
+    expect(outbox().map((x) => JSON.stringify(x.op)).some((x) => x.includes("Parked in its toast"))).toBe(false);
+    expect(undoA()).toBeUndefined();
+    await read(r, companyWith(PAID));
+    await tick();
+    expect(server.sends.map((x) => JSON.stringify(x.op)).some((x) => x.includes("Parked in its toast"))).toBe(false);
+  }, 20000);
 });

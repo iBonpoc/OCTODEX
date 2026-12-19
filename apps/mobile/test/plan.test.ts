@@ -37,9 +37,22 @@ describe("unit:plan — #4722", () => {
     expect(out.company?.plan).toEqual({ status: "read_only", rowVersion: 5 });
     expect(out.leads.map((l) => l.id)).toContain("site-lead-test");
     expect(out.leads.length).toBe(cur.leads.length + 1);
-    // the read has no plan (a server before the table): none kept
+    // the read has no plan while the server refused for it (its read failed): the phone's plan stays (review Ж2)
     const withPlan = { ...mine, company: { ...mine.company!, plan: { status: "read_only" as const } } };
-    expect(keepWhilePlanParked(cur, withPlan).company).not.toHaveProperty("plan");
+    expect(keepWhilePlanParked(cur, withPlan).company?.plan).toEqual({ status: "read_only" });
+  });
+  it("a read while changes wait: money and the team are the server's, a record only on the phone stays (review Б3)", () => {
+    const cur = makeSeed();
+    const paidOnSite = { ...cur.invoices[0]!, paidCents: cur.invoices[0]!.totalCents };
+    const mineOnly = { ...cur.invoices[0]!, id: "inv-made-offline-test" };
+    const phone = { ...cur, invoices: [...cur.invoices, mineOnly], payments: [] };
+    const server = { ...cur, invoices: [paidOnSite, ...cur.invoices.slice(1)], payments: [{ ...(cur.payments[0] ?? { id: "p", invoiceId: paidOnSite.id }), id: "pay-from-p-test" }] as DB["payments"],
+      members: [...cur.members, { ...cur.members[0]!, id: "member-new-test" }] };
+    const out = keepWhilePlanParked(server as DB, phone as DB);
+    expect(out.invoices.find((i) => i.id === paidOnSite.id)).toEqual(paidOnSite);
+    expect(out.invoices.some((i) => i.id === "inv-made-offline-test")).toBe(true);
+    expect(out.payments.map((x) => x.id)).toContain("pay-from-p-test");
+    expect(out.members.some((m) => m.id === "member-new-test")).toBe(true);
   });
   it("the tariff card: one per person, its count follows, it goes", () => {
     const a = tariffRejected([], 2, "tariff", Date.parse("2026-12-19T00:00:00Z"), who);

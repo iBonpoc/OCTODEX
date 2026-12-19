@@ -42,18 +42,38 @@ export function planOf(v: unknown): CompanyPlan | undefined {
 }
 
 /**
- * A read while the person's changes wait for the plan (#4722): the phone keeps its own copy — the waiting changes are on it
- * and nobody else could write the company on the server meanwhile (the same rule as a module's, #808 keepModuleData) — and
- * takes from the read what the server does take in an unpaid company and the owner needs to see: the plan itself and the
- * site's new leads (spec 44 §7.1, #4644: «N заявок ждут — оплатите»).
+ * A read while the person's changes wait for the plan (#4722): the phone keeps its own copy — the waiting changes are on it —
+ * but takes from the read what the server does take in an unpaid company (S93а, spec 44 §7.1; review of #4722 Б3): money
+ * (payments by other people, the client's card on /p/, refunds, invoices' paid amounts), the team, the notices, the plan
+ * itself and the site's new leads («N заявок ждут — оплатите», #4644). A record only on the phone (made by a waiting
+ * change) stays. No plan in the read (its read failed — the server did refuse for it) — the phone's plan stays (review Ж2).
  */
 export function keepWhilePlanParked(next: DB, cur: DB): DB {
   const known = new Set(cur.leads.map((l) => l.id));
   const fresh = next.leads.filter((l) => !known.has(l.id));
   const company = cur.company && next.company && cur.company.id === next.company.id
-    ? withPlan(cur.company, next.company.plan)
+    ? withPlan(cur.company, next.company.plan ?? cur.company.plan)
     : next.company;
-  return { ...cur, company, ...(fresh.length ? { leads: [...cur.leads, ...fresh] } : {}) };
+  return {
+    ...cur,
+    company,
+    ...(fresh.length ? { leads: [...cur.leads, ...fresh] } : {}),
+    members: next.members,
+    notices: next.notices,
+    invoices: serverFirst(next.invoices, cur.invoices),
+    payments: serverFirst(next.payments, cur.payments),
+    voidInvoices: serverFirst(next.voidInvoices, cur.voidInvoices),
+    pendingPayments: serverFirst(next.pendingPayments, cur.pendingPayments),
+    advances: serverFirst(next.advances, cur.advances),
+    creditNotes: serverFirst(next.creditNotes, cur.creditNotes),
+    creditApplications: serverFirst(next.creditApplications, cur.creditApplications),
+  };
+}
+
+/** the server's records, then the phone's that the server does not have (made by a change still waiting) */
+function serverFirst<T extends { id: string }>(server: readonly T[] | undefined, phone: readonly T[] | undefined): T[] {
+  const on = new Set((server ?? []).map((x) => x.id));
+  return [...(server ?? []), ...(phone ?? []).filter((x) => !on.has(x.id))];
 }
 
 const withPlan = (c: Company, plan: CompanyPlan | undefined): Company => {
