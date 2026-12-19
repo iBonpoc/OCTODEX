@@ -39,7 +39,7 @@
  "e2e/specs/12-tech-day.cjs": 4,
  "e2e/specs/120-signature-no-scroll.cjs": 2,
  "e2e/specs/121-toast-double-tap.cjs": 2,
- "e2e/specs/122-tabbar-everywhere.cjs": 20,
+ "e2e/specs/122-tabbar-everywhere.cjs": 15,
  "e2e/specs/123-calls-back-more.cjs": 13,
  "e2e/specs/125-push-kinds.cjs": 1,
  "e2e/specs/126-signature-fullscreen.cjs": 6,
