@@ -32,9 +32,9 @@ export const NO_TAB_BAR = [
   "f/[token]",
   "job/new", "job/schedule",
   "lead/new",
-  // #4692 (SPEC 18.12, founder: «давай переделывать вот так»): the lead's and the client's cards have their own bottom bar (CardBar: Call · Text ·
+  // #4692 (SPEC 18.12, founder: «давай переделывать вот так»): the lead's, the client's and the job's cards have their own bottom bar (CardBar: Call · Text ·
   // Route and the one step) — the app's tab bar is hidden on them; the other cards follow one by one
-  "lead/[id]", "client/[id]",
+  "lead/[id]", "client/[id]", "job/[id]",
   "legal/[doc]",
   "p/[token]",
   "settings/delete-account",
@@ -57,7 +57,7 @@ export const WITH_TAB_BAR = [
   // #3076 «Фото и файлы» клиента: a list of the client's photos — the bar stays, as on the client's card
   "client/files/[id]",
   // founder 21.11 (#2350): an object's card keeps the bar (no pinned slab); its next step is in the «Сейчас» card
-  "job/[id]", "visit/[id]", "property/[id]",
+  "visit/[id]", "property/[id]",
   // a settings page saved from its sheet at once (no form to lose)
   "company/leads",
   "company/intake",
@@ -81,7 +81,7 @@ const hidden = new Set<string>(NO_TAB_BAR);
  * founder 08.11, build 373 — they now keep the bar, #1426, so they are never «a form above» at all.)
  */
 // the estimate's card (#1412): no tab bar for its pinned main button, but nothing typed to lose
-export const NOT_A_FORM: readonly string[] = ["estimate/[id]", "invoice/[id]", "receipt/[id]", "lead/[id]", "client/[id]"];
+export const NOT_A_FORM: readonly string[] = ["estimate/[id]", "invoice/[id]", "receipt/[id]", "lead/[id]", "client/[id]", "job/[id]"];
 const notAForm = new Set<string>(NOT_A_FORM);
 
 /** "(tabs)/clients" → "clients", "company/index" → "company", "" → "index" */
