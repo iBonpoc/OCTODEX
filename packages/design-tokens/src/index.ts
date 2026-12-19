@@ -46,15 +46,39 @@ export const spaceHalf = { hair: 2, tight: 6 } as const;
  *  between blocks 20, a block's title → its content 10 */
 export const rhythm = { screen: 16, cardGap: 8, cardPad: 16, rowGap: 12, blockGap: 20, headGap: 10 } as const;
 
+/** #4694, #4710 (founder 18–19.12.2026: «одна форма», «весь дизайн в токенах по ролям, меняется в одном месте»): a corner is the
+ *  token of its ROLE, never a number, a pill or a height / 2 in a component — the shape changes here, once. One radius per role,
+ *  wherever the part sits (screen, sheet, card): the nesting rule (§6.1а) no longer applies to controls. Values — SPEC 18.12 «Shape». */
 export const radius = {
-  pill: 999,
+  /** controls 40–52 high: buttons, the bottom bar's buttons, «＋» */
+  button: 12,
+  /** fields, search, the stepper, the % · $ field */
   field: 12,
-  chip: 999,
-  /** redesign #2348: calmer, iOS 26 inset-grouped */
-  card: 22,
-  inner: 14,
+  /** an icon button (the header's ‹ ⋯, a row's icon button) */
+  iconButton: 12,
+  fab: 12,
+  toast: 12,
+  /** ≤ 36 high: filters / chips, view tabs, a segment and its inner choice, a status badge, a tooltip */
+  filter: 8,
+  tab: 8,
+  segment: 8,
+  badge: 8,
   tip: 8,
-  /** DS §6.1а (#4045): a nested corner is never sharper than this — the formula's floor (the shift lead, 10.12.2026) */
+  /** the checkbox 22 */
+  checkbox: 6,
+  /** a surface inside a card (a tile, an icon square, an inner block) */
+  inner: 12,
+  /** cards and list groups */
+  card: 16,
+  /** a sheet's top corners */
+  sheet: 24,
+  /** round only — a circle at any side (DS §6.1): avatar, status dot, unread count, radio, the done circle, the switch 51 × 31 */
+  round: { avatar: 999, dot: 999, count: 999, radio: 999, done: 999, switch: 999 },
+  /** a legacy capsule — only `src/modules/gutters/**` and `src/nav/**` until their own PRs (#4694; the guard `radiusRoles.test.ts`) */
+  pill: 999,
+  /** legacy — the same: Gutters moves to `filter` in its PR (7857753905) */
+  chip: 999,
+  /** DS §6.1а (#4045): a nested surface's corner is never sharper than this — the formula's floor (the shift lead, 10.12.2026) */
   nestMin: 4,
 } as const;
 
@@ -225,12 +249,12 @@ export const component = {
   /** DS §9 А5 (spec 56 §3.3, wave 1а): the knob 18 (was 16), pad 2 inside the 1-px edge */
   switch: { w: 42, h: 24, knob: 18 },
   help: { visible: 18, icon: 11 },
-  tip: { fs: 13, px: 8, py: 4, radius: 8, max: 220, gap: 6 },
+  tip: { fs: 13, px: 8, py: 4, radius: radius.tip, max: 220, gap: 6 },
   fab: 52,
   dockBtn: 40,
   /** a module's tape measure: px between two marks, 1/16″ or 1 mm — stretched over a real tape so a finger can hit a mark (founder 13.11.2026, #1315: «чуть растянутая, ничего страшного») */
   tapeTick: 16,
-  sheetRadius: 24,
+  sheetRadius: radius.sheet,
   modalW: 380,
   /** DS Б3 (Н-04): the confirm dialog's max width */
   alertMaxW: 340,
@@ -305,7 +329,7 @@ export const component = {
   /** the shadow of a lifted card or row at full lift (opacity) */
   liftShadow: 0.35,
   /** checklist checkbox */
-  checkbox: { size: 22, radius: 7, border: 1.5 },
+  checkbox: { size: 22, radius: radius.checkbox, border: 1.5 },
   /** gap between photo thumbnails */
   /** photo thumbnail side */
   photoThumb: 72,
@@ -377,7 +401,7 @@ export const component = {
    *  finger, rule 3); the progress bar `bar` 4 under «Сделано N из M» */
   checkList: { dot: 22, row: 44, dash: 1.5, glyph: 14, bar: 4 },
   /** FigureRow «цифры справа» (DS §12.12): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 10 (DS §6.1а: the card 22 − its 12 to the square; was 13, #4045), a value column `colW` 64 */
-  figureRow: { h: 64, icon: 40, iconRadius: 10, colW: 64 },
+  figureRow: { h: 64, icon: 40, iconRadius: radius.inner, colW: 64 },
   /** TimeSlot (DS §12.12): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
    *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;
@@ -610,11 +634,13 @@ export const themes: Record<ThemeName, ThemeColors> = {
     ground: null,
     // #4589 (founder 17.12, #4586: «красный — красным, зелёный — зелёным»): iOS system tones — dark the accessible ones, light darkened;
     // ≥ 4.5:1 on bg, surf, surf2 and the field (dark info and bad, light ok, warn, bad a step lighter/darker than the audit page — same hue)
+    // #4694 (founder 18.12 «статусы ярче», SPEC «Status colours»): the plate is the hue at 22 % over `surf` (light 15 %); the word and
+    // icon a step lighter only where ≥ 4.5:1 on bg / surf / surf2 / the field asks (info, bad); `on` ≥ 4.5:1 on its plate
     status: {
-      ok: { fill: "#123D20", text: "#30D158", on: "#30D158" },
-      info: { fill: "#13304F", text: "#5DABFF", on: "#5DABFF" },
-      warn: { fill: "#45300C", text: "#FF9F0A", on: "#FF9F0A" },
-      bad: { fill: "#4D1D1B", text: "#FF817A", on: "#FF817A" },
+      ok: { fill: "#30563B", text: "#32D74B", on: "#4BDC61" },
+      info: { fill: "#374B63", text: "#5FABFF", on: "#85BFFF" },
+      warn: { fill: "#5E4A2D", text: "#FF9F0A", on: "#FFB036" },
+      bad: { fill: "#5E3E40", text: "#FF817A", on: "#FF9A95" },
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
     drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF8FD0", "#D59BFF", "#7CEBC6"] },
@@ -662,14 +688,14 @@ export const themes: Record<ThemeName, ThemeColors> = {
     // #4661: a flat `bg`, as in the dark theme
     ground: null,
     status: {
-      ok: { fill: "#CFEFD7", text: "#0E6529", on: "#0E6529" },
-      info: { fill: "#D9E6FF", text: "#0040DD", on: "#0040DD" },
-      warn: { fill: "#FFE3C4", text: "#8E4100", on: "#8E4100" },
-      bad: { fill: "#FFDAD6", text: "#B2000F", on: "#B2000F" },
+      ok: { fill: "#C1D2C3", text: "#006529", on: "#006429" },
+      info: { fill: "#C1CCE1", text: "#0042E2", on: "#0041DD" },
+      warn: { fill: "#D7CCBD", text: "#8D4000", on: "#8D4000" },
+      bad: { fill: "#DEC2BF", text: "#B10011", on: "#AA0010" },
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
     drawing: { node: "#111215", story: ["#0B6290", "#A0327A", "#7A3DB8", "#0B6E50"] },
-    tape: { value: "#B2000F" },
+    tape: { value: "#B10011" },
   },
 };
 
@@ -688,11 +714,11 @@ export const themes: Record<ThemeName, ThemeColors> = {
 export const highContrast: Record<ThemeName, { mut: string; status: Record<StatusName, string> }> = {
   dark: {
     mut: "#BDC0C7",
-    status: { ok: "#52D973", info: "#8EC5FF", warn: "#FFB034", bad: "#FFAAA5", neutral: "#BDC0C7" },
+    status: { ok: "#7CE58C", info: "#ACD3FF", warn: "#FFC56C", bad: "#FFC0BD", neutral: "#BDC0C7" },
   },
   light: {
     mut: "#33353A",
-    status: { ok: "#093E19", info: "#00298F", warn: "#582800", bad: "#72000A", neutral: "#33353A" },
+    status: { ok: "#003E19", info: "#00298C", warn: "#572800", bad: "#71000B", neutral: "#33353A" },
   },
 };
 
