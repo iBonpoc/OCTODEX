@@ -29,7 +29,8 @@ exports.run = async (h) => {
   const client = (await clientLink.innerText()).trim();
   h.expect(!/^Клиент\b/.test(client), `the head: the client without the word (${client})`);
   h.expect(((await clientLink.getAttribute("aria-label")) || "").includes(client), "the head: the client link is named for the screen reader");
-  h.expect((await vis("related-customer").count()) + (await vis("related-property").count()) === 0, "«Связано» does not repeat the client and the address");
+  // 390 (#4692): the job card has no client row (its bottom bar holds the circles) — the client and the property are «Связано» there
+  if (h.layout.width >= 820) h.expect((await vis("related-customer").count()) + (await vis("related-property").count()) === 0, "«Связано» does not repeat the client and the address");
   // «Сметы»: «Сметы нет» and the one «Создать смету» on the screen
   await money();
   await tid("job-money-no-estimate").waitFor({ timeout: 8000 });
