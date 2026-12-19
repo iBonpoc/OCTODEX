@@ -100,8 +100,8 @@ export function ButtonsSection() {
             hint={{ strong: t("inbox.waiting", { m: "4 min" }), text: t("ds.btn.primary"), tone: "warn", icon: "clock" }}
             side={[
               { icon: "phone", label: t("client.call"), onPress: press, testID: "showcase-cardbar-call" },
-              { icon: "sms", label: t("nav.comms.sms"), onPress: press, testID: "showcase-cardbar-text" },
-              { icon: "route", label: t("client.route"), onPress: press, testID: "showcase-cardbar-route" },
+              { icon: "text", label: t("nav.comms.sms"), onPress: press, testID: "showcase-cardbar-text" },
+              { icon: "directions", label: t("client.route"), onPress: press, testID: "showcase-cardbar-route" },
             ]}
             main={{ label: t("ds.btn.primary"), onPress: press, testID: "showcase-cardbar-main" }}
           />
@@ -109,8 +109,8 @@ export function ButtonsSection() {
             testID="showcase-cardbar-nomain"
             side={[
               { icon: "phone", label: t("client.call"), onPress: press },
-              { icon: "sms", label: t("nav.comms.sms"), onPress: press },
-              { icon: "route", label: t("client.route"), onPress: press },
+              { icon: "text", label: t("nav.comms.sms"), onPress: press },
+              { icon: "directions", label: t("client.route"), onPress: press },
             ]}
           />
         </View>
