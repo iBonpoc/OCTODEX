@@ -7,6 +7,8 @@
 #   a changed e2e helper — the full matrix (stop of 18.11, rule 26). Before stage 6: FAST_MODE = false in scripts/e2eScope.cjs
 #   (a push to main runs the full matrix again) and the lead merges only after the full run.
 # - a DRAFT PR without the label (#3117 А): no e2e and no bundle — only pause, fast, numbers, rule22, scenarios.
+# - the iOS/Android bundle (#4779, rule 27 «only the web now») is built on main, the nightly, a manual run and a PR with the label «натив»;
+#   a plain PR does not build it (a skipped bundle is green in «checks» only there).
 #   «Ready for review» («ready_for_review») starts the usual run; «к-влитию» the full one, draft or not.
 # The job "checks" is green only when all of them are — that is the one branch protection requires, and the release
 # (release.yml) starts only after it is green on main.
@@ -22,7 +24,7 @@ on:
   pull_request:
     # «labeled»: putting «к-влитию» on starts the full e2e matrix (scripts/e2eScope.cjs); any other label — a light run with
     # no jobs whose «checks» repeats the commit's last result (scripts/labelRun.cjs, #3130); «ready_for_review»: a draft
-    # (quick checks only) becomes ready — the usual run with e2e and the bundle (#3117 А)
+    # (quick checks only) becomes ready — the usual run with e2e; the bundle only with the label «натив» (#3117 А, #4779)
     types: [opened, synchronize, reopened, labeled, ready_for_review]
   push:
     branches: [main]

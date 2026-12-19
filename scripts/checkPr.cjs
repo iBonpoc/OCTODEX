@@ -5,6 +5,10 @@
  * Rule 22 needs the task: --task N, else the open PR of the branch, else the number at the end of the branch name.
  * Pure parts (`taskFromBranch`, `hookDecision`, `GUARD_TESTS`) are tested in apps/mobile/test/checkPr.test.ts.
  */
+/** `npm test` (vitest) does NOT check types: a type error in a test went red in CI on #4769 (19.12). check:pr runs `npm run typecheck`
+ *  too (~40 s); CHECK_PR_TYPES=0 skips it for a quick push of a docs-only change */
+const typesEnabled = (env) => env.CHECK_PR_TYPES !== "0";
+
 const GUARD_TESTS = ["docsLibrary", "nestedRadius", "leaveGuardForms", "serverCatalog", "migrationGuard"];
 
 /** "claude/cards-logic-4692" -> 4692; no trailing number -> null */
@@ -27,7 +31,7 @@ function rule22Source({ pr, task }) {
   return pr ? "pr" : task ? "task" : "none";
 }
 
-module.exports = { GUARD_TESTS, taskFromBranch, hookDecision, rule22Source };
+module.exports = { typesEnabled, GUARD_TESTS, taskFromBranch, hookDecision, rule22Source };
 
 if (require.main === module) {
   const { spawnSync, execFileSync } = require("node:child_process");
@@ -89,6 +93,8 @@ if (require.main === module) {
 
   runRule22().then(() => {
     step(`source guards (${GUARD_TESTS.join(", ")})`, "npx", ["vitest", "run", ...GUARD_TESTS.map((t) => `test/${t}.test.ts`)], {}, path.join(root, "apps/mobile"));
+    if (typesEnabled(process.env)) step("types (tsc, ~40 s; CHECK_PR_TYPES=0 skips)", "npm", ["run", "typecheck"]);
+    else console.log("\n▶ types: skipped (CHECK_PR_TYPES=0)");
     if (failures.length) {
       console.error(`\ncheck:pr ✖ упало: ${failures.join("; ")}. Исправьте до пуша (CHECKS.md §9). Обход — PUSH_OVERRIDE=причина (записывается).`);
       process.exit(1);

@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const root = new URL("../../../", import.meta.url);
-const { GUARD_TESTS, taskFromBranch, hookDecision, rule22Source } = require("../../../scripts/checkPr.cjs") as {
+const { GUARD_TESTS, taskFromBranch, hookDecision, rule22Source, typesEnabled } = require("../../../scripts/checkPr.cjs") as {
   GUARD_TESTS: string[];
+  typesEnabled: (e: Record<string, string | undefined>) => boolean;
   taskFromBranch: (b: string) => number | null;
   rule22Source: (a: { pr?: unknown; task?: number | null }) => string;
   hookDecision: (a: { branch: string; deleting?: boolean; hasModules: boolean; override?: string }) => { action: string; message: string; log?: boolean };
@@ -59,5 +60,18 @@ describe("check:pr and the pre-push hook (#4741)", () => {
     const src = text("scripts/checkPr.cjs");
     expect(src).toContain('"env", ["-u", "GH_TOKEN", "gh", "api"');
     expect(src).toContain('ghRun("gh", ["api", p])');
+  });
+  it("check:pr runs the type check too (vitest does not check types — #4769, 19.12); CHECK_PR_TYPES=0 skips it", () => {
+    expect(typesEnabled({})).toBe(true);
+    expect(typesEnabled({ CHECK_PR_TYPES: "1" })).toBe(true);
+    expect(typesEnabled({ CHECK_PR_TYPES: "0" })).toBe(false);
+    const src = text("scripts/checkPr.cjs");
+    expect(src).toContain('step("types (tsc, ~40 s; CHECK_PR_TYPES=0 skips)", "npm", ["run", "typecheck"])');
+  });
+  it("the header of checks.yml no longer says a PR builds the bundle (#4779)", () => {
+    const y = text(".github/workflows/checks.yml");
+    expect(y).toContain("the bundle only with the label «натив»");
+    expect(y).toContain("a plain PR does not build it");
+    expect(y).not.toContain("the usual run with e2e and the bundle");
   });
 });
