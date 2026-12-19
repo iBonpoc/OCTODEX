@@ -158,6 +158,8 @@ export default function SupplierScreen() {
               }}
               placeholder={t("sup.taxNone")}
               a11yLabel={t("sup.tax")}
+              // DS §11 п.18: «Очистить» in the field — empty is «not set», not 0% (#4797)
+              action={taxText !== "" ? { icon: "close", label: t("sup.taxClear"), testID: "sup-tax-clear", onPress: () => { setTaxText(""); set({ taxBps: undefined }); } } : undefined}
             />
           </View>
         </FieldRow>
