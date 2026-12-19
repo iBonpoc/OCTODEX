@@ -49,10 +49,10 @@ exports.run = async (h) => {
   await tid("lead-next-send").waitFor({ timeout: 8000 });
   h.expect(/Отправить смету/.test(await tid("lead-next-send").innerText()), "the step's word is «Отправить смету»");
   h.expect((await p.getByTestId("lead-next-estimate").locator("visible=true").count()) === 0, "no second «Составить смету» over the draft");
-  h.expect(/черновик/.test(await tid("lead-now").innerText()), `the reason says it is a draft: ${await tid("lead-now").innerText()}`);
+  h.expect(/черновик/.test(await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()), `the reason says it is a draft: ${await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()}`);
   // #4493: the reason names the draft's sum in whole dollars (rule 31: an overview's step, not the document)
   const whole = `$${Math.floor((est.totalCents + 50) / 100).toLocaleString("en-US")}`;
-  h.expect((await tid("lead-now").innerText()).includes(whole), `the reason says the draft's sum ${whole}: ${await tid("lead-now").innerText()}`);
+  h.expect((await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()).includes(whole), `the reason says the draft's sum ${whole}: ${await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()}`);
   await h.shot("lead-step-send");
 
   // the press opens that draft with its send sheet

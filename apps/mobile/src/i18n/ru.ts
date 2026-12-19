@@ -1121,8 +1121,12 @@ export const ru = {
   "co.color": "Фирменный цвет",
   "co.colorNote": "HEX, например #1E6FD9. Используется только в документах для клиента.",
   "co.tradesNote": "Направление не влияет на сметы, клиентов и счета: они одинаковы для всех. Его выбирают у лида, сметы или работы — так видно, какое направление приносит больше.",
-  "co.validDays": "Смета действует, дней",
-  "co.defaultDeposit": "Депозит в новых сметах",
+  "co.validDays": "Срок, дней",
+  "co.defaultDeposit": "Депозит",
+  // #4740 company.*: the deposit field and the terms field — their labels inside the frame
+  "company.chooseShort": "Выбрать",
+  "company.terms": "Условия",
+  "company.depositPct": "Депозит",
   // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
   "co.blk.newEstimates": "Новые сметы",
   "co.payment": "Как вам платить",
@@ -1151,7 +1155,7 @@ export const ru = {
   "first.go": "Начать",
   /* «Каркас», волна 7-1: первый вход (13 §3.11, 19) */
   "first.profile": "Профиль компании: название, телефон, лицензия, логотип",
-  "first.job": "Первая работа",
+  "first.estimate": "Первая смета",
   "first.team": "Пригласить команду",
   "first.install": "Установить на телефон",
   "first.install.ios": "iPhone: в Safari нажмите «Поделиться» → «На экран „Домой“». Включите «Открыть как веб-приложение».",
@@ -6760,7 +6764,7 @@ export const ru = {
   "wo.none": "Нет",
   "wo.signDate": "Дата",
   // #2437 Б: the company's markup on materials (cmk.*)
-  "cmk.label": "Наценка на материалы, %",
+  "cmk.label": "Наценка",
   "cmk.ask": "Ваша наценка на материалы, %",
   "cmk.hint": "Обычно 15–20 %. Прибавляется к цене поставщика у купленных материалов; на работу и услуги не идёт. Поменять потом: Настройки → Сметы и оплата.",
   "cmk.need": "Впишите наценку на материалы — можно 0.",
@@ -6873,7 +6877,7 @@ export const ru = {
   "card.hint.clientOverdue": "Просрочено счетов: {n}",
   "card.hint.clientOverdueDays": "{n} дн",
   "card.hint.noService": "Не обслуживаем — новых работ нет",
-  "card.bar.call": "Позвонить",
+  "card.bar.call": "Звонок",
   "card.bar.text": "SMS",
   "card.bar.route": "Маршрут",
   "card.bar.addAddress": "Добавить адрес",
