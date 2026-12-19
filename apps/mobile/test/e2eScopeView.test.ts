@@ -141,3 +141,36 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
     expect(cli).toMatch(/paths = sh\("git", \["diff", "--name-only", "--no-renames"/);
   });
 });
+
+describe("#4838 guard: an i18n text that e2e specs still read is not the fast lane of the look", () => {
+  const T = require("../../../scripts/e2eScope.cjs") as {
+    i18nTextsRead: (diff: string, sources: Record<string, string>) => { text: string; in: string[] }[];
+    decide: (a: Record<string, unknown>) => { mode: string; lane?: string; message: string; views: string[] };
+  };
+  const diff = ["--- a/apps/mobile/src/i18n/ru.ts", "+++ b/apps/mobile/src/i18n/ru.ts", "@@ -1 +1 @@", '-  "job.save": "Сохранить работу",', '+  "job.save": "Сохранить",'].join("\n");
+  const paths = ["apps/mobile/src/i18n/ru.ts", "apps/mobile/src/ui/Button.tsx"];
+  const base = { event: "pull_request", labels: [], changedSpecs: [], paths, fast: true };
+
+  it("finds the old text in a spec or a helper", () => {
+    expect(T.i18nTextsRead(diff, { "specs/1-a.cjs": 'await h.tap(page, "Сохранить работу")', "specs/2-b.cjs": "other" })).toEqual([{ text: "Сохранить работу", in: ["specs/1-a.cjs"] }]);
+    expect(T.i18nTextsRead(diff, { "h.cjs": "Сохранить работу" })[0].in).toEqual(["h.cjs"]);
+  });
+  it("no spec reads it: nothing found", () => {
+    expect(T.i18nTextsRead(diff, { "specs/1-a.cjs": "Сохранить" })).toEqual([]);
+  });
+  it("a new text (nothing removed) reads nothing", () => {
+    expect(T.i18nTextsRead('--- a/apps/mobile/src/i18n/ru.ts\n+  "x.y": "Новый текст",', { "s.cjs": "Новый текст" })).toEqual([]);
+  });
+  it("mix: look + i18n text read by a spec → the full matrix, not the view lane", () => {
+    const r = T.decide({ ...base, i18nRead: [{ text: "Сохранить работу", in: ["specs/1-a.cjs"] }] });
+    expect(r.mode).toBe("full");
+    expect(r.lane).toBeUndefined();
+  });
+  it("mix: look + i18n text nobody reads → the view lane", () => {
+    expect(T.decide({ ...base, i18nRead: [] }).lane).toBe("view");
+  });
+  it("the guard changes nothing for a PR that is not look-only (own specs path as before)", () => {
+    const r = T.decide({ ...base, paths: [...paths, "apps/mobile/src/app/x.tsx"], changedSpecs: ["1-a.cjs"], i18nRead: [{ text: "t", in: ["s"] }] });
+    expect(r.mode).toBe("changed");
+  });
+});
