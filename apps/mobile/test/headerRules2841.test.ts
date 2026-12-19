@@ -49,8 +49,8 @@ describe("#2841 titles", () => {
   });
   it("вариант B for every document (#3975): the receipt and the credit note — the client big; the extra work — its reason", () => {
     const r = read("src/app/receipt/[id].tsx");
-    expect(r).toMatch(/title=\{cust\?\.name \|\| t\("rcpt\.title"\)\}/);
-    expect(r).toMatch(/kicker: cust\?\.name \? recordLine\(t\("rcpt\.title"\), p\.receiptNumber\)/);
+    expect(r).toMatch(/title: cust\?\.name \|\| t\("rcpt\.title"\),/);
+    expect(r).toMatch(/record: cust\?\.name \? recordLine\(t\("rcpt\.title"\), p\.receiptNumber\)/);
     const cn = read("src/app/credit-note/[id].tsx");
     expect(cn).toMatch(/title: cust\?\.name \|\| t\("cn\.title"\),/);
     expect(cn).toMatch(/record: cust\?\.name \? recordLine\(t\("cn\.title"\), n\.number\)/);
@@ -58,10 +58,10 @@ describe("#2841 titles", () => {
     expect(co).toMatch(/title: co\.reason\?\.trim\(\) \|\| title,/);
     expect(co).toMatch(/record: co\.reason\?\.trim\(\) \? recordLine\(title, co\.number\)/);
   });
-  it("no word button in a header: «＋» is a round HeaderButton", () => {
+  it("no word button in a header: «＋» is a round header icon (`headerIcons`, #4733 Г11)", () => {
     for (const f of ["src/app/catalog/index.tsx", "src/app/purchase-orders/index.tsx", "src/app/money.tsx", "src/app/suppliers/index.tsx"]) {
       const s = read(f);
-      expect(s, f).toMatch(/right=\{[^}]*<HeaderButton icon="plus"/s);
+      expect(s, f).toMatch(/headerIcons=\{[^\n]*icon: "plus"/);
       expect(s, f).not.toMatch(/right=\{[^\n]*<Button label=/);
     }
   });
@@ -121,6 +121,6 @@ describe("#2841 «＋» says its action", () => {
     const keys = ["fab.a11y.clients", "fab.a11y.tasks", "fab.a11y.plan", "fab.a11y.calls", "fab.a11y.messages", "money.newExpense", "cat.new", "po.new", "sup.new"] as const;
     for (const k of keys) expect(ru[k], k).toMatch(/^(Нов|Добав|Создать)/);
     expect(read("src/nav/Fab.tsx")).toMatch(/fab\.a11y\.\$\{p\.set\}/);
-    expect(read("src/app/money.tsx")).toMatch(/label=\{t\("money\.newExpense"\)\}/);
+    expect(read("src/app/money.tsx")).toMatch(/a11y: t\("money\.newExpense"\)/);
   });
 });

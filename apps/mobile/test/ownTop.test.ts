@@ -23,7 +23,6 @@ const OWN_TOP_ALLOWED: Record<string, string> = {
   // forever — the canvas has its own one-row top (DS §19а; founder 12.11, #1274)
   "modules/gutters/draw/DrawScreen.tsx": "forever: Gutters canvas",
   // temporary (#4015 plan PR 4–13) — only shrinks
-  "app/receipt/[id].tsx": "own head on a plain Screen, own ⋯, own bottom bar — plan 10",
   "app/purchase-order/[id].tsx": "own ⋯ and head slots — plan 10б",
   "app/property/[id].tsx": "own head on a plain Screen — plan 10",
   "app/estimate/new.tsx": "editor head and step bar on a plain Screen — plan 10в (EditorScreen)",
@@ -32,11 +31,6 @@ const OWN_TOP_ALLOWED: Record<string, string> = {
   "modules/gutters/list/MeasurementsScreen.tsx": "own ⋯ and right= on a plain Screen — plan 12 (Gutters)",
   "features/SignatureFullscreen.tsx": "own full-screen Modal — to FullscreenOverlay, plan 13",
   // lists and pages that set their own header buttons (right=) on a plain Screen — to ListScreen / the template's `more`/`create`, plan 10в
-  "app/catalog/index.tsx": "right= on a plain Screen",
-  "app/money.tsx": "right= on a plain Screen",
-  "app/notifications.tsx": "right= on a plain Screen",
-  "app/purchase-orders/index.tsx": "right= on a plain Screen",
-  "app/suppliers/index.tsx": "right= on a plain Screen",
   "app/team.tsx": "right= on a plain Screen",
   "app/settings/design-system/[section].tsx": "right= theme button of the showcase",
 };
