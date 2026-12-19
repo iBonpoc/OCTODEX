@@ -35,7 +35,7 @@ exports.run = async (h) => {
 
   await h.go(`/lead/${lead.id}`);
   await tid("module-gutters-measure").waitFor({ timeout: 8000 });
-  await stepIs("lead-next-reply", "nothing made yet: «Ответить» first");
+  await stepIs("lead-next-book", "nothing made yet: «Book visit» first");
 
   await tid("module-gutters-measure").getByRole("button").click();
   await p.waitForURL(/\/module\/gutters\/draw\?/, { timeout: 5000 });

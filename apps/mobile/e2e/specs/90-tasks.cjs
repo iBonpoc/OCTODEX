@@ -109,8 +109,7 @@ exports.run = async (h) => {
 
   // the lead's task sheet is the same form
   await h.go("/lead/l3");
-  // DS: the lead's section «Задачи», its group's «Новая задача»
-  await objSection(p, "lead-screen", "tasks");
+  // #4692: the lead's tasks are in «Обзор» (no «Задачи» in the strip) — its group's «Новая задача»
   await p.getByTestId("lead-task-new").locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.expectText(/К чему.*Lead|К чему.*Лид/, "the lead's form shows its subject");
   await h.expectText(/В Календаре/, "and has «В Календаре»");
