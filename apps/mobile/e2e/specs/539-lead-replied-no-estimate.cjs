@@ -34,7 +34,7 @@ exports.run = async (h) => {
 
   await tid("lead-next-next").waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId("lead-next-remind").locator("visible=true").count()) === 0, "no «Напомнить про смету» without an estimate");
-  const reason = await tid("lead-now").innerText();
+  const reason = await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText();
   h.expect(/ждём клиента/i.test(reason) && !/смет/i.test(reason), `the step's words are about our reply, not an estimate: ${reason}`);
   h.expect(!/Смета у клиента/.test(await p.locator("body").innerText()), "no «Смета у клиента … без ответа» on the card");
   await h.shot("replied");

@@ -34,7 +34,7 @@ exports.run = async (h) => {
   // after: «Ответить» first, the reason says one missed call
   await h.go(`/lead/${lead.id}`);
   await tid("lead-next-reply").waitFor({ timeout: 8000 });
-  const now = await tid("lead-now").innerText();
+  const now = await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText();
   h.expect(now.includes("Клиент звонил, не взяли: 1"), `the reason says the client called once: ${now}`);
   await h.shot("lead-missed-call");
 

@@ -69,7 +69,7 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: "Отложить" }).last().click(); await p.waitForTimeout(400);
   tom = await lead("Tom Becker");
   h.expect(!!tom.snoozedUntil && tom.status === "booked" && tom.snoozeReason === "spring", "snoozed, stage kept");
-  h.expect(/Отложен до/.test(await tid("lead-now").innerText()), "snoozed on the card");
+  h.expect(/Отложен до/.test(await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()), "snoozed on the card");
   await tid("lead-next-unsnooze").click();
   await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.name === "Tom Becker")?.snoozedUntil, null, { timeout: 5000 });
 

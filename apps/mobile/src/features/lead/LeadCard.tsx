@@ -52,25 +52,28 @@ import { ContactRow } from "@/ui/contactRow";
 import { mapsUrl, type ContactAction, type OS } from "@/ui/listCardLayout";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { Sheet, useToast } from "@/ui/overlays";
+import { CardBar } from "@/ui/actionBar";
+import { useFooterShown } from "@/ui/surfaces";
+import { routeAction } from "@/features/card/mainAction";
 import { Icon, T } from "@/ui/primitives";
 import { Empty, Grid } from "@/ui/surfaces";
 import { NowCard } from "@/ui/nowCard";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
-import { CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
+import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, leadStepOf, type LeadStep } from "./leadRows";
 
-export type LeadSectionKey = "overview" | "history" | "tasks" | "estimates" | "files";
-export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "history", "tasks", "estimates", "files"];
+export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
+/** #4692 (SPEC 18.12): Overview · Chat · Estimates · Files — the tasks moved into «Обзор» («Next task»), nothing removed */
+export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "history", "estimates", "files"];
 const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
   overview: "lead.tab.overview",
   history: "lead.tab.conversation",
-  tasks: "lead.tab.tasks",
   estimates: "lead.tab.estimates",
   files: "lead.tab.files",
 };
-/** `?tab=` of the address; an unknown one is the overview */
+/** `?tab=` of the address; an unknown one is the overview (an old `?tab=tasks` too: the tasks are in «Обзор» now, #4692) */
 export const leadSectionOf = (s?: string): LeadSectionKey => (LEAD_SECTIONS.includes(s as LeadSectionKey) ? (s as LeadSectionKey) : "overview");
 
 type SheetName = "won" | "close" | "reply" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
@@ -98,6 +101,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const q = (msg: string) => (store.online ? msg : t("offline.queued"));
   const settings = leadSettingsOf(db.company);
   const office = role !== "tech";
+  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 and the 1280 list panel keep the content's step
+  const barOn = useFooterShown() && !frame;
   const sv = leadStatusView[l.status];
   const turn = leadTurn(db, l, settings);
   const src = sourceOf(db, l.sourceId);
@@ -127,6 +132,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? touch("sms", smsHref(l.phone)) : a.kind === "email" ? touch("email", a.url) : route());
   // crm review PR6: a lead with no phone is no dead end — the mail circle (it marks «написал») and «Добавить телефон» (the people sheet)
   const [peopleOpen, setPeopleOpen] = useState(false);
+  // #4692: Route with no address — «Add address» (the lead's address sheet), not a greyed button
+  const [addrOpen, setAddrOpen] = useState(false);
+  const openAddr = useOpening(addrOpen);
   const leadClient = l.customerId ? db.customers.find((c) => c.id === l.customerId) : undefined;
   const canEditPeople = !l.customerId || (!!leadClient && canSeeLeadCost(role));
   const contact = (
@@ -235,9 +243,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "tasks": {
         // on «Задачи» itself the step is the task: «Выполнено» (with «Отменить»), not a jump to where you already are
         const first = openTasks(db, l.id)[0];
-        if (section === "tasks" && first)
+        if (section === "overview" && first)
           return { ...base, label: t("w6.task.doneBtn"), onPress: () => toast.show(q(t("task.doneToast")), store.saveTask({ ...first, doneAt: new Date().toISOString() }).undo) };
-        return { ...base, label: t("lead.tab.tasks"), onPress: () => onSection("tasks") };
+        return { ...base, label: t("lead.tab.tasks"), onPress: () => onSection("overview") };
       }
       case "unsnooze":
         return { ...base, label: t("lead.unsnooze"), onPress: () => toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id)) };
@@ -292,9 +300,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         key: k,
         label: t(SECTION_LABEL[k]),
         // a number only where it means something (object-cards: «Переписка 2 · Задачи 1»)
-        count: k === "history" && events.length ? events.length : k === "tasks" && openTaskN ? openTaskN : k === "estimates" && estimates.length ? estimates.length : undefined,
+        count: k === "history" && events.length ? events.length : k === "estimates" && estimates.length ? estimates.length : undefined,
       })),
-    [t, events.length, openTaskN, estimates.length],
+    [t, events.length, estimates.length],
   );
 
   /* ---------- the header ---------- */
@@ -313,8 +321,6 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         <NotesBlock subjectType="lead" subjectId={l.id} />
         {events.length ? <LeadHistory l={l} /> : <Empty icon="sms" title={t("lead.conv.empty")} />}
       </View>
-    ) : section === "tasks" ? (
-      <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
     ) : section === "estimates" ? (
       <LeadEstimatesList list={estimates} onNew={open && mayMakeEstimate ? makeEstimate : undefined} />
     ) : section === "files" ? (
@@ -326,6 +332,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
             measurement was two buttons under every event — not seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
         <LeadOverview l={l} />
+        {/* #4692 (SPEC 18.12): the tasks and the estimate visits — «Обзор» now, the strip has no «Задачи» */}
+        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
         {/* the list's panel at 1280 has no head and no «⌄»: «Кто ведёт» stays in its body */}
         {frame ? <LeadWho l={l} /> : null}
         <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
@@ -343,10 +351,37 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const nowCard = (
 
           // «чей ход» once — the card's title (the step's reason, else the turn's word); the step inside without it
-          main || turnWord ? (
+          // #4692: on a phone the bar says it (its hint) and holds the step — no «Сейчас» card twice
+          !barOn && (main || turnWord) ? (
             <NowCard testID="lead-now" urgent={urgent} status={urgentWord} kicker={t("proto.client.now")} title={main?.reason ?? turnWord ?? statusLabel} main={main ? { ...main, reason: undefined } : undefined} second={second} />
           ) : undefined
         
+  );
+  /* ---------- #4692: the card's bottom bar on a phone — Call · Text · Route and the one step (the «Сейчас» card keeps the turn) ---------- */
+  const where = routeAction(addr ? ["addr"] : []);
+  const barHint =
+    step === "reply" && turn.kind === "reply" && !turn.missedIn
+      ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "clock" as const }
+      : main?.reason || turnWord
+        ? { text: (main?.reason ?? turnWord)!, tone: urgent ?? undefined }
+        : undefined;
+  const cardBar = (
+    <CardBar
+      testID="lead-bar"
+      hint={barHint}
+      side={[
+        tel
+          ? { icon: "phone", label: t("card.bar.call"), onPress: call, accessibilityLabel: t("card.bar.callWho", { name: l.name }), testID: "lead-call" }
+          : { icon: "phone", label: t("card.bar.call"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-call" },
+        tel
+          ? { icon: "text", label: t("card.bar.text"), onPress: () => touch("sms", smsHref(l.phone)), accessibilityLabel: t("card.bar.textWho", { name: l.name }), testID: "lead-sms" }
+          : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
+        where.kind === "go"
+          ? { icon: "directions", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
+          : { icon: "directions", label: t("card.bar.route"), onPress: () => setAddrOpen(true), accessibilityLabel: t("card.bar.addAddress"), testID: "lead-map" },
+      ]}
+      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined}
+    />
   );
   const sheets = (
     <>
@@ -382,6 +417,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         />
       </Sheet>
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
+      <AddressSheet key={`addr-${openAddr}`} l={l} visible={addrOpen} onClose={() => setAddrOpen(false)} />
       <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
     </>
   );
@@ -413,7 +449,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           details: fold,
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("cw4.moreTags", { n }) },
         }}
-        contact={contact}
+        contact={barOn ? undefined : contact}
+        cardBar={cardBar}
         // #4259 PR6 (design review): the status a line under the name, as the client's — the «⌄» by the name left no room for the
         // column right of the rule (390: «Смета отпра…»)
         statusLine
