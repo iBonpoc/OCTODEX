@@ -25030,6 +25030,12 @@ select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000
 select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 another company does not');
 :as_sales_a
 select tst.fails_like($q$select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001')$q$, '%only the office or the director%', 'T4828 a salesman does not publish a link of an estimate that is not his deal');
+:as_super
+-- a salesman gets the link of HIS deal (the estimate he created), 48 symbols
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values
+  ('e4828000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4828000-0000-4000-8000-000000000001', 'd4828000-0000-4000-8000-000000000001', 'T4828 sales', 'a0000000-0000-0000-0000-000000000005');
+:as_sales_a
+select tst.ok(length(public.publish_estimate_link('e4828000-0000-4000-8000-000000000002')) = 48, 'T4828 a salesman gets the link of his own deal');
 :as_office_a
 select public.publish_estimate_link('e4828000-0000-4000-8000-000000000001') as t4828_office \gset
 select tst.ok(length(:'t4828_office') = 48, 'T4828 the office (not the owner) gets the link too');

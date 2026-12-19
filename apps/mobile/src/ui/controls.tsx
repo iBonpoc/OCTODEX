@@ -106,7 +106,7 @@ export function Button({
   // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
   const spinner = buttonSpinner(busy.phase) && !slow;
   const bar = size === "bar";
-  const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
+  const h = bar ? component.mainBar : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
   // DS §7.4 (#4120): the main one with nothing to do yet (`idle`, «Сохранить» before an edit) is the cell `surf2` with `mut` words in
@@ -236,8 +236,8 @@ export function IconButton({
   tone?: "acc" | "plain" | "bad";
   /** no plate: the icon alone, visible `valueIcon` 22, the box 44 × 44 (iOS Contacts' «⊖», DS §9 А14а) */
   bare?: boolean;
-  /** DS §12.12 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
-  size?: "card";
+  /** DS §12.12 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); `bar` — 44, beside a main button of 44 (one height in a row, #4804); default 40 (the zone is 44 either way) */
+  size?: "card" | "bar";
   testID?: string;
   /** the icon turned by this angle (radians, clockwise on the screen), live on the UI thread — a compass on a turnable drawing: its
    *  needle points to the drawing's north while the view turns (#4101, DS §9 «IconButton»). None — the icon stands upright, as always */
@@ -255,7 +255,7 @@ export function IconButton({
   const { c, highContrast } = useTheme();
   // the web: RN Web's Pressable drops `accessibilityValue` — the same text as `aria-valuetext` (as `arcColorPicker`), read by screen readers there
   const a11y = { onLongPress, accessibilityValue, "aria-valuetext": accessibilityValue?.text, accessibilityHint, accessibilityActions, onAccessibilityAction };
-  const s = size === "card" ? component.roundButton.card : component.roundButton.header;
+  const s = size === "card" ? component.roundButton.card : size === "bar" ? component.mainBar : component.roundButton.header;
   if (bare)
     return (
       <Press

@@ -30,7 +30,7 @@ exports.run = async (h) => {
   // #4015 PR 6 (DS §12.13.0): the next visit is the one fact under the name; the step is in the summary `job-now`
   const now = await p.getByTestId("job-screen-subtitle").locator("visible=true").first().innerText();
   h.expect(/Ближайший выезд/i.test(now), `the next visit is the fact under the name (${now.replace(/\n/g, " | ")})`);
-  h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step «Начать выезд»");
+  h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step «шаг выезда»");
   await h.shot("details");
 
   // Расходы: the office sees the profit
@@ -71,7 +71,7 @@ exports.run = async (h) => {
     if (usd(due) !== usd(inv.totalCents)) h.expect(!txt.includes(usd(inv.totalCents)), `tech: no invoice total (${usd(inv.totalCents)})`);
   }
   await p.getByTestId("job-screen-sections-overview").locator("visible=true").click();
-  await p.getByTestId("job-next-start").locator("visible=true").first().click();
-  await p.waitForURL(/\/visit\/e2e63/, { timeout: 5000 });
-  h.expect(path(h) === "/visit/e2e63", `«Начать» → the next visit (${p.url()})`);
+  // #4812 review: the main step «Выезжаю» DOES the step (the same handler as «⋯» «Сообщить «Выезжаю»» — which then leaves the menu), not opens the visit
+  const main = p.getByTestId("job-next-start").locator("visible=true").first();
+  h.expect(/Выезжаю/.test(await main.innerText()), "my visit today, not started: the main step is «Выезжаю»");
 };

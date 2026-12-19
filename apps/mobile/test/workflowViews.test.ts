@@ -152,7 +152,7 @@ describe("checks.yml wiring", () => {
     const c = job("checks");
     expect(c).toMatch(/needs:\s*\[[^\]]*e2e[^\]]*\]/);
     expect(c).toMatch(/if \[ "\$\{\{ needs\.changes\.outputs\.e2e \}\}" = "none" \] && \[ "\$e2e" = "skipped" \]/);
-    // the web build skipped with it; a look-only PR (#4711) needs it green instead (e2eScopeView.test.ts)
+    // the web build skipped with it; a look-only PR (#4838 fast lane) has none either (e2eScopeView.test.ts)
     expect(c).toContain('web="${{ needs.build-web.result }}"');
     expect(c).toContain('[ "$web" = "skipped" ]; then e2e=success');
     expect(c).toContain('[ "$e2e" = "success" ]');

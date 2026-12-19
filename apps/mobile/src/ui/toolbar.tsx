@@ -5,18 +5,21 @@
  * inverted cell (`ink` fill, the icon in `bg`); the storey's `ring` is its colour on the edge, never «selected»; off — `dimOpacity`.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { View, type ViewProps } from "react-native";
 import { component, drawing, motion, radius, size as sizes, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "@/ui/fill";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 
-export function Toolbar({ children, testID, row = true }: { children: ReactNode; testID?: string; row?: boolean }) {
+export function Toolbar({ children, row = true, held, style, ...rest }: ViewProps & { children: ReactNode; row?: boolean; /** the grip is held (the toolbar is being carried): the edge is `ink`, `drawing.ringW` thick */ held?: boolean }) {
   const { c } = useTheme();
   return (
     <View
-      testID={testID}
-      style={{ flexDirection: row ? "row" : "column", alignItems: "center", padding: space[1], gap: space[1], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      {...rest}
+      style={[
+        { flexDirection: row ? "row" : "column", alignItems: "center", padding: space[2], gap: space[1], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: held ? drawing.ringW : component.hairline, borderColor: held ? c.ink : c.bd },
+        style,
+      ]}
     >
       {children}
     </View>
