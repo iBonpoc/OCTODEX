@@ -26,10 +26,7 @@ exports.run = async (h) => {
   await tid("draw-north").waitFor({ timeout: 5000 });
   // the plate and the toolbar take their places after the stroke: the whole drawing then differs a little from the view the stroke left, and
   // the button shows (right: it is the way to the whole) — a press brings the whole drawing, and it goes
-  for (let i = 0; i < 3 && (await tid("draw-fit").count()); i++) {
-    await tid("draw-fit").getByRole("button").click();
-    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  }
+  if (await tid("draw-fit").count()) await tid("draw-fit").getByRole("button").click(); // ONE press brings the whole drawing and the button goes
   await p.getByTestId("draw-fit").waitFor({ state: "detached", timeout: 5000 }).catch(() => h.expect(false, "the whole drawing is in view: no «Весь рисунок»"));
 
   // Ctrl + the wheel: the drawing gets smaller — away from the whole

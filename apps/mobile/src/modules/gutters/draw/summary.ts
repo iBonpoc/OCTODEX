@@ -1,8 +1,8 @@
 /**
  * The summary chip in the lower corner of the canvas (#1274, founder 12.11: «строки выбора нет, вместо неё маленькая полупрозрачная плашка-сводка»).
  * Pure: the drawing, its parts (the engine's — rule 8, no arithmetic of our own for the pipes) and what is picked in, what the chip says out.
- *  - something is picked → the picked one: «Желоб · 29′» (and under it «Дальше: водостоки» while there is no downspout yet);
- *  - gutters drawn, no downspout yet → «86′ · Дальше: водостоки»;
+ *  - something is picked → the picked one: «Желоб · 29′» (one row — no «Дальше» under it, variant Г of #4750);
+ *  - gutters drawn, no downspout yet → «86′ · ＋ downspout» (the plate's «Дальше»);
  *  - otherwise → «[желоб] 86′ · [водосток] 3 · 30′» (the downspouts count and the pipes in 10-ft sticks; the consumables are not shown);
  *  - an empty drawing → nothing.
  */
@@ -11,8 +11,7 @@ import type { IconKey } from "@/ui/primitives";
 import { runLengthIn, type Drawing } from "../geometry";
 
 export type Summary =
-  /** `next`: gutters drawn, no downspout yet — «Дальше: водостоки» stays under the picked one (founder 12.11), the gutters' feet; else null */
-  | { kind: "selected"; text: string; dsIcon: IconKey | null; next: number | null }
+  | { kind: "selected"; text: string; dsIcon: IconKey | null }
   | { kind: "nextDs"; gutterFt: number }
   | { kind: "total"; gutterFt: number; dsCount: number; pipeFt: number };
 
@@ -26,8 +25,7 @@ export function pipeFeet(parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[
 
 /** `hideNext`: the downspout tool is on (or a line is being drawn): the hint «Дальше: водостоки» is not said — the user is doing it */
 export function summaryOf(d: Drawing, parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[], picked: { text: string; dsIcon: IconKey | null } | null, hideNext = false): Summary | null {
-  const next = !hideNext && d.runs.length && !d.downspouts.length ? gutterFeet(d) : null;
-  if (picked) return { kind: "selected", text: picked.text, dsIcon: picked.dsIcon, next };
+  if (picked) return { kind: "selected", text: picked.text, dsIcon: picked.dsIcon };
   if (!d.runs.length) return null;
   if (!d.downspouts.length) return hideNext ? null : { kind: "nextDs", gutterFt: gutterFeet(d) };
   return { kind: "total", gutterFt: gutterFeet(d), dsCount: d.downspouts.filter((x) => !x.outletOnly).length /* #4160: an outlet only has no pipe */, pipeFt: Math.round(pipeFeet(parts)) };

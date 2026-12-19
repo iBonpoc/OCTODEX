@@ -4423,7 +4423,6 @@ export const en: Dict = {
   "mod.gutters.check.none": "All good",
   "mod.gutters.check.no_ds": "No downspout — the water has nowhere to go",
   "mod.gutters.check.far_ds": "Water runs {len} to a downspout — a {drop} drop",
-  "mod.gutters.check.pickEnd": "Pick the end",
   "mod.gutters.check.near_corner": "The ends almost meet ({gap})",
   "mod.gutters.check.along_run": "A gutter lies along another — the material is counted twice",
   "mod.gutters.check.along_runWhere": "Gutter {n} and gutter {m} · common stretch {len}",

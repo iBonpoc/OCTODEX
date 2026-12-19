@@ -154,10 +154,6 @@ function SwingChip({ swing, view, box, gap, out = (q) => q }: { swing: { a: P; b
   );
 }
 
-/** spec 79 §5.3 («Дизайн-система» №4): with the drawing's checks the chip is ONE plate of two rows — the summary and «Проверить: N» — not a
- *  second plate; the rows lose the chip's own frame, the plate keeps it */
-
-
 /**
  * #2273: an old link «Смета из замера» to the canvas (estimate=1 with a measurement) goes to the review at once — the canvas never
  * mounts (it used to draw a frame, then replace itself). The review finds the measurement or says it is not there.
@@ -412,7 +408,7 @@ function DrawCanvas() {
       // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
       // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
       // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
-      const pts = d.runs.flatMap((r) => [r.a, r.b]), ls = scene ? fitLabels(scene, d, viewNow, { th: end, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
+      const pts = [...d.runs.flatMap((r) => [r.a, r.b]), ...planPtsRef.current], ls = scene ? fitLabels(scene, d, viewNow, { th: end, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
       setView(clearOfCompass((m) => fitTurned(pts, s, m, end, ls), pts, end, s));
     }
     if (moves) {
@@ -1015,7 +1011,7 @@ function DrawCanvas() {
       }
       haptics.light();
       if (tapped.act.do === "fit") {
-        if (cur.current.size.w) setView(fit(d, cur.current.size)); // two taps on the empty place: the whole drawing
+        if (cur.current.size.w) setView(fit(d, cur.current.size, normAngle(live.r.value) || 0)); // two taps on the empty place: the whole drawing, at the turn the canvas stands at
         return;
       }
       if (tapped.act.do === "none" || !h) return;
@@ -1862,11 +1858,20 @@ function DrawCanvas() {
 
   // «Готово» (founder 09.11, #698; spec 33 П20.25): the drawing saved, then «Просмотр замера» — the total, the estimate
   // and the list live there now, not under the drawing (#700)
+  // one way to the review at a time (#4776): `done` waits for the write, a second press in that wait would open a second review over the first
+  const going = useRef(false);
+  useEffect(() => { if (focused) going.current = false; }, [focused]);
   const done = async () => {
     const mm = cur.current.m;
-    if (!mm) return;
+    if (!mm || going.current) return;
+    going.current = true;
     if (timer.current) clearTimeout(timer.current);
-    if (cur.current.canSave) await saver.flush(mm, toElements(cur.current.drawing, mm.id));
+    try {
+      if (cur.current.canSave) await saver.flush(mm, toElements(cur.current.drawing, mm.id));
+    } catch (e) {
+      going.current = false; // the write refused: the person may press again
+      throw e;
+    }
     router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(mm.id)}&from=draw` as Href);
   };
 
@@ -1923,9 +1928,9 @@ function DrawCanvas() {
   }, [view, size, drawing, fit, turnRad, planU, showPlan, covers]);
   useEffect(() => {
     if (!m || size.w <= 0 || size.h <= 0) return;
-    const next = autoFitView(touched.current, view, fit(drawing, size));
+    const next = autoFitView(touched.current, view, fit(drawing, size, turnRad));
     if (next !== view) setView(next);
-  }, [view, m, size, drawing, fit, covers]);
+  }, [view, m, size, drawing, fit, covers, turnRad]);
   // the grip (founder 08.11): drag the toolbar, let go — it sticks to the nearest edge
   const grip = (
     <GestureDetector gesture={gripPan}>
@@ -1984,7 +1989,7 @@ function DrawCanvas() {
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
   const noPrice = useMemo(() => canvasNoPrice(store.role, settledParts.length ? measurementTotal(settledParts, store.db.catalog).noPrice : 0), [store.role, settledParts, store.db.catalog]);
   const checksN = checksCount(hints.length, noPrice);
-  // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the chip under it, as «Соединить углом»
+  // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
   const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.code === "ds_load" && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
   const loadNow = () => {

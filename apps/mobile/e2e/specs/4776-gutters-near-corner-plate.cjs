@@ -1,7 +1,7 @@
 /**
  * e2e 4776 — #4750 PR 3 (code-review): the checks' «Выбрать конец» and the plate's way to the review. Every view.
- * - «Концы почти сходятся» has its own button in the row, «Выбрать конец» (rule 33): it closes the sheet and picks the GUTTER whose end it is
- *   (the plate says «Gutter № 1 …», never «End cap»); «Всё верно» is a quiet icon beside it;
+ * - «Концы почти сходятся»: the row's press (rule 34) closes the sheet and picks the GUTTER whose end it is (the plate says «Gutter № 1 …»,
+ *   never «End cap»); «Всё верно» is the row's word, as in its neighbours;
  * - the plate's figures open the review by `done()` (the drawing is written first, `from=draw`): a stroke and an IMMEDIATE press on the plate —
  *   the new run is in the phone's data; «Править чертёж» comes back to the SAME canvas (one canvas, not a second one over it).
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
@@ -44,12 +44,10 @@ exports.run = async (h) => {
   const row = tid(`draw-check-${HINT}`).first();
   await row.waitFor({ timeout: 5000 });
   h.expect(/Концы почти сходятся/.test(await row.innerText()), "the row «Концы почти сходятся»");
-  const pick = tid(`draw-check-pick-${HINT}`);
-  await pick.waitFor({ timeout: 3000 });
-  h.expect(/Выбрать конец/.test(await pick.innerText()), "the row has its own button «Выбрать конец»");
-  h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 1, "«Всё верно» stays in the row, a quiet icon");
+  h.expect((await tid(`draw-check-pick-${HINT}`).count()) === 0, "no second button «Выбрать конец»: the row's press shows the place (rule 34)");
+  h.expect((await tid(`draw-check-ok-${HINT}`).filter({ hasText: "Всё верно" }).count()) === 1, "«Всё верно» — the row's word, as in its neighbours");
   await h.shot("row");
-  await pick.click();
+  await row.click({ position: { x: 40, y: 12 } });
   await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   await tid("draw-selected").waitFor({ timeout: 5000 });
   const said = (await tid("draw-selected").innerText()).trim();
@@ -70,9 +68,10 @@ exports.run = async (h) => {
   await tid("draw-summary").first().click();
   await tid("view-screen").first().waitFor({ timeout: 8000 });
   h.expect(/from=draw/.test(p.url()), "the review opens as from the canvas (from=draw)");
-  // the phone's copy is written a moment after the change (CHECKS §9): waited on, not slept on
-  await p.waitForFunction(([k, m]) => (((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements) || []).filter((e) => e.measurementId === m && e.kind === "run").length === 3, [KEY, M], { timeout: 5000 })
-    .catch(async () => h.expect(false, `the stroke is in the phone's data with the review (${await runsInStore()} runs)`));
+  // the write is DONE BEFORE the review opens (`done()` flushes): the phone's copy follows within its 250 ms — read at once, well inside the
+  // drawing's own 1 s timer (SAVE_AFTER_MS), so without the flush this is red
+  await p.waitForFunction(([k, m]) => (((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements) || []).filter((e) => e.measurementId === m && e.kind === "run").length === 3, [KEY, M], { timeout: 700 })
+    .catch(async () => h.expect(false, `the stroke is in the phone's data as the review opens (${await runsInStore()} runs)`));
   await h.shot("view");
 
   // «Править чертёж» → the SAME canvas (one canvas under the header, not a second over it)

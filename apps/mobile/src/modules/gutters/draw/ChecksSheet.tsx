@@ -108,12 +108,7 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
         subtitle={x.where}
         lines={x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : undefined}
         onPress={() => onGo(h)}
-        // rule 33 (#4776): «Концы почти сходятся» says what to do and has the button: «Выбрать конец» picks the gutter whose end it is (its end
-        // handles show, the place is brought into sight — the person pulls the end to the other); «Всё верно» goes to a quiet icon beside it
-        verb={h.code === "near_corner" && !isKept
-          ? { label: t(k("pickEnd")), onPress: () => onGo(h), testID: `draw-check-pick-${h.key}`, a11y: `${t(k("pickEnd"))}: ${x.title}` }
-          : { label: act.label, onPress: act.onPress, testID: act.testID, a11y: `${act.label}: ${x.title}` }}
-        actions={h.code === "near_corner" && !isKept ? [{ icon: "check", a11y: `${act.label}: ${x.title}`, onPress: act.onPress, testID: act.testID }] : undefined}
+        verb={{ label: act.label, onPress: act.onPress, testID: act.testID, a11y: `${act.label}: ${x.title}` }}
         swipe={swipe ? { right: [act] } : undefined}
       />
     );
