@@ -619,6 +619,7 @@ export function Screen({
   home,
   sync,
   footer,
+  footerFlush,
   onScrollY,
   onLeave,
   aside,
@@ -674,6 +675,9 @@ export function Screen({
    *  for it; hidden while the keyboard is up (the keys cover it, the field is what the person is in). From 820 the screen puts the same
    *  buttons in its own column. */
   footer?: ReactNode;
+  /** #4692: the footer edge to edge (the card's `CardBar` — its own sides and the home zone); else the bar sits inside the screen's
+   *  sides with the safe zone's fill under it (`ActionBar`) */
+  footerFlush?: boolean;
   /** #2363 q72: the page's offset as it scrolls (JS side) — the estimate folds its «Итого» into a capsule by it (`totalFold`) */
   onScrollY?: (y: number, max: number) => void;
   /** #2381: asked before the screen's own way up («×», «‹», Esc) goes — `proceed` leaves; not called, the screen stays (an editor with
@@ -1417,13 +1421,13 @@ export function Screen({
         {footerOn && !kb ? (
           <View
             onLayout={(e) => setFootH(e.nativeEvent.layout.height)}
-            style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: z.nav, paddingLeft: navInsets.left, paddingRight: navInsets.right }}
+            style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: z.nav, paddingLeft: footerFlush ? 0 : navInsets.left, paddingRight: footerFlush ? 0 : navInsets.right }}
           >
             {footer}
             {/* under the home indicator the bar goes on in one fill (the glass has its own, the corners above stay round) */}
             {/* an editor's low part is the floating card «Итого» (DS: 64, 16 from the edges, 8 over the home zone) — under it the
                 screen's own ground, no band; other bars go on in one fill under the home indicator */}
-            {safe.bottom > 0 ? <View style={{ height: safe.bottom, backgroundColor: kind === "editor" ? undefined : c.ov }} /> : null}
+            {safe.bottom > 0 && !footerFlush ? <View style={{ height: safe.bottom, backgroundColor: kind === "editor" ? undefined : c.ov }} /> : null}
           </View>
         ) : null}
       </View>

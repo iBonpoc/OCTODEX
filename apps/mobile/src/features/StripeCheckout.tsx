@@ -87,6 +87,8 @@ export function StripeCheckout({
       }
       const elements = stripe.elements({
         clientSecret: r.clientSecret,
+        // the app's font in Stripe's own frame (#4694: Inter) — without it the form falls back to the system font
+        fonts: [{ cssSrc: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" }],
         // the form looks like the page: the theme, its ink and radius (rule 1 — token values only)
         appearance: {
           theme: name === "dark" ? "night" : "stripe",

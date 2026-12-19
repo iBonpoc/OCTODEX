@@ -82,6 +82,9 @@ export const REJECT_REASONS = {
   change_order_job_closed: "co.rej.jobClosed",
   change_order_signature_required: "co.rej.signatureRequired",
   change_order_bad_doc: "co.rej.badDoc",
+  // #3371 PR-D1 (migration 20261118170000, #4675: PT402 hint tariff): the company plan is not paid — the change waits, it is
+  // saved after the payment (spec 44 §7.0 п.5); the card's words when the store shows it (D2)
+  tariff: "plan.rej.notPaid",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
@@ -430,4 +433,37 @@ export function withModuleCounts(prev: readonly RejectedOp[], count: (module: st
 export function withoutModuleCards(prev: readonly RejectedOp[], modules: readonly string[], who: Owner | null): readonly RejectedOp[] {
   const ids = new Set(modules.map((m) => moduleCardId(m, who)));
   return prev.some((x) => ids.has(x.id)) ? prev.filter((x) => !ids.has(x.id)) : prev;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// #4722 (#3371 PR-D2): the company plan is not paid (the server's hint «tariff», #4675). One card per person and company:
+// the changes are not erased — they wait on the phone (outboxParked.parkTariffOps) and go after the payment; `count` is how
+// many wait now. Its words: «not on the server yet: the plan is not paid» + why (REJECT_REASONS.tariff). Opens the settings
+// (the «Тариф» screen of spec 44 §11 lives there).
+
+const tariffCardId = (who: Owner | null) => `tariff.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
+/** the tariff card of this person (its testID: `rejected-${id}`) */
+export const isTariffCard = (r: Pick<RejectedOp, "id">, who: Owner | null) => r.id === tariffCardId(who);
+
+export function tariffRejected(prev: readonly RejectedOp[], count: number, error: string, now: number, who: Owner | null): RejectedOp[] {
+  const id = tariffCardId(who);
+  const rec: RejectedOp = {
+    id, ...(who ? { owner: who } : {}), kind: "module.op", what: "module", href: "/settings", count,
+    labelKey: "plan.rej.title", reason: "tariff", error, at: new Date(now).toISOString(),
+  };
+  return [...freshRejected(prev, now).filter((x) => x.id !== id), rec];
+}
+
+/** the card says how many wait NOW (a change made after the refusal waits with them); the same array when it already does */
+export function withTariffCount(prev: readonly RejectedOp[], count: number, who: Owner | null): readonly RejectedOp[] {
+  const id = tariffCardId(who);
+  const i = prev.findIndex((x) => x.id === id);
+  if (i < 0 || count <= 0 || prev[i]!.count === count) return prev;
+  return prev.map((x, k) => (k === i ? { ...x, count } : x));
+}
+
+/** the plan is paid and the waiting changes go — the card goes (the same array when there is none) */
+export function withoutTariffCard(prev: readonly RejectedOp[], who: Owner | null): readonly RejectedOp[] {
+  const id = tariffCardId(who);
+  return prev.some((x) => x.id === id) ? prev.filter((x) => x.id !== id) : prev;
 }

@@ -157,6 +157,7 @@ describe("design system: components", () => {
   const UI_OWN_STYLED_PRESS: Record<string, number> = {
     "ui/dayStrip.tsx": 1, // DayCell — the weekday and the day pill (moved from features/PlanParts.tsx, BUILD-PLAN §1 поток В)
     "ui/banner.tsx": 1, // Banner — its compact line on the phone is pressed as the action (DS §15.3, #4028: a word next to the title cut it)
+    "ui/actionBar.tsx": 2, // CardBar (#4692, SPEC 18.12) — the side button (icon over a label, 60 × 52) and the main step 52 on the rest of the row
     "ui/arcColorPicker.tsx": 1, // ArcColorPicker — the colour card on the arc (sample S20, #3218, DS §9б.6а)
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
     "ui/filterBar.tsx": 4, // FilterBar (chip, «Фильтр», «Сброс»), FilterRow

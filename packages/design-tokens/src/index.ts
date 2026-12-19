@@ -8,15 +8,14 @@ export { extraIcons } from "./extraIcons";
 
 /* ---------- foundation.css ---------- */
 export const font = {
-  /** redesign #2348 (decision 06): the system font — SF on iOS, Roboto on Android, system-ui on the web */
-  /** founder 21.11 (#2350): a geometric sans like his references (Poppins has no Cyrillic → Manrope) */
-  family: "Manrope",
+  /** founder 18.12 (#4694): «Перейти на Inter» — was Manrope (21.11, #2350); Inter has Cyrillic, tabular figures, and reads at 13 */
+  family: "Inter",
   /** RN needs one family per weight (custom fonts ignore fontWeight on Android). */
   families: {
-    regular: "Manrope_400Regular",
-    medium: "Manrope_500Medium",
-    semibold: "Manrope_600SemiBold",
-    bold: "Manrope_700Bold",
+    regular: "Inter_400Regular",
+    medium: "Inter_500Medium",
+    semibold: "Inter_600SemiBold",
+    bold: "Inter_700Bold",
   },
   /** visual language v2 (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами», founder 21.11): the screen title 30/600, a tile's figure
    *  26/700 (two in a row) and `figureSm` 18/700 (three in a row), a card 17/700, text 15/500–600, the second line 13/500, a caption 12/600;
@@ -322,6 +321,10 @@ export const component = {
   brand: { mark: 48, wait: 56, about: 160, splash: 120, intro: 200 },
   /** DS §8.3 (#1307): the open estimate line's numbers in one row — the quantity and the unit narrow, the price takes the rest */
   estRow: { qty: 80, unit: 88 },
+  /** #4692 (SPEC «Вёрстка шаблона», 18.12): the card's bottom bar `CardBar` — buttons `h` high; Call · Text · Route `side` wide each,
+   *  their icon `icon` over the 12 label; the yellow main takes the rest, its words `mainText`/700; the hint's icon `hintIcon`;
+   *  the bar's padding `padTop` over, `padBottom` under (the home bar; a larger device inset wins). Corners — `radius.field`. */
+  cardBar: { h: 52, side: 60, icon: 20, mainText: 16, hintIcon: 15, padTop: 8, padBottom: 30 },
   /** hairline border */
   hairline: 1,
   /** drag preview handle */
@@ -406,7 +409,7 @@ export const component = {
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
    *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;
    *  `meridiemShift` 1 — the column moved down so its top and bottom meet the digits' top and bottom (founder 02.12, #3234: «криво стоит,
-   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px);
+   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px; Inter (#4694) — the baseline 0.02 em higher, 0.26 px at 13, within it);
    *  `meridiemLg` 8 on `meridiemLineLg` 6, `meridiemShiftLg` 1 — the same column beside the big hour 17 of the calendar row's time lead (the Plan's
    *  day and week), in proportion 17 / 13 (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655) */
   timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1, meridiemLg: 8, meridiemLineLg: 6, meridiemShiftLg: 1 },
@@ -782,8 +785,15 @@ export const print = {
  *  the gap between a length label and its line; colours are themes[t].drawing;
  *  a run's guard (a module's drawing, #3352): cross ticks of the line's own colour every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
  *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick — no new colour (rule 2);
- *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`) */
-export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3 } as const;
+ *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
+ *  «Чертёж по фото» (#3557, spec 83 §5.4, DS §19а): a handle of a sheet's corner or a scale point — the canvas's handle ring (`labelGap`
+ *  thick, `drawing.node`, `radius.chip`), `handle` across (the touch zone is `size.hitMin`); over a photo every mark (the ring, the sheet's
+ *  frame, the scale line, the loupe's cross) has an `edgeW` edge of the theme's `bg` outside — one of the two is ≥ 3:1 over ANY photo
+ *  (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo `loupeZoom` times larger, `loupeGap` beyond the finger's
+ *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
+ *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
+ *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep` */
+export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

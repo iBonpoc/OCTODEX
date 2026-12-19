@@ -18,6 +18,8 @@ export interface KitPart {
   byKit?: boolean;
   /** add the downspout's shape and size (straps, hooks, bands) */
   byDs?: boolean;
+  /** #4704: the part takes the downspout's colour when it is painted (a coloured #8 is its own item, the key of a joint's coloured screw) */
+  byColor?: boolean;
   /** a strip cut from flat coil: inches per kit unit by downspout size; summed, then whole feet */
   stripInBySize?: Record<string, number>;
   /** default "purchase"; the visible part of a kit is "both" */
@@ -108,15 +110,17 @@ export const DEFAULT_HANGER_BY_MOUNT: Record<string, Record<GutterMount, string>
   euro: { fascia: "hr_shank_fascia", rafter: "hr_shank_rafter", roof: "hr_shank_sheathing", crown: "hr_shank_crown", angled: "hr_shank_angled", tile: "hr_shank_sheathing" },
 };
 
-const DS_SCREW = { part: "screw", per: 2, attrs: { screw: "8x0.5" } } as const;
+/** #4704 (the founder 19.12: «2 окрашенных винта для крепежа хомута к даунспоту номер 8 и 2 дюбеля к стене»): the strap → downspout
+ *  #8 screws take the downspout's colour; the wall screws go with an anchor on any wall */
+const DS_SCREW = { part: "screw", per: 2, attrs: { screw: "8x0.5" }, byColor: true } as const;
 const ANCHOR = { part: "anchor", per: 2, attrs: { anchor: "masonry" } } as const;
 const fastener = (part: string, ...rest: KitPart[]): WallKit => ({ parts: [{ part, per: 1, byDs: true, use: "both" }, ...rest] });
 
 /** Downspout wall fasteners (spec П18.7), one kit per fastener. */
 export const DEFAULT_WALL_KITS: Record<string, WallKit> = {
-  ds_strap: fastener("ds_strap", { ...SCREW_WOOD }, { ...DS_SCREW }),
+  ds_strap: fastener("ds_strap", { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW }),
   ds_strap_masonry: fastener("ds_strap", { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW }),
-  coil_strap: { parts: [{ part: "flat_coil", per: 1, stripInBySize: { "2x2": 10, "2x3": 12, "3x4": 16, "3": 12, "4": 15 } }, { ...SCREW_WOOD }, { ...DS_SCREW }] },
+  coil_strap: { parts: [{ part: "flat_coil", per: 1, stripInBySize: { "2x2": 10, "2x3": 12, "3x4": 16, "3": 12, "4": 15 } }, { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW }] },
   sickle_hook: fastener("sickle_hook"),
   u_bracket: fastener("u_bracket", { ...SCREW_WOOD }),
   u_bracket_masonry: fastener("u_bracket", { ...ANCHOR }, { ...SCREW_WOOD }),
@@ -163,13 +167,14 @@ export const SPIKE_LENGTHS = ["6.5", "7", "7.5", "8", "9", "10"] as const;
 /** spike length by gutter size, inches («проверить»): K 5″ → 7″, 6″ → 8″, 7″ → 9″, 8″ → 10″ */
 export const DEFAULT_SPIKE_LENGTH_IN: Record<string, string> = { "5": "7", "6": "8", "7": "9", "8": "10" };
 
-/** Rivets, sealant points and touch-up paint per joint (spec П18.8, «проверить»). */
+/** Rivets, sealant points and touch-up paint per joint (spec П18.8, «проверить»). #4704 (the founder 19.12: «На угол у нас идет пусть
+ *  будет 5 заклепок»): every corner 5 (was 6 cut, 8 strip and prefab). */
 export const DEFAULT_JOINTS: Record<JointKind, JointRule> = {
   endcap: { rivets: 2, sealant: 1 },
   outlet: { rivets: 4, sealant: 1 },
-  corner_cut: { rivets: 6, sealant: 2, paint: true },
-  corner_strip: { rivets: 8, sealant: 2, paint: true },
-  corner_prefab: { rivets: 8, sealant: 2 },
+  corner_cut: { rivets: 5, sealant: 2, paint: true },
+  corner_strip: { rivets: 5, sealant: 2, paint: true },
+  corner_prefab: { rivets: 5, sealant: 2 },
   section: { rivets: 4, sealant: 2 },
   ds: { rivets: 2, sealant: 0 },
 };

@@ -977,6 +977,18 @@ export interface Address {
   state: string;
   zip: string;
 }
+/** #3371 PR-D1: the company's plan as a read shows it (spec 44 §3, §8; public.company_plans) */
+export interface CompanyPlan {
+  status: "trialing" | "active" | "past_due" | "read_only";
+  /** the moment the company stopped writing (read_only); the client's day and the 3 months count from it */
+  readOnlySince?: string | null;
+  trialEndsAt?: string | null;
+  paidUntil?: string | null;
+  graceUntil?: string | null;
+  source?: "web" | "apple" | "manual" | null;
+  rowVersion?: number;
+}
+
 export interface Company {
   id: ID;
   /** #2437: the company's markup on bought materials, bps (company_cost_settings — only who sees our costs). Absent — not
@@ -1015,6 +1027,12 @@ export interface Company {
   /** add-on modules by key (public.company_modules, docs/specs/33 П15; modules/registry.ts reads them). Written only
    *  through module.enable / module.disable / module.saveSettings, never by company.save; absent = none on this phone. */
   modules?: Record<string, import("@/modules/registry").CompanyModule>;
+  /** #3371 PR-D1 (#4675, spec 44 §3): the company's plan (public.company_plans), read only — the server writes it.
+   *  Absent = not read yet or an older server: the company writes as before. */
+  plan?: CompanyPlan;
+  /** #4725: a read whose company_plans request failed (not «no table») carries `planUnread` — the store keeps the plan it
+     knew (cloud/repo.ts; data/plan.ts withKnownPlan); never saved */
+  planUnread?: true;
   /** #2410: the developer's company (companies.developer_account) — every switched-on module has no term. Read only:
    *  set by the server (service_role, a migration), never by the app */
   developerAccount?: boolean;
