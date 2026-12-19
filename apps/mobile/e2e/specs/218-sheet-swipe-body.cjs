@@ -32,6 +32,23 @@ exports.run = async (h) => {
     for (let i = 1; i <= 12; i++) await p.mouse.move(x + (dx * i) / 12, y + (dy * i) / 12);
     await p.mouse.up();
   };
+  /** the sheet stands: its frame the same over three frames — the slide-in has ended and a late row («⊕ Добавить телефон», #4767)
+   *  has grown it (a drag on a sheet still moving is cancelled — e2e 218 on GitHub 390-dark) */
+  const settled = async () => {
+    await p.waitForFunction(() => {
+      const el = [...document.querySelectorAll('[data-testid="sheet-body"]')].filter((e) => e.getClientRects().length).pop();
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const key = `${Math.round(r.top)}:${Math.round(r.height)}`;
+      const w = window;
+      w.__sheetFrames = w.__sheetKey === key ? (w.__sheetFrames ?? 0) + 1 : 0;
+      w.__sheetKey = key;
+      return w.__sheetFrames >= 3;
+    }, null, { timeout: 4000, polling: "raf" });
+  };
+  /** a swipe meant to close: past half the sheet's height (DS Б1 `settle`) without relying on the finger's speed — the contact sheet
+   *  grew by the «⊕ Добавить …» rows (#4767), and 220 sat at the border: it closed only when the drag came out fast (flaky 390-dark) */
+  const CLOSE = 400;
   /** a point on the body that is not a field: the gap left of the first field's label row */
   const bodyPoint = async () => {
     const b = await body().boundingBox();
@@ -41,7 +58,7 @@ exports.run = async (h) => {
     // DS: the lead's contact row opens «Контакты клиента»
     await p.getByTestId("lead-person-main").locator("visible=true").first().click();
     await body().waitFor({ timeout: 3000 });
-    await p.waitForTimeout(400); // the slide-in ends (a drag during it moves a sheet that is still coming)
+    await settled();
   };
   const closeBtn = async () => {
     await h.sheet().getByRole("button", { name: "Закрыть" }).last().click();
@@ -65,7 +82,7 @@ exports.run = async (h) => {
   // a swipe down on the body closes
   await openContact();
   let [x, y] = await bodyPoint();
-  await drag(x, y, 0, 220);
+  await drag(x, y, 0, CLOSE);
   await waitOpen(false, "a swipe down on the body closes the sheet");
   await sheetGone(p);
 
@@ -84,7 +101,7 @@ exports.run = async (h) => {
   // a swipe that starts in a field closes too
   const name = h.sheet().getByTestId("people-0-phones-row-0-value").locator("input").first();
   const nb = await name.boundingBox();
-  await drag(nb.x + nb.width / 2, nb.y + nb.height / 2, 0, 220);
+  await drag(nb.x + nb.width / 2, nb.y + nb.height / 2, 0, CLOSE);
   await waitOpen(false, "a swipe from a field closes the sheet");
   await sheetGone(p);
 
@@ -115,7 +132,7 @@ exports.run = async (h) => {
     }
     return [cx, top + 20];
   }, [x, y]);
-  await drag(free[0], free[1], 0, 220);
+  await drag(free[0], free[1], 0, CLOSE);
   await p.waitForTimeout(500);
   h.expect(await isOpen(), "scrolled down: a swipe down does not close");
   await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
@@ -124,7 +141,7 @@ exports.run = async (h) => {
   h.expect(top === 0, "scrolled back to the top");
   await p.waitForTimeout(200); // the last scroll event reaches the sheet
   [x, y] = await bodyPoint();
-  await drag(x, y, 0, 220);
+  await drag(x, y, 0, CLOSE);
   await waitOpen(false, "at the top a swipe down closes");
   await sheetGone(p);
   await p.setViewportSize(vp);
@@ -134,8 +151,9 @@ exports.run = async (h) => {
   await openContact();
   const phone0 = (await h.db()).leads.find((v) => v.id === "l1").phone;
   await h.sheet().getByTestId("people-0-phones-row-0-value").locator("input").first().fill("(818) 555-0199");
+  await settled();
   [x, y] = await bodyPoint();
-  await drag(x, y, 0, 220);
+  await drag(x, y, 0, CLOSE);
   await h.expectText(/Сохранить изменения\?/, "unsaved question on a body swipe");
   h.expect(await isOpen(), "the sheet stays for the question");
   await h.sheet().getByRole("button", { name: "Не сохранять" }).click();

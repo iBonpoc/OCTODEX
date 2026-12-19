@@ -111,7 +111,7 @@
  "e2e/specs/215-gutters-link.cjs": 1,
  "e2e/specs/216-gutters-measurements-tab.cjs": 1,
  "e2e/specs/217-gutters-client-start.cjs": 1,
- "e2e/specs/218-sheet-swipe-body.cjs": 14,
+ "e2e/specs/218-sheet-swipe-body.cjs": 13,
  "e2e/specs/219-gutters-live-length.cjs": 1,
  "e2e/specs/22-lead-card-l2.cjs": 6,
  "e2e/specs/220-gutters-view.cjs": 2,
