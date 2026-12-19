@@ -7,7 +7,7 @@
  * Layout rules are pure functions in ./listCardLayout (unit-tested); this file only draws them.
  */
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Linking, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"; // ds-allow: src/ui primitive
+import { Linking, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { component, font, layout, nestedRadius, radius, size, space, spaceHalf, statusIcon, statusGlyph, motion, type StatusName } from "@octo/design-tokens";
