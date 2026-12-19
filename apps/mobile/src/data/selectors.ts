@@ -1,4 +1,4 @@
-import type { DB, Visit } from "./types";
+import type { CompanyPlan, DB, Lead, Visit } from "./types";
 import { dayKeyIn, daysBetween, dueDayKey, getZone } from "@/features/zone";
 import { invoicesOwe } from "@octo/estimating-engine";
 
@@ -50,4 +50,42 @@ export function isOverdue(dueDate: string, now = Date.now(), tz: string = getZon
 /** whole calendar days of the company past the due day (0 on the due day and before) */
 export function daysOverdue(dueDate: string, now = Date.now(), tz: string = getZone()): number {
   return Math.max(0, daysBetween(dueDayKey(dueDate, tz), dayKeyIn(now, tz)));
+}
+
+const after = (iso: string | null | undefined, now: number) => !!iso && Date.parse(iso) > now;
+
+/**
+ * #3371 PR-D1 (review Ж1): does the company write — the same rule as the server's app.company_write_state (#4675): a running
+ * trial, a paid period or the manual plan without a term, past_due in its grace. No plan read — it writes (as the server:
+ * no row = ok).
+ */
+export function planWrites(plan: CompanyPlan | undefined, now = Date.now()): boolean {
+  if (!plan) return true;
+  switch (plan.status) {
+    case "trialing": return after(plan.trialEndsAt, now);
+    case "active": return after(plan.paidUntil, now) || (plan.source === "manual" && !plan.paidUntil);
+    case "past_due": return after(plan.graceUntil, now);
+    default: return false;
+  }
+}
+
+/** when the company stopped writing (app.company_read_only_from of #4700): read_only_since, or the end of the trial, grace or
+ *  paid period the server has not moved yet; null — it writes */
+export function planReadOnlyFrom(plan: CompanyPlan | undefined, now = Date.now()): string | null {
+  if (!plan || planWrites(plan, now)) return null;
+  const end = plan.status === "trialing" ? plan.trialEndsAt : plan.status === "past_due" ? plan.graceUntil : plan.status === "active" ? plan.paidUntil : null;
+  return plan.readOnlySince ?? end ?? new Date(now).toISOString();
+}
+
+/**
+ * #3371 PR-D1 (spec 44 §7.1; the founder 18.12, #4644): the site's leads that came while the company plan is not paid —
+ * the owner's banner «N leads wait — pay». A lead from the form (no author) received since the company stopped writing
+ * (planReadOnlyFrom) and still new. A plan that writes (or none read) — 0.
+ */
+export function leadsWaitingPlan(leads: readonly Pick<Lead, "receivedAt" | "status" | "createdBy">[], plan: CompanyPlan | undefined, now = Date.now()): number {
+  const from = planReadOnlyFrom(plan, now);
+  if (!from) return 0;
+  const since = Date.parse(from);
+  if (Number.isNaN(since)) return 0;
+  return leads.filter((l) => !l.createdBy && l.status === "new" && Date.parse(l.receivedAt) >= since).length;
 }
