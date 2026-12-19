@@ -27,10 +27,10 @@ vi.mock("@/cloud/client", () => ({
   },
 }));
 
-import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, photosOf, rebuildOp, setUnderlay } from "../src/modules/gutters/data";
+import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, photosOf, rebuildOp, removePlan, setUnderlay, UNDERLAY_TOO_BIG } from "../src/modules/gutters/data";
 import { underlayFromJson, type Underlay } from "../src/modules/gutters/canvas/underlay";
 import type { DB } from "../src/data/types";
-import { markUndo } from "../src/data/undo";
+import { markUndo, type GuardedUndo } from "../src/data/undo";
 import { makeModuleStore } from "../src/modules/gutters/canvas/moduleStore";
 import { coalesceAt } from "../src/data/outboxCoalesce";
 import type { Op } from "../src/cloud/ops";
@@ -63,6 +63,7 @@ function fakeStore(m: Record<string, unknown> = M) {
       s.ops.push({ kind: ch.kind, payload: ch.payload, ...(ch.coalesceKey ? { coalesceKey: ch.coalesceKey } : {}) });
       return markUndo(() => ((s.db = before), s.ops.pop(), true));
     },
+    undoTogether: (parts: readonly (GuardedUndo | null | undefined)[]) => markUndo(() => (parts.slice().reverse().forEach((u) => u?.()), true)),
   };
   return s;
 }
@@ -115,7 +116,7 @@ describe("setUnderlay — its own op", () => {
     expect(gutterData(st.db).measurements[0]!.underlay).toEqual(U);
     expect(st.ops).toEqual([{ kind: K.mUnderlay, payload: { id: "m1", underlay: U }, coalesceKey: "underlay:m1" }]);
     expect(st.ops[0]!.coalesceKey).not.toBe("m1"); // never folded into measurement.save
-    undo!();
+    (undo as () => unknown)();
     expect(gutterData(st.db).measurements[0]).not.toHaveProperty("underlay");
   });
   it("removed: null goes (the column cleared); the same again or an unknown measurement — no op", () => {
@@ -132,6 +133,27 @@ describe("setUnderlay — its own op", () => {
     const none = fakeStore();
     expect(rebuildOp({ kind: K.mUnderlay, payload: { id: "m1", underlay: U } }, none.db)).toEqual({ id: "m1", underlay: null });
     expect(rebuildOp({ kind: K.mUnderlay, payload: { id: "m9", underlay: U } }, st.db)).toBeNull();
+  });
+});
+
+describe("removePlan — «Убрать план»: the underlay and its photo go together, one «Вернуть»", () => {
+  it("both ops queued, the plan's photo gone from the phone; the undo puts the row and the photo back", () => {
+    const st = fakeStore({ ...M, underlay: U });
+    const undo = removePlan(st, "m1");
+    expect(st.ops.map((o) => o.kind)).toEqual([K.mUnderlay, K.pRemove]);
+    expect(gutterData(st.db).measurements[0]).not.toHaveProperty("underlay");
+    expect((st.db.files ?? []).some((f) => f.id === PLAN)).toBe(false);
+    expect((st.db.files ?? []).some((f) => f.id === "p1")).toBe(true);
+    undo!();
+    expect(gutterData(st.db).measurements[0]!.underlay).toEqual(U);
+    expect((st.db.files ?? []).some((f) => f.id === PLAN)).toBe(true);
+    expect(st.ops).toEqual([]);
+  });
+  it("no underlay, or no such measurement — nothing", () => {
+    const st = fakeStore();
+    expect(removePlan(st, "m1")).toBeNull();
+    expect(removePlan(fakeStore({ ...M, underlay: U }), "m9")).toBeNull();
+    expect(st.ops).toEqual([]);
   });
 });
 
@@ -153,6 +175,14 @@ describe("the canvas's save keeps it (review №1)", () => {
     expect(setUnderlay(st, "m1", { ...U, corners: [[0, 0], [10, 10], [10, 0], [0, 10]] })).toBeNull();
     expect(setUnderlay(st, "m1", { ...U, corners: [[Number.NaN, 0], [1, 0], [1, 1], [0, 1]] })).toBeNull();
     expect(st.ops).toEqual([]);
+  });
+  it("an underlay over 4 KB (keys of a newer version kept as they came) is never queued; one under it is", () => {
+    const st = fakeStore();
+    expect(setUnderlay(st, "m1", { ...U, extra: "x".repeat(5000) })).toBe(UNDERLAY_TOO_BIG); // said, not «nothing changed» (null)
+    expect(setUnderlay(st, "m1", { ...U, corners: [[0, 0], [10, 10], [10, 0], [0, 10]] })).toBeNull();
+    expect(st.ops).toEqual([]);
+    expect(setUnderlay(st, "m1", { ...U, extra: "x".repeat(200) })).not.toBeNull();
+    expect(st.ops).toHaveLength(1);
   });
   it("the same underlay with its keys in another order — no op", () => {
     const st = fakeStore({ ...M, underlay: U });
@@ -188,6 +218,16 @@ describe("guttersOps measurement.underlay → one column of my company's row", (
   it("a row I may not see (RLS): no row changed — refused, not a silent «done» (review №4)", async () => {
     answer.rows = [];
     await expect(guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: U } }, ctx)).rejects.toMatchObject({ name: "PermanentError", code: "42501" });
+  });
+  it("an op over the size, however it got there — the phone's «no», nothing sent", async () => {
+    await expect(guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: { ...U, extra: "x".repeat(5000) } } }, ctx)).rejects.toMatchObject({ name: "PermanentError", code: "22023" });
+    expect(calls).toEqual([]);
+  });
+  it("its refusal (22023) does not take the measurement's save with it: the save goes on its own and never carries the underlay", async () => {
+    await expect(guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: { photoId: "x" } } }, ctx)).rejects.toMatchObject({ code: "22023" });
+    await guttersOps({ kind: K.mSave, payload: { m: ownFields({ ...M, underlay: U }) } }, ctx);
+    expect(calls.map((c) => [c.table, c.verb])).toEqual([["gutter_measurements", "upsert"]]);
+    expect(calls[0]!.row).not.toHaveProperty("underlay");
   });
   it("no id, or an underlay that is not one — the phone's «no», nothing sent", async () => {
     for (const payload of [{ underlay: U }, { id: "m1", underlay: { photoId: "x" } }, { id: "m1" }])
