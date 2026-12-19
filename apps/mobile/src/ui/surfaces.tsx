@@ -891,7 +891,8 @@ export function Screen({
       ? null
       : head?.kind === "root" && head.avatar !== undefined
         ? head.avatar
-        : pathname === "/more"
+        // #4829: the client's pages (/p/ estimate and extra work, /f/ intake form) are not the company's app: no app avatar, no way into «Ещё»
+        : pathname === "/more" || /^\/[pf]\//.test(pathname)
           ? null
           : { initials: me?.initials ?? "··", onPress: toMore, label: t("nav.profile"), testID: home ? "home-profile" : "hdr-avatar" };
   const lead =
