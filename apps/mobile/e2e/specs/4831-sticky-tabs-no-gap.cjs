@@ -8,13 +8,13 @@ exports.run = async (h) => {
   const p = h.page;
   await h.go("/job/j1");
   await p.getByTestId("job-screen-sections").locator("visible=true").first().waitFor({ timeout: 8000 });
-  await p.waitForTimeout(500);
   await p.mouse.move(Math.round(h.layout.width / 2), 520);
   const seen = [];
   for (let i = 0; i < 24; i++) {
     await p.mouse.wheel(0, 60);
-    await p.waitForTimeout(220);
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate(async () => {
+      // ~12 frames: the scroll and the band's shift settle (frames, not a fixed sleep)
+      for (let k = 0; k < 12; k++) await new Promise((f) => requestAnimationFrame(f));
       const v = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent);
       const hd = v("screen-head-plate") || v("screen-head");
       const band = v("tabs-band");
