@@ -1,6 +1,6 @@
 # Карта чтения — что читать по направлению
 
-Статус: действует · сверено 13.12.2026 · ведёт архивариус (роль постоянная, слово основателя 13.12; журнал — `../notes/review-v2/founder-answers-1.md`).
+Статус: действует · сверено 19.12.2026 · ведёт архивариус (роль постоянная, слово основателя 13.12; журнал — `../notes/review-v2/founder-answers-1.md`).
 
 **Зачем.** Чтобы исполнитель не читал весь репозиторий. Всем: `CLAUDE.md`, верх `BOARD.md`, `WORKER.md`, своя задача. Дальше — только строка своего направления. Нет строки или неясно — спросить архивариуса (`send_message`), он ответит путями.
 
@@ -13,7 +13,7 @@
 | **Документы клиенту, PDF, подпись** | `docs/specs/49-document-send-moment.md`, `81-client-estimate-page.md`, `41-contract-pdf-fonts.md`, `29-signature-fullscreen.md`, `07-email.md`; правило 7 (`tFor(docLanguageFor(…))`) | — |
 | **Счёт и оплата** | `.claude/rules/payments.md`; `docs/specs/18-money-reports.md`, `35-stripe.md`, `82-change-orders.md`; `docs/notes/review-v2/money-audit/MAP.md`. Оплата в приложении отложена (13.12, #4304) | `62-subscription-apple.md` (это тариф, не оплата клиента) |
 | **Лиды / CRM** | `docs/14-leads-spec.md`; `docs/specs/76-leads-card.md`, `34-lead-intake.md`, `80-why-lost.md`; `docs/specs/74-job-hub.md` (работа, выезд) | — |
-| **DS / вид** | `design/gorix-ds/GORIX-DS.md` (единственная); `packages/design-tokens/src/index.ts`; `.claude/rules/screens.md`; `docs/specs/68-lists-objects.md`, `56-choice-controls.md`; `docs/decisions/design.md` | «Наряд», «Графит», «Прототип v2», `docs/archive/09-design-system.md` |
+| **DS / вид** | `design/gorix-ds/GORIX-DS.md` (единственная); `packages/design-tokens/src/index.ts`; `.claude/rules/screens.md`; `docs/specs/68-lists-objects.md`, `56-choice-controls.md`; `docs/decisions/design.md`; **решения 18–19.12** — журнал (`../notes/review-v2/founder-answers-1.md`, раздел «18–19.12.2026»): одна форма (#4694), Inter, шаблон карточки (#4692) | «Наряд», «Графит» (черновик ДС 26.11 в `design/archive/`; слово основателя 18.12 «графит оставим» — про текущий вид из DS, не про черновик), «Прототип v2», `docs/archive/09-design-system.md`; страница «Дизайн-аудит 18.12 утра» (artifact XmPvk36ivP1iVaGzPud4Rx) — устарела: А/Б/В и капсулы заменены решениями 18–19.12 |
 | **База / миграции** | `.claude/rules/db.md`; `docs/specs/19-db-security.md`; `docs/ai/CHECKS.md` §1–§2, §9 (№152 окно миграций); `supabase/tests/core_rls.sql`; правила 16, 18 | — |
 | **Данные, офлайн, очередь** | `.claude/rules/outbox.md`; `docs/specs/23-outbox-server-errors.md`; `docs/04-domain-model.md`; `docs/15-story-map.md` §4–§5 | — |
 | **Проверки / CI / e2e** | `.claude/rules/e2e.md`; `docs/ai/CHECKS.md` (§9, §10); `docs/specs/21-nightly-cloud.md`; `scripts/e2eScope.cjs` | — |
