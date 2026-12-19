@@ -116,8 +116,8 @@ export function Meter({ share, index = 0, testID }: { share: number; index?: num
   const scale = useScaleIn(pct, index * motion.chartStagger);
   const grow = useAnimatedStyle(() => ({ transform: [{ scaleX: scale.value }] }));
   return (
-    <View testID={testID} style={{ height: component.chart.track, borderRadius: radius.pill, backgroundColor: c.track, overflow: "hidden" }}>
-      {pct > 0 ? <Animated.View style={[{ height: "100%", width: `${pct}%`, borderRadius: radius.pill, backgroundColor: c.mut, transformOrigin: "left" }, grow]} /> : null}
+    <View testID={testID} style={{ height: component.chart.track, borderRadius: radius.checkbox, backgroundColor: c.track, overflow: "hidden" }}>
+      {pct > 0 ? <Animated.View style={[{ height: "100%", width: `${pct}%`, borderRadius: radius.checkbox, backgroundColor: c.mut, transformOrigin: "left" }, grow]} /> : null}
     </View>
   );
 }

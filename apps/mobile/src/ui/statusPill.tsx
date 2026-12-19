@@ -40,7 +40,7 @@ export function StatusPill({ status, label, draft, onPress, a11y, testID, menu, 
         paddingLeft: component.statusPill.padL,
         paddingRight: component.statusPill.padR,
         paddingVertical: spaceHalf.hair,
-        borderRadius: radius.pill,
+        borderRadius: radius.badge,
         // #4589 (founder 17.12, #4586): no plate for any tone, «плохо» too — the icon of its own shape and the coloured word;
         // only the pressable one (the header's menu) wears the field's thin frame. Rule 2 holds: always the icon AND the word
         backgroundColor: "transparent",

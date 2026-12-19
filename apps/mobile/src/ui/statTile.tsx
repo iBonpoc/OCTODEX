@@ -69,7 +69,7 @@ export function StatTile({ label, value, unit, unitTone, sub, subNote, icon, acc
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         {icon ? (
-          <View style={{ width: component.statTile.icon, height: component.statTile.icon, borderRadius: radius.pill, backgroundColor: accent ? c.onAccTint : c.surf2, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: component.statTile.icon, height: component.statTile.icon, borderRadius: radius.inner, backgroundColor: accent ? c.onAccTint : c.surf2, alignItems: "center", justifyContent: "center" }}>
             <Icon name={icon} s={component.statTile.glyph} color={ink} />
           </View>
         ) : (

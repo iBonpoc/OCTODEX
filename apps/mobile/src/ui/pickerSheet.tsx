@@ -50,11 +50,11 @@ export function LeadingMark({ leading, inField }: { leading: Leading; inField?: 
   // an icon in place of the part's picture (no photo yet): the same tile 40 (DS §9б.5)
   if ("icon" in leading)
     return (
-      <View style={{ width: component.select.thumb, height: component.select.thumb, borderRadius: radius.tip, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: component.select.thumb, height: component.select.thumb, borderRadius: radius.inner, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
         <Icon name={leading.icon} s={size.iconSm} color={c.mut} />
       </View>
     );
-  const ring = { width: d, height: d, borderRadius: d / 2, borderWidth: component.selectedBorder, borderColor: c.mut } as const;
+  const ring = { width: d, height: d, borderRadius: radius.round.dot, borderWidth: component.selectedBorder, borderColor: c.mut } as const;
   if ("swatch" in leading) return <View testID="swatch" style={{ ...ring, backgroundColor: leading.swatch }} />;
   return (
     <View style={{ ...ring, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>

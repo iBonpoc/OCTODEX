@@ -122,7 +122,7 @@ export function FigureRow({ title, line, icon, lead, cols, status, onPress, test
       }}
     >
       {avatar ? (
-        <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.pill, backgroundColor: pastels[themeName][pastelOf(avatar.name)].fill, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.round.avatar, backgroundColor: pastels[themeName][pastelOf(avatar.name)].fill, alignItems: "center", justifyContent: "center" }}>
           <T v="caption" w="bold" style={{ color: pastels[themeName][pastelOf(avatar.name)].text }} numberOfLines={1}>
             {avatar.initials}
           </T>
@@ -243,7 +243,7 @@ export function IntervalPlate({ from, to, near }: { from: string; to: string; ne
   const k = component.timeSlot;
   const fg = near ? c.accText : c.ink;
   return (
-    <View style={{ flexDirection: "row", height: k.interval, borderRadius: radius.pill, overflow: "hidden", backgroundColor: near ? c.tint : c.surf2, alignSelf: "flex-start" }}>
+    <View style={{ flexDirection: "row", height: k.interval, borderRadius: radius.badge, overflow: "hidden", backgroundColor: near ? c.tint : c.surf2, alignSelf: "flex-start" }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: space[2] + spaceHalf.hair, paddingRight: to ? 0 : space[2] + spaceHalf.hair, backgroundColor: near ? c.tint2 : c.surf3 }}>
         <TimeStack text={from} color={fg} />
         {to ? (
@@ -362,7 +362,7 @@ const HATCH = { h: space[6] + spaceHalf.tight, band: 7, period: 13, count: 80 } 
 export function CountPill({ n, testID }: { n: number; testID?: string }) {
   const { c } = useTheme();
   return (
-    <View testID={testID} style={{ minWidth: component.chip.h + space[1], height: component.chip.h, paddingHorizontal: space[2], borderRadius: radius.pill, backgroundColor: c.surf, borderTopWidth: component.hairline, borderTopColor: c.hl, alignItems: "center", justifyContent: "center" }}>
+    <View testID={testID} style={{ minWidth: component.chip.h + space[1], height: component.chip.h, paddingHorizontal: space[2], borderRadius: radius.badge, backgroundColor: c.surf, borderTopWidth: component.hairline, borderTopColor: c.hl, alignItems: "center", justifyContent: "center" }}>
       <T v="caption" w="bold" tabular numberOfLines={1}>
         {n}
       </T>
@@ -383,7 +383,7 @@ export function TonePill({ tone, icon, label, onPress, testID }: { tone: StatusN
         minHeight: component.chip.h,
         paddingLeft: component.statusPill.padL,
         paddingRight: component.statusPill.padR,
-        borderRadius: radius.pill,
+        borderRadius: radius.badge,
         backgroundColor: st.fill,
         flexDirection: "row",
         alignItems: "center",

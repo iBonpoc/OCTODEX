@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { View } from "react-native";
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import Svg, { Circle, G, Path } from "react-native-svg";
-import { motion } from "@octo/design-tokens";
+import { motion, radius } from "@octo/design-tokens";
 import { APP_NAME } from "@/config/product";
 import { useTheme } from "@/theme/ThemeProvider";
 import { DOT, G_PATH, G_PLACE, GR_VIEW, LOGO_DOT, LOGO_LETTERS, LOGO_LETTERS_DX, LOGO_SHIFT, LOGO_VIEW, R_DX, R_PATH, BOUNCE, dotTone, dotWay, gToMark, pointOnWay } from "./brandRules";
@@ -96,8 +96,8 @@ function MovingDot({ box, d, tone, style }: { box: { w: number; h: number }; d: 
   const ring = tone.ring ? (d * (DOT.ring - DOT.r)) / DOT.r : 0;
   const outer = d + ring * 2;
   return (
-    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: -outer / 2, top: -outer / 2, width: outer, height: outer, borderRadius: outer / 2, backgroundColor: tone.ring ?? tone.dot, alignItems: "center", justifyContent: "center" }, style]}>
-      {tone.ring ? <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: tone.dot }} /> : null}
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: -outer / 2, top: -outer / 2, width: outer, height: outer, borderRadius: radius.round.dot, backgroundColor: tone.ring ?? tone.dot, alignItems: "center", justifyContent: "center" }, style]}>
+      {tone.ring ? <View style={{ width: d, height: d, borderRadius: radius.round.dot, backgroundColor: tone.dot }} /> : null}
     </Animated.View>
   );
 }
