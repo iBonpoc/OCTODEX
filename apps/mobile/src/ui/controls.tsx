@@ -136,8 +136,8 @@ export function Button({
           backgroundColor: bg,
           // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
           // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
-          // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone —
-          // except under the system's «Повышение контраста» (#2935 п.2): then the yellow fill gets its `accEdge` back
+          // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow fill has its dark `accEdge` 1 in both themes, 2 under the
+          // system's «Повышение контраста» (#2935 п.2); was #2363 F36 — no edge but under that setting
           ...(variant === "primary" && !off
             ? accEdgeFrame(c, highContrast)
             : variant === "outline"
@@ -372,11 +372,13 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: c.bd,
-    backgroundColor: on ? c.acc : c.track,
+    // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): off — the light knob `knobOff` on the opaque `trackOff`; on — `onAcc` on `acc`.
+    // Was: off — the knob `ink` on the translucent `track` (in the light theme a dark knob, like the «on» one)
+    backgroundColor: on ? c.acc : c.trackOff,
     padding: pad,
     justifyContent: "center",
   };
-  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: knob / 2, backgroundColor: on ? c.onAcc : c.ink }, a]} />;
+  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: knob / 2, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
   if (part)
     return (
       <View testID="toggle-part" pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={track}>

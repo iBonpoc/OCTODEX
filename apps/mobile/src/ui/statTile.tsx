@@ -61,7 +61,7 @@ export function StatTile({ label, value, unit, unitTone, sub, subNote, icon, acc
         borderRadius: radius.card,
         backgroundColor: accent ? c.acc : selected ? c.surf3 : c.surf,
         borderTopWidth: component.hairline,
-        // #2363 F36: the yellow tile has no dark edge in the light theme — one look in both themes
+        // #4661 (DS §3 п.3): a tile is a value, not a button — no `accEdge` (the edge is only on the yellow BUTTON); was #2363 F36
         borderTopColor: accent ? c.acc : c.hl,
         justifyContent: "space-between",
         gap: spaceHalf.tight,

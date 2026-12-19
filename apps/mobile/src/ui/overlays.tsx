@@ -413,7 +413,7 @@ export function Sheet({
   const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow });
   if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow };
   const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help } = seen.current;
-  const { c } = useTheme();
+  const { c, highContrast } = useTheme();
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
