@@ -11,7 +11,7 @@ import { useI18n } from "@/i18n";
 import { Button, Stepper } from "@/ui/controls";
 import { ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
-import { StatusNote } from "@/ui/statusNote";
+import { Banner } from "@/ui/banner";
 import { T } from "@/ui/primitives";
 import { ToggleRow } from "@/ui/toggleRow";
 import { underlayOpacityOf } from "../canvas/underlayPlace";
@@ -43,7 +43,7 @@ export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOn
         </View>
       </ListGroup>
       <T v="caption" tone="mut">{t("mod.gutters.plan.opacityHint")}</T>
-      {tooBig ? <View testID="draw-plan-toobig"><StatusNote tone="warn">{t("mod.gutters.plan.tooBig")}</StatusNote></View> : null}
+      {tooBig ? <View testID="draw-plan-toobig"><Banner tone="warn" title={t("mod.gutters.plan.tooBig")} action={readOnly ? undefined : { label: t("mod.gutters.plan.remove"), onPress: remove }} /></View> : null}
       {readOnly ? null : <Button label={t("mod.gutters.plan.remove")} variant="danger" icon="trash" onPress={remove} testID="draw-plan-remove" />}
     </View>
   );
