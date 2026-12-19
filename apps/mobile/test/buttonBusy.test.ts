@@ -54,3 +54,16 @@ describe("«Вернуться к форме» of the tab question (DS Б1)", ()
     expect(stepsToForm(["(tabs)"])).toBe(0);
   });
 });
+
+describe("Button outside the providers (#4696, e2e 432)", () => {
+  // the boot layer's «Повторить» (offline, a company switch) and the crash screen stand ABOVE I18nProvider: a throwing
+  // `useI18n()` in Button left a blank page instead of them
+  it("Button reads its words softly — never the throwing useI18n()", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../src/ui/controls.tsx", import.meta.url), "utf8");
+    const body = src.slice(src.indexOf("export function Button("), src.indexOf("\n}\n", src.indexOf("export function Button(")));
+    expect(body).toContain("useI18nOrNull()");
+    expect(body).not.toMatch(/\buseI18n\(\)/);
+    for (const f of ["../src/features/boot.tsx", "../src/features/CrashScreen.tsx"]) expect(readFileSync(new URL(f, import.meta.url), "utf8")).toContain("Button");
+  });
+});

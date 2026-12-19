@@ -17,7 +17,7 @@ import { component, spaceHalf, font, motion, radius, space, statusGlyph, type St
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { accEdgeFrame } from "./accEdge";
-import { useI18n } from "@/i18n";
+import { useI18nOrNull } from "@/i18n";
 import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "./buttonBusy";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
@@ -97,7 +97,9 @@ export function Button({
 }) {
   const { c, highContrast } = useTheme();
   const { wide } = useDevice();
-  const { t } = useI18n();
+  // the boot layer and the crash screen draw a Button above I18nProvider (#4696): its waiting words are read softly — they show only while it waits
+  const i18n = useI18nOrNull();
+  const t = (key: "btn.busy" | "btn.slow") => i18n?.t(key) ?? "";
   const busy = useButtonBusy(onPress, !!loading, !!waits);
   const slow = buttonSlow(busy.phase);
   // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
