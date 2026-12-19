@@ -170,8 +170,8 @@ export default function PropertyScreen() {
       {/* creating is not in the actions row (§12.2а: it opens what exists): its own rows, rule 34 */}
       {office && servable ? (
         <View testID="prop-add">
-          <ActionRow testID="prop-new-estimate" icon="plusCircle" label={t("path.estimateNew")} onPress={() => router.push(`/estimate/new?customerId=${p.customerId}&propertyId=${p.id}` as never)} />
-          <ActionRow testID="prop-new-job" icon="plusCircle" label={t("path.jobNew")} onPress={() => router.push(`/job/new?customerId=${p.customerId}&propertyId=${p.id}` as never)} />
+          <ActionRow testID="prop-new-estimate" icon="estimate" label={t("path.estimateNew")} onPress={() => router.push(`/estimate/new?customerId=${p.customerId}&propertyId=${p.id}` as never)} />
+          <ActionRow testID="prop-new-job" icon="wrench" label={t("path.jobNew")} onPress={() => router.push(`/job/new?customerId=${p.customerId}&propertyId=${p.id}` as never)} />
         </View>
       ) : null}
 
