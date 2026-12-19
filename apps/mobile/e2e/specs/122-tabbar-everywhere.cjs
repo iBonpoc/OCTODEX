@@ -52,7 +52,7 @@ exports.run = async (h) => {
   }
   // forms and the signature: none
   const item = db.catalog?.[0]?.id ?? db.catalogItems?.[0]?.id;
-  for (const url of ["/lead/new", "/estimate/signature", "/estimate/e6", "/client/edit", ...(item ? [`/catalog/${item}`] : [])]) {
+  for (const url of ["/lead/new", "/lead/l1", "/estimate/signature", "/estimate/e6", "/client/edit", ...(item ? [`/catalog/${item}`] : [])]) {
     await h.go(url);
     await p.waitForTimeout(400);
     h.expect((await bars()) === 0, `${url}: no bottom bar`);
@@ -100,14 +100,14 @@ exports.run = async (h) => {
     h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `left the visit in the app (${p.url()})`);
     h.expect((await bars()) === 1, "the bar is back on the next screen");
 
-    // a tab over an unsaved form (a new lead → «this number is already there» → its card): asked first («Сохранить изменения?», #4661 PR-3), «Вернуться к форме» goes back to the form
+    // a tab over an unsaved form (a new lead → «this number is already there» → the client's card; a lead's card has no tab bar since #4692 — its own bottom bar): asked first («Сохранить изменения?», #4661 PR-3), «Вернуться к форме» goes back to the form
     await h.go("/lead/new");
     await p.getByPlaceholder("Имя", { exact: true }).last().fill("Typed Lead");
-    await p.getByPlaceholder("(555) 555-0100").last().fill("8185550170");
+    await p.getByPlaceholder("(555) 555-0100").last().fill("6265550142"); // Sarah Mitchell (c1): the duplicate is a client — a lead's card has no tab bar (#4692)
     await h.expectText(/Этот номер уже есть/, "the duplicate warning");
-    await p.locator('[data-testid^="new-lead-dup-"]').locator("visible=true").first().click();
+    await p.locator('[data-testid^="new-lead-dup-client-"]').locator("visible=true").first().click();
     await p.waitForTimeout(700);
-    h.expect(/^\/(client|lead)\/(?!new)/.test(new URL(p.url()).pathname), `the duplicate's card from the new lead (${p.url()})`);
+    h.expect(/^\/client\/(?!new)/.test(new URL(p.url()).pathname), `the duplicate client's card from the new lead (${p.url()})`);
     await p.getByRole("tab", { name: "Главная", exact: true }).click();
     await p.waitForTimeout(500);
     await h.expectText(/Сохранить изменения\?/, "a tab over a form asks first (rule 5)");
@@ -118,7 +118,7 @@ exports.run = async (h) => {
     await p.waitForTimeout(700);
     h.expect(/^\/lead\/new$/.test(new URL(p.url()).pathname), `«Вернуться к форме»: the form (${p.url()})`);
     h.expect((await p.getByPlaceholder("Имя", { exact: true }).last().inputValue()) === "Typed Lead", "the form kept what was typed");
-    await p.locator('[data-testid^="new-lead-dup-"]').locator("visible=true").first().click();
+    await p.locator('[data-testid^="new-lead-dup-client-"]').locator("visible=true").first().click();
     await p.waitForTimeout(700);
     await p.getByRole("tab", { name: "Главная", exact: true }).click();
     await p.waitForTimeout(500);
