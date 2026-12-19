@@ -34,7 +34,8 @@ export function SourceField({ value, onChange, label, field, optional, testID }:
         label={withOptional(label ?? t("lead.source"), optional, t("w3760.optional"))}
         value={s ? value : null}
         items={s ? [{ key: value, label: s.name }] : []}
-        placeholder={t("src.choose")}
+        // the label says what is chosen; «· необязательно» leaves no room for «Выберите источник» (RU) — one word
+        placeholder={optional ? t("company.chooseShort") : t("src.choose")}
         onChange={onChange}
         onOpen={() => setOpen(true)}
         opens="list"

@@ -286,7 +286,7 @@ export default function CompanySection() {
               </View>
               {/* empty = no deposit (was «Процент | Нет» and a field under it) */}
               <View style={{ flex: 1, minWidth: 0 }}>
-                <MarkupInput bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} label={t("company.depositPct")} testID="co-deposit" />
+                <MarkupInput bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} label={t("company.depositPct")} emptyWord={t("ue.none").toLowerCase()} testID="co-deposit" />
               </View>
               {seesCosts ? (
                 <View style={{ flex: 1, minWidth: 0 }}>

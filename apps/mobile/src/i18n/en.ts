@@ -1125,8 +1125,9 @@ export const en: Dict = {
   "co.validDays": "Valid, days",
   "co.defaultDeposit": "Deposit",
   // #4740 company.*: the deposit field and the terms field — their labels inside the frame
+  "company.chooseShort": "Choose",
   "company.terms": "Terms",
-  "company.depositPct": "Deposit, %",
+  "company.depositPct": "Deposit",
   // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
   "co.blk.newEstimates": "New estimates",
   "co.payment": "How clients pay you",
@@ -6762,7 +6763,7 @@ export const en: Dict = {
   "wo.none": "None",
   "wo.signDate": "Date",
   // #2437 Б: the company's markup on materials (cmk.*)
-  "cmk.label": "Markup, %",
+  "cmk.label": "Markup",
   "cmk.ask": "Your markup on materials, %",
   "cmk.hint": "Usually 15–20%. Added to the supplier's price of the materials you buy; never to labor or services. Change it later: Settings → Estimates and payment.",
   "cmk.need": "Enter your markup on materials — 0 is fine.",

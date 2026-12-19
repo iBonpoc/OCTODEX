@@ -1124,8 +1124,9 @@ export const ru = {
   "co.validDays": "Срок, дней",
   "co.defaultDeposit": "Депозит",
   // #4740 company.*: the deposit field and the terms field — their labels inside the frame
+  "company.chooseShort": "Выбрать",
   "company.terms": "Условия",
-  "company.depositPct": "Депозит, %",
+  "company.depositPct": "Депозит",
   // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
   "co.blk.newEstimates": "Новые сметы",
   "co.payment": "Как вам платить",
@@ -6763,7 +6764,7 @@ export const ru = {
   "wo.none": "Нет",
   "wo.signDate": "Дата",
   // #2437 Б: the company's markup on materials (cmk.*)
-  "cmk.label": "Наценка, %",
+  "cmk.label": "Наценка",
   "cmk.ask": "Ваша наценка на материалы, %",
   "cmk.hint": "Обычно 15–20 %. Прибавляется к цене поставщика у купленных материалов; на работу и услуги не идёт. Поменять потом: Настройки → Сметы и оплата.",
   "cmk.need": "Впишите наценку на материалы — можно 0.",
