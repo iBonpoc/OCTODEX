@@ -3,7 +3,7 @@
  * contrast, веб prefers-contrast: more) меняет только слова — серые, жёлтые и статусов — на цвета ≥ 7:1 (`highContrast`).
  */
 import { describe, expect, it } from "vitest";
-import { highContrast, themes } from "@octo/design-tokens";
+import { component, highContrast, themes } from "@octo/design-tokens";
 import { themeColors } from "../src/theme/colors";
 
 describe("high contrast: the system switch changes the words, not the look", () => {
@@ -28,16 +28,17 @@ describe("high contrast: the system switch changes the words, not the look", () 
 
 import { accEdgeFrame } from "../src/ui/accEdge";
 
-describe("#2935 п.2: the yellow fill gets its accEdge back only under «Повышение контраста»", () => {
-  it("light: off — no frame (#2363 F36); on — the accEdge frame", () => {
-    expect(accEdgeFrame(themes.light, false).borderWidth).toBe(0);
-    const on = accEdgeFrame(themes.light, true);
-    expect(on.borderWidth).toBeGreaterThan(0);
-    expect(on.borderColor).toBe(themes.light.accEdge);
-  });
-  it("dark: accEdge is transparent — no frame either way", () => {
-    expect(accEdgeFrame(themes.dark, true).borderWidth).toBe(0);
-    expect(accEdgeFrame(themes.dark, false).borderWidth).toBe(0);
+describe("#4661: the yellow fill's dark accEdge — always, wider under «Повышение контраста» (#2935 п.2)", () => {
+  for (const name of ["light", "dark"] as const)
+    it(`${name}: off — the hairline accEdge; on — selectedBorder`, () => {
+      const off = accEdgeFrame(themes[name], false);
+      expect(off).toEqual({ borderWidth: component.hairline, borderColor: themes[name].accEdge });
+      const on = accEdgeFrame(themes[name], true);
+      expect(on).toEqual({ borderWidth: component.selectedBorder, borderColor: themes[name].accEdge });
+      expect(themes[name].accEdge).toBe("#7A6418");
+    });
+  it("a theme with no edge (transparent) draws none (the rule, not today's tokens)", () => {
+    expect(accEdgeFrame({ accEdge: "transparent" }, true).borderWidth).toBe(0);
   });
   it("the Button and the filled IconButton use it", () => {
     const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/ui/controls.tsx"), "utf8");
