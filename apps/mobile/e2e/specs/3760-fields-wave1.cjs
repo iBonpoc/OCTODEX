@@ -1,8 +1,8 @@
 /**
  * #3760 wave 1 (founder decisions #3760 / #3761, DS §11 п.5, п.2): a form's caption over ONE text field goes inside the field (the
  * floating label), anything else keeps it above; the error frame is `status.bad.text` and is seen (≥ 3:1 to the field).
- * «Новый клиент» (since #4358 the form is in blocks, DS §11 п.17): «Имя», «Телефон», «Email» — each row's own caption, small over the
- * value inside the block (no frame of the field), no second «Имя»; the error frame is the row's, red and seen against the block;
+ * «Новый клиент» (in blocks, DS §11 п.17; #4728, founder 19.12 #4729: each field keeps its own frame, the label inside): «Имя»,
+ * «Телефон», «Email» — each field's own label inside its frame, no second «Имя»; the error frame is the field's, red and seen;
  * «Источник» etc. untouched. «Новое событие»: «Название» inside its field, «Кто» (chips) still above; a try without a name shows the
  * error with a frame that reads; the raised label is not cut by the sheet's top. Optional fields say « · необязательно» (DS §11 п.4);
  * the phones' wrong frame is on the first phone field, not around its row. The choice rule — test/labelInside.test.ts.
@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await vis("client-save").waitFor({ timeout: 8000 });
   await vis("field-clientName-label").waitFor({ timeout: 5000 });
   h.expect((await vis("field-clientName-label").innerText()).trim() === "Имя", "«Имя» is the first-name field's own label");
-  h.expect(await captionOver("field-clientName"), "«Имя» — the row's caption over its value (in a block, #4358)");
+  h.expect(await insideFrame("field-clientName"), "«Имя» — inside its own field's frame (a block's field, #4728)");
   h.expect((await vis("client-phones-row-0-value-label").innerText()).trim() === "Телефон", "«Телефон» — the phone row's caption");
   h.expect((await vis("client-emails-row-0-value-label").innerText()).trim() === "Email", "«Email» — the email row's caption");
   // the caption above is gone: no visible «Имя» outside the field
@@ -81,11 +81,11 @@ exports.run = async (h) => {
   // a try with an empty form: the error frame reads (bad.text, not bad.fill)
   await vis("client-save").click();
   await vis("field-clientName-error").waitFor({ timeout: 3000 });
-  const cr = await rowFrameContrast("field-clientName");
+  const cr = await frameContrast("field-clientName");
   h.expect(cr >= 3, `the error frame is seen on the field (${cr.toFixed(2)}:1 ≥ 3)`);
   // «Нужен телефон или email»: the frame is on the first phone's own field, not around the row (picker + field + «＋»)
   await vis("field-reach-error").waitFor({ timeout: 3000 });
-  const pcr = await rowFrameContrast("client-phones-row-0-value");
+  const pcr = Math.max(await frameContrast("client-phones-row-0-value"), await rowFrameContrast("client-phones-row-0-value"));
   h.expect(pcr >= 3, `the phone field's own frame is red and seen (${pcr.toFixed(2)}:1 ≥ 3)`);
   const rowFrame = await vis("field-reach").evaluate((el) => getComputedStyle(el.firstElementChild).borderTopWidth);
   h.expect(rowFrame === "0px", `no red frame around the whole phone row (${rowFrame})`);
