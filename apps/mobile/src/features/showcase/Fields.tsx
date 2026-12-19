@@ -83,8 +83,8 @@ export function FieldsSection() {
         <TextField type="money" float value={fPrice} onChangeText={setFPrice} label={t("ds.fields.floatPrice")} prefix="$" testID="showcase-float-price" />
         <TextField type="note" float value={fNote} onChangeText={setFNote} label={t("ds.fields.floatNote")} placeholder={t("ds.fields.floatNoteEx")} testID="showcase-float-note" />
       </FieldGroup>
-      {/* DS §11 п.17 (#4358): the same fields in a form block — rows of one card, the caption small over the value, no frame of their own;
-          an error — the row's frame and its words under it */}
+      {/* DS §11 п.17 (#4728, founder 19.12 #4729): a form block is a group with its title — each field in its own frame, the label inside,
+          as on every form (was #4358: rows of one card with no frames) */}
       <FieldGroup block title={`${t("ds.fields.float")} · §11 п.17`} testID="showcase-block">
         <TextField type="name" float value={fName} onChangeText={setFName} label={t("ds.fields.floatName")} placeholder="Linda Alvarez" testID="showcase-block-name" error={fName === "" && fTouched ? t("ds.fields.floatErr") : undefined} onBlurText={() => setFTouched(true)} />
         <TextField type="email" float value={fEmail} onChangeText={setFEmail} label={t("ds.fields.floatEmail")} placeholder="linda@example.com" testID="showcase-block-email" />
