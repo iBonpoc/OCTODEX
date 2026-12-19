@@ -37,7 +37,7 @@ import { seeCosts } from "@/features/access";
 import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
 import { SupplierGroups } from "./SupplierGroups";
-import { madeSummary, madeText, sampleItems, samplesKept, supplierForParts, withSuppliers } from "./makeMissing";
+import { madeSummary, madeText, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "./makeMissing";
 import { canSeeSuppliers } from "@/features/suppliers";
 
 const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
@@ -61,9 +61,10 @@ export default function GutterPricesScreen() {
   const parts = useMemo(() => priceRows(store.db, raw), [store.db.moduleData, raw]); // eslint-disable-line react-hooks/exhaustive-deps
   const [bindFor, setBindFor] = useState<PriceRow | null>(null);
   /** spec 53 §6.3 (53-1): the price of a found item in a sheet — two taps (a kit keeps the full editor) */
-  const [quickId, setQuickId] = useState<string | null>(null);
-  /** #4766: the sheet was opened by «Назначить цены» of the samples' banner — it goes through them («Сохранить и дальше»), not one */
-  const [inSeries, setInSeries] = useState(false);
+  /** #4766: which item's price sheet is open, and whether as one of the series of samples (one state: a row opened later is never «in the series») */
+  const [quickAt, setQuickAt] = useState<QuickAt | null>(null);
+  const quickId = quickAt?.id ?? null;
+  const setQuickId = (id: string | null) => setQuickAt(id ? { id, series: false } : null);
   /** the item just made from a row's sheet: its «Цена» opens when that sheet has left (never two sheets at once — #743;
    *  founder 18.11, #2155: «она создалась и не спросила меня цену») */
   const priceNext = useRef<string | null>(null);
@@ -109,23 +110,22 @@ export default function GutterPricesScreen() {
     const it = samples[0];
     if (!it) return;
     if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
-    setInSeries(true);
-    setQuickId(it.id);
+    setQuickAt({ id: it.id, series: true });
   };
   /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
   const keepIds = (ids: string[]) => {
-    const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-    const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(raw), ...ids])] });
+    const undo = store.saveModuleSettings("gutters", withSamplesKept(raw, ids));
     if (undo) toast.show(store.online ? t(k("samplesOkDone")) : t("offline.queued"), undo);
   };
-  const series: QuickSeries | undefined = inSeries
+  const series: QuickSeries | undefined = quickAt?.series
     ? {
         items: samples,
         onKeep: keepIds,
         onNext: (n) => {
-          if (n.kind !== "kit") return setQuickId(n.id);
-          setQuickId(null);
-          router.push(`/catalog/${n.id}` as Href);
+          const step = seriesNext(n);
+          setQuickAt(step.at);
+          if (step.route) router.push(step.route as Href);
         },
       }
     : undefined;
@@ -286,7 +286,7 @@ export default function GutterPricesScreen() {
       </View>
 
       <TransitionSheet visible={pgOpen && canGroup && groups.length > 0} groups={groups} onClose={() => setPgOpen(false)} onDone={doGroups} />
-      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => { setQuickId(null); setInSeries(false); }} series={series} />
+      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickAt(null)} series={series} />
       <Sheet
         visible={!!bindFor}
         onClose={() => setBindFor(null)}

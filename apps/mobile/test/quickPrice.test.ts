@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { catalogPrice } from "@octo/estimating-engine";
 import { quickChanged, quickGroupIds, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem } from "../src/features/quickPrice";
 import type { CatalogItem } from "../src/data/types";
+import { seriesNext, withSamplesKept } from "../src/modules/gutters/prices/makeMissing";
 
 // a material made by «Создать позиции сразу»: a TEST price, cost = the price, no tax, no markup (prices.ts missingItems)
 const testMat: CatalogItem = { id: "m1", kind: "material", name: "Gutter 5 (test)", unit: "ft", priceCents: 300, costCents: 300, vendorTaxBps: 0, markupBps: 0, placeholder: true };
@@ -72,5 +73,22 @@ describe("unit:quickPrice — #4766 the price group and the series of samples", 
   it("the next sample skips the whole group just priced", () => {
     expect(quickNextOf(cat, quickGroupIds(cat[0], cat))?.id).toBe("l1");
     expect(quickNextOf([cat[0], cat[1]], ["c1", "c2"])).toBeNull();
+  });
+});
+
+// #4766 director's review of #4770: the group only where the store spreads it (the cloud); the series' next and «keep» pure
+describe("unit:quickPrice — #4766 review: demo, the next of a series, keep", () => {
+  const g = (id: string): CatalogItem => ({ id, kind: "labor", name: id, unit: "ea", priceCents: 2500, placeholder: true, attributes: { priceGroup: "gut:cut" } });
+  it("the demo (the group not applied): the save and the series cover the item alone", () => {
+    expect(quickGroupIds(g("c1"), [g("c1"), g("c2")], false)).toEqual(["c1"]);
+    expect(quickNextOf([g("c1"), g("c2")], quickGroupIds(g("c1"), [g("c1"), g("c2")], false))?.id).toBe("c2");
+  });
+  it("the next is a kit: no sheet and the series ends (a row opened later is not «in the series»)", () => {
+    expect(seriesNext({ id: "k1", kind: "kit" })).toEqual({ at: null, route: "/catalog/k1" });
+    expect(seriesNext({ id: "c2", kind: "labor" })).toEqual({ at: { id: "c2", series: true } });
+  });
+  it("«Сохранить» on an untouched sample: its ids join samplesOk, the other settings kept", () => {
+    expect(withSamplesKept({ samplesOk: ["a"], other: 1 }, ["c1", "c2", "a"])).toEqual({ samplesOk: ["a", "c1", "c2"], other: 1 });
+    expect(withSamplesKept(null, ["c1"])).toEqual({ samplesOk: ["c1"] });
   });
 });

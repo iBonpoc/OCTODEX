@@ -113,8 +113,18 @@ exports.run = async (h) => {
   const second = await tid("qp-name").innerText();
   h.expect(second !== first, `С7: «Сохранить и дальше» — the next sample (${first} → ${second})`);
   await h.shot("series-next");
+  // the series to its end: «Продолжить» while there is a next one; the last one — one «Сохранить цену» (no pair)
+  for (let i = 0; i < 60 && (await p.getByTestId("qp-save-next").locator("visible=true").count()); i++) {
+    const was = await tid("qp-name").innerText();
+    await tid("qp-save-next").getByRole("button").click();
+    await p.waitForFunction((w) => [...document.querySelectorAll("[data-testid=qp-name]")].some((e) => e.offsetParent && e.textContent !== w), was, { timeout: 8000 });
+  }
+  h.expect((await p.getByTestId("qp-save-next").locator("visible=true").count()) === 0, "С7: the last one of the series — no «Продолжить»");
+  await h.shot("series-last");
   await tid("qp-save").getByRole("button").click();
   await sheetGone(p);
+  await p.getByTestId("toast-text").locator("visible=true").first().waitFor({ timeout: 5000 });
+  await h.shot("series-toast");
   const after = (await p.getByTestId("gpr-samples").locator("visible=true").count()) ? await count() : 0;
   h.expect(after < before, `С7: «Сохранить» on an untouched sample keeps it — fewer samples (${before} → ${after})`);
 };

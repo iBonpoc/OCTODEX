@@ -63,7 +63,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
     setInput((x) => ({ ...x, ...p }));
   };
   // #4766: one price for the item's whole price group (#1913) — said in the sheet and in the toast, so a save that changes N items is no surprise
-  const groupIds = quickGroupIds(item, store.db.catalog);
+  const groupIds = quickGroupIds(item, store.db.catalog, store.mode === "cloud");
   const nextOne = series ? quickNextOf(series.items, groupIds) : null;
   const save = (go: "next" | "exit" = "exit") => {
     if (missing) return setNeed(true);
@@ -90,13 +90,13 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
           <ButtonPair
             testID="qp-series"
             ids={{ second: "qp-save", main: "qp-save-next" }}
-            second={{ label: t("price.quick.saveExit"), variant: "secondary", size: "bar", onPress: () => save("exit") }}
-            main={{ label: t("price.quick.saveNext"), size: "bar", onPress: () => save("next") }}
+            second={{ label: t("price.quick.saveExit"), icon: "check", variant: "secondary", size: "bar", onPress: () => save("exit") }}
+            main={{ label: t("price.quick.saveNext"), icon: "check", size: "bar", onPress: () => save("next") }}
           />
         ) : (
           <View style={{ gap: space[1] }}>
             <View testID="qp-save">
-              <Button label={t("price.quick.save")} icon="check" full {...(series ? { size: "bar" as const } : {})} onPress={() => save("exit")} />
+              <Button label={t("price.quick.save")} icon="check" size="bar" full onPress={() => save("exit")} />
             </View>
             {/* the full editor; once something is typed it is saved here first (no way to lose it unasked); not in a series */}
             {changed || series ? null : (

@@ -70,11 +70,14 @@ export const quickSheetKey = (opening: number, item: { id: string } | null | und
 
 /**
  * #4766 (the founder 19.12: «назначил вырезку угла — оно сразу 4 позиции пропустило»): the items a price save changes — the
- * item and every item of its price group (#1913: one price for the group; the server spreads it). One item without a group.
+ * item and every item of its price group (#1913: one price for the group; the server spreads it). One item without a group, or
+ * where the group is not applied (`groupApplies` false: the demo).
  */
-export function quickGroupIds(it: Pick<CatalogItem, "id" | "attributes">, catalog: readonly Pick<CatalogItem, "id" | "attributes">[]): string[] {
+export function quickGroupIds(it: Pick<CatalogItem, "id" | "attributes">, catalog: readonly Pick<CatalogItem, "id" | "attributes">[], groupApplies = true): string[] {
   const g = priceGroupOf(it);
-  if (!g) return [it.id];
+  // director's review of #4770: the store spreads a group's price only in the cloud (store.saveCatalogItem `viaGroup`) — elsewhere
+  // (the demo) the save changes the item alone, and so says the sheet and skips the series
+  if (!g || !groupApplies) return [it.id];
   const ids = catalog.filter((x) => priceGroupOf(x) === g).map((x) => x.id);
   return ids.includes(it.id) ? ids : [it.id, ...ids];
 }
