@@ -32,8 +32,8 @@ const HELPER_RE = /^apps\/mobile\/e2e\/[\w.-]+\.cjs$/;
 const UI_RE = /^apps\/mobile\/src\/ui\/([\w.-]+)\.tsx?$/;
 /** more specs than this reached by a shared component — the full matrix (#3807) */
 const UI_WIDE = 60;
-/** the look only (#4711): tokens, the DS, shared components, the showcase */
-const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/)/;
+/** the look only (#4711; #4838 fast lane: + the texts ru/en/es.ts, not i18n's code): tokens, the DS, shared components, the showcase, the strings */
+const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/|apps\/mobile\/src\/i18n\/(?:ru|en|es)\.ts$)/;
 
 /** unit tests and guards (apps/mobile/test/**): they change nothing in the app and run on every PR anyway — they do not stop a
  *  look-only PR (lead, shift 53, 19.12.2026, after #4719); e2e specs and helpers live in apps/mobile/e2e/, not here */
@@ -157,7 +157,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   if (changedSpecs == null) return full("the PR's diff could not be read");
   if (helper) return full("an e2e helper changed (it reaches every spec)");
   // #4711: only the look — no e2e on the PR, the nightly full matrix checks the screens
-  if (viewOnly(paths)) return { mode: "none", views: [], parts: [], specs: [], draft: false, web: true, message: "only the look changed (#4711): no e2e on the PR, the web build stays — the nightly full matrix checks the screens" };
+  if (viewOnly(paths)) return { mode: "none", views: [], parts: [], specs: [], draft: false, lane: "view", message: "only the look changed (#4711, fast lane #4838): types, unit tests and guards only — no e2e, no web build, no database tests; the nightly full matrix checks the screens" };
   // #3807: a shared component — every spec naming its testIDs (or those of the screens built on it)
   if (uiSpecs == null) return full("a shared component (src/ui) changed and its specs could not be found");
   if (uiSpecs.length > UI_WIDE) return full(`a shared component (src/ui) changed: it reaches ${uiSpecs.length} specs (more than ${UI_WIDE})`);
@@ -225,7 +225,7 @@ if (require.main === module) {
   }
   const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs, paths });
   console.log(r.message);
-  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`, `web=${r.web === true}`];
+  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`, `lane=${r.lane || "full"}`];
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, out.join("\n") + "\n");
   else console.log(out.join("\n"));
 }

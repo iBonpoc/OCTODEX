@@ -40,7 +40,7 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
     for (const other of [
       "apps/mobile/src/app/job/[id].tsx",
       "apps/mobile/src/features/attention.ts",
-      "apps/mobile/src/i18n/ru.ts",
+      "apps/mobile/src/i18n/index.tsx",
       "apps/mobile/src/data/store.tsx",
       "packages/estimating-engine/src/index.ts",
       "supabase/migrations/20261219000000_x.sql",
@@ -60,32 +60,40 @@ describe("e2eScope #4711: only the look — no e2e on the PR", () => {
     // e2e specs and helpers are not unit tests
     expect(S.viewOnly([...LOOK, "apps/mobile/e2e/specs/253-x.cjs"])).toBe(false);
     expect(S.viewOnly([...LOOK, "apps/mobile/e2e/sheet.cjs"])).toBe(false);
-    expect(pr([...LOOK, "apps/mobile/test/fontScale.test.ts"])).toMatchObject({ mode: "none", web: true });
+    expect(pr([...LOOK, "apps/mobile/test/fontScale.test.ts"])).toMatchObject({ mode: "none", lane: "view" });
   });
 
-  it("decide: a look-only PR — mode none, not a draft (the phone bundle still runs)", () => {
+  it("decide: a look-only PR — mode none, not a draft, the fast lane (#4838): no e2e, no web build", () => {
     const r = pr(LOOK);
-    expect(r).toMatchObject({ mode: "none", views: [], parts: [], specs: [], draft: false, web: true });
-    expect(r.message).toContain("#4711");
-  });
-
-  it("decide: the look plus new i18n keys — as before, and no «web» flag", () => {
-    const r = pr([...LOOK, "apps/mobile/src/i18n/ru.ts", "apps/mobile/src/i18n/en.ts"]);
-    expect(r.mode).toBe("changed");
-    expect(r.specs).toEqual(["304-estimate-editor-drag.cjs"]);
+    expect(r).toMatchObject({ mode: "none", views: [], parts: [], specs: [], draft: false, lane: "view" });
     expect(r.web).toBeUndefined();
-    expect(pr([...LOOK, "apps/mobile/src/i18n/ru.ts"], { uiSpecs: [] }).mode).toBe("none");
-    expect(pr([...LOOK, "apps/mobile/src/i18n/ru.ts"], { uiSpecs: [] }).web).toBeUndefined();
+    expect(r.message).toContain("#4711");
+    expect(r.message).toContain("#4838");
   });
 
-  it("checks.yml: the web build runs on a look-only PR, and «checks» is red unless it is green", () => {
+  it("#4838: the texts (src/i18n/ru|en|es.ts) are the look; the code of i18n (index, translate) is not", () => {
+    expect(S.viewOnly(["apps/mobile/src/i18n/ru.ts"])).toBe(true);
+    expect(S.viewOnly([...LOOK, "apps/mobile/src/i18n/ru.ts", "apps/mobile/src/i18n/en.ts", "apps/mobile/src/i18n/es.ts"])).toBe(true);
+    expect(S.viewOnly([...LOOK, "apps/mobile/src/i18n/index.tsx"])).toBe(false);
+    expect(S.viewOnly([...LOOK, "apps/mobile/src/i18n/translate.ts"])).toBe(false);
+    const r = pr([...LOOK, "apps/mobile/src/i18n/ru.ts", "apps/mobile/src/i18n/en.ts"], { uiSpecs: [] });
+    expect(r).toMatchObject({ mode: "none", lane: "view" });
+  });
+
+  it("checks.yml (#4838): no web build and no database tests on the look; numbers and scenarios skip; «checks» reads that as green", () => {
     const wf = readFileSync(join(__dirname, "../../../.github/workflows/checks.yml"), "utf8");
     const job = (n: string) => (new RegExp(`\\n  ${n}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n|$)`).exec(wf) || ["", ""])[1];
-    expect(job("changes")).toContain("web: ${{ steps.views.outputs.web }}");
-    expect(job("build-web")).toContain("(needs.changes.outputs.e2e != 'none' || needs.changes.outputs.web == 'true')");
-    const checks = job("checks");
-    expect(checks).toMatch(/if \[ "\$\{\{ needs\.changes\.outputs\.web \}\}" = "true" \]; then \[ "\$web" = "success" \] && web=skipped \|\| web=failed; fi/);
-    expect(checks).toContain('[ "$e2e" = "skipped" ] && [ "$web" = "skipped" ]; then e2e=success; fi');
+    expect(job("changes")).toContain("lane: ${{ steps.views.outputs.lane }}");
+    expect(job("build-web")).toContain("needs.changes.outputs.app == 'true' && needs.changes.outputs.e2e != 'none'");
+    expect(job("build-web")).not.toContain("web ==");
+    for (const j of ["numbers", "scenarios"]) {
+      expect(job(j), j).toContain("needs: [pause, changes]");
+      expect(job(j), j).toContain("needs.changes.outputs.lane != 'view'");
+    }
+    expect(job("fast")).toContain("node scripts/viewLane.cjs");
+    expect((job("fast").match(/if: steps\.lane\.outputs\.lane != 'view'/g) || []).length).toBe(5); // 2 caches + 2 database runs + the live catalog
+    expect(job("checks")).not.toContain("needs.changes.outputs.web");
+    expect(job("checks")).toContain('[ "$e2e" = "skipped" ] && [ "$web" = "skipped" ]; then e2e=success; fi');
   });
 
   it("decide: the look plus any other file — as before (the shared component's specs)", () => {
