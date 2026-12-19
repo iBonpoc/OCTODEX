@@ -49,8 +49,8 @@ describe("#2841 titles", () => {
   });
   it("вариант B for every document (#3975): the receipt and the credit note — the client big; the extra work — its reason", () => {
     const r = read("src/app/receipt/[id].tsx");
-    expect(r).toMatch(/title=\{cust\?\.name \|\| t\("rcpt\.title"\)\}/);
-    expect(r).toMatch(/kicker: cust\?\.name \? recordLine\(t\("rcpt\.title"\), p\.receiptNumber\)/);
+    expect(r).toMatch(/title: cust\?\.name \|\| t\("rcpt\.title"\),/);
+    expect(r).toMatch(/record: cust\?\.name \? recordLine\(t\("rcpt\.title"\), p\.receiptNumber\)/);
     const cn = read("src/app/credit-note/[id].tsx");
     expect(cn).toMatch(/title: cust\?\.name \|\| t\("cn\.title"\),/);
     expect(cn).toMatch(/record: cust\?\.name \? recordLine\(t\("cn\.title"\), n\.number\)/);
