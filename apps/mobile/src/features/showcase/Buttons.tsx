@@ -97,7 +97,7 @@ export function ButtonsSection() {
         <View style={{ gap: space[2] }}>
           <CardBar
             testID="showcase-cardbar"
-            hint={{ text: t("inbox.waiting", { m: "4 min" }), tone: "warn" }}
+            hint={{ strong: t("inbox.waiting", { m: "4 min" }), text: t("ds.btn.primary"), tone: "warn", icon: "clock" }}
             side={[
               { icon: "phone", label: t("client.call"), onPress: press, testID: "showcase-cardbar-call" },
               { icon: "sms", label: t("nav.comms.sms"), onPress: press, testID: "showcase-cardbar-text" },

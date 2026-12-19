@@ -46,14 +46,16 @@ export interface CardBarMain {
 
 /**
  * The bottom bar of an object card (#4692, SPEC «Вёрстка шаблона» 18.12; the app's tab bar is hidden on cards): one quiet line of
- * hint on top — why the main step is what it is (a status icon + words, the tone only on the icon) — then Call · Text · Route
+ * hint on top — why the main step is what it is (an icon, the news in the status tone 600, the rest `mut`; screens-1/2) — then Call · Text · Route
  * (`component.cardBar.side` wide, `surf2`, icon over a 12 label) and the one yellow main step on the rest of the row
  * (`cardBarMainWidth`). No main step (a lost lead, a paid invoice) — the side buttons alone, from the left. All `radius.field`,
- * `component.cardBar.h` high; the bar is `surf` with a hairline on top and the home bar's room under it.
+ * at least `component.cardBar.h` high (a large system font grows a button, never cuts its words; the main step takes two lines); the bar is `surf` with a hairline on top and the home bar's room under it.
  * The words come from the card (`features/card/mainAction` decides which); nothing here knows an object.
  */
 export function CardBar({ hint, side, main, testID }: {
-  hint?: { text: string; tone?: StatusName; icon?: IconKey };
+  /** `strong` — the words that carry the news, in the status tone 600 («Waiting 4 min»); `text` — the rest, `mut` («· first 15 min
+   *  decide»); `icon` — what the words are about (a clock for time), else the tone's own icon */
+  hint?: { strong?: string; text?: string; tone?: StatusName; icon?: IconKey };
   side: readonly CardBarSide[];
   main?: CardBarMain;
   testID?: string;
@@ -79,9 +81,18 @@ export function CardBar({ hint, side, main, testID }: {
       }}
     >
       {hint ? (
-        <View testID={testID ? `${testID}-hint` : undefined} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[1] }}>
+        <View
+          testID={testID ? `${testID}-hint` : undefined}
+          accessible
+          accessibilityLabel={[hint.strong, hint.text].filter(Boolean).join(" · ")}
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[1] }}
+        >
           {hintIcon ? <Icon name={hintIcon as IconKey} s={cb.hintIcon} color={hint.tone ? c.status[hint.tone].text : c.mut} /> : null}
-          <T v="caption" tone="mut" numberOfLines={1}>{hint.text}</T>
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {hint.strong ? <T v="caption" w="semibold" tone={hint.tone ?? "ink"}>{hint.strong}</T> : null}
+            {hint.strong && hint.text ? " · " : null}
+            {hint.text}
+          </T>
         </View>
       ) : null}
       <View style={{ flexDirection: "row", alignItems: "stretch", gap: space[2] }}>
@@ -93,7 +104,7 @@ export function CardBar({ hint, side, main, testID }: {
             visibleHeight={cb.h}
             accessibilityRole="button"
             accessibilityLabel={b.accessibilityLabel ?? b.label}
-            style={{ width: cb.side, height: cb.h, borderRadius: radius.field, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center", gap: spaceHalf.hair }}
+            style={{ width: cb.side, minHeight: cb.h, paddingVertical: spaceHalf.hair, borderRadius: radius.field, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center", gap: spaceHalf.hair }}
           >
             <Icon name={b.icon} s={cb.icon} color={c.ink} />
             <T v="micro" w="medium" numberOfLines={1}>{b.label}</T>
@@ -107,9 +118,9 @@ export function CardBar({ hint, side, main, testID }: {
             containerStyle={mainW === undefined ? { flex: 1 } : { width: mainW }}
             accessibilityRole="button"
             accessibilityLabel={main.accessibilityLabel ?? main.label}
-            style={{ height: cb.h, borderRadius: radius.field, backgroundColor: c.acc, alignItems: "center", justifyContent: "center", paddingHorizontal: space[3], ...accEdgeFrame(c, highContrast) }}
+            style={{ minHeight: cb.h, borderRadius: radius.field, backgroundColor: c.acc, alignItems: "center", justifyContent: "center", paddingHorizontal: space[3], ...accEdgeFrame(c, highContrast) }}
           >
-            <T v="body" w="bold" tone="onAcc" numberOfLines={1} style={{ fontSize: cb.mainText }}>{main.label}</T>
+            <T v="body" w="bold" tone="onAcc" numberOfLines={2} center style={{ fontSize: cb.mainText }}>{main.label}</T>
           </Press>
         ) : null}
       </View>
