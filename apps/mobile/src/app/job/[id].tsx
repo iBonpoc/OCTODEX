@@ -54,6 +54,8 @@ import { Banner } from "@/ui/banner";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
+import { jobMain, type MainAction as MainAction0 } from "@/features/card/mainAction";
+import { mainLabel, visitTodayOf } from "@/features/card/barStep";
 import { ContactRow } from "@/ui/contactRow";
 import { HeadSummary } from "@/ui/headSummary";
 import type { ContactAction } from "@/ui/listCardLayout";
@@ -298,28 +300,43 @@ export default function JobScreen() {
    */
   type Step = { main: MainAction; second?: MainAction };
   const openVisit = (vid: string) => router.push(`/visit/${vid}`);
-  const step: Step | null =
-    office && awaiting
-      ? {
-          main: { label: t("job3.done.yes"), onPress: complete, reason: t("job3.done.ask"), testID: "job-next-close" },
-          second: servable ? { label: t("job3.done.more"), onPress: schedule, testID: "job-next-more" } : undefined,
-        }
-      : restShown
-        ? { main: { label: t("w2b.job.rest"), onPress: invoiceRest, reason: t("job6.why.rest"), testID: "job-next-rest" } }
-        : next && mine
-          ? {
-              // #2995 (crm + design review 27.11): ONE button — «Начать выезд»; «Сообщить «В пути»» is in «⋯» (never two of a size)
-              main: { label: t("job3.main.start"), onPress: () => openVisit(next.id), reason: t("proto.job.nextVisit", { when: nextWhen, who: nextWho }), testID: "job-next-start" },
-            }
-          : next
-            ? { main: { label: t("proto.job.openVisit"), onPress: () => openVisit(next.id), reason: t("proto.job.nextVisit", { when: nextWhen, who: nextWho }), testID: "job-next-open" } }
-            : payTo
-              ? { main: { label: t("job3.main.pay"), onPress: () => router.push(payTo as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${moneyWhole(payCents)}` : undefined, testID: "job-next-pay" } }
-              : canSchedule && !visits.length
-                ? { main: { label: t("proto.job.schedule"), onPress: schedule, reason: t("job3.noVisit"), testID: "job-next-schedule" } }
-                : office && j.status !== "done" && j.status !== "unscheduled"
-                  ? { main: { label: t("proto.job.complete"), onPress: complete, reason: t("proto.job.completeWhy"), testID: "job-next-complete" } }
-                  : null;
+  // #4810 (DS §8.9б): the ONE main step comes from the template's table — `jobMain` (features/card/mainAction): a job with no visit
+  // today and nothing to bill has NO main button (it was «Начать выезд» for a visit tomorrow); the words are the template's
+  // (`card.main.*`), the handlers are this card's own. A visit step (On my way → Arrived → Start → Finish visit) opens the visit,
+  // where it is done.
+  const todayVisit = visitTodayOf(visits, { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
+  const main0 = jobMain({
+    status: j.status,
+    role: store.role,
+    visitToday: todayVisit,
+    payableCents: payTo ? payCents : 0,
+    unbilled: restShown,
+  });
+  const label = (a: MainAction0) => mainLabel(t as never, a, moneyWhole);
+  const step: Step | null = (() => {
+    if (!main0) return null;
+    switch (main0.key) {
+      case "schedule":
+        return canSchedule ? { main: { label: label(main0), onPress: schedule, reason: t("job3.noVisit"), testID: "job-next-schedule" } } : null;
+      case "collect":
+        return payTo ? { main: { label: label(main0), onPress: () => router.push(payTo as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${moneyWhole(payCents)}` : undefined, testID: "job-next-pay" } } : null;
+      case "create_invoice":
+        return { main: { label: label(main0), onPress: invoiceRest, reason: t("job6.why.rest"), testID: "job-next-rest" } };
+      case "mark_done":
+        // the office closes a job whose visits are over («Нужен ещё выезд» beside it, in «⋯» on a phone)
+        return office && awaiting
+          ? { main: { label: t("job3.done.yes"), onPress: complete, reason: t("job3.done.ask"), testID: "job-next-close" }, second: servable ? { label: t("job3.done.more"), onPress: schedule, testID: "job-next-more" } : undefined }
+          : { main: { label: label(main0), onPress: complete, reason: t("proto.job.completeWhy"), testID: "job-next-complete" } };
+      case "on_my_way":
+      case "arrived":
+      case "start":
+      case "finish_visit":
+      case "reschedule":
+        return todayVisit ? { main: { label: label(main0), onPress: () => openVisit(todayVisit.id), reason: t("proto.job.nextVisit", { when: nextWhen, who: nextWho }), testID: "job-next-start" } } : null;
+      default:
+        return null;
+    }
+  })();
   const cancelBlocked = jobCancelRefusal(db, j.id, "x", store.role);
   const estimateHref = c ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}` : null;
   const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: canWriteChangeOrder(db, store.role, j.id) }) : [];
@@ -354,8 +371,9 @@ export default function JobScreen() {
     // with the bar the step pair is gone from the summary — the awaiting-done question's second answer is here (one step — one place)
     ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
     ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
-    // #4295: «Наряд» by its name too — the round «PDF» sits by the estimate's sum, a director may expect prices there
-    { key: "workOrder", label: t("wo.open"), icon: "doc" as const, place: "send" as const, testID: "job-act-work-order" },
+    // «Наряд» is the summary's «Открыть PDF» button only (design review 19.12: not twice)
+    // the rest is billed from here when «Принять оплату» (the template: a balance first) is the main step — no dead end
+    ...(restShown && step?.main.testID !== "job-next-rest" ? [{ key: "invoiceRest", label: t("w2b.job.rest"), icon: "invoice" as const, testID: "job-act-rest" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
@@ -368,7 +386,7 @@ export default function JobScreen() {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "stepSecond") step?.second?.onPress();
     else if (k === "enRoute") enRoute();
-    else if (k === "workOrder") void workOrder();
+    else if (k === "invoiceRest") invoiceRest();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
     else if (k === "cancel") {
