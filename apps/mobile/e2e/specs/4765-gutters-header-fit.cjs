@@ -1,5 +1,5 @@
 /**
- * e2e 4750 — the canvas header on the shared parts (founder 19.12): «Весь рисунок» left «⋯» and is a button under the compass,
+ * e2e 4765 — the canvas header on the shared parts (founder 19.12): «Весь рисунок» left «⋯» and is a button under the compass,
  * shown only while the view is away from the whole drawing; the main button of the header («Готово») is visible ≥ 44 (rule 3).
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
@@ -35,6 +35,12 @@ exports.run = async (h) => {
   const nb = await tid("draw-north").boundingBox();
   const fb = await tid("draw-fit").boundingBox();
   h.expect(fb.y >= nb.y + nb.height - 1 && Math.abs(fb.x + fb.width - (nb.x + nb.width)) < 2, "the button stands right under the compass");
+  // the button stands inside the canvas: left of the right panel (820/1280) and above the toolbar and the plate (no overlap)
+  const panel = await p.getByTestId("draw-panel").locator("visible=true").first().boundingBox().catch(() => null);
+  if (panel) h.expect(fb.x + fb.width <= panel.x + 1, `the button does not run into the right panel (${Math.round(fb.x + fb.width)} ≤ ${Math.round(panel.x)})`);
+  const tb = await tid("draw-toolbar").boundingBox().catch(() => null);
+  if (tb) h.expect(fb.y + fb.height <= tb.y, "the button is above the toolbar");
+  h.expect(fb.x >= 0 && fb.x + fb.width <= h.layout.width, "the button is on the screen");
   await h.shot("away");
   // the menu has no «Весь рисунок» (it was a double)
   await tid("draw-who").getByRole("button").click();
