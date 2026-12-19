@@ -18,10 +18,13 @@ exports.run = async (h) => {
       return { lines: Math.round(a.getBoundingClientRect().height / lh), cut: a.scrollHeight > a.clientHeight + 1 || a.scrollWidth > a.clientWidth + 1 };
     }, text);
   await h.go("/job/j3");
-  await tid("job-contact").waitFor({ timeout: 8000 });
+  // 390: the job card's bottom bar (#4692) holds the circles — no row, no street line
+  await p.locator('[data-testid="job-contact"], [data-testid="job-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   await p.waitForFunction(() => document.fonts.status === "loaded");
-  const job = await street("job-contact", "2207 Ocean Park Blvd");
-  h.expect(job && !job.cut && job.lines <= 2, `the job: the street whole, at most 2 lines (${JSON.stringify(job)})`);
+  if ((await p.getByTestId("job-contact").locator("visible=true").count()) > 0) {
+    const job = await street("job-contact", "2207 Ocean Park Blvd");
+    h.expect(job && !job.cut && job.lines <= 2, `the job: the street whole, at most 2 lines (${JSON.stringify(job)})`);
+  }
   await h.go("/settings/design-system/parts");
   await tid("showcase-contact-row-long").waitFor({ timeout: 8000 });
   await p.waitForFunction(() => document.fonts.status === "loaded");

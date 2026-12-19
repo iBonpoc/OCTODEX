@@ -73,8 +73,8 @@ exports.run = async (h) => {
   // PR2 — the job (director)
   await h.seed("octo.role.v1", "director");
   await h.go("/job/j1");
-  await tid("job-contact").waitFor({ timeout: 8000 });
-  h.expect(/Oak Grove/.test(await tid("job-contact").innerText()), "the job: the street stays under the name");
+  await p.locator('[data-testid="job-contact"], [data-testid="job-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 }); // 390: the bottom bar (#4692)
+  if ((await count("job-contact")) > 0) h.expect(/Oak Grove/.test(await tid("job-contact").innerText()), "the job: the street stays under the name");
   for (const c of ["call", "sms", "map"]) h.expect((await count(`job-contact-${c}`)) === 1, `the job's row: the ${c} circle`);
   for (const id of ["job-team", "job-kind"]) {
     const w = await inFold(id, "job-fold");
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   // the technician: no profit on the job
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j1");
-  await tid("job-contact").waitFor({ timeout: 8000 });
+  await p.locator('[data-testid="job-contact"], [data-testid="job-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 }); // 390: the bottom bar (#4692)
   h.expect((await p.getByTestId("job-profit").count()) === 0, "the technician sees no profit on the job");
 
   // PR3 — the visit (director)

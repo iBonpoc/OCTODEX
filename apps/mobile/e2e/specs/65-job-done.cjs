@@ -38,13 +38,15 @@ exports.run = async (h) => {
   await p.getByTestId("job-next-close").locator("visible=true").first().waitFor({ timeout: 8000 });
   // DS: the «Сейчас» card asks «Работа выполнена?» with «Да, выполнена» and «Нужен ещё выезд» beside it
   // #4015 PR 6 (DS §12.13.0): why this step is the fact under the name, the step itself — the summary `job-now`
-  const now = async () => (await Promise.all(["job-screen-subtitle", "job-now"].map((id) => p.getByTestId(id).locator("visible=true").first().innerText()))).join(" | ").replace(/\n/g, " | ");
+  const now = async () => (await Promise.all(["job-screen-subtitle", "job-now", "job-bar"].filter((id) => id !== "job-bar" || h.layout.width < 820).map((id) => p.getByTestId(id).locator("visible=true").first().innerText()))).join(" | ").replace(/\n/g, " | ");
   h.expect(/Работа выполнена\?/.test(await now()), `the office is asked on the job (${await now()})`);
   await h.shot("ask");
 
   // «Нужен ещё выезд» (DS: the second step beside «Да, выполнена») → the visit form → the job stays in progress
   const more = (id) => objMore(p, "job-screen", id);
-  await p.getByTestId("job-next-more").locator("visible=true").first().click();
+  // 390 (#4692): the bottom bar holds «Да, выполнена»; the second answer is in «⋯»
+  if ((await p.getByTestId("job-next-more").locator("visible=true").count()) > 0) await p.getByTestId("job-next-more").locator("visible=true").first().click();
+  else await more("job-next-more");
   await p.waitForURL(/\/job\/schedule/, { timeout: 5000 });
   h.expect(new URL(p.url()).pathname === "/job/schedule", `«Нужен ещё выезд» → the visit form (${p.url()})`);
   await pickVisitDay(p, workdayOffset(2)); // the day — DateField (spec 56 wave 5б)
