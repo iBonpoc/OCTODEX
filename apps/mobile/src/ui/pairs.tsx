@@ -45,6 +45,7 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
     if (width) setW(width);
   }, [w]);
   const shell = pairShell(w);
+  // the strip under the summary stands still between the sections (#2363): a row keeps the place of a main one (44) even when this section has only a quiet 40
   const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
   const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} size={big ? "bar" : undefined} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
@@ -75,7 +76,7 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   };
   return (
     // #3151: not shown, not pressable and hidden from VoiceOver/TalkBack until measured (pairShell) — the layout may jump to «words» right after the first measure
-    <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" ? "stretch" : "center", gap: space[2], opacity: shell.opacity }}>
+    <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" ? "stretch" : "center", gap: space[2], opacity: shell.opacity, ...(fill && how !== "column" ? { minHeight: component.mainBar } : null) }}>
       {how === "words" ? (
         <>
           {mainFirst ? byWords.main : byWords.second}
