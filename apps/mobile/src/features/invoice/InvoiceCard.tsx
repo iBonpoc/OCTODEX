@@ -256,7 +256,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const cardBar = barMode && cust ? (
     <CardBar
       testID="invoice-bar"
-      hint={main?.reason ? { text: main.reason, tone: chip.s } : undefined}
+      // DS §8.9б: the news in the status tone 600, the rest quiet; the due date by the template's key, never «Просрочен N дн» again (the status line says it)
+      hint={main?.testID === "invoice-take-payment" ? { strong: t("card.hint.due", { date: day(inv.dueDate) }), tone: chip.s } : main?.reason ? { text: main.reason, tone: chip.s } : undefined}
       side={cardSide({
         t,
         id: "invoice-contact",
