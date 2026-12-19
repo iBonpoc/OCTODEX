@@ -482,3 +482,42 @@ describe("unit:moduleOp — the store (C2c, rule 5, rule 6, О2)", () => {
     expect((valueOf(r) as unknown as { rejectedOps: unknown[] }).rejectedOps).toEqual([]);
   });
 });
+
+describe("cloud #3557 (review of #4709 №2): measurement.underlay refused for good does not take the measurement's save with it", () => {
+  it("the underlay op is refused (22023, ever again): the save of the SAME measurement behind it still goes, and the phone keeps what it drew", async () => {
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    server.loads.splice(0).forEach((d) => d.resolve(makeSeed()));
+    await settle();
+    valueOf(r).enableModule("op_demo");
+    await settle();
+    const put = (k: string) => (d: never) => ({ ...(d as object), moduleData: { ...((d as { moduleData?: object }).moduleData ?? {}), op_demo: { drawn: k } } }) as never;
+    // offline, in this order: the plan put on the measurement, then a drawing change saved (its own queue key, as the module makes them)
+    valueOf(r).moduleOp("op_demo", { kind: "measurement.underlay", payload: { id: "m1", underlay: { photoId: "x" } }, apply: (d) => d, coalesceKey: "underlay:m1" });
+    valueOf(r).moduleOp("op_demo", { kind: "measurement.save", payload: { m: { id: "m1", label: "Front" } }, apply: put("m1 saved"), coalesceKey: "m1" });
+    await settle();
+    expect(valueOf(r).queue.map((x) => x.label)).toEqual(["module.enable", "module.op", "module.op"]);
+    valueOf(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.resolve(); // module.enable
+    await settle();
+    appActive.cb?.();
+    await settle();
+    const { PermanentError } = await vi.importActual<typeof import("../src/cloud/ops")>("../src/cloud/ops");
+    const kindOf = (s: { op: unknown }) => (s.op as { kind?: string }).kind;
+    // the server refuses the plan again and again until the queue lets it go
+    for (let i = 0; i < MAX_TRIES + 1 && kindOf(server.sends.at(-1)!) === "measurement.underlay"; i++) {
+      server.sends.at(-1)!.d.reject(new PermanentError("a sheet that is no sheet", 400, "22023"));
+      await settle();
+      appActive.cb?.();
+      await settle();
+    }
+    // the save is the next to go — it was never held behind the refused plan — and it is not rolled back
+    expect(kindOf(server.sends.at(-1)!)).toBe("measurement.save");
+    server.sends.at(-1)!.d.resolve();
+    await settle();
+    expect(valueOf(r).queue.some((x) => x.label === "module.op")).toBe(false);
+    expect((valueOf(r) as unknown as { db: { moduleData?: Record<string, unknown> } }).db.moduleData?.op_demo).toEqual({ drawn: "m1 saved" });
+  });
+});

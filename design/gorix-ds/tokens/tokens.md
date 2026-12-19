@@ -83,11 +83,11 @@
 
 | Токен | Значение |
 | --- | --- |
-| `font.family` | `Manrope` |
-| `font.families.regular` | `Manrope_400Regular` |
-| `font.families.medium` | `Manrope_500Medium` |
-| `font.families.semibold` | `Manrope_600SemiBold` |
-| `font.families.bold` | `Manrope_700Bold` |
+| `font.family` | `Inter` |
+| `font.families.regular` | `Inter_400Regular` |
+| `font.families.medium` | `Inter_500Medium` |
+| `font.families.semibold` | `Inter_600SemiBold` |
+| `font.families.bold` | `Inter_700Bold` |
 | `font.size.display` | 30 |
 | `font.size.title` | 22 |
 | `font.size.heading` | 17 |
@@ -407,6 +407,13 @@
 | `component.brand.intro` | 200 |
 | `component.estRow.qty` | 80 |
 | `component.estRow.unit` | 88 |
+| `component.cardBar.h` | 52 |
+| `component.cardBar.side` | 60 |
+| `component.cardBar.icon` | 20 |
+| `component.cardBar.mainText` | 16 |
+| `component.cardBar.hintIcon` | 15 |
+| `component.cardBar.padTop` | 8 |
+| `component.cardBar.padBottom` | 30 |
 | `component.hairline` | 1 |
 | `component.dragHandle` | 16 |
 | `component.liftShadow` | 0.35 |

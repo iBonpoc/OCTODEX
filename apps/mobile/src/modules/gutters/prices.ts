@@ -17,7 +17,7 @@ import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
-import { TEST_RATES } from "./canvas/testRates";
+import { SAMPLE_PART_CENTS, TEST_RATES } from "./canvas/testRates";
 import { asPlainDs, founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
 import { uuidV5 } from "./uuid5";
@@ -319,8 +319,9 @@ export function stableItemId(companyId: string, key: string): string {
   return uuid ? uuidV5(companyId, `gutters:${key}`) : uuidV5(MODULE_NS, `${companyId}:gutters:${key}`);
 }
 
-/** the sample price of a part (rule 9): the $ under the drawing's rate of its section and unit; none → $0 */
-export const testPriceCents = (p: Pick<PartQty, "section" | "unit">, rates: PreviewRates = TEST_RATES) => rates[`${p.section}.${p.unit}`] ?? 0;
+/** the sample price of a part (rule 9): the $ under the drawing's rate of its section and unit, else the part's own sample (#4704); none → $0 */
+export const testPriceCents = (p: Pick<PartQty, "section" | "unit"> & { attrs?: Record<string, string> }, rates: PreviewRates = TEST_RATES) =>
+  rates[`${p.section}.${p.unit}`] || (p.unit === "ea" ? SAMPLE_PART_CENTS[p.attrs?.part ?? ""] : undefined) || 0;
 
 /**
  * The items to make for the rows without one (spec П22.10 №3): kind, unit and properties of the part, its name, a TEST

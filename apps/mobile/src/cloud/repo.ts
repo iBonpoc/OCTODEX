@@ -7,6 +7,7 @@ import { normalizeDoc } from "@/features/estimateDoc";
 import { companyFromDb } from "./companyMap";
 import { checklistOf, isMissingTable, itemsByVisit, photoMinsFromDb, templateFromDb, visitSettingsFromDb } from "./checklistMap";
 import { companyModulesFromRows, loadModuleData, withoutTerm } from "@/modules/registry";
+import { planFromRow } from "@/data/plan";
 import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
 import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
@@ -293,6 +294,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // spec 33 П15 (C2a): the company's add-on modules; empty before the migration company_modules (C1) or if a read fails
   const moduleRows = await every<Row>("company_modules", "module_key, enabled, trial_ends_at, paid_until, settings, row_version", key("module_key")).catch(() => [] as Row[]);
   const companyModules = companyModulesFromRows(moduleRows);
+  // #4722 (#3371 PR-D2): the company's plan (company_plans, #4675; RLS: members read it). No table yet, no row or a failed
+  // read — no plan: the company writes as before (as the server's own rule: no row = ok)
+  // #4725: a failed read (not «no table») is not «no plan»: the company says so (planUnread) and the store keeps the plan it knew
+  const planRows = await every<Row>("company_plans", "status, trial_ends_at, paid_until, grace_until, read_only_since, source, row_version", key("company_id"))
+    .catch((e: unknown) => (isMissingTable(e) ? ([] as Row[]) : null));
+  const companyPlan = planRows ? planFromRow(planRows[0]) : undefined;
   // spec 33 П21: each module reads its own tables (the core knows no trade); a failed read keeps the phone's copy
   const moduleData = await loadModuleData(companyModules, { live: (table, cols) => live<Row>(table, cols) });
   // step 14 (migration 20261108140000): the items of visits as rows, the templates. A server before it has no table:
@@ -932,6 +939,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
           ...companyFromDb(companyRows[0], (secrets[0]?.ein as string | null) ?? undefined, licenseRows, contactRows),
           // #2410: the developer's company — its modules without a term (as app.module_active reads the flag)
           modules: companyRows[0].developer_account === true ? (withoutTerm(companyModules) ?? {}) : companyModules,
+          ...(companyPlan ? { plan: companyPlan } : {}),
+          ...(planRows ? {} : { planUnread: true as const }),
           // #2437: only who sees our costs; no row — the default (DEFAULT_COMPANY_MATERIAL_MARKUP_BPS), read where it is used
           ...(typeof costSettings[0]?.material_markup_bps === "number" ? { materialMarkupBps: costSettings[0].material_markup_bps as number } : {}),
           visitSettings: visitSettingsFromDb(companyRows[0].visit_settings), checklistSince: (companyRows[0].checklist_since as string | null) ?? undefined,

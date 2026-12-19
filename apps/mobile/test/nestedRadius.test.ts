@@ -107,7 +107,8 @@ describe("nested corners: the whole app (#4098)", () => {
   // file → the fixed corners left (#4098, checked one by one 10.12.2026): «outer» — the surface itself (its nested ones take its pair),
   // «flush» — gap 0, the outer's R; «exception N» — DS §6.1а «Исключения». The list only shrinks.
   const ALLOWED: Record<string, number> = {
-    "ui/surfaces.tsx": 1, // exception 3: the «Esc» key plate in the head's row (`radius.tip`)
+    // #4694 (roles): CardBar, the hint, the menu, the toast and the record now take their role's token — off the list
+    "ui/surfaces.tsx": 1, // exception 3: the «Esc» key plate in the head's row
     "ui/pickerSheet.tsx": 1, // exception 2: a part's picture, not at the sheet's corner
     "ui/figures.tsx": 2, // outer: the FigureRow card (114) and the TimeSlot card (290)
     "ui/templates/parts.tsx": 1, // outer: the template's framed preview
