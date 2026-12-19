@@ -16,6 +16,7 @@ const { serveDist } = require("./serve.cjs");
 const { helpers } = require("./h.cjs");
 const settleStats = require("./settle.cjs").stats;
 const flaky = require("./flaky.cjs");
+const layoutGuard = require("./layoutGuard.cjs");
 
 // The clock (e2e/clock.cjs): before each spec the specs' Date is moved to the spec's start (noon of the company's day by
 // default); installClock puts a browser context on the same clock. `shift` is 0 for a spec on the real time.
@@ -175,6 +176,8 @@ async function waitPastCompanyMidnight() {
     if (problem !== null) failed++;
   }
   flaky.report(flakyRuns, { out: OUT, summaryFile: process.env.GITHUB_STEP_SUMMARY });
+  // #4803 stage 1: the layout findings by route (E2E_LAYOUT=report|strict; off by default, never fails a run in «report»)
+  layoutGuard.report({ out: OUT, summaryFile: process.env.GITHUB_STEP_SUMMARY });
   await browser.close();
   server.close();
   if (settleStats.capped) console.log(`\n⚠ settle was ended by its real-time cap ${settleStats.capped} time(s): a page that never went quiet`);
