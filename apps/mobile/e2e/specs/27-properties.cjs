@@ -38,7 +38,7 @@ exports.run = async (h) => {
   await row.getByRole("button").first().click();
   await p.waitForTimeout(400);
   h.expect(p.url().includes(`/property/${pr.id}`), "card opens the property");
-  await h.expectText(/Сейчас на объекте/, "now at the property");
+  await h.expectText(/На объекте/, "now at the property");
   await h.expectText(/Открытых смет и работ нет/, "nothing open yet");
   await h.expectText(/Многоквартирный/, "kind on the card");
 

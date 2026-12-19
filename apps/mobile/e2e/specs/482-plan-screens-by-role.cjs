@@ -52,6 +52,6 @@ exports.run = async (h) => {
   // С2: the dispatcher sees it
   await setRole(h, "dispatcher");
   await h.go(`/property/${propertyId}`);
-  await p.getByTestId("prop-route").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByTestId("prop-contact").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("property-no-access").count()) === 0, "С2 dispatcher: the property opens");
 };

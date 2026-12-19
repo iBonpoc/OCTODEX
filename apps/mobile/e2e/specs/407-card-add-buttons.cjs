@@ -43,7 +43,7 @@ exports.run = async (h) => {
   h.expect(q().searchParams.get("propertyId") === "p1", `property «Создать смету» is tied to p1 (${p.url()})`);
 
   // the cards themselves: nothing floats, nothing in the header
-  for (const [path, ready] of [["/client/c1", "client-screen-sections"], ["/property/p1", "prop-route"], ["/job/j1", "job-screen-sections"]]) {
+  for (const [path, ready] of [["/client/c1", "client-screen-sections"], ["/property/p1", "prop-contact"], ["/job/j1", "job-screen-sections"]]) {
     await h.go(path);
     await vis(ready).first().waitFor({ timeout: 8000 });
     h.expect((await anyFab().count()) === 0, `${path}: no «＋»`);
