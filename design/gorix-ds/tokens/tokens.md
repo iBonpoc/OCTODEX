@@ -44,16 +44,6 @@
 | `c.blur` | 20 | 20 |
 | `c.blurOverlay` | 24 | 24 |
 | `c.blurTint` | `light` | `dark` |
-| `c.ground.x1` | 0.41 | 0.41 |
-| `c.ground.y1` | 0 | 0 |
-| `c.ground.x2` | 0.59 | 0.59 |
-| `c.ground.y2` | 1 | 1 |
-| `c.ground.stops.0.offset` | 0 | 0 |
-| `c.ground.stops.0.color` | `#E1D9CA` | `#43392F` |
-| `c.ground.stops.1.offset` | 0.55 | 0.55 |
-| `c.ground.stops.1.color` | `#D6D7D1` | `#26282C` |
-| `c.ground.stops.2.offset` | 1 | 1 |
-| `c.ground.stops.2.color` | `#BBBCB6` | `#191A1D` |
 | `c.status.ok.fill` | `#CFEFD7` | `#123D20` |
 | `c.status.ok.text` | `#0E6529` | `#30D158` |
 | `c.status.ok.on` | `#0E6529` | `#30D158` |

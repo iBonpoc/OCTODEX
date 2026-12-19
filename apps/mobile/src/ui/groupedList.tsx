@@ -10,7 +10,7 @@
  */
 import { SelectedCheck } from "./selectedCheck";
 import { Children, useState, type ReactNode } from "react";
-import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent } from "react-native";
+import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type ViewStyle } from "react-native";
 import { component, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Avatar, Button, IconButton } from "./controls";
@@ -66,7 +66,7 @@ export function ListGroup({ title, count, all, children, inset = component.listR
       ) : separate ? (
         <View style={{ gap: rhythm.cardGap }}>
           {rows.map((r, i) => (
-            <Card key={i} style={{ padding: 0, gap: 0, overflow: "hidden" }}>
+            <Card key={i} record style={{ padding: 0, gap: 0, overflow: "hidden" }}>
               {r}
             </Card>
           ))}
@@ -152,16 +152,14 @@ export function GroupHead({ title, count, countTestID, all, icon, value, valueTe
 }
 
 /**
- * The card edge of one row of a group whose rows are drawn one by one (an estimate's sortable lines: the drag needs each row on its
- * own): the `surf` ground and the card's corners on the first and the last row only — the rows join into ONE card, as ListGroup.
+ * #4661 (DS §8.3а): the edge of a record drawn on its own (an estimate's line, #4497 «каждая позиция — отдельная карточка»): the
+ * `surf` ground, all four corners `radius.inner` 14 — the same card as `ListGroup separate` (`Card record`), no shadow.
  */
-export function useGroupEdge() {
+export function useRecordEdge() {
   const { c } = useTheme();
-  return (first: boolean, last: boolean) => ({
-    backgroundColor: c.surf,
-    ...(first ? { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card } : null),
-    ...(last ? { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card } : null),
-  });
+  // the four corners one by one: a sortable row takes its clip from them (features/rowCorners)
+  const r = radius.inner;
+  return (): ViewStyle => ({ backgroundColor: c.surf, borderTopLeftRadius: r, borderTopRightRadius: r, borderBottomLeftRadius: r, borderBottomRightRadius: r });
 }
 
 /** the inset hairline between two rows of a group (ListGroup draws its own; a group drawn row by row takes this one) */

@@ -26,7 +26,7 @@ describe("nested corners: the formula (DS §6.1а)", () => {
     expect(radius.nestMin).toBe(4);
   });
   it("the pairs of DS §6.1а", () => {
-    const want: Record<string, number> = { card: 6, cardInner: 4, sheet: 8, inputWindow: 8, dialog: 4, listCard: 4, listCardCompact: 4 };
+    const want: Record<string, number> = { card: 6, cardInner: 4, record: 4, sheet: 8, inputWindow: 8, dialog: 4, listCard: 4, listCardCompact: 4 };
     for (const [k, v] of Object.entries(want)) expect([k, nestedRadius(NEST_OUTERS[k as keyof typeof NEST_OUTERS].r, NEST_OUTERS[k as keyof typeof NEST_OUTERS].pad)]).toEqual([k, v]);
   });
   it("the outers' numbers are the surfaces' own tokens", () => {
@@ -35,6 +35,7 @@ describe("nested corners: the formula (DS §6.1а)", () => {
     expect(NEST_OUTERS.inputWindow).toEqual({ r: component.sheetRadius, pad: space[4] });
     expect(NEST_OUTERS.dialog).toEqual({ r: radius.card, pad: space[5] });
     expect(NEST_OUTERS.listCard).toEqual({ r: radius.inner, pad: space[3] });
+    expect(NEST_OUTERS.record).toEqual({ r: radius.inner, pad: space[3] });
   });
   it("FigureRow: the icon square in the 22 card 12 from its edges", () => {
     expect(component.figureRow.iconRadius).toBe(nestedRadius(radius.card, space[3]));
@@ -50,7 +51,13 @@ describe("nested corners: outers hand the radius on", () => {
     ["ui/confirmDialog.tsx", "dialog"],
     ["ui/listCard.tsx", "listCard"],
   ];
-  for (const [f, k] of OUTER_FILES)
+  // #4661: `Card` picks its pair once (`own` — the block 22, the inner cell, the list's record 14) and hands `own.pad` on
+  it("ui/surfaces.tsx: Card's own pair is card / cardInner / record, handed on by NestRadius", () => {
+    const s = read("ui/surfaces.tsx");
+    expect(s).toMatch(/const own = inner \? NEST_OUTERS\.cardInner : record \? NEST_OUTERS\.record : NEST_OUTERS\.card;/);
+    expect(s.match(/<NestRadius r=\{r\} pad=\{own\.pad\}/g)?.length).toBe(2);
+  });
+  for (const [f, k] of OUTER_FILES.filter(([f]) => f !== "ui/surfaces.tsx"))
     it(`${f} provides «${k}»`, () => {
       expect(read(f)).toMatch(new RegExp(`<NestRadius[^>]*NEST_OUTERS\\.${k}\\b`));
     });

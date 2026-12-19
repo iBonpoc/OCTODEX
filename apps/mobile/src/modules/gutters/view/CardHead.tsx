@@ -166,7 +166,9 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
   const stateChip =
     v.state === "signed" ? <StatusChip status="ok" label={t("mod.gutters.list.s.signed")} />
     : est ? <StatusChip status={est.s} draft={est.d} label={t(est.l)} />
-    : <StatusChip status="neutral" draft={v.state === "unlinked"} label={t(v.state === "unlinked" ? "mod.gutters.list.draft" : otherEstimates(db, m).length ? "mod.gutters.card.noEstHere" : "mod.gutters.list.s.noEstimate")} />;
+    // #4677: the job's estimate not from this measurement — no word (it argued with the EST on screen)
+    : v.state !== "unlinked" && otherEstimates(db, m).length ? null
+    : <StatusChip status="neutral" draft={v.state === "unlinked"} label={t(v.state === "unlinked" ? "mod.gutters.list.draft" : "mod.gutters.list.s.noEstimate")} />;
 
   const whoText = (
     <View style={{ flexShrink: 1, gap: space[1] }}>
@@ -203,7 +205,7 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
         ) : null}
       </RowView>
       <RowView gap={space[2]} style={{ flexWrap: "wrap" }}>
-        <View testID="view-state">{stateChip}</View>
+        {stateChip ? <View testID="view-state">{stateChip}</View> : null}
         {v.changed ? (
           <View testID="view-changed">
             <StatusChip status="warn" label={t(v.state === "signed" ? "mod.gutters.list.s.changedSigned" : "mod.gutters.list.s.changed")} />

@@ -14,7 +14,7 @@ import { IconButton, ProgressBar, Segmented } from "@/ui/controls";
 import { TextField } from "@/ui/controls";
 import { MonthArrows, MonthPick, useMonthHead } from "@/ui/dayStrip";
 import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimeStack, TimerLine, TonePill } from "@/ui/figures";
-import { GroupHead, GroupRowBody, ListGroup, useGroupEdge } from "@/ui/groupedList";
+import { GroupHead, GroupRow, GroupRowBody, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
 import { FitTitle, HeadStatus } from "@/ui/templates/screenHeader";
 import { ViewTabs } from "@/ui/viewTabs";
@@ -39,6 +39,18 @@ export function PartsVisual() {
   const [kind, setKind] = useState("a");
   return (
     <View style={{ gap: rhythm.blockGap }} testID="showcase-parts-visual">
+      {/* #4661 (founder 18.12, «Дизайн-аудит GoRix»; DS §6.1): the flat ground; a block — `radius.card` 22, a list's record — its own
+          card `radius.inner` 14, `rhythm.cardGap` 8 apart; neither has a shadow (only what floats has one) */}
+      <View testID="showcase-vis-block">
+        <Card>
+          <T v="heading">{t("ds.vis.sum")}</T>
+          <T v="caption">$3,420</T>
+        </Card>
+      </View>
+      <ListGroup separate title={t("ds.vis.jobs")} count={2} testID="showcase-vis-records">
+        <GroupRow testID="showcase-vis-record" title="Sarah Mitchell" subtitle="Bathroom remodel · Alex" value="$3,420" onPress={said("Sarah Mitchell")} />
+        <GroupRow title="Linda Alvarez" subtitle="Panel upgrade 200A" value="$1,840" onPress={said("Linda Alvarez")} />
+      </ListGroup>
       <Card>
         <T v="heading">{t("ds.vis.work")}</T>
         <ProgressBar caption={t("ds.vis.work")} value={3} max={5} label={t("ds.vis.ofN", { a: 3, b: 5 })} />
@@ -191,17 +203,17 @@ export function PartsVisual() {
  *  a card of its own (GroupRowBody inside the edge with all four corners), `rhythm.cardGap` between them — the lines of one section */
 function ShowEstimateGroup() {
   const { t } = useI18n();
-  const edge = useGroupEdge();
+  const edge = useRecordEdge();
   const [open, setOpen] = useState(true);
   return (
     <View testID="showcase-vis-estimate-group" style={{ gap: rhythm.headGap }}>
       <GroupHead title={t("est.sec.material")} icon="box" count={2} value="$152.84" fold={{ open, onToggle: () => setOpen(!open), label: t("est.sec.toggle") }} actions={<IconButton bare icon="more" label={t("est.sec.menu")} />} />
       {open ? (
         <View style={{ gap: rhythm.cardGap }}>
-          <View style={edge(true, true)} testID="showcase-vis-estimate-card">
+          <View style={edge()} testID="showcase-vis-estimate-card">
             <GroupRowBody title="Railing bracket" subtitle="12 ea × $12.13" value="$145.56" />
           </View>
-          <View style={edge(true, true)} testID="showcase-vis-estimate-card">
+          <View style={edge()} testID="showcase-vis-estimate-card">
             <GroupRowBody title="LED bulb A19" subtitle="1 ea" value="$7.28" />
           </View>
         </View>
