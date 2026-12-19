@@ -1155,7 +1155,6 @@ export const es: Dict = {
   "first.title": "Primeros pasos",
   "first.go": "Empezar",
   /* «Каркас», волна 7-1: первый вход (13 §3.11, 19) */
-  "first.profile": "Perfil de la empresa: nombre, teléfono, licencia, logo",
   "first.estimate": "Primer presupuesto",
   "first.team": "Invitar a su equipo",
   "first.install": "Instalar en el teléfono",

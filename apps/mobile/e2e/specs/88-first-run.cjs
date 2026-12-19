@@ -2,7 +2,7 @@
  * Wave 7-1 — first run (docs/specs/13 §3.11, 19 §2 п.1–2; 15-flows §1.8):
  * - «Чем вы занимаетесь?» (/auth/trade): search, pick presets and «Другое» → the company's directions, then the profile wizard;
  *   «Пропустить» goes on without adding anything;
- * - «Первые шаги» on the owner's Главная: профиль компании · первая смета (#4691 п.7) · пригласить команду · установить на телефон
+ * - «Первые шаги» on the owner's Главная: первая смета (#4691 п.7; профиль — «Настройка компании») · пригласить команду · установить на телефон
  *   (browser); each step opens its screen, «Установить» shows how; «Скрыть» hides it for good; the office does not see it;
  * - nothing needs action: «Требует действия» has no «Все ›» to an empty list (#4691 п.5).
  */
@@ -28,20 +28,21 @@ exports.run = async (h) => {
   });
   await h.go("/today");
 
-  // «Первые шаги»: 4 steps, none done
+  // «Первые шаги»: 3 steps, none done (the company profile is «Настройка компании», one place)
   const card = () => vis("first-steps");
   await card().waitFor({ timeout: 4000 });
   // #4691 п.5: nothing needs action — no «Все ›» to an empty «Требует действия»
   await vis("today-attention").first().waitFor({ timeout: 4000 });
   h.expect((await vis("home-attention-all").count()) === 0, "no «Все ›» when nothing needs action");
-  for (const id of ["profile", "estimate", "team", "install"]) h.expect((await vis(`first-${id}`).count()) === 1, `step «${id}»`);
+  for (const id of ["estimate", "team", "install"]) h.expect((await vis(`first-${id}`).count()) === 1, `step «${id}»`);
   const text = await card().innerText();
-  for (const s of ["Профиль компании", "Первая смета", "Пригласить команду", "Установить на телефон"]) h.expect(text.includes(s), `the card has «${s}»`);
+  for (const s of ["Первая смета", "Пригласить команду", "Установить на телефон"]) h.expect(text.includes(s), `the card has «${s}»`);
   for (const s of ["каталог", "Составьте и отправьте смету", "Импорт", "Оплаты онлайн"]) h.expect(!text.includes(s), `no «${s}» (only what works)`);
+  h.expect((await vis("first-profile").count()) === 0, "no second «Профиль компании» next to «Настройка компании»");
   await h.shot("first-steps");
 
   // each step opens its screen
-  for (const [id, to] of [["estimate", "/estimate/new"], ["team", "/team"], ["profile", "/company/profile"]]) {
+  for (const [id, to] of [["estimate", "/estimate/new"], ["team", "/team"]]) {
     await h.go("/today");
     // DS: a step is one row, the row itself opens its screen (no «Начать» button)
     await vis(`first-${id}`).first().click();

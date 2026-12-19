@@ -5,12 +5,14 @@
  */
 import type { DB, Role } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import { stepDone } from "./companySetup";
+import type { IconKey } from "@/ui/primitives";
 
-export type FirstStepId = "profile" | "estimate" | "team" | "install";
+export type FirstStepId = "estimate" | "team" | "install";
 export interface FirstStep {
   id: FirstStepId;
   label: DictKey;
+  /** its own icon (rule 32: every item its own drawing); a done step shows «✓» instead */
+  icon: IconKey;
   done: boolean;
   /** a screen to open; undefined = the card shows how (install) */
   href?: string;
@@ -27,16 +29,14 @@ export interface Where {
 export function firstSteps(db: DB, role: Role, where: Where): FirstStep[] {
   const c = db.company;
   if (role !== "director" || !c) return [];
-  // the document header (S0): name, phone, logo — a license is optional (#2065)
-  const profile = stepDone(c, "profile", db.serviceCategories) && stepDone(c, "contacts") && stepDone(c, "brand");
+  // the company profile is not a step here: «Настройка компании · N из 8» leads it (one action — one place, rule 34, #4726 review)
   const steps: FirstStep[] = [
-    { id: "profile", label: "first.profile", done: profile, href: "/company/profile?wizard=1" },
     // #4691 п.7 (the founder's way, #4660: the drawing → the estimate): the first step is an estimate, not a job
-    { id: "estimate", label: "first.estimate", done: db.estimates.length > 0, href: "/estimate/new" },
-    { id: "team", label: "first.team", done: db.members.filter((m) => !m.pending).length > 1, href: "/team" },
+    { id: "estimate", label: "first.estimate", icon: "estimate", done: db.estimates.length > 0, href: "/estimate/new" },
+    { id: "team", label: "first.team", icon: "crew", done: db.members.filter((m) => !m.pending).length > 1, href: "/team" },
   ];
   // #4691 п.6: a tip for the web in a browser tab — never in the app, never already done on the home screen
-  if (where.web && !where.standalone) steps.push({ id: "install", label: "first.install", done: false });
+  if (where.web && !where.standalone) steps.push({ id: "install", label: "first.install", icon: "phone", done: false });
   return steps;
 }
 

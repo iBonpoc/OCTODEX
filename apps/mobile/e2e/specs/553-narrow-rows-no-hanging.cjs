@@ -1,8 +1,8 @@
 /**
  * e2e 553 — rows that do not hang their parts on lines of their own (#2954, founder 26.11: «почему это всё в отдельной строке?»;
  * DS §8.7а, А14а), every view, by testID:
- * С1 ДАНО форма «Новый клиент» ТОГДА «＋» телефона и e-mail стоит в той же строке, что последнее значение (после 🗑), а не строкой ниже;
- *    единственная пустая строка — без 🗑; набрано — 🗑 есть; «＋» добавил строку — «＋» перешёл в новую последнюю строку, 🗑 одной колонкой.
+ * С1 ДАНО форма «Новый клиент» ТОГДА «⊕ Добавить телефон / email» (#4726 ревью: «＋» без слова не понимают) — строка со словом под последним
+ *    значением; единственная пустая строка — без 🗑; набрано — 🗑 есть; добавил строку — «⊕ …» ниже новой последней строки, 🗑 одной колонкой.
  * С2 ДАНО смета EST-0006 ТОГДА строка «Депозит» — одной строкой на всех ширинах (founder 26.11: «Депозит, маленький переключатель…
  *    Текстовое поле 10% и итоговая сумма»): слово · тумблер · поле · сумма; тумблеры строк стоят столбиком.
  */
@@ -19,7 +19,8 @@ exports.run = async (h) => {
   for (const g of ["client-phones", "client-emails"]) {
     if (!(await count(`${g}-row-0`))) continue;
     const [row, add] = [await box(`${g}-row-0`), await box(`${g}-add`)];
-    h.expect(Math.abs(mid(add) - mid(row)) < 4, `С1 ${g}: «＋» on the value's line (row ${Math.round(mid(row))}, ＋ ${Math.round(mid(add))})`);
+    h.expect(add.y >= row.y + row.height - 1, `С1 ${g}: «⊕ Добавить» стоит под значением (row ${Math.round(row.y + row.height)}, ⊕ ${Math.round(add.y)})`);
+    h.expect(/Добавить|Add|Añadir|Agregar/.test(await tid(`${g}-add`).innerText()), `С1 ${g}: у «⊕» есть слово`);
   }
   h.expect((await count("client-phones-row-0-remove")) === 0, "С1: a lone empty phone has no 🗑");
   await tid("client-phones-row-0-value").locator("input").fill("(818) 555-0553");
@@ -27,7 +28,7 @@ exports.run = async (h) => {
   await tid("client-phones-add").click();
   await tid("client-phones-row-1").waitFor({ timeout: 3000 });
   const [r0, r1, add1, t0, t1] = [await box("client-phones-row-0"), await box("client-phones-row-1"), await box("client-phones-add"), await box("client-phones-row-0-remove"), await box("client-phones-row-1-remove")];
-  h.expect(Math.abs(mid(add1) - mid(r1)) < 4 && mid(add1) > mid(r0) + 4, "С1: «＋» moved to the new last row");
+  h.expect(add1.y >= r1.y + r1.height - 1 && r1.y > r0.y, "С1: «⊕ Добавить» ниже новой последней строки");
   h.expect(Math.abs(t0.x - t1.x) < 2, `С1: the 🗑 stand in one column (${Math.round(t0.x)}, ${Math.round(t1.x)})`);
   await h.shot("client-form");
 

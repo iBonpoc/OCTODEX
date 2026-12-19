@@ -43,7 +43,7 @@ function isStandalone(): boolean {
 }
 
 /**
- * «Первые шаги» on the owner's Главная (13 §3.11 п.2): профиль компании · первая работа · пригласить команду ·
+ * «Первые шаги» on the owner's Главная (13 §3.11 п.2): первая смета · пригласить команду ·
  * установить на телефон (browser only). Hidden when all done or when the owner hides it (13 §5а).
  */
 export function FirstStepsCard() {
@@ -61,7 +61,7 @@ export function FirstStepsCard() {
           <GroupRow
             key={s.id}
             testID={`first-${s.id}`}
-            lead={{ icon: s.done ? "check" : "chevronRight" }}
+            lead={{ icon: s.done ? "check" : s.icon }}
             title={t(s.label)}
             subtitle={s.done ? t("first.done") : undefined}
             compact
