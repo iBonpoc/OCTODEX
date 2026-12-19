@@ -8,6 +8,7 @@
  * By testID (CHECKS §9 №2); waits for what it checks.
  */
 const { objSection } = require("../objectScreen.cjs");
+const { openedDoc, closeDoc } = require("../docView.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -59,6 +60,9 @@ exports.run = async (h) => {
   db = await dbWhen((d) => d.purchaseOrders.find((o) => o.id === ord.id)?.status === "sent");
   const sent = db.purchaseOrders.find((o) => o.id === ord.id);
   h.expect(sent.revision === 1 && sent.supplierName === "Home Depot" && sent.lines.length === 3 && sent.lines.some((l) => l.qty === "13"), "sent: revision 1, the supplier's snapshot, the lines as edited");
+  // the web shows the order's PDF in the document view (#4821): it covers the screen — closed before going on
+  h.expect(/Home Depot/.test(await openedDoc(p)), "the sent order's PDF is shown");
+  await closeDoc(p);
 
   // a re-send to another supplier: revision 2, the new supplier's snapshot (review SUP2-б №3)
   await h.go(`/purchase-order/${ord.id}`);
@@ -66,6 +70,8 @@ exports.run = async (h) => {
   await h.sheet().getByTestId("sup-pick-sup-sw").locator('[role="button"]').first().click();
   await tap("po-send");
   db = await dbWhen((d) => d.purchaseOrders.find((o) => o.id === ord.id)?.revision === 2);
+  h.expect(/Sherwin-Williams/.test(await openedDoc(p)), "the re-sent order's PDF: the new supplier");
+  await closeDoc(p);
   const re = db.purchaseOrders.find((o) => o.id === ord.id);
   h.expect(re.revision === 2 && re.supplierId === "sup-sw" && re.supplierName === "Sherwin-Williams" && re.supplierPhone === "(555) 010-0200", "re-sent: revision 2, the new supplier's snapshot");
 

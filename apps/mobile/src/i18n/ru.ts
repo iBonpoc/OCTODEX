@@ -6917,6 +6917,12 @@ export const ru = {
   "plan.rej.notPaid": "Тариф не оплачен — правка ждёт на телефоне и сохранится сразу после оплаты. Ничего не потеряно",
   // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
   "plan.rej.title": "Изменения пока не на сервере: тариф не оплачен ({count})",
+  // #4821: просмотр документа на сайте (DS Б11)
+  "doc.view.print": "Печать / PDF",
+  "doc.view.actual": "Настоящий размер",
+  "doc.view.fit": "По ширине экрана",
+  "ds.doc.view": "Просмотр документа",
+  "ds.doc.sample": "Образец документа",
 } as const;
 
 export type DictKey = keyof typeof ru;

@@ -6916,4 +6916,10 @@ export const en: Dict = {
   "plan.rej.notPaid": "The plan is not paid — the change waits on this phone and is saved right after the payment. Nothing is lost",
   // #4722 (#3371 PR-D2): the one card of the changes waiting for the plan
   "plan.rej.title": "Changes not on the server yet: the plan is not paid ({count})",
+  // #4821: the document view on the web (DS Б11)
+  "doc.view.print": "Print / PDF",
+  "doc.view.actual": "Actual size",
+  "doc.view.fit": "Fit to screen",
+  "ds.doc.view": "Document view",
+  "ds.doc.sample": "Sample document",
 };

@@ -1,7 +1,7 @@
 /**
  * Estimate (and, once signed, the contract) as a printable HTML page → PDF, in the CLIENT's language (rule 7).
  * Phone (iOS/Android): expo-print renders a PDF file, the share sheet saves or sends it (SMS / iMessage / WhatsApp / mail).
- * Web: the browser print dialog ("Save as PDF").
+ * Web: the document view (`ui/docViewer`, #4821); the browser print dialog ("Save as PDF") only from its «Печать / PDF».
  * Only client-visible data goes in (no costs). Text the contractor typed (line names, notes) goes as typed.
  * Layout and the company header are shared with the invoice and the receipt (docPdf.ts).
  */
@@ -16,6 +16,7 @@ import { lineTitleInline } from "./estimate/lineCard";
 import { signatureSvg } from "./signatureInk";
 import type { DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
+import { showDocument } from "@/ui/docViewStore";
 import type { PortalData } from "@/cloud/portal";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
 import { docDay, docMoney, docPage, docTime, esc, type DocOpts } from "./docPdf";
@@ -23,8 +24,8 @@ import { docCards, docNote, docSection, docSigs, docTable, docTotals, type DocRo
 import { pagesHtml } from "./docPages";
 import { clientRows } from "./clientLayout";
 
-/** not an animation: the print frame goes this long after the print dialog was opened, ms */
-const CLEANUP_MS = 1000;
+/** points in an inch — a unit, not a design value */
+const PT_PER_IN = 72;
 
 export interface EstimatePdfOpts extends DocOpts {
   /** company setting «Show unit prices» (docs/specs/07 §3.4); on by default */
@@ -173,25 +174,13 @@ export function estimateFileName(p: Pick<PortalData, "number" | "customer">): st
   return [p.number, last].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]/g, "").trim() || "Estimate";
 }
 
-/** Save/share the PDF (phone) or open the print dialog (web). */
+/**
+ * Save/share the PDF (phone). The web: the document view (#4821, DS Б11) — nothing prints by itself, «Печать / PDF» is a press
+ * inside it, in the document's own language (rule 7).
+ */
 export async function saveEstimatePdf(html: string, fileName: string): Promise<void> {
   if (Platform.OS === "web") {
-    const frame = document.createElement("iframe");
-    frame.style.position = "fixed";
-    frame.style.width = "0";
-    frame.style.height = "0";
-    frame.style.border = "0";
-    document.body.appendChild(frame);
-    const w = frame.contentWindow!;
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-    w.document.title = fileName;
-    setTimeout(() => {
-      w.focus();
-      w.print();
-      setTimeout(() => frame.remove(), CLEANUP_MS);
-    }, 250);
+    showDocument({ html, title: fileName });
     return;
   }
   const { uri } = await Print.printToFileAsync({ html });
@@ -202,9 +191,10 @@ export async function saveEstimatePdf(html: string, fileName: string): Promise<v
  * «Открыть» a document — to LOOK at it first (founder 18.11, #2157: «Нажимаю „Открыть“ — он сразу предлагает их
  * отправить»). A phone: the system's document view (expo-print `printAsync` — the pages to scroll and zoom; send, save or
  * print from there by its own share button); `page` — the sheet's own size in points, margins 0. The web: the browser's
- * print preview, as before. Sending the file at once stays `saveEstimatePdf` («Отправить»).
+ * document view (#4821, founder 19.12: «я пытаюсь открыть документ он сразу хочет его печатать») — the sheet, «Печать / PDF»
+ * inside. Sending the file at once stays `saveEstimatePdf` («Отправить»).
  */
 export async function openPdfPreview(html: string, fileName: string, page?: { width: number; height: number }): Promise<void> {
-  if (Platform.OS === "web") return saveEstimatePdf(html, fileName);
+  if (Platform.OS === "web") return showDocument({ html, title: fileName, pageWIn: page ? page.width / PT_PER_IN : undefined });
   await Print.printAsync(page ? { html, width: page.width, height: page.height, margins: { top: 0, bottom: 0, left: 0, right: 0 } } : { html });
 }

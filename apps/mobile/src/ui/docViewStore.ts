@@ -1,0 +1,32 @@
+/**
+ * The document view's state (#4821, DS Б11) without react-native: `showDocument` is called by `features/estimatePdf.ts` (and so by
+ * unit tests in node), the view (`docViewer.tsx`) listens. One document at a time.
+ */
+import type { DocLang } from "@/i18n/translate";
+
+export interface ShownDoc {
+  /** the document as one HTML page (docPage) */
+  html: string;
+  /** the name over the sheet and the file name «Save as PDF» offers */
+  title: string;
+  /** the sheet's width in inches when it is not Letter (the shop drawings) */
+  pageWIn?: number;
+  /** the view's language; not given — the document's own `<html lang>` (rule 7), else the app's */
+  lang?: DocLang;
+}
+
+let current: ShownDoc | null = null;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+export const subscribeDocument = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+export const readDocument = () => current;
+
+/** Opens the document in the viewer (web). Nothing prints. */
+export function showDocument(doc: ShownDoc): void {
+  current = doc;
+  emit();
+}
+export function closeDocument(): void {
+  current = null;
+  emit();
+}

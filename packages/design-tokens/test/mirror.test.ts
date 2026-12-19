@@ -216,6 +216,7 @@ describe("print tokens mirror print.css (docs/specs/07 §2.2 В, §3.4)", () => 
     expect(norm(print.rule)).toBe(norm(v("print-rule")));
     expect(norm(print.okText)).toBe(norm(v("print-ok-text")));
     expect(print.pagePadMm).toBe(px("print-page-pad-mm"));
+    expect(print.pageWIn).toBe(px("print-page-w-in"));
     expect(print.fontPt).toEqual({ title: px("print-fs-title"), heading: px("print-fs-heading"), body: px("print-fs-body"), small: px("print-fs-small") });
   });
   it.each(["classic", "modern", "compact"] as const)("%s style", (name) => {

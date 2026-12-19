@@ -9,7 +9,7 @@ const read = (...p: string[]) => readFileSync(join(__dirname, "..", ...p), "utf8
 describe("design system: ConfirmDialog (DS Б3, #2381)", () => {
   it("is in src/ui, in the showcase «Окна» and marked done in DS §8.1", () => {
     expect(read("src", "ui", "confirmDialog.tsx")).toMatch(/export function ConfirmDialog/);
-    expect(read("src", "features", "showcase", "registry.ts")).toMatch(/components: \["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog"\]/);
+    expect(read("src", "features", "showcase", "registry.ts")).toMatch(/components: \["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog"[,\]]/);
     expect(read("src", "features", "showcase", "Windows.tsx")).toMatch(/useConfirm\(\)/);
     expect(read("..", "..", "design", "gorix-ds", "GORIX-DS.md")).toMatch(/\| `ConfirmDialog` \+ `useConfirm` \| диалог подтверждения \| да \| ✅/);
   });

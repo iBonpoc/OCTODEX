@@ -760,6 +760,8 @@ export const print = {
   rule: "rgba(20,22,30,0.14)",
   okText: "#176428",
   pagePadMm: 14,
+  /** the paper's width, in: US Letter — the sheet in the web's document view (#4821, DS Б11) */
+  pageWIn: 8.5,
   fontPt: { title: 18, heading: 11, body: 9.5, small: 9 },
   styles: printStyles,
   /** #1324 (docs/specs/41): an estimate's PDF is a CA home-improvement contract — no text below minPt, a section heading at
