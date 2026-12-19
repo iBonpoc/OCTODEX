@@ -155,9 +155,12 @@ exports.run = async (h) => {
   // PR6 — the lead (director)
   await h.seed("octo.role.v1", "director");
   await h.go("/lead/l1");
-  await tid("lead").waitFor({ timeout: 8000 });
-  h.expect(/555-0170/.test(await tid("lead").innerText()), "the lead's contact row: the phone (the name is the big title)");
-  for (const c of ["call", "sms", "map"]) h.expect((await count(`lead-${c}`)) === 1, `the lead's row: the ${c} circle`);
+  // #4692 (SPEC 18.12): on a phone the lead's Call · Text · Route are the card's bottom bar (no phone on the card); 820/1280 keep the row
+  const phone = h.layout.width < 820;
+  await tid(phone ? "lead-bar" : "lead").waitFor({ timeout: 8000 });
+  if (phone) h.expect((await count("lead")) === 0, "390: no contact row on the card — the bar holds Call · Text · Route");
+  else h.expect(/555-0170/.test(await tid("lead").innerText()), "the lead's contact row: the phone (the name is the big title)");
+  for (const c of ["call", "sms", "map"]) h.expect((await count(`lead-${c}`)) === 1, `the lead's ${phone ? "bar" : "row"}: ${c}`);
   h.expect((await count("lead-mail")) === 0, "no row of four words: the mail is in «⌄»");
   h.expect(/Новый/.test(await tid("lead-screen-subtitle").innerText()), "the lead's status a line under the name (design review PR6)");
   {
@@ -176,7 +179,7 @@ exports.run = async (h) => {
   if (h.layout.width >= 1280) {
     const room = await tid("lead-screen-room").boundingBox();
     const fold = await tid("lead-fold").boundingBox();
-    const row = await tid("lead").boundingBox();
+    const row = await tid("lead").boundingBox(); // 1280: the contact row (the bar is a phone's)
     h.expect(room && room.width >= 359 && fold.x + fold.width <= room.x + 0.5 && row.x + row.width <= room.x + 0.5, `the lead at 1280: «⌄» and the row left of the empty 360 (${JSON.stringify({ room, fold: fold.x + fold.width, row: row.x + row.width })})`);
   } else h.expect((await p.getByTestId("lead-screen-room").count()) === 0, "390 / 820: no empty room on the right");
   await tid("lead-screen-more").getByRole("button").first().click();
