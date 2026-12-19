@@ -17,6 +17,7 @@ import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
 import { totalsRows } from "@/features/estimate/totalsRows";
 
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
+import { UnsavedAskSheet } from "@/ui/unsavedAskSheet";
 import { SECTIONS } from "./registry";
 
 // a sample estimate for «Итого ˅» (тестовые цены, rule 9): a line, an add-on, a 10 % discount and deposit
@@ -42,7 +43,10 @@ export function ButtonsSection() {
   // `iconTurn` (#4101): a compass — the icon turned live; a press turns it 36° and back
   const turn = useSharedValue(Math.PI / 5);
   const [barOpen, setBarOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const { money } = useI18n();
+  // #4661 PR-3 (DS §7.4): a press whose work goes — a send that answers in 1.5 s
+  const work = () => new Promise<void>((res) => setTimeout(() => { press(); res(); }, 1500));
   const sampleTotals = computeCustomOption(SAMPLE, SAMPLE_SETTINGS);
   const rows = totalsRows({ totals: sampleTotals, allOptional: computeAllOptional(SAMPLE, SAMPLE_SETTINGS), own: true, costKnown: true });
   const press = () => setN((x) => x + 1);
@@ -64,6 +68,28 @@ export function ButtonsSection() {
         </View>
         <T v="caption" tone="mut">{t("ds.btn.hint", { scale: motion.pressScale, hit: size.hitMin })}</T>
       </Card>
+      {/* #4661 PR-3: the button that works (DS §7.4) and the one question about unsaved work (DS Б1) */}
+      <Card>
+        <View testID="showcase-btn-busy" style={{ gap: space[2] }}>
+          <T v="heading">{t("ds.btn.busy")}</T>
+          <T v="caption" tone="mut">{t("ds.btn.busyHint")}</T>
+          <Button testID="showcase-btn-busy-ok" label={t("ds.btn.busyOk")} full waits onPress={work} />
+        </View>
+      </Card>
+      <Card>
+        <View testID="showcase-btn-ask-card" style={{ gap: space[2] }}>
+          <T v="heading">{t("ds.btn.askTitle")}</T>
+          <T v="caption" tone="mut">{t("ds.btn.askHint")}</T>
+          <Button testID="showcase-btn-ask" label={t("ds.btn.ask")} variant="secondary" full onPress={() => setAskOpen(true)} />
+        </View>
+      </Card>
+      <UnsavedAskSheet
+        visible={askOpen}
+        text={t("unsaved.screenText")}
+        onSave={() => setAskOpen(false)}
+        onDiscard={() => setAskOpen(false)}
+        onKeep={() => setAskOpen(false)}
+      />
       <Card>
         <View testID="showcase-btn-actionbar" style={{ gap: space[2] }}>
           <T v="heading">{t("ds.btn.bar")}</T>

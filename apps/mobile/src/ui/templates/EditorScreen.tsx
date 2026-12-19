@@ -1,6 +1,6 @@
 /**
  * Шаблон «Редактор» (BUILD-PLAN §1 поток Г, DS §12.3): Новый клиент, Смета, Выезд-форма.
- * Guarantees: «‹ назад» at the top left — with unsaved changes (`dirty`) it asks «Выйти без сохранения?» first (rule 5);
+ * Guarantees: «‹ назад» at the top left — with unsaved changes (`dirty`) it asks «Сохранить изменения?» first (rule 5, DS Б1);
  * so does every other «back» (the iOS swipe, the Android system «Назад», the browser's back — #2853, ./leaveGuard.ts);
  * «⋯» the last on the right; the fields (`children`: FieldGroup / FieldRow) in the form column; ONE main step — `save` is a single
  * slot, pinned at the bottom (MainStep "bar", DS §8.9, #3348: the hint over the button, the button 44 across the bar); where the screen
@@ -45,12 +45,14 @@ export function EditorScreen(p: EditorScreenProps) {
   const bar = useFooterShown();
   const noBar = p.preview ? false : !bar;
   // #2853: every «back» with edits asks first (./useLeaveGuard.tsx)
-  const { back, lift, sheet } = useLeaveGuard({ dirty: p.dirty, back: p.back, preview: p.preview });
+  // #4661 PR-3: the question's «Сохранить» is the screen's own main step — a missing field still shows why and the screen stays
+  const { back, lift, sheet } = useLeaveGuard({ dirty: p.dirty, back: p.back, preview: p.preview, save: () => doSave() });
   // a ready main step (a save) leaves the screen itself: the guard steps aside for it
-  const save: MainAction = { ...p.save, onPress: () => {
+  function doSave() {
     if (stepLeaves(p.save)) lift();
     p.save.onPress();
-  } };
+  }
+  const save: MainAction = { ...p.save, onPress: doSave };
   const layout = templateLayout("editor", { back: true, more: !!p.more?.length, main: p.save, second: p.second, total: p.total, summary: !!p.summary, noBar });
   const items = useMemo(() => moreItems(p.more, p.second, p.total, false, p.save.reason), [p.more, p.second, p.total, p.save.reason]);
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore?.(k));

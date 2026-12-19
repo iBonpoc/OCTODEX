@@ -58,7 +58,8 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the template differs from what opened;
   // after «Сохранить» or «В архив» the screen goes on its own (`lift`)
   const [opened] = useState(() => JSON.stringify(tpl));
-  const guard = useLeaveGuard({ dirty: !ro && JSON.stringify(tpl) !== opened, back: backToList });
+  // #4661 PR-3: the question's «Сохранить» — the template's own save (no name or no item — the form stays and says why)
+  const guard = useLeaveGuard({ dirty: !ro && JSON.stringify(tpl) !== opened, back: backToList, save: () => save() });
   const back = () => {
     guard.lift();
     backToList();
