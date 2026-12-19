@@ -129,17 +129,6 @@ const MULTI_TAP_MS = motion.durSlow * 2;
 const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
-/** the name in the header (#1274): a button that SHRINKS; no icon, and without its plate the right padding is a small step (#4112, design-reviewer: +28 px for the name at 390 — the edge is not seen, the touch zone stays) — a long name is cut (not linked yet — «Привязать», DS §19а, #1665: whole at 390) with «…» in its own width, never under the icons beside it */
-function NameButton({ label, a11y, onPress, filled }: { label: string; /** read aloud instead of the shown words (the short «Привязать» says the whole «…к лиду или клиенту», #4095) */ a11y?: string; onPress: () => void; filled?: boolean }) {
-  const { c } = useTheme();
-  return (
-    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? label} visibleHeight={component.button.phone} containerStyle={{ flexShrink: 1, minWidth: 0 }}
-      style={{ height: component.button.phone, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1], paddingLeft: space[3], paddingRight: filled ? space[3] : space[1], borderRadius: radius.pill, backgroundColor: filled ? c.surf2 : "transparent", borderWidth: filled ? 1 : 0, borderColor: c.bd }}>
-      <T v="button" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
-    </Press>
-  );
-}
-
 /** one cell of the canvas toolbar (spec 33 П20.8; #1274, founder 12.11: «без длинных надписей, значки»): a 36 circle (44 to touch, rule 3), ONLY the picture —
  *  its word is read aloud (`accessibilityLabel`), shown on the web by `title`, and written over it on a long press (`ToolHint`, a bubble for a moment).
  *  `body` replaces the icon (the storey: «Эт N» in its colour) */
@@ -617,6 +606,12 @@ function DrawCanvas() {
     const ls = sc ? fitLabels(sc, d, v0, { th: 0, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
     return clearOfCompass((m) => (ls.length ? fitTurned(pts, s, m, 0, ls) : fitView(pts, s, m)), pts, 0, s);
   }, [clearOfCompass, freeInsets]);
+  /** #4750: the view is away from the whole drawing — «Весь рисунок» shows; near it (a few px) it does not */
+  const away = useMemo(() => {
+    if (!view || !size.w || !drawing.runs.length) return false;
+    const f = fit(drawing, size);
+    return !!f && (Math.abs(f.k - view.k) > f.k * 0.02 || Math.abs(f.ox - view.ox) > space[2] || Math.abs(f.oy - view.oy) > space[2]);
+  }, [view, size, drawing, fit]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -1819,7 +1814,6 @@ function DrawCanvas() {
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
     ...(estMain ? [{ key: "done" as const, label: t("mod.gutters.view.title"), icon: "ruler" as const, testID: "draw-who-done" }] : []),
-    { key: "fit", label: t("mod.gutters.draw.fit"), icon: "expand" },
     // what a double tap opens, as a row too (a screen reader has no double tap, a phone on its side has no panel): the properties of the
     // picked gutter / downspout; «Gutter end · L/R» are rows of that window (#4100), not of this menu
     ...(canSave && sel && !wide ? [{ key: "props" as const, label: t("mod.gutters.attr.props"), icon: "sliders" as const }] : []),
@@ -1837,7 +1831,6 @@ function DrawCanvas() {
   ];
   const onWho = (k: WhoKey) => {
     if (k === "done") return void done();
-    if (k === "fit") { if (size.w) setView(fit(drawing, size)); return; }
     if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
     if (k === "newdef") return openNew(cur.current.tool);
     if (k === "layers") return setMoreSheet(k);
@@ -2211,14 +2204,14 @@ function DrawCanvas() {
               // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
               // name; never an empty pin
               <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
-                <NameButton label={head.label} a11y={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} onPress={() => router.push(head.href as never)} />
+                <Button label={head.label} accessibilityLabel={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} variant="ghost" shrink style={{ paddingHorizontal: space[2] }} onPress={() => router.push(head.href as never)} />
               </View>
             ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
                 {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412).
                     #4095: the founder's words «Привязать к лиду или клиенту» where they fit — the computer (1280); at 820 the side panel leaves
                     the header too narrow (it was cut «…к лиду или кл…»), there and on the phone «Привязать»; read aloud whole everywhere */}
-                <NameButton label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} a11y={t("mod.gutters.draw.toLeadFull")} filled onPress={() => setLinkSheet(true)} />
+                <Button label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} accessibilityLabel={t("mod.gutters.draw.toLeadFull")} variant="secondary" shrink style={{ paddingHorizontal: space[3] }} onPress={() => setLinkSheet(true)} />
               </View>
             ) : (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
@@ -2253,10 +2246,10 @@ function DrawCanvas() {
               <View testID={`draw-estimate-${estNow.kind === "open" && estNow.signed ? "signed" : estNow.kind}`}>
                 {/* one word on every width (rule 34; design-review №2: «Сделать смету» left «Kev…» of the name at 390); no icon — the
                     client's name stays whole at 390 (e2e 4111 С6, 4129 С2: «Смета» is narrower than «Готово» was) */}
-                <Button label={t("mod.gutters.draw.est")} accessibilityLabel={t(estNow.kind === "make" ? "mod.gutters.est.make" : estNow.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void leaveBy(() => {}, true)} />
+                <Button label={t("mod.gutters.draw.est")} accessibilityLabel={t(estNow.kind === "make" ? "mod.gutters.est.make" : estNow.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open")} variant={winShown ? "secondary" : "primary"} size="bar" oneLine onPress={() => void leaveBy(() => {}, true)} />
               </View>
             ) : (
-              <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void done()} /></View>
+              <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown ? "secondary" : "primary"} size="bar" oneLine onPress={() => void done()} /></View>
             )
           ) : null}
         </RowView>
@@ -2497,6 +2490,12 @@ function DrawCanvas() {
             onPress={turnNext}
             onLongPress={turnNorth}
           /></View>
+        </View>
+      ) : null}
+      {/* #4750 (founder 19.12: «Весь рисунок» in «⋯» is a double): a button under the compass, only while the view is away from the whole drawing */}
+      {drawing.runs.length && compassAt && away ? (
+        <View pointerEvents="box-none" style={{ position: "absolute", top: compassAt.y1 + space[2], right: ins.right + space[3] + panelSide }}>
+          <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (size.w) setView(fit(drawing, size)); }} /></View>
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
