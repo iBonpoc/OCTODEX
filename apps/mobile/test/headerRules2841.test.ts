@@ -86,7 +86,7 @@ describe("#2841 object headers (review design/crm)", () => {
   });
   it("the property screen has no column right of the rule (no head.sub)", () => {
     const s = read("src/app/property/[id].tsx");
-    expect(s).toMatch(/subtitle=\{propertyHead\(p\)\.subtitle\}/);
+    expect(s).toMatch(/subtitle=\{\[propertyHead\(p\)\.subtitle/);
     expect(s).not.toMatch(/head=\{\{ kind: "object", sub:/);
   });
   it("a visit (вариант B, #3975): the day big, «Выезд» in the line over it; the hours, the tech and the client a whole line under it", () => {
