@@ -24826,8 +24826,8 @@ select tst.ok(public.portal_accept('tok_t776_1_0123456789abcdef', '77620000-0000
 update public.company_plans set read_only_since = now() - interval '2 days' where company_id = 'ca000000-0000-0000-0000-000000000000';
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(not (public.portal_plan('tok_t776_2_0123456789abcdef') ->> 'can_sign')::boolean
-          and (public.portal_plan('tok_t776_2_0123456789abcdef') ->> 'sign_until')::timestamptz < now(),
-  'T776 after the day the page may not sign; sign_until has passed');
+          and public.portal_plan('tok_t776_2_0123456789abcdef') -> 'sign_until' = 'null'::jsonb,
+  'T776 after the day the page may not sign and learns no date (sign_until null: nobody with the link sees when the plan stopped)');
 select tst.fails_like($q$select public.portal_accept('tok_t776_2_0123456789abcdef', '77620000-0000-4000-8000-000000000002', null, 'T776 Late', 'M0 0 L5 5', true)$q$,
   '%not available right now%', 'T776 after the day the client''s signature is refused');
 :as_owner_b

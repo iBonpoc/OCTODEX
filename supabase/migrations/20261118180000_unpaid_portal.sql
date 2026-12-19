@@ -5,7 +5,7 @@
 --   (the insert of estimate_approvals / change_order_approvals is refused after it, PT402 hint 'tariff'); paying an
 --   invoice already sent — the whole term (as before: the payment path is not refused). The day counts from the moment the
 --   company stopped writing (app.company_read_only_from). The page learns the window from public.portal_plan(p_token) →
---   {can_sign, sign_until}; hiding «Sign» is the screen's work (zone г).
+--   {can_sign, sign_until} (the date only while it may sign); hiding «Sign» is the screen's work (zone г).
 --   After the client signs an estimate the job and the invoices come with the contractor's countersign — a write of the
 --   company, refused until the plan is paid (spec 44 §7.2: the actions wait for the payment). A change order the client
 --   approves inside the day makes its invoice at once (the director's default (а), 19.12).
@@ -173,8 +173,12 @@ begin
   if v_company is null or app.company_closed(v_company) then
     return null;
   end if;
+  -- the date only while the page may still sign: after the window nobody with the link learns when the plan stopped
+  if not app.company_sign_open(v_company) then
+    return jsonb_build_object('can_sign', false, 'sign_until', null);
+  end if;
   v_until := app.company_read_only_from(v_company) + interval '1 day';
-  return jsonb_build_object('can_sign', app.company_sign_open(v_company), 'sign_until', v_until);
+  return jsonb_build_object('can_sign', true, 'sign_until', v_until);
 end $$;
 revoke all on function public.portal_plan(text) from public, anon, authenticated;
 grant execute on function public.portal_plan(text) to anon, authenticated;
