@@ -2,9 +2,8 @@
  * A document on the whole screen — to LOOK at it first (#4821; founder 19.12: «Во многих местах я пытаюсь открыть документ он сразу
  * хочет его печатать»; #2157: «Открыть» — чтобы сначала посмотреть). The web only: the phone keeps the system's own document view
  * (expo-print) and share sheet. DS Б11 «Просмотр документа»: `FullscreenOverlay`; top bar «✕» left, the document's name, «Печать / PDF»
- * right — the only way to the browser's print dialog (there «Save as PDF»; nothing prints by itself). Narrower than the paper (a
- * phone): the document reads at the screen's width, «Лист целиком» shows the whole sheet; wider: the sheet itself (`print.pageWIn`,
- * or the document's wider sheet).
+ * right — the only way to the browser's print dialog (there «Save as PDF»; nothing prints by itself). The sheet is the paper itself —
+ * A4 (`print.page`, founder 19.12: «Это должен быть четко А4 лист»), in whole pages, fitted to the screen; «Увеличить» — actual size.
  * One host (`DocViewerHost` in the root layout); `showDocument` opens it from any code, like the camera's question.
  */
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -18,11 +17,9 @@ import { Button, IconButton } from "./controls";
 import { FullscreenOverlay } from "./overlays";
 import { T } from "./primitives";
 import { RowView } from "./surfaces";
-import { docLang, readsAtWidth, screenHtml, sheetScale } from "./docViewRule";
+import { docLang, mmToPx, screenHtml, sheetHeight, sheetScale } from "./docViewRule";
 import { closeDocument, openedCount, readDocument, subscribeDocument, type ShownDoc } from "./docViewStore";
 
-/** CSS: px in an inch — a unit, not a design value */
-const CSS_PX_PER_IN = 96;
 
 export function DocViewerHost() {
   const doc = useSyncExternalStore(subscribeDocument, readDocument, readDocument);
@@ -52,25 +49,21 @@ function DocViewer({ doc, onClose }: { doc: ShownDoc; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const frame = useRef<HTMLIFrameElement | null>(null);
+  const paper = doc.page ?? P.page;
+  const sheetW = Math.round(mmToPx(paper.wMm));
+  const pageH = mmToPx(paper.hMm);
   const room = width - 2 * space[3];
-  const baseW = Math.round((doc.pageWIn ?? P.pageWIn) * CSS_PX_PER_IN);
-  const narrow = readsAtWidth(room, baseW);
-  // a phone: read at the screen's width (the text keeps its size); «Лист целиком» — the whole sheet, fitted
-  const [whole, setWhole] = useState(false);
-  const reading = narrow && !whole;
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const sheetW = reading ? room : (size?.w ?? baseW);
-  const k = reading ? 1 : sheetScale(room, sheetW);
+  // the sheet is always the paper itself — A4 (founder 19.12: «четко А4 лист»), fitted to the screen; «Увеличить» — its actual size
+  const [actual, setActual] = useState(false);
+  const [contentH, setContentH] = useState<number | null>(null);
+  const k = sheetScale(room, sheetW, actual);
+  const h = contentH === null ? pageH : sheetHeight(contentH, pageH);
+  const smaller = sheetScale(room, sheetW) < 1;
   const loaded = () => {
     const d = frame.current?.contentDocument;
     if (!d) return;
     d.title = doc.title;
-    const el = d.documentElement;
-    setSize({ w: reading ? room : Math.max(baseW, el.scrollWidth), h: el.scrollHeight });
-  };
-  const switchView = () => {
-    setSize(null);
-    setWhole((w) => !w);
+    setContentH(d.documentElement.scrollHeight);
   };
   const print = () => {
     const w = frame.current?.contentWindow;
@@ -78,7 +71,6 @@ function DocViewer({ doc, onClose }: { doc: ShownDoc; onClose: () => void }) {
     w.focus();
     w.print();
   };
-  const h = size?.h ?? 0;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <RowView style={{ minHeight: component.header.bar, paddingHorizontal: space[2], justifyContent: "space-between" }}>
@@ -88,37 +80,38 @@ function DocViewer({ doc, onClose }: { doc: ShownDoc; onClose: () => void }) {
             {doc.title}
           </T>
         </View>
-        <Button label={t("doc.view.print")} icon="invoice" variant="secondary" onPress={print} disabled={!size} testID="doc-view-print" />
+        <Button label={t("doc.view.print")} icon="invoice" variant="secondary" onPress={print} disabled={contentH === null} testID="doc-view-print" />
       </RowView>
-      {narrow ? (
+      {smaller ? (
         <RowView style={{ justifyContent: "center" }}>
           <Button
-            label={whole ? t("doc.view.read") : t("doc.view.page")}
-            icon="expand"
+            label={actual ? t("doc.view.page") : t("doc.view.zoom")}
+            icon={actual ? "pinch" : "expand"}
             variant="ghost"
-            onPress={switchView}
+            onPress={() => setActual((a) => !a)}
             testID="doc-view-mode"
           />
         </RowView>
       ) : null}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space[3], alignItems: "center" }}>
-        {!size ? <ActivityIndicator testID="doc-view-wait" color={c.mut} /> : null}
-        <View
-          testID="doc-view-sheet"
-          style={{ width: sheetW * k, height: h * k, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: P.paper, overflow: "hidden" }}
-        >
-          <View style={{ width: sheetW, height: h, transform: [{ scale: k }], transformOrigin: "top left" } as object}>
-            {createElement("iframe", {
-              key: reading ? "read" : "page",
-              ref: frame,
-              srcDoc: screenHtml(doc.html, reading ? `${space[3]}px` : undefined),
-              title: doc.title,
-              onLoad: loaded,
-              "data-testid": "doc-view-frame",
-              style: { width: sheetW, height: h, border: 0, display: "block", background: P.paper },
-            })}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space[3] }}>
+        {contentH === null ? <ActivityIndicator testID="doc-view-wait" color={c.mut} /> : null}
+        <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
+          <View
+            testID="doc-view-sheet"
+            style={{ width: sheetW * k, height: h * k, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: P.paper, overflow: "hidden" }}
+          >
+            <View style={{ width: sheetW, height: h, transform: [{ scale: k }], transformOrigin: "top left" } as object}>
+              {createElement("iframe", {
+                ref: frame,
+                srcDoc: screenHtml(doc.html),
+                title: doc.title,
+                onLoad: loaded,
+                "data-testid": "doc-view-frame",
+                style: { width: sheetW, height: h, border: 0, display: "block", background: P.paper },
+              })}
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </ScrollView>
     </View>
   );

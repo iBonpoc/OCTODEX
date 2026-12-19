@@ -6919,7 +6919,7 @@ export const en: Dict = {
   // #4821: the document view on the web (DS Б11)
   "doc.view.print": "Print / PDF",
   "doc.view.page": "Whole page",
-  "doc.view.read": "Fit text to screen",
+  "doc.view.zoom": "Zoom in",
   "ds.doc.view": "Document view",
   "ds.doc.sample": "Sample document",
 };

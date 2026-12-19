@@ -9,8 +9,8 @@ export interface ShownDoc {
   html: string;
   /** the name over the sheet and the file name «Save as PDF» offers */
   title: string;
-  /** the sheet's width in inches when it is not Letter (the shop drawings) */
-  pageWIn?: number;
+  /** the paper, mm, when it is not A4 (the shop drawings' 11 × 17 in) */
+  page?: { wMm: number; hMm: number };
   /** the view's language; not given — the document's own `<html lang>` (rule 7), else the app's */
   lang?: DocLang;
 }

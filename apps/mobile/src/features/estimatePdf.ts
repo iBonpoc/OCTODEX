@@ -24,8 +24,10 @@ import { docCards, docNote, docSection, docSigs, docTable, docTotals, type DocRo
 import { pagesHtml } from "./docPages";
 import { clientRows } from "./clientLayout";
 
-/** points in an inch — a unit, not a design value */
-const PT_PER_IN = 72;
+/** mm in a point (25.4 mm in an inch of 72 pt) — a unit, not a design value */
+const MM_PER_PT = 25.4 / 72;
+/** the paper in points for expo-print (it takes pt): A4 (`print.page`; founder 19.12, #4821: «Это должен быть четко А4 лист») */
+const A4_PT = { width: P.page.wMm / MM_PER_PT, height: P.page.hMm / MM_PER_PT };
 
 export interface EstimatePdfOpts extends DocOpts {
   /** company setting «Show unit prices» (docs/specs/07 §3.4); on by default */
@@ -183,7 +185,7 @@ export async function saveEstimatePdf(html: string, fileName: string): Promise<v
     showDocument({ html, title: fileName });
     return;
   }
-  const { uri } = await Print.printToFileAsync({ html });
+  const { uri } = await Print.printToFileAsync({ html, ...A4_PT });
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: fileName });
 }
 
@@ -195,6 +197,6 @@ export async function saveEstimatePdf(html: string, fileName: string): Promise<v
  * inside. Sending the file at once stays `saveEstimatePdf` («Отправить»).
  */
 export async function openPdfPreview(html: string, fileName: string, page?: { width: number; height: number }): Promise<void> {
-  if (Platform.OS === "web") return showDocument({ html, title: fileName, pageWIn: page ? page.width / PT_PER_IN : undefined });
-  await Print.printAsync(page ? { html, width: page.width, height: page.height, margins: { top: 0, bottom: 0, left: 0, right: 0 } } : { html });
+  if (Platform.OS === "web") return showDocument({ html, title: fileName, page: page ? { wMm: page.width * MM_PER_PT, hMm: page.height * MM_PER_PT } : undefined });
+  await Print.printAsync(page ? { html, width: page.width, height: page.height, margins: { top: 0, bottom: 0, left: 0, right: 0 } } : { html, ...A4_PT });
 }

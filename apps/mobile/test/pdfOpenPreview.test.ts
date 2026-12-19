@@ -24,7 +24,11 @@ describe("unit:pdfOpenPreview — «Открыть» shows, «Отправить
   it("«Открыть»: the document's view, no share sheet", async () => {
     const { openPdfPreview } = await import("../src/features/estimatePdf");
     await openPdfPreview("<p>doc</p>", "Doc");
-    expect(calls).toEqual(['print {"html":"<p>doc</p>"}']);
+    // #4821: the paper is A4 — 595.3 × 841.9 pt
+    expect(calls).toHaveLength(1);
+    const o = JSON.parse(calls[0]!.slice("print ".length));
+    expect(o.html).toBe("<p>doc</p>");
+    expect([o.width, o.height].map(Math.round)).toEqual([595, 842]);
   });
   it("«Открыть» the shop drawings: their own page size, margins 0", async () => {
     const { openShopPdf } = await import("../src/modules/gutters/view/shop/savePdf");
@@ -45,7 +49,9 @@ describe("unit:pdfOpenPreview — the web: «Открыть» and «PDF» show t
     const { openPdfPreview, saveEstimatePdf } = await import("../src/features/estimatePdf");
     const { readDocument } = await import("../src/ui/docViewStore");
     await openPdfPreview("<p>web</p>", "Doc", { width: 792, height: 1224 });
-    expect(readDocument()).toEqual({ html: "<p>web</p>", title: "Doc", pageWIn: 11 });
+    expect(readDocument()).toMatchObject({ html: "<p>web</p>", title: "Doc" });
+    expect(readDocument()?.page?.wMm).toBeCloseTo(279.4); // 11 in
+    expect(readDocument()?.page?.hMm).toBeCloseTo(431.8); // 17 in
     await saveEstimatePdf("<p>inv</p>", "Invoice");
     expect(readDocument()).toEqual({ html: "<p>inv</p>", title: "Invoice" });
     expect(calls).toEqual([]);
