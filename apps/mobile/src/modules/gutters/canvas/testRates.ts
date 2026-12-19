@@ -22,3 +22,12 @@ export const TEST_RATES: PreviewRates = {
   "labor.ft": 300, // образец
   "labor.ea": 2500, // образец
 };
+
+/**
+ * #4704: a part's own sample price, cents a piece, where its section's rate is $0 and the founder's list has no row (rule 9): a wall
+ * anchor is a line of the client's estimate on any wall now (the founder 19.12: «2 идут в стену, они вместе с дюбелем») — never
+ * «нет цены» in a new company's draft. The $ under the drawing stays by `TEST_RATES`.
+ */
+export const SAMPLE_PART_CENTS: Readonly<Record<string, number>> = {
+  anchor: 25, // образец
+};

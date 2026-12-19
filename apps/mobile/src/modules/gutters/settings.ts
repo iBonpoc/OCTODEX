@@ -401,8 +401,9 @@ interface NumRule { min: number; max: number; def: number; step: number }
 export const RULE_NUMS = {
   storyFt: { min: 8, max: 20, def: 10, step: 1 },
   hangerSpacingIn: { min: 12, max: 36, def: 24, step: 2 },
-  /** a fixed waste, feet, for EVERY gutter stock (#1355, founder 14.11: «на каждый вид желоба берём 10 фит запас»); 0 — «без запаса» */
-  wasteFt: { min: 0, max: 100, def: 10, step: 1 },
+  /** a fixed waste, feet, for EVERY gutter stock (#1355); 0 — «без запаса», the default since #4704 (the founder 19.12: «стандартно давай
+   *  будет запас… 0. Но где-то должна быть строка такая, что типа запас») — the «Запас» row stays */
+  wasteFt: { min: 0, max: 100, def: 0, step: 1 },
   /** an INSIDE (and a bay) field-cut corner takes this much gutter, inches. Stays 0–12 until rule 16 step 2: a phone with the old app reads a value above 12 as «out of range» and takes 6 — two devices of one company would buy differently (review of #1381) */
   cutCornerIn: { min: 0, max: 12, def: 6, step: 1 },
   /** an OUTSIDE field-cut corner (#1355, founder 13.11: «для наружного 14 инчей. Для внутреннего 6 инчей»): 14 does not fit 0–12, hence 0–24 here, in a new field the old app does not read */
@@ -416,6 +417,8 @@ export const RULE_NUMS = {
   /** #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку»): gutter stock a splash guard made of the coil takes, inches */
   splashCoilIn: { min: 6, max: 60, def: 30, step: 6 },
 } as const satisfies Record<string, NumRule>;
+/** #4704: «Запас» switched on with no feet of the company's own before takes these (the old default, #1355: «10 фит запас») */
+export const WASTE_ON_FT = 10;
 export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
   sealant: { min: 0, max: 6, def: 0, step: 1 },
@@ -503,7 +506,7 @@ export function readRules(raw: unknown): Rules {
     hangerSpacingIn: num(r.hangerSpacingIn, RULE_NUMS.hangerSpacingIn),
     hangerStepIn: Object.fromEntries(ALL_HANGERS.map((id) => [id, num(obj(r.hangerStepIn)[id], RULE_NUMS.hangerSpacingIn, num(r.hangerSpacingIn, RULE_NUMS.hangerSpacingIn))])),
     hangerExtra: bool(r.hangerExtra, d.hangerAtEnds),
-    // a company that chose «без запаса» before (the old `wastePct: 0`) keeps it; any other old percent is not read (rule 16): it gets the default 10 ft
+    // a company that chose «без запаса» before (the old `wastePct: 0`) keeps it; any other old percent is not read (rule 16): it gets the default (0 since #4704)
     wasteFt: r.wasteFt === undefined && r.wastePct === 0 ? 0 : num(r.wasteFt, RULE_NUMS.wasteFt),
     cutCornerIn: num(r.cutCornerIn, RULE_NUMS.cutCornerIn),
     cutCornerOutIn: num(r.cutCornerOutIn, RULE_NUMS.cutCornerOutIn),

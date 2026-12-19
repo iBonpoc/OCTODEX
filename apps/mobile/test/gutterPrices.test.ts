@@ -101,6 +101,9 @@ describe("создать позиции сразу — тестовые цены
     const inst = made.find((x) => x.attributes?.work === "install" && x.attributes.story === "1")!;
     expect(inst).toMatchObject({ kind: "labor", unit: "ft", priceCents: TEST_RATES["labor.ft"] });
     expect(testPriceCents({ section: "nope" as never, unit: "ea" })).toBe(0);
+    // #4704: a wall anchor (the consumables' sample rate is $0, the founder's list has no row) — its own sample, never «нет цены»
+    expect(testPriceCents({ section: "consumables", unit: "ea", attrs: { part: "anchor", anchor: "plastic" } })).toBe(25);
+    expect(testPriceCents({ section: "consumables", unit: "ea", attrs: { part: "screw" } })).toBe(0);
     // a material opens in the core's editor with the same price (cost × no tax × no markup)
     // #4178: the default gutter (5″ K .027 aluminum) — the founder's coil cost, 435 ÷ 2.6 rounded up; no tax, no markup (#2437)
     const gut = made.find((x) => x.attributes?.part === "gutter")!;
