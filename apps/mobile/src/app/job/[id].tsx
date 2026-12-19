@@ -312,6 +312,8 @@ export default function JobScreen() {
     payableCents: payTo ? payCents : 0,
     unbilled: restShown,
   });
+  const todayV = todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined;
+  const todayWhen = todayV ? `${day(todayV.start)} ${visitWhen(todayV, time, t("plan5.allDay"), false)}` : nextWhen;
   const label = (a: MainAction0) => mainLabel(t as never, a, moneyWhole);
   const step: Step | null = (() => {
     if (!main0) return null;
@@ -323,16 +325,20 @@ export default function JobScreen() {
       case "create_invoice":
         return { main: { label: label(main0), onPress: invoiceRest, reason: t("job6.why.rest"), testID: "job-next-rest" } };
       case "mark_done":
+        // an unfinished visit (a multi-day job, the crew is out today) — the office cannot close it: no main button, «⋯» tells why
+        if (!awaiting && completeBlock(db, j) !== null) return null;
         // the office closes a job whose visits are over («Нужен ещё выезд» beside it, in «⋯» on a phone)
         return office && awaiting
           ? { main: { label: t("job3.done.yes"), onPress: complete, reason: t("job3.done.ask"), testID: "job-next-close" }, second: servable ? { label: t("job3.done.more"), onPress: schedule, testID: "job-next-more" } : undefined }
           : { main: { label: label(main0), onPress: complete, reason: t("proto.job.completeWhy"), testID: "job-next-complete" } };
       case "on_my_way":
+        // the step is DONE here, by the same handler as «⋯» «Сообщить «В пути»» (which then leaves the menu)
+        return todayVisit ? { main: { label: label(main0), onPress: enRoute, reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
       case "arrived":
       case "start":
       case "finish_visit":
       case "reschedule":
-        return todayVisit ? { main: { label: label(main0), onPress: () => openVisit(todayVisit.id), reason: t("proto.job.nextVisit", { when: nextWhen, who: nextWho }), testID: "job-next-start" } } : null;
+        return todayVisit ? { main: { label: label(main0), onPress: () => openVisit(todayVisit.id), reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
       default:
         return null;
     }
@@ -370,7 +376,7 @@ export default function JobScreen() {
   const more: MoreAction = [
     // with the bar the step pair is gone from the summary — the awaiting-done question's second answer is here (one step — one place)
     ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
-    ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
+    ...(next && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
     // «Наряд» is the summary's «Открыть PDF» button only (design review 19.12: not twice)
     // the rest is billed from here when «Принять оплату» (the template: a balance first) is the main step — no dead end
     ...(restShown && step?.main.testID !== "job-next-rest" ? [{ key: "invoiceRest", label: t("w2b.job.rest"), icon: "invoice" as const, testID: "job-act-rest" }] : []),

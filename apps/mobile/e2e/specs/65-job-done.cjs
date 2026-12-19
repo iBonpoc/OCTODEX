@@ -62,9 +62,9 @@ exports.run = async (h) => {
   // an open visit: «Завершить работу» explains, closes nothing; no question while a visit is open
   await h.go(`/job/${job.id}`);
   h.expect((await p.getByTestId("job-next-close").count()) === 0, "no question while a visit is open");
-  // the template (#4810): with no visit of mine today the main step is «Завершить работу» itself; else it is in «⋯»
-  if ((await p.getByTestId("job-next-complete").locator("visible=true").count()) > 0) await p.getByTestId("job-next-complete").locator("visible=true").first().click();
-  else await more("job-act-complete");
+  // #4812 review: with an open visit the main button is NOT «Завершить работу» (it would only refuse); the refusal is told from «⋯»
+  h.expect((await p.getByTestId("job-next-complete").locator("visible=true").count()) === 0, "no «Завершить работу» as the main step while a visit is open");
+  await more("job-act-complete");
   await h.expectText(/Сначала завершите или отмените открытые выезды/, "why it is not closed");
   db = await h.db();
   h.expect(db.jobs.find((j) => j.id === job.id).status === "in_progress", "not closed with an open visit");

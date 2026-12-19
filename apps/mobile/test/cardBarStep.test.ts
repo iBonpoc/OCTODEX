@@ -23,6 +23,9 @@ describe("unit:visitTodayOf — today's open visit as the card sees it", () => {
   it("a paid or done visit is over — nothing today", () => {
     expect(at([visit({ step: "paid" }), visit({ id: "v2", step: "done" })])).toBeUndefined();
   });
+  it("a closed visit (no-show / closed by the server) is not a step: nothing today", () => {
+    expect(at([visit({ closed: true })])).toBeUndefined();
+  });
   it("two visits today: mine first, else the earliest", () => {
     const mine = visit({ id: "mine", start: "2026-12-19T23:00:00Z" });
     const other = visit({ id: "other", techId: "m2", assigneeIds: ["m2"], start: "2026-12-19T21:00:00Z" });
@@ -44,5 +47,24 @@ describe("unit:jobMain through the facts — the example of #4810", () => {
     const base = { status: "in_progress" as const, role: "tech" as const, payableCents: 0, unbilled: false };
     expect(jobMain({ ...base, visitToday: at([visit({ step: "en_route" })]) })).toEqual({ key: "arrived" });
     expect(jobMain({ ...base, visitToday: at([visit({ step: "on_site" })]) })).toEqual({ key: "start" });
+  });
+});
+
+describe("unit:jobMain — status × role × today's visit → the key the card maps to a handler", () => {
+  const base = { payableCents: 0, unbilled: false };
+  const cases: [string, "tech" | "director" | "dispatcher", Visit[], string | null][] = [
+    ["tech, mine, scheduled → on_my_way", "tech", [visit({})], "on_my_way"],
+    ["tech, mine, en_route → arrived", "tech", [visit({ step: "en_route" })], "arrived"],
+    ["tech, another's visit → no step of his", "tech", [visit({ techId: "m2", assigneeIds: ["m2"] })], null],
+  ];
+  for (const [name, role, vs, key] of cases)
+    it(name, () => {
+      const m = jobMain({ status: "scheduled", role, visitToday: at(vs), ...base });
+      expect(m?.key ?? null).toBe(key);
+    });
+  it("the card's id check: mine first by id", () => {
+    const mine = visit({ id: "mine" });
+    const other = visit({ id: "other", techId: "m2", assigneeIds: ["m2"], start: "2026-12-19T21:00:00Z" });
+    expect(at([other, mine])?.id).toBe("mine");
   });
 });

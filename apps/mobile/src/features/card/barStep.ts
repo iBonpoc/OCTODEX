@@ -6,12 +6,10 @@
  *   mainLabel    — the template's words for an action (`card.main.*`), «Collect $X» with the sum
  */
 import type { Visit } from "@/data/types";
-import { assigneesOf, dayDiffIn, type People } from "@/features/schedule";
+import { assigneesOf, dayDiffIn, isOpenVisit, type People } from "@/features/schedule";
 import { visitProblem } from "@/features/visitStatus";
 import type { MainAction, VisitToday } from "./mainAction";
 
-/** a visit that is not over yet (the job's «next open visit»: not paid, not done) */
-const isOpen = (v: Visit) => v.step !== "paid" && v.step !== "done";
 
 /**
  * Today's visit for the main button: of the given visits the earliest one that is open and starts TODAY in the company's zone
@@ -23,7 +21,7 @@ export function visitTodayOf(
   o: { me: string | null | undefined; members: People; now: number; tz: string; lateAfterMin?: number },
 ): (VisitToday & { id: string }) | undefined {
   const today = visits
-    .filter((v) => isOpen(v) && dayDiffIn(v.start, o.now, o.tz) === 0)
+    .filter((v) => isOpenVisit(v) && dayDiffIn(v.start, o.now, o.tz) === 0)
     .sort((a, b) => a.start.localeCompare(b.start));
   // the one this person is on first (a day may hold two visits of one job — his is his step), else the earliest
   const v = today.find((x) => !!o.me && assigneesOf(x).includes(o.me)) ?? today[0];
