@@ -175,6 +175,100 @@ export function linesNowOf(db: Partial<Pick<DB, "moduleData" | "company">>, meas
 }
 const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; byM: Map<string, Map<string, string>> }>();
 
+/**
+ * #537 (founder 18.12, answer А: «Обновить цены. Да, надо делать»): the price list changed, the drawing did not — a DRAFT estimate of
+ * the measurement keeps the old prices until someone presses «Обновить цены». What the module would write now for each part of the
+ * measurement, key → the line (its price, cost, item and the «нет цены» / sample marks): its drawing, the company's rules, the price
+ * list of now. An emptied drawing — none.
+ */
+export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "catalog">>, measurementId: string): Map<string, ModuleLine & { source: LineSource }> {
+  const all = gutterData(db).elements;
+  const settings = db.company?.modules?.gutters?.settings;
+  const catalog = db.catalog ?? [];
+  // the estimate's screen asks this on every render (three places): one count per drawing, rules and price list (code review #537 №4)
+  let memo = pricesMemo.get(all);
+  if (!memo || memo.settings !== settings || memo.catalog !== catalog) pricesMemo.set(all, (memo = { settings, catalog, byM: new Map() }));
+  const hit = memo.byM.get(measurementId);
+  if (hit) return hit;
+  const d = fromElements(all.filter((x) => x.measurementId === measurementId));
+  let out = new Map<string, ModuleLine & { source: LineSource }>();
+  if (d.runs.length) {
+    const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
+    const lines = linesFromParts(parts, catalog, () => "", () => "", undefined, measurementId);
+    out = new Map(lines.filter((l): l is ModuleLine & { source: LineSource } => !!l.source && typeof l.source.key === "string").map((l) => [l.source.key, l]));
+  }
+  memo.byM.set(measurementId, out);
+  return out;
+}
+const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; catalog: readonly CatalogItem[]; byM: Map<string, Map<string, ModuleLine & { source: LineSource }>> }>();
+
+/** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
+ *  measurement (not «gone»), a price now that is another */
+function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>): EstimateDoc["options"][number]["lines"][number] | null {
+  const s = sourceOf(l);
+  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || l.unitPriceCents !== s.priceCents) return null;
+  const n = now.get(s.key);
+  if (!n || n.unitPriceCents === l.unitPriceCents) return null;
+  const { noPrice: _np, testPrice: _tp, variant: _v, ...src } = s as LineSource;
+  // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
+  const out = {
+    ...l,
+    unitPriceCents: n.unitPriceCents,
+    source: { ...src, priceCents: n.source.priceCents, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) },
+  } as typeof l;
+  // the cost the list gives now; none given (who does not see costs gets the list without them — review №3) — the line keeps its own
+  if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
+  if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
+  else delete out.catalogItemId;
+  return out;
+}
+
+/** the measurements of a draft whose drawing is as estimated (a changed one says «Замер изменился» — its «Обновить» takes the new
+ *  prices too; an older engine says its own word), with the price lists of now */
+function priceable(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate) {
+  if (e.status !== "draft" || !e.doc) return [];
+  return measurementsOfEstimate(db.moduleData?.[KEY], e)
+    .filter((m) => m.status === "ready" && estimateOfMeasurement(db, m.id)?.id === e.id && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db))
+    .map((m) => ({ id: m.id, now: pricesNowOf(db, m.id) }));
+}
+
+/** #537: how many lines of a DRAFT the price list prices otherwise now (0 — nothing to say) */
+export function stalePriceCount(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate): number {
+  const ms = priceable(db, e);
+  if (!ms.length) return 0;
+  return (e.doc?.options ?? []).reduce((n, o) => n + o.lines.filter((l) => ms.some((m) => ofMeasurement(l, m.id) && repricedLine(l, m.now))).length, 0);
+}
+
+/** #537: the draft's document with the price list's prices of now on the module's lines nobody priced by hand; quantities, names,
+ *  hand prices, own lines, deleted lines (#536) and the lines of a changed drawing stay as they are */
+export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate): EstimateDoc | null {
+  const ms = priceable(db, e);
+  if (!ms.length || !e.doc) return null;
+  let changed = false;
+  const options = e.doc.options.map((o) => ({
+    ...o,
+    lines: o.lines.map((l) => {
+      const m = ms.find((x) => ofMeasurement(l, x.id));
+      const r = m ? repricedLine(l, m.now) : null;
+      if (r) changed = true;
+      return r ?? l;
+    }),
+  }));
+  return changed ? { ...e.doc, options } : null;
+}
+
+/** #537: «Обновить цены» of the estimate's note — read at the press (the store of now, not the render's): the draft repriced and saved,
+ *  its «Вернуть»; nothing to change (repriced meanwhile, sent meanwhile) — said, nothing written */
+export const repriceRun = (estimateId: string) => (store: ModuleEstimateStore & { role?: string }): { saidKey: "mod.gutters.est.pricesDone"; undo: GuardedUndo } | { refusedKey: "mod.gutters.est.pricesNone" | "mod.gutters.est.pricesTech" } => {
+  // the tech sets no prices (EstimateCard «нет цены»: the office's; code review #537 №3) — nothing written
+  if (store.role === "tech") return { refusedKey: "mod.gutters.est.pricesTech" };
+  const e = store.db.estimates.find((x) => x.id === estimateId);
+  const doc = e ? repricedDoc(store.db, e) : null;
+  if (!e || !doc) return { refusedKey: "mod.gutters.est.pricesNone" };
+  const undo = store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}) });
+  return { saidKey: "mod.gutters.est.pricesDone", undo };
+};
+
 const sameQty = (a: Map<string, string>, b: Map<string, string>) => a.size === b.size && [...a].every(([k, q]) => b.has(k) && Number(b.get(k)) === Number(q));
 
 /**
