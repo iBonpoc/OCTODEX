@@ -101,4 +101,18 @@ describe("#4704: the defaults of version 14", () => {
     expect(reasons.map((w) => w.rule).sort()).toEqual(["ds_joint_screws", "kit_screws"]);
     expect(reasons.reduce((n, w) => n + Number(w.params.screws ?? 0), 0)).toBe(14);
   });
+  it("(d2) review №2: the merged line's use is the joints' (`joinInEstimate`) whichever came first — the downspout's or the gutter's joints", () => {
+    const i: MeasurementInput = { runs: [run({ id: "1", lengthIn: 480 })], corners: [], downspouts: [ds({ id: "d", runId: "1" })] };
+    const line = (o: Parameters<typeof computeGutterParts>[1]) =>
+      computeGutterParts(i, o).parts.find((p) => p.key === "screw.8x05.white")!;
+    // the wall kit first, then the downspout's joints
+    expect(line({ dsJoin: "screw", joinColored: true, joinInEstimate: true }).use).toBe("both");
+    expect(line({ dsJoin: "screw", joinColored: true, joinInEstimate: false }).use).toBe("purchase");
+    // the gutter's joints first (a screwed painted gutter), then the wall kit
+    expect(line({ gutterJoin: "screw", joinColored: true, joinInEstimate: true }).use).toBe("both");
+    expect(line({ gutterJoin: "screw", joinColored: true, joinInEstimate: false }).use).toBe("purchase");
+    // the strap's coloured screws alone (rivets on the joints) — the same rule
+    expect(line({ joinInEstimate: true }).use).toBe("both");
+    expect(line({}).use).toBe("purchase");
+  });
 });

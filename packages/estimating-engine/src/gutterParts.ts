@@ -889,9 +889,12 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
       // #4335: a wall kit's wood screw and anchor — the client's lines, apart from a hanger kit's same screw
       const wallUp = !!host?.toEstimate && ((p.part === "screw" && p.attrs?.screw === WOOD_SCREW) || p.part === "anchor");
       const made = kitPart(wallUp ? { ...p, attrs: { ...p.attrs, fastens: "ds" } } : p, ctx, rules);
-      // #4704: a painted downspout's strap screws are its colour — the same item as a coloured joint screw (key `screw[.metal].8x05.<colour>`)
+      // #4704: a painted downspout's strap screws are its colour — the same item as a coloured joint screw (key `screw[.metal].8x05.<colour>`),
+      // whatever `joinColored` (the founder: «2 окрашенных винта … к даунспоту»); on that line as a joint's screws are (`joinInEstimate`), so the
+      // merged line never depends on which came first (review №2)
       const tint = p.byColor && ctx.ds?.color && painted(ctx.ds) ? { finish: "painted", color: ctx.ds.color } : undefined;
       const { key, attrs } = tint ? { key: `${made.key}.${tint.color}`, attrs: { ...made.attrs, ...tint } } : made;
+      const use: PartUse = tint ? (rules.joinInEstimate ? "both" : "purchase") : wallUp ? "both" : p.use ?? "purchase";
       if (p.stripInBySize) {
         const per = ctx.ds ? p.stripInBySize[ctx.ds.size] : undefined;
         if (per === undefined || !strips) {
@@ -905,7 +908,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
         else strips.set(key, { attrs, inches, straps, perStrapIn: per });
         continue;
       }
-      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use: wallUp ? "both" : p.use ?? "purchase", kind: "material", attrs }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
+      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use, kind: "material", attrs }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
     }
   };
 
