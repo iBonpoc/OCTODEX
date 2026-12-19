@@ -129,7 +129,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const route = () => addr && Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
   // #4259 (founder via #4093 «на экране оставить только значки»): the row of four words-and-icons became the contact row, as the
   // client's — the phone (the name is the big title) and the circles ☎ · SMS · route; the mail, the people and the address are in «⌄»
-  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? touch("sms", smsHref(l.phone)) : a.kind === "email" ? touch("email", a.url) : route());
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? setSheet("reply") : a.kind === "email" ? touch("email", a.url) : route());
   // crm review PR6: a lead with no phone is no dead end — the mail circle (it marks «написал») and «Добавить телефон» (the people sheet)
   const [peopleOpen, setPeopleOpen] = useState(false);
   // #4692: Route with no address — «Add address» (the lead's address sheet), not a greyed button
@@ -156,7 +156,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const people = peopleForLead(db, l);
   const onFoldContact = (a: ContactAction) => {
     if (a.kind === "call") return dial(a.value, () => setSheet("call"));
-    if (a.kind === "sms") return touch("sms", a.url);
+    if (a.kind === "sms") return setSheet("reply");
   };
   const fold = (
     <ObjectFold
@@ -256,7 +256,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, label: t("lead.reopen"), onPress: () => toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id)) };
     }
   };
-  // #4692 (SPEC, founder 18.12): a NEW lead's one step is «Book visit» (the office books it; the reply is the bar's «Text» and the thread)
+  // #4692 (SPEC, founder 18.12): a NEW lead's one step is «Book visit» (the office books it); the reply is «Text» — it opens the reply sheet (templates, the client's language, rule 7)
   const bookFirst = step === "reply" && l.status === "new" && office;
   const main: MainAction | undefined = bookFirst
     ? { testID: "lead-next-book", label: t("card.main.book_visit"), onPress: () => setSheet("book"), reason: reasonOf("reply") }
@@ -281,8 +281,6 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     : undefined;
   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : setSheet("book"));
   const more: MoreAction = [
-    // the new lead's step is «Book visit» — the reply (templates, the client's language) stays one tap away, here
-    ...(bookFirst ? [{ key: "reply", label: t("inbox.reply"), icon: "text" as const, testID: "lead-act-reply" }] : []),
     { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
     ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
@@ -385,7 +383,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           ? { icon: "phone", label: t("card.bar.call"), onPress: call, accessibilityLabel: t("card.bar.callWho", { name: l.name }), testID: "lead-call" }
           : { icon: "phone", label: t("card.bar.call"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-call" },
         tel
-          ? { icon: "text", label: t("card.bar.text"), onPress: () => touch("sms", smsHref(l.phone)), accessibilityLabel: t("card.bar.textWho", { name: l.name }), testID: "lead-sms" }
+          ? { icon: "text", label: t("card.bar.text"), onPress: () => setSheet("reply"), accessibilityLabel: t("card.bar.textWho", { name: l.name }), testID: "lead-sms" }
           : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
         where.kind === "go"
           ? { icon: "directions", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
