@@ -7,6 +7,7 @@ import { DEFAULT_HANGER_BY_MOUNT } from "@octo/estimating-engine";
 import type { Drawing, DrawnDownspout, DrawnRun, P } from "../geometry";
 import { DENOM } from "./format";
 import { inOrder, seqOf } from "./seq";
+import type { Underlay } from "./underlay";
 
 export interface MeasurementRow {
   id: string;
@@ -17,6 +18,8 @@ export interface MeasurementRow {
   /** how it was measured, for the whole drawing (founder 08.11, П20.16): a tape — good to cut by; rough — a satellite,
    *  a wheel or by eye. Old drafts on a phone have none: rough. */
   accuracy?: "rough" | "tape";
+  /** «Чертёж по фото» (#3557, spec 83 §5.2): the photo of a plan under the drawing; written by its own op, never by measurement.save */
+  underlay?: Underlay;
   /** the server's (or the phone's last) change time: the newest measurement of a lead opens first (M5b) */
   updatedAt?: string;
 }

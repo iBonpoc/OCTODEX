@@ -99,7 +99,7 @@ describe("shop drawings: the sheets of the reference job", () => {
     expect(row(/Hanger/).qty).toBe(`${qty("hanger.")} ea`);
     expect(row(/Hanger/).basis).toBe('24" o.c. + ends');
     expect(row(/^Coil /).qty).toBe(fi(qty("coil.") * 12));
-    expect(row(/^Coil /).basis).toBe("251'-4\" + 10 ft waste per gutter stock");
+    expect(row(/^Coil /).basis).toBe("251'-4\", no waste"); // #4704: no waste by default
     expect(rows.slice(0, 4).map((r) => [r.tag, r.qty, r.basis])).toEqual([["A", "2 ea", "Plan tag A"], ["B", "2 ea", "Plan tag B"], ["C", "2 ea", "45° cut each side"], ["D", "2 ea", "27° cut each side"]]);
     // every material of the estimate is on the list, none twice
     expect(rows.length).toBe(x.parts.filter((p) => p.kind === "material" && Number(p.qty) > 0).length + 2);
@@ -257,8 +257,9 @@ describe("#1355: the coil's basis says the waste the engine counts", () => {
     const d = { ...REF, runs: REF.runs.map((r) => (r.id === "e" || r.id === "f" ? { ...r, attrs: { ...r.attrs, size: "6", color: "white" } } : r)) } as Drawing;
     const x2 = ctxOf(d);
     const coils = materialRows(x2, shopModel(d)).filter((r) => /^Coil /.test(r.item));
-    expect(coils.map((r) => [r.color, r.basis]).sort()).toEqual([["Black", "146'-7\" + 10 ft waste per gutter stock"], ["White", "104'-9\" + 10 ft waste per gutter stock"]]);
-    expect(orderRows(x2, shopModel(d)).filter((r) => /^Coil /.test(r.item)).map((r) => r.basis).sort()).toEqual(["104'-9\" + 10 ft waste per gutter stock", "146'-7\" + 10 ft waste per gutter stock"]);
+    // #4704: no waste by default
+    expect(coils.map((r) => [r.color, r.basis]).sort()).toEqual([["Black", "146'-7\", no waste"], ["White", "104'-9\", no waste"]]);
+    expect(orderRows(x2, shopModel(d)).filter((r) => /^Coil /.test(r.item)).map((r) => r.basis).sort()).toEqual(["104'-9\", no waste", "146'-7\", no waste"]);
   });
 });
 

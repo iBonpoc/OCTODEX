@@ -4,6 +4,7 @@
  * metal (М8), expansion joints by metal (Ж6), the galvanic pair advice. Scenario numbers — §5а.
  */
 import { describe, it, expect } from "vitest";
+import { V13_DEFAULTS, v13 } from "./fixtures/gutterV13Defaults.js";
 import { computeGutterParts, resolveGutterRules, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
 
 const run = (o: Partial<MeasuredRun> & { id: string; lengthIn: number }): MeasuredRun => ({
@@ -110,7 +111,8 @@ describe("пайка меди и цинка (М1–М7)", () => {
   it("С3: алюминий и сталь — снимок деталей версии 5 (движок main, 18.11): все ключи и количества те же, при двух наборах правил", () => {
     const j = job([run({ id: "a", lengthIn: 720, hanger: "fascia_strap" }), run({ id: "s", lengthIn: 600, material: "steel", color: "brown" })], [ds({ id: "d", runId: "a", wall: "stucco" }), ds({ id: "e", runId: "s", material: "steel", color: "brown" })]);
     const out: Record<string, string> = {};
-    for (const over of [undefined, { dsJoin: "screw" as const, wallKitByWall: { rect: { wood: "coil_strap" } }, expansionJointPart: true }]) for (const p of computeGutterParts(j, over).parts) out[`${over ? "B:" : "A:"}${p.key}`] = p.qty;
+    // #4704: frozen with the v13 defaults — proves the formulas did not change (10 ft of waste, corner rivets 6/8/8, strap kits of v13)
+    for (const [tag, over] of [["A:", V13_DEFAULTS], ["B:", v13({ dsJoin: "screw", wallKitByWall: { rect: { wood: "coil_strap" } }, expansionJointPart: true })]] as const) for (const p of computeGutterParts(j, over).parts) out[`${tag}${p.key}`] = p.qty;
     expect(out).toEqual(V5_AL_STEEL);
   });
 

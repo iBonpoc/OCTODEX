@@ -6785,4 +6785,6 @@ export const es: Dict = {
   "e4590.dsMany": "Catálogo: varios",
   "e4590.manyHint": "Marque lo que necesite — «Agregar» está abajo",
   "e4590.pickMany": "Elegir varios",
+  // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
+  "plan.rej.notPaid": "El plan no está pagado: el cambio espera en este teléfono y se guarda justo después del pago. No se pierde nada",
 };

@@ -6786,6 +6786,8 @@ export const ru = {
   "e4590.dsMany": "Каталог: несколько",
   "e4590.manyHint": "Отметьте нужные — «Добавить» внизу",
   "e4590.pickMany": "Выбрать несколько",
+  // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
+  "plan.rej.notPaid": "Тариф не оплачен — правка ждёт на телефоне и сохранится сразу после оплаты. Ничего не потеряно",
 } as const;
 
 export type DictKey = keyof typeof ru;
