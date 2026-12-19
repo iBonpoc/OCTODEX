@@ -32,8 +32,8 @@ const HELPER_RE = /^apps\/mobile\/e2e\/[\w.-]+\.cjs$/;
 const UI_RE = /^apps\/mobile\/src\/ui\/([\w.-]+)\.tsx?$/;
 /** more specs than this reached by a shared component — the full matrix (#3807) */
 const UI_WIDE = 60;
-/** the look only (#4711): tokens, the DS, shared components, the showcase */
-const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/)/;
+/** the look only (#4711; #4838 fast lane: + the texts ru/en/es.ts, not i18n's code): tokens, the DS, shared components, the showcase, the strings */
+const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/|apps\/mobile\/src\/i18n\/(?:ru|en|es)\.ts$)/;
 
 /** unit tests and guards (apps/mobile/test/**): they change nothing in the app and run on every PR anyway — they do not stop a
  *  look-only PR (lead, shift 53, 19.12.2026, after #4719); e2e specs and helpers live in apps/mobile/e2e/, not here */
@@ -43,6 +43,19 @@ const UNIT_TEST_RE = /^apps\/mobile\/test\//;
 function viewOnly(paths) {
   const ps = (Array.isArray(paths) ? paths : []).map((p) => String(p).trim()).filter(Boolean);
   return ps.some((p) => VIEW_RE.test(p)) && ps.every((p) => VIEW_RE.test(p) || UNIT_TEST_RE.test(p));
+}
+
+/** #4838 guard: the strings of ru/en/es.ts that this diff removed or changed (`git diff -U0` of the i18n files) and that an e2e spec
+ *  or helper still reads — a spec looks for the OLD text, so such a PR is not «only the look». `sources`: {path: text}. → [{text, in}] */
+function i18nTextsRead(diff, sources) {
+  const { removedTokens } = require("./affectedSpecs.cjs");
+  const { texts } = removedTokens(diff);
+  const hits = [];
+  for (const t of texts) {
+    const files = Object.keys(sources).filter((f) => sources[f].includes(t));
+    if (files.length) hits.push({ text: t, in: files });
+  }
+  return hits;
 }
 
 /** a changed e2e helper (e2e/*.cjs, not a spec) among the paths */
@@ -141,7 +154,7 @@ function uiReach({ changedUi, sources, specs }) {
  *   draft true = a draft without the label: e2e and the bundle are skipped (checks.yml reads it as green); web true = a look-only
  *   PR (#4711): no e2e, but the web build still runs (checks.yml build-web)
  */
-function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE, paths = null }) {
+function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE, paths = null, i18nRead = [] }) {
   const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2], specs: [], draft: false, message: `full e2e matrix: ${why}` });
   if (event === "push" && fast) {
     // fast mode (#3220): the push's own specs at all 6 views; the full matrix comes at night
@@ -157,7 +170,8 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   if (changedSpecs == null) return full("the PR's diff could not be read");
   if (helper) return full("an e2e helper changed (it reaches every spec)");
   // #4711: only the look — no e2e on the PR, the nightly full matrix checks the screens
-  if (viewOnly(paths)) return { mode: "none", views: [], parts: [], specs: [], draft: false, web: true, message: "only the look changed (#4711): no e2e on the PR, the web build stays — the nightly full matrix checks the screens" };
+  if (viewOnly(paths) && i18nRead && i18nRead.length) return full(`a text of ru/en/es.ts that e2e specs still read changed («${i18nRead[0].text.slice(0, 40)}» in ${i18nRead[0].in[0]}) — not the fast lane of the look (#4838)`);
+  if (viewOnly(paths)) return { mode: "none", views: [], parts: [], specs: [], draft: false, lane: "view", message: "only the look changed (#4711, fast lane #4838): types, unit tests and guards only — no e2e, no web build, no database tests; the nightly full matrix checks the screens" };
   // #3807: a shared component — every spec naming its testIDs (or those of the screens built on it)
   if (uiSpecs == null) return full("a shared component (src/ui) changed and its specs could not be found");
   if (uiSpecs.length > UI_WIDE) return full(`a shared component (src/ui) changed: it reaches ${uiSpecs.length} specs (more than ${UI_WIDE})`);
@@ -168,7 +182,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")}${ui} (full matrix after the label «${MERGE_LABEL}»)` };
 }
 
-module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, UNIT_TEST_RE, viewOnly, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
+module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, UNIT_TEST_RE, viewOnly, i18nTextsRead, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
@@ -181,6 +195,7 @@ if (require.main === module) {
   let draft = env.PR_DRAFT === "true";
   let uiSpecs = [];
   let paths = null;
+  let i18nRead = [];
   if (env.EVENT_NAME === "pull_request") {
     // the labels and the draft state the PR has NOW (a removed label counts as removed, «ready for review» as not a draft);
     // the payload only when GitHub cannot be read
@@ -211,6 +226,16 @@ if (require.main === module) {
           console.log(`shared components changed: ${changedUi.join(" ")} — ${uiSpecs.length} specs name their testIDs`);
         } catch { uiSpecs = null; }
       }
+      // #4838: a look-only PR that changed a ru/en/es.ts text — does an e2e spec or helper still read the old text? (cheap grep)
+      const i18nPaths = paths.filter((p) => /^apps\/mobile\/src\/i18n\/(?:ru|en|es)\.ts$/.test(p));
+      if (viewOnly(paths) && i18nPaths.length) {
+        const diff = sh("git", ["diff", "-U0", "--no-renames", `${env.BASE_SHA}...${env.PR_HEAD_SHA}`, "--", ...i18nPaths]);
+        const path = require("node:path");
+        const e2e = path.resolve(__dirname, "../apps/mobile/e2e");
+        const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])) : []);
+        const sources = Object.fromEntries(walk(e2e).filter((f) => f.endsWith(".cjs")).map((f) => [path.relative(e2e, f).split(path.sep).join("/"), fs.readFileSync(f, "utf8")]));
+        i18nRead = i18nTextsRead(diff, sources);
+      }
     } catch { changedSpecs = null; paths = null; }
   } else if (env.EVENT_NAME === "push") {
     // fast mode (#3220): what this push brought to main (before..after); an unknown «before» (a new branch, zeros) — the full matrix
@@ -223,9 +248,9 @@ if (require.main === module) {
       } catch { changedSpecs = null; }
     }
   }
-  const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs, paths });
+  const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs, paths, i18nRead });
   console.log(r.message);
-  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`, `web=${r.web === true}`];
+  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`, `lane=${r.lane || "full"}`];
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, out.join("\n") + "\n");
   else console.log(out.join("\n"));
 }

@@ -562,6 +562,9 @@ const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as V
  *  DS §12.11), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
 /** `barAway` — a focused screen has taken the tab bar away (useHideTabBar: a module's full-screen step — «Выпрямить лист», the canvas): no bar to meet */
 const footerShown = (wide: boolean, routeName: string, barAway = false) => !wide && (barAway || !showsTabBar(routeName));
+/** #4831: how far the stuck tabs band reaches up under the pinned header row (pt) — covers a rounding gap between them */
+export const STICK_OVERLAP = 2;
+
 export function useFooterShown(): boolean {
   const { wide } = useDevice();
   const away = useTabBarHidden();
@@ -891,7 +894,8 @@ export function Screen({
       ? null
       : head?.kind === "root" && head.avatar !== undefined
         ? head.avatar
-        : pathname === "/more"
+        // #4829: the client's pages (/p/ estimate and extra work, /f/ intake form) are not the company's app: no app avatar, no way into «Ещё»
+        : pathname === "/more" || /^\/[pf]\//.test(pathname)
           ? null
           : { initials: me?.initials ?? "··", onPress: toMore, label: t("nav.profile"), testID: home ? "home-profile" : "hdr-avatar" };
   const lead =
@@ -1313,9 +1317,12 @@ export function Screen({
                 // it meets the row it goes down as the page goes up (transform only), until the scroll's own sticking holds it there
                 <Animated.View style={tabsShift}>
                 <View
+                  testID="tabs-band"
                   // glass (--ov + blur), not a solid plate: in the light theme the bar blends with the page (unslop 05.11)
                   // the glass only once the row has stuck (DS А1п «Прилипание»): in its place on the page it is a plain row, no band (#1416)
-                  style={{ backgroundColor: stuck ? c.ov : undefined, overflow: "hidden", paddingVertical: space[2], marginHorizontal: -space[4], paddingHorizontal: space[4] }}
+                  // #4831: the band reaches `stickOverlap` up under the pinned row — a 1–2 pt rounding gap (web zoom, a phone's safe-area
+                  // fraction) never shows the page through; the row's own place is the same (the margin and the padding cancel)
+                  style={{ backgroundColor: stuck ? c.ov : undefined, overflow: "hidden", marginTop: -STICK_OVERLAP, paddingTop: space[2] + STICK_OVERLAP, paddingBottom: space[2], marginHorizontal: -space[4], paddingHorizontal: space[4] }}
                 >
                   {stuck ? <BlurView intensity={c.blur * 3} tint={c.blurTint} style={StyleSheet.absoluteFill} /> : null}
                   {/* the mini header appears at once when the tabs stick (no motion: it is the same name that scrolled away, §14.3) */}

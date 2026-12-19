@@ -1,5 +1,6 @@
 /**
- * #2192: the Checks queue held 26 full push runs of main. A new push to main cancels the older push run of main; a PR
+ * #2192: the Checks queue held 26 full push runs of main. (#4848: a push to main no longer cancels the run in progress — GitHub keeps
+ * only the newest WAITING run, so the queue is still short and a commit can turn green.) A PR
  * cancels its own older run; the nightly and a manual run are never cancelled. Nothing is lost: release.yml releases
  * only the newest green commit of main (a cancelled run is «no release»), and that commit carries every change before it.
  */
@@ -19,9 +20,10 @@ describe("Checks: which runs cancel which (#2192)", () => {
     expect(group).toMatch(/github\.event_name == 'pull_request' && format\('pr-\{0\}', github\.event\.pull_request\.number\)/);
     expect(cancel).toMatch(/github\.event_name == 'pull_request'/);
   });
-  it("a push to main shares one group (checks-main) and cancels the older push run", () => {
+  it("a push to main shares one group (checks-main) and does NOT cancel the run in progress (#4848): it reaches green, the waiting one is the newest", () => {
     expect(group).toMatch(/github\.event_name == 'push' && 'main'/);
-    expect(cancel).toMatch(/github\.event_name == 'push'/);
+    expect(cancel).not.toMatch(/push/);
+    expect(cancel).toMatch(/^\$\{\{ github\.run_attempt == 1 && github\.event_name == 'pull_request'/);
   });
   it("the nightly (schedule) and a manual run keep their own group and are never cancelled", () => {
     expect(group).toMatch(/\|\| github\.run_id \}\}$/);
@@ -43,15 +45,14 @@ describe("Checks: which runs cancel which (#2192)", () => {
 describe("Checks: the «labeled» run queues behind the run in progress (#2480)", () => {
   const start = checks.indexOf("\n  checks:\n    name: checks");
   const job = checks.slice(start, checks.indexOf("\n  nightly-alert:", start));
-  it("labeled does not cancel the run in progress; a push and any other PR event still do", () => {
+  it("labeled does not cancel the run in progress; any other PR event still does (a push to main no longer, #4848)", () => {
     expect(cancel).toMatch(/github\.event_name == 'pull_request' && github\.event\.action != 'labeled'/);
-    expect(cancel).toMatch(/\|\| github\.event_name == 'push'/);
     // same group for labeled and synchronize: the labeled run waits in the PR's group
     expect(group).toMatch(/format\('pr-\{0\}', github\.event\.pull_request\.number\)/);
     expect(group).not.toMatch(/action/);
   });
   it("a re-run (attempt > 1) cancels nothing: it waits instead of cancelling the «к-влитию» run (#3178)", () => {
-    expect(cancel).toMatch(/^\$\{\{ github\.run_attempt == 1 && \(/);
+    expect(cancel).toMatch(/^\$\{\{ github\.run_attempt == 1 && /);
   });
   it("the summary job keeps if: always(): a skipped «checks» would read as passed", () => {
     expect(job).toMatch(/\n    if: always\(\)/);
