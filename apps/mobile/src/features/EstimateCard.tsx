@@ -589,7 +589,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     customer && footerOn && !onSign ? (
       <CardBar
         testID="est-bar"
-        hint={main?.reason ? { text: main.reason } : undefined}
+        // no hint: the same words already stand under the title (the status line says why this step) — never twice
         side={cardSide({
           t,
           id: "est-contact",

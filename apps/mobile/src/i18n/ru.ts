@@ -6873,7 +6873,7 @@ export const ru = {
   "card.hint.clientOverdue": "Просрочено счетов: {n}",
   "card.hint.clientOverdueDays": "{n} дн",
   "card.hint.noService": "Не обслуживаем — новых работ нет",
-  "card.bar.call": "Позвонить",
+  "card.bar.call": "Звонок",
   "card.bar.text": "SMS",
   "card.bar.route": "Маршрут",
   "card.bar.addAddress": "Добавить адрес",
