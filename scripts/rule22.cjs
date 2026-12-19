@@ -22,6 +22,7 @@ const LABEL = "до-1.0";
 const MILESTONE = "Запуск 1.0";
 const SKIP_LABEL = "починка-main";
 const MAX_LEVELS = 2;
+const { fixCommand } = require("./milestoneAuto.cjs");
 
 /** Task numbers the PR body names with Closes/Fixes/Resolves/Refs (also "Closes #1, #2"); only this repository's #N. */
 function referencedIssues(body) {
@@ -44,7 +45,7 @@ async function inEpic(n, { getIssue, getParent }) {
   const issue = await getIssue(n);
   if (!issue) return { ok: false, why: `#${n} is not a task of this repository` };
   if (issue.milestone === MILESTONE) return { ok: true, milestone: true };
-  if (!issue.labels.includes(LABEL)) return { ok: false, why: `#${n} has no label «${LABEL}»` };
+  if (!issue.labels.includes(LABEL)) return { ok: false, why: `#${n} has no label «${LABEL}»; fix: ${fixCommand(n, process.env.GITHUB_REPOSITORY)} (a «до-1.0» task also gets the milestone by itself, #4741)` };
   let at = n;
   for (let level = 0; level < MAX_LEVELS; level++) {
     const parent = await getParent(at);
@@ -52,7 +53,7 @@ async function inEpic(n, { getIssue, getParent }) {
     if (CONTAINERS.includes(parent)) return { ok: true };
     at = parent;
   }
-  return { ok: false, why: `#${n} is not inside a stage container or an epic (${CONTAINERS.map((c) => `#${c}`).join(", ")}; parent chain of ${MAX_LEVELS} levels)` };
+  return { ok: false, why: `#${n} is not in the milestone «${MILESTONE}»; fix: ${fixCommand(n, process.env.GITHUB_REPOSITORY)}  (or put it inside a stage container; ${CONTAINERS.map((c) => `#${c}`).join(", ")}; parent chain of ${MAX_LEVELS} levels)` };
 }
 
 /** -> { ok, skip?, message } */
