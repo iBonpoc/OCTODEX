@@ -17,7 +17,8 @@ exports.run = async (h) => {
   await h.go("/estimate/e6");
   await tid("estimate-screen").waitFor({ timeout: 8000 });
   await tid("est-summary").waitFor({ timeout: 5000 });
-  await tid("est-contact").waitFor({ timeout: 5000 });
+  // 390: the card's bottom bar (#4692) holds the client's circles; 820/1280: the client's row
+  await p.locator('[data-testid="est-contact"], [data-testid="est-bar"]').locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect((await visCount("estimate-screen-actions")) === 0 && (await visCount("est-call")) === 0, `${w}: no row of icons under the header`);
   // the total once: in the summary, not in the line under the name
   const figure = (await tid("est-summary-figure").innerText()).trim();
@@ -29,9 +30,14 @@ exports.run = async (h) => {
   const main = await tid("est-send").boundingBox();
   const second = await tid("est-sign-here").boundingBox();
   const inside = (b) => b.y >= sum.y - 1 && b.y + b.height <= sum.y + sum.height + 1;
-  h.expect(inside(main) && inside(second), `${w}: both steps stand in the summary`);
+  // 390 (#4692): «Напомнить» is the bar's yellow button; «Подписать здесь» stays alone in the summary
+  const barOn = (await visCount("est-bar")) > 0;
+  if (barOn) {
+    const bar = await tid("est-bar").boundingBox();
+    h.expect(inside(second) && main.y >= bar.y - 1 && !inside(main), `${w}: «Напомнить» in the bottom bar, «Подписать здесь» in the summary`);
+  } else h.expect(inside(main) && inside(second), `${w}: both steps stand in the summary`);
   const inRow = Math.abs(main.y - second.y) <= 2;
-  h.expect(inRow ? second.x < main.x : main.y < second.y, `${w}: ${inRow ? "«Подписать здесь» left of «Напомнить»" : "«Напомнить» over «Подписать здесь»"}`);
+  if (!barOn) h.expect(inRow ? second.x < main.x : main.y < second.y, `${w}: ${inRow ? "«Подписать здесь» left of «Напомнить»" : "«Напомнить» over «Подписать здесь»"}`);
   if (w >= 1280) {
     const side = await tid("estimate-screen-side").boundingBox();
     h.expect(sum.x >= side.x - 1 && sum.x + sum.width <= side.x + side.width + 1, "1280: the summary is in the right column");
@@ -39,7 +45,7 @@ exports.run = async (h) => {
     const row = await tid("est-contact").boundingBox();
     h.expect(row && row.x >= side.x - 1 && row.x + row.width <= side.x + side.width + 1 && row.y < sum.y, `1280: the client's row in the right column, over the summary (${JSON.stringify(row)})`);
     h.expect((await p.getByTestId("est-contact").locator("visible=true").count()) === 1, "1280: the client's row once");
-  } else {
+  } else if (!barOn) {
     const row = await tid("est-contact").boundingBox();
     h.expect(row.y < sum.y, `${w}: the client's row, then the summary`);
   }
