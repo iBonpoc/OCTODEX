@@ -1,5 +1,5 @@
 /**
- * e2e 537 — «Обновить цены» у черновика из чертежа (founder 18.12, answer А; spec 33-gutters-estimate П23.8г). Every view.
+ * e2e 4699 — «Обновить цены» у черновика из чертежа (founder 18.12, answer А; spec 33-gutters-estimate П23.8г). Every view.
  * - С5: a draft from a drawing, the price list as it was → no word on prices;
  * - С1: the price list changes (the items of the estimate's lines) → the estimate says «Цены в прайсе изменились», one press of
  *   «Обновить цены» puts the new prices on the module's lines, «Вернуть» puts the old ones back;
