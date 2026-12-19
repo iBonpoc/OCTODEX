@@ -6781,4 +6781,6 @@ export const en: Dict = {
   "e4590.dsMany": "Catalog: several",
   "e4590.manyHint": "Mark what you need — “Add” is at the bottom",
   "e4590.pickMany": "Select several",
+  // #3371 PR-D1: the company plan is not paid (the server's hint «tariff», #4675)
+  "plan.rej.notPaid": "The plan is not paid — the change waits on this phone and is saved right after the payment. Nothing is lost",
 };

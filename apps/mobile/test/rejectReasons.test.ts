@@ -52,6 +52,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       change_order_job_closed: "co.rej.jobClosed",
       change_order_signature_required: "co.rej.signatureRequired",
       change_order_bad_doc: "co.rej.badDoc",
+      // #3371 PR-D1: the company plan is not paid (migration 20261118170000, db T770)
+      tariff: "plan.rej.notPaid",
       // spec 37: purchase orders (migration 20261110090000, db T156, T157)
       po_receiving: "po.rej.receiving",
       po_cancelled: "po.rej.cancelled",

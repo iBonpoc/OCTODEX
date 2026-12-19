@@ -5,7 +5,7 @@
  * Pure: src/data/outboxParked.ts, src/data/outboxRetry.ts.
  */
 import { describe, expect, it } from "vitest";
-import { parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, unparkTariff } from "../src/data/outboxParked";
+import { parkedCount, parkedModules, parkTariffOps, planRowSig, sendableOf, tariffExemptOp, tariffParked, tariffParkedCount, unparkTariff, unparkUsable } from "../src/data/outboxParked";
 import { classify, isTariff } from "../src/data/outboxRetry";
 import type { OwnedItem } from "../src/data/outboxOwner";
 import type { Op } from "../src/cloud/ops";
@@ -25,7 +25,8 @@ describe("unit:outboxTariff — #3371 PR-D1", () => {
     expect(isTariff(e)).toBe(true);
     expect(isTariff({ code: "42501", status: 403 })).toBe(false);
     expect(isTariff({ code: "PT402", status: 402 })).toBe(false); // the hint decides, not the code alone
-    expect(classify(e)).toBe("refusal"); // the queue parks it (store), it never counts as a try
+    // before the store parks it (D2) it is «try later», never a refusal that drops the change (rule 6; review Ж2)
+    expect(classify(e)).toBe("transient");
   });
 
   it("park: every waiting change of mine in the company — the core and a module's — tries and marks cleared; nothing removed; another person's stay", () => {
@@ -94,5 +95,62 @@ describe("unit:leadsWaitingPlan — #3371 PR-D1, the founder 18.12 (#4644)", () 
     expect(leadsWaitingPlan(leads, undefined)).toBe(0);
     expect(leadsWaitingPlan(leads, { status: "active" })).toBe(0);
     expect(leadsWaitingPlan(leads, { status: "read_only", readOnlySince: null })).toBe(0);
+  });
+});
+
+const pay = (id: string) => ({ k: "payment.record", id, invoiceId: "i1", customerId: "c", amountCents: 100, method: "cash" }) as unknown as Op;
+const vpay = (id: string) => ({ k: "visit.pay", visitId: "v1", jobId: "j", customerId: "c", invoiceId: "i1", paymentId: id, amountCents: 100, method: "cash" }) as unknown as Op;
+
+describe("unit:outboxTariff — review of #4705 (Б1, Б2)", () => {
+  it("Б1: a change parked for the plan is not a module's — the module's unpark does not let it go, the module card does not count it", () => {
+    const { items } = parkTariffOps([item("m", mop("e1")), item("a", note("n1"))], ME, planRowSig(READ_ONLY));
+    expect(parkedModules(items, ME)).toEqual(new Set());
+    expect(parkedCount(items, ME, "gutters")).toBe(0);
+    const back = unparkUsable(items, ME, () => true, () => "another-row");
+    expect(back.items).toBe(items);
+    expect(back.modules).toEqual([]);
+  });
+
+  it("Б2: what the server takes in an unpaid company (S93а) is not parked and goes on: cash on an existing invoice, the visit's payment, revoking a link", () => {
+    expect(["payment.record", "invoice.pay", "visit.pay", "estimate.revoke", "co.revoke"].every((k) => tariffExemptOp({ k } as Op))).toBe(true);
+    expect(tariffExemptOp(note("x"))).toBe(false);
+    const q = [item("a", note("n1")), item("p", pay("p1")), item("v", vpay("p2")), item("b", note("n2"))];
+    const { items, parked } = parkTariffOps(q, ME, planRowSig(READ_ONLY), "a");
+    expect(parked.map((x) => x.id)).toEqual(["a", "b"]);
+    expect(items[1]).toBe(q[1]);
+    expect(items[2]).toBe(q[2]);
+    expect(sendableOf(items, ME).map((x) => x.id)).toEqual(["p", "v"]);
+    expect(tariffParkedCount(items, ME)).toBe(2);
+  });
+
+  it("Б2: an allowed kind the server still refused for the plan (the office's visit payment) is parked itself — it is the refused one", () => {
+    const q = [item("v", vpay("p2")), item("p", pay("p1"))];
+    const { parked } = parkTariffOps(q, ME, planRowSig(READ_ONLY), "v");
+    expect(parked.map((x) => x.id)).toEqual(["v"]);
+  });
+});
+
+import { planReadOnlyFrom, planWrites } from "../src/data/selectors";
+
+describe("unit:planWrites — the same rule as app.company_write_state (review Ж1)", () => {
+  const NOW = Date.parse("2026-12-19T12:00:00Z");
+  it("writes: a running trial, a paid period, the manual plan, past_due in its grace; not: an ended trial, period or grace, read_only", () => {
+    expect(planWrites(undefined, NOW)).toBe(true);
+    expect(planWrites({ status: "trialing", trialEndsAt: "2026-12-20T00:00:00Z" }, NOW)).toBe(true);
+    expect(planWrites({ status: "trialing", trialEndsAt: "2026-12-19T00:00:00Z" }, NOW)).toBe(false);
+    expect(planWrites({ status: "active", source: "manual", paidUntil: null }, NOW)).toBe(true);
+    expect(planWrites({ status: "active", source: "apple", paidUntil: "2026-12-18T00:00:00Z" }, NOW)).toBe(false);
+    expect(planWrites({ status: "past_due", graceUntil: "2026-12-25T00:00:00Z" }, NOW)).toBe(true);
+    expect(planWrites({ status: "past_due", graceUntil: "2026-12-18T00:00:00Z" }, NOW)).toBe(false);
+    expect(planWrites({ status: "read_only", readOnlySince: "2026-12-18T00:00:00Z" }, NOW)).toBe(false);
+  });
+  it("stopped writing at: read_only_since, or the end of the trial / period / grace not yet moved by the server", () => {
+    expect(planReadOnlyFrom({ status: "read_only", readOnlySince: "2026-12-18T00:00:00Z" }, NOW)).toBe("2026-12-18T00:00:00Z");
+    expect(planReadOnlyFrom({ status: "trialing", trialEndsAt: "2026-12-19T00:00:00Z" }, NOW)).toBe("2026-12-19T00:00:00Z");
+    expect(planReadOnlyFrom({ status: "active", source: "manual" }, NOW)).toBeNull();
+  });
+  it("the waiting leads count from that moment for an ended trial too", () => {
+    const leads = [{ receivedAt: "2026-12-19T01:00:00Z", status: "new" }, { receivedAt: "2026-12-18T23:00:00Z", status: "new" }] as never;
+    expect(leadsWaitingPlan(leads, { status: "trialing", trialEndsAt: "2026-12-19T00:00:00Z" }, NOW)).toBe(1);
   });
 });
