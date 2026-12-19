@@ -988,11 +988,10 @@ export function Screen({
       {help && hintKey && !hints.seen(hintKey) ? (
         // redesign #2348 (К6 п.4): a quiet one-line hint, not a half-screen card with an accent frame — the word, then ×
         <RowView
-          style={{ alignItems: "center", gap: space[2], paddingLeft: space[3], paddingVertical: space[1], borderRadius: radius.inner, backgroundColor: c.surf2 }}
+          style={{ gap: space[2], paddingLeft: space[3], paddingVertical: space[1], borderRadius: radius.inner, backgroundColor: c.surf2 }}
         >
           <Icon name="help" s={size.iconSm} color={c.mut} />
-          <T v="caption" tone="mut" style={{ flex: 1 }} // ds-allow: a hint line, the icon is beside the text, not above it
-          >
+          <T v="caption" tone="mut" style={{ flex: 1 }}>
             {typeof help === "string" ? help : help.body}
           </T>
           <Press

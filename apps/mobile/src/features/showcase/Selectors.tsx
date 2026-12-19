@@ -6,6 +6,7 @@ import { component, space } from "@octo/design-tokens";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { PickerSheet } from "@/ui/pickerSheet";
+import { colorHex } from "@/modules/gutters/colorHex";
 import { ColorField } from "@/ui/colorField";
 import { T } from "@/ui/primitives";
 import { Card, FieldGroup, SectionTitle } from "@/ui/surfaces";
@@ -16,16 +17,16 @@ import { ScrollFadeRow } from "@/ui/scrollFade";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const UNITS = ["ft", "in", "yd", "m", "cm", "mm"] as const;
-/** DS §9б: short words → the menu at the field; long names → the list («›»); a colour → the colour field (demo palette — data, not tokens) */
+/** DS §9б: short words → the menu at the field; long names → the list («›»); a colour → the colour field (demo palette — names only, samples from colorHex) */
 const SHORT: DictKey[] = ["ds.pick.none", "ds.pick.s1", "ds.pick.s2", "ds.pick.s3", "ds.pick.s4"];
 const LONGN: DictKey[] = ["ds.pick.l1", "ds.pick.l2", "ds.pick.l3", "ds.pick.l4", "ds.pick.l5"];
 const PALETTE: { key: string; label: string; hex?: string }[] = [
-  { key: "white", label: "High Gloss White", hex: "#F7F7F4" },
-  { key: "black", label: "Black", hex: "#1B1B1B" },
-  { key: "clay", label: "Natural Clay", hex: "#B5A488" },
-  { key: "royal", label: "Royal Brown", hex: "#4A3226" },
-  { key: "green", label: "Grecian Green", hex: "#4F6B52" },
-];
+  { key: "white", label: "High Gloss White" },
+  { key: "black", label: "Black" },
+  { key: "clay", label: "Natural Clay" },
+  { key: "royal", label: "Royal Brown" },
+  { key: "green", label: "Grecian Green" },
+].map((c) => ({ ...c, hex: colorHex(c.label) }));
 /** the sample row of keys: twelve different drawings (rule 32), wider than a phone row */
 const FADE_KEYS = ["home", "inbox", "phone", "mail", "camera", "calendar", "pin", "note", "user", "settings", "search", "star"] as const;
 const TWENTY = Array.from({ length: 20 }, (_, i) => `n${i + 1}`);
