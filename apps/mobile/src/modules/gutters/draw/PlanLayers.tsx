@@ -12,7 +12,7 @@ import { ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ToggleRow } from "@/ui/toggleRow";
-import { underlayOpacityOf } from "../canvas/underlayLayer";
+import { underlayOpacityOf } from "../canvas/underlayPlace";
 import { removePlan, setUnderlay } from "../data";
 import type { Underlay } from "../canvas/underlay";
 

@@ -2,7 +2,7 @@
  * «Чертёж по фото»: the plan under the grid and the drawing (spec 83 §5.1 п.4, DS §19а «Подложка»). Its own screen-sized layer, like the grid
  * (#1434): the photo is one Image in a square box and ONE perspective matrix puts it on the screen from the committed view and the live
  * transform of the fingers on the UI thread — a pinch or a pan moves the plan with the drawing at every frame, never a redraw of the photo.
- * The matrix is `underlayLayer.photoToScreen` (tested against the long way); react-native-web reads `matrix` as the 6-number one, so on the web it is `matrix3d`. Nothing is drawn when the sheet cannot be straightened.
+ * The matrix is `underlayPlace.photoToScreen` (tested against the long way); react-native-web reads `matrix` as the 6-number one, so on the web it is `matrix3d`. Nothing is drawn when the sheet cannot be straightened.
  */
 import { useMemo } from "react";
 import { Image, Platform, View } from "react-native";
@@ -11,7 +11,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import type { Live } from "./CanvasView";
 import { liveView } from "./grid";
 import { calibrate, straighten, type Underlay } from "./underlay";
-import { boxCorners, matrix4, photoToScreen, underlayOpacityOf, UNDERLAY_BOX } from "./underlayLayer";
+import { boxCorners, matrix4, photoToScreen, underlayOpacityOf, UNDERLAY_BOX } from "./underlayPlace";
 
 export function UnderlayLayer({ live, size, pad = 0, uri, underlay, testID }: { live: Live; size: { w: number; h: number }; pad?: number; uri: string; underlay: Underlay; testID?: string }) {
   const { name } = useTheme();

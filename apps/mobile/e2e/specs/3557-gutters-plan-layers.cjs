@@ -58,14 +58,12 @@ exports.run = async (h) => {
   await closeLayers();
 
   // an underlay with its photo, put into the phone's data (the screens that make one come in 83-1б-2 B and C)
-  await p.waitForTimeout(600); // the phone's copy is written with a pause: let it land before editing it
-  await p.evaluate(([k, id, plan, png]) => {
-    const raw = JSON.parse(localStorage.getItem(k));
-    const m = raw.db.moduleData.gutters.measurements.find((x) => x.id === id);
-    m.underlay = { photoId: plan, corners: [[0.1, 0.08], [0.88, 0.12], [0.92, 0.9], [0.06, 0.86]], paper: "letter", landscape: false, scale: { a: [1, 1], b: [7, 1], lengthIn: 240 } };
-    raw.db.files = [...(raw.db.files ?? []), { id: plan, kind: "photo", measurementId: id, uri: png, at: new Date().toISOString() }];
-    localStorage.setItem(k, JSON.stringify(raw));
-  }, [KEY, mid, PLAN, PNG]);
+  await waitFor(async () => !!(await row(mid)), "the measurement is in the phone's copy");
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const mrow = raw.db.moduleData.gutters.measurements.find((x) => x.id === mid);
+  mrow.underlay = { photoId: PLAN, corners: [[0.1, 0.08], [0.88, 0.12], [0.92, 0.9], [0.06, 0.86]], paper: "letter", landscape: false, scale: { a: [1, 1], b: [7, 1], lengthIn: 240 } };
+  raw.db.files = [...(raw.db.files ?? []), { id: PLAN, kind: "photo", measurementId: mid, uri: PNG, at: new Date().toISOString() }];
+  await h.seed(KEY, raw); // a page without the app: the running app cannot overwrite it on pagehide
   await h.go(`/module/gutters/draw?m=${mid}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С1: the plan is on the canvas");

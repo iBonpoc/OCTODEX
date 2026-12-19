@@ -30,7 +30,7 @@ vi.mock("@/cloud/client", () => ({
 import { byPlan, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, photosOf, rebuildOp, removePlan, setUnderlay } from "../src/modules/gutters/data";
 import { underlayFromJson, type Underlay } from "../src/modules/gutters/canvas/underlay";
 import type { DB } from "../src/data/types";
-import { markUndo } from "../src/data/undo";
+import { markUndo, type GuardedUndo } from "../src/data/undo";
 import { makeModuleStore } from "../src/modules/gutters/canvas/moduleStore";
 import { coalesceAt } from "../src/data/outboxCoalesce";
 import type { Op } from "../src/cloud/ops";
@@ -63,7 +63,7 @@ function fakeStore(m: Record<string, unknown> = M) {
       s.ops.push({ kind: ch.kind, payload: ch.payload, ...(ch.coalesceKey ? { coalesceKey: ch.coalesceKey } : {}) });
       return markUndo(() => ((s.db = before), s.ops.pop(), true));
     },
-    undoTogether: (parts: (() => unknown)[]) => markUndo(() => (parts.slice().reverse().forEach((u) => u()), true)),
+    undoTogether: (parts: readonly (GuardedUndo | null | undefined)[]) => markUndo(() => (parts.slice().reverse().forEach((u) => u?.()), true)),
   };
   return s;
 }

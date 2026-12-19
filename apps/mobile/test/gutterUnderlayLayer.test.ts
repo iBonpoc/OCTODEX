@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { drawing } from "@octo/design-tokens";
 import { apply, photoToCanvas, straighten, type Pt } from "../src/modules/gutters/canvas/underlay";
-import { boxCorners, matrix4, photoToScreen, underlayOpacityOf, UNDERLAY_BOX } from "../src/modules/gutters/canvas/underlayLayer";
+import { boxCorners, matrix4, photoToScreen, underlayOpacityOf, UNDERLAY_BOX } from "../src/modules/gutters/canvas/underlayPlace";
 import { toScreen } from "../src/modules/gutters/canvas/scene";
 
 const CORNERS: [Pt, Pt, Pt, Pt] = [[0.12, 0.08], [0.86, 0.14], [0.91, 0.92], [0.06, 0.88]];

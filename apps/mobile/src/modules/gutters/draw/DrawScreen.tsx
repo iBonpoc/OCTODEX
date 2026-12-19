@@ -2152,6 +2152,7 @@ function DrawCanvas() {
   const gBo = gB ? outerPt(gB) : null;
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
+  const planNode = showPlan && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} underlay={planU} testID="draw-plan" /> : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="draw-screen" onStartShouldSetResponderCapture={() => { touched.current = true; return false; }}>
@@ -2169,12 +2170,7 @@ function DrawCanvas() {
           gestures={canvas}
           testID="draw-canvas"
           // the grid (#1434): a screen-sized layer under the drawing, following the live view on the UI thread — not clipped on an iPhone
-          under={size.w > 0 && view ? (
-            <>
-              {showPlan && planU && planUri ? <UnderlayLayer live={live} size={size} pad={pad} uri={planUri} underlay={planU} testID="draw-plan" /> : null}
-              {layers.grid ? <GridLayer live={live} size={size} minPx={space[6]} pad={pad} testID="draw-grid" /> : null}
-            </>
-          ) : null}
+          under={view && size.w > 0 ? [planNode, layers.grid ? <GridLayer key="grid" live={live} size={size} minPx={space[6]} pad={pad} testID="draw-grid" /> : null] : null}
         >
           <GestureDetector gesture={fingers}>
             <View style={{ width: size.w, height: size.h }} testID="draw-surface">
