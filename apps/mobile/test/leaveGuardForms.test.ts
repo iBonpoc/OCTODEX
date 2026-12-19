@@ -20,7 +20,7 @@ describe("#2010: the forms ask before «назад» drops the edits", () => {
   });
   it.each(GUARDED)("%s — useLeaveGuard: the header's back, the sheet, `lift` before its own way out", (f) => {
     const s = src(f);
-    expect(s).toMatch(/useLeaveGuard\(\{ dirty/);
+    expect(s).toMatch(/useLeaveGuard\(\{\s*dirty/);
     expect(s).toMatch(/<Screen\s+form\b/);
     expect(s).toMatch(/\bback=\{guard\.back\}/);
     expect(s).toMatch(/\{guard\.sheet\}/);

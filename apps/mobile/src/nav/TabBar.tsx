@@ -7,12 +7,11 @@ import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T } from "@/ui/primitives";
-import { Sheet } from "@/ui/overlays";
-import { Button } from "@/ui/controls";
+import { UnsavedAskSheet } from "@/ui/unsavedAskSheet";
 import { useNavInsets } from "@/ui/surfaces";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { QueueLine } from "@/ui/queueLine";
-import { appStackRoutes, formsAbove, litSection, showsTabBar, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
+import { appStackRoutes, formsAbove, litSection, showsTabBar, stepsToForm, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
 import { setNavState } from "./go";
 import { emitTabReselect, reselectAction } from "./tabReselect";
 import { useTabBarHidden } from "./tabBarHide";
@@ -78,20 +77,23 @@ export function TabBar() {
   return (
     <>
       <NavPill current={sec} onGo={go} onGoHref={goHref} onAgain={again} path={pathname} />
-      <Sheet visible={!!ask} onClose={() => setAsk(null)} title={t("fr8.tab.leaveTitle")}>
-        <T v="body" tone="mut">{t("fr8.tab.leaveText")}</T>
-        <Button label={t("fr8.tab.stay")} variant="primary" full onPress={() => setAsk(null)} />
-        <Button
-          label={t("fr8.tab.leave")}
-          variant="secondary"
-          full
-          onPress={() => {
-            const href = ask;
-            setAsk(null);
-            if (href) leave(href);
-          }}
-        />
-      </Sheet>
+      {/* #4661 PR-3: the one question about unsaved work (DS Б1); the form lies under this card — it is saved only there: «Вернуться к форме» */}
+      <UnsavedAskSheet
+        visible={!!ask}
+        text={t("unsaved.formBelowText")}
+        onKeep={() => setAsk(null)}
+        // the form is saved only on itself: the safe answer is the way to it (rule 33 — the button goes where it is fixed)
+        onToForm={() => {
+          setAsk(null);
+          const n = stepsToForm(appStackRoutes(root));
+          if (n > 0) router.dismiss(n);
+        }}
+        onDiscard={() => {
+          const href = ask;
+          setAsk(null);
+          if (href) leave(href);
+        }}
+      />
     </>
   );
 }
