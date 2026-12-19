@@ -251,7 +251,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const cardBar = barOn ? (
     <CardBar
       testID="client-bar"
-      hint={mainStep?.reason ? { text: mainStep.reason } : undefined}
+      // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
+      hint={mainStep?.reason ? { text: mainStep.reason, tone: step?.kind === "pay" ? "warn" : "info" } : undefined}
       side={cardSide({
         t,
         id: "client-contact",
