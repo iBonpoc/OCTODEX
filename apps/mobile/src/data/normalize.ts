@@ -89,6 +89,10 @@ function normalizeFields(d: DB, mode: "demo" | "cloud"): DB {
 
 /** #4722 (#3371 PR-D2): a saved plan the app does not understand is as if not read (the company writes) — never a broken one */
 function companyWithPlan(c: DB["company"]): DB["company"] {
+  if (c?.planUnread) {
+    const { planUnread: _u, ...rest } = c;
+    return companyWithPlan(rest);
+  }
   if (!c || c.plan === undefined) return c;
   const plan = planOf(c.plan);
   if (plan) return { ...c, plan };

@@ -141,6 +141,9 @@ const about = (o: OwnedItem, made: ReadonlySet<string>): boolean => {
 const TARIFF_EXEMPT_OPS: ReadonlySet<string> = new Set(["payment.record", "invoice.pay", "visit.pay", "estimate.revoke", "co.revoke"]);
 export const tariffExemptOp = (op: { k: string }): boolean => TARIFF_EXEMPT_OPS.has(op.k);
 
+/** #4725: how often the phone tries again the changes parked against a plan row it reads as writing (the row the same) */
+export const TARIFF_PROBE_MS = 10 * 60_000;
+
 /** the person has changes waiting for the company plan */
 export const tariffParked = (items: readonly OwnedItem[], who: Owner | null): boolean =>
   mineOf(items, who).some(isTariffParked);
@@ -176,10 +179,15 @@ export function parkTariffOps(items: readonly OwnedItem[], who: Owner | null, ro
  * changes go back to the queue in their order only when both hold and the row is not the one they were parked against.
  * The same array when nothing goes.
  */
-export function unparkTariff(items: readonly OwnedItem[], who: Owner | null, writes: boolean, rowSig: string): { items: readonly OwnedItem[]; released: number } {
+export function unparkTariff(
+  items: readonly OwnedItem[], who: Owner | null, writes: boolean, rowSig: string, probe = false,
+): { items: readonly OwnedItem[]; released: number } {
   if (!who || !writes) return { items, released: 0 };
   const mine = mineOf(items, who).filter(isTariffParked);
-  if (!mine.length || mine.every((o) => o.parkedFor === TARIFF_MARK + rowSig)) return { items, released: 0 };
+  // #4725: the same row — the server refused while the phone's clock says the company writes (a skew, a race with the
+  // server's own move of the status): let go only as a probe (the store allows one per TARIFF_PROBE_MS and one on open);
+  // refused again — parked again against the same row, nothing lost
+  if (!mine.length || (!probe && mine.every((o) => o.parkedFor === TARIFF_MARK + rowSig))) return { items, released: 0 };
   let released = 0;
   const out = items.map((o) => {
     if (!isTariffParked(o) || !isMine(o, who)) return o;
