@@ -19,7 +19,7 @@ import { Card, Screen, useFooterShown } from "../surfaces";
 import { ViewTabs } from "../viewTabs";
 import { T } from "../primitives";
 import { CreateButton, MoreButton, TemplateFrame } from "./parts";
-import { SECOND_KEY, moreItems, objectColumns, templateLayout } from "./templateRules";
+import { SECOND_KEY, moreItems, objectColumns, objectContactShown, objectStepPlace, templateLayout } from "./templateRules";
 import type { CreateAction, MainAction, MoreAction } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
 import { useDevice } from "@/theme/ThemeProvider";
@@ -68,6 +68,12 @@ export interface ObjectScreenProps<S extends string> {
   /** DS §12.13.0 part 4 (#4015): the summary (`HeadSummary`: the sum once and the step pair) — instead of `main`; a screen that
    *  gives it passes its steps there, not as `main` / `second` (they would stand twice: in the pair and in «⋯») */
   summary?: ReactNode;
+  /**
+   * #4692 (SPEC 18.12): the card's bottom bar (`CardBar`: the hint, Call · Text · Route, the yellow main). On a phone whose route has
+   * no tab bar it is the screen's footer and holds the step — `main` is then not drawn in the content (never two steps); on 820/1280
+   * it is not drawn and `main` stands in the content as before (`objectStepPlace`)
+   */
+  cardBar?: ReactNode;
   /** the open section's content */
   children: ReactNode;
   more: MoreAction;
@@ -105,13 +111,14 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const items = useMemo(() => moreItems(p.more, p.second, p.total, true), [p.more, p.second, p.total]);
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore(k));
   // the one step under the header: a 40 button by its words (never a plate across the screen, never two)
-  const step = p.main && layout.under.includes("main") ? <MainStep placement="top" fit main={p.main} /> : null;
   // the pinned bar exists only where the Screen has a footer (a phone, no tab bar): 820/1280 keep the step under the header
   const footerOn = useFooterShown();
   const sectioned = !!p.mainBelowSections && p.sections.length > 0;
-  const below = sectioned && footerOn;
+  const place = objectStepPlace({ cardBar: !!p.cardBar, footerOn, sectioned, main: !!p.main && layout.under.includes("main") });
+  const step = p.main && (place === "top" || place === "underStrip") ? <MainStep placement="top" fit main={p.main} /> : null;
+  const below = place === "bar";
   // 820/1280 (no footer): the step stands first UNDER the strip — the strip still never moves between the sections
-  const underStrip = sectioned && !footerOn;
+  const underStrip = place === "underStrip";
   const right = <ObjectRight create={p.create} onCreate={p.onCreate} items={items} onMore={onMore} testID={p.testID} />;
   // the selected pill stays one object while the section is the same (03 §2.5: the strip's items memoised)
   const tabs = useMemo(
@@ -170,7 +177,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       </View>
       {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
           right edges are one line on 820 (a form's 560 stayed only for the quick actions row above) */}
-      {aside ? null : p.contact ?? null}
+      {objectContactShown({ aside, place }) ? p.contact ?? null : null}
       {/* the summary (part 4) before the «now» card: the visit's step pair at the top, over its work card (#4015 PR 7б) */}
       {p.summary ? (aside ? null : p.summary) : null}
       {p.now ?? null}
@@ -186,7 +193,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
       : undefined,
   };
-  const bar = below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
+  const bar = place === "cardBar" ? p.cardBar : below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
   // DS §12.12 «Десктоп» (#4114 п.1): the right column is the summary — the person's row (☎ · SMS · маршрут) over the money and the
   // step; it moves there, not repeated on the left (the column under a lone «Итого» stood empty)
   const side = aside ? { node: <>{p.contact ?? null}{p.summary}</>, testID: `${p.testID}-side` } : undefined;
@@ -217,6 +224,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
   return (
     <Screen
       footer={bar ?? undefined}
+      footerFlush={!!p.cardBar && bar === p.cardBar}
       side={side ?? (room ? { node: null, testID: `${p.testID}-room`, empty: true } : undefined)}
       testID={p.testID}
       title={p.header.title}
@@ -242,6 +250,8 @@ function ObjectPreview<S extends string>(p: ObjectScreenProps<S>) {
       {tabs}
       {under}
       {p.children}
+      {/* the showcase frame has no footer: the card's bar (#4692) stands under the content, as at the bottom of a phone */}
+      {p.cardBar ?? null}
     </TemplateFrame>
   );
 }

@@ -11,7 +11,7 @@ export interface ElementsLike {
 }
 export type ConfirmResult = { error: { message?: string } } | { error?: undefined; paymentIntent?: { status: string } };
 export interface StripeLike {
-  elements: (opts: { clientSecret: string; appearance: Record<string, unknown> }) => ElementsLike;
+  elements: (opts: { clientSecret: string; appearance: Record<string, unknown>; fonts?: { cssSrc: string }[] }) => ElementsLike;
   confirmPayment: (opts: { elements: ElementsLike; redirect: "if_required"; confirmParams: { return_url: string } }) => Promise<ConfirmResult>;
 }
 
