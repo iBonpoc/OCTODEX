@@ -217,11 +217,12 @@ async function openDsMenu(p, near) {
   await doubleTapUntil(p, at[0], at[1], open, "the downspout's menu opens on two taps");
 }
 
-// «Весь рисунок» (#1273): «вписать» left the header — it is a row of «⋯» (and a double tap on the empty place)
+// «Весь рисунок» (#4750): a button under the compass while the view is away from the whole drawing (it was a row of «⋯», #1273);
+// the view already whole — nothing to press
 async function fitAll(p) {
-  await p.getByTestId("draw-who").locator("visible=true").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Весь рисунок", exact: true }).or(p.getByText("Весь рисунок", { exact: true })).last().click();
-  await sheetGone(p); // the menu's own layer takes touches while it goes out: the next pinch or stroke must land on the canvas
+  const btn = p.getByTestId("draw-fit").locator("visible=true").getByRole("button");
+  if (await btn.count()) await btn.first().click();
+  await sheetGone(p);
   // the menu picks AFTER it has closed, and the view then settles into place: wait until the drawing stops moving, so the next
   // pinch is not fighting the settle (#1273: «вписать» is a row now, it was a button in the header)
   await p.waitForFunction(() => {
