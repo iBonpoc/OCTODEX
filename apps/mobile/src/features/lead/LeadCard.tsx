@@ -35,7 +35,7 @@ import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { liveUri } from "@/features/photoUri";
 import { usePhotoUrls } from "@/cloud/photoUrl";
-import { liveAssignees } from "@/features/schedule";
+import { isOpenVisit, liveAssignees } from "@/features/schedule";
 import { memberLabel } from "@/features/team";
 import { NotesBlock } from "@/features/NotesBlock";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
@@ -245,6 +245,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         const first = openTasks(db, l.id)[0];
         if (section === "overview" && first)
           return { ...base, label: t("w6.task.doneBtn"), onPress: () => toast.show(q(t("task.doneToast")), store.saveTask({ ...first, doneAt: new Date().toISOString() }).undo) };
+        // crm review #4692: no open task — the step is the lead's estimate visit (the strip has no «Задачи» to jump to any more)
+        const visit = first ? undefined : visits.find((v) => isOpenVisit(v));
+        if (visit) return { ...base, label: t("tday.open"), onPress: () => router.push(`/visit/${visit.id}` as Href) };
         return { ...base, label: t("lead.tab.tasks"), onPress: () => onSection("overview") };
       }
       case "unsnooze":
@@ -327,13 +330,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       <LeadFiles photos={photos} />
     ) : (
       <View style={{ gap: space[6] }}>
+        {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
+        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
         <LeadDups l={l} />
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on. On top of «Обзор» (#2990, founder 27.11: a linked
             measurement was two buttons under every event — not seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
         <LeadOverview l={l} />
-        {/* #4692 (SPEC 18.12): the tasks and the estimate visits — «Обзор» now, the strip has no «Задачи» */}
-        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
         {/* the list's panel at 1280 has no head and no «⌄»: «Кто ведёт» stays in its body */}
         {frame ? <LeadWho l={l} /> : null}
         <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
