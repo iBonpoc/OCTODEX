@@ -1152,7 +1152,7 @@ export const en: Dict = {
   "first.go": "Start",
   /* «Каркас», волна 7-1: первый вход (13 §3.11, 19) */
   "first.profile": "Company profile: name, phone, license, logo",
-  "first.job": "First job",
+  "first.estimate": "First estimate",
   "first.team": "Invite your team",
   "first.install": "Add to your phone",
   "first.install.ios": "iPhone: in Safari tap Share → Add to Home Screen. Keep “Open as Web App” on.",
