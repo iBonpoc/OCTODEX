@@ -1,4 +1,3 @@
-import { HeaderButton } from "@/ui/headerIcon";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { useNoticeCard } from "@/features/notices";
@@ -19,7 +18,7 @@ export default function Notifications() {
   return (
     <Screen
       title={t("notice.title")}
-      right={anyServerUnread ? <HeaderButton icon="check" label={t("nav.notices.readAll")} testID="notices-read-all" onPress={readNotices} /> : undefined}
+      headerIcons={anyServerUnread ? [{ icon: "check", a11y: t("nav.notices.readAll"), testID: "notices-read-all", onPress: readNotices }] : undefined}
     >
       {!unread.length && !read.length ? (
         <Empty icon="bell" title={t("nav.notices.empty")} hint={t("nav.notices.emptyHint")} />
