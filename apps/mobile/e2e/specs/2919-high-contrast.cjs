@@ -2,18 +2,20 @@
  * e2e 2919 — the system's «Повышение контраста» reaches the screen (GoRix этап 3 «Основа», #2919; #2935 п.2), every view, by testID.
  * The web side of the switch is `prefers-contrast: more` (ThemeProvider → useSystemHighContrast → themeColors / accEdgeFrame).
  * The switch is flipped live, with no reload, as on iOS (`darkerSystemColorsChanged`):
- *   off  — the look as it is: the yellow button has no frame (#2363 F36), a grey caption is the theme's `mut`;
- *   on   — the light theme's yellow button gets its `accEdge` frame (`component.selectedBorder`), the dark one stays frameless
- *          (`accEdge` is transparent there); a grey caption takes `highContrast[theme].mut`;
+ *   off  — the look as it is: the yellow button has its hairline `accEdge` (#4661), a grey caption is the theme's `mut`;
+ *   on   — the yellow button's `accEdge` widens to `component.selectedBorder` in both themes; a grey caption takes
+ *          `highContrast[theme].mut`;
  *   off again — back to the look as it is.
  * Values (packages/design-tokens): mut dark #B3B6BE / light #42454B; highContrast.mut dark #BDC0C7 / light #33353A;
- * acc #E2C15E; light accEdge #7A6418; component.selectedBorder 2.
+ * acc #E2C15E; accEdge #7A6418 in both themes (#4661: the edge is always there, `component.hairline` 1; under «Повышение контраста» —
+ * `component.selectedBorder` 2).
  */
 const MUT = { dark: "rgb(179, 182, 190)", light: "rgb(66, 69, 75)" };
 const MUT_HC = { dark: "rgb(189, 192, 199)", light: "rgb(51, 53, 58)" };
 const EDGE = "rgb(122, 100, 24)";
 const ACC = "rgb(226, 193, 94)"; // acc #E2C15E, both themes
 const EDGE_W = 2;
+const EDGE_W_OFF = 1; // #4661: component.hairline
 exports.run = async (h) => {
   const p = h.page;
   const theme = h.layout.theme;
@@ -41,14 +43,13 @@ exports.run = async (h) => {
     return r;
   };
 
-  await until((r) => r.bw === 0 && r.mut === MUT[theme], "off: the yellow button has no frame, the caption is the theme's mut");
+  await until((r) => r.bw === EDGE_W_OFF && r.bc === EDGE && r.mut === MUT[theme], "off: the yellow button has its hairline accEdge (#4661), the caption is the theme's mut");
   await h.shot("off");
 
   await p.emulateMedia({ contrast: "more" });
-  if (theme === "light") await until((r) => r.bw === EDGE_W && r.bc === EDGE && r.mut === MUT_HC.light, "on, light: the yellow button gets its accEdge frame, the caption takes highContrast.mut");
-  else await until((r) => r.bw === 0 && r.mut === MUT_HC.dark, "on, dark: no frame (accEdge is transparent), the caption takes highContrast.mut");
+  await until((r) => r.bw === EDGE_W && r.bc === EDGE && r.mut === MUT_HC[theme], "on: the yellow button's accEdge widens to selectedBorder, the caption takes highContrast.mut");
   await h.shot("on");
 
   await p.emulateMedia({ contrast: "no-preference" });
-  await until((r) => r.bw === 0 && r.mut === MUT[theme], "off again: the look as it was");
+  await until((r) => r.bw === EDGE_W_OFF && r.mut === MUT[theme], "off again: the look as it was");
 };

@@ -5808,7 +5808,7 @@ export const en: Dict = {
   "ds.ch.tile.moreLabel": "Instead of a downspout",
   "ds.ch.tile.unlinked": "Unlinked",
   "ds.ch.toggle.title": "Switch in a row (A5)",
-  "ds.ch.toggle.hint": "The whole row presses. Dependent fields stand right under it. On — yellow, a dark knob 18.",
+  "ds.ch.toggle.hint": "The whole row presses. Dependent fields stand right under it. On — yellow, a dark knob 18; off — a light knob on a dark track.",
   "ds.ch.toggle.billing": "Bill to another address",
   "ds.ch.toggle.billingCaption": "A property manager, for one",
   "ds.ch.toggle.street": "Billing address",
