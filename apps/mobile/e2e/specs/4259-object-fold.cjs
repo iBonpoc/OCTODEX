@@ -73,8 +73,8 @@ exports.run = async (h) => {
   // PR2 — the job (director)
   await h.seed("octo.role.v1", "director");
   await h.go("/job/j1");
-  await tid("job-contact").waitFor({ timeout: 8000 });
-  h.expect(/Oak Grove/.test(await tid("job-contact").innerText()), "the job: the street stays under the name");
+  await p.locator('[data-testid="job-contact"], [data-testid="job-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 }); // 390: the bottom bar (#4692)
+  if ((await count("job-contact")) > 0) h.expect(/Oak Grove/.test(await tid("job-contact").innerText()), "the job: the street stays under the name");
   for (const c of ["call", "sms", "map"]) h.expect((await count(`job-contact-${c}`)) === 1, `the job's row: the ${c} circle`);
   for (const id of ["job-team", "job-kind"]) {
     const w = await inFold(id, "job-fold");
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   // the technician: no profit on the job
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j1");
-  await tid("job-contact").waitFor({ timeout: 8000 });
+  await p.locator('[data-testid="job-contact"], [data-testid="job-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 }); // 390: the bottom bar (#4692)
   h.expect((await p.getByTestId("job-profit").count()) === 0, "the technician sees no profit on the job");
 
   // PR3 — the visit (director)
@@ -129,8 +129,8 @@ exports.run = async (h) => {
   // PR4 — the invoice (director)
   await h.seed("octo.role.v1", "director");
   await h.go("/invoice/i2");
-  await tid("invoice-contact").waitFor({ timeout: 8000 });
-  h.expect((await tid("invoice-contact").innerText()).trim().split("\n").pop() === "Клиент", "the invoice's row says «Клиент»");
+  await p.locator('[data-testid="invoice-contact"], [data-testid="invoice-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 }); // 390: the bottom bar (#4692)
+  if ((await count("invoice-contact")) > 0) h.expect((await tid("invoice-contact").innerText()).trim().split("\n").pop() === "Клиент", "the invoice's row says «Клиент»");
   for (const c of ["call", "sms", "map"]) h.expect((await count(`invoice-contact-${c}`)) === 1, `the invoice's row: the ${c} circle`);
   const nx = await inFold("invoice-next", "invoice-fold");
   h.expect(nx.all === 1 && nx.fold === 1, `the dates are in «⌄» only (${JSON.stringify(nx)})`);
@@ -138,12 +138,14 @@ exports.run = async (h) => {
   await tid("invoice-fold").waitFor({ timeout: 5000 });
   for (const g of ["people", "places", "facts"]) h.expect((await count(`invoice-fold-${g}`)) === 1, `the invoice's «⌄»: ${g}`);
   h.expect((await inFold("invoice-fold-due", "invoice-fold")).fold === 1, "«Срок …» in «⌄»");
-  h.expect((await inFold("related-customer", "invoice-fold")).all === 0, "the client is not repeated in «Связано»");
+  // 390 (#4692): no client row on the card (its bottom bar holds the circles) — the client is a «Связано» row there
+  if ((await count("invoice-contact")) > 0) h.expect((await inFold("related-customer", "invoice-fold")).all === 0, "the client is not repeated in «Связано»");
   await h.shot("invoice-fold");
 
   // PR5 — the client (director)
   await h.go("/client/c1");
-  await tid("client-contact").waitFor({ timeout: 8000 });
+  // 390: the card's bottom bar (#4692) holds the circles; 820/1280: the client's row
+  await p.locator('[data-testid="client-contact"], [data-testid="client-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   for (const c of ["call", "sms", "map"]) h.expect((await count(`client-contact-${c}`)) === 1, `the client's row: the ${c} circle`);
   h.expect((await count("client-screen-actions")) === 0 && (await count("client-measure")) === 0, "no row of five icons, no «Замер» on the screen");
   h.expect(/Активный/.test(await tid("client-screen-subtitle").innerText()), "the status a line under the name");

@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
-import { useInBlock } from "./inBlock";
+import { View } from "react-native";
 import { component, layout, size, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { IconButton, TextField } from "./controls";
@@ -159,18 +158,17 @@ export function MultiValueField<L extends string>({
   const kind = icon ?? KIND_ICON[valueType] ?? "pencil";
   // #4358 (DS §11 п.17, design review А2): in a form block each value is a row of the block — a hairline between, the value on the
   // block's one left edge, the kind's menu on the right before «🗑»
-  const inBlock = useInBlock();
   const { c } = useTheme();
   return (
-    <View testID={testID} style={{ gap: inBlock ? 0 : space[1], maxWidth: layout.formMax }}>
+    <View testID={testID} style={{ gap: space[1], maxWidth: layout.formMax }}>
       {rows.map((r, i) => {
         const id = testID ? `${testID}-row-${i}` : undefined;
         const note = noteFor?.(r, i);
         const typeName = labels.find((l) => l.key === r.label)?.label ?? menuTitle;
         return (
-          <View key={r.id} style={{ gap: spaceHalf.hair, ...(inBlock && i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.bd, paddingTop: spaceHalf.tight } : null), ...(inBlock ? { paddingBottom: spaceHalf.tight } : null) }}>
+          <View key={r.id} style={{ gap: spaceHalf.hair }}>
             <View testID={id} style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-              {inBlock ? null : <KindButton row={r} icon={kind} labels={labels} actions={actionsFor?.(r, i) ?? []} menuTitle={menuTitle} onPick={(l) => onChange(r.id, { label: l })} testID={id ? `${id}-label` : undefined} />}
+              <KindButton row={r} icon={kind} labels={labels} actions={actionsFor?.(r, i) ?? []} menuTitle={menuTitle} onPick={(l) => onChange(r.id, { label: l })} testID={id ? `${id}-label` : undefined} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 {renderValue ? (
                   renderValue(r, i)
@@ -181,7 +179,6 @@ export function MultiValueField<L extends string>({
               {/* #2954 (founder 26.11: «почему это всё в отдельной строке?»): «＋» stands in the last row, after «🗑» and a gap — no line
                   of its own; every row keeps both places, so the fields and the «🗑» stand in one column (design review). A lone empty
                   row has no «🗑»: removing it would leave a bare «＋» (crm-reviewer) */}
-              {inBlock ? <KindButton row={r} icon={kind} labels={labels} actions={actionsFor?.(r, i) ?? []} menuTitle={menuTitle} onPick={(l) => onChange(r.id, { label: l })} testID={id ? `${id}-label` : undefined} /> : null}
               {ro ? null : (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
                   {/* no «🗑» (a lone empty row): its place goes to the field, the «＋» stays at the right edge (design review) */}
@@ -197,7 +194,7 @@ export function MultiValueField<L extends string>({
               )}
             </View>
             {note ? (
-              <View testID={id ? `${id}-note` : undefined} style={{ marginLeft: inBlock ? 0 : size.hitMin + space[1] }}>
+              <View testID={id ? `${id}-note` : undefined} style={{ marginLeft: size.hitMin + space[1] }}>
                 <T v="caption" tone="mut">
                   {note}
                 </T>

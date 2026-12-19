@@ -5,9 +5,12 @@ import { useSharedValue } from "react-native-reanimated";
 import { Platform, View } from "react-native";
 import { component, motion, size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
+import { useTheme } from "@/theme/ThemeProvider";
 import { Fab } from "@/nav/Fab";
 import { ActionBar, CardBar } from "@/ui/actionBar";
 import { ButtonPair } from "@/ui/pairs";
+import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
+import { Toolbar, ToolButton } from "@/ui/toolbar";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ActionRow } from "@/ui/multiValueField";
@@ -51,6 +54,7 @@ export function ButtonsSection() {
   const rows = totalsRows({ totals: sampleTotals, allOptional: computeAllOptional(SAMPLE, SAMPLE_SETTINGS), own: true, costKnown: true });
   const press = () => setN((x) => x + 1);
   const b = component.button;
+  const { c } = useTheme();
   const sample = (id: string, caption: string, node: React.ReactNode) => (
     <View key={id} testID={`showcase-btn-${id}`} style={{ gap: space[1] }}>
       {node}
@@ -67,6 +71,40 @@ export function ButtonsSection() {
           <T v="heading">{t("ds.btn.pressed", { n })}</T>
         </View>
         <T v="caption" tone="mut">{t("ds.btn.hint", { scale: motion.pressScale, hit: size.hitMin })}</T>
+      </Card>
+      {/* #4750 (DS §19а): the canvas' plate and toolbar, as the canvas draws them */}
+      <Card>
+        <SectionTitle title={t("ds.cv.title")} />
+        <View testID="showcase-btn-plate" style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">{t("ds.cv.plate")}</T>
+          <SummaryPlate label="86′ · 30′" onPress={press} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
+            <PlateStat icon="xsK" text="86′" />
+            <PlateSep />
+            <PlateStat icon="downspout" text="30′" />
+          </SummaryPlate>
+          <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>
+          <SummaryPlate label="86′ · 30′" onPress={press}>
+            <PlateStat icon="xsK" text="86′" />
+            <PlateSep />
+            <PlateStat icon="downspout" text="30′" />
+          </SummaryPlate>
+        </View>
+        <View testID="showcase-btn-toolbar" style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">{t("ds.cv.tools")}</T>
+          <Toolbar>
+            <ToolButton icon="pencil" label="Line" selected onPress={press} />
+            <ToolButton icon="downspout" label="Drop" selected={false} onPress={press} />
+            <ToolButton body="1" label="Floor 1" ring={c.drawing.story[0]} onPress={press} />
+            <ToolButton icon="trash" label="Delete" disabled onPress={press} />
+          </Toolbar>
+        </View>
+        <View testID="showcase-btn-shrink" style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">{t("ds.cv.shrink")}</T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], maxWidth: "60%" }}>
+            <Button label={t("ds.cv.long")} variant="secondary" shrink onPress={press} />
+            <IconButton icon="camera" label="Photo" onPress={press} />
+          </View>
+        </View>
       </Card>
       {/* #4661 PR-3: the button that works (DS §7.4) and the one question about unsaved work (DS Б1) */}
       <Card>

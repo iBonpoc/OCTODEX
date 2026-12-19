@@ -11,16 +11,14 @@ exports.run = async (h) => {
   const client = db.customers[0].id;
   const job = db.jobs[0].id;
 
-  for (const url of ["/jobs", "/tasks", "/calls", "/invoice", "/catalog", "/team", "/company", "/settings", `/client/${client}`, `/job/${job}`, "/clients"]) {
+  for (const url of ["/jobs", "/tasks", "/calls", "/invoice", "/catalog", "/team", "/company", "/settings", "/clients"]) {
     await h.go(url);
     await p.waitForTimeout(400);
     const n = await bars();
     h.expect(wide ? n === 0 : n === 1, `${url}: ${wide ? "no bottom bar at " + h.layout.width : "the bottom bar"} (${n})`);
   }
   if (!wide) {
-    // a card lights its section's tab (a client → «Клиенты»); v2: a section of «Ещё» (the avatar) lights no tab (HIG)
-    await h.go(`/client/${client}`);
-    h.expect((await p.getByRole("tab", { name: "Клиенты", selected: true }).count()) === 1, "a client card lights «Клиенты»");
+    // v2: a section of «Ещё» (the avatar) lights no tab (HIG)
     await h.go("/jobs");
     await p.getByTestId("back-more").locator("visible=true").first().waitFor({ timeout: 5000 });
     h.expect((await p.locator('[data-testid="tab-bar"]:visible [role="tab"][aria-selected="true"]').count()) === 0, "Jobs (a section of «Ещё») lights no tab");
@@ -28,19 +26,20 @@ exports.run = async (h) => {
     // a card opened FROM a tab, then another tab: the card is closed (dismissTo), back never walks into it, the history
     // does not grow with every round (before: navigate pushed a new copy of the tabs, review #274)
     const len = () => p.evaluate(() => history.length);
-    await h.go("/clients");
-    await p.locator('[data-testid^="client-row-c"]:not([data-testid^="client-row-call-"]):visible').first().click();
+    // (#4692: the client's card has its own bottom bar now — a visit's card, opened from «Главная», keeps the tab bar)
+    await h.go("/today");
+    await p.getByTestId("crew-row").locator("visible=true").first().click();
     await p.waitForTimeout(700);
-    h.expect(/^\/client\//.test(new URL(p.url()).pathname), `a client card from the tab (${p.url()})`);
+    h.expect(/^\/visit\//.test(new URL(p.url()).pathname), `a card from the tab (${p.url()})`);
     h.expect((await bars()) === 1, "the card opened from the tab has the bar");
     await p.getByRole("tab", { name: "Календарь", exact: true }).click();
     await p.waitForTimeout(700);
     h.expect(new URL(p.url()).pathname === "/plan", `the tab from the card → /plan (${p.url()})`);
     const after1 = await len();
     for (let i = 0; i < 2; i++) {
-      await p.getByRole("tab", { name: "Клиенты", exact: true }).click();
+      await p.getByRole("tab", { name: "Главная", exact: true }).click();
       await p.waitForTimeout(500);
-      await p.locator('[data-testid^="client-row-c"]:not([data-testid^="client-row-call-"]):visible').first().click();
+      await p.getByTestId("crew-row").locator("visible=true").first().click();
       await p.waitForTimeout(600);
       await p.getByRole("tab", { name: "Календарь", exact: true }).click();
       await p.waitForTimeout(600);
@@ -48,11 +47,11 @@ exports.run = async (h) => {
     h.expect((await len()) <= after1 + 4, `the history does not grow without limit (${after1} → ${await len()})`);
     await p.goBack();
     await p.waitForTimeout(700);
-    h.expect(!/^\/client\//.test(new URL(p.url()).pathname), `back from the tab does not return into the closed card (${p.url()})`);
+    h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `back from the tab does not return into the closed card (${p.url()})`);
   }
   // forms and the signature: none
   const item = db.catalog?.[0]?.id ?? db.catalogItems?.[0]?.id;
-  for (const url of ["/lead/new", "/lead/l1", "/estimate/signature", "/estimate/e6", "/client/edit", ...(item ? [`/catalog/${item}`] : [])]) {
+  for (const url of ["/lead/new", "/lead/l1", "/estimate/signature", "/estimate/e6", "/client/edit", `/client/${client}`, `/job/${job}`, ...(item ? [`/catalog/${item}`] : [])]) {
     await h.go(url);
     await p.waitForTimeout(400);
     h.expect((await bars()) === 0, `${url}: no bottom bar`);
@@ -98,34 +97,20 @@ exports.run = async (h) => {
     await p.getByRole("button", { name: /^Назад/ }).locator("visible=true").first().click();
     await p.waitForTimeout(700);
     h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `left the visit in the app (${p.url()})`);
-    h.expect((await bars()) === 1, "the bar is back on the next screen");
+    // the next screen is the job — its own bottom bar since #4692, no tab bar
+    h.expect((await bars()) === 0 && (await p.getByTestId("job-bar").locator("visible=true").count()) === 1, "the next screen (the job card): its own bottom bar");
 
-    // a tab over an unsaved form (a new lead → «this number is already there» → the client's card; a lead's card has no tab bar since #4692 — its own bottom bar): asked first («Сохранить изменения?», #4661 PR-3), «Вернуться к форме» goes back to the form
+    // a tab over an unsaved form (review #274: a new lead → «this number is already there» → the client's card → a tab dropped the form):
+    // since #4692 the cards of a lead and a client have their own bottom bar and NO tab bar — the way to drop the form by a tab is closed;
+    // «Сохранить изменения?» for a card that keeps the tab bar stays in the unit test (`formsAbove`, tabBarRule.test.ts)
     await h.go("/lead/new");
     await p.getByPlaceholder("Имя", { exact: true }).last().fill("Typed Lead");
-    await p.getByPlaceholder("(555) 555-0100").last().fill("6265550142"); // Sarah Mitchell (c1): the duplicate is a client — a lead's card has no tab bar (#4692)
+    await p.getByPlaceholder("(555) 555-0100").last().fill("6265550142"); // Sarah Mitchell (c1): the duplicate is a client
     await h.expectText(/Этот номер уже есть/, "the duplicate warning");
     await p.locator('[data-testid^="new-lead-dup-client-"]').locator("visible=true").first().click();
     await p.waitForTimeout(700);
     h.expect(/^\/client\/(?!new)/.test(new URL(p.url()).pathname), `the duplicate client's card from the new lead (${p.url()})`);
-    await p.getByRole("tab", { name: "Главная", exact: true }).click();
-    await p.waitForTimeout(500);
-    await h.expectText(/Сохранить изменения\?/, "a tab over a form asks first (rule 5)");
-    h.expect((await p.getByTestId("unsaved-save").locator("visible=true").count()) === 0, "no «Сохранить»: the form is saved only on itself");
-    await h.shot("tab-over-form-asks");
-    // «Вернуться к форме» (#4661 PR-3): the way to where the form is saved — the card closes, the form with what was typed
-    await p.getByTestId("unsaved-to-form").locator("visible=true").click();
-    await p.waitForTimeout(700);
-    h.expect(/^\/lead\/new$/.test(new URL(p.url()).pathname), `«Вернуться к форме»: the form (${p.url()})`);
-    h.expect((await p.getByPlaceholder("Имя", { exact: true }).last().inputValue()) === "Typed Lead", "the form kept what was typed");
-    await p.locator('[data-testid^="new-lead-dup-client-"]').locator("visible=true").first().click();
-    await p.waitForTimeout(700);
-    await p.getByRole("tab", { name: "Главная", exact: true }).click();
-    await p.waitForTimeout(500);
-    await p.getByTestId("unsaved-discard").locator("visible=true").click();
-    await p.waitForTimeout(700);
-    h.expect(!/^\/(client|lead)\//.test(new URL(p.url()).pathname), `«Не сохранять»: the tab (${p.url()})`);
-    h.expect(!(await p.evaluate(() => document.body.innerText.includes("Typed Lead"))), "the form is gone");
+    h.expect((await bars()) === 0, "the client's card opened over a form has no tab bar — no tab can drop the form");
   }
   // not signed in, on the sign-in screen: no bar there, nor on the Terms it links to (its tabs are behind the sign-in)
   await h.go("/auth/sign-in");

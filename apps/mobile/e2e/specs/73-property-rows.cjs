@@ -19,7 +19,7 @@ exports.run = async (h) => {
   }
   // the card shows rows, not section tabs; the phone's bottom bar (its 5 tabs) is on every card now (docs/specs/28)
   h.expect((await p.getByRole("tab").count()) - (await p.getByTestId("tab-bar").getByRole("tab").count()) === 0, "no section tabs on the property card");
-  await h.expectText(/Сейчас на объекте/, "now at the property stays on top");
+  await h.expectText(/На объекте/, "now at the property stays on top");
   const jobs = db0.jobs.filter((j) => j.propertyId === "p1");
   const visits = db0.visits.filter((v) => vprop(v) === "p1");
   h.expect((await rowCount("Работы")) === String(jobs.length), `row «Работы» counts ${jobs.length}`);
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   await p.waitForTimeout(600);
   h.expect(/\/property\/p1$/.test(p.url()), `back → the property (${p.url()})`);
 
-  // «Сейчас на объекте»: an open job is a card that opens the job
+  // «На объекте»: an open job is a card that opens the job
   const nowJob = p.locator('[data-testid^="property-now-job-"]').locator("visible=true").first();
   await nowJob.waitFor({ timeout: 5000 });
   await nowJob.click(); await p.waitForURL(/\/job\//, { timeout: 5000 });
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await h.go("/property/p1");
   const sarah = db0.customers.find((c) => c.id === "c1");
   // the «Клиент» tile (#1474)
-  await p.getByTestId("prop-client").locator("visible=true").first().click();
+  await p.getByTestId("prop-contact").locator("visible=true").first().click();
   await p.waitForURL(/\/client\/c1$/, { timeout: 5000 });
   h.expect(/\/client\/c1$/.test(p.url()), `«Клиент» opens ${sarah.name} (${p.url()})`);
 
@@ -75,5 +75,5 @@ exports.run = async (h) => {
   h.expect(!/\$\d/.test(await h.text()), "tech: no sums on the property's job cards");
   await h.go("/property/p1");
   await p.locator('[data-testid^="property-now-job-"]').locator("visible=true").first().waitFor({ timeout: 5000 });
-  h.expect(!/\$\d/.test(await h.text()), "tech: no sums in «Сейчас на объекте»");
+  h.expect(!/\$\d/.test(await h.text()), "tech: no sums in «На объекте»");
 };

@@ -1,4 +1,3 @@
-import { useInBlock } from "./inBlock";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { ActivityIndicator, Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
@@ -57,6 +56,7 @@ export function Button({
   selected,
   testID,
   grow,
+  shrink,
   mark,
   oneLine,
   loading,
@@ -72,6 +72,8 @@ export function Button({
   mark?: "google";
   /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
   oneLine?: boolean;
+  /** #4750: a button that gives way in a tight row (the canvas header's name): shrinks to nothing wide, the words cut with «…» */
+  shrink?: boolean;
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
   label: string;
@@ -123,7 +125,7 @@ export function Button({
       disabled={disabled || idle || !buttonPressable(busy.phase)}
       undimmed={off || !buttonPressable(busy.phase)}
       visibleHeight={h}
-      containerStyle={grow ? { flex: 1 } : undefined}
+      containerStyle={grow ? { flex: 1 } : shrink ? { flexShrink: 1, minWidth: 0 } : undefined}
       accessibilityRole="button"
       accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
       {...(busy.phase !== "idle" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
@@ -148,7 +150,8 @@ export function Button({
           alignItems: "center",
           justifyContent: "center",
           gap: space[2],
-          alignSelf: full || grow ? "stretch" : "flex-start",
+          alignSelf: full || grow || shrink ? "stretch" : "flex-start",
+          ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const } : null),
         },
         style,
       ]}
@@ -162,7 +165,7 @@ export function Button({
         <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0, opacity: spinner ? 0 : 1 }} accessibilityIgnoresInvertColors />
       ) : null}
       {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
-      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
+      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
         {slow ? t("btn.slow") : label}
       </T>
       {spinner ? (
@@ -786,12 +789,8 @@ export function TextField({
   const f = FIELD[type];
   const multi = multiline ?? f.multiline ?? false;
   // #3430: the floating label — only with a label, never on the one big value of a sheet
-  const inBlock = useInBlock() && !big;
-  const isFloat = !!float && !!label && !big && !inBlock;
-  // #4358: in a form block the caption stands small over the value, inside the row (no frame to sit on)
-  const capOk = inBlock && !!float && !!label;
+  const isFloat = !!float && !!label && !big;
   const [focused, setFocused] = useState(false);
-  const blockCap = capOk ? label! : null;
   const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
@@ -872,27 +871,8 @@ export function TextField({
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
     <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, paddingTop: 0 }}>
-    {/* #4358: the caption of a block's row has the field's label testID (as the floating label had) — tests find it the same way */}
-    {blockCap ? (
-      <View testID={tid ? `${tid}-label` : undefined}>
-        <T v="caption" tone="mut">{blockCap}</T>
-      </View>
-    ) : null}
     <View
-      style={inBlock ? {
-        minHeight: blockCap ? line : h - 2 * spaceHalf.tight,
-        // design review #4358: the error's frame stands a step outside the row's text (into the block's padding), so the value and a
-        // suffix («%») keep their place and never touch the frame; no error — the same room, no frame
-        marginHorizontal: -space[2],
-        paddingHorizontal: space[2],
-        borderWidth: badFrame ? 1 : 0,
-        borderRadius: radius.field,
-        borderColor: badFrame ? c.status.bad.text : "transparent",
-        flexDirection: "row",
-        alignItems: multi ? "flex-start" : "center",
-        paddingVertical: multi ? space[2] : 0,
-        gap: space[2],
-      } : {
+      style={{
         minHeight: h,
         borderRadius: radius.field,
         borderWidth: 1,
@@ -950,7 +930,7 @@ export function TextField({
           {label}
         </Animated.Text>
       ) : null}
-      {icon && !inBlock ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
+      {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
       {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
       <TextInput
         ref={(n) => {
@@ -959,8 +939,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus || isFloat || capOk ? () => {
-          if (isFloat || capOk) setFocused(true);
+        onFocus={selectOnFocus || onFocus || isFloat ? () => {
+          if (isFloat) setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -973,7 +953,7 @@ export function TextField({
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
         } : undefined}
-        onBlur={field || onBlurText || isFloat || capOk ? () => { if (isFloat || capOk) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
+        onBlur={field || onBlurText || isFloat ? () => { if (isFloat) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)
@@ -993,9 +973,7 @@ export function TextField({
         // the attribute stays, so the field is still found by it
         // #4358 (design review А2): in a block the caption over the value names the field — the example only while focused too («Pasadena»,
         // «(555) 555-0100» at rest read as filled in)
-        // #4691 п.8 (DS §11 п.5, #3478): the caption over the value in a block names the field — no example in focus either («Фамилия»
-        // over the raised caption read as a second label)
-        placeholderTextColor={(isFloat || capOk) && !showExample(fState) ? "transparent" : c.mut}
+        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
