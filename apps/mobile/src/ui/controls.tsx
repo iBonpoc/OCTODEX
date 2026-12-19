@@ -1,8 +1,7 @@
 import { useInBlock } from "./inBlock";
-import { useNestedRadius } from "./nestedRadius";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
-import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedStyle,
@@ -17,6 +16,8 @@ import { component, spaceHalf, font, motion, radius, space, statusGlyph, type St
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { accEdgeFrame } from "./accEdge";
+import { useI18nOrNull } from "@/i18n";
+import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "./buttonBusy";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
@@ -58,7 +59,15 @@ export function Button({
   grow,
   mark,
   oneLine,
+  loading,
+  waits,
+  tone,
 }: {
+  /** #4661 PR-3 (DS Б1): «bad» — a `secondary` whose words are `status.bad.text` (the cell stays `surf2`): work goes, but nothing is
+   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete) */
+  tone?: "bad";
+  /** #4661 PR-3 (DS §7.4 «Загрузка»): the screen says its work is going — the same look as a press that returns a Promise */
+  loading?: boolean;
   /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
   mark?: "google";
   /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
@@ -66,7 +75,11 @@ export function Button({
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
   label: string;
-  onPress?: () => void;
+  onPress?: () => unknown;
+  /** #4661 PR-3 (DS §7.4): the press returns a Promise of work that needs the server (a payment, a send) and the button follows it —
+   *  a spinner after 0.3 s, no second press until it ends; a refusal — the screen's toast. Off by default: a Promise that waits for the
+   *  person (a share sheet) is not work; a local save never waits (rule 6) */
+  waits?: boolean;
   variant?: BtnVariant;
   /** a quick choice that is the chosen one (DateField's «Завтра»): read as pressed / selected */
   selected?: boolean;
@@ -83,6 +96,13 @@ export function Button({
 }) {
   const { c, highContrast } = useTheme();
   const { wide } = useDevice();
+  // the boot layer and the crash screen draw a Button above I18nProvider (#4696): its waiting words are read softly — they show only while it waits
+  const i18n = useI18nOrNull();
+  const t = (key: "btn.busy" | "btn.slow") => i18n?.t(key) ?? "";
+  const busy = useButtonBusy(onPress, !!loading, !!waits);
+  const slow = buttonSlow(busy.phase);
+  // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
+  const spinner = buttonSpinner(busy.phase) && !slow;
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
@@ -94,23 +114,25 @@ export function Button({
   const bg = off
     ? c.surf2
     : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
-  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? c.accText : variant === "danger" ? c.status.bad.on : c.ink;
+  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : c.ink;
   return (
     <Press
       testID={testID}
-      onPress={onPress}
-      disabled={disabled || idle}
-      undimmed={off}
+      onPress={busy.press}
+      // while the press goes: not pressable, but not dimmed — it is working, not off (DS §7.4)
+      disabled={disabled || idle || !buttonPressable(busy.phase)}
+      undimmed={off || !buttonPressable(busy.phase)}
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : undefined}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
+      {...(busy.phase !== "idle" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
       style={[
         {
           minHeight: h,
           paddingHorizontal: space[4],
-          borderRadius: radius.pill,
+          borderRadius: radius.button,
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: bg,
           // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
@@ -132,18 +154,55 @@ export function Button({
       ]}
     >
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
-      {icon ? (
-        <View style={{ flexShrink: 0 }}>
+      {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
+        <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
       ) : mark ? (
-        <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0 }} accessibilityIgnoresInvertColors />
+        <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0, opacity: spinner ? 0 : 1 }} accessibilityIgnoresInvertColors />
       ) : null}
-      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar && !oneLine ? 2 : 1}>
-        {label}
+      {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
+      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
+        {slow ? t("btn.slow") : label}
       </T>
+      {spinner ? (
+        <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator color={fg} size="small" />
+        </View>
+      ) : null}
     </Press>
   );
+}
+
+/** #4661 PR-3: the press's own clock — a `waits` press's Promise is followed until it ends; `loading` from the screen the same way */
+function useButtonBusy(onPress: (() => unknown) | undefined, loading: boolean, waits: boolean) {
+  // when the press's work (or the screen's `loading`) began; null — nothing goes
+  const [since, setSince] = useState<number | null>(null);
+  const [loadSince, setLoadSince] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  const live = useRef(true);
+  useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => setLoadSince(loading ? Date.now() : null), [loading]);
+  const from = since ?? loadSince;
+  useEffect(() => {
+    if (from === null) return;
+    const a = setTimeout(() => tick((n) => n + 1), motion.spinnerDelayMs);
+    const b = setTimeout(() => tick((n) => n + 1), motion.actionTimeoutMs);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, [from]);
+  const phase = buttonPhase({ busy: from !== null, elapsedMs: from === null ? 0 : Date.now() - from });
+  const press = () => {
+    const r = onPress?.();
+    if (!waits || !isPending(r)) return;
+    setSince(Date.now());
+    // done or refused — the words are back; a refusal is the screen's to tell (a toast 12.4, DS §15.2)
+    const end = () => { if (live.current) setSince(null); };
+    r.then(end, end);
+  };
+  return { phase, press: onPress ? press : undefined };
 }
 
 export function IconButton({
@@ -223,7 +282,7 @@ export function IconButton({
       style={{
         width: s,
         height: s,
-        borderRadius: radius.pill,
+        borderRadius: radius.iconButton,
         alignItems: "center",
         justifyContent: "center",
         // DS: a round button is a cell on its card, no frame
@@ -270,7 +329,7 @@ export function StatusChip({ status, label, draft }: { status: StatusName; label
       style={{
         minHeight: component.chip.h,
         paddingHorizontal: component.chip.px,
-        borderRadius: radius.chip,
+        borderRadius: radius.badge,
         flexDirection: "row",
         alignItems: "center",
         gap: space[1],
@@ -311,7 +370,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
   const track: ViewStyle = {
     width: w,
     height: h,
-    borderRadius: radius.pill,
+    borderRadius: radius.round.switch,
     borderWidth: 1,
     borderColor: c.bd,
     // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): off — the light knob `knobOff` on the opaque `trackOff`; on — `onAcc` on `acc`.
@@ -320,7 +379,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
     padding: pad,
     justifyContent: "center",
   };
-  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: knob / 2, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
+  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: radius.round.switch, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
   if (part)
     return (
       <View testID="toggle-part" pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={track}>
@@ -432,7 +491,7 @@ export function Segmented<K extends string>({
       style={{
         minHeight: h,
         padding: pad,
-        borderRadius: radius.pill,
+        borderRadius: radius.segment,
         // DS §12.12 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
         backgroundColor: onCard ? c.track : c.surf,
         borderTopWidth: onCard ? 0 : component.hairline,
@@ -444,7 +503,7 @@ export function Segmented<K extends string>({
       {ready ? (
         <Animated.View
           // the chosen: the yellow with `accent` (the screen's one fill), else the chosen cell `surf3`
-          style={[{ position: "absolute", top: pad, bottom: pad, borderRadius: radius.pill, backgroundColor: chosenBg, ...(onCard && !accent ? { borderWidth: component.hairline, borderColor: c.bdField } : null) }, pill]}
+          style={[{ position: "absolute", top: pad, bottom: pad, borderRadius: radius.segment, backgroundColor: chosenBg, ...(onCard && !accent ? { borderWidth: component.hairline, borderColor: c.bdField } : null) }, pill]}
         />
       ) : null}
       {items.map((it) => {
@@ -472,7 +531,7 @@ export function Segmented<K extends string>({
               // a choice in a form never grows past its card: the labels give way, they do not push the segment out (a totals row's
               // three short labels never need it — shrunk, the track ended before «$», CRM review of #2454)
               ...(radio && !onCard ? { flexShrink: 1 } : null),
-              borderRadius: radius.pill,
+              borderRadius: radius.segment,
               backgroundColor: !ready && sel ? chosenBg : "transparent",
             }}
           >
@@ -484,9 +543,9 @@ export function Segmented<K extends string>({
       })}
     </View>
   );
-  // scroll: a fixed capsule the width of the screen; the tabs slide inside it, its rounded ends never get cut
+  // scroll: a fixed track (`radius.segment`) the width of the screen; the tabs slide inside it, its rounded ends never get cut
   return scroll ? (
-    <View style={{ alignSelf: "stretch", borderRadius: radius.pill, overflow: "hidden", backgroundColor: c.surf }}>
+    <View style={{ alignSelf: "stretch", borderRadius: radius.segment, overflow: "hidden", backgroundColor: c.surf }}>
       <ScrollView
         ref={strip}
         horizontal
@@ -517,7 +576,7 @@ export function TagChip({ label, onPress }: { label: string; onPress?: () => voi
       style={{
         minHeight: component.button.sm,
         paddingHorizontal: space[3],
-        borderRadius: radius.pill,
+        borderRadius: radius.filter,
         borderWidth: 1,
         borderColor: c.bd,
         backgroundColor: c.surf2,
@@ -545,7 +604,7 @@ export function Avatar({ initials, s = component.avatar.md, sub }: { initials: s
       style={{
         width: s,
         height: s,
-        borderRadius: s / 2,
+        borderRadius: radius.round.avatar,
         backgroundColor: c.surf2,
         borderWidth: 1,
         borderColor: c.bd,
@@ -565,7 +624,7 @@ export function Avatar({ initials, s = component.avatar.md, sub }: { initials: s
 export function MetaTag({ label, icon }: { label: string; icon?: IconKey }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.chip, borderWidth: component.hairline, borderColor: c.bd }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: c.bd }}>
       {icon ? <Icon name={icon} s={sizes.iconXs} color={c.mut} /> : null}
       <T v="caption" w="medium" style={{ color: icon ? c.ink : c.mut }}>
         {label}
@@ -721,7 +780,6 @@ export function TextField({
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
   invalid?: boolean;
 }) {
-  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
@@ -828,7 +886,7 @@ export function TextField({
         marginHorizontal: -space[2],
         paddingHorizontal: space[2],
         borderWidth: badFrame ? 1 : 0,
-        borderRadius: nestField,
+        borderRadius: radius.field,
         borderColor: badFrame ? c.status.bad.text : "transparent",
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -836,7 +894,7 @@ export function TextField({
         gap: space[2],
       } : {
         minHeight: h,
-        borderRadius: nestField,
+        borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
         borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
@@ -860,7 +918,7 @@ export function TextField({
           testID={tid ? `${tid}-frame` : undefined}
         >
           <SvgPath
-            d={framePath(frameBox.w, frameBox.h, nestField, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
+            d={framePath(frameBox.w, frameBox.h, radius.field, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
             stroke={frameColor}
             strokeWidth={fw}
             fill="none"
@@ -1065,7 +1123,7 @@ export function Stepper({
       visibleHeight={b}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      style={{ width: b, height: b, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: 1, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}
+      style={{ width: b, height: b, borderRadius: radius.field, backgroundColor: c.surf2, borderWidth: 1, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}
     >
       <Icon name={icon} s={sizes.iconSm} />
     </Press>
@@ -1167,7 +1225,7 @@ function ChipsRow<K extends string>({ items, value, onChange, nowrap }: { items:
             style={{
               minHeight: h,
               paddingHorizontal: space[3],
-              borderRadius: radius.pill,
+              borderRadius: radius.filter,
               justifyContent: "center",
               // chosen: «Заливка» (DS «Выделение выбранного»); the unchosen keeps a hairline, no fill; yellow is the main action's alone (rule 2)
               ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
@@ -1220,7 +1278,7 @@ export function MultiChips<K extends string>({
             style={{
               minHeight: h,
               paddingHorizontal: space[3],
-              borderRadius: radius.pill,
+              borderRadius: radius.filter,
               justifyContent: "center",
               ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
               flexDirection: "row",

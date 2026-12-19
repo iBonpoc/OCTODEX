@@ -67,7 +67,14 @@ export default function CompanySection() {
   // «Пропустить» or the wizard's «Назад» (it keeps what is typed) the screen goes on its own — `lift` first
   const listSection = step === "contacts" || step === "licenses";
   const markupDirty = step === "documents" && !ro && seesCosts && mk !== (c?.materialMarkupBps ?? null);
-  const guard = useLeaveGuard({ dirty: !ro && ((!listSection && !!draft && JSON.stringify(draft) !== opened.current) || markupDirty), back });
+  // #4661 PR-3: the question's «Сохранить» — the step's own save (no name or a bad markup — the step stays, its button says why).
+  // In the wizard the person asked to go BACK: «Сохранить» keeps what is typed and goes to the step before (`goPrev`), never on to
+  // the next step (`save` → `goNext`; found in #4691 п.2); step 1 has no step before — the question has no «Сохранить» there
+  const guard = useLeaveGuard({
+    dirty: !ro && ((!listSection && !!draft && JSON.stringify(draft) !== opened.current) || markupDirty),
+    back,
+    save: isWizard ? (idx > 0 ? () => goPrev() : undefined) : () => { if (draft?.name.trim() && !mkBad) save(); },
+  });
 
   if (!c || !draft) {
     return (
@@ -594,7 +601,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
             <TextField type="color" value={hex} onChangeText={(v) => set({ brand: { ...draft.brand, color: v.trim() || undefined } })} placeholder="#1E6FD9" />
           </View>
           {validHex ? (
-            <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.pill, backgroundColor: hex }} accessibilityLabel={hex} />
+            <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.button, backgroundColor: hex }} accessibilityLabel={hex} />
           ) : null}
         </RowView>
         <T v="caption" tone="mut">

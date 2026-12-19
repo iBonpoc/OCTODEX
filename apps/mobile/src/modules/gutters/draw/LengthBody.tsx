@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from "react-native";
-import { component, font, size as sizes, space } from "@octo/design-tokens";
+import { component, font, size as sizes, space, spaceHalf } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { useI18n } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
@@ -63,10 +63,12 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
           accessibilityRole="button"
           accessibilityLabel={t(k("unitPick"), { u: t(k(`unit.${unit}`)) })}
           accessibilityState={{ expanded: !!at }}
-          style={{ minHeight: sizes.hitMin, minWidth: sizes.hitMin, justifyContent: "center", flexDirection: "row", alignItems: "center", gap: space[1] }}
+          // #4707 (Inter): «фут + дюйм ⌄» stands over the fraction field only, never over the inches one (e2e 168) — the small «⌄» close to
+          // the word (Inter is wider: at 18 + 4 its left edge passed the inches field's right one by 1.6 px at 390)
+          style={{ minHeight: sizes.hitMin, minWidth: sizes.hitMin, justifyContent: "center", flexDirection: "row", alignItems: "center", gap: spaceHalf.hair }}
         >
           <T v="body" w="semibold">{word}</T>
-          <Icon name="chevronDown" s={sizes.iconSm} color={c.mut} />
+          <Icon name="chevronDown" s={sizes.iconXs} color={c.mut} />
         </Press>
       </View>
       <Menu

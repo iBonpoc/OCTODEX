@@ -20,7 +20,8 @@
  * ONLY THE LOOK (#4711, founder 19.12.2026): a PR whose every file is the look — tokens (packages/design-tokens/**), the DS
  *   (design/gorix-ds/**), shared components (apps/mobile/src/ui/**) or the showcase (apps/mobile/src/features/showcase/**) —
  *   runs no e2e: types, unit tests, guards and the web/phone bundles only; the screens are checked in one batch by the nightly
- *   full matrix (10:17 UTC), a red night reverts the culprit. One file anywhere else — the usual order above.
+ *   full matrix (10:17 UTC), a red night reverts the culprit. Unit tests (apps/mobile/test/**) beside the look do not count.
+ *   One file anywhere else — the usual order above.
  * `decide` is pure; the CLI part reads the diff and the PR's labels NOW (a re-run keeps the old payload, see pipelinePause #1253).
  */
 const MERGE_LABEL = "к-влитию";
@@ -34,10 +35,14 @@ const UI_WIDE = 60;
 /** the look only (#4711): tokens, the DS, shared components, the showcase */
 const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/)/;
 
-/** every path is the look (#4711); an empty or unknown list is not */
+/** unit tests and guards (apps/mobile/test/**): they change nothing in the app and run on every PR anyway — they do not stop a
+ *  look-only PR (lead, shift 53, 19.12.2026, after #4719); e2e specs and helpers live in apps/mobile/e2e/, not here */
+const UNIT_TEST_RE = /^apps\/mobile\/test\//;
+
+/** every path is the look (#4711) or a unit test, and at least one is the look; an empty or unknown list is not */
 function viewOnly(paths) {
   const ps = (Array.isArray(paths) ? paths : []).map((p) => String(p).trim()).filter(Boolean);
-  return ps.length > 0 && ps.every((p) => VIEW_RE.test(p));
+  return ps.some((p) => VIEW_RE.test(p)) && ps.every((p) => VIEW_RE.test(p) || UNIT_TEST_RE.test(p));
 }
 
 /** a changed e2e helper (e2e/*.cjs, not a spec) among the paths */
@@ -163,7 +168,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")}${ui} (full matrix after the label «${MERGE_LABEL}»)` };
 }
 
-module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, viewOnly, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
+module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, UNIT_TEST_RE, viewOnly, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");

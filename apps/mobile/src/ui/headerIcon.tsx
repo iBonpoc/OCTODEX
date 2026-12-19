@@ -43,7 +43,7 @@ export function HeaderButton({
       accessibilityLabel={label}
       accessibilityHint={hint}
       aria-haspopup={popup ? "menu" : undefined}
-      style={{ width: s, height: s, borderRadius: radius.pill, backgroundColor: c.surf, alignItems: "center", justifyContent: "center" }}
+      style={{ width: s, height: s, borderRadius: radius.iconButton, backgroundColor: c.surf, alignItems: "center", justifyContent: "center" }}
     >
       {children ?? (icon ? <Icon name={icon} s={size.iconMd} color={c.ink} /> : null)}
       {dot}
@@ -70,15 +70,15 @@ export function HeaderIcon({ action }: { action: IconAction }) {
         <View
           testID={`${action.testID}-badge`}
           pointerEvents="none"
-          style={{ position: "absolute", top: space[2] - component.header.ringGap, right: space[2] - component.header.ringGap, width: d + 2 * component.header.ringGap, height: d + 2 * component.header.ringGap, borderRadius: radius.pill, backgroundColor: c.surf, alignItems: "center", justifyContent: "center" }}
+          style={{ position: "absolute", top: space[2] - component.header.ringGap, right: space[2] - component.header.ringGap, width: d + 2 * component.header.ringGap, height: d + 2 * component.header.ringGap, borderRadius: radius.round.dot, backgroundColor: c.surf, alignItems: "center", justifyContent: "center" }}
         >
-          <View style={{ width: d, height: d, borderRadius: radius.pill, backgroundColor: tone.text }} />
+          <View style={{ width: d, height: d, borderRadius: radius.round.dot, backgroundColor: tone.text }} />
         </View>
       ) : text ? (
         <View
           testID={`${action.testID}-badge`}
           pointerEvents="none"
-          style={{ position: "absolute", top: -space[1], right: -space[1], minWidth: component.chip.h, height: component.chip.h, paddingHorizontal: space[1], borderRadius: radius.pill, backgroundColor: tone.fill, alignItems: "center", justifyContent: "center" }}
+          style={{ position: "absolute", top: -space[1], right: -space[1], minWidth: component.chip.h, height: component.chip.h, paddingHorizontal: space[1], borderRadius: radius.round.count, backgroundColor: tone.fill, alignItems: "center", justifyContent: "center" }}
         >
           <T v="micro" w="semibold" tabular capped style={{ color: tone.on }}>
             {text}

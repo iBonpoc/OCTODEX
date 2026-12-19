@@ -1,8 +1,8 @@
 /**
  * e2e 4077 — #4045 PR В (DS §6.1а, founder 10.12.2026 #4044): nested corners in Gutters. The radius of a nested surface = the outer's
  * radius − the gap between their edges (24 − 16 = 8 in the input window and the sheet; 22 − 16 = 6 in a card).
- * - the length window of a new gutter (on the phone `InputWindow`, from 820 the `Sheet`): the feet field and the tape round by 8
- *   (they were 12 — `radius.field`);
+ * - the length window of a new gutter (on the phone `InputWindow`, from 820 the `Sheet`): the tape rounds by 8; the feet field —
+ *   `radius.field` 12 since #4694 (founder 18.12 «одна форма»: one radius per role wherever the control sits, no nesting for controls);
  * - «Вид» of the measurement: the card with the bands of the parts' subgroups (rounded by 6) left the overview with «Подробно» (#4331,
  *   founder 13.12) — «Что на доме» stands in its place and no such band is left to round.
  * Every view. Finds things by testID; waits on what it checks.
@@ -34,11 +34,11 @@ exports.run = async (h) => {
   for (let i = 1; i <= 10; i++) await p.mouse.move(x0 + ((x1 - x0) * i) / 10, y);
   await p.mouse.up();
 
-  // the length window: the field and the tape — 8
+  // the length window: the field — its role's 12 (#4694), the tape — 8
   await tid("quick-length").waitFor({ timeout: 5000 });
   await tid("quick-length-tape").waitFor({ timeout: 5000 });
   const field = await cornerOf(tid("quick-length-ft").locator("input").locator(".."));
-  h.expect(field === 8, `the feet field in the window rounds by 8 (${field})`);
+  h.expect(field === 12, `the feet field in the window rounds by radius.field 12 (${field})`);
   const tape = await cornerOf(tid("quick-length-tape"));
   h.expect(tape === 8, `the tape in the window rounds by 8 (${tape})`);
   await h.shot("window");

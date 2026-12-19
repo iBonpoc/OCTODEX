@@ -153,4 +153,38 @@ describe("unit:planWrites — the same rule as app.company_write_state (review �
     const leads = [{ receivedAt: "2026-12-19T01:00:00Z", status: "new" }, { receivedAt: "2026-12-18T23:00:00Z", status: "new" }] as never;
     expect(leadsWaitingPlan(leads, { status: "trialing", trialEndsAt: "2026-12-19T00:00:00Z" }, NOW)).toBe(1);
   });
+
 });
+
+describe("unit:outboxTariff — review of #4722", () => {
+  it("review of #4722 Б1: a payment on an invoice a waiting change makes waits with it — parked and not sent; on another invoice it goes", () => {
+    const issue = { k: "invoice.issue", id: "aaaaaaaa-0000-4000-8000-000000000001", jobId: "aaaaaaaa-0000-4000-8000-0000000000j1", customerId: "aaaaaaaa-0000-4000-8000-0000000000c1", kind: "final", title: "t", totalCents: 100 } as Op;
+    const payNew = { k: "payment.record", id: "aaaaaaaa-0000-4000-8000-0000000000p1", invoiceId: "aaaaaaaa-0000-4000-8000-000000000001", customerId: "aaaaaaaa-0000-4000-8000-0000000000c1", amountCents: 100, method: "cash" } as Op;
+    const payOld = { k: "payment.record", id: "aaaaaaaa-0000-4000-8000-0000000000p2", invoiceId: "aaaaaaaa-0000-4000-8000-0000000000o1", customerId: "aaaaaaaa-0000-4000-8000-0000000000c1", amountCents: 100, method: "cash" } as Op;
+    const q = [item("i", issue), item("p", payNew), item("q", payOld)];
+    const { items } = parkTariffOps(q, ME, planRowSig(READ_ONLY), "i");
+    expect(items.map((x) => [x.id, !!x.parked])).toEqual([["i", true], ["p", true], ["q", false]]);
+    expect(sendableOf(items, ME).map((x) => x.id)).toEqual(["q"]);
+    // a payment on it made after the refusal waits too, and counts
+    const later = [...items, item("r", { ...payNew, id: "aaaaaaaa-0000-4000-8000-0000000000p3" } as Op)];
+    expect(sendableOf(later, ME).map((x) => x.id)).toEqual(["q"]);
+    expect(tariffParkedCount(later, ME)).toBe(3);
+  });
+
+  it("review of #4722 Б2: a renewal that moves only the term (the row's version the same) lets them go", () => {
+    const lapsed = { status: "active" as const, paidUntil: "2026-12-01T00:00:00Z", rowVersion: 7 };
+    const renewed = { ...lapsed, paidUntil: "2027-01-19T00:00:00Z" };
+    const { items } = parkTariffOps([item("a", note("n1"))], ME, planRowSig(lapsed));
+    expect(unparkTariff(items, ME, true, planRowSig(renewed)).released).toBe(1);
+  });
+
+  it("#4725: the same row read as writing lets go only as a probe", () => {
+    const paid = { status: "active" as const, paidUntil: "2099-01-01T00:00:00Z", rowVersion: 7 };
+    const { items } = parkTariffOps([item("a", note("n1"))], ME, planRowSig(paid));
+    expect(unparkTariff(items, ME, true, planRowSig(paid)).released).toBe(0);
+    expect(unparkTariff(items, ME, true, planRowSig(paid), true).released).toBe(1);
+    // a probe never lets go while the read says the company does not write
+    expect(unparkTariff(items, ME, false, planRowSig(paid), true).released).toBe(0);
+  });
+});
+

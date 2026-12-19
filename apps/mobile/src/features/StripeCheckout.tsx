@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
-import { font, nestedRadius, space } from "@octo/design-tokens";
+import { font, radius, space } from "@octo/design-tokens";
 import { useI18n, type DictKey } from "@/i18n";
 import { startOnlinePay } from "@/cloud/portal";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -9,8 +9,6 @@ import { T } from "@/ui/primitives";
 import { Card, RowView } from "@/ui/surfaces";
 import { loadStripeJs, type StripeLike } from "./stripeJs";
 import { StatusNote } from "@/ui/statusNote";
-import { useOuterNest } from "@/ui/nestedRadius";
-import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 
 export type OnlineOutcome = "succeeded" | "processing";
 type Phase = "loading" | "ready" | "paying" | "error";
@@ -53,9 +51,9 @@ export function StripeCheckout({
 }) {
   const { t, money, lang } = useI18n();
   const { c, name } = useTheme();
-  // DS §6.1а (#4045 п.24): Stripe's fields stand in this Card (22, padding 16) — they round by it, 22 − 16 = 6, not `radius.field` 12;
-  // a Card inside another surface rounds by that one's nested radius (as `Card` itself does)
-  const fieldR = nestedRadius(useOuterNest() ?? NEST_OUTERS.card.r, NEST_OUTERS.card.pad);
+  // #4694 (founder 18.12, «одна форма»): Stripe's fields are fields — `radius.field` wherever they stand (the nesting rule §6.1а
+  // no longer applies to controls)
+  const fieldR = radius.field;
   const host = useRef<HTMLElement | null>(null);   // on the web a View is a <div>
   const session = useRef<{ stripe: StripeLike; elements: ReturnType<StripeLike["elements"]> } | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -89,6 +87,8 @@ export function StripeCheckout({
       }
       const elements = stripe.elements({
         clientSecret: r.clientSecret,
+        // the app's font in Stripe's own frame (#4694: Inter) — without it the form falls back to the system font
+        fonts: [{ cssSrc: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" }],
         // the form looks like the page: the theme, its ink and radius (rule 1 — token values only)
         appearance: {
           theme: name === "dark" ? "night" : "stripe",

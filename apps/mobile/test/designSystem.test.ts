@@ -157,6 +157,7 @@ describe("design system: components", () => {
   const UI_OWN_STYLED_PRESS: Record<string, number> = {
     "ui/dayStrip.tsx": 1, // DayCell — the weekday and the day pill (moved from features/PlanParts.tsx, BUILD-PLAN §1 поток В)
     "ui/banner.tsx": 1, // Banner — its compact line on the phone is pressed as the action (DS §15.3, #4028: a word next to the title cut it)
+    "ui/actionBar.tsx": 2, // CardBar (#4692, SPEC 18.12) — the side button (icon over a label, 60 × 52) and the main step 52 on the rest of the row
     "ui/arcColorPicker.tsx": 1, // ArcColorPicker — the colour card on the arc (sample S20, #3218, DS §9б.6а)
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
     "ui/filterBar.tsx": 4, // FilterBar (chip, «Фильтр», «Сброс»), FilterRow
@@ -164,7 +165,6 @@ describe("design system: components", () => {
     "ui/headerIcon.tsx": 1, // HeaderButton — the one header's circle 40 («←», «×», search, the bell, «＋», «⋯»; visual-v2 «Единая шапка»)
     "ui/listCard.tsx": 2, // ListCard, its open panel
     "ui/optionTile.tsx": 1, // OptionTile
-    "ui/overlays.tsx": 2, // Menu row; LEGACY — the old unsaved question of Sheet, goes with #1996 (UnsavedAsk from Button); the toast's filled «Отменить» left with the v2 stack (#2214)
     "ui/pctUsdField.tsx": 1, // PctUsdField — the «% | $» switch
     "ui/selectField.tsx": 1, // SelectField — the row
     "ui/surfaces.tsx": 2, // Card (pressable, its `base` style — seen since #2022), ListRow
@@ -656,11 +656,8 @@ describe("design system: a record's card has no row of pill buttons (#1412)", ()
 describe("design system: no curve, animation time or layer written in place (Ш III-1)", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { scan } = require("../../../scripts/codemod/motionLiterals.cjs") as { scan: () => { file: string; line: number; kind: string; text: string; hasToken: boolean }[] };
-  const DEBT = new Set([
-    "src/ui/overlays.tsx zIndex 100", // PR 1996 / 1975 / 1964 hold the file; the toast layer has no token yet (z.toast is 8, the toast is above the modal)
-    "src/ui/surfaces.tsx zIndex 10", // PR 2141 holds the file
-    "src/ui/surfaces.tsx zIndex 0",
-  ]);
+  // #4710: paid — the toast's layer is `z.toast`, a lifted grid cell `z.dragged` over `z.under`
+  const DEBT = new Set<string>([]);
   const left = () => scan().map((h) => ({ ...h, key: `${h.file.split("\\").join("/")} ${h.kind} ${h.text}` }));
   it("every literal that has a token is already written as the token", () => {
     expect(left().filter((h) => h.hasToken && !DEBT.has(h.key)).map((h) => `${h.file}:${h.line} ${h.kind} ${h.text}`)).toEqual([]);
@@ -688,6 +685,7 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
     "app/estimate/new.tsx": 1, // stays: founder 23.11 (audit MAP wave 1 п.6, picture n09) — the four ways to add, two pairs over the lines
     "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
     "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
+    "ui/unsavedAsk.tsx": 1, // stays: the one unsaved question has three answers in a column (HIG Alerts, DS Б1 / §7.5; #4661 PR-3)
     "ui/dateField.tsx": 1, // the quick days «Сегодня · Завтра · Без даты» are a choice, not actions — goes when they become ChoiceChips
   };
   type N = import("typescript").Node;

@@ -29,6 +29,6 @@ describe("ObjectScreen: the client's row moves to the right column (#4114)", () 
     const { readFileSync } = await import("node:fs");
     const src = readFileSync(new URL("../src/ui/templates/ObjectScreen.tsx", import.meta.url), "utf8");
     expect(src).toMatch(/node: <>\{p\.contact \?\? null\}\{p\.summary\}<\/>/);
-    expect(src).toMatch(/\{aside \? null : p\.contact \?\? null\}/);
+    expect(src).toMatch(/\{objectContactShown\(\{ aside, place \}\) \? p\.contact \?\? null : null\}/);
   });
 });

@@ -20,6 +20,7 @@ import { isTabScreen } from "@/nav/roles";
 import { BackSwipe } from "@/nav/BackSwipeView";
 import { tabBackSwipe } from "@/nav/backSwipe";
 import { showsTabBar } from "@/nav/tabBarRule";
+import { useTabBarHidden } from "@/nav/tabBarHide";
 import { onTabReselect } from "@/nav/tabReselect";
 import { useAuth } from "@/cloud/auth";
 import { Fab } from "@/nav/Fab";
@@ -168,7 +169,7 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
     return (
       <View style={{ gap: space[3] }}>
         {arr.map((ch, i) => (
-          <View key={i} style={{ zIndex: raise === i ? 10 : 0 }}>
+          <View key={i} style={{ zIndex: raise === i ? z.dragged : z.under }}>
             {ch}
           </View>
         ))}
@@ -180,12 +181,12 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   return (
     <View style={{ gap: space[3] }}>
       {gridRows(arr.length, cols).map((row, r) => (
-        <View key={r} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start", zIndex: raise !== undefined && row.includes(raise) ? 10 : 0 }}>
+        <View key={r} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start", zIndex: raise !== undefined && row.includes(raise) ? z.dragged : z.under }}>
           {row.map((i, k) =>
             i === null ? (
               <View key={`f${k}`} style={{ flex: 1, minWidth: 0 }} />
             ) : (
-              <View key={i} style={{ flex: 1, minWidth: 0, zIndex: raise === i ? 10 : 0 }}>
+              <View key={i} style={{ flex: 1, minWidth: 0, zIndex: raise === i ? z.dragged : z.under }}>
                 {arr[i]}
               </View>
             ),
@@ -372,7 +373,7 @@ export function Empty({ icon, title, hint, action, testID }: { icon: IconKey; ti
         style={{
           width: component.fab + space[4],
           height: component.fab + space[4],
-          borderRadius: radius.pill,
+          borderRadius: radius.inner,
           backgroundColor: c.surf2,
           alignItems: "center",
           justifyContent: "center",
@@ -414,7 +415,7 @@ export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the scre
           alignItems: "center",
           height: component.chip.h,
           paddingHorizontal: component.chip.px,
-          borderRadius: radius.pill,
+          borderRadius: radius.badge,
           backgroundColor: c.status.bad.fill,
           gap: space[1],
         }}
@@ -447,7 +448,7 @@ function SyncChip({ compact }: { compact?: boolean }) {
         alignSelf: compact ? "center" : "flex-start",
         height: component.chip.h,
         paddingHorizontal: component.chip.px,
-        borderRadius: radius.pill,
+        borderRadius: radius.badge,
         backgroundColor: tone.fill,
         gap: space[1],
       }}
@@ -572,10 +573,12 @@ const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as V
  */
 /** the pinned bar (`footer`) stands only on a phone, and only where the route has no tab bar (NO_TAB_BAR — a form, an object of
  *  DS §12.11), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
-const footerShown = (wide: boolean, routeName: string) => !wide && !showsTabBar(routeName);
+/** `barAway` — a focused screen has taken the tab bar away (useHideTabBar: a module's full-screen step — «Выпрямить лист», the canvas): no bar to meet */
+const footerShown = (wide: boolean, routeName: string, barAway = false) => !wide && (barAway || !showsTabBar(routeName));
 export function useFooterShown(): boolean {
   const { wide } = useDevice();
-  return footerShown(wide, useRoute().name);
+  const away = useTabBarHidden();
+  return footerShown(wide, useRoute().name, away);
 }
 
 const ScrollLockCtx = createContext<(locked: boolean) => void>(() => {});
@@ -619,6 +622,7 @@ export function Screen({
   home,
   sync,
   footer,
+  footerFlush,
   onScrollY,
   onLeave,
   aside,
@@ -674,6 +678,9 @@ export function Screen({
    *  for it; hidden while the keyboard is up (the keys cover it, the field is what the person is in). From 820 the screen puts the same
    *  buttons in its own column. */
   footer?: ReactNode;
+  /** #4692: the footer edge to edge (the card's `CardBar` — its own sides and the home zone); else the bar sits inside the screen's
+   *  sides with the safe zone's fill under it (`ActionBar`) */
+  footerFlush?: boolean;
   /** #2363 q72: the page's offset as it scrolls (JS side) — the estimate folds its «Итого» into a capsule by it (`totalFold`) */
   onScrollY?: (y: number, max: number) => void;
   /** #2381: asked before the screen's own way up («×», «‹», Esc) goes — `proceed` leaves; not called, the screen stays (an editor with
@@ -760,7 +767,8 @@ export function Screen({
   };
   const { wide, device } = useDevice();
   /** the pinned bar stands only where the phone has no tab bar (docs: NO_TAB_BAR — a form, a full-screen flow), else the two would meet */
-  const footerOn = !!footer && footerShown(wide, routeName);
+  const barAway = useTabBarHidden();
+  const footerOn = !!footer && footerShown(wide, routeName, barAway);
   /** tablet/desktop: the address bar is pinned above the scroll, with a round «‹» (spec 10, Н2) */
   // a tab opened from «More» (Plan, Triage…) has a parent too, but it lives in the tab navigator that already draws the pill
   const pinned = wide && !!up && !isTabScreen(routeName);
@@ -825,7 +833,7 @@ export function Screen({
                 visibleHeight={component.button.md}
                 accessibilityRole="button"
                 accessibilityLabel={upLabel ? t("nav.backTo", { to: upLabel }) : t("common.back")}
-                style={{ width: component.button.md, height: component.button.md, borderRadius: radius.pill, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
+                style={{ width: component.button.md, height: component.button.md, borderRadius: radius.iconButton, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
               >
                 <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
               </Press>
@@ -1417,13 +1425,13 @@ export function Screen({
         {footerOn && !kb ? (
           <View
             onLayout={(e) => setFootH(e.nativeEvent.layout.height)}
-            style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: z.nav, paddingLeft: navInsets.left, paddingRight: navInsets.right }}
+            style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: z.nav, paddingLeft: footerFlush ? 0 : navInsets.left, paddingRight: footerFlush ? 0 : navInsets.right }}
           >
             {footer}
             {/* under the home indicator the bar goes on in one fill (the glass has its own, the corners above stay round) */}
             {/* an editor's low part is the floating card «Итого» (DS: 64, 16 from the edges, 8 over the home zone) — under it the
                 screen's own ground, no band; other bars go on in one fill under the home indicator */}
-            {safe.bottom > 0 ? <View style={{ height: safe.bottom, backgroundColor: kind === "editor" ? undefined : c.ov }} /> : null}
+            {safe.bottom > 0 && !footerFlush ? <View style={{ height: safe.bottom, backgroundColor: kind === "editor" ? undefined : c.ov }} /> : null}
           </View>
         ) : null}
       </View>

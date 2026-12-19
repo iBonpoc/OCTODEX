@@ -70,19 +70,21 @@ import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePers
 import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsewhere, sentOwed, withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { backoffMs, classify, isAccessDenied, isModuleInactive, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
+import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
 import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, waitingFor } from "./outboxDeps";
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, withModuleCounts, withoutModuleCards, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
 import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
-import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, sendableOf, unparkUsable } from "./outboxParked";
+import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
+import { planWrites } from "./selectors";
+import { keepWhilePlanParked, withKnownPlan } from "./plan";
 import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUnsent } from "@/features/closedCompany";
 export { mineOf, type OwnedItem } from "./outboxOwner";
 import { companyToday, setZone } from "@/features/zone";
@@ -1005,6 +1007,8 @@ export function StoreProvider({
     setDb(dbRef.current);
     settingsStale.current.delete(mod);
   };
+  /** #4725: when the changes waiting for the plan were last let go (0 — not since the app opened: the first read may probe) */
+  const tariffProbeAt = useRef(0);
   const refresh = useCallback(async () => {
     if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
@@ -1015,7 +1019,8 @@ export function StoreProvider({
     setLoading(true);
     const askedRole = company.role;
     try {
-      const next = await loadCompanyDB(company.companyId, auth.userId);
+      // #4725: a failed read of the plan keeps the plan the phone knew
+      const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId), dbRef.current);
       // signed out, another company or the device wiped while it loaded: the answer is not for this store (19 §6.12)
       if (stale(gen) || modeRef.current !== "cloud" || cacheKeyRef.current !== cloudCacheKey(company.companyId, auth.userId)) return;
       // #1633 A2: read with the role before (it changed meanwhile) — not this role's truth
@@ -1038,7 +1043,10 @@ export function StoreProvider({
         // #808 (spec 85): a module whose changes wait for it to be usable again keeps the phone's copy — nobody could write it
         // on the server meanwhile, the copy holds what waits (also on the read that lets them go: they are not sent yet)
         const parked = parkedModules(outboxRef.current, whoRef.current);
-        const base = fresh ? next : keepCostHistory(keepModuleData(next, dbRef.current, parked), dbRef.current);
+        // #4722: changes waiting for the company plan, before this read
+        const planParked = tariffParked(outboxRef.current, whoRef.current);
+        // #4722: changes waiting for the plan — the phone's copy stays (they are on it), the plan and the site's new leads are read
+        const base = fresh ? next : planParked ? keepWhilePlanParked(next, dbRef.current) : keepCostHistory(keepModuleData(next, dbRef.current, parked), dbRef.current);
         // #1431: a photo's file on this phone and why the cloud refused it — only the phone knows them
         setDb(keepReceiptLocal(keepPhotoLocal(base, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
@@ -1050,6 +1058,23 @@ export function StoreProvider({
             outboxRef.current = [...back.items];
             setOutbox(outboxRef.current);
             setRejected((prev) => [...withoutModuleCards(prev, back.modules, whoRef.current)]);
+          }
+        }
+        // #4722 (#3371 PR-D2): the plan is paid — the company writes again with another plan row: the waiting changes go in
+        // their order, the card goes. The same row read as writing (#4725) — only as a probe; the server decides either way
+        if (planParked) {
+          // the read's plan (a failed plan read keeps the phone's — withKnownPlan above). The same row the server refused for, read
+          // as writing (the phone's clock, a race): one probe per TARIFF_PROBE_MS and one on open (#4725)
+          const plan = next.company?.plan;
+          // the distance either way: a clock moved back after a probe must not stop the next one for hours (review of #4725 Д2)
+          const probe = Math.abs(Date.now() - tariffProbeAt.current) >= TARIFF_PROBE_MS;
+          // no plan in the read (no row: the server's «ok») lets them go only as a probe (security-check of #4725 Ж1)
+          const back = plan || probe ? unparkTariff(outboxRef.current, whoRef.current, planWrites(plan), planRowSig(plan), probe) : { items: outboxRef.current, released: 0 };
+          if (back.released) {
+            tariffProbeAt.current = Date.now();
+            outboxRef.current = [...back.items];
+            setOutbox(outboxRef.current);
+            setRejected((prev) => [...withoutTariffCard(prev, whoRef.current)]);
           }
         }
       }
@@ -1197,6 +1222,8 @@ export function StoreProvider({
     }
     // #808: the card of a module whose changes wait says how many wait now (one made after the refusal waits with them)
     if (parkedModules(outboxRef.current, w).size) setRejected((prev) => withModuleCounts(prev, (m) => parkedCount(outboxRef.current, w, m), w) as RejectedOp[]);
+    // #4722: the same for the changes waiting for the company plan
+    if (tariffParked(outboxRef.current, w)) setRejected((prev) => withTariffCount(prev, tariffParkedCount(outboxRef.current, w), w) as RejectedOp[]);
     /** sent in this round: owed in the mark if the outbox write is refused */
     const sentNow: string[] = [];
     /** the mark of the op on its way kept fresh while it goes (a photo on a slow network — review of #4422 №2) */
@@ -1294,7 +1321,24 @@ export function StoreProvider({
           // the server's error that may be this op's alone (500, a timeout) is told by its card «Не отправлено» in our own
           // words — not again as the server's English text in «Ошибка синхронизации» (cloud e2e 114)
           // module_inactive is told by its own card in our words, not as the server's English text (review M5a)
-          if (!maybeOpOnly(e) && !isModuleInactive(e) && !isRowConflict(e)) setSyncError(msg);
+          if (!maybeOpOnly(e) && !isModuleInactive(e) && !isRowConflict(e) && !isTariff(e)) setSyncError(msg);
+          // #4722 (#3371 PR-D2; spec 44 §7.0 п.5, #4675): the company plan is not paid (PT402, hint «tariff»). Not a try and not
+          // a refusal: every waiting change of the person is parked against the plan row the phone knows (none erased), one card
+          // says they wait; what the server takes in an unpaid company (a payment, revoking a link) goes on. A read that shows
+          // the company writing again with another plan row sends them in their order (refresh below).
+          if (isTariff(e)) {
+            const { items: next, parked } = parkTariffOps(outboxRef.current, w, planRowSig(dbRef.current.company?.plan), item.id);
+            outboxRef.current = next;
+            for (const g of parked) opPause.current.delete(g.id);
+            // #4725: the next probe 10 minutes from this refusal (not at the very next read); on open the count starts at 0
+            tariffProbeAt.current = Date.now();
+            // only the refused one was sent (past its toast, #1266); the others are still in the queue — their «Вернуть» takes
+            // them out as before (review of #4722 Ж1)
+            deadOps.current.add(item.id);
+            setRejected((prev) => tariffRejected(prev, tariffParkedCount(outboxRef.current, w), msg, Date.now(), w));
+            setOutbox(outboxRef.current);
+            continue;
+          }
           // no answer, or the server's «not now» (5xx, 429, an expired sign-in…): not a try — the op stays as it is,
           // the next send waits longer (review #244)
           if (classify(e) !== "refusal") {

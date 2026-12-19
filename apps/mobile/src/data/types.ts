@@ -1030,6 +1030,9 @@ export interface Company {
   /** #3371 PR-D1 (#4675, spec 44 §3): the company's plan (public.company_plans), read only — the server writes it.
    *  Absent = not read yet or an older server: the company writes as before. */
   plan?: CompanyPlan;
+  /** #4725: a read whose company_plans request failed (not «no table») carries `planUnread` — the store keeps the plan it
+     knew (cloud/repo.ts; data/plan.ts withKnownPlan); never saved */
+  planUnread?: true;
   /** #2410: the developer's company (companies.developer_account) — every switched-on module has no term. Read only:
    *  set by the server (service_role, a migration), never by the app */
   developerAccount?: boolean;

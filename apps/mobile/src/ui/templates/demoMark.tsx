@@ -40,8 +40,8 @@ export function DemoPlate({ always, testID = "demo-badge" }: { always?: boolean;
   return (
     <View testID={testID} style={{ alignSelf: "center" }}>
       <Press onPress={d.go} visibleHeight={H.h} accessibilityRole="button" accessibilityLabel={d.label}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: H.h, paddingHorizontal: H.px, borderRadius: radius.pill, backgroundColor: tone.fill }}>
-          <View style={{ width: H.dot, height: H.dot, borderRadius: radius.pill, backgroundColor: tone.on }} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], height: H.h, paddingHorizontal: H.px, borderRadius: radius.badge, backgroundColor: tone.fill }}>
+          <View style={{ width: H.dot, height: H.dot, borderRadius: radius.round.dot, backgroundColor: tone.on }} />
           <T v="micro" w="semibold" capped numberOfLines={1} style={{ color: tone.on }}>
             {d.word}
           </T>
@@ -66,12 +66,12 @@ export function DemoDot({ opacity, always, style }: { opacity?: SharedValue<numb
       testID="demo-dot"
       pointerEvents="none"
       style={[
-        { position: "absolute", top: 0, right: 0, width: s + 2 * component.header.ringGap, height: s + 2 * component.header.ringGap, borderRadius: radius.pill, backgroundColor: c.bg, alignItems: "center", justifyContent: "center" },
+        { position: "absolute", top: 0, right: 0, width: s + 2 * component.header.ringGap, height: s + 2 * component.header.ringGap, borderRadius: radius.round.dot, backgroundColor: c.bg, alignItems: "center", justifyContent: "center" },
         style,
         look,
       ]}
     >
-      <View style={{ width: s, height: s, borderRadius: radius.pill, backgroundColor: c.status.warn.text }} />
+      <View style={{ width: s, height: s, borderRadius: radius.round.dot, backgroundColor: c.status.warn.text }} />
     </Animated.View>
   );
 }

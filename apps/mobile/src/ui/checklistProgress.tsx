@@ -48,8 +48,8 @@ export function ChecklistProgress({ caption, done, total, idle, testID }: { capt
           </T>
         </View>
       </View>
-      <View testID={testID ? `${testID}-bar` : undefined} style={{ height: component.checkList.bar, borderRadius: radius.pill, backgroundColor: c.off, overflow: "hidden" }}>
-        <Animated.View style={[{ height: component.checkList.bar, width: "100%", borderRadius: radius.pill, backgroundColor: all ? c.status.ok.fill : c.ink, transformOrigin: "left" }, fill]} />
+      <View testID={testID ? `${testID}-bar` : undefined} style={{ height: component.checkList.bar, borderRadius: radius.checkbox, backgroundColor: c.off, overflow: "hidden" }}>
+        <Animated.View style={[{ height: component.checkList.bar, width: "100%", borderRadius: radius.checkbox, backgroundColor: all ? c.status.ok.fill : c.ink, transformOrigin: "left" }, fill]} />
       </View>
     </View>
   );

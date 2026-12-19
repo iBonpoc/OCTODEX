@@ -29,7 +29,7 @@ import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
 import { liveUri } from "@/features/photoUri";
-import { underlayFromJson, type Underlay } from "./canvas/underlay";
+import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
 
 export const KEY = "gutters";
 export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add", mUnderlay: "measurement.underlay" } as const;
@@ -397,13 +397,26 @@ export const byPlan = (m: Pick<MeasurementRow, "underlay" | "accuracy">) => !!m.
 
 /** the underlay put, changed or (null) taken away — its own op (§8 №1). What the screen gives goes through the same check as a read
  *  (a sheet that is no sheet is never queued: the server would refuse it and hold the queue); the same again or an unknown
- *  measurement — nothing. The apply works on the row as it is then (what else changed meanwhile stays) */
-export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null): GuardedUndo | null {
+ *  measurement — nothing; over 4 KB — `UNDERLAY_TOO_BIG` (the screen tells what to do). The apply works on the row as it is then (what else changed meanwhile stays) */
+export const UNDERLAY_TOO_BIG = "too-big" as const;
+export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null): GuardedUndo | null | typeof UNDERLAY_TOO_BIG {
   const v = u === null ? null : underlayFromJson(u);
   if (u !== null && !v) return null;
+  // over its size: the server would refuse it for good — never queued, and SAID to the screen (not «nothing changed»: rule 33, review of #4720 №1)
+  if (v && !underlayFits(v)) return UNDERLAY_TOO_BIG;
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m || JSON.stringify(m.underlay ?? null) === JSON.stringify(v)) return null;
   return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}` }));
+}
+/** «Убрать план» (§8 №2, review of #4709 №3): the underlay AND its photo go together, and one «Вернуть» puts both back (a plan taken off
+ *  with its photo kept would leave a file nobody sees: the strip hides the plan's photo). None to remove — null */
+export function removePlan(store: ModuleStore, ref: string): GuardedUndo | null {
+  const m = gutterData(store.db).measurements.find((x) => x.id === ref);
+  const photoId = m?.underlay?.photoId;
+  if (!m || !photoId) return null;
+  const a = setUnderlay(store, ref, null) as GuardedUndo | null; // null is never too big
+  const b = (store.db.files ?? []).some((f) => f.id === photoId) ? removePhoto(store, photoId) : null;
+  return a || b ? undoAll(store, [a, b]) : null;
 }
 /** the underlay of the row as it is (absent — nothing) */
 const putUnderlay = (id: string, u: Underlay | null) => (g: GutterData): GutterData => {
@@ -442,6 +455,7 @@ export const guttersOps: ModuleOpHandler = async (op, { companyId, run }) => {
       const id = str(p.id);
       const u = p.underlay === null ? null : underlayFromJson(p.underlay);
       if (!id || (u === null && p.underlay !== null)) throw bad("measurement.underlay without a measurement or an underlay");
+      if (u && !underlayFits(u)) throw bad("measurement.underlay is over its size");
       // an update RLS does not let see the row changes nothing and says nothing: read back, none — refused (review of #4709 №4)
       const res = await supabase.from("gutter_measurements").update({ underlay: u }).eq("id", id).eq("company_id", companyId).select("id");
       await run(Promise.resolve(res));

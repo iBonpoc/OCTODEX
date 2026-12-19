@@ -477,7 +477,7 @@ function NowLine({ label }: { label: string }) {
           {timeLead(label).top}
         </T>
       </View>
-      <View style={{ width: dot, height: dot, borderRadius: radius.pill, backgroundColor: c.acc }} />
+      <View style={{ width: dot, height: dot, borderRadius: radius.round.dot, backgroundColor: c.acc }} />
       <View style={{ flex: 1, height: component.hairline, backgroundColor: c.acc, opacity: NOW_OPACITY }} />
     </View>
   );

@@ -23,13 +23,13 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
-import { component, motion, radius, size, space } from "@octo/design-tokens";
+import { component, motion, radius, size, space, z } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
-import { accEdgeFrame } from "./accEdge";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { IconButton } from "./controls";
+import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
 
@@ -367,6 +367,7 @@ export function Sheet({
   onExited,
   onEscape,
   canClose,
+  noClose,
   footer: footerNow,
   sticky,
   height: heightNow = "fit",
@@ -401,6 +402,9 @@ export function Sheet({
   onExited?: () => void;
   /** Esc / Android «Назад» first asks the content: true — it took the key (a search to clear), the sheet stays (DS А3) */
   onEscape?: () => boolean;
+  /** #4661 PR-3: no «✕» in the header — the content has its own way back (the one unsaved question's «Продолжить правку»: one action,
+   *  one place); the scrim, Esc and the swipe still close it */
+  noClose?: boolean;
   /** false while the owner will not let it close (a refund under way, a key to copy): ✕, the scrim, Esc and the swipe do nothing — it does not go out and come back */
   canClose?: boolean;
 }) {
@@ -894,52 +898,24 @@ export function Sheet({
                   accessibilityRole="adjustable"
                   accessibilityLabel={t("sheet.grabber")}
                   accessibilityHint={t("sheet.grabberHint")}
-                  style={{ alignSelf: "center", width: component.grabber.w, height: component.grabber.h, borderRadius: radius.pill, backgroundColor: c.track }}
+                  style={{ alignSelf: "center", width: component.grabber.w, height: component.grabber.h, borderRadius: radius.round.dot, backgroundColor: c.track }}
                 />
               ) : null}
               {title || onBack ? (
                 // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={ask ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                <SheetHead title={title} onClose={ask || noClose ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
               ) : (
                 <View style={{ height: space[2] }} />
               )}
             </View>
             {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
             {ask ? (
-              <View style={{ gap: space[3] }} accessibilityLiveRegion="polite">
-                <T v="heading">{t("sheet.unsavedTitle")}</T>
-                <T v="body" tone="mut">{t("sheet.unsavedText")}</T>
-                {onSave ? (
-                  <Press
-                    onPress={() => { setAsk(false); onSave(); }}
-                    visibleHeight={component.button.phone}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("ue.save")}
-                    // #4661: the yellow fill's dark edge, as `Button` primary (the question becomes one component in #4661 PR-3)
-                    style={{ height: component.button.phone, borderRadius: radius.pill, backgroundColor: c.acc, ...accEdgeFrame(c, highContrast), alignItems: "center", justifyContent: "center" }}
-                  >
-                    <T v="button" style={{ color: c.onAcc }}>{t("ue.save")}</T>
-                  </Press>
-                ) : null}
-                <Press
-                  onPress={() => requestClose(0, true)}
-                  visibleHeight={component.button.phone}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("sheet.discard")}
-                  style={{ height: component.button.phone, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
-                >
-                  <T v="button" tone="bad">{t("sheet.discard")}</T>
-                </Press>
-                <Press
-                  onPress={() => { setAsk(false); noteQuestionCancelled(); }}
-                  visibleHeight={component.button.phone}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("sheet.keepEditing")}
-                  style={{ height: component.button.phone, alignItems: "center", justifyContent: "center" }}
-                >
-                  <T v="button">{t("sheet.keepEditing")}</T>
-                </Press>
-              </View>
+              // #4661 PR-3: the one question about unsaved work (DS Б1) — the same component as a form screen's and the tab bar's
+              <UnsavedAsk
+                onSave={onSave ? () => { setAsk(false); onSave(); } : undefined}
+                onDiscard={() => requestClose(0, true)}
+                onKeep={() => { setAsk(false); noteQuestionCancelled(); }}
+              />
             ) : (
               /* the form scrolls when the keyboard leaves less room than the sheet needs */
               <GestureDetector gesture={bodyPan}>
@@ -1042,7 +1018,7 @@ function HelpMark({ title, onPress, testID }: { title: string; onPress: () => vo
         style={{
           width: s,
           height: s,
-          borderRadius: s / 2,
+          borderRadius: radius.checkbox,
           borderWidth: 1,
           borderColor: c.bd,
           backgroundColor: c.surf2,
@@ -1067,7 +1043,7 @@ function HelpLink({ to, onPress, testID }: { to: { href: Href; label?: string };
       <View
         style={{
           minHeight: component.button.phone,
-          borderRadius: radius.pill,
+          borderRadius: radius.button,
           borderWidth: 1,
           borderColor: c.bdField,
           backgroundColor: c.surf2,
@@ -1267,7 +1243,7 @@ function ToastStackView({
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: "absolute", left: Math.max(insets.left, space[4]), right: Math.max(insets.right, space[4]) + side, bottom, alignItems: "center", gap: space[2], zIndex: 100 }}
+      style={{ position: "absolute", left: Math.max(insets.left, space[4]), right: Math.max(insets.right, space[4]) + side, bottom, alignItems: "center", gap: space[2], zIndex: z.toast }}
     >
       {stack.map((item) => (
         <OneToast key={item.id} item={item} onDone={onDone} onLate={onLate} onHold={onHold} onLetGo={onLetGo} />
@@ -1317,7 +1293,7 @@ function OneToast({
       <Animated.View style={a}>
       <View
         style={{
-          borderRadius: radius.inner,
+          borderRadius: radius.toast,
           backgroundColor: c.toast,
           paddingLeft: space[4],
           paddingRight: item.undo ? space[1] : space[4],
