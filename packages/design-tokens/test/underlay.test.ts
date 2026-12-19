@@ -1,0 +1,34 @@
+/**
+ * «Чертёж по фото» (#3557, spec 83 §5.4): the plan under the drawing is pale enough that every drawing colour (the node and the four
+ * storeys) stays ≥ 3:1 at the worst point — over the plan's white paper and over its black ink — in both themes; and not paler than needed
+ * (the next step up, +0.05, would break it), so the plan is as visible as the rule allows.
+ */
+import { describe, expect, it } from "vitest";
+import { drawing, themes } from "../src/index";
+
+const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.replace("#", "").slice(i, i + 2), 16));
+const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const lum = (c: number[]) => 0.2126 * lin(c[0]!) + 0.7152 * lin(c[1]!) + 0.0722 * lin(c[2]!);
+const ratio = (a: number[], b: number[]) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+/** the least contrast of a drawing colour over the plan at this opacity, on the theme's canvas */
+function worst(t: "light" | "dark", o: number) {
+  const th = themes[t];
+  const bg = rgb(th.bg);
+  let w = Infinity;
+  for (const paper of [[255, 255, 255], [0, 0, 0]]) {
+    const under = bg.map((c, i) => c * (1 - o) + paper[i]! * o);
+    for (const c of [th.drawing.node, ...th.drawing.story]) w = Math.min(w, ratio(rgb(c), under));
+  }
+  return w;
+}
+
+describe("drawing.underlayOpacity — the plan under the drawing", () => {
+  it("every drawing colour ≥ 3:1 over white paper and black ink, both themes", () => {
+    expect(worst("light", drawing.underlayOpacity)).toBeGreaterThanOrEqual(3);
+    expect(worst("dark", drawing.underlayOpacityDark)).toBeGreaterThanOrEqual(3);
+  });
+  it("as visible as that allows: a step more would break it", () => {
+    expect(worst("light", drawing.underlayOpacity + 0.05)).toBeLessThan(3);
+    expect(worst("dark", drawing.underlayOpacityDark + 0.05)).toBeLessThan(3);
+  });
+});

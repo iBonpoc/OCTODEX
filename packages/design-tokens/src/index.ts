@@ -746,8 +746,12 @@ export const print = {
  *  the gap between a length label and its line; colours are themes[t].drawing;
  *  a run's guard (a module's drawing, #3352): cross ticks of the line's own colour every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
  *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick — no new colour (rule 2);
- *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`) */
-export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3 } as const;
+ *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
+ *  «Чертёж по фото» (#3557, spec 83 §5.4, DS §19а): a handle of a sheet's corner or a scale point — visible `handle` (the touch zone is
+ *  `size.hitMin`), outlined `handleW` in `drawing.node`, radius `radius.chip`; the loupe beside the finger — a circle `loupe`, the photo
+ *  `loupeZoom` times larger, `loupeGap` from the finger, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) /
+ *  `underlayOpacityDark`: the most that keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink (test/underlay.test.ts) */
+export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, handle: 24, handleW: 2.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;
