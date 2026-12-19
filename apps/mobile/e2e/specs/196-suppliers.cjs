@@ -34,6 +34,10 @@ exports.run = async (h) => {
   await field("sup-phone").fill("5550100199");
   await field("sup-account").fill("ACC-196");
   await field("sup-tax").fill("10.25");
+  // «Очистить» in the tax field (#4797): empty is «not set», the cross goes with the text
+  await p.getByTestId("sup-tax-clear").locator("visible=true").first().click();
+  h.expect((await field("sup-tax").inputValue()) === "" && (await p.getByTestId("sup-tax-clear").locator("visible=true").count()) === 0, "the cross clears the tax and goes away");
+  await field("sup-tax").fill("10.25");
   await tap("sup-save");
   let db = await dbWhen((d) => (d.suppliers ?? []).some((x) => x.name === "Zed Supply (test)"));
   const zed = db.suppliers.find((x) => x.name === "Zed Supply (test)");
