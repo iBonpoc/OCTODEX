@@ -9,6 +9,9 @@ const LABELS = ["nightly-red", "до-1.0"];
 const MILESTONE = "Запуск 1.0";
 const MARK = "🔁 Мигалка снова";
 
+/** text from a log goes into a PUBLIC task as a code span: a bare «@390» / «@name» would notify other accounts (security-check #4771) */
+const code = (t) => `\`${String(t ?? "").replace(/[`\r\n]+/g, " ").trim()}\``;
+
 /** [{runs:[{tag, firstError}]}, …] (the content of every flaky.json) -> [{spec, tags:[], firstError}] one per spec, by name */
 function collect(files) {
   const bySpec = new Map();
@@ -25,7 +28,7 @@ const titleOf = (spec) => `${TITLE_PREFIX}${spec}`;
 
 /** the text of a counter comment; `<!-- flaky-run:ID -->` makes a re-run of the same workflow run a no-op */
 function commentFor({ entry, pr, runId, runUrl, count }) {
-  return `${MARK} (№${count}): ${entry.tags.join("; ")}\nPR #${pr}, [прогон](${runUrl}). Первая ошибка: ${entry.firstError || "—"}\n<!-- flaky-run:${runId} -->`;
+  return `${MARK} (№${count}): ${entry.tags.map(code).join("; ")}\nPR #${pr}, [прогон](${runUrl}). Первая ошибка: ${entry.firstError ? code(entry.firstError) : "—"}\n<!-- flaky-run:${runId} -->`;
 }
 
 /** entry + the open task with that exact title (or null) + its comments' texts -> what to do */
@@ -33,7 +36,7 @@ function decide({ entry, existing, comments = [], pr, runId, runUrl }) {
   if (!existing) {
     return {
       action: "create", title: titleOf(entry.spec), labels: LABELS, milestone: MILESTONE,
-      body: `Спека \`${entry.spec}\` зелёная только на повторе (PR #${pr}, [прогон](${runUrl})).\n\n- Виды: ${entry.tags.join("; ")}\n- Первая ошибка: ${entry.firstError || "—"}\n\nПовтор не лечит: найти причину (CHECKS.md §9 №3, 8, 11, 179, 180 — ожидание, жест после шторки, часы), починить или записать в §9. Закрыть, когда спека две недели не попадала в мигалки. Счётчик — комментарии «${MARK}».\n\n<!-- flaky-run:${runId} -->`,
+      body: `Спека \`${entry.spec}\` зелёная только на повторе (PR #${pr}, [прогон](${runUrl})).\n\n- Виды: ${entry.tags.map(code).join("; ")}\n- Первая ошибка: ${entry.firstError ? code(entry.firstError) : "—"}\n\nПовтор не лечит: найти причину (CHECKS.md §9 №3, 8, 11, 179, 180 — ожидание, жест после шторки, часы), починить или записать в §9. Закрыть, когда спека две недели не попадала в мигалки. Счётчик — комментарии «${MARK}».\n\n<!-- flaky-run:${runId} -->`,
     };
   }
   if (comments.some((c) => c.includes(`<!-- flaky-run:${runId} -->`))) return { action: "none", why: "this run is already counted" };
@@ -41,7 +44,7 @@ function decide({ entry, existing, comments = [], pr, runId, runUrl }) {
   return { action: "comment", number: existing.number, body: commentFor({ entry, pr, runId, runUrl, count }) };
 }
 
-module.exports = { TITLE_PREFIX, LABELS, MILESTONE, MARK, collect, titleOf, commentFor, decide };
+module.exports = { code, TITLE_PREFIX, LABELS, MILESTONE, MARK, collect, titleOf, commentFor, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");

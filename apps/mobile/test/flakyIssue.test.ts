@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Entry = { spec: string; tags: string[]; firstError: string };
-const { collect, decide, titleOf, LABELS, MILESTONE, MARK } = require("../../../scripts/flakyIssue.cjs") as {
+const { collect, decide, titleOf, code, LABELS, MILESTONE, MARK } = require("../../../scripts/flakyIssue.cjs") as {
   collect: (f: { runs: { tag: string; firstError?: string }[] }[]) => Entry[];
   decide: (a: { entry: Entry; existing: { number: number } | null; comments?: string[]; pr: string; runId: string; runUrl: string }) => { action: string; title?: string; labels?: string[]; milestone?: string; body?: string; number?: number; why?: string };
   titleOf: (s: string) => string;
+  code: (s: string) => string;
   LABELS: string[]; MILESTONE: string; MARK: string;
 };
 const yml = readFileSync(new URL("../../../.github/workflows/checks.yml", import.meta.url), "utf8");
@@ -49,6 +50,16 @@ describe("flaky issue (#4741, measure Г2)", () => {
   it("the same workflow run twice (a re-run, parallel parts) is a no-op: no duplicate comment", () => {
     const d = decide({ entry, existing: { number: 4800 }, comments: [`${MARK} (№2): x\n<!-- flaky-run:555 -->`], ...base });
     expect(d.action).toBe("none");
+  });
+  it("no BARE @ in a public task or comment: views and the error go in code spans (a bare @name notifies other accounts)", () => {
+    const evil: Entry = { spec: "9-a.cjs", tags: ["9-a.cjs @390 light", "9-a.cjs @octocat dark"], firstError: "expected `x` @someone-else to be 1\nline" };
+    const bare = (s: string) => s.replace(/`[^`]*`/g, "").match(/@[\w-]+/g);
+    const created = decide({ entry: evil, existing: null, ...base });
+    const commented = decide({ entry: evil, existing: { number: 1 }, comments: [], ...base });
+    expect(bare(created.body!)).toBeNull();
+    expect(bare(commented.body!)).toBeNull();
+    expect(created.body).toContain("`9-a.cjs @390 light`");
+    expect(code("a`b @x\nc")).toBe("`a b @x c`"); // backticks and newlines cannot break out of the span
   });
   it("checks.yml: the job runs for a PR of THIS repository only, with minimal job permissions, and never reddens `checks`", () => {
     const job = yml.slice(yml.indexOf("  flaky-report:"), yml.indexOf("\n  checks:\n"));
