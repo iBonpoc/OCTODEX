@@ -34,6 +34,13 @@ jobs:
   # Is this event about the stand? A push to main, a run by hand, the stand trigger — yes; a Preview of a PR — only when the PR
   # has the label «стенд» now.
   should:
+    # #4741 (stop of 19.12): every PR push makes Preview, and Preview's end starts this workflow — a pile of queued «should» jobs of
+    # the same PR held the runners. The answer of «should» is read LIVE (the label of the PR now, stand/auto now), so the newest
+    # event of a PR says all the older ones would: they are replaced, not run. One group per PR; main events (push, by hand,
+    # labelled/closed through Stand trigger) have no PR number in the run — each its own group by run id (nothing is replaced).
+    concurrency:
+      group: stand-should-${{ github.event.workflow_run.pull_requests[0].number || github.run_id }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
