@@ -1,6 +1,6 @@
 import type { ViewStyle } from "react-native";
 
-/** the four corners of a sortable row taken from its group look (ui/groupedList `useGroupEdge`): a corner the look has not — square */
+/** the four corners of a sortable row taken from its group look (ui/groupedList `useRecordEdge`): a corner the look has not — square */
 export type RowCorners = Required<Pick<ViewStyle, "borderTopLeftRadius" | "borderTopRightRadius" | "borderBottomLeftRadius" | "borderBottomRightRadius">>;
 
 export function rowCorners(look: ViewStyle | undefined): RowCorners | undefined {

@@ -487,6 +487,11 @@ export interface ThemeColors {
   /** the frame of an input field (DS §8.1, #1594): ≥ 3:1 to the screen `bg` (WCAG 1.4.11); `bd` stays for cards and quiet lines */
   bdField: string;
   track: string;
+  /** #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the switch's OFF knob — light in both themes, on the `bdField` track (≥ 3:1);
+   *  the ON knob stays `onAcc` on `acc` — off and on no longer look alike in the light theme */
+  knobOff: string;
+  /** #4661: the switch's OFF track — opaque, dark enough that the light `knobOff` holds ≥ 3:1 (and dimmed ≥ the disabled floor) */
+  trackOff: string;
   ov: string;
   /** `ov` without the transparency: the glass of a floating layer where the glass must not show the content (the tab bar's fallback panel, DS §6.4; «Reduce transparency», #1467) */
   ovSolid: string;
@@ -536,7 +541,7 @@ export interface ThemeColors {
 }
 
 /** redesign #2348 (design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)): calm opaque surfaces, one cobalt accent,
- *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a warm gradient (`ground`, founder 21.11) */
+ *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a flat `bg` (`ground` null, #4661, founder 18.12) */
 export type AccentName = "yellow";
 /** founder 21.11.2026 (#2350, palette A, docs/design/palette.html): one muted yellow, the same in both themes */
 export const ACCENT_ORDER: readonly AccentName[] = ["yellow"];
@@ -574,12 +579,15 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#3A3C42",
     bd: "rgba(255,255,255,0.07)",
     bdField: "#80838C",
+    knobOff: "#EEEFF1",
+    trackOff: "#5A5D64",
     track: "rgba(255,255,255,0.10)",
     ov: "rgba(44,46,51,0.86)",
     ovSolid: "#2C2E33",
     acc: "#E2C15E",
     onAcc: "#1C1A12",
-    accEdge: "transparent",
+    // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow main button has its dark edge in both themes
+    accEdge: "#7A6418",
     accText: "#E2C15E",
     tint: "rgba(226,193,94,0.16)",
     tint2: "rgba(226,193,94,0.20)",
@@ -598,8 +606,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "dark",
-    // founder 21.11: «задний фон — градиент» → in the picker «Тёплый» 100 %: warm graphite at the top, deeper at the bottom (CSS 170°)
-    ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#43392F" }, { offset: 0.55, color: "#26282C" }, { offset: 1, color: "#191A1D" }] },
+    // #4661 (founder 18.12, «Дизайн-аудит GoRix»: «убрать градиент»): the screen ground is a flat `bg` (was «Тёплый» 170°, 21.11)
+    ground: null,
     // #4589 (founder 17.12, #4586: «красный — красным, зелёный — зелёным»): iOS system tones — dark the accessible ones, light darkened;
     // ≥ 4.5:1 on bg, surf, surf2 and the field (dark info and bad, light ok, warn, bad a step lighter/darker than the audit page — same hue)
     status: {
@@ -624,6 +632,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#DBDCD6",
     bd: "rgba(20,21,24,0.08)",
     bdField: "#6F7279",
+    knobOff: "#FFFFFF",
+    trackOff: "#3E4147",
     track: "rgba(20,21,24,0.09)",
     ov: "rgba(222,223,217,0.88)",
     ovSolid: "#DEDFD9",
@@ -649,7 +659,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "light",
-    ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#E1D9CA" }, { offset: 0.55, color: "#D6D7D1" }, { offset: 1, color: "#BBBCB6" }] },
+    // #4661: a flat `bg`, as in the dark theme
+    ground: null,
     status: {
       ok: { fill: "#CFEFD7", text: "#0E6529", on: "#0E6529" },
       info: { fill: "#D9E6FF", text: "#0040DD", on: "#0040DD" },
