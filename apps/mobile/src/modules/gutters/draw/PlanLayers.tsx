@@ -10,6 +10,9 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { Stepper } from "@/ui/controls";
 import { ActionRow } from "@/ui/multiValueField";
+import { ListRow } from "@/ui/surfaces";
+import { router, type Href } from "expo-router";
+import { moduleHref } from "../../registry";
 import { ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
 import { Banner } from "@/ui/banner";
@@ -21,7 +24,7 @@ import type { Underlay } from "../canvas/underlay";
 
 const PCT = (x: number) => Math.round(x * 100);
 
-export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOnly, onRemoved }: { measurementId: string; underlay: Underlay; dark: boolean; show: boolean; onShow: (on: boolean) => void; readOnly?: boolean; onRemoved?: () => void }) {
+export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOnly, onRemoved, onEdit }: { measurementId: string; underlay: Underlay; dark: boolean; show: boolean; onShow: (on: boolean) => void; readOnly?: boolean; onRemoved?: () => void; /** the sheet closes before the step opens (a sheet left over a full-screen step covers it) */ onEdit?: () => void }) {
   const store = useStore();
   const toast = useToast();
   const { t } = useI18n();
@@ -44,6 +47,11 @@ export function PlanLayers({ measurementId, underlay, dark, show, onShow, readOn
           <Stepper label={t("mod.gutters.plan.opacity")} unit="%" value={pct} min={lo} max={hi} step={PCT(drawing.underlayOpacityStep)} onChange={(v) => !readOnly && setTooBig(setUnderlay(store, measurementId, { ...underlay, opacity: v / 100 }) === UNDERLAY_TOO_BIG)} />
           <T v="caption" tone="mut">{t("mod.gutters.plan.opacityHint")}</T>
         </View>
+        {readOnly ? null : (
+          <View testID="draw-plan-edit">
+            <ListRow title={t("mod.gutters.plan.edit")} chevron onPress={() => { onEdit?.(); router.push(`${moduleHref("gutters", "plan")}?m=${encodeURIComponent(measurementId)}` as Href); }} />
+          </View>
+        )}
         {readOnly || tooBig ? null : <ActionRow inGroup tone="bad" icon="trash" label={t("mod.gutters.plan.remove")} onPress={remove} testID="draw-plan-remove" />}
       </ListGroup>
     </View>

@@ -22,7 +22,8 @@ import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { EditorScreen } from "@/ui/templates/EditorScreen";
 import { moduleHref } from "../../registry";
-import { addPhoto, setUnderlay } from "../data";
+import { addPhoto, gutterData, setUnderlay } from "../data";
+import { liveUri } from "@/features/photoUri";
 import { PAPERS, type Paper } from "../canvas/underlay";
 import { cornersError, defaultCorners, dragCorner, nudgeCorner, offered, PAPER_LIST, type Corners } from "../canvas/planCorners";
 import { PlanHandle } from "./PlanHandle";
@@ -39,12 +40,15 @@ export default function PlanScreen() {
   const store = useStore();
   const win = useWindowDimensions();
   const draftIn = getPlanDraft(m);
-  const [uri, setUri] = useState<string | undefined>(draftIn?.uri);
+  // «Изменить углы и масштаб» of a plan that is set (Слои → Чертёж): no new photo — the plan's own, its corners and paper as kept
+  const own = !draftIn && m ? gutterData(store.db).measurements.find((x) => x.id === m)?.underlay : undefined;
+  const ownUri = own ? liveUri((store.db.files ?? []).find((f) => f.id === own.photoId)?.uri) : undefined;
+  const [uri, setUri] = useState<string | undefined>(draftIn?.uri ?? ownUri);
   const [aspect, setAspect] = useState<number | null>(null); // the photo's width / height; null — not read yet
   const [broken, setBroken] = useState(false);
-  const [corners, setCorners] = useState<Corners>(defaultCorners);
-  const [paper, setPaper] = useState<Paper | null>(null); // the person's own choice; null — what is offered
-  const [landscape, setLandscape] = useState<boolean | null>(null);
+  const [corners, setCorners] = useState<Corners>(() => (own ? (own.corners.map((p) => [...p]) as Corners) : defaultCorners()));
+  const [paper, setPaper] = useState<Paper | null>(own?.paper ?? null); // the person's own choice; null — what is offered
+  const [landscape, setLandscape] = useState<boolean | null>(own ? own.landscape : null);
   const [asked, setAsked] = useState(false); // «Далее» was pressed with a wrong sheet
   const [dirty, setDirty] = useState(false);
   const [width, setWidth] = useState(0);
@@ -106,12 +110,16 @@ export default function PlanScreen() {
   const next = () => {
     if (!uri || !m || broken || aspect === null) return;
     if (error) return setAsked(true);
-    const id = Crypto.randomUUID();
-    addPhoto(store, { id, measurementId: m, uri, at: new Date().toISOString() });
-    setUnderlay(store, m, { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
+    // the corners changed: the scale's points were on the old sheet — it is set again on the next step
+    if (own) setUnderlay(store, m, { ...own, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
+    else {
+      const id = Crypto.randomUUID();
+      addPhoto(store, { id, measurementId: m, uri, at: new Date().toISOString() });
+      setUnderlay(store, m, { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
+    }
     setPlanDraft(null);
     setDirty(false);
-    router.replace(draw as Href);
+    router.replace(`${moduleHref("gutters", "scale")}?m=${encodeURIComponent(m)}` as Href);
   };
 
   const poly = corners.map((p) => px(p).join(",")).join(" ");

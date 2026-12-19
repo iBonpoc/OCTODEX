@@ -82,6 +82,7 @@ import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace
 import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, relink } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
+import { planBounds } from "../canvas/underlayPlace";
 import { PlanLayers } from "./PlanLayers";
 import { PlanSource } from "./PlanSource";
 import { liveUri } from "@/features/photoUri";
@@ -604,8 +605,10 @@ function DrawCanvas() {
   );
   /** #4248: the scene the fit counts the labels by (set below, with the canvas's own label options) */
   const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }) => Scene) | null>(null);
+  /** the plan's sheet on the canvas (set below): the view takes it in with the drawing — the canvas opens on the plan (#3557) */
+  const planPtsRef = useRef<[number, number][]>([]);
   const fit = useCallback((d: Drawing, s: { w: number; h: number }) => {
-    const pts = d.runs.flatMap((r) => [r.a, r.b]);
+    const pts = [...d.runs.flatMap((r) => [r.a, r.b]), ...planPtsRef.current];
     // room for each length and downspout word where it wants to stand — outside from the house (#4248: by the edge a vertical gutter's
     // length went to the house side); the labels are counted once, at the plain fit: their offsets are px, the same at any scale
     const v0 = fitView(pts, s, freeInsets());
@@ -1346,6 +1349,7 @@ function DrawCanvas() {
   const mStored = !!m && stored.measurements.some((x) => x.id === m.id);
   // the plan under the drawing: the measurement's underlay and its photo as this page can read it (a photo only the server has — no plan drawn)
   const planU = m ? stored.measurements.find((x) => x.id === m.id)?.underlay : undefined;
+  planPtsRef.current = planU && showPlan ? planBounds(planU) : [];
   const planUri = planU ? liveUri((store.db.files ?? []).find((f) => f.id === planU.photoId)?.uri) : undefined;
   const has = (elementId?: string) => !!m && photosOf(store.db, m.id, elementId).length > 0;
   const elPhotos =
@@ -2725,7 +2729,7 @@ function DrawCanvas() {
                   <ToggleRow label={t(`mod.gutters.draw.layer.${l}`)} caption={l === "ds" ? t("mod.gutters.draw.layer.dsHint") : undefined} value={layers[l]} onChange={(on) => toggleLayer(l, on)} />
                 </View>
               ))}
-              {planU && m ? <PlanLayers measurementId={m.id} underlay={planU} dark={themeName === "dark"} show={showPlan} onShow={setShowPlan} readOnly={!canSave} onRemoved={() => setMoreSheet(null)} /> : null}
+              {planU && m ? <PlanLayers measurementId={m.id} underlay={planU} dark={themeName === "dark"} show={showPlan} onShow={setShowPlan} readOnly={!canSave} onRemoved={() => setMoreSheet(null)} onEdit={() => setMoreSheet(null)} /> : null}
               <View testID="draw-layers-hint"><T v="caption" tone="mut">{t("mod.gutters.draw.layersHint")}</T></View>
             </View>
           ) : null}
