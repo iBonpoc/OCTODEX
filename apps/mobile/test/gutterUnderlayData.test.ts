@@ -154,6 +154,13 @@ describe("the canvas's save keeps it (review №1)", () => {
     expect(setUnderlay(st, "m1", { ...U, corners: [[Number.NaN, 0], [1, 0], [1, 1], [0, 1]] })).toBeNull();
     expect(st.ops).toEqual([]);
   });
+  it("an underlay over 4 KB (keys of a newer version kept as they came) is never queued; one under it is", () => {
+    const st = fakeStore();
+    expect(setUnderlay(st, "m1", { ...U, extra: "x".repeat(5000) })).toBeNull();
+    expect(st.ops).toEqual([]);
+    expect(setUnderlay(st, "m1", { ...U, extra: "x".repeat(200) })).not.toBeNull();
+    expect(st.ops).toHaveLength(1);
+  });
   it("the same underlay with its keys in another order — no op", () => {
     const st = fakeStore({ ...M, underlay: U });
     const { photoId, ...rest } = U;
@@ -188,6 +195,16 @@ describe("guttersOps measurement.underlay → one column of my company's row", (
   it("a row I may not see (RLS): no row changed — refused, not a silent «done» (review №4)", async () => {
     answer.rows = [];
     await expect(guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: U } }, ctx)).rejects.toMatchObject({ name: "PermanentError", code: "42501" });
+  });
+  it("an op over the size, however it got there — the phone's «no», nothing sent", async () => {
+    await expect(guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: { ...U, extra: "x".repeat(5000) } } }, ctx)).rejects.toMatchObject({ name: "PermanentError", code: "22023" });
+    expect(calls).toEqual([]);
+  });
+  it("its refusal (22023) does not take the measurement's save with it: the save goes on its own and never carries the underlay", async () => {
+    await expect(guttersOps({ kind: K.mUnderlay, payload: { id: "m1", underlay: { photoId: "x" } } }, ctx)).rejects.toMatchObject({ code: "22023" });
+    await guttersOps({ kind: K.mSave, payload: { m: ownFields({ ...M, underlay: U }) } }, ctx);
+    expect(calls.map((c) => [c.table, c.verb])).toEqual([["gutter_measurements", "upsert"]]);
+    expect(calls[0]!.row).not.toHaveProperty("underlay");
   });
   it("no id, or an underlay that is not one — the phone's «no», nothing sent", async () => {
     for (const payload of [{ underlay: U }, { id: "m1", underlay: { photoId: "x" } }, { id: "m1" }])
