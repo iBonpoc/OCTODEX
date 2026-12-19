@@ -4884,6 +4884,7 @@ export const en: Dict = {
   "mod.gutters.plan.err.order": "The corners are mixed up — put them in order round the sheet, starting at the top left",
   "mod.gutters.plan.err.open": "The photo did not open — choose another",
   "mod.gutters.plan.err.pick": "Choose a photo",
+  "mod.gutters.plan.err.set": "This plan is too large for the measurement — choose another photo",
   "mod.gutters.plan.corner.tl": "Sheet corner, top left",
   "mod.gutters.plan.corner.tr": "Sheet corner, top right",
   "mod.gutters.plan.corner.br": "Sheet corner, bottom right",

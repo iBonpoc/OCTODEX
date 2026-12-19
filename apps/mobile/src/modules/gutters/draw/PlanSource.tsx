@@ -1,7 +1,8 @@
 /**
  * «⋯ → Чертёж по фото ›» — where the sheet's photo comes from (DS §19а; spec 83 §5.4): a sheet `fit` with an ActionList — «Снять фото»
  * (the phone only), «Выбрать из фото». A pick closes the sheet and opens «Выпрямить лист» with the photo. (A PDF from Files comes with
- * a renderer — a new dependency, rule 17 — and is not here yet.)
+ * a renderer — a new dependency, rule 17 — and is not here yet.) With one source only (the web has no camera) there is no sheet: the menu item picks the photo at once
+ * (DS §19а: a sheet of one row is no sheet — `startPlanPhoto`).
  */
 import { router, type Href } from "expo-router";
 import { useI18n } from "@/i18n";
@@ -11,16 +12,24 @@ import { moduleHref } from "../../registry";
 import { hasCameraSource, pickPlanPhoto } from "./planPick";
 import { setPlanDraft } from "./planDraft";
 
+/** the photo of the sheet picked and the step «Выпрямить лист» opened with it; null — nothing picked (cancelled) */
+export async function startPlanPhoto(measurementId: string, kind: "camera" | "library"): Promise<boolean> {
+  const uri = await pickPlanPhoto(kind);
+  if (!uri) return false;
+  setPlanDraft({ measurementId, uri });
+  router.push(`${moduleHref("gutters", "plan")}?m=${encodeURIComponent(measurementId)}` as Href);
+  return true;
+}
+
 export function PlanSource({ visible, measurementId, onClose }: { visible: boolean; measurementId: string; onClose: () => void }) {
   const { t } = useI18n();
+  // the sheet closes first: a sheet left over the full-screen step shows through it (design-review of #4734 №2)
   const go = async (kind: "camera" | "library") => {
-    const uri = await pickPlanPhoto(kind);
-    if (!uri) return;
-    setPlanDraft({ measurementId, uri });
-    router.push(`${moduleHref("gutters", "plan")}?m=${encodeURIComponent(measurementId)}` as Href);
+    onClose();
+    await startPlanPhoto(measurementId, kind);
   };
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <Sheet visible={visible} onClose={onClose} title={t("mod.gutters.plan.src.title")}>
       <ActionList
         label={t("mod.gutters.plan.src.title")}
         testID="draw-plan-source"

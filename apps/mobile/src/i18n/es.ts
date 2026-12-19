@@ -4884,6 +4884,7 @@ export const es: Dict = {
   "mod.gutters.plan.err.order": "Las esquinas están cruzadas: colóquelas en orden alrededor de la hoja, empezando por arriba a la izquierda",
   "mod.gutters.plan.err.open": "La foto no se abrió: elija otra",
   "mod.gutters.plan.err.pick": "Elegir foto",
+  "mod.gutters.plan.err.set": "Este plano es demasiado grande para la medida: elija otra foto",
   "mod.gutters.plan.corner.tl": "Esquina de la hoja, arriba a la izquierda",
   "mod.gutters.plan.corner.tr": "Esquina de la hoja, arriba a la derecha",
   "mod.gutters.plan.corner.br": "Esquina de la hoja, abajo a la derecha",

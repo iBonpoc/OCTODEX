@@ -4884,6 +4884,7 @@ export const ru = {
   "mod.gutters.plan.err.order": "Углы перепутаны — поставьте их по кругу, начиная с левого верхнего",
   "mod.gutters.plan.err.open": "Фото не открылось — выберите другое",
   "mod.gutters.plan.err.pick": "Выбрать фото",
+  "mod.gutters.plan.err.set": "Этот план слишком большой для замера — выберите другое фото",
   "mod.gutters.plan.corner.tl": "Угол листа, левый верхний",
   "mod.gutters.plan.corner.tr": "Угол листа, правый верхний",
   "mod.gutters.plan.corner.br": "Угол листа, правый нижний",
