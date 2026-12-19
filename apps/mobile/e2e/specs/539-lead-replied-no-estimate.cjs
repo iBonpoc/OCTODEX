@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const lead = async () => ((await h.db())?.leads ?? []).find((x) => x.id === "l1");
 
   await h.go("/lead/l1");
-  await tid("lead-next-reply").waitFor();
+  await tid("lead-next-book").waitFor();
   h.expect(((await h.db())?.estimates ?? []).every((e) => e.leadId !== "l1"), "the demo lead has no estimate");
 
   // #2995: «Ответил» is a mark, not a contact — it lives in «⋯» (the icon row is Позвонить · SMS · Почта · Маршрут)

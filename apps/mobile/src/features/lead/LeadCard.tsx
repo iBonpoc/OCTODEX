@@ -256,7 +256,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, label: t("lead.reopen"), onPress: () => toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id)) };
     }
   };
-  const main = step ? mainOf(step) : undefined;
+  // #4692 (SPEC, founder 18.12): a NEW lead's one step is «Book visit» (the office books it; the reply is the bar's «Text» and the thread)
+  const bookFirst = step === "reply" && l.status === "new" && office;
+  const main: MainAction | undefined = bookFirst
+    ? { testID: "lead-next-book", label: t("card.main.book_visit"), onPress: () => setSheet("book"), reason: reasonOf("reply") }
+    : step
+      ? mainOf(step)
+      : undefined;
   // #2995 (crm + design review 27.11): the ONE step stands alone — «Потерян?» is in «⋯» (a rare, dangerous step)
   const second: MainAction | undefined = undefined;
 
@@ -275,6 +281,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     : undefined;
   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : setSheet("book"));
   const more: MoreAction = [
+    // the new lead's step is «Book visit» — the reply (templates, the client's language) stays one tap away, here
+    ...(bookFirst ? [{ key: "reply", label: t("inbox.reply"), icon: "text" as const, testID: "lead-act-reply" }] : []),
     { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
     ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),

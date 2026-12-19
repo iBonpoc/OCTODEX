@@ -41,7 +41,7 @@ exports.run = async (h) => {
   // «Сейчас»: whose turn — the client waits for our reply, the step «Ответить»
   // 390: the bar's hint «Ждёт 4 мин · первые 15 мин решают» (#4692); 820/1280: «Сейчас»
   h.expect(/(Клиент ждёт|Ждёт) \d+ мин/.test(await now()), `reply timer (whose turn): ${await now()}`);
-  await tid("lead-next-reply").waitFor();
+  await tid("lead-next-book").waitFor();
   h.expect(/^LEA-\d{4}$/.test(l.number ?? ""), `the lead has its number (${l.number})`);
   await h.shot("card-new");
 
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === id)?.callAttempts === 1, id, { timeout: 5000 });
   l = await lead(id);
   h.expect(l.status === "new" && !l.firstResponseAt && l.callAttempts === 1, "no answer = attempt, timer keeps going");
-  await tid("lead-next-reply").waitFor();
+  await tid("lead-next-book").waitFor();
   await tid("lead-call").click();
   await h.sheet().getByRole("button", { name: "Да, поговорили" }).waitFor();
   h.expect(/попыток: 1/.test(await h.sheet().innerText()), "the call sheet says the attempts");
