@@ -23,7 +23,7 @@ exports.run = async (h) => {
   const old = await p.locator('[role="radio"], [role="tab"], [role="tablist"], [role="checkbox"]').locator("visible=true").count();
   h.expect(old === 0, `no chips, segments or checkboxes on the item (${old})`);
   h.expect(/Тип/.test(await tid("catalog-kind-button").innerText()), "«Тип ⌄» is a row");
-  h.expect((await tid("catalog-name").getByText("Название (видит клиент)").count()) >= 1, "the name has its label over the field");
+  h.expect((await tid("catalog-name").getByText("Название (видит клиент)").count()) >= 1, "the name has its label (inside its field since #4728)");
   await tid("catalog-kind-button").click();
   await tid("catalog-kind-material").click();
   h.expect(/Материал/.test(await tid("catalog-kind-button").innerText()), "«Тип · Материал»");
