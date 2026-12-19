@@ -67,7 +67,8 @@ export default function NewJob() {
   // is not a loss — it lifts the guard before it leaves
   const typed = [name, phone, email, address, city, title, description].some((x) => x.trim().length > 0);
   const dirty = !saved && (typed || customerId !== preset?.id || !!jobTypeId || !!categoryId || when === "date");
-  const guard = useLeaveGuard({ dirty, back });
+  // #4661 PR-3: the question's «Сохранить» is this form's own «Создать» (a missing field — the form stays)
+  const guard = useLeaveGuard({ dirty, back, save: () => save() });
 
   const newClient = customerId === NEW;
   const newAddress = newClient || propertyId === NEW;

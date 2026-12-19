@@ -165,7 +165,6 @@ describe("design system: components", () => {
     "ui/headerIcon.tsx": 1, // HeaderButton — the one header's circle 40 («←», «×», search, the bell, «＋», «⋯»; visual-v2 «Единая шапка»)
     "ui/listCard.tsx": 2, // ListCard, its open panel
     "ui/optionTile.tsx": 1, // OptionTile
-    "ui/overlays.tsx": 2, // Menu row; LEGACY — the old unsaved question of Sheet, goes with #1996 (UnsavedAsk from Button); the toast's filled «Отменить» left with the v2 stack (#2214)
     "ui/pctUsdField.tsx": 1, // PctUsdField — the «% | $» switch
     "ui/selectField.tsx": 1, // SelectField — the row
     "ui/surfaces.tsx": 2, // Card (pressable, its `base` style — seen since #2022), ListRow
@@ -689,6 +688,7 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
     "app/estimate/new.tsx": 1, // stays: founder 23.11 (audit MAP wave 1 п.6, picture n09) — the four ways to add, two pairs over the lines
     "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
     "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
+    "ui/unsavedAsk.tsx": 1, // stays: the one unsaved question has three answers in a column (HIG Alerts, DS Б1 / §7.5; #4661 PR-3)
     "ui/dateField.tsx": 1, // the quick days «Сегодня · Завтра · Без даты» are a choice, not actions — goes when they become ChoiceChips
   };
   type N = import("typescript").Node;

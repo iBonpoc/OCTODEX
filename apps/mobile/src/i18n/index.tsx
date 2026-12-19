@@ -100,5 +100,9 @@ export function useI18n(): I18nCtx {
   if (!v) throw new Error("useI18n outside I18nProvider");
   return v;
 }
+/** null outside I18nProvider — for a `src/ui` part that also stands above it (the boot layer's «Повторить», the crash screen: #4696) */
+export function useI18nOrNull(): I18nCtx | null {
+  return useContext(Ctx);
+}
 
 export type { DictKey };

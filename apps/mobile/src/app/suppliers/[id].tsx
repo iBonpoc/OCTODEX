@@ -47,7 +47,8 @@ export default function SupplierScreen() {
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the supplier differs from what opened (or
   // from what was last saved here); after «Сохранить», «Применить» or «В архив» the screen goes on its own (`done`)
   const opened = useRef(JSON.stringify([s, taxText]));
-  const guard = useLeaveGuard({ dirty: JSON.stringify([s, taxText]) !== opened.current, back });
+  // #4661 PR-3: the question's «Сохранить» — the supplier's own «Сохранить» (required fields asked as by the button)
+  const guard = useLeaveGuard({ dirty: JSON.stringify([s, taxText]) !== opened.current, back, save: () => submit() });
   const done = () => {
     guard.lift();
     back();
