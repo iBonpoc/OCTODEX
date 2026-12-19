@@ -32,11 +32,6 @@ const OWN_TOP_ALLOWED: Record<string, string> = {
   "modules/gutters/list/MeasurementsScreen.tsx": "own ⋯ and right= on a plain Screen — plan 12 (Gutters)",
   "features/SignatureFullscreen.tsx": "own full-screen Modal — to FullscreenOverlay, plan 13",
   // lists and pages that set their own header buttons (right=) on a plain Screen — to ListScreen / the template's `more`/`create`, plan 10в
-  "app/catalog/index.tsx": "right= on a plain Screen",
-  "app/money.tsx": "right= on a plain Screen",
-  "app/notifications.tsx": "right= on a plain Screen",
-  "app/purchase-orders/index.tsx": "right= on a plain Screen",
-  "app/suppliers/index.tsx": "right= on a plain Screen",
   "app/team.tsx": "right= on a plain Screen",
   "app/settings/design-system/[section].tsx": "right= theme button of the showcase",
 };
