@@ -172,14 +172,13 @@ export default function CatalogItemScreen() {
 
       {it.kind === "service" || it.kind === "labor" || (it.kind === "material" && noCosts) ? (
         <FieldGroup block>
-          <Labeled label={t("cat.price")}>
-            <View testID="catalog-price">
-              {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
-              <ReadOnly value={locked || outerRo}>
-                <MoneyField cents={it.priceCents} onChange={(c) => set({ priceCents: c })} />
-              </ReadOnly>
-            </View>
-          </Labeled>
+          <View testID="catalog-price">
+            {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
+            {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
+            <ReadOnly value={locked || outerRo}>
+              <MoneyField cents={it.priceCents} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
+            </ReadOnly>
+          </View>
           {locked ? (
             <View testID="catalog-price-locked">
               <T v="caption" tone="mut">{t("price.fromCost.locked")}</T>

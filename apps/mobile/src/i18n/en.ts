@@ -1122,8 +1122,12 @@ export const en: Dict = {
   "co.color": "Brand color",
   "co.colorNote": "HEX, e.g. #1E6FD9. Used only on client documents.",
   "co.tradesNote": "A direction doesn't change estimates, clients or invoices: they work the same for everyone. Choose one on a lead, estimate or job to see which direction earns more.",
-  "co.validDays": "Estimate valid, days",
-  "co.defaultDeposit": "Deposit on new estimates",
+  "co.validDays": "Valid, days",
+  "co.defaultDeposit": "Deposit",
+  // #4740 company.*: the deposit field and the terms field — their labels inside the frame
+  "company.chooseShort": "Choose",
+  "company.terms": "Terms",
+  "company.depositPct": "Deposit",
   // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
   "co.blk.newEstimates": "New estimates",
   "co.payment": "How clients pay you",
@@ -1152,7 +1156,7 @@ export const en: Dict = {
   "first.go": "Start",
   /* «Каркас», волна 7-1: первый вход (13 §3.11, 19) */
   "first.profile": "Company profile: name, phone, license, logo",
-  "first.job": "First job",
+  "first.estimate": "First estimate",
   "first.team": "Invite your team",
   "first.install": "Add to your phone",
   "first.install.ios": "iPhone: in Safari tap Share → Add to Home Screen. Keep “Open as Web App” on.",
@@ -6766,7 +6770,7 @@ export const en: Dict = {
   "wo.none": "None",
   "wo.signDate": "Date",
   // #2437 Б: the company's markup on materials (cmk.*)
-  "cmk.label": "Markup on materials, %",
+  "cmk.label": "Markup",
   "cmk.ask": "Your markup on materials, %",
   "cmk.hint": "Usually 15–20%. Added to the supplier's price of the materials you buy; never to labor or services. Change it later: Settings → Estimates and payment.",
   "cmk.need": "Enter your markup on materials — 0 is fine.",

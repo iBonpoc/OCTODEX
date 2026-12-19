@@ -18,8 +18,10 @@ exports.run = async (h) => {
 
   // С17: the company's terms
   await h.go("/company/documents");
-  await tid("co-invoice-due-0").waitFor({ timeout: 8000 });
+  // #4740: «Срок оплаты счетов · Due on receipt ⌄» — a field with its menu
+  await tid("co-invoice-due-button").waitFor({ timeout: 8000 });
   await h.shot("terms-default");
+  await tid("co-invoice-due-button").click();
   await tid("co-invoice-due-15").click();
   await h.click("Сохранить");
   h.expect(await waited(kept(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.company?.payment?.invoiceDueDays === 15)), "«Срок оплаты счетов» 15 дней is saved");
