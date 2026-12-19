@@ -150,11 +150,9 @@ export default function CatalogItemScreen() {
             <T v="caption" tone="mut">{t("cat.kind.locked")}</T>
           </View>
         ) : null}
-        {/* the name: its label over the field (spec 56 §3а.4), as the price and the cost below */}
+        {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
-          <Labeled label={t("cat.name")}>
-            <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} placeholder={t("cat.name")} label={t("cat.name")} />
-          </Labeled>
+          <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" />
         </View>
         <SelectField<string>
           testID="catalog-unit"
