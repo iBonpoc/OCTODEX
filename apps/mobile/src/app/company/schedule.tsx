@@ -41,7 +41,8 @@ export default function CompanySchedule() {
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the zone, the hours or the settings differ
   // from what opened; after «Сохранить» the screen goes on its own (`lift`)
   const [opened] = useState(() => JSON.stringify([c?.timezone ?? "America/Los_Angeles", scheduleSettingsOf(c), businessHoursOf(c)]));
-  const guard = useLeaveGuard({ dirty: !ro && JSON.stringify([tz, s, hours]) !== opened, back });
+  // #4661 PR-3: the question's «Сохранить» — the screen's own save
+  const guard = useLeaveGuard({ dirty: !ro && JSON.stringify([tz, s, hours]) !== opened, back, save: () => save() });
   if (!c) {
     return (
       <Screen title={t("schs.title")} back={back}>

@@ -2,7 +2,7 @@
  * e2e 4357 — the company's markup on materials, part Б (#2437, founder 13.12 #4343), every view, by testID and the store:
  * - «Настройки компании → Документы»: «Наценка на материалы, %» with «?» right after its words; a company without its own
  *   number — the field EMPTY and a warning that says what to do (the server's 15 % is never offered as a choice);
- *   18 typed: the way up asks «Выйти без сохранения?»; saved → the company's number 1800, the material «as the company» follows;
+ *   18 typed: the way up asks «Сохранить изменения?»; saved → the company's number 1800, the material «as the company» follows;
  * - the screen stays after the save; «Применить 18% к материалам: 1» → the question → «Применить» → the material gets the company's markup,
  *   the toast's «Вернуть» takes it back (rule 5);
  * - the item's card: while the company has no number — «не задана» and the way to the settings; «Как у компании (18%)» on; off → its own markup field; saved own → the flag is gone;
@@ -52,14 +52,14 @@ exports.run = async (h) => {
 
   // 2. 18 % saved: the company's number, the material «as the company» follows
   await tid("co-markup").locator("input").first().fill("18");
-  // a typed markup is not dropped silently: the way up asks first («Остаться» keeps it)
+  // a typed markup is not dropped silently: the way up asks first («Продолжить правку» keeps it)
   await tid("co-markup").locator("input").first().blur();
   await escOnPage(p);
-  // #2010: the same question as every form (useLeaveGuard): «Выйти» / «Отмена»
-  await tid("tpl-confirm-yes").waitFor({ timeout: 3000 });
+  // #2010: the same question as every form (useLeaveGuard): «Не сохранять» / «Продолжить правку»
+  await tid("unsaved-discard").waitFor({ timeout: 3000 });
   await h.shot("leave-ask");
-  await tid("tpl-confirm-no").click();
-  h.expect((await tid("co-markup").locator("input").first().inputValue()) === "18", "«Остаться» keeps the typed markup");
+  await tid("unsaved-keep").click();
+  h.expect((await tid("co-markup").locator("input").first().inputValue()) === "18", "«Продолжить правку» keeps the typed markup");
   await h.click("Сохранить");
   await kept((k) => JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.materialMarkupBps === 1800, DB_KEY);
   const co1 = await itemOf(CO);
