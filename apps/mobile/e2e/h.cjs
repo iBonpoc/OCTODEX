@@ -5,13 +5,14 @@
 const path = require("node:path");
 const { shotFileName } = require("./shotName.cjs");
 const { settle, appReady } = require("./settle.cjs");
+const layoutGuard = require("./layoutGuard.cjs");
 
 function helpers(page, BASE, OUT, name, opts = {}) {
   // cloud specs (e2e/cloud, a real server that keeps the page busy) keep the fixed waits until they are moved too
   const legacy = !!opts.legacyWaits;
   const h = {
     page,
-    go: async (p) => { await page.goto(BASE + p); if (legacy) return page.waitForTimeout(1000); await appReady(page); await settle(page); },
+    go: async (p) => { await page.goto(BASE + p); if (legacy) return page.waitForTimeout(1000); await appReady(page); await settle(page); await layoutGuard.after(page, name); },
     text: async () => (await page.locator("body").innerText()).split("\n").join(" | "),
     expect: (cond, msg) => { if (!cond) throw new Error(`expect failed: ${msg}`); },
     // Polls up to 3 s: a sheet or toast may still be opening after a fixed wait (02 failed once at 1280 dark on CI, 05.11).
