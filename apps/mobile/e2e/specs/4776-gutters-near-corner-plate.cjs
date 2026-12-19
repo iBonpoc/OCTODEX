@@ -1,5 +1,5 @@
 /**
- * e2e 4776 — #4750 PR 3 (code-review): the checks' «Выбрать конец» and the plate's way to the review. Every view.
+ * e2e 4776 — #4750 PR 3 (code-review): the checks' row of «Концы почти сходятся» (its press picks the gutter) and the plate's way to the review. Every view.
  * - «Концы почти сходятся»: the row's press (rule 34) closes the sheet and picks the GUTTER whose end it is (the plate says «Gutter № 1 …»,
  *   never «End cap»); «Всё верно» is the row's word, as in its neighbours;
  * - the plate's figures open the review by `done()` (the drawing is written first, `from=draw`): a stroke and an IMMEDIATE press on the plate —
