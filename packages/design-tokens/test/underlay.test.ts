@@ -32,3 +32,23 @@ describe("drawing.underlayOpacity — the plan under the drawing", () => {
     expect(worst("dark", drawing.underlayOpacityDark + 0.05)).toBeLessThan(3);
   });
 });
+
+describe("drawing.edgeW — a mark over a photo (design review #4713 №2)", () => {
+  // the photo can be any colour: greys, the primaries and their mixes, the plan's paper and ink
+  const photo: number[][] = [];
+  for (let g = 0; g <= 255; g += 5) photo.push([g, g, g]);
+  for (const r of [0, 128, 255]) for (const gr of [0, 128, 255]) for (const b of [0, 128, 255]) photo.push([r, gr, b]);
+  it("the mark (`drawing.node`) or its edge (`bg`) is ≥ 3:1 over every colour of a photo, both themes", () => {
+    for (const t of ["light", "dark"] as const) {
+      const th = themes[t];
+      for (const x of photo) expect(Math.max(ratio(rgb(th.drawing.node), x), ratio(rgb(th.bg), x)), `${t} ${x}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it("the default paleness is inside the person's range, on its steps", () => {
+    for (const o of [drawing.underlayOpacity, drawing.underlayOpacityDark]) {
+      expect(o).toBeGreaterThanOrEqual(drawing.underlayOpacityMin);
+      expect(o).toBeLessThanOrEqual(drawing.underlayOpacityMax);
+      expect(Math.abs(Math.round((o - drawing.underlayOpacityMin) / drawing.underlayOpacityStep) * drawing.underlayOpacityStep + drawing.underlayOpacityMin - o)).toBeLessThan(1e-9);
+    }
+  });
+});
