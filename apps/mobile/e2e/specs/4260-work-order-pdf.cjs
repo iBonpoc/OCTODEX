@@ -30,7 +30,8 @@ exports.run = async (h) => {
 
   await h.go("/job/j1");
   await tid("job-pdf").waitFor({ timeout: 8000 });
-  h.expect((await tid("job-pdf").innerText()).trim() === "PDF", "the job: the round button says «PDF»");
+  // 390 (#4692): no step left in the summary — the PDF is the one button, the whole width (its words)
+  h.expect(/PDF/.test((await tid("job-pdf").innerText()).trim()), "the job: the button says «PDF»");
   h.expect((await tid("job-pdf").getAttribute("aria-label")) === "Наряд — PDF без цен", "VoiceOver: «Наряд — PDF без цен»");
   const office = await paper();
   h.expect(/Наряд JOB-0001/.test(office), "the paper: «Наряд JOB-0001»");
