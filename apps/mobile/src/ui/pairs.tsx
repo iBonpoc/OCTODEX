@@ -35,7 +35,8 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   const [w, setW] = useState(0);
   const both = second ? [main, second] : [main];
   // the round icon takes its 40 and a gap out of the row first
-  const reserve = icon ? component.roundButton.header + space[2] : 0;
+  const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
+  const reserve = icon ? (big ? component.mainBar : component.roundButton.header) + space[2] : 0;
   const how = buttonPairLayout(pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels), w ? w - reserve : w, { fill });
   // the web knows the width before the first paint: measured there, the pair is never hidden (and a press never waits for it)
   const box = useRef<ComponentRef<typeof View>>(null);
@@ -46,8 +47,7 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   }, [w]);
   const shell = pairShell(w);
   // the strip under the summary stands still between the sections (#2363): a row keeps the place of a main one (44) even when this section has only a quiet 40
-  const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
-  const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} size={big ? "bar" : undefined} /> : null;
+  const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} size={big && !(how === "column" && second) ? "bar" : undefined} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
   const mainFirst = pairOrder(how, equal && !!second)[0] === "main";
   const byWords = {
