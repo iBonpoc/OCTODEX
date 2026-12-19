@@ -11,7 +11,7 @@ const openIs = (h, id) => h.page.waitForFunction((w) => (new URLSearchParams(loc
 
 /** the lead's last tab «Файлы», tapped: it is inside `box` (the screen or the panel).
  * Found by testID; the strip scrolls it to the middle only after its pills are measured (`ready`), so the box is read
- * once it has come to rest — a box read right after the tap can still be the one at the edge (#4780, CHECKS §9). */
+ * once it has come to rest — a box read right after the tap can still be the one at the edge (#4780, CHECKS §9 №190). */
 async function filesTabInside(h, scope, outer, where) {
   // the content's gutter (space[4] = 16) on both sides: a tab past it is cut by the capsule's end
   const box = { x: outer.x + 16, width: outer.width - 32 };
