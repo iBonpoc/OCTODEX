@@ -36,4 +36,10 @@ describe("milestone auto (#4741)", () => {
     expect(y).toMatch(/!github\.event\.issue\.pull_request/);
     expect(y).toMatch(/node scripts\/milestoneAuto\.cjs/);
   });
+  it("the CLI part patches the issue with the milestone number, only when needsMilestone says so", () => {
+    const src = readFileSync(new URL("../../../scripts/milestoneAuto.cjs", import.meta.url), "utf8");
+    expect(src).toMatch(/if \(!needsMilestone\(issue\)\)/);
+    expect(src).toMatch(/"PATCH", `repos\/\$\{repo\}\/issues\/\$\{n\}`, "-F", `milestone=\$\{ms\.number\}`/);
+    expect(src).toMatch(/m\.title === MILESTONE/);
+  });
 });
