@@ -189,3 +189,18 @@ export function objectColumns(device: "phone" | "tablet" | "desktop", p: { summa
   if (device !== "desktop" || p.framed) return "one";
   return p.summary ? "aside" : "room";
 }
+
+/**
+ * #4692 (SPEC 18.12): where an object's main step stands. With a card bar (`CardBar` — the hint, Call · Text · Route and the yellow
+ * main) on a phone whose route has no tab bar (`footerOn`), the bar is the screen's footer and holds the step: nothing more under the
+ * header or the strip (never two steps). 820/1280 (no footer) — the bar is not drawn and the step stays in the content as before:
+ * `top` under the header, or `underStrip` for a screen whose step lives in one section (`sectioned`); on a phone such a screen pins
+ * it at the bottom (`bar`, MainStep "bar"). No step — `none`.
+ */
+export type ObjectStepPlace = "cardBar" | "bar" | "top" | "underStrip" | "none";
+export function objectStepPlace(p: { cardBar: boolean; footerOn: boolean; sectioned: boolean; main: boolean }): ObjectStepPlace {
+  if (p.cardBar && p.footerOn) return "cardBar";
+  if (!p.main) return "none";
+  if (p.sectioned) return p.footerOn ? "bar" : "underStrip";
+  return "top";
+}
