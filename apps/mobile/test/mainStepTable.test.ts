@@ -43,10 +43,10 @@ export const words = (s: string) => s.replace(/\s*·\s*\{[^}]+\}/g, "").replace(
 type Btn = { key: string; file: string };
 /** where each row lives in the code */
 const PLACES: Record<string, { main?: Btn; second?: Btn; note?: string }> = {
-  "Лид новый": { main: { key: "inbox.reply", file: "features/lead/LeadCard.tsx" }, second: { key: "lead.next.book", file: "features/lead/LeadSheets.tsx" } },
+  "Лид новый": { main: { key: "card.main.reply", file: "i18n/ru.ts" }, second: { key: "lead.next.book", file: "features/lead/LeadSheets.tsx" } },
   // the card says «Что дальше?» and opens the sheet: «Записать на оценку» (main) · «Создать смету» (second)
-  "Лид на связи": { main: { key: "lead.next.title", file: "features/lead/LeadCard.tsx" }, second: { key: "lead.next.estimate", file: "features/lead/LeadSheets.tsx" } },
-  "Лид: осмотр прошёл, сметы нет": { main: { key: "lead.makeEstimate", file: "features/lead/LeadCard.tsx" } },
+  "Лид на связи": { main: { key: "card.main.next", file: "i18n/ru.ts" }, second: { key: "lead.next.estimate", file: "features/lead/LeadSheets.tsx" } },
+  "Лид: осмотр прошёл, сметы нет": { main: { key: "card.main.create_estimate", file: "i18n/ru.ts" } },
   Клиент: { main: { key: "est.new", file: "features/client/ClientCard.tsx" } },
   "Смета — черновик": { main: { key: "ue.send", file: "features/EstimateCard.tsx" } },
   "Смета отправлена": { main: { key: "proto.est.main.remind", file: "features/EstimateCard.tsx" }, second: { key: "est.view.sendAgain", file: "features/EstimateCard.tsx" } },
