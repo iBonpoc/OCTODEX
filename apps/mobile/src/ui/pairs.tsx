@@ -44,27 +44,28 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
   const mainFirst = pairOrder(how, equal && !!second)[0] === "main";
+  // rule 3 (#4669, #4804): the main one is seen 44 high; a second one in the same row is 44 too (one height in a row), in a column it stays 40
   const byWords = {
     main: (
       <View testID={ids?.main}>
-        <Button {...main} />
+        <Button size="bar" {...main} />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second}>
-        <Button {...second} variant={second.variant ?? "secondary"} />
+        <Button size="bar" {...second} variant={second.variant ?? "secondary"} />
       </View>
     ) : null,
   };
   const halves = {
     main: (
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button {...main} full />
+        <Button size="bar" {...main} full />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
-        <Button {...second} variant={second.variant ?? "secondary"} full />
+        <Button size="bar" {...second} variant={second.variant ?? "secondary"} full />
       </View>
     ) : null,
   };
@@ -88,13 +89,13 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
           {icon && !second ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Button {...main} full />
+                <Button size="bar" {...main} full />
               </View>
               {square}
             </View>
           ) : (
             <View testID={ids?.main}>
-              <Button {...main} full />
+              <Button size="bar" {...main} full />
             </View>
           )}
           {/* the square at the end of the last row, not a line of its own (DS §7.4, #3780: «✎ отдельной строкой — в конец ряда») */}
@@ -128,7 +129,7 @@ export function ButtonMenu({ main, menu, testID, ids }: {
   return (
     <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button {...main} full />
+        <Button size="bar" {...main} full />
       </View>
       {menu.items.length ? (
         <View ref={ref} collapsable={false} testID={menu.testID}>
