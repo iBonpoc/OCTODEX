@@ -870,6 +870,12 @@ export const ru = {
   "err.pdfSave": "PDF не сохранился. Попробуйте ещё раз.",
   "err.logo": "Логотип не загрузился. Попробуйте другую картинку.",
   "err.linkSend": "Ссылка не отправилась. Нажмите «Копировать ссылку» и отправьте её сами.",
+  // #4828: the link goes to the server BEFORE the SMS / mail window opens (Safari freezes the page when «Messages» opens)
+  "estSend.offline": "Нет сети — ссылка заработает, когда появится связь. Отправьте позже.",
+  "estSend.slow": "Сервер не ответил — смета не отправлена. Нажмите «Отправить» ещё раз.",
+  "estSend.refused": "Сервер не принял отправку — смета не ушла.",
+  "estSend.portalNotReady": "Ссылка ещё не готова — обновите страницу через минуту.",
+  "estSend.portalRetry": "Обновить",
   "portal.preview": "Так смету видит клиент по ссылке",
   "portal.need": "Укажите имя, поставьте согласие и подпишите",
   "notice.title": "Уведомления",

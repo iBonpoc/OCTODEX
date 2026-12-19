@@ -871,6 +871,12 @@ export const en: Dict = {
   "err.pdfSave": "The PDF wasn't saved. Try again.",
   "err.logo": "The logo didn't load. Try another image.",
   "err.linkSend": "The link wasn't sent. Tap «Copy link» and send it yourself.",
+  // #4828: the link goes to the server BEFORE the SMS / mail window opens (Safari freezes the page when «Messages» opens)
+  "estSend.offline": "No connection — the link will work once you are back online. Send it later.",
+  "estSend.slow": "The server did not answer — the estimate was not sent. Tap «Send» again.",
+  "estSend.refused": "The server did not accept the send — the estimate did not go.",
+  "estSend.portalNotReady": "This link is not ready yet — refresh the page in a minute.",
+  "estSend.portalRetry": "Refresh",
   "portal.preview": "This is what the client sees by the link",
   "portal.need": "Enter your name, tick the consent and sign",
   "notice.title": "Notifications",

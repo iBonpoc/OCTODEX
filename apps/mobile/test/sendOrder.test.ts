@@ -37,3 +37,59 @@ describe("a reminder (C-18)", () => {
     expect([done.mock.calls.length, failed.mock.calls.length]).toEqual([1, 1]);
   });
 });
+
+import { publishDeliverMark } from "../src/features/sendOrder";
+
+describe("#4828 publish → open → mark: a new link is on the server BEFORE the window opens", () => {
+  const base = (steps: string[], over: Partial<Parameters<typeof publishDeliverMark<{ t: string }, () => void>>[0]> = {}) => ({
+    ready: () => ({ t: "t1" }),
+    needsPublish: () => true,
+    online: () => true,
+    commit: () => (steps.push("commit"), () => steps.push("undo")),
+    confirm: async () => (steps.push("confirm"), "done" as const),
+    deliver: async () => (steps.push("window"), true),
+    ...over,
+  });
+  it("the order: queue → server answered → window (never window first)", async () => {
+    const steps: string[] = [];
+    const r = await publishDeliverMark(base(steps));
+    expect(r.status).toBe("sent");
+    expect(steps).toEqual(["commit", "confirm", "window"]);
+  });
+  it("no network — the window stays shut, nothing queued", async () => {
+    const steps: string[] = [];
+    const r = await publishDeliverMark(base(steps, { online: () => false }));
+    expect(r.status).toBe("offline");
+    expect(steps).toEqual([]);
+  });
+  it("the server did not answer in time — no window, the send is taken back", async () => {
+    const steps: string[] = [];
+    const r = await publishDeliverMark(base(steps, { confirm: async () => (steps.push("confirm"), "waiting" as const) }));
+    expect(r.status).toBe("slow");
+    expect(steps).toEqual(["commit", "confirm", "undo"]);
+  });
+  it("the server refused — no window, taken back", async () => {
+    const steps: string[] = [];
+    const r = await publishDeliverMark(base(steps, { confirm: async () => "refused" as const }));
+    expect(r.status).toBe("refused");
+    expect(steps).toEqual(["commit", "undo"]);
+  });
+  it("the window did not open after the server has the link — taken back (#1883 C-03)", async () => {
+    const steps: string[] = [];
+    const r = await publishDeliverMark(base(steps, { deliver: async () => (steps.push("window"), false) }));
+    expect(r.status).toBe("windowFailed");
+    expect(steps).toEqual(["commit", "confirm", "window", "undo"]);
+  });
+  it("the link is live already (a sent estimate again) — window, then mark, no waiting", async () => {
+    const steps: string[] = [];
+    const r = await publishDeliverMark(base(steps, { needsPublish: () => false }));
+    expect(r.status).toBe("sent");
+    expect(steps).toEqual(["window", "commit"]);
+  });
+  it("it may not go — nothing at all", async () => {
+    const steps: string[] = [];
+    const r = await publishDeliverMark(base(steps, { ready: () => null }));
+    expect(r.status).toBe("none");
+    expect(steps).toEqual([]);
+  });
+});

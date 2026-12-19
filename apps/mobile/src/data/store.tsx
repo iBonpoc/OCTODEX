@@ -350,6 +350,12 @@ interface StoreCtx {
    * holding the send lock sends them itself. The caller reads the server after it (`refresh`).
    */
   syncNow: () => Promise<void>;
+  /**
+   * #4828: has the server taken this estimate's send (its link token)? `waiting` — still in my outbox; `refused` — the server said
+   * no (it is in the refused list); `done` — gone from the outbox and not refused. The send sheet waits for `done` BEFORE it opens
+   * SMS / mail: Safari on an iPhone freezes the page the moment «Messages» opens, and a link the server does not know yet is dead.
+   */
+  estimateSendState: (id: ID) => "waiting" | "refused" | "done";
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
@@ -888,6 +894,8 @@ export function StoreProvider({
   // the outbox key is one for the phone: each op knows whose it is, the signed-in person sends only theirs
   // (review #231: after a plain sign-out the next person must never send someone else's ops in their company)
   const who = mode === "cloud" ? { userId: auth.userId!, companyId: company!.companyId } : null;
+  const rejectedRef = useRef(rejected);
+  rejectedRef.current = rejected;
   const whoRef = useRef(who);
   whoRef.current = who;
   // #1633 A2: «read my memberships again» and how many confirmed answers came (an auth without them — the tests' stand-ins)
@@ -2156,6 +2164,12 @@ export function StoreProvider({
       sendBeforeSwitch,
       refresh,
       syncNow,
+      estimateSendState: (id) =>
+        mine(outboxRef.current).some((o) => o.op.k === "estimate.send" && o.op.id === id)
+          ? "waiting"
+          : rejectedMine(rejectedRef.current, whoRef.current).some((r) => r.kind === "estimate.send" && r.href.includes(id))
+            ? "refused"
+            : "done",
       loading,
       setOnline: (v) => {
         setOnlineState(v);

@@ -10,7 +10,7 @@ import { haptics } from "@/ui/haptics";
 import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { DB, Estimate, EstimateDoc, PaymentMethod } from "@/data/types";
-import { deliverThenMark } from "./sendOrder";
+import { publishDeliverMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
@@ -783,6 +783,9 @@ function OnSiteSign({ e }: { e: Estimate }) {
  * Sending an estimate by SMS, email or its link (C5 first; «do not service» sends nothing; a taxed draft of a now tax-exempt client
  * is re-saved before it goes). The send sheet and the estimate screen's SMS · Почта · Ссылка icons share it. `force` — «Всё равно».
  */
+/** how long a send waits for the server before it says so and stays shut (#4828) */
+const SEND_WAIT_MS = 6000;
+
 function useSendGo(e: Estimate, force: boolean) {
   const store = useStore();
   const { t } = useI18n();
@@ -825,9 +828,28 @@ function useSendGo(e: Estimate, force: boolean) {
   /** true when it went (the caller clears its «Всё равно») */
   const go = async (how: "sms" | "email" | "copy"): Promise<boolean> => {
     // #1883 C-03: «отправлена» only once the SMS / mail window opened (or the link was copied — the client can sign only a sent
-    // estimate, so a copied link must be live); a window that did not open sends nothing
-    const q = await deliverThenMark(ready, (r) => deliver(how, r.url), (r) => ({ undo: commit(r), url: r.url }));
-    if (!q) return false;
+    // estimate, so a copied link must be live); a window that did not open sends nothing.
+    // #4828: a NEW link first goes to the server and we wait for it (publish → open → mark); without the network the window stays shut
+    const wasRefused = store.estimateSendState(e.id) === "refused";
+    const res = await publishDeliverMark({
+      ready,
+      // the token is live on the server already only for a sent estimate whose link was not revoked
+      needsPublish: () => e.status === "draft" || !!e.linkRevokedAt || !e.token,
+      online: () => store.online,
+      commit,
+      confirm: async () => {
+        await Promise.race([store.syncNow().catch(() => undefined), new Promise((res) => setTimeout(res, SEND_WAIT_MS))]);
+        const s = store.estimateSendState(e.id);
+        return s === "refused" && wasRefused ? "done" : s;
+      },
+      deliver: (r) => deliver(how, r.url),
+    });
+    if (res.status !== "sent") {
+      // a window that did not open already said so (`deliver`: «Ссылка не отправилась…»); the send is taken back
+      if (res.status !== "none" && res.status !== "windowFailed") toast.show(t(`estSend.${res.status}` as const));
+      return false;
+    }
+    const q = { undo: res.undo };
     // #2802: a sent estimate sent again by SMS / email is «Напомнить» — logged in the client's feed; «Без ответа» counts from it
     if (e.status === "sent" && how !== "copy") store.remindEstimate(e.id, how);
     // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)

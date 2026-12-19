@@ -871,6 +871,12 @@ export const es: Dict = {
   "err.pdfSave": "No se guardó el PDF. Inténtelo de nuevo.",
   "err.logo": "No se cargó el logotipo. Pruebe con otra imagen.",
   "err.linkSend": "No se envió el enlace. Toque «Copiar enlace» y envíelo usted.",
+  // #4828: the link goes to the server BEFORE the SMS / mail window opens (Safari freezes the page when «Messages» opens)
+  "estSend.offline": "Sin conexión — el enlace funcionará cuando vuelva la red. Envíelo más tarde.",
+  "estSend.slow": "El servidor no respondió — el presupuesto no se envió. Toque «Enviar» otra vez.",
+  "estSend.refused": "El servidor no aceptó el envío — el presupuesto no salió.",
+  "estSend.portalNotReady": "El enlace aún no está listo — actualice la página en un minuto.",
+  "estSend.portalRetry": "Actualizar",
   "portal.preview": "Así ve el cliente el presupuesto por el enlace",
   "portal.need": "Escriba su nombre, marque el consentimiento y firme",
   "notice.title": "Notificaciones",
