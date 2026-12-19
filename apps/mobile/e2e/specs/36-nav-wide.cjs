@@ -28,8 +28,8 @@ exports.run = async (h) => {
   // Н3а: the screen title is a real heading (all widths)
   h.expect((await p.locator('[role="heading"][aria-level="1"]:visible').count()) === 1, "title is a level-1 heading");
   if (!wide) {
-    // rule А (docs/specs/28): the bottom bar stays on a card, its section («Клиенты») lit
-    h.expect((await tab("Главная").count()) === 1 && (await p.locator('[role="tab"][aria-label="Клиенты"][aria-selected="true"]:visible').count()) === 1, "phone: the bottom bar on an inner screen, «Клиенты» lit");
+    // #4692 (SPEC 18.12): the client's card has its own bottom bar (CardBar) and NO app tab bar (rule А of docs/specs/28 keeps the tab bar on the other cards)
+    h.expect((await tab("Главная").count()) === 0 && (await p.getByTestId("client-bar").locator("visible=true").count()) === 1, "phone: the client's card — its own bottom bar, no tab bar");
     // v2 «Единая шапка»: the phone's back is the round «←» 40 (hdr-back) named for the parent; the row stays pinned and folds
     const parent = p.getByTestId("hdr-back").locator("visible=true");
     h.expect((await parent.count()) === 1 && (await parent.first().getAttribute("aria-label")) === "Назад: Клиенты", "phone: one round «←» back to «Клиенты»");

@@ -56,6 +56,7 @@ export function Button({
   selected,
   testID,
   grow,
+  shrink,
   mark,
   oneLine,
   loading,
@@ -71,6 +72,8 @@ export function Button({
   mark?: "google";
   /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
   oneLine?: boolean;
+  /** #4750: a button that gives way in a tight row (the canvas header's name): shrinks to nothing wide, the words cut with «…» */
+  shrink?: boolean;
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
   label: string;
@@ -122,7 +125,7 @@ export function Button({
       disabled={disabled || idle || !buttonPressable(busy.phase)}
       undimmed={off || !buttonPressable(busy.phase)}
       visibleHeight={h}
-      containerStyle={grow ? { flex: 1 } : undefined}
+      containerStyle={grow ? { flex: 1 } : shrink ? { flexShrink: 1, minWidth: 0 } : undefined}
       accessibilityRole="button"
       accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
       {...(busy.phase !== "idle" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
@@ -147,7 +150,8 @@ export function Button({
           alignItems: "center",
           justifyContent: "center",
           gap: space[2],
-          alignSelf: full || grow ? "stretch" : "flex-start",
+          alignSelf: full || grow || shrink ? "stretch" : "flex-start",
+          ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const } : null),
         },
         style,
       ]}
@@ -161,7 +165,7 @@ export function Button({
         <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0, opacity: spinner ? 0 : 1 }} accessibilityIgnoresInvertColors />
       ) : null}
       {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
-      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
+      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
         {slow ? t("btn.slow") : label}
       </T>
       {spinner ? (

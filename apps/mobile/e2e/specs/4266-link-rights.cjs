@@ -32,7 +32,7 @@ exports.run = async (h) => {
 
   // the job: no profit, the direction read-only (its row may be in «⌄» — #4259)
   await h.go("/job/j1");
-  await tid("job-contact").waitFor({ timeout: 8000 });
+  await p.locator('[data-testid="job-contact"], [data-testid="job-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 }); // 390: the bottom bar (#4692)
   h.expect((await p.getByTestId("job-profit").count()) === 0, "the technician: no «Прибыль сейчас» on the job");
   if (await p.getByTestId("job-head-toggle").locator("visible=true").count()) await require("../objectScreen.cjs").objOpenHead(p, "job-head");
   // the row is there and cannot be pressed: the form's field disabled, or the panel's row with no press (no button)

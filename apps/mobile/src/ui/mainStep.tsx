@@ -120,6 +120,7 @@ export function MainStep({
     <Button
       testID={main.testID}
       label={main.label}
+      icon={main.icon}
       accessibilityLabel={main.a11y}
       onPress={main.onPress}
       disabled={main.disabled || phase === "spinner" || phase === "wait"}

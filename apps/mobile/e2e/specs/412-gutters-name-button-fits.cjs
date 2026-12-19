@@ -45,8 +45,10 @@ exports.run = async (h) => {
   });
   await tid("draw-done").waitFor({ timeout: 6000 });
   const heights = { who: await plate("draw-who"), done: await plate("draw-done"), ...((await tid("draw-photos-open").count()) ? { photos: await plate("draw-photos-open") } : {}) };
-  const vals = Object.values(heights);
-  h.expect(vals.every((x) => x === vals[0]) && vals[0] >= 36, `the header's buttons are one height, each on its plate (${JSON.stringify(heights)})`);
+  // #4750 (rule 3, founder 18.12 #4669: the main button is visible ≥ 44): the others are one height, «Готово» is the main one, 44
+  const { done, ...others } = heights;
+  const vals = Object.values(others);
+  h.expect(vals.every((x) => x === vals[0]) && vals[0] >= 36 && done >= 44, `the header's buttons are one height, each on its plate; the main one ≥ 44 (${JSON.stringify(heights)})`);
   if (h.layout.width <= 390) h.expect("photos" in heights, "the phone has the camera in the header");
   await h.shot("header");
 

@@ -6,7 +6,7 @@
 import { seeCosts } from "@/features/access";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { useEffect, useRef, useState } from "react";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { catalogCost } from "@octo/estimating-engine";
@@ -15,14 +15,14 @@ import type { PaymentTerms, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { applyTaxUndo, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, PAYMENT_TERMS } from "@/features/suppliers";
-import { mailtoHref, telHref } from "@/features/contactLinks";
-import { Labeled } from "@/features/fields";
+import { FieldRow } from "@/ui/pairs";
+import { SelectField } from "@/ui/selectField";
 import { parsePctToBps } from "@octo/estimating-engine";
 import { CostHistory } from "@/features/SupplierParts";
-import { Button, ChoiceChips, TextField } from "@/ui/controls";
+import { Button, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { CardList, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
+import { CardList, Empty, FieldGroup, FormMain, Screen } from "@/ui/surfaces";
 import { useLeaveGuard } from "@/ui/templates";
 import { ListCard } from "@/ui/listCard";
 import { NotFound } from "@/ui/emptyStates";
@@ -112,46 +112,40 @@ export default function SupplierScreen() {
       </Screen>
     );
   }
-  const tel = telHref(s.phone);
-  const mail = mailtoHref(s.email);
   const terms: TermsKey = s.terms ?? "none";
 
   return (
     <Screen form title={found ? t("sup.edit") : t("sup.new")} back={guard.back}>
       <FieldGroup>
         <View testID="sup-name">
-          <TextField type="company" value={s.name} onChangeText={(v) => set({ name: v })} placeholder={t("sup.name")} label={t("sup.nameLabel")} field={form.field("name")} />
+          <TextField type="company" value={s.name} onChangeText={(v) => set({ name: v })} label={t("sup.nameLabel")} float field={form.field("name")} />
         </View>
-        <TextField type="name" value={s.contactName ?? ""} onChangeText={(v) => set({ contactName: v })} placeholder={t("sup.contact")} />
+        <TextField type="name" value={s.contactName ?? ""} onChangeText={(v) => set({ contactName: v })} label={t("sup.contact")} float />
         <View testID="sup-phone">
-          <TextField type="phone" value={s.phone ?? ""} onChangeText={(v) => set({ phone: v })} placeholder={t("sup.phone")} />
+          <TextField type="phone" value={s.phone ?? ""} onChangeText={(v) => set({ phone: v })} label={t("sup.phone")} float />
         </View>
-        <TextField type="email" value={s.email ?? ""} onChangeText={(v) => set({ email: v })} placeholder={t("sup.email")} field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
+        <TextField type="email" value={s.email ?? ""} onChangeText={(v) => set({ email: v })} label={t("sup.email")} float field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
         <View testID="sup-account">
-          <TextField type="identifier" value={s.accountNumber ?? ""} onChangeText={(v) => set({ accountNumber: v })} placeholder={t("sup.account")} />
+          <TextField type="identifier" value={s.accountNumber ?? ""} onChangeText={(v) => set({ accountNumber: v })} label={t("sup.account")} float />
         </View>
-        <TextField type="street" value={s.address ?? ""} onChangeText={(v) => set({ address: v })} placeholder={t("sup.address")} />
-        {tel || mail ? (
-          <RowView>
-            {tel ? <Button label={t("sup.call")} icon="phone" variant="secondary" size="sm" onPress={() => void Linking.openURL(tel).catch(() => undefined)} /> : null}
-            {mail ? <Button label={t("sup.write")} icon="mail" variant="secondary" size="sm" onPress={() => void Linking.openURL(mail).catch(() => undefined)} /> : null}
-          </RowView>
-        ) : null}
+        <TextField type="street" value={s.address ?? ""} onChangeText={(v) => set({ address: v })} label={t("sup.address")} float />
       </FieldGroup>
 
       <FieldGroup>
-        <ChoiceChips<TermsKey>
-          label={t("sup.terms")}
-          testID="supplier-terms"
-          value={terms}
-          onChange={(k) => set({ terms: k === "none" ? undefined : k })}
-          items={[{ key: "none", label: t("sup.terms.none") }, ...PAYMENT_TERMS.map((k) => ({ key: k as TermsKey, label: t(`sup.terms.${k}` as DictKey) }))]}
-        />
-        {s.terms === "custom" ? (
-          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} placeholder={t("sup.termsNote")} />
-        ) : null}
-        <Labeled label={t("sup.tax")}>
-          <View testID="sup-tax">
+        {/* founder 19.12 (#4797): the terms and the tax — one line of two fields (as «Город / ZIP»); the empty tax is «not set», not 0% */}
+        <FieldRow testID="sup-terms-tax">
+          <View testID="supplier-terms">
+            <SelectField<TermsKey>
+              labelAbove
+              label={t("sup.terms")}
+              value={terms}
+              onChange={(k) => set({ terms: k === "none" ? undefined : k })}
+              items={[{ key: "none", label: t("sup.terms.none") }, ...PAYMENT_TERMS.map((k) => ({ key: k as TermsKey, label: t(`sup.terms.${k}` as DictKey) }))]}
+            />
+          </View>
+          <View testID="sup-tax" style={{ gap: space[1] }}>
+            {/* the caption over the frame, as the terms field beside it (DS §8.3 a row of narrow fields: the label over) */}
+            <T v="caption" tone="mut" numberOfLines={1}>{t("sup.tax")}</T>
             {/* empty = not set (not 0%): its own text, the engine parses it */}
             <TextField
               type="percent"
@@ -163,24 +157,23 @@ export default function SupplierScreen() {
                 else if (b !== null) set({ taxBps: Math.min(b, 10000) });
               }}
               placeholder={t("sup.taxNone")}
+              a11yLabel={t("sup.tax")}
+              // DS §11 п.18: «Очистить» in the field — empty is «not set», not 0% (#4797)
+              action={taxText !== "" ? { icon: "close", label: t("sup.taxClear"), testID: "sup-tax-clear", onPress: () => { setTaxText(""); set({ taxBps: undefined }); } } : undefined}
             />
           </View>
-        </Labeled>
-        {/* not set ≠ 0%: a supplier without a tax leaves an item's own when picked (spec 36 §1г) */}
-        {s.taxBps !== undefined ? (
-          <View testID="sup-tax-clear">
-            <Button label={t("sup.taxClear")} variant="ghost" size="sm" onPress={() => { set({ taxBps: undefined }); setTaxText(""); }} />
-          </View>
-        ) : (
-          <T v="caption" tone="mut">{t("sup.taxNotSet")}</T>
-        )}
-        <T v="caption" tone="mut">{t("sup.taxHint")}</T>
-        <TextField type="note" value={s.notes ?? ""} onChangeText={(v) => set({ notes: v })} placeholder={t("sup.notes")} multiline />
+        </FieldRow>
+        {s.terms === "custom" ? (
+          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} placeholder={t("sup.termsNote")} />
+        ) : null}
+        {/* not set ≠ 0%: a supplier without a tax leaves an item's own when picked (spec 36 §1г); clear the field to unset it. One hint at a time */}
+        <T v="caption" tone="mut">{t(s.taxBps === undefined ? "sup.taxNotSet" : "sup.taxHint")}</T>
+        <TextField type="note" value={s.notes ?? ""} onChangeText={(v) => set({ notes: v })} label={t("sup.notes")} float multiline />
       </FieldGroup>
 
-      <View testID="sup-save">
-        <Button label={t("ue.save")} icon="check" full testID="supplier-save" onPress={submit} />
-      </View>
+      <FormMain testID="sup-save">
+        <Button label={t("ue.save")} icon="check" size="bar" full testID="supplier-save" onPress={submit} />
+      </FormMain>
 
       {found ? (
         <>

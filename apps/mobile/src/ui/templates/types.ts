@@ -14,7 +14,7 @@ import type { IconKey } from "../primitives";
 /** `a11y` — what VoiceOver reads when it says more than the words (the estimate's «Отправить» reads «Сохранить и отправить»); default — `label` */
 /** `note` (#3878, DS Б1 «Клавиатура»): the reason says what WILL happen («Клиент получит ссылку»), not why the step is early —
  *  such a hint over a pinned bar steps aside while the keyboard is up; a «why early» one (the default) always stays */
-export type MainAction = { label: string; onPress: () => void; reason?: string; note?: boolean; disabled?: boolean; outline?: boolean; a11y?: string; testID: string };
+export type MainAction = { label: string; /** its own icon beside the words (the step's drawing, rule 32) */ icon?: IconKey; onPress: () => void; reason?: string; note?: boolean; disabled?: boolean; outline?: boolean; a11y?: string; testID: string };
 
 /**
  * A round icon button (header icons, IconRow): `a11y` is required — the label names the object («Позвонить David Kim», П6).

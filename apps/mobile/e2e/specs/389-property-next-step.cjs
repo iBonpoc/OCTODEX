@@ -11,31 +11,23 @@ const { pressEscUntilClosed } = require("../sheet.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
-  const phone = h.layout.width < 820;
 
   await h.go("/property/p1");
   await tid("prop-main").waitFor({ timeout: 8000 });
   h.expect((await tid("prop-main").innerText()).includes("Записать на оценку"), "the office: the card's step is «Записать на оценку»");
-  const bg = await tid("prop-main").getByRole("button").evaluate((e) => {
-    const all = [e, ...e.querySelectorAll("*")].map((x) => getComputedStyle(x).backgroundColor);
-    return all.join(" ");
-  });
-  h.expect(!/rgb\(251, 255, 0\)/.test(bg), `not yellow: the screen's one yellow is its «＋» (${bg.slice(0, 80)})`);
+  // ObjectScreen (#4733 Г11): the one main step under the header and its quick actions, as wide as its words on every width
   const main = await tid("prop-main").boundingBox();
-  const vp = p.viewportSize();
-  if (phone) h.expect(main && main.width > vp.width * 0.8, `on a phone the main step is full width (${main && main.width})`);
-  else h.expect(main && main.width < 400, `from 820 the main step is as wide as its words (${main && main.width})`);
-  // no row of buttons left: «Маршрут» and the client are tiles
+  h.expect(main && main.width < 400, `the main step is as wide as its words (${main && main.width})`);
+  // the client and the route are in the contact row (#4733 Г11, the one head of an object): call · route circles, the row opens the client
   h.expect((await p.getByRole("button", { name: /›$/ }).locator("visible=true").count()) === 0, "no «<client> ›» button");
-  const route = await tid("prop-route").boundingBox();
-  const client = await tid("prop-client").boundingBox();
-  h.expect(route && client && Math.abs(route.y - client.y) <= 2, "Маршрут · Клиент in one line");
-  h.expect(route.height >= 44 && client.height >= 44, "each tile is a 44 tap zone");
-  h.expect(main.y > route.y, "the step stands under the tiles, as on the client's card");
+  const row = await tid("prop-contact").boundingBox();
+  const route = await tid("prop-contact-map").boundingBox();
+  h.expect(row && route && route.height >= 36 && route.width >= 36, "the route circle is there (36, its zone 44)");
+  h.expect(main.y > row.y, "the step stands under the contact row, as on the client's card");
   await h.shot("card");
 
   // «Записать на оценку» opens the inspection sheet
-  await tid("prop-main").getByRole("button").click();
+  await tid("prop-main").click();
   // one word for one action (DS §4.4): the sheet is called as the button
   const sheet = p.locator('[aria-modal="true"]').filter({ hasText: "Записать на оценку" }).last();
   await sheet.waitFor({ timeout: 4000 });
@@ -43,12 +35,12 @@ exports.run = async (h) => {
   await pressEscUntilClosed(p, sheet);
 
   // «Клиент» opens the client
-  await tid("prop-client").click();
+  await tid("prop-contact").click();
   await p.waitForURL(/\/client\/c1$/, { timeout: 5000 });
 
   // the technician: no next step here, the tiles stay
   await h.seed("octo.role.v1", "tech");
   await h.go("/property/p1");
-  await tid("prop-route").waitFor({ timeout: 8000 });
+  await tid("prop-contact-map").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("prop-main").locator("visible=true").count()) === 0, "the technician: no «Записать на оценку»");
 };
