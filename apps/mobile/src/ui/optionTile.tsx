@@ -57,8 +57,9 @@ function Tile({
         justifyContent: "center",
         gap: space[1],
         // 4 at the sides: a row of four on 390 reads «Corrugated» whole (#3051)
-        paddingHorizontal: space[1],
-        paddingVertical: space[2],
+        // the chosen frame is wider than the hairline (#4890): the padding gives the difference back, so every tile of a row stays as tall as before
+        paddingHorizontal: on ? space[1] - (component.selectedBorder - component.hairline) : space[1],
+        paddingVertical: on ? space[2] - (component.selectedBorder - component.hairline) : space[2],
         ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
       }}
     >

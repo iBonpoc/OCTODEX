@@ -16,17 +16,17 @@ exports.run = async (h) => {
   await h.go("/client/c1");
   await tid(`${S}-sections`).waitFor({ timeout: 8000 });
 
-  // every pill has a plate; the selected one's differs from the others'
+  // every pill has a plate; the selected one is framed in the accent (#4890 «Е»), the others are not
   const plates = await p.evaluate((S) => {
     const row = [...document.querySelectorAll(`[data-testid="${S}-sections"]`)].find((e) => e.offsetParent !== null);
     const tabs = [...(row?.querySelectorAll('[role="tab"]') ?? [])];
     const bg = (t) => [t, ...t.querySelectorAll("div")].map((e) => getComputedStyle(e).backgroundColor).find((x) => x !== "rgba(0, 0, 0, 0)" && x !== "transparent") ?? null;
-    return tabs.map((t) => ({ sel: t.getAttribute("aria-selected") === "true", bg: bg(t) }));
+    const frame = (t) => [t, ...t.querySelectorAll("div")].map((e) => getComputedStyle(e)).find((st) => parseFloat(st.borderTopWidth) >= 2)?.borderTopColor ?? null;
+    return tabs.map((t) => ({ sel: t.getAttribute("aria-selected") === "true", bg: bg(t), frame: frame(t) }));
   }, S);
   h.expect(plates.length >= 5, `the sections are there (${plates.length})`);
   h.expect(plates.every((x) => x.bg), `every pill has its plate (${JSON.stringify(plates)})`);
-  const selBg = plates.find((x) => x.sel)?.bg;
-  h.expect(selBg && plates.filter((x) => !x.sel).every((x) => x.bg !== selBg), `the selected pill has its own fill (${JSON.stringify(plates)})`);
+  h.expect(plates.find((x) => x.sel)?.frame === "rgb(226, 193, 94)" && plates.filter((x) => !x.sel).every((x) => !x.frame), `the selected pill has the accent frame, the others none (${JSON.stringify(plates)})`);
 
   // «Обзор»: the visits ahead, each its own row
   // #3061/#3068: the visits ahead are their own group «Впереди» (the pinned note and the access moved to «Объекты» / «Журнал»)
