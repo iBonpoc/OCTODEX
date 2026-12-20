@@ -25540,5 +25540,53 @@ select tst.ok(has_function_privilege('anon', 'public.portal_change_order(text)',
 rollback;
 \echo 'T4918 the change order''s page: the contract and the schedule ok'
 
+-- ---------------------------------------------------------------- T4568 (20261220160000): «whose turn» times of a lead are the server's
+-- leads.last_inbound_at / last_outbound_at move only by the triggers (t61, t90 — definers); no person writes them directly,
+-- the office included; the triggers still move them for a tech's and the office's events.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4568000-0000-4000-8000-000000000001', 'tech4568@a.test', '{"full_name":"T4568 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4568000-0000-4000-8000-000000000001', 'tech', 'active');
+\set as_tech4568 'reset role; set request.jwt.claim.sub = ''a4568000-0000-4000-8000-000000000001''; set role authenticated;'
+insert into public.leads (id, company_id, source_id, contact_name, phone, assigned_to) values
+  ('24568000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, 'T4568 tech''s lead', '+13235554568', 'a4568000-0000-4000-8000-000000000001');
+-- the tech on his own lead: a direct update of either time — refused; his other edits pass as before
+:as_tech4568
+select tst.fails_like($q$update public.leads set last_inbound_at = now() + interval '1 day' where id = '24568000-0000-4000-8000-000000000001'$q$,
+  '%reply times are written by the server%', 'T4568 a tech does not set last_inbound_at (into the future) himself');
+select tst.fails_like($q$update public.leads set last_outbound_at = now() - interval '30 days' where id = '24568000-0000-4000-8000-000000000001'$q$,
+  '%reply times are written by the server%', 'T4568 … nor last_outbound_at');
+with x as (update public.leads set contact_name = 'T4568 renamed' where id = '24568000-0000-4000-8000-000000000001' returning 1)
+select tst.ok((select count(*) from x) = 1, 'T4568 his other edits of his lead pass');
+select tst.fails_like($q$insert into public.leads (id, company_id, contact_name, phone, assigned_to, last_inbound_at) values ('24568000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T4568 new', '+13235554569', 'a4568000-0000-4000-8000-000000000001', now())$q$,
+  '%reply times are written by the server%', 'T4568 … nor brings a lead with a reply time');
+-- the office too (the app never sends them)
+:as_office_a
+select tst.fails_like($q$update public.leads set last_inbound_at = now() where id = '24568000-0000-4000-8000-000000000001'$q$,
+  '%reply times are written by the server%', 'T4568 the office does not set them directly either');
+-- the triggers still move them: the tech's missed call from the client (t61), the office's answered call (t90)
+:as_tech4568
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, meta, at) values
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '24568000-0000-4000-8000-000000000001', 'call', 'in', '{"outcome":"no_answer"}', now() - interval '5 minutes');
+:as_office_a
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, at) values
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '24568000-0000-4000-8000-000000000001', 'call', 'out', now() - interval '1 minute');
+:as_super
+select tst.ok((select last_inbound_at is not null and last_outbound_at is not null and last_outbound_at > last_inbound_at
+                 from public.leads where id = '24568000-0000-4000-8000-000000000001'),
+  'T4568 the server''s triggers still move both times (a tech''s event and the office''s)');
+-- the service role (the lead-intake function) passes the guard as before
+set role service_role;
+update public.leads set last_inbound_at = now() where id = '24568000-0000-4000-8000-000000000001';
+reset role;
+select tst.ok((select last_inbound_at = now() from public.leads where id = '24568000-0000-4000-8000-000000000001'),
+  'T4568 the service role still writes it (server functions)');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_lead_member_guard()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_lead_member_guard()', 'EXECUTE'), 'T4568 the guard is nobody''s to call');
+rollback;
+\echo 'T4568 the lead''s reply times are the server''s ok'
+
 \echo 'ALL TESTS PASSED'
 
