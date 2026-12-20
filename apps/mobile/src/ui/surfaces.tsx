@@ -962,7 +962,7 @@ export function Screen({
         titlePress={head?.kind === "root" ? head.titlePress : undefined}
         trailing={head?.kind === "root" ? head.trailing : undefined}
         sub={objHead?.sub}
-        expand={objHead?.expand}
+        expand={objHead?.expand?.inRow ? undefined : objHead?.expand}
         help={helpMark}
       />
     );

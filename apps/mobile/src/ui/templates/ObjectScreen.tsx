@@ -156,7 +156,8 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       {statusLine}
       {/* v2 «Объект»: the quick actions stand right under the big block (its 4 + the column's 12 — v2 6 + 6), not a gap further */}
       <View style={{ gap: space[1] }}>
-        <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} />
+        {/* #4822 п.Б: a panel opened from the row («Связано») unfolds UNDER the row, where the finger pressed */}
+        {p.header.toggleInRow ? null : <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} />}
         {p.actions?.length ? (
           <HeaderFade>
             {/* 820/1280: the five 44s stay a phone's row on the left — never spread across 1180 with holes between them (audit 2.1) */}
@@ -165,6 +166,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
             </View>
           </HeaderFade>
         ) : null}
+        {p.header.toggleInRow ? <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} /> : null}
         {p.lead ? <HeaderFade>{p.lead}</HeaderFade> : null}
       </View>
       {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
@@ -184,7 +186,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
     // the status is in the kind line now (#4822): right of the rule only what the object is, its tags and the sum
     sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
     expand: p.header.details
-      ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
+      ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, inRow: p.header.toggleInRow, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
       : undefined,
   };
   const bar = place === "cardBar" ? p.cardBar : below && p.main ? <MainStep placement="bar" main={p.main} /> : null;

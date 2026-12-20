@@ -332,6 +332,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // until the person moves a row or a section (then the grouping becomes the option's own sections, with «Вернуть»)
   const grouped = useMemo(() => autoGroups(option), [option]);
   const layoutOpt = grouped ?? option;
+  const moveLine0 = moveFor ? layoutOpt.lines.find((x) => x.id === moveFor) : undefined; // the line the «Переместить» window is for
   // a tax-exempt client: no sales tax on the estimate (the server refuses it, П-2a)
   const exempt = !!customer?.taxExempt;
   const counted = useMemo(() => exemptDoc(doc, exempt), [doc, exempt]);
@@ -632,7 +633,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
     const r = moveLine(option, lineId, { sectionId: key === "__none__" ? undefined : key });
     // only a real refusal speaks; «moved» is said only after a move
-    if (!r.ok) return r.reason === "module" || r.reason === "moduleLine" ? void toast.show(t("est.sec.moduleBlocked")) : undefined;
+    if (!r.ok) return r.reason === "module" || r.reason === "moduleLine" ? void toast.show(t(r.reason === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked")) : undefined;
     setOption(() => r.option);
     toast.show(t("est.sec.moved"), back);
   };
@@ -641,8 +642,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const option = layoutOpt; // the shown layout: a move makes the auto groups the option's own
     if (signed) return "same";
     const refuse = (why: string): DropResult => {
-      toast.show(t("est.sec.moduleBlocked"));
-      void why;
+      // #4839: a line of the measurement stays in its own section; nothing is put into a module's section by hand
+      toast.show(t(why === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked"));
       return "refused";
     };
     if (d.kind === "line") {
@@ -1790,12 +1791,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         items={[
           { key: "__up__", label: t("est.sec.moveUp") },
           { key: "__down__", label: t("est.sec.moveDown") },
-          // the sections as the list counts them (a broken or past-the-limit one is not offered); a subsection with its parent
-          ...countedSections(option).filter((x) => x.kind !== "module").map((x) => {
-            const parent = x.parentId ? option.sections?.find((y) => y.id === x.parentId) : undefined;
+          // the sections as the list counts them (a broken or past-the-limit one is not offered); a subsection with its parent.
+          // #4839: a line of the measurement stays in its own section — only «Выше / Ниже» (and «без раздела» for a line that has none)
+          ...(moveLine0?.source ? [] : countedSections(layoutOpt).filter((x) => x.kind !== "module").map((x) => {
+            const parent = x.parentId ? layoutOpt.sections?.find((y) => y.id === x.parentId) : undefined;
             return { key: x.id, label: parent ? `${secTitle(parent)} > ${secTitle(x)}` : secTitle(x) };
-          }),
-          { key: "__none__", label: t("est.sec.moveNone") },
+          })),
+          ...(moveLine0?.source && moveLine0.sectionId ? [] : [{ key: "__none__", label: t("est.sec.moveNone") }]),
         ]}
         value={null}
         onSelect={(k) => moveFor && doMove(moveFor, k)}

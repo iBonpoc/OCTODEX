@@ -44,15 +44,15 @@ exports.run = async (h) => {
 
   // С2
   await h.go("/estimate/e6");
-  await tid("estimate-head-toggle").waitFor({ timeout: 8000 });
+  await tid("est-act-related").waitFor({ timeout: 8000 });
   const title = (await tid("screen-title").innerText()).trim();
-  await tid("estimate-head-toggle").click();
+  await tid("est-act-related").click();
   await tid("estimate-head-panel").waitFor({ timeout: 3000 });
   h.expect((await count("estimate-head-collapse")) === 0 && (await count("estimate-head-edit")) === 0, "С2: no «Свернуть» / «Изменить» in the estimate's panel");
   const panel = await tid("estimate-head-panel").innerText();
   h.expect(!!title && !panel.includes(title), `С2: the title «${title}» is not said again in the panel (${panel.replace(/\n/g, " | ")})`);
   await h.shot("estimate-open");
-  await tid("estimate-head-toggle").click();
+  await tid("est-act-related").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="estimate-head-panel"]') || document.querySelector('[data-testid="estimate-head-panel"]').getBoundingClientRect().height === 0 || getComputedStyle(document.querySelector('[data-testid="estimate-head-panel"]').parentElement).height === "0px", null, { timeout: 3000 });
 
   // С3

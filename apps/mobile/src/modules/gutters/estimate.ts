@@ -285,14 +285,10 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     if (!isOurs(n) || seen.has(n.source.key)) continue;
     // an own line on the item itself names no colour (picked by hand, or by an old phone): it holds back every colour of it, as before
     if (n.catalogItemId && (ownItems.has(pairOf(n.catalogItemId, n.source.variant)) || ownItems.has(n.catalogItemId))) continue;
-    const at = sectionAt(n.source.section);
-    // before the first module line of a later section; else after the module's last line; else at the end (review №10)
-    const later = out.findIndex((l) => mine(l) && sectionAt(l.source.section) > at);
-    let pos = later;
-    if (later < 0) {
-      pos = out.length;
-      for (let i = out.length - 1; i >= 0; i--) if (mine(out[i]!)) { pos = i + 1; break; }
-    }
+    // #4839 (founder 19.12, #4832; review: always, no condition): the person may put the module's lines in an order of their own, so a NEW part of the
+    // measurement goes to the END of its estimate section — after the module's last line (the first lines of an estimate come sorted by the groups)
+    let pos = out.length;
+    for (let i = out.length - 1; i >= 0; i--) if (mine(out[i]!)) { pos = i + 1; break; }
     out.splice(pos, 0, n);
   }
   return out;

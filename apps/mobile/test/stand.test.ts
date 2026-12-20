@@ -378,9 +378,10 @@ describe("stand.yml «should»: a workflow_run counts by its file and repository
   writeFileSync(join(dir, "gh"), [
     "#!/bin/bash",
     'case "$*" in',
+    '  *pulls?state=open*) [ -n "$FAKE_OPEN_ERR" ] && exit 1; echo "${FAKE_OPEN:-0}" ;;',
     '  *pulls/7*) echo стенд ;;',
     '  *pulls/*) echo другое ;;',
-    '  *compare/main...stand/auto*) printf "stand: #8 abcdef0\\nstand: #12 1234567\\n" ;;',
+    '  *compare/main...stand/auto*) [ -n "$FAKE_CLEAN" ] || printf "stand: #8 abcdef0\\nstand: #12 1234567\\n" ;;',
     "esac",
   ].join("\n") + "\n", { mode: 0o755 });
   const go = (e: Record<string, string>) => {
@@ -410,8 +411,17 @@ describe("stand.yml «should»: a workflow_run counts by its file and repository
   });
   it("a cancelled or skipped run: no; push to main and a run by hand from main: go", () => {
     expect(go({ ...run, WF_PATH: ".github/workflows/stand-trigger.yml", WF_CONCLUSION: "skipped" })).toBe("go=false");
-    expect(go({ EVENT: "push", REF: "refs/heads/main" })).toBe("go=true");
+    expect(go({ EVENT: "push", REF: "refs/heads/main" })).toBe("go=true"); // stand/auto still carries merges: clean it
     expect(go({ EVENT: "workflow_dispatch", REF: "refs/heads/other" })).toBe("go=false");
+    expect(go({ EVENT: "workflow_dispatch", REF: "refs/heads/main" })).toBe("go=true");
+  });
+  it("a push to main rebuilds the stand ONLY when a PR has «стенд» or stand/auto still carries a merge (#4871: it was every push)", () => {
+    const push = { EVENT: "push", REF: "refs/heads/main", FAKE_CLEAN: "1" };
+    expect(go({ ...push, FAKE_OPEN: "0" })).toBe("go=false"); // no PR on the stand, stand/auto = main: nothing to build
+    expect(go({ ...push, FAKE_OPEN: "2" })).toBe("go=true");
+    expect(go({ EVENT: "push", REF: "refs/heads/main", FAKE_OPEN: "0" })).toBe("go=true"); // a merge «stand: #N» is still there
+    expect(go({ ...push, FAKE_OPEN_ERR: "1" })).toBe("go=true"); // GitHub unreadable: build (never less by accident)
+    expect(go({ EVENT: "push", REF: "refs/heads/other", FAKE_OPEN: "3" })).toBe("go=false");
   });
   it("reads the file and the repository of the run, as preview-deploy.yml does", () => {
     expect(should).toContain("WF_PATH: ${{ github.event.workflow_run.path }}");

@@ -21,9 +21,8 @@ on:
       - 'apps/mobile/e2e/serve.cjs'
       - 'apps/mobile/e2e/h.cjs'
       - 'apps/mobile/src/cloud/**'
-      # the store and the screens call the server through these: a change there can break a scenario (#802, audit D-02)
-      - 'apps/mobile/src/data/**'
-      - 'apps/mobile/src/features/**'
+      # #4871 (queue stop 20.12): src/data/** and src/features/** are NO LONGER here (almost every PR touched them: ~60 runs a day, 10 job-min each
+      # with `supabase start`). They are covered by the nightly of this workflow (10:47 UTC) and, on the PR, by the unit/database tests and Scenarios
       - '.github/workflows/cloud.yml'
 
 # no secret of the repository is used here; jobs that need more declare their own rights
