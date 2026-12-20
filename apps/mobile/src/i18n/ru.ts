@@ -2595,7 +2595,7 @@ export const ru = {
   "proto.visit.closeWhy": "Оплаты на выезде нет",
   "proto.visit.handOff": "Передать офису",
   "proto.visit.handOffWhy": "Оплату {amount} примет офис по счёту работы",
-  "proto.visit.handOffNote": "Выезд подписан — оплату {amount} примет офис",
+  "proto.visit.handOffNote": "Выезд подписан — оплату примет офис",
   "proto.visit.handOffDone": "Передали офису",
   "proto.visit.estimateWhy": "Осмотр закончен — составьте смету",
   "proto.visit.doneWhy": "Осмотр на месте — без подписи и оплаты",
@@ -7142,6 +7142,9 @@ export const ru = {
   "doc.invThanks": "Спасибо, что выбрали нас.",
   "ds.doc.view": "Просмотр документа",
   "ds.doc.sample": "Образец документа",
+  // #4986 PR-3: another salesperson's deal (moneyHidden)
+  "foreign.note": "Сделка другого продавца: суммы скрыты, менять её могут автор и офис",
+  "foreign.refused": "Это сделка другого продавца — менять её могут автор и офис",
 } as const;
 
 export type DictKey = keyof typeof ru;

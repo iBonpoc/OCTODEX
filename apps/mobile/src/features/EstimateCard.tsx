@@ -3,6 +3,7 @@ import { PayMethodField } from "@/features/payments/PayMethodField";
 import { payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
 import { recordLine } from "@/ui/recordLine";
 import { keepCosts, seeCosts } from "./access";
+import { cashOr, foreignJob, isForeign } from "./foreignDeal";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
@@ -97,14 +98,17 @@ type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
 function useEstimateCore(e: Estimate, openSend?: boolean) {
   const store = useStore();
   const { db } = store;
-  const { t, tn, money, day } = useI18n();
+  const { t, tn, money: money0, day } = useI18n();
+  // #4986 PR-3: another person's deal of a salesman — no sums («—», never $0), no change, send, sign, PDF or client page
+  const foreign = isForeign(e);
+  const money = (cents: number) => cashOr(foreign, cents, money0);
   const toast = useToast();
   // #4858 PR3б-2: «Способ ⌄» of the deposit (card · cash · check · the company's ways · «Другое…»)
   const [method, setMethod] = useState("card");
   const [otherName, setOtherName] = useState("");
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
   // opens the sheet only for them
-  const maySend = canServe(db, e.customerId) && canSeeClientLinkOf(db, store.role, e);
+  const maySend = !foreign && canServe(db, e.customerId) && canSeeClientLinkOf(db, store.role, e);
   const [sendOpen, setSendOpen] = useState(!!openSend && maySend);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
@@ -115,14 +119,14 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const q = (msg: string) => (store.online ? msg : t("offline.queued"));
   const universal = isUniversal(e);
   const facts = [
-    e.depositCents ? t("est.deposit", { amount: money(e.depositCents) }) : null,
+    e.depositCents && !foreign ? t("est.deposit", { amount: money(e.depositCents) }) : null,
     e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : null,
     universal ? t("ue.nOptions", { n: e.doc.options.length }) : null,
   ].filter(Boolean);
   const tplHeld = useHeldSheet(universal && tplOpen ? e : null); // the sheet goes out before it is unmounted (#1163)
   // the office: the margin, or why it is not counted (debt 5); who may not see costs (a tech, sales without view_costs —
   // the server's app.can_view_costs, features/access.ts seeCosts) never sees it: their lines come without costs (review PR-A №1)
-  const margin = seeCosts(db, store.role, store.mode) ? marginView(e) : null;
+  const margin = !foreign && seeCosts(db, store.role, store.mode) ? marginView(e) : null;
   const job = db.jobs.find((j) => j.estimateId === e.id);
 
   // C5 for the PDF (spec 33 П23.10): an unsigned estimate's PDF goes to the client by hand — the same check as «Отправить»
@@ -130,6 +134,8 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   // C5b (spec 33 П23.11): the modules' words on an open estimate (e.g. «the measurement changed after it»)
   const notes = estimateNotes(db, e);
   const pdf = (checked = false) => {
+    // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
+    if (foreign) return toast.show(t("foreign.refused"));
     if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.length > 0)) return setPdfOpen(true);
     setPdfOpen(false);
     const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
@@ -141,22 +147,23 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   // #1412: one main button (the next step) and «⋯» with the rest in Б4's order (Изменить, PDF, the rest; the dangerous last; «…» where a
   // sheet asks for more) — no row of pills under the card
   // a client-signed estimate changes only through «don't sign — change it» (with a reason)
-  const canEdit = universal && isEstimateEditable(e.status) && e.status !== "awaiting_countersign";
+  const canEdit = !foreign && universal && isEstimateEditable(e.status) && e.status !== "awaiting_countersign";
   // sending (and its «Copy link») is the office side's: a tech with the link could sign as the client (spec 35 §4д п.10)
   const canSend = universal && (e.status === "draft" || e.status === "sent") && maySend;
   // E2b: only an unsigned link can be revoked (the signed client keeps their copy); director and office
-  const canRevoke = universal && !!e.token && !e.linkRevokedAt && (e.status === "sent" || e.status === "draft") && canManageLinkAs(store.db, store.db.me, store.role);
+  const canRevoke = !foreign && universal && !!e.token && !e.linkRevokedAt && (e.status === "sent" || e.status === "draft") && canManageLinkAs(store.db, store.db.me, store.role);
   const actions: { key: EstAction; label: string; icon: "pencil" | "user" | "copy" | "invoice" | "close"; destructive?: boolean; testID: string }[] = [
     ...(canEdit ? [{ key: "edit" as const, label: t("ue.edit"), icon: "pencil" as const, testID: "est-act-edit" }] : []),
-    ...(universal ? [{ key: "pdf" as const, label: t("ue.pdf"), icon: "invoice" as const, testID: "est-act-pdf" }] : []),
+    ...(universal && !foreign ? [{ key: "pdf" as const, label: t("ue.pdf"), icon: "invoice" as const, testID: "est-act-pdf" }] : []),
     // the client's page only for the office side (spec 35 §4д п.10)
-    ...(universal && e.token && canSeeClientLinkOf(db, store.role, e) ? [{ key: "client" as const, label: t("ue.openClient"), icon: "user" as const, testID: "est-act-client" }] : []),
+    ...(universal && !foreign && e.token && canSeeClientLinkOf(db, store.role, e) ? [{ key: "client" as const, label: t("ue.openClient"), icon: "user" as const, testID: "est-act-client" }] : []),
     // E3 (spec 07 §11): any status; the director and the office (the server refuses others — never queued)
-    ...(universal && e.doc && canEditEstimateTemplates(store.role) && !store.db.estimateTemplatesMissing ? [{ key: "template" as const, label: t("est.view.saveTemplate"), icon: "copy" as const, testID: "est-act-template" }] : []),
+    ...(universal && !foreign && e.doc && canEditEstimateTemplates(store.role) && !store.db.estimateTemplatesMissing ? [{ key: "template" as const, label: t("est.view.saveTemplate"), icon: "copy" as const, testID: "est-act-template" }] : []),
     // undone by the toast's «Отменить» (rule 5): no dialog (Б4 — a dialog only for what cannot be undone)
     ...(canRevoke ? [{ key: "revoke" as const, label: t("est.revoke.button"), icon: "close" as const, destructive: true, testID: "est-act-revoke" }] : []),
   ];
   const act = (k: EstAction) => {
+    if (foreign) return toast.show(t("foreign.refused"));
     if (k === "edit") router.push(`/estimate/new?id=${e.id}`);
     else if (k === "client" && e.token) router.push(`/p/${e.token}`);
     else if (k === "template") setTplOpen(true);
@@ -187,11 +194,11 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { store, db, t, tn, money, day, toast, method, setMethod, otherName, setOtherName, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { foreign, store, db, t, tn, money, day, toast, method, setMethod, otherName, setOtherName, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
-  const { store, db, t, money, day, toast, method, setMethod, otherName, setOtherName, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { foreign, store, db, t, money, day, toast, method, setMethod, otherName, setOtherName, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   const depPicks = payPicks(db.company?.payment, t);
   const depPick = pickedMethod(depPicks, method, otherName);
   const moreRef = useRef<ComponentRef<typeof View>>(null);
@@ -254,6 +261,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         ) : null}
       </Card>
 
+      {foreign ? <View testID="est-foreign"><StatusNote tone="info">{t("foreign.note")}</StatusNote></View> : null}
       {notes.map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} />
       ))}
@@ -261,7 +269,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
       {/* T2 (S16): the direction of the business; read-only once the client signed — the job keeps its own */}
       <ServiceCategoryRow
         value={e.serviceCategoryId}
-        readOnly={!canChangeEstimateCategory(e.status, store.role)}
+        readOnly={foreign || !canChangeEstimateCategory(e.status, store.role)}
         onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))}
       />
 
@@ -270,6 +278,8 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? <View testID="est-send-office"><T v="caption" tone="mut">{t("est.tech.officeSends")}</T></View> : null}
           {e.status === "approved" && e.approval ? (
             <ApprovedCard e={e} jobId={job?.id} />
+          ) : foreign && e.doc ? (
+            <ClientDocSheet e={e} optionId={e.approval?.optionId ?? mainOption(e.doc).id} addonIds={e.approval?.addonIds ?? []} />
           ) : e.status === "awaiting_countersign" ? (
             <CountersignCard e={e} />
           ) : e.status === "declined" ? (
@@ -284,7 +294,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
 
       {job && e.status === "approved" ? <ContractStatement jobId={job.id} /> : null}
 
-      {!job && e.status === "approved" && e.depositCents ? (
+      {!foreign && !job && e.status === "approved" && e.depositCents ? (
         <Card status={e.depositPaidAt ? "ok" : "warn"}>
           <T v="caption" tone="mut">
             {e.depositPaidAt ? t("est.depositPaid") : t("est.depositDue")}
@@ -354,7 +364,7 @@ type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
  * «Отозвать ссылку» (red, last).
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { foreign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
   const footerOn = useFooterShown();
   const { device } = useDevice();
@@ -393,9 +403,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     status: e.status,
     role: store.role,
     canSend: !!canSend,
-    canCountersign: !!(countersign && signer && mine),
+    canCountersign: !foreign && !!(countersign && signer && mine),
     firstName: customer?.name.split(/\s+/)[0],
     jobScheduled: visits.length > 0,
+    foreign,
   });
   // the one-line hint (`cardHint`): sent, no answer past the company's days → «N дн без ответа · действует до …»; waiting for the company's
   // signature and this person may not sign → «Ждёт подписи компании»; else the step's own reason (viewed on…, sent on…)
@@ -423,7 +434,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         : { label: t("ue.send"), onPress: () => setSendOpen(true), reason: t("proto.est.reason.notSeen"), testID: "est-send" }
     : undefined;
   const signStep: MainAction | undefined =
-    countersign && signer && mine
+    !foreign && countersign && signer && mine
       ? {
           label: t("est.countersign.sign"),
           // the saved signature signs at once («Отменить» on the toast); none yet — the pad at the end of the estimate is the step
@@ -467,7 +478,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
     ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, place: "send" as const, testID: "est-act-copy-link" }] : []),
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
-    ...(e.status === "approved" && job && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
+    ...(e.status === "approved" && job && !foreignJob(db, job.id) && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
   ];
   const onMore = (k: string) => {
@@ -513,7 +524,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // #4822 п.Б (DS §12.2а): the row of actions in one order — «Изменить» first, then «Открыть PDF», «Связано»
   const rowActs: IconRowItem[] = [
     ...(canEdit ? [{ icon: "pencil" as const, label: t("ue.edit"), a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" }] : []),
-    ...(universal ? [{ icon: "doc" as const, label: t("ue.pdf"), a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-act-pdf" }] : []),
+    ...(universal && !foreign ? [{ icon: "doc" as const, label: t("ue.pdf"), a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-act-pdf" }] : []),
     // only when the panel has something (rule 33: never an empty panel); pressed while it is open (design review Ж3)
     ...(relHas ? [{ icon: "link" as const, label: t("card.fact.links"), a11y: t("card.fact.links"), onPress: () => setRelOpen((o) => !o), expanded: relOpen, testID: "est-act-related" }] : []),
   ];
@@ -528,7 +539,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const factsLine = [
     shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents),
     shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined,
-    e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined,
+    e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined,
     options > 1 ? t("ue.nOptions", { n: options }) : undefined,
     margin?.kind === "pct" ? t("est.margin", { p: margin.pct }) : undefined,
   ]
@@ -541,6 +552,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const docView = (() => {
     if (!universal || !doc) return <LegacyBody e={e} />;
     if (e.status === "approved" && a) return <ApprovedCard e={e} jobId={job?.id} noPlan={toSchedule} />;
+    // #4986 PR-3: another person's deal — the document to read (no sums), never a pad to sign it
+    if (foreign) return <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />;
     if (e.status === "declined")
       return (
         <>
@@ -568,6 +581,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const body = (
     <>
       {off && footerOn && !!customer && !signing && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
+      {foreign ? <View testID="est-foreign"><StatusNote tone="info">{t("foreign.note")}</StatusNote></View> : null}
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
@@ -591,7 +605,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {factsShown ? (
         <View testID="est-facts">
           <ListGroup>
-            <ServiceCategoryRow group value={e.serviceCategoryId} readOnly={!canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
+            <ServiceCategoryRow group value={e.serviceCategoryId} readOnly={foreign || !canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
             {margin?.kind === "missing" ? (
               <GroupRow
                 compact
@@ -754,7 +768,7 @@ function ClientDocSheet({ e, optionId, addonIds }: { e: Estimate; optionId: stri
     <ClientSheet lang={lang}>
       <I18nOverride lang={lang}>
         <View testID="est-client-doc">
-          <EstimateView doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} readOnly terms={clientTerms(db, e)} />
+          <EstimateView doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} readOnly terms={clientTerms(db, e)} noMoney={isForeign(e)} />
         </View>
       </I18nOverride>
     </ClientSheet>
@@ -1110,7 +1124,7 @@ function LegacyBody({ e }: { e: Estimate }) {
                   {l.optional ? ` (${t("est.optional")})` : ""}
                 </T>
                 <T v="body" tabular>
-                  {money(l.totalCents)}
+                  {cashOr(isForeign(e), l.totalCents, money)}
                 </T>
               </RowView>
             </View>
@@ -1121,7 +1135,7 @@ function LegacyBody({ e }: { e: Estimate }) {
           </T>
         )}
       </Card>
-      {(e.status === "draft" || e.status === "sent") && !canCountersign(store.db, store.db.me) ? (
+      {isForeign(e) ? null : (e.status === "draft" || e.status === "sent") && !canCountersign(store.db, store.db.me) ? (
         <Card>
           <T v="body" tone="mut">
             {t("est.countersign.noRightOnSite")}

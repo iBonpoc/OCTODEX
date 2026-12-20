@@ -2596,7 +2596,7 @@ export const en: Dict = {
   "proto.visit.closeWhy": "No payment on this visit",
   "proto.visit.handOff": "Hand off to office",
   "proto.visit.handOffWhy": "The office takes {amount} by the job's invoice",
-  "proto.visit.handOffNote": "Visit signed — the office takes the payment of {amount}",
+  "proto.visit.handOffNote": "Visit signed — the office takes the payment",
   "proto.visit.handOffDone": "Handed off to the office",
   "proto.visit.estimateWhy": "Inspection done — make the estimate",
   "proto.visit.doneWhy": "An inspection on site — no signature or payment",
@@ -7141,4 +7141,7 @@ export const en: Dict = {
   "doc.invThanks": "Thank you for your business.",
   "ds.doc.view": "Document view",
   "ds.doc.sample": "Sample document",
+  // #4986 PR-3: another salesperson's deal (moneyHidden)
+  "foreign.note": "Another salesperson's deal: amounts are hidden; its author and the office can change it",
+  "foreign.refused": "This is another salesperson's deal — its author and the office can change it",
 };

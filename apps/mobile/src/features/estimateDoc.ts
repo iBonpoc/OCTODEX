@@ -500,8 +500,11 @@ export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } =
  * The amount on an estimate's list card (agreed with the list-cards chat, 05.11):
  * signed by the client (awaiting the company or approved) → what the client signed, with the chosen option's name;
  * not signed, several options → «from» the cheapest option; otherwise → the estimate total. Money through the engine.
+ * Another person's deal of a salesman (moneyHidden) — 0: no sum of it counts anywhere.
  */
-export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents">): { cents: number; from: boolean; option?: string } {
+export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden">>): { cents: number; from: boolean; option?: string } {
+  // #4986 PR-3: another person's deal of a salesman — its sums are not real here: nothing in any total (the list shows «—»)
+  if (e.moneyHidden) return { cents: 0, from: false };
   if ((e.status === "awaiting_countersign" || e.status === "approved") && e.approval) {
     return { cents: e.approval.totalCents, from: false, option: e.doc?.options.find((o) => o.id === e.approval!.optionId)?.name };
   }

@@ -1,0 +1,40 @@
+/**
+ * #4986 PR-3 (founder 20.12, #2116/#2121): a salesman sees another person's estimate and job without money — the server gives them
+ * through public.sales_foreign_* and the data marks them `moneyHidden` (repo.ts, #5004). Their sums in the data are not real (0):
+ * a screen shows «—», never $0, adds them to no total, builds no PDF of them and offers no change, send or sign
+ * (the store refuses those anyway — data/salesForeign.ts). Pure.
+ */
+import type { DB, Estimate, Job, Notice } from "@/data/types";
+
+/** what stands for a sum this person does not see */
+export const NO_MONEY = "—";
+
+type D = Pick<DB, "estimates" | "jobs"> & Partial<Pick<DB, "cancelledJobs" | "invoices">>;
+
+/** the estimate came without money (another person's deal of this salesman) */
+export function foreignEstimate(db: D, id: string | undefined | null): boolean {
+  return !!id && db.estimates.some((e) => e.id === id && e.moneyHidden);
+}
+
+/** the job came without money — itself, or the estimate it was made from */
+export function foreignJob(db: D, id: string | undefined | null): boolean {
+  if (!id) return false;
+  const j = db.jobs.find((x) => x.id === id) ?? db.cancelledJobs?.find((x) => x.id === id);
+  return !!j && (!!j.moneyHidden || foreignEstimate(db, j.estimateId));
+}
+
+/** a record of either kind */
+export function isForeign(x: Pick<Estimate, "moneyHidden"> | Pick<Job, "moneyHidden"> | undefined | null): boolean {
+  return !!x?.moneyHidden;
+}
+
+/** the sum as text, or «—» on another person's deal */
+export function cashOr(hidden: boolean, cents: number | undefined | null, money: (c: number) => string): string {
+  return hidden ? NO_MONEY : money(cents ?? 0);
+}
+
+/** a notice about such a deal (its estimate, its job, or its job's invoice) */
+export function noticeForeign(db: D, n: Pick<Notice, "estimateId" | "jobId" | "invoiceId">): boolean {
+  const invoiceJob = n.invoiceId ? db.invoices?.find((i) => i.id === n.invoiceId)?.jobId : undefined;
+  return foreignEstimate(db, n.estimateId) || foreignJob(db, n.jobId) || foreignJob(db, invoiceJob);
+}

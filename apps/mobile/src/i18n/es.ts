@@ -2596,7 +2596,7 @@ export const es: Dict = {
   "proto.visit.closeWhy": "No hay cobro en esta visita",
   "proto.visit.handOff": "Pasar a la oficina",
   "proto.visit.handOffWhy": "La oficina cobra {amount} con la factura del trabajo",
-  "proto.visit.handOffNote": "Visita firmada — la oficina cobra {amount}",
+  "proto.visit.handOffNote": "Visita firmada — la oficina cobra el pago",
   "proto.visit.handOffDone": "Pasado a la oficina",
   "proto.visit.estimateWhy": "Inspección hecha — haga el presupuesto",
   "proto.visit.doneWhy": "Inspección en el sitio — sin firma ni cobro",
@@ -7141,4 +7141,7 @@ export const es: Dict = {
   "doc.invThanks": "Gracias por su preferencia.",
   "ds.doc.view": "Vista del documento",
   "ds.doc.sample": "Documento de ejemplo",
+  // #4986 PR-3: another salesperson's deal (moneyHidden)
+  "foreign.note": "Trato de otro vendedor: los importes están ocultos; pueden cambiarlo su autor y la oficina",
+  "foreign.refused": "Es un trato de otro vendedor — pueden cambiarlo su autor y la oficina",
 };

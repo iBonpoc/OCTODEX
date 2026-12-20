@@ -3,6 +3,7 @@
  * of the main lists, shared with the lists behind the «Today» figures. Same facts, same amount, same status — only the screen's
  * own actions (status picker, call result, reply) are passed in by the screen that has them.
  */
+import { NO_MONEY } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/properties";
 import { estimateWaitOf } from "./estimateRemind";
@@ -121,7 +122,7 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
       title={c?.name ?? "—"}
       when={when}
       lead={{ kind: "icon", icon: "doc" }}
-      value={amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
+      value={e.moneyHidden ? NO_MONEY : amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
       valueLabel={amount.option ?? t("card.val.total")}
       // read only: an estimate has no hand moves in the store (statusMoves); new statuses come from estimateStatusView
       status={{ tone: v.s, label: t(v.l), draft: v.d }}

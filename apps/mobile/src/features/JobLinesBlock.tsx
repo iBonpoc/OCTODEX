@@ -4,6 +4,7 @@
  * estimate approved later would make a second job). Owner / admin / office / sales change them; the technician only
  * reads (server: app.is_staff). A change below what is invoiced is refused here and on the server (db T69).
  */
+import { cashOr, foreignJob } from "@/features/foreignDeal";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -45,7 +46,10 @@ const REFUSAL_KEY: Record<LineRefusal, "job5.lines.err.estimate" | "job5.lines.e
 export function JobLinesBlock({ job }: { job: Job }) {
   const store = useStore();
   const { db } = store;
-  const { t, money } = useI18n();
+  const { t, money: money0 } = useI18n();
+  // #4986 PR-3: another person's deal of a salesman — «—» for every sum, no change of a line
+  const foreign = foreignJob(db, job.id);
+  const money = (cents: number) => cashOr(foreign, cents, money0);
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [orig, setOrig] = useState<Draft | null>(null);
@@ -55,7 +59,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
   useEffect(() => setRate(jobRateText(job)), [job.taxRateBps, job.taxRatePpm]);
   if (job.estimateId) return null;
   const lines = linesOf(db, job.id);
-  const editable = linesEditable(job) && canEditJobMoney(store.role);
+  const editable = !foreign && linesEditable(job) && canEditJobMoney(store.role);
   const exempt = jobClientExempt(db, job);
   const totals = totalOf(lines, job);
   // «Отменить» may be refused (an invoice went out meanwhile): then say why, nothing changes
@@ -110,7 +114,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
             <View key={l.id} testID={`job-line-${l.id}`}>
               <ListRow
                 title={l.name}
-                subtitle={`${shownLineQty(l.quantity)} × ${money(l.unitPriceCents)}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
+                subtitle={`${shownLineQty(l.quantity)}${foreign ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
                 right={<T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
               />

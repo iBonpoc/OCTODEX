@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { cashOr, isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
 import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
@@ -669,7 +670,7 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
             lead={{ icon: "invoice" }}
             title={e.title || e.number || t("est.detail")}
             subtitle={[e.title ? e.number : undefined, e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : undefined, e.viewedAt ? t("ue.viewed", { date: day(e.viewedAt) }) : undefined].filter(Boolean).join(" · ") || undefined}
-            value={canSeeClientMoney(role) ? money(e.totalCents) : undefined}
+            value={canSeeClientMoney(role) ? cashOr(isForeign(e), e.totalCents, money) : undefined}
             status={canSeeClientMoney(role) ? undefined : { status: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
             onPress={() => router.push(`/estimate/${e.id}`)}
           />

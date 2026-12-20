@@ -13,11 +13,14 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { telHref } from "./contactLinks";
 import { lateNotices, noticeTime } from "./lateNotice";
 import { companyTz } from "./scheduleSettings";
+import { cashOr, noticeForeign } from "./foreignDeal";
 
 export function useNoticeText() {
   const { t, money, time } = useI18n();
-  const tz = companyTz(useStore().db.company);
-  return (n: Notice) => noticeText(n, { t, money, time: (iso) => noticeTime(n, iso, tz, time) });
+  const { db } = useStore();
+  const tz = companyTz(db.company);
+  // #4986 PR-3: a notice about another person's deal of a salesman — its sum reads «—» (never the $0 it came with)
+  return (n: Notice) => noticeText(n, { t, money: (c) => cashOr(noticeForeign(db, n), c, money), time: (iso) => noticeTime(n, iso, tz, time) });
 }
 
 /** Toast when a new notice arrives (client opened / approved an estimate). Office roles only. */

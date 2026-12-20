@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { space, component } from "@octo/design-tokens";
 import { activeLines, ppmToPctText, taxRatePpm, type CustomOption } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
+import { NO_MONEY } from "@/features/foreignDeal";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
@@ -30,6 +31,7 @@ export function EstimateView({
   terms,
   totalLabel,
   noPriceMarks,
+  noMoney,
 }: {
   doc: EstimateDoc;
   optionId: string;
@@ -47,8 +49,11 @@ export function EstimateView({
    *  `clientDoc` drops the marks): such a line says «Без цены» (not $0.00, DS §12 #3072) and the total «Без цены» / «без цены: N —
    *  не в сумме» (DS §8). Never on the client's page: such an estimate never reaches the client (П23.9) */
   noPriceMarks?: ReadonlySet<string>;
+  /** #4986 PR-3: another person's deal of a salesman — its sums are not his: every sum reads «—» (never $0), a line its quantity */
+  noMoney?: boolean;
 }) {
-  const { t, money } = useI18n();
+  const { t, money: money0 } = useI18n();
+  const money = (cents: number) => (noMoney ? NO_MONEY : money0(cents));
   const { c } = useTheme();
   const base = doc.options.find((o) => o.id === optionId) ?? doc.options[0]!;
   const option: CustomOption = withAddons(base, addonIds);
@@ -69,7 +74,7 @@ export function EstimateView({
     const { title } = lineTitleParts(l.name);
     const details = lineDetails(l.name, l.description);
     // a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733)
-    const qty = np ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+    const qty = np || noMoney ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
     const sum = np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
     const open = openId === l.id;
     const aside = l.optional ? (
