@@ -234,7 +234,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           <StatusChip status={st.s} label={t(st.l)} draft={st.d} />
         </RowView>
         <T v="display" tabular>
-          {money(e.totalCents)}
+          {foreign ? t("foreign.hidden") : money(e.totalCents)}
         </T>
         <RowView style={{ flexWrap: "wrap" }}>
           {margin?.kind === "pct" ? (
@@ -537,7 +537,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
   // #4822 п.7: the total is one quiet line under the title — «$895.86 · депозит $89.59 · маржа 63%» (the margin only for who sees costs)
   const factsLine = [
-    shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents),
+    foreign ? t("foreign.hidden") : shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents),
     shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined,
     e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined,
     options > 1 ? t("ue.nOptions", { n: options }) : undefined,

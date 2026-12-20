@@ -7144,6 +7144,8 @@ export const es: Dict = {
   // #4986 PR-3: another salesperson's deal (moneyHidden)
   "foreign.note": "Trato de otro vendedor: los importes están ocultos; pueden cambiarlo su autor y la oficina",
   "foreign.refused": "Es un trato de otro vendedor — pueden cambiarlo su autor y la oficina",
+  "foreign.hidden": "Importe oculto",
+  "foreign.hiddenShort": "Oculto",
   "foreign.handOffWhy": "La oficina cobra este trabajo con su factura",
   "foreign.visitNote": "Trabajo de otro vendedor: la firma del cliente y el pago los toman su autor y la oficina",
 };

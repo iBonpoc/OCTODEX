@@ -7145,6 +7145,8 @@ export const ru = {
   // #4986 PR-3: another salesperson's deal (moneyHidden)
   "foreign.note": "Сделка другого продавца: суммы скрыты, менять её могут автор и офис",
   "foreign.refused": "Это сделка другого продавца — менять её могут автор и офис",
+  "foreign.hidden": "Сумма скрыта",
+  "foreign.hiddenShort": "Скрыта",
   "foreign.handOffWhy": "Оплату по этой работе примет офис по её счёту",
   "foreign.visitNote": "Работа другого продавца: подпись клиента и оплату по ней принимают автор и офис",
 } as const;

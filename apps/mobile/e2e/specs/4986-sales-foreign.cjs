@@ -43,12 +43,12 @@ exports.run = async (h) => {
   h.expect((await p.getByRole("tab", { name: "Счета", exact: true }).locator("visible=true").count()) === 0, "no «Счета» tab on another person's job (never «К оплате $0»)");
   await h.shot("job");
 
-  // the list: e6 reads «—»; an estimate of his own keeps its sum
+  // the list: e6 reads «Скрыта» (design review: a word, not a bare «—»); an estimate of his own keeps its sum
   await h.go("/estimates");
   const row = p.getByTestId("est-row-e6").locator("visible=true").first();
   await row.waitFor({ timeout: 8000 });
   const txt = await row.innerText();
-  h.expect(txt.includes("—") && !/\$/.test(txt), `the list row of e6: «—», no $ (${txt.replace(/\s+/g, " ")})`);
+  h.expect(/Скрыта/.test(txt) && !/\$/.test(txt), `the list row of e6: «Скрыта», no $ (${txt.replace(/\s+/g, " ")})`);
   const other = p.locator('[data-testid^="est-row-"]:visible').filter({ hasText: "$" });
   h.expect((await other.count()) > 0, "his own estimates keep their sums");
   await h.shot("list");

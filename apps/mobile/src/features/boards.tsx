@@ -1,5 +1,5 @@
 /** «Сметы» (a section of its own, spec 31 §7а): estimates as cards with the list filters. Invoices — /invoice. */
-import { NO_MONEY, isForeign } from "@/features/foreignDeal";
+import { isForeign } from "@/features/foreignDeal";
 import { estimateWaitOf } from "./estimateRemind";
 import { leadSettingsOf } from "./leadSettings";
 import { type StatusName } from "@octo/design-tokens";
@@ -108,7 +108,7 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
       // #3038 (review: «смете без ответа и просроченному счёту звонок нужнее всего»): the call on the right, as the client's
       actions: telHref(c?.phone) ? [{ icon: "phone" as const, a11y: `${t("client.call")} ${c?.name ?? ""}`, onPress: () => openContact({ kind: "call", icon: "phone", url: telHref(c?.phone)!, value: c?.phone ?? "" }), testID: `est-call-${e.id}` }] : undefined,
       lead: { initials: initialsOf(c?.name) },
-      value: isForeign(e) ? NO_MONEY : amount.from ? t("card.fromAmount", { amount: moneyWhole(amount.cents) }) : moneyWhole(amount.cents),
+      value: isForeign(e) ? t("foreign.hiddenShort") : amount.from ? t("card.fromAmount", { amount: moneyWhole(amount.cents) }) : moneyWhole(amount.cents),
       onPress: () => router.push(`/estimate/${e.id}`),
       swipe: { left: [{ key: "open", label: t("swipe.open"), icon: "eye", full: true, onPress: () => router.push(`/estimate/${e.id}`), testID: `est-swipe-${e.id}` }] },
     };
