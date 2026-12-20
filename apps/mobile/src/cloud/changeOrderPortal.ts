@@ -50,6 +50,8 @@ export interface PortalJobTotalRaw {
   creditNotesCents: number;
   /** this change order's own invoice (Ф4/Ф5), its number */
   billedInvoiceNumber?: string;
+  /** the company's day (YYYY-MM-DD): an invoice's «overdue» on an anonymous page is the company's, not the browser's */
+  companyToday?: string;
 }
 
 export interface ChangeOrderPortalData {
@@ -163,6 +165,7 @@ export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"
       invoices,
       creditNotesCents: whole(r.credit_notes_cents) ? r.credit_notes_cents : 0,
       billedInvoiceNumber: str(r.billed_invoice_number),
+      ...(typeof r.company_today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.company_today) ? { companyToday: r.company_today } : {}),
     },
   };
 }

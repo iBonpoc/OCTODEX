@@ -24,7 +24,9 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
     (c, k): ChangeOrder => ({ id: c.seq !== undefined && c.seq === seq ? THIS : coId(c.seq, k), jobId: JOB, seq: c.seq, number: c.number, lines: [], amountCents: c.cents, taxCents: 0, status: "approved", ...(c.approvedAt ? { approvedAt: c.approvedAt } : {}) }),
   );
   const mine = approved.find((c) => c.id === THIS);
-  const invoices = raw.invoices.map((i, k) => ({ id: `portal-inv-${k}`, ...i }));
+  // the app loads live invoices only (sent; a draft is not loaded — DB.invoices): the PDF and the card never see a draft, nor does
+  // the page, so the three say the same
+  const invoices = raw.invoices.filter((i) => i.sent).map((i, k) => ({ id: `portal-inv-${k}`, ...i }));
   // its own invoice (Ф4/Ф5): told by its number; one the list does not hold still says «a separate invoice»
   const billedId = raw.billedInvoiceNumber ? (invoices.find((i) => i.number === raw.billedInvoiceNumber)?.id ?? "portal-billed") : undefined;
   const co: ChangeOrder = {
@@ -64,7 +66,7 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
     creditNotes: credit.map((n) => ({ ...n, customerId: "", taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "" })),
     pendingPayments: invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
   } as unknown as DB;
-  const v = changeOrderJobTotal(db, co, t, "client");
+  const v = changeOrderJobTotal(db, co, t, "client", raw.companyToday);
   // its own invoice not on the list: the number the server named
   if (v?.way && v.way.kind === "new" && !v.way.pending && !v.way.number && raw.billedInvoiceNumber) return { ...v, way: { ...v.way, number: raw.billedInvoiceNumber } };
   return v;

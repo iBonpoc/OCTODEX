@@ -85,11 +85,41 @@ describe("unit:portalJobTotal", () => {
     expect(portalJobTotal(credited, en)!.way).toMatchObject({ kind: "credit", number: "CN-0007" });
     expect(first.status).toBe("approved");
   });
+  it("the database test's numbers (T4918, «База №1»): $1,200 + #1 $450 approved, #2 $100 sent; a paid deposit, a DRAFT final with ACH on its way; credit $50", () => {
+    const page = fromServer({
+      status: "sent", number: "CO-0002", amount_cents: 10000, tax_cents: 0, lines: [], doc_language: "en", company: { name: "Acme" }, estimate_number: "EST-0001",
+      job_total: {
+        contract_total_cents: 165000, this_seq: 2,
+        change_orders: [{ seq: 1, number: "CO-0001", cents: 45000, approved_at: "2026-12-10T18:00:00Z" }],
+        invoices: [
+          { number: "INV-0001", kind: "deposit", total_cents: 30000, paid_cents: 30000, credited_cents: 0, due_date: null, paid_at: "2026-12-05T18:00:00Z", sent: true, pending_cents: 0 },
+          { number: null, kind: "final", total_cents: 90000, paid_cents: 0, credited_cents: 0, due_date: null, paid_at: null, sent: false, pending_cents: 1000 },
+        ],
+        credit_notes_cents: 5000, billed_invoice_number: null,
+      },
+    })!;
+    const v = portalJobTotal(page, en)!;
+    expect(v.rows.map((r) => [r.kind, r.label, r.cents])).toEqual([
+      ["base", "Estimate EST-0001", 120000], ["co", "Extra work #1 · CO-0001", 45000], ["this", "This extra work #2 · CO-0002", 10000], ["total", "New job total, if approved", 175000],
+    ]);
+    // the draft final is not the app's (never loaded): paid — the deposit; how — «with the final invoice», no number yet
+    expect(v.pay).toEqual({ paidCents: 30000, leftCents: 145000, creditDueCents: 0 });
+    expect(v.way).toEqual({ kind: "final", minus: false, pending: true });
+  });
+  it("the company's day from the server decides «overdue» (not the browser's): a final due 12/20 — on 12/20 «with the final», on 12/21 «a separate invoice»", () => {
+    const base = { status: "sent", number: "CO-0002", amount_cents: 10000, tax_cents: 0, lines: [], doc_language: "en", company: { name: "Acme" } };
+    const jt = (day: string) => ({ contract_total_cents: 100000, this_seq: 2, change_orders: [], credit_notes_cents: 0, company_today: day,
+      invoices: [{ number: "INV-0009", kind: "final", total_cents: 100000, paid_cents: 0, credited_cents: 0, due_date: "2026-12-20", sent: true, pending_cents: 0 }] });
+    expect(portalJobTotal(fromServer({ ...base, job_total: jt("2026-12-20") })!, en)!.way).toMatchObject({ kind: "final", number: "INV-0009" });
+    expect(portalJobTotal(fromServer({ ...base, job_total: jt("2026-12-21") })!, en)!.way).toMatchObject({ kind: "new" });
+  });
   it("junk or an older server: no block; revoked / declined: none", () => {
     expect(jobTotalFrom(undefined)).toEqual({});
     expect(jobTotalFrom({ contract_total_cents: "12" })).toEqual({});
     expect(jobTotalFrom({ contract_total_cents: 1.5 })).toEqual({});
     expect(jobTotalFrom({ contract_total_cents: 1e20 })).toEqual({});
+    expect(jobTotalFrom({ contract_total_cents: 5, company_today: "2026-12-20" }).jobTotal!.companyToday).toBe("2026-12-20");
+    expect(jobTotalFrom({ contract_total_cents: 5, company_today: "20.12.2026" }).jobTotal!.companyToday).toBeUndefined();
     // an invoice with a fraction of a cent is dropped whole (the engine would throw on the client's page)
     expect(jobTotalFrom({ contract_total_cents: 100, invoices: [{ total_cents: 100, paid_cents: 1.5 }, { total_cents: 50, paid_cents: 0 }] }).jobTotal!.invoices.map((i) => i.totalCents)).toEqual([50]);
     // junk inside a list is dropped, not read as $0 lines
