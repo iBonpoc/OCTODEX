@@ -3,6 +3,7 @@
  * `tipDelayMs` (500) and it goes at once on leaving; a keyboard focus shows it at once; on a phone (390) the hover shows none.
  */
 const { enableGutters } = require("../gutters.cjs");
+const { escOnPage } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -29,7 +30,7 @@ exports.run = async (h) => {
   await tid("draw-tool-line").getByRole("button").focus();
   await p.getByTestId("tooltip").first().waitFor({ state: "visible", timeout: 2000 });
   h.expect((await tip()) === 1, "a keyboard focus on a tool shows its tip");
-  await p.keyboard.press("Escape");
+  await escOnPage(p);
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="tooltip"]').length === 0, null, { timeout: 2000 });
   h.expect((await tip()) === 0, "Esc puts the tip away");
 };
