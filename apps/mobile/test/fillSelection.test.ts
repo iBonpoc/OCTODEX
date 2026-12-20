@@ -48,10 +48,10 @@ describe("«Выбранное» of the chosen (#1306 → #4890, variant «Е»)
     expect(src("ui/dayStrip.tsx")).not.toMatch(/SelectedCheck/);
     expect(src("ui/optionTile.tsx").replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/CheckMark/);
   });
-  it("DateField's calendar: the states by shape (DS А7 table, review of wave 5б) — chosen an ink circle, today a ring; no corner check", () => {
+  it("DateField's calendar: the states by shape (DS А7 table, review of wave 5б) — chosen the acc frame (#4890), today a ring; no corner check", () => {
     const t = src("features/DatePick.tsx");
-    expect(t).toMatch(/backgroundColor: s\.selected \? c\.ink : "transparent"/);
-    expect(t).toMatch(/borderWidth: s\.today && !s\.selected \? component\.selectedBorder : 0/);
+    expect(t).toMatch(/s\.selected \? selectedFrame\(c\)/);
+    expect(t).toMatch(/borderWidth: s\.today \? component\.selectedBorder : 0/);
     expect(t).not.toMatch(/SelectedCheck/);
     expect(t).not.toMatch(/selected \? c\.ink : c\.bd/);
   });

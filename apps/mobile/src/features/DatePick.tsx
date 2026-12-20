@@ -10,12 +10,13 @@ import { isWorkday } from "@/features/schedule";
 import { businessHoursOf } from "@/features/scheduleSettings";
 import { useStore } from "@/data/store";
 import { IconButton } from "@/ui/controls";
+import { selectedFrame } from "@/ui/fill";
 import { Press, T } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
 
 /**
  * The month calendar of `DateField` (DS А7; docs/specs/03 §7.1). States by shape (the review of wave 5б): the chosen day —
- * an `ink` circle with the inverse digit; today — an `ink` ring, no fill; a day off — `mut` digit, full contrast, can be
+ * an `acc` frame (#4890); today — an `ink` ring, no fill; a day off — `mut` digit, full contrast, can be
  * picked (an emergency on Saturday is normal); before `min` (the company's today by default) — `dimOpacity` and not picked;
  * another month's day — `mut`, a tap picks it (the month follows). Cells 44 × 44, no overlap of the touch zones. The week
  * starts on Sunday in en-US. Web: one Tab stop for the grid, arrows / Home / End / PageUp / PageDown inside.
@@ -89,7 +90,7 @@ export function DatePick({ value, onPick, min, testID }: { value: DayKey | null;
             {row.map((x) => {
               const s = dayState(x.key, { value, today, first, month, workday: (k) => isWorkday(k, hours) });
               const words = [formatDayKey(x.key, { weekday: "long", month: "long", day: "numeric" }, loc), s.today ? t("ui.cal.today") : null, s.off ? t("ui.cal.dayOff") : null].filter(Boolean).join(", ");
-              const ink = s.selected ? c.bg : s.off || s.other ? c.mut : c.ink;
+              const ink = s.off || s.other ? c.mut : c.ink;
               return (
                 <Press
                   key={x.key}
@@ -105,7 +106,7 @@ export function DatePick({ value, onPick, min, testID }: { value: DayKey | null;
                   containerStyle={{ flex: 1, minWidth: 0 }}
                   style={{ height: size.hitMin, alignItems: "center", justifyContent: "center", opacity: s.before ? component.dimOpacity : 1 }}
                 >
-                  {/* the shape: an ink square (`radius.filter`) — chosen; an ink frame — today; nothing — any other day */}
+                  {/* the shape: an `acc` frame (`radius.filter`) — chosen; an ink frame — today; nothing — any other day */}
                   <View
                     style={{
                       width: component.dockBtn,
@@ -113,9 +114,9 @@ export function DatePick({ value, onPick, min, testID }: { value: DayKey | null;
                       borderRadius: radius.filter,
                       alignItems: "center",
                       justifyContent: "center",
-                      backgroundColor: s.selected ? c.ink : "transparent",
-                      borderWidth: s.today && !s.selected ? component.selectedBorder : 0,
-                      borderColor: c.ink,
+                      backgroundColor: "transparent",
+                      // #4890 «Е»: the chosen day is framed in `acc`; today (not chosen) keeps its ink frame
+                      ...(s.selected ? selectedFrame(c) : { borderWidth: s.today ? component.selectedBorder : 0, borderColor: c.ink }),
                     }}
                   >
                     <T v="caption" w={s.selected || s.today ? "bold" : "regular"} tabular style={{ color: ink }}>
