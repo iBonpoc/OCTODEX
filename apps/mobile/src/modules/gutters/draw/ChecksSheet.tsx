@@ -28,7 +28,7 @@ export { hintText };
 
 const k = (s: string) => `mod.gutters.check.${s}` as DictKey;
 
-export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onExited, onGo, onKeep, onBack }: {
+export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onExited, onGo, onFix, onKeep, onBack }: {
   visible: boolean;
   /** the sheet has gone (#4189: the downspout's window opens after it — never two windows at once, #743) */
   onExited?: () => void;
@@ -40,6 +40,8 @@ export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onExi
   /** the row pressed: the sheet closes, the canvas picks the place */
   onGo: (h: DrawingHint) => void;
   /** «Всё верно» */
+  /** #4874: «Добавить downspout» beside «Всё верно» on a gutter with no downspout — the place shown and the downspout tool on */
+  onFix?: (h: DrawingHint) => void;
   onKeep: (h: DrawingHint) => void;
   /** a kept one shown again */
   onBack: (h: DrawingHint) => void;
@@ -103,6 +105,7 @@ export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onExi
         lines={x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : undefined}
         onPress={() => onGo(h)}
         verb={{ label: act.label, onPress: act.onPress, testID: act.testID, a11y: `${act.label}: ${x.title}` }}
+        verb2={!isKept && h.code === "no_ds" && onFix ? { label: t("mod.gutters.check.addDs"), onPress: () => onFix(h), testID: `draw-check-fix-${h.key}`, a11y: `${t("mod.gutters.check.addDs")}: ${x.title}` } : undefined}
         swipe={swipe ? { right: [act] } : undefined}
       />
     );

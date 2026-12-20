@@ -184,6 +184,16 @@ export function PartsLists() {
             testID="showcase-row-verb-row"
           />
           <GroupRow title={DEMO[2]!.name} subtitle={DEMO[2]!.line} lead={{ initials: DEMO[2]!.initials }} chevron onPress={said(DEMO[2]!.name)} testID="showcase-row-chevron" />
+          {/* #4874: a finding — the fix (`verb2`) beside «Всё верно» (`verb`): the only row with two words */}
+          <GroupRow
+            title={t("mod.gutters.check.no_ds")}
+            lead={{ icon: "warn", tone: "warn" }}
+            wrap
+            verb={{ label: t("mod.gutters.check.ok"), onPress: said(t("mod.gutters.check.ok")), testID: "showcase-row-verb-ok" }}
+            verb2={{ label: t("mod.gutters.check.addDs"), onPress: said(t("mod.gutters.check.addDs")), testID: "showcase-row-verb2" }}
+            onPress={said(t("mod.gutters.check.no_ds"))}
+            testID="showcase-row-verb2-row"
+          />
         </ListGroup>
         {/* the hour column (as in the Plan) and a task's DoneCircle — the circle is the row's neighbour, not inside its press */}
         <ListGroup separate title={t("ds.proto.rowLeads")}>

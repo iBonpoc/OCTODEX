@@ -4462,6 +4462,7 @@ export const en: Dict = {
   "mod.gutters.check.sameDone": "Made the same",
   "mod.gutters.check.ds_loadWhere": "Gutter №\u00a0{m} · downspouts {have} of {need}",
   "mod.gutters.check.ds_loadPut": "Put downspout",
+  "mod.gutters.check.addDs": "Add a downspout",
   "mod.gutters.check.outlet_nowhereWin": "No gutter below: the water has nowhere to go",
   "mod.gutters.check.drawing": "Drawing",
   // spec 51 §14 (#3321): suppliers by group

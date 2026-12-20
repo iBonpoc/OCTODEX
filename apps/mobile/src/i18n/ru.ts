@@ -4462,6 +4462,7 @@ export const ru = {
   "mod.gutters.check.sameDone": "Сделано одинаковыми",
   "mod.gutters.check.ds_loadWhere": "Gutter №\u00a0{m} · downspout {have} из {need}",
   "mod.gutters.check.ds_loadPut": "Поставить downspout",
+  "mod.gutters.check.addDs": "Добавить downspout",
   "mod.gutters.check.outlet_nowhereWin": "Ниже нет gutter — воде некуда уйти",
   "mod.gutters.check.drawing": "Чертёж",
   // spec 51 §14 (#3321): suppliers by group

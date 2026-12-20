@@ -1992,6 +1992,46 @@ function DrawCanvas() {
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
   const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.code === "ds_load" && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
+  // the place of a finding on the canvas (the checks window's row): its gutter picked and brought into sight
+  const goHint = (h: DrawingHint) => {
+    setChecksOpen(false);
+    // #4508: kinds of gutter or downspout mixed — the choice «Сделать одинаковыми» once the sheet has gone
+    if (h.code === "mixed_gutter" || h.code === "mixed_ds") {
+      sameAfterChecks.current = h;
+      return;
+    }
+    // #4189 (design / crm review 11.12): a bottom with no length — the downspout itself picked, brought into sight and its window
+    // opened on the length's field once the sheet has gone (2 presses to fix instead of 4)
+    // #4197 PR-2a: an outlet with nowhere for its water — the same: the outlet picked, its window («Поставить downspout») after the sheet
+    if ((h.code === "ds_bottom_no_len" || h.code === "outlet_nowhere") && h.downspoutId) {
+      const d = cur.current.drawing;
+      const x = d.downspouts.find((y) => y.id === h.downspoutId);
+      const r = x && d.runs.find((y) => y.id === x.runId);
+      if (!x || !r) return;
+      setSelected(x.id);
+      dsAfterChecks.current = x.id;
+      const t = Math.min(1, Math.max(0, x.atIn / (runLengthIn(r) || 1)));
+      const v = cur.current.view;
+      if (v && cur.current.size.w) {
+        const next = showPlace(v, [[r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t]], cur.current.size, freeInsets());
+        if (next !== v) onTouchView(next);
+      }
+      return;
+    }
+    if (h.runIds[0]) setSelected(h.runIds[0]);
+    // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the place is brought into sight — its gutters (two almost-meeting
+    // ends: those ends) — at the person's scale; already seen — nothing moves
+    const d = cur.current.drawing;
+    const runOf = (id: string) => d.runs.find((r) => r.id === id);
+    const pts: P[] = h.code === "near_corner" && h.ends
+      ? h.runIds.slice(0, 2).flatMap((id, i) => { const r = runOf(id); return r ? [h.ends![i] ? r.b : r.a] : []; })
+      : h.runIds.flatMap((id) => { const r = runOf(id); return r ? [r.a, r.b] : []; });
+    const v = cur.current.view;
+    if (v && pts.length && cur.current.size.w) {
+      const next = showPlace(v, pts, cur.current.size, freeInsets());
+      if (next !== v) onTouchView(next);
+    }
+  };
   const loadNow = () => {
     if (!loadable) return;
     const r = readRules(settings);
@@ -2476,45 +2516,8 @@ function DrawCanvas() {
           if (id && cur.current.selected === id) { setDsBrief(null); setSheet(true); }
         }}
         // the place on the canvas: its gutter picked (a downspout off every gutter has no place — the sheet only closes)
-        onGo={(h: DrawingHint) => {
-          setChecksOpen(false);
-          // #4508: kinds of gutter or downspout mixed — the choice «Сделать одинаковыми» once the sheet has gone
-          if (h.code === "mixed_gutter" || h.code === "mixed_ds") {
-            sameAfterChecks.current = h;
-            return;
-          }
-          // #4189 (design / crm review 11.12): a bottom with no length — the downspout itself picked, brought into sight and its window
-          // opened on the length's field once the sheet has gone (2 presses to fix instead of 4)
-          // #4197 PR-2a: an outlet with nowhere for its water — the same: the outlet picked, its window («Поставить downspout») after the sheet
-          if ((h.code === "ds_bottom_no_len" || h.code === "outlet_nowhere") && h.downspoutId) {
-            const d = cur.current.drawing;
-            const x = d.downspouts.find((y) => y.id === h.downspoutId);
-            const r = x && d.runs.find((y) => y.id === x.runId);
-            if (!x || !r) return;
-            setSelected(x.id);
-            dsAfterChecks.current = x.id;
-            const t = Math.min(1, Math.max(0, x.atIn / (runLengthIn(r) || 1)));
-            const v = cur.current.view;
-            if (v && cur.current.size.w) {
-              const next = showPlace(v, [[r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t]], cur.current.size, freeInsets());
-              if (next !== v) onTouchView(next);
-            }
-            return;
-          }
-          if (h.runIds[0]) setSelected(h.runIds[0]);
-          // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the place is brought into sight — its gutters (two almost-meeting
-          // ends: those ends) — at the person's scale; already seen — nothing moves
-          const d = cur.current.drawing;
-          const runOf = (id: string) => d.runs.find((r) => r.id === id);
-          const pts: P[] = h.code === "near_corner" && h.ends
-            ? h.runIds.slice(0, 2).flatMap((id, i) => { const r = runOf(id); return r ? [h.ends![i] ? r.b : r.a] : []; })
-            : h.runIds.flatMap((id) => { const r = runOf(id); return r ? [r.a, r.b] : []; });
-          const v = cur.current.view;
-          if (v && pts.length && cur.current.size.w) {
-            const next = showPlace(v, pts, cur.current.size, freeInsets());
-            if (next !== v) onTouchView(next);
-          }
-        }}
+        onGo={goHint}
+        onFix={(h: DrawingHint) => { goHint(h); pick("ds"); }}
         // «Всё верно» (#4163): kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
         onKeep={(h: DrawingHint) => {
           const before = cur.current.drawing;

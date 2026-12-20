@@ -246,6 +246,8 @@ export interface GroupRowProps {
    *  `secondary` Button with its word (40, the zone 44), never an icon; the contact ways (call, SMS) stay icons (`actions`). From 820
    *  it stands at the right end of the row; on a phone under the row's text, so the word and the phone both stay whole */
   verb?: RowVerb;
+  /** #4874: a second word step beside `verb` (the finding's fix next to «Всё верно», rule 33): same look, standing before `verb`; only with `verb` */
+  verb2?: RowVerb;
   testID?: string;
 }
 
@@ -513,12 +515,13 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   );
 }
 
-export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, selected, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
+export function GroupRow({ verb2, title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, selected, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
   /** the word step on a phone: under the text (#3519), from 820 at the right end */
   const verbUnder = !!verb && !wide;
-  const verbButton = verb ? <Button label={verb.label} variant="secondary" onPress={verb.onPress} testID={verb.testID} accessibilityLabel={verb.a11y} /> : null;
+  const oneVerb = (v: RowVerb) => <Button key={v.testID ?? v.label} label={v.label} variant="secondary" onPress={v.onPress} testID={v.testID} accessibilityLabel={v.a11y} />;
+  const verbButton = verb ? (verb2 ? <RowView gap={space[2]}>{oneVerb(verb2)}{oneVerb(verb)}</RowView> : oneVerb(verb)) : null;
   const right = actions.length || (verb && !verbUnder);
   const [down, setDown] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
