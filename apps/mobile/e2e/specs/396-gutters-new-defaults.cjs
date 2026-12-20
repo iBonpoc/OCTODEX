@@ -175,6 +175,7 @@ exports.run = async (h) => {
   h.expect((await chosen("attr-color")) === "Brown", `after a reload: «Для новых gutter» still brown (${await chosen("attr-color")})`);
   // #4793 (founder 20.12): «Для новых …» says it is the setting of the whole drawing
   h.expect(/всего чертежа/.test(await tid("draw-new-defaults").first().innerText()), "«Для новых gutter»: «Настройка всего чертежа»");
+  await h.shot("whole-drawing");
   // «Как в настройках компании»: white again (as in the company's settings), kept by «Сохранить»
   await tid("draw-new-defaults-reset").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-new-defaults-reset"]'), null, { timeout: 5000 });
@@ -246,6 +247,7 @@ exports.run = async (h) => {
     await doubleTapUntil(p, at[0], at[1], { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the last gutter's own window");
   }
   h.expect(/^Только этот gutter/.test((await tid("attr-only-this").first().innerText()).trim()), "one gutter's window: «Только этот gutter»");
+  await h.shot("only-this");
   await choose("attr-color", "white");
   await winSave(p);
   await sheetGone(p);
