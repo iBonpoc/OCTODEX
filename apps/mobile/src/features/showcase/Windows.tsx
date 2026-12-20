@@ -12,10 +12,13 @@ import { SECTIONS } from "./registry";
 import { useConfirm } from "@/ui/confirmDialog";
 import { askCameraAccess } from "@/features/cameraAccess";
 import { showDocument } from "@/ui/docViewStore";
-import { docPageLabel, esc } from "@/features/docPdf";
-import { block, sheetPage } from "@/features/docSheet";
+import { docDay, docMoney, docPageLabel, esc } from "@/features/docPdf";
+import { block, keyBlock, sheetPage } from "@/features/docSheet";
 import { withDocFonts } from "@/features/docFonts";
-import { tFor } from "@/i18n/translate";
+import { tFor, type DocLang } from "@/i18n/translate";
+import { companyToday } from "@/features/zone";
+import { companyForPortal, type PortalData } from "@/cloud/portal";
+import { useStore } from "@/data/store";
 import { APP_NAME } from "@/config/product";
 
 type Which = null | "fit" | "footer" | "closeSave" | "medium" | "large" | "pages" | "stuck" | "chainA" | "chainB" | "chainC" | "list" | "help";
@@ -42,20 +45,28 @@ function HelpSheetPick() {
   );
 }
 
-/** a document as every document is laid out (v7 `sheetPage`, DS §19.2б, #4914) — the view's sample; the words are the showcase's, not a client's */
-const sampleDoc = (title: string) =>
-  sheetPage({
-    lang: "en",
+/** a document as every document is laid out (v7 `sheetPage`, DS §19.2б, #4914) — the view's sample: the demo company's header, the
+ *  key block, a titled block; in the app's language (the view's own words follow the document's `lang`, Б11). A sample sum, no client. */
+const sampleDoc = (company: PortalData["company"], lang: DocLang, title: string) => {
+  const d = tFor(lang);
+  const today = docDay(companyToday());
+  return sheetPage({
+    lang,
     kind: title,
-    dateLine: "",
-    company: { name: APP_NAME, licenses: [], contacts: [] },
-    pageLabel: docPageLabel(tFor("en")),
-    blocks: [block(title, `<div class="txt">${esc(title)}</div>`)],
+    dateLine: d("doc.issued", { date: today }),
+    company,
+    pageLabel: docPageLabel(d),
+    blocks: [
+      keyBlock({ label: d("doc.amountDue"), fig: docMoney(96000), lines: `<div class="s">${esc(d("doc.dueBy", { date: today }))}</div>` }),
+      block(d("doc.notes"), `<div class="txt">${esc(title)}</div>`),
+    ],
   });
+};
 
 /** Windows (DS §10): the sheet in every height, with the pinned bottom bar and with a page inside. */
 export function WindowsSection() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const store = useStore();
   const [open, setOpen] = useState<Which>(null);
   const [edited, setEdited] = useState(false); // «Закрыть | Сохранить»: the sheet has an unsaved edit
   const [page, setPage] = useState(1);
@@ -176,7 +187,7 @@ export function WindowsSection() {
         </View>
         {/* #4821 (DS Б11 «Просмотр документа»): a document on the web — the sheet first, «Печать / PDF» only by a press inside */}
         <View testID="showcase-doc-view">
-          <Button label={t("ds.doc.view")} icon="doc" variant="secondary" onPress={() => void withDocFonts(sampleDoc(t("ds.doc.sample"))).then((html) => showDocument({ html, title: t("ds.doc.sample") }))} />
+          <Button label={t("ds.doc.view")} icon="doc" variant="secondary" onPress={() => void withDocFonts(sampleDoc(companyForPortal(store.db, store.companyName ?? APP_NAME), lang, t("ds.doc.sample"))).then((html) => showDocument({ html, title: t("ds.doc.sample") }))} />
         </View>
       </Card>
       <Card>

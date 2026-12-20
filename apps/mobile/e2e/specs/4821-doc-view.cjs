@@ -11,7 +11,7 @@
  * С7 (#4887). ДАНО просмотр сметы на 2 листа закрыт. КОГДА открыт короткий счёт. ТОГДА лист счёта — одна страница A4, не высота прежнего листа.
  * С6 (#4852 PR2–PR3, DS §19.2б). ДАНО просмотр сметы, счёта и квитанции. ТОГДА документ v7: шапка, один главный блок, кнопок нет; шрифт Inter
  *     встроен и загружен в документе.
- * С6б (#4914 шаг 2). ДАНО витрина «Окна». КОГДА «Просмотр документа». ТОГДА образец — тот же лист v7 (`sheetPage`), Inter загружен, кнопок нет;
+ * С6б (#4914 шаг 2). ДАНО витрина «Окна». КОГДА «Просмотр документа». ТОГДА образец — тот же лист v7 (`sheetPage`): шапка демо-компании, один главный блок, Inter загружен, кнопок нет;
  *     `print` не вызван.
  * Finds things by testID; waits on what it checks.
  */
@@ -134,7 +134,7 @@ exports.run = async (h) => {
   await vis("showcase-doc-view").getByRole("button").first().click();
   await openedDoc(p);
   const sv = await v7Doc(p);
-  h.expect(sv.buttons === 0 && sv.inter, `С6б: the showcase's sample is v7 with Inter (${JSON.stringify(sv)})`);
+  h.expect(sv.keys === 1 && sv.buttons === 0 && sv.inter, `С6б: the showcase's sample is v7 — one key block, Inter (${JSON.stringify(sv)})`);
   h.expect((await printCount(p)) === 0, "С6б: nothing printed by the showcase's sample");
   await closeDoc(p);
 };
