@@ -20,7 +20,6 @@ import { visitServable } from "@/features/jobs";
 import { leadPeopleOf, peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
 import { smsWithBody } from "@/features/sms";
-import { enRouteSms } from "@/features/jobHistory";
 import { canSeeGateCode, propertyTitle } from "@/features/properties";
 import { linesOf } from "@/features/jobLines";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
