@@ -4,6 +4,7 @@
  * 2) «it cannot be undone» — there is no «Undo» toast for money that left (rule 5: a confirmation instead).
  * The server decides (owner/admin, the limit, a dispute); the sheet only shows our words for its answer.
  */
+import { paymentWayName } from "@/features/payments/payWays";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -182,7 +183,7 @@ export function RefundSheet({
               {stripe
                 ? t("mny.refund.toCard")
                 : t("mny.refund.record", {
-                    method: t(`pay.${payment.method}` as DictKey),
+                    method: paymentWayName(payment, t),
                   })}
             </T>
             {stripe ? (

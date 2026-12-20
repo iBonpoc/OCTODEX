@@ -1345,6 +1345,10 @@ export const es: Dict = {
   "pay.cash_app": "Cash App",
   "pay.paypal": "PayPal",
   "pay.other": "Otro",
+  "pay.otherPick": "Otro…",
+  "pay.otherName": "Nombre del método",
+  "pay.otherNameWhy": "Escriba el nombre — sin él el pago no se registra",
+  "pay.pickWhy": "Elija el método de pago o escriba el nombre de «Otro»",
   // #4858 PR3б-1: «Способы оплаты» в настройках компании
   "pw.title": "Formas de pago",
   "pw.emptyTitle": "No hay formas de pago",

@@ -114,7 +114,9 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   await p.getByTestId("invoice-take-payment").locator("visible=true").first().click();
   await p.waitForTimeout(300);
   await h.sheet().locator('input[inputmode="decimal"]').fill(String(inv.total_cents / 100));
-  await h.sheet().getByRole("radio", { name: "Наличные" }).click();
+  // #4858 PR3б-2: «Способ ⌄» is a menu (SelectField), was a segment of four
+  await h.page.getByTestId("pay-method-button").locator("visible=true").last().click();
+  await h.page.getByTestId("pay-method-cash").locator("visible=true").last().click();
   await h.sheet().getByRole("button", { name: /Записать/ }).click();
   await p.waitForTimeout(800);
   const [pay] = await waitRows(admin, `payments?company_id=eq.${A}&invoice_id=eq.${inv.id}&select=id,amount_cents,method,receipt_number,idempotency_key,status`, (r) => r.length === 1, "the payment");

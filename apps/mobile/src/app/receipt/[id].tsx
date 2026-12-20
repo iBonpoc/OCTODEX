@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { paymentWayName } from "@/features/payments/payWays";
 import { recordLine } from "@/ui/recordLine";
 import { useState } from "react";
 import { View } from "react-native";
@@ -14,7 +15,7 @@ import { AdvanceSheet } from "@/features/payments/AdvanceSheet";
 import { canSeePayments } from "@/features/moneyLists";
 import { creditNoteHolds, mayRefund, refundable, viaStripe } from "@/features/payments/refund";
 import { RefundSheet } from "@/features/payments/RefundSheet";
-import { useI18n, type DictKey } from "@/i18n";
+import { useI18n } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
 import { receiptHtml, receiptMessage } from "@/features/docPdf";
 import { docLanguageFor } from "@/data/people";
@@ -131,7 +132,7 @@ export default function ReceiptScreen() {
         </RowView>
         <View testID="rcpt-how">
           <T v="body" tone="mut">
-            {[t(`pay.${p.method}` as DictKey), p.reference ? (p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference) : undefined, day(p.at)].filter(Boolean).join(" · ")}
+            {[paymentWayName(p, t), p.reference ? (p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference) : undefined, day(p.at)].filter(Boolean).join(" · ")}
           </T>
         </View>
         {advance ? <View testID="rcpt-advance">{line(t("rcpt.forInvoice"), t("mny.adv.noInvoice"))}</View> : null}
