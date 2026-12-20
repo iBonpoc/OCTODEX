@@ -8,7 +8,7 @@
  * - #4402 (founder 14.12): the first question is «Какой размер, дюймов?» — 4–8″ and NO answer picked; «Начать» waits for it.
  * Finds things by testID / stored elements; waits on what it checks.
  */
-const { skipLength, closeDsMenu, pickAttr, enableGutters } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, pickAttr, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.askNew = true; // the question is this spec's own (the runner switches it off for the others)
@@ -55,7 +55,7 @@ exports.run = async (h) => {
   const y = b.y + b.height * 0.35, x0 = b.x + b.width * 0.15, x1 = b.x + b.width * 0.6;
   await stroke([x0, y], [x1, y]);
   await waitEls((xs) => xs.some((e) => e.kind === "run" && e.attrs.profile === "fascia" && e.attrs.size === "4"), "С1: the line drawn is Fascia, 4″ (the answer)");
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click((x0 + x1) / 2, y + 2);
   await closeDsMenu(p);
   await waitEls((xs) => xs.some((e) => e.kind === "downspout" && e.attrs.shape === "round"), "С1: the downspout put is round");

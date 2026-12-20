@@ -11,7 +11,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, stands, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, kindFor, DS_MARK } = require("../gutters.cjs");
+const { openProps, stands, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, kindFor, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -153,7 +153,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?25′ 6″/.test(t)), "«Ещё» → «Вернуть»: the tape again");
 
   // a downspout on the run
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(b.x + b.width * 0.25, y + 3);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout");
   await openAttrs();

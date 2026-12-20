@@ -3,7 +3,7 @@
  * (the material was counted twice): the drawing keeps ONE gutter, a toast says why (the whole-gutter case is e2e 299). Every view. Finds things by
  * testID and stored elements; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.2);
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-svg"] [id^="halo"]'), null, { timeout: 5000 });
   // from the left end to the MIDDLE of the gutter, along it, with «Желоб»: it lies on a stretch of it — no second gutter, a toast says why
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   const mid = [(left[0] + right[0]) / 2, left[1]];
   await p.mouse.move(left[0], left[1]);
   await p.mouse.down();

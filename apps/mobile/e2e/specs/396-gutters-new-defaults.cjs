@@ -4,11 +4,13 @@
  * colour of every NEW gutter of this drawing, the gutter drawn before keeps its own; after a reload it is still there (kept on this phone);
  * «Как в настройках компании» gives the company's back. The same for «Водосток» (a size). Every view. Finds things by testID; waits on what it checks.
  * #2987 (founder 27.11, one window): «Новые …» is the same window as one gutter's — its title on top, no ✕, «Закрыть / Сохранить» at the bottom;
- * a change is kept only by «Сохранить» («Закрыть» with a change asks, «Не сохранять» drops it); «⋯ → Как рисовать новые» opens it too;
+ * a change is kept only by «Сохранить» («Закрыть» with a change asks, «Не сохранять» drops it); a press on the chosen tool opens it (#4793: no row in «⋯»);
  * «Новые — так же» in a gutter's own window: saved with it on, the next gutter is drawn like it.
+ * #4793 (founder 20.12): «Для новых …» says «Настройка всего чертежа»; one gutter's window says «Только этот gutter»; one gutter changed
+ * alone stays changed, the next new ones follow the drawing's setting; both kept after the drawing is opened again.
  */
 const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters } = require("../gutters.cjs");
-const { sheetGone } = require("../sheet.cjs");
+const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -26,19 +28,44 @@ exports.run = async (h) => {
     await pastDoubleTap(p);
     const b = await tid(`draw-tool-${tool}`).boundingBox();
     // the toolbar does not move when a tool is picked (the first of the two taps): the second lands on the same cell
-    await tid(`draw-tool-${tool}`).getByRole("button").click();
+    const cell = tid(`draw-tool-${tool}`).getByRole("button");
+    if ((await cell.getAttribute("aria-pressed")) !== "true") await cell.click(); // #4793: a press on the CHOSEN tool opens its window — only an unchosen one needs the pick first
     const b1 = await tid(`draw-tool-${tool}`).boundingBox(); // inside the window of a second tap: where the second tap goes
     h.expect(Math.abs(b1.y - b.y) < 1 && Math.abs(b1.x - b.x) < 1, `picking «${tool}» does not move the toolbar (${Math.round(b.y)} → ${Math.round(b1.y)})`);
-    // the pick is NOT the first half of the two taps: with it they were three, and the third landed in the sheet the first two had opened —
-    // on whatever field stands over the toolbar there (#2662: «Вид» on its own line put «Верх» there; its list covered «Размер»)
+    // #4793 (founder 19.12): the tool is chosen now — ONE more press on it opens its new ones' properties (no double tap; a second press would land in the sheet)
     await pastDoubleTap(p);
-    await doubleTapUntil(p, b.x + b.width / 2, b.y + b.height / 2, { fn: () => [...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), arg: null }, `two taps on «${tool}»: its new ones' properties`);
+    await tid(`draw-tool-${tool}`).getByRole("button").click();
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   };
   const gone = () => p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   /** «Сохранить» of the window «Новые …» (#2987: the only way its change is kept) */
   const closeNew = async () => {
     await winSave(p); // no edit: «Сохранить» is dimmed and the helper closes by «Закрыть» (#3830 п.2)
     await gone();
+    await sheetGone(p);
+  };
+  /** #4793 (director 20.12, review п.(а)): on the phone the plate of the picked one is a button that opens ITS window — the way a screen reader
+   *  reaches it («Свойства» left «⋯»): the window names the same part («Gutter № N» / «Downspout № N») as the plate. On 820/1280 the column
+   *  beside the canvas is that window: the plate is no button there (design-review: «Gutter № 1 ›» never leads to the review) */
+  const plateOpens = async (part) => {
+    if (wide) {
+      // the column's «Сохранить» may leave nothing picked on 820/1280: only a plate that names a part is checked
+      if (!(await tid("draw-selected").count())) return;
+      return h.expect((await tid("draw-summary").first().getAttribute("role")) !== "button", `820/1280: the picked ${part}'s plate is not a button (its column is open)`);
+    }
+    await tid("draw-selected").waitFor({ timeout: 5000 });
+    const said = (await tid("draw-selected").first().innerText()).replace(/\s+/g, " ").trim();
+    const no = (said.match(new RegExp(`${part} № ?\\d+`)) || [])[0];
+    h.expect(!!no, `the plate names the picked ${part} (${said})`);
+    const plate = tid("draw-summary").first();
+    await sheetGone(p);
+    await pastDoubleTap(p);
+    h.expect((await plate.getAttribute("role")) === "button", `the picked ${part}'s plate is a button`);
+    await plate.click();
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
+    const win = (await p.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.innerText).join(" | "))).replace(/\s+/g, " ");
+    h.expect(win.includes(no), `a press on the plate: the window of ${no} (${win.slice(0, 80)})`);
+    await winSave(p); // no edit: closes
     await sheetGone(p);
   };
   const asked = async () => (wide ? (await tid("attr-win-ask").count()) > 0 : (await p.getByText("Сохранить изменения?").locator("visible=true").count()) > 0);
@@ -52,7 +79,7 @@ exports.run = async (h) => {
   /** «Водосток» picked, a tap on the gutter drawn at `y` (a share of the surface) */
   const putDs = async (y, n) => {
     await pastDoubleTap(p);
-    await tid("draw-tool-ds").getByRole("button").click();
+    if ((await tid("draw-tool-ds").getByRole("button").getAttribute("aria-pressed")) !== "true") await tid("draw-tool-ds").getByRole("button").click(); // #4793: a press on the CHOSEN tool opens its window
     await pastDoubleTap(p);
     const b = await p.getByTestId("draw-surface").boundingBox();
     await p.mouse.click(b.x + b.width * 0.35, b.y + b.height * y);
@@ -140,11 +167,15 @@ exports.run = async (h) => {
   const dsNew = (await dsOf()).find((x) => x.id !== dsBefore.id);
   h.expect(dsNew.attrs.size === "3x4", `the new downspout: 3×4 (${dsNew.attrs.size})`);
   h.expect((await dsOf()).find((x) => x.id === dsBefore.id).attrs.size === dsBefore.attrs.size && dsBefore.attrs.size !== "3x4", `the downspout put before: still ${dsBefore.attrs.size}`);
+  await plateOpens("Downspout"); // the downspout just put is the picked one
   // after a reload (the same measurement): still brown for new ones (kept on this phone)
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await openNew("line");
   h.expect((await chosen("attr-color")) === "Brown", `after a reload: «Для новых gutter» still brown (${await chosen("attr-color")})`);
+  // #4793 (founder 20.12): «Для новых …» says it is the setting of the whole drawing
+  h.expect(/всего чертежа/.test(await tid("draw-new-defaults").first().innerText()), "«Для новых gutter»: «Настройка всего чертежа»");
+  await h.shot("whole-drawing");
   // «Как в настройках компании»: white again (as in the company's settings), kept by «Сохранить»
   await tid("draw-new-defaults-reset").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-new-defaults-reset"]'), null, { timeout: 5000 });
@@ -164,17 +195,23 @@ exports.run = async (h) => {
   h.expect(!/3×4/.test(await chosen("attr-ds-size")), "«Сбросить»: the company's size again");
   await closeNew();
 
-  // «⋯ → Свойства» (#2987, #4750): the same window, without knowing the double tap
+  // #4793 (founder 19.12): no «Свойства» row in «⋯» — a press on the tool that is ALREADY chosen opens the same window (a screen reader has no double tap)
   await pastDoubleTap(p);
   await tid("draw-who").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Свойства", exact: true }).click();
+  await tid("menu-items").waitFor({ timeout: 3000 });
+  h.expect(!/Свойства|Как рисовать новые/.test(await tid("menu-items").innerText()), "#4793: «⋯» has no «Свойства» / «Как рисовать новые» row");
+  await pressEscUntilClosed(p, tid("menu-items"));
+  await pastDoubleTap(p);
+  const lineBtn = tid("draw-tool-line").getByRole("button");
+  if ((await lineBtn.getAttribute("aria-pressed")) !== "true") { await lineBtn.click(); await pastDoubleTap(p); } // not chosen yet: the first press picks it
+  await lineBtn.click(); // the chosen tool pressed once more
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   await closeNew();
 
   // «Новые — так же» (#2987): a gutter made brown in its own window with the switch on — the next gutter is brown too
   // the gutter drawn last (y 0.45) has no downspout on it: two taps on its middle open its own window
   await pastDoubleTap(p);
-  await tid("draw-tool-line").getByRole("button").click();
+  if ((await tid("draw-tool-line").getByRole("button").getAttribute("aria-pressed")) !== "true") await tid("draw-tool-line").getByRole("button").click(); // pick it (#4793: a press on the CHOSEN one opens its window)
   await pastDoubleTap(p);
   {
     const sb = await p.getByTestId("draw-surface").boundingBox();
@@ -186,6 +223,9 @@ exports.run = async (h) => {
   await choose("attr-color", "brown");
   await tid("attr-also-new").click();
   await winSave(p);
+  // #4793 (director 20.12, review п.(а)): the picked gutter's window opens by a press on its plate — the way a screen reader reaches it
+  // («Свойства» left «⋯»); on 820/1280 the column is the window (the plate keeps «Просмотр», not checked here)
+  await plateOpens("Gutter");
   const had = (await runs()).length;
   // a free height (#4248: the reload fits the drawing with room for its labels — a gutter may lie at 0.7; a stroke started on a line moves it)
   const freeY = await p.evaluate((ys) => {
@@ -199,9 +239,41 @@ exports.run = async (h) => {
   const likeIt = (await runs()).filter((r) => !ids.has(r.id)).pop();
   h.expect(likeIt && likeIt.attrs.color === "brown", `«Новые — так же»: the next gutter takes the colour (${likeIt && likeIt.attrs.color})`);
 
-  // one tap on a tool still just picks it (no properties)
+  // #4793 (founder 20.12): one gutter changed in ITS window (no «Новые — так же») stays changed; the next new ones are drawn by the
+  // drawing's setting (brown, from «Новые — так же» above); both kept after the drawing is left and opened again (a reload)
   await pastDoubleTap(p);
-  await tid("draw-tool-line").getByRole("button").click();
+  {
+    const at = await p.evaluate((id) => { const r = document.querySelector(`[id="face-${id}"]`)?.getBoundingClientRect(); return r ? [r.x + r.width * 0.6, r.y + r.height / 2] : null; }, likeIt.id);
+    await doubleTapUntil(p, at[0], at[1], { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the last gutter's own window");
+  }
+  h.expect(/^Только этот gutter, не весь чертёж/.test((await tid("attr-only-this").first().innerText()).trim()), "one gutter's window: «Только этот gutter, не весь чертёж»");
+  await h.shot("only-this");
+  await choose("attr-color", "white");
+  await winSave(p);
+  await sheetGone(p);
+  await p.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).find((e) => e.id === id)?.attrs?.color === "white", [KEY, likeIt.id], { timeout: 8000 });
+  const had2 = (await runs()).length;
+  const freeY2 = await p.evaluate((ys) => {
+    const b = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
+    const lines = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"]')].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    return ys.find((y) => lines.every((ly) => Math.abs(b.top + b.height * y - ly) > 48)) ?? ys[0];
+  }, [0.85, 0.15, 0.38, 0.52, 0.66]);
+  await stroke(freeY2);
+  await waitRuns(had2 + 1);
+  const known = new Set([...ids, likeIt.id]);
+  const after1 = (await runs()).filter((r) => !known.has(r.id)).pop();
+  h.expect(after1 && after1.attrs.color === "brown", `one gutter changed alone: the next new one is by the drawing's setting (${after1 && after1.attrs.color})`);
+  await p.reload();
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  const back = await runs();
+  h.expect(back.find((r) => r.id === likeIt.id)?.attrs.color === "white" && back.find((r) => r.id === after1.id)?.attrs.color === "brown", "after leaving and opening again: the changed one white, the new one brown");
+  await openNew("line");
+  h.expect((await chosen("attr-color")) === "Brown", `after leaving and opening again: «Для новых gutter» still brown (${await chosen("attr-color")})`);
+  await closeNew();
+
+  // one tap on a tool that is NOT chosen just picks it (no properties; #4793: on the chosen one — it opens them)
   await pastDoubleTap(p);
-  h.expect(!(await shown()), "one tap on a tool: it is picked, nothing opens");
+  await tid("draw-tool-ds").getByRole("button").click();
+  await pastDoubleTap(p);
+  h.expect(!(await shown()), "one tap on a tool that is not chosen: it is picked, nothing opens");
 };

@@ -5,7 +5,7 @@
  * stored elements; waits on what it checks (no pauses). The money: the review's total is a whole-dollar sum only when every line is priced
  * (#4331) — the spec prices them all, so it reads a sum.
  */
-const { openSetPage, skipLength, closeDsMenu, viewTotal, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { openSetPage, skipLength, closeDsMenu, viewTotal, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // this spec is about them (the runner switches them off for the others)
@@ -79,7 +79,7 @@ exports.run = async (h) => {
 
   // taken off by hand: it is not put back (not by the next change either)
   await closeDsMenu(p);
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   const circles = await svg().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   const target = circles.sort((u, v) => v[1] - u[1])[0]; // the lowest: the third gutter's
   // the money (К1): the automatic downspout is in the estimate — taking it off lowers the total (downspout, its outlet, elbows)

@@ -6,7 +6,7 @@
  * - «Назад» (the canvas's undo): back on the first gutter.
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
-const { skipLength, closeDsMenu, canvasAt, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, canvasAt, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
@@ -54,10 +54,10 @@ exports.run = async (h) => {
 
   // the downspout on the first gutter (put by the program on a new line, or by hand)
   if ((await live("downspout")).length === 0) {
-    await tid("draw-tool-ds").getByRole("button").click();
+    await pickTool(p, "ds");
     await p.mouse.click(x0 + (x1 - x0) * 0.4, y + 2);
     await closeDsMenu(p);
-    await tid("draw-tool-line").getByRole("button").click();
+    await pickTool(p, "line");
   }
   await stored("downspout", (els) => els.length >= 1, null, "a downspout");
   const ds0 = (await live("downspout")).find((e) => e.geom.runId === first.id) ?? (await live("downspout"))[0];

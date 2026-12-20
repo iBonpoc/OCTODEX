@@ -6,7 +6,7 @@
  * - the crew's PDF: its elbows by style, as the engine counts them — by default «A 75° × 3» (#1747); no «колен 0 · офсетов 0» (#814).
  * Finds things by testID; waits on what it checks.
  */
-const { pickDsKind, skipLength, closeDsMenu, openView, canvasAt, enableGutters, crewPdf } = require("../gutters.cjs");
+const { pickDsKind, skipLength, closeDsMenu, openView, canvasAt, enableGutters, crewPdf, pickTool } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -25,7 +25,7 @@ exports.run = async (h) => {
   for (let i = 1; i <= 10; i++) await p.mouse.move(x0 + ((x1 - x0) * i) / 10, y);
   await p.mouse.up();
   await skipLength(p);
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click((x0 + x1) / 2, y);
   // a corrugated one: its elbows by default are 3 × A (a plain one has none, #1776)
   await pickDsKind(p, "rectRibbed");

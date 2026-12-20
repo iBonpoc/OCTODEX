@@ -7,7 +7,7 @@
  * - С3: the window «Для новых gutter» (two taps on the tool) keeps the profile tiles in sight.
  * Finds things by testID / stored elements; waits on what it checks.
  */
-const { skipLength, openProps, pickAttr, winSave, enableGutters, kindFor } = require("../gutters.cjs");
+const { skipLength, openProps, pickAttr, winSave, enableGutters, kindFor, pastDoubleTap } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -63,8 +63,8 @@ exports.run = async (h) => {
 
   // С3: «Для новых gutter» keeps the tiles
   const tool = tid("draw-tool-line").getByRole("button");
-  await tool.click();
-  await tool.click();
+  if ((await tool.getAttribute("aria-pressed")) !== "true") { await tool.click(); await pastDoubleTap(p); } // not chosen yet: the first press picks it
+  await tool.click(); // #4793: a press on the chosen tool opens «Для новых gutter»
   await tid("draw-new-defaults").waitFor({ timeout: 5000 });
   h.expect((await tid("attr-profile-k").count()) === 1 && (await tid("attr-kind-open").count()) === 0, "С3: «Для новых gutter» keeps the profile tiles in sight");
 };

@@ -6,7 +6,7 @@
  *   the new run is in the phone's data; «Править чертёж» comes back to the SAME canvas (one canvas, not a second one over it).
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
  */
-const { enableGutters, skipLength, canvasAt, editDrawing } = require("../gutters.cjs");
+const { enableGutters, skipLength, canvasAt, editDrawing, unpick } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4776";
 const [R1, R2] = [`${M}-r1`, `${M}-r2`];
@@ -65,6 +65,7 @@ exports.run = async (h) => {
   await skipLength(p);
   // the new run is on the canvas (picked: «Gutter № 3 …») — then the press goes at once, before the 1 s write of the drawing is due
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.getClientRects().length > 0 && /№\s3/.test(e.textContent || "")), null, { timeout: 8000 });
+  await unpick(p); // #4793: the picked gutter's plate opens its window; with nothing picked the figures open the review
   await tid("draw-summary").first().click();
   await tid("view-screen").first().waitFor({ timeout: 8000 });
   h.expect(/from=draw/.test(p.url()), "the review opens as from the canvas (from=draw)");

@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave } = require("../gutters.cjs");
+const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -117,7 +117,7 @@ exports.run = async (h) => {
   await p.locator('[data-testid="toast-text"]', { hasText: /End [Cc]ap/ }).last().locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 }).catch(() => h.expect(false, "«Отменить»: the cap is back"));
 
-  // the same without a double tap (a screen reader has none): «Свойства» in «⋯» on the phone, and in its window (the column from 820)
+  // «Gutter end · L/R» rows live in the picked gutter's window (the column from 820; on the phone a double tap on the gutter opens it)
   // «Gutter end · L/R» of the picked gutter's free ends — #4100: those rows are no longer in «⋯»
   await p.getByTestId("draw-who").locator("visible=true").getByRole("button").click();
   await tid("menu-items").waitFor({ timeout: 3000 });
@@ -129,8 +129,8 @@ exports.run = async (h) => {
   const bare = await tid("menu-items").evaluate((m) => [...m.querySelectorAll('[role="menuitem"]')].filter((e) => !e.querySelector("svg")).map((e) => (e.textContent || "").trim()));
   h.expect(bare.length === 0, `#4281: every item of «⋯» has its icon (without: ${bare.join(", ")})`);
   if (/Удалить замер/.test(items)) h.expect(last.text === "Удалить замер" && last.line, `#4100: «Удалить замер» last, after a line (${JSON.stringify(last)})`);
-  if (!wide) await p.getByText(/^Свойства$/).last().click();
-  else await pressEscUntilClosed(p, tid("menu-items"));
+  await pressEscUntilClosed(p, tid("menu-items")); // #4793: no «Свойства» row in «⋯» — the picked gutter's window is a double tap on it (the column is already there from 820)
+  if (!wide) { await pastDoubleTap(p); await doubleTap(p, mid[0], mid[1]); }
   await tid("attr-ends").waitFor({ timeout: 5000 });
   h.expect(/^Gutter end · [LR]$/.test((await tid("attr-end-0").or(tid("attr-end-1")).first().innerText()).trim()), "#4100: «Gutter end · L/R» rows in the gutter's window");
   await tid("attr-end-0").or(tid("attr-end-1")).first().getByRole("button").first().click();
@@ -190,7 +190,7 @@ exports.run = async (h) => {
 
   // — «Водосток»: two quick taps on a gutter put ONE downspout (no double tap with this tool)
   await pastDoubleTap(p);
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   const before = (await els()).filter((e) => e.kind === "downspout").length;
   const run1 = await svg().locator('[id^="halo-"], [id^="face-"]').first().boundingBox();
   const at = [run1.x + run1.width * 0.3, run1.y + run1.height / 2];
