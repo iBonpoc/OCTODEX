@@ -113,7 +113,6 @@ describe("nested corners: the whole app (#4098)", () => {
     "ui/figures.tsx": 2, // outer: the FigureRow card (114) and the TimeSlot card (290)
     "ui/templates/parts.tsx": 1, // outer: the template's framed preview
     "ui/statTile.tsx": 1, // outer: the tile
-    "ui/summaryPlate.tsx": 1, // outer: the canvas plate (#4750, DS §19а: `radius.card`)
     "ui/toolbar.tsx": 2, // outer: the toolbar plate (`radius.card`) and its long-press tip (`radius.tip`) (#4750)
     "ui/mainStep.tsx": 1, // outer: the step's card
     "ui/collapsible.tsx": 1, // exception 2: the small preview at the row's end
