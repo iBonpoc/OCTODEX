@@ -1,6 +1,6 @@
 /** Company profile ↔ database rows (companies, company_secrets, company_licenses, company_contacts). */
 import { DOC_LANGS } from "@/i18n/translate";
-import type { Address, Company, CompanyContact, CompanyLicense, EntityType, LicenseKind } from "@/data/types";
+import type { Address, Company, CompanyContact, CompanyLicense, EntityType, LicenseKind, PayWay, PayWayKind } from "@/data/types";
 import { validZone } from "@/features/zone";
 import { cleanTerms, termsByLangFrom } from "@/features/estimateTerms";
 
@@ -24,7 +24,7 @@ export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], 
   // old single text is the English one
   const byLang = termsByLangFrom(est.terms_by_lang);
   if (est.terms_by_lang === undefined && !byLang.en && typeof est.terms === "string" && est.terms.trim()) byLang.en = cleanTerms(est.terms)!.trim();
-  const pay = (r.payment_settings ?? {}) as { zelle?: string; check_payable_to?: string; invoice_due_days?: unknown };
+  const pay = (r.payment_settings ?? {}) as { zelle?: string; check_payable_to?: string; invoice_due_days?: unknown; methods?: unknown };
   const onb = (r.onboarding_state ?? {}) as { skipped?: string[] };
   const mailing = addr(r, "mailing_address_");
   return {
@@ -51,11 +51,76 @@ export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], 
     scheduleSettings: (r.schedule_settings as Company["scheduleSettings"] | null) ?? undefined,
     businessHours: (r.business_hours as Company["businessHours"] | null) ?? undefined,
     estimate: { validDays: est.valid_days ?? 7, depositBps: est.deposit_bps === undefined ? 1000 : est.deposit_bps, terms: est.terms, termsByLang: byLang },
-    payment: { zelle: pay.zelle, checkPayableTo: pay.check_payable_to, ...dueDaysFrom(pay.invoice_due_days) },
+    payment: { zelle: pay.zelle, checkPayableTo: pay.check_payable_to, ...dueDaysFrom(pay.invoice_due_days), ...payWaysFrom(pay.methods) },
     licenses: licenses.map(licenseFromDb),
     contacts: contacts.sort((a, b) => Number(a.position ?? 0) - Number(b.position ?? 0)).map(contactFromDb),
     skipped: onb.skipped ?? [],
   };
+}
+
+// ---- #4858: the company's ways to be paid (payment_settings.methods) ----------------------------------------------------
+const PAY_WAY_KINDS: readonly PayWayKind[] = ["zelle", "venmo", "cash_app", "paypal", "check", "other"];
+/** the same shape the server checks (app.pay_ways_ok): a bad way is left out, never a crash; at most 12 */
+export function payWaysFrom(v: unknown): { ways?: PayWay[] } {
+  if (!Array.isArray(v)) return {};
+  const seen = new Set<string>();
+  const ways: PayWay[] = [];
+  for (const w of v) {
+    if (!w || typeof w !== "object") continue;
+    const o = w as Record<string, unknown>;
+    const kind = PAY_WAY_KINDS.find((k) => k === o.kind);
+    const id = typeof o.id === "string" ? o.id : "";
+    if (!kind || !id || id.length > 40 || seen.has(id) || typeof o.on !== "boolean") continue;
+    const label = typeof o.label === "string" ? cleanPayText(o.label, 40) || undefined : undefined;
+    if (kind === "other" && !label) continue;
+    seen.add(id);
+    ways.push({ id, kind, on: o.on, ...(typeof o.handle === "string" && cleanPayText(o.handle, 120) ? { handle: cleanPayText(o.handle, 120) } : {}), ...(kind === "other" ? { label } : {}) });
+    if (ways.length === 12) break;
+  }
+  return { ways };
+}
+/** a text the client sees, as the server takes it (app.pay_text / the CHECKs of 20261220140000): control characters, line
+ *  and paragraph separators and invisible direction marks become one space; trimmed; cut to max characters without splitting
+ *  an emoji (a lone surrogate in JSON the server refuses). One refused way would drop the whole company.save or a payment. */
+export function cleanPayText(v: string | undefined, max: number): string {
+  const one = (v ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, " ").trim();
+  return Array.from(one).slice(0, max).join("").trim();
+}
+
+/** #4858, rule 16: the old field typed on a screen that does not know the list yet (or saved by an older phone) differs from the
+ *  list's first switched-on way of that kind — the typed one wins, into the list: that way gets it, or a new switched-on way is
+ *  added; cleared — that way is switched off. Never a silent «Saved» that keeps the old handle. */
+function withOldField(ways: PayWay[], kind: "zelle" | "check", typed: string | undefined): PayWay[] {
+  const want = cleanPayText(typed, 120);
+  const i = ways.findIndex((w) => w.kind === kind && w.on && cleanPayText(w.handle, 120));
+  const now = i >= 0 ? cleanPayText(ways[i].handle, 120) : "";
+  if (want === now) return ways;
+  if (!want) return ways.map((w, j) => (j === i ? { ...w, on: false } : w));
+  if (i >= 0) return ways.map((w, j) => (j === i ? { ...w, handle: want } : w));
+  const used = new Set(ways.map((w) => w.id));
+  let id = `${kind}-1`;
+  for (let k = 2; used.has(id); k++) id = `${kind}-${k}`;
+  return [...ways, { id, kind, handle: want, on: true }];
+}
+
+/** what goes to payment_settings: the list (when the phone has one) and the old keys — from the list's first switched-on
+ *  Zelle / check (older phones and the server's fallback read them, rule 16); no list — the old keys as typed. Only what the
+ *  server takes (app.pay_ways_ok): ids 1–40 and unique, «Other» with its name, ≤ 12, clean text. */
+export function payWaysToDb(p: Company["payment"]): Row {
+  const n = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
+  if (!p.ways) return { zelle: n(p.zelle), check_payable_to: n(p.checkPayableTo) };
+  const ways = withOldField(withOldField(p.ways, "zelle", p.zelle), "check", p.checkPayableTo);
+  const ids = new Set<string>();
+  const methods = ways
+    .filter((w) => {
+      const ok = !!w.id && w.id.length <= 40 && !ids.has(w.id) && (w.kind !== "other" || !!cleanPayText(w.label, 40));
+      if (ok) ids.add(w.id);
+      return ok;
+    })
+    .slice(0, 12)
+    .map((w) => ({ id: w.id, kind: w.kind, on: w.on, handle: cleanPayText(w.handle, 120) || null, ...(w.kind === "other" ? { label: cleanPayText(w.label, 40) } : {}) }));
+  const first = (k: PayWayKind) => methods.find((w) => w.kind === k && w.on && w.handle)?.handle ?? null;
+  return { methods, zelle: first("zelle"), check_payable_to: first("check") };
 }
 
 const licenseFromDb = (r: Row): CompanyLicense => ({
@@ -104,7 +169,7 @@ export function companyToDb(c: Company, stored: Row, tzChanged?: boolean) {
     contract_settings: { ...((stored.contract_settings as Row) ?? {}), insurance: c.insurance, cancel_email: n(c.cancelEmail) },
     estimate_settings: { ...((stored.estimate_settings as Row) ?? {}), valid_days: c.estimate.validDays, deposit_bps: c.estimate.depositBps, ...termsToDb(c) },
     // #3866: the terms only when the phone knows them (an older build's op never resets another admin's choice)
-    payment_settings: { ...((stored.payment_settings as Row) ?? {}), zelle: n(c.payment.zelle), check_payable_to: n(c.payment.checkPayableTo), ...(c.payment.invoiceDueDays !== undefined ? { invoice_due_days: invoiceDueDaysOf(c.payment.invoiceDueDays) } : {}) },
+    payment_settings: { ...((stored.payment_settings as Row) ?? {}), ...payWaysToDb(c.payment), ...(c.payment.invoiceDueDays !== undefined ? { invoice_due_days: invoiceDueDaysOf(c.payment.invoiceDueDays) } : {}) },
     onboarding_state: { ...((stored.onboarding_state as Row) ?? {}), skipped: c.skipped },
     // whom new leads go to: not here — company.save sends it by its own request (assigneeToSend, Р-7)
     lead_settings: { ...((stored.lead_settings as Row) ?? {}), ...(c.leadSettings ?? {}) },
