@@ -13,7 +13,7 @@ import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from "re
 import { component, drawing as dt, font, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { haptics } from "@/ui/haptics";
-import { glideAt, pullIn, settleAt, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
+import { glideAt, pullIn, settleAt, fitsIn, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useSheetHold } from "@/ui/overlays";
 
@@ -268,8 +268,10 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
     const close = Math.abs(k - at) * tick < near;
     // the division under the centre: its own mark red, thin as it is (founder 09.12: «тонкая красная линия по центру рулетки»; rule 2 — `tape.value`)
     drawn.push(<Line key={`m${k}`} x1={x} y1={0} x2={x} y2={H * m.h} stroke={on ? c.tape.value : c.ink} strokeWidth={m.bold ? dt.runW / 2 : component.hairline} />);
-    if (m.frac) {
-      const fs = m.big ? font.size.heading : m.row ? font.size.micro : font.size.caption;
+    // a label the edge would cut is not drawn at all (#4909 п.5: «9/16» → «9/»)
+    const fsF = m.big ? font.size.heading : m.row ? font.size.micro : font.size.caption;
+    if (m.frac && fitsIn(x, textWidth(m.frac, fsF), w)) {
+      const fs = fsF;
       drawn.push(
         <SvgText
           key={`f${k}`}
