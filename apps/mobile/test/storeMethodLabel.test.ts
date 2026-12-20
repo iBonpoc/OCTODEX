@@ -49,6 +49,7 @@ import type { DB, ID, PaymentMethod } from "../src/data/types";
 type Value = {
   db: DB;
   mode: string;
+  payVisit: (visitId: ID, method: PaymentMethod, methodLabel?: string) => unknown;
   payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => unknown;
   recordPayment: (invoiceId: ID, amountCents: number, method: PaymentMethod, reference?: string, fromClient?: boolean, methodLabel?: string) => unknown;
 };
@@ -69,11 +70,12 @@ afterEach(() => {
   Object.assign(auth, { session: null, userId: null, company: null });
 });
 
-const openCloud = async () => {
+const openCloud = async (mutate: (db: DB) => DB = (d) => d, role = "owner") => {
+  Object.assign(auth, { company: { companyId: "c1", role, companyName: "Co" } });
   const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
   await settle();
   expect(valueOf(r).mode).toBe("cloud");
-  server.loads[0]!(makeSeed());
+  server.loads[0]!(mutate(makeSeed()));
   for (let i = 0; i < 40 && !valueOf(r).db.invoices.length; i++) {
     await settle();
     await wait(20);
@@ -126,5 +128,31 @@ describe("unit:storeMethodLabel — #4858 PR3а", () => {
     const p = valueOf(r).db.payments.find((x) => !before.payments.some((y) => y.id === x.id));
     expect(p).toMatchObject({ method: "other", methodLabel: "Wise" });
     expect(await sent("estimate.deposit")).toMatchObject({ method: "other", methodLabel: "Wise" });
+  });
+  const halfDeposit = (d: DB): DB => ({ ...d, estimates: d.estimates.map((e) => (e.id === "e5" ? { ...e, depositPaidAt: undefined } : e)), invoices: d.invoices.map((i) => (i.id === "i5" ? { ...i, paidCents: 10000, paidAt: undefined } : i)) });
+  it("С5. ДАНО счёт задатка i5 сметы e5 оплачен частично. КОГДА задаток «Другое · Wise». ТОГДА платёж и payment.record несут «Wise» (путь через recordPayment)", async () => {
+    const r = await openCloud(halfDeposit);
+    const before = valueOf(r).db;
+    valueOf(r).payDeposit("e5", "other", false, "Wise");
+    await settle();
+    expect(newPayment(before, valueOf(r).db, "i5")).toMatchObject({ method: "other", methodLabel: "Wise" });
+    expect(await sent("payment.record")).toMatchObject({ method: "other", methodLabel: "Wise" });
+  });
+  it("С6. ДАНО продавец, счёт задатка i5 оплачен частично. КОГДА весь задаток «Другое · Wise». ТОГДА уходит estimate.deposit с «Wise»", async () => {
+    const r = await openCloud(halfDeposit, "sales");
+    const before = valueOf(r).db;
+    valueOf(r).recordPayment("i5", 24200, "other", undefined, false, "Wise");
+    await settle();
+    expect(newPayment(before, valueOf(r).db, "i5")).toMatchObject({ method: "other", methodLabel: "Wise" });
+    expect(await sent("estimate.deposit")).toMatchObject({ method: "other", methodLabel: "Wise" });
+  });
+  it("С7. ДАНО выезд v4 работы j5 с остатком. КОГДА мастер принимает оплату «Другое · Zelle Biz». ТОГДА платёж и visit.pay несут название", async () => {
+    const r = await openCloud();
+    const before = valueOf(r).db;
+    valueOf(r).payVisit("v4", "other", "Zelle Biz");
+    await settle();
+    const p = valueOf(r).db.payments.find((x) => !before.payments.some((y) => y.id === x.id));
+    expect(p).toMatchObject({ method: "other", methodLabel: "Zelle Biz" });
+    expect(await sent("visit.pay")).toMatchObject({ method: "other", methodLabel: "Zelle Biz" });
   });
 });
