@@ -70,7 +70,7 @@ function repo() {
   const C = commit("notes.md");
   return { d, O, A, B, C };
 }
-type Ev = { event_name: "workflow_run" | "workflow_dispatch"; ev?: string; res?: string; head?: string; title?: string; fakeRuns?: string };
+type Ev = { event_name: "workflow_run" | "workflow_dispatch"; ev?: string; res?: string; head?: string; title?: string; runs?: [string, string | null][] | "fail" };
 function runGate(d: string, main: string, tags: Record<string, string>, e: Ev) {
   git(d, "update-ref", "refs/remotes/origin/main", main);
   for (const [t, sha] of Object.entries(tags)) git(d, "tag", "-f", t, sha);
@@ -86,10 +86,13 @@ function runGate(d: string, main: string, tags: Record<string, string>, e: Ev) {
   });
   const out = join(d, ".out");
   writeFileSync(out, "");
-  // a fake gh (#4881): «how many live-or-green push Checks runs does a newer app commit have» = FAKE_RUNS; "fail" = GitHub unreadable
+  // a fake gh (#4881): the push Checks runs of a newer app commit (status, conclusion) from FAKE_JSON; the script's own `--jq` filter is run by
+  // real jq on it; "fail" = GitHub unreadable. Default: one run in progress
   mkdirSync(join(d, ".bin"));
-  writeFileSync(join(d, ".bin", "gh"), '#!/bin/bash\n[ "$FAKE_RUNS" = "fail" ] && exit 1\necho "${FAKE_RUNS:-1}"\n', { mode: 0o755 });
-  const log = execFileSync("bash", ["-e", "-c", script], { cwd: d, encoding: "utf8", env: { ...process.env, PATH: `${join(d, ".bin")}:${process.env.PATH}`, FAKE_RUNS: e.fakeRuns ?? "1", GITHUB_REPOSITORY: "o/r", GITHUB_OUTPUT: out, GH_REF: "refs/heads/main", GH_TOKEN: "x", RUN_TITLE: e.title ?? "" } });
+  const runs = e.runs ?? [["in_progress", null]];
+  writeFileSync(join(d, ".bin", "runs.json"), JSON.stringify({ workflow_runs: runs === "fail" ? [] : runs.map(([status, conclusion]) => ({ status, conclusion })) }));
+  writeFileSync(join(d, ".bin", "gh"), `#!/bin/bash\n[ "${runs === "fail" ? "1" : ""}" = "1" ] && exit 1\nwhile [ $# -gt 0 ]; do [ "$1" = "--jq" ] && { shift; expr="$1"; }; shift; done\njq -r "$expr" "${join(d, ".bin", "runs.json")}"\n`, { mode: 0o755 });
+  const log = execFileSync("bash", ["-e", "-c", script], { cwd: d, encoding: "utf8", env: { ...process.env, PATH: `${join(d, ".bin")}:${process.env.PATH}`, GITHUB_REPOSITORY: "o/r", GITHUB_OUTPUT: out, GH_REF: "refs/heads/main", GH_TOKEN: "x", RUN_TITLE: e.title ?? "" } });
   const o = Object.fromEntries(readFileSync(out, "utf8").trim().split("\n").filter(Boolean).map((l) => l.split("=") as [string, string]));
   return { ...o, log };
 }
@@ -139,35 +142,52 @@ describe("release.yml gate, run for real: the TestFlight batch = the commit the 
   it("a green push on A while the newer app commit B has NO live Checks (cancelled/red): A goes out", () => {
     const { d, A, B, O } = repo();
     try {
-      const r = runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, fakeRuns: "0" });
+      const r = runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, runs: [["completed", "cancelled"]] });
       expect(r).toMatchObject({ go: "true", sha: A, native: "false", web: "true" });
       expect(r.log).toContain("releasing this green commit");
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
-  it("a green push on A while B's Checks are running, waiting or green: B releases itself, A stays", () => {
+  it("a green push on A while B's Checks are running: B releases itself, A stays", () => {
     const { d, A, B, O } = repo();
     try {
-      const r = runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, fakeRuns: "1" });
+      const r = runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, runs: [["in_progress", null]] });
       expect(r).toMatchObject({ go: "false" });
       expect(r.log).toContain("a newer app commit on main releases itself");
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
+  it("a newer app commit that is only WAITING (queued/pending — the next merge replaces it) does not hold A back: A goes out (shift 62, same day)", () => {
+    const { d, A, B, O } = repo();
+    try {
+      const r = runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, runs: [["queued", null], ["pending", null]] });
+      expect(r).toMatchObject({ go: "true", sha: A, web: "true" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("a newer app commit whose Checks went RED releases nothing: A goes out; a GREEN one releases itself: A stays", () => {
+    const { d, A, B, O } = repo();
+    try {
+      expect(runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, runs: [["completed", "failure"]] })).toMatchObject({ go: "true", sha: A });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+    const r2 = repo();
+    try {
+      expect(runGate(r2.d, r2.B, { released: r2.O, "released-native": r2.O }, { event_name: "workflow_run", ev: "push", res: "success", head: r2.A, runs: [["completed", "success"]] })).toMatchObject({ go: "false" });
+    } finally { rmSync(r2.d, { recursive: true, force: true }); }
+  });
   it("GitHub unreadable: the old rule (a newer app commit releases itself) — never a release by guess", () => {
     const { d, A, B, O } = repo();
     try {
-      expect(runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, fakeRuns: "fail" })).toMatchObject({ go: "false" });
+      expect(runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: A, runs: "fail" })).toMatchObject({ go: "false" });
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
   it("newer commits that are only docs never hold the release back", () => {
     const { d, B, C, O } = repo();
     try {
-      expect(runGate(d, C, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: B, fakeRuns: "0" })).toMatchObject({ go: "true", sha: B, web: "true" });
+      expect(runGate(d, C, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "push", res: "success", head: B, runs: [["completed", "cancelled"]] })).toMatchObject({ go: "true", sha: B, web: "true" });
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
   it("the web never goes back: a green older commit already behind the released tag does not go out", () => {
     const { d, A, B } = repo();
     try {
-      expect(runGate(d, B, { released: B, "released-native": B }, { event_name: "workflow_run", ev: "push", res: "success", head: A, fakeRuns: "0" })).toMatchObject({ go: "false" });
+      expect(runGate(d, B, { released: B, "released-native": B }, { event_name: "workflow_run", ev: "push", res: "success", head: A, runs: [["completed", "cancelled"]] })).toMatchObject({ go: "false" });
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
   // #4506: the nightly starts at 10:17 UTC as a dispatch of Checks titled «Checks · nightly» (nightly=true) — the batch as after the cron
