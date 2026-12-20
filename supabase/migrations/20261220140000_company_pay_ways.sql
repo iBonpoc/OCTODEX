@@ -96,12 +96,12 @@ returns jsonb language sql immutable set search_path = '' as $$
                                  order by o)
                   from jsonb_array_elements(s -> 'methods') with ordinality x(w, o)
                  where w -> 'on' = 'true'::jsonb
-                   and (w ->> 'kind' = 'other' or nullif(btrim(w ->> 'handle'), '') is not null)), '[]'::jsonb)
+                   and (w ->> 'kind' = 'other' or app.pay_text(w ->> 'handle', 120) is not null)), '[]'::jsonb)
     when jsonb_typeof(s) = 'object' then
       (select coalesce(jsonb_agg(x.w order by x.o), '[]'::jsonb)
-         from (values (1, case when nullif(btrim(s ->> 'zelle'), '') is not null
+         from (values (1, case when app.pay_text(s ->> 'zelle', 120) is not null
                                then jsonb_build_object('kind', 'zelle', 'label', null, 'handle', app.pay_text(s ->> 'zelle', 120)) end),
-                      (2, case when nullif(btrim(s ->> 'check_payable_to'), '') is not null
+                      (2, case when app.pay_text(s ->> 'check_payable_to', 120) is not null
                                then jsonb_build_object('kind', 'check', 'label', null, 'handle', app.pay_text(s ->> 'check_payable_to', 120)) end)) x(o, w)
         where x.w is not null)
     else '[]'::jsonb end;
