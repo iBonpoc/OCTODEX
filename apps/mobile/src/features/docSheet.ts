@@ -147,6 +147,9 @@ table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .t tbody:last-child tr:last-child td { border-bottom: 0; }
 .t tr { break-inside: avoid; page-break-inside: avoid; }
 .t .sub td, .t .tot td { font-weight: 600; }
+.t .grp td { font-weight: 600; padding-top: ${mm(D.headingGapMm)}; border-bottom: ${pt(D.strongRulePt)} solid ${ink}; }
+.t .d1 td:first-child { padding-left: ${mm(D.cellPadHMm * 2)}; }
+.t .d { font-size: ${pt(small)}; color: ${mut}; margin-top: ${mm(D.linkOffsetMm)}; }
 .t .tot td:first-child { text-align: right; }
 .t .out td { color: ${mut}; }
 .t .me td { font-weight: 600; background: ${work ? D.work.tint : tint}; }
@@ -165,8 +168,14 @@ table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ways dt:first-of-type, .ways dt:first-of-type + dd { padding-top: 0; }
 .ways dt:last-of-type, .ways dd:last-of-type { border-bottom: 0; }
 .txt { white-space: pre-line; overflow-wrap: anywhere; }
+.end { break-inside: avoid; page-break-inside: avoid; }
+.sigs { display: grid; grid-template-columns: 1fr 1fr; column-gap: ${mm(D.colGapMm)}; margin-top: ${mm(D.headingGapMm)}; break-inside: avoid; page-break-inside: avoid; }
+.sig { display: grid; grid-template-columns: 1fr ${mm(D.sigDateMm)}; column-gap: ${mm(D.logoGapMm)}; align-items: start; }
+.sig .ln { height: ${mm(D.sigLineMm)}; border-bottom: ${pt(D.rulePt)} solid ${ink}; display: flex; align-items: flex-end; }
+.sig .ln svg { height: 100%; width: auto; }
+.sig .s { margin-top: ${mm(D.linkOffsetMm)}; }
 .changed { font-weight: 600; margin-bottom: ${mm(D.headingGapMm)}; }
-/* a module's pages at the end (docPages.ts pagesHtml: the Gutters drawing and its tables) — the same table look as the sheet's */
+/* a module's pages at the end (docPages.ts pagesHtml: its drawing and its tables) — the same table look as the sheet's */
 .attach h2 { font-size: ${pt(D.fontPt.heading)}; margin-bottom: ${mm(D.headingGapMm)}; }
 .attach .note { margin-top: ${mm(D.headingGapMm)}; }
 .attach table { width: 100%; border-collapse: collapse; margin-top: ${mm(D.blockPadMm)}; }
@@ -202,7 +211,7 @@ export interface SheetRow {
   /** cells' html, already safe */
   cells: string[];
   /** sub — a sum line of the table; tot — its total, the label on the right over the figures; out — not counted; me — this one */
-  kind?: "sub" | "tot" | "out" | "me";
+  kind?: "sub" | "tot" | "out" | "me" | "grp" | "d1" | "out d1";
 }
 /** 4 · a table: a filled header row, lines between rows; `cols` — the `<col>` classes (""= the flexible one); `num` — how many
  *  trailing columns are numbers (they and their headers stand on the right) */
@@ -210,7 +219,12 @@ export function sheetTable({ cols, head, rows, num }: { cols: string[]; head: st
   const isNum = (i: number, n: number) => i >= n - num;
   const th = head.map((h, i) => `<th${isNum(i, head.length) ? ` class="n"` : ""}>${esc(h)}</th>`).join("");
   const tr = rows
-    .map((r) => `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map((c, i) => `<td${isNum(i, r.cells.length) ? ` class="n"` : ""}>${c}</td>`).join("")}</tr>`)
+    .map((r) => {
+      // a row with fewer cells (a group's name, a subtotal) — its first cell spans the columns it leaves out
+      const span = cols.length - r.cells.length + 1;
+      const td = (c: string, i: number) => `<td${i === 0 && span > 1 ? ` colspan="${span}"` : ""}${isNum(i, r.cells.length) && !(r.kind === "grp") ? ` class="n"` : ""}>${c}</td>`;
+      return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map(td).join("")}</tr>`;
+    })
     .join("");
   return `<table class="t"><colgroup>${cols.map((c) => (c ? `<col class="${c}">` : "<col>")).join("")}</colgroup><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
 }
@@ -244,6 +258,8 @@ export interface SheetInput {
   /** «Page {n} of {m}» split around the two numbers */
   pageLabel: [string, string, string];
   family?: SheetFamily;
+  /** the small text size — an estimate is a contract: not below `contract.minPt` (#1324) */
+  small?: number;
 }
 
 /** the company's one phone on a document: its own, else the first contact's — the header and «Questions» show the same number */
@@ -271,7 +287,7 @@ export function sheetPage(x: SheetInput): string {
   const foot = [x.company.name || APP_NAME, title].filter(Boolean).join("  ·  ");
   return `<!doctype html><html lang="${esc(x.lang)}"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
-${sheetCss({ tint, family: x.family, pageLabel: x.pageLabel })}
+${sheetCss({ tint, family: x.family, pageLabel: x.pageLabel, small: x.small })}
 </style></head><body class="sheet">
 <table class="frame"><tfoot><tr><td><div class="room"></div></td></tr></tfoot><tbody><tr><td>
 ${header(x.company, x.kind, x.number, x.dateLine)}

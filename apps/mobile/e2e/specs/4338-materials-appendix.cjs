@@ -106,7 +106,7 @@ exports.run = async (h) => {
     return docHtml("Invoice");
   };
   const on = await invoicePdf();
-  h.expect(/Materials/.test(on) && on.indexOf("Materials") > on.indexOf("Balance due"), "the invoice PDF: the appendix at the end");
+  h.expect(/Materials/.test(on) && on.indexOf("Invoice total") > 0 && on.indexOf("Materials") > on.indexOf("Invoice total"), "the invoice PDF: the appendix at the end (after the work's «Invoice total», #4852 v7)");
   h.expect(!/order only/i.test(on), "the invoice appendix: no order-only part");
 
   // the settings: «in the invoice» on by default; off → no appendix

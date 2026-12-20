@@ -122,7 +122,9 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.length > 0)) return setPdfOpen(true);
     setPdfOpen(false);
     const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
-    saveEstimatePdf(estimateHtml(p, { lang: p.lang }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
+    // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
+    const signUrl = e.token && !e.linkRevokedAt && e.status !== "draft" ? clientLink(e.token) : undefined;
+    saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
   };
 
   // #1412: one main button (the next step) and «⋯» with the rest in Б4's order (Изменить, PDF, the rest; the dangerous last; «…» where a
