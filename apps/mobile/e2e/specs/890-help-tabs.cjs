@@ -43,5 +43,10 @@ exports.run = async (h) => {
   await help("").waitFor({ timeout: 8000 });
   await help("").click();
   await h.sheet().getByText(/Ваш день: ближайший выезд/).waitFor({ timeout: 5000 });
+  await p.keyboard.press("Escape");
+  await h.go("/visits");
+  await help("Ещё сегодня").waitFor({ timeout: 8000 });
+  await help("Ещё сегодня").click();
+  await h.sheet().getByText(/Остальные выезды на сегодня по порядку/).waitFor({ timeout: 5000 });
   await h.shot("help-tabs");
 };
