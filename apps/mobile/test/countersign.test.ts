@@ -140,9 +140,9 @@ describe("HIS (CA salesperson registration): a warning, never a block", () => {
 });
 
 describe("the client link: valid until, revoked (founder 05.11)", () => {
-  it("valid until = today + the company's days; 7 by default", () => {
+  it("valid until = today + the company's days; 15 by default (#4989, was 7)", () => {
     const now = new Date("2026-11-05T23:30:00-08:00"); // 11:30 PM in Los Angeles (the demo company)
-    expect(validUntilFor(null, now)).toBe("2026-11-12");
+    expect(validUntilFor(null, now)).toBe("2026-11-20");
     expect(validUntilFor({ estimate: { validDays: 3, depositBps: null } }, now)).toBe("2026-11-08");
   });
   it("«today» is the company's day (П4b): 11:30 PM in LA is already Nov 6 in New York and in UTC", () => {
