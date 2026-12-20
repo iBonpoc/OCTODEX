@@ -32,11 +32,11 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   // С1: the empty estimate — the four buttons in its card
   await tid("est-add-grid").waitFor({ timeout: 8000 });
-  h.expect((await count('[data-testid="est-add-end"]')) === 0, "С1 the empty estimate: no «＋ Раздел · Шаблон» under a list");
+  h.expect((await count('[data-testid="est-add-row-loose"]')) === 0, "С1 the empty estimate: no row under a list");
   await at("addLoose", line.addCustom(h, "Loose one", 10));
-  await tid("est-add-end").waitFor({ timeout: 5000 });
+  await tid("est-add-row-loose").waitFor({ timeout: 5000 });
   h.expect((await count('[data-testid="est-add-grid"]')) === 0, "С1 with a line: the 2 × 2 grid is gone from over the list");
-  h.expect((await count('[data-testid="est-add-end"] [data-testid="est-add-section"]')) === 1 && (await count('[data-testid="est-add-end"] [data-testid="est-from-template"]')) === 1, "С1 «＋ Раздел · Шаблон» under the last group");
+  h.expect((await count('[data-testid="est-add-row-loose"] [data-testid="est-add-section"]')) === 1 && (await count('[data-testid="est-add-row-loose"] [data-testid="est-from-template"]')) === 1, "С1 «＋ Раздел · Шаблон» stand in the last group's row of four (#4892)");
   h.expect((await count('[data-testid="est-add-row-loose"]')) === 1, "С1 the list's own «＋ Позиция · Каталог» at its end");
   await h.shot("4590-one-line");
 
