@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { canSeeClientLink } from "@/features/estimateSign";
+import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Platform, View } from "react-native";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
@@ -313,7 +313,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     else afterStart.current = go;
   };
   // #1112: the lead's client to be (not in the store until «Готово»)
-  const pendingLead = leadPlan?.pending && customerId === leadPlan.customerId && !db.customers.some((c) => c.id === customerId) ? leadPlan : undefined;
+  // #4841: also a client that exists already but has no property for the lead: the property is made at «Готово» (the link, `lead.link`)
+  const pendingLead = leadPlan?.pending && customerId === leadPlan.customerId && (!db.customers.some((c) => c.id === customerId) || !db.properties.some((p) => p.id === leadPlan.propertyId)) ? leadPlan : undefined;
   const customer = db.customers.find((c) => c.id === customerId) ?? pendingLead?.customer;
   const property = db.properties.find((p) => p.id === propertyId) ?? db.properties.find((p) => p.customerId === customerId) ?? (pendingLead && propertyId === pendingLead.propertyId ? pendingLead.property : undefined);
   const option = doc.options[Math.min(cur, doc.options.length - 1)]!;
@@ -1060,7 +1061,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
     const stale = !!existing?.doc && !!customer && JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc);
     if (existing && (keptAside || doneAction({ existing: true, dirty, stale, status: existing.status }) === "close")) {
-      if (send && canSeeClientLink(store.role)) return void router.replace(`/estimate/${estimateId}?send=1`);
+      if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
       return void back();
     }
     // #1138: the main button stays active (DS §11 п.3, the director's review of #1169): where the tech may not make one, it says why
@@ -1094,6 +1095,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const catalogUndos = writeCatalog(settled.newItems);
     // #1112: the lead's client is made now, with the estimate (the ids the builder showed; a client made meanwhile — that one)
     const made = pendingLead && params.leadId ? store.leadEstimateTarget(params.leadId, { customerId: customer.id, propertyId: property.id }) : null;
+    // #4841: the estimate goes to a client that exists already (found by the lead's phone / email, or chosen): the lead goes with it — no second client
+    const linkUndo =
+      !pendingLead && !existing && params.leadId && customer && db.leads.some((l) => l.id === params.leadId && !l.customerId) ? store.linkLeadToClient(params.leadId, customer.id) : null;
     const undo =
       pendingLead && !made
         ? NO_UNDO
@@ -1105,18 +1109,18 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
     if (undo === NO_UNDO) {
-      made?.undo();
-      for (const u of catalogUndos) u();
+      store.undoTogether([...(made ? [made.undo] : []), ...(linkUndo ? [linkUndo] : []), ...catalogUndos])();
       savingRef.current = false;
       return void toast.show(t("k1.refused"));
     }
     // saved: the store holds it now. «Отменить» on the toast takes the saved estimate back out of the store; the builder
     // is closed by then, so its content does not come back as a draft (#860)
     dropDraft();
-    const saved = store.online ? t("ue.saved", { name: customer.name }) : t("offline.queued");
+    const linkedNow = !!linkUndo && linkUndo !== NO_UNDO;
+    const saved = store.online ? (linkedNow ? t("ue.savedLinked", { name: customer.name }) : t("ue.saved", { name: customer.name })) : t("offline.queued");
     // the estimate and its new price-list items: all of them go back or none (the director's 4th review Б2)
-    toast.show(settled.newItems.length ? `${saved} · ${t("est.row.catalogAdded")}` : saved, store.undoTogether([...(made ? [made.undo] : []), ...catalogUndos, undo]));
-    router.replace(`/estimate/${estimateId}${send && canSeeClientLink(store.role) ? "?send=1" : ""}`);
+    toast.show(settled.newItems.length ? `${saved} · ${t("est.row.catalogAdded")}` : saved, store.undoTogether([...(made ? [made.undo] : []), ...(linkedNow ? [linkUndo] : []), ...catalogUndos, undo]));
+    router.replace(`/estimate/${estimateId}${send && canSeeClientLinkOf(db, store.role, existing) ? "?send=1" : ""}`);
   };
 
   /** #2381 §11 п.1: opened with the edits of an estimate that got signed meanwhile, saved on another phone or deleted — asked ONCE
@@ -1215,7 +1219,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const totalById = new Map(act.map((l, i) => [l.id, totals.lineTotals[i] ?? 0] as const));
 
   /** sending is the office's (#1113): the tech's bar keeps «Готово» only; the office's — «Готово · Отправить» (#2935) */
-  const canSend = canSeeClientLink(store.role);
+  const canSend = canSeeClientLinkOf(db, store.role, existing);
   // «сохранено 8:19» (DS §12.12 №5): the version's own save mark; another day — the day
   // (an estimate saved before the mark existed: the time it was sent — the type's own fallback)
   const savedIso = existing?.doc?.savedAt ?? existing?.savedAt ?? existing?.sentAt;

@@ -5118,6 +5118,8 @@ select tst.ok((select status from public.memberships where user_id = 'a5000000-0
 -- #3395 (spec 52 §15.9 п.4): Tom signed in with Apple — his token must outlive delete_account (step 2a revokes, then drops it)
 :as_super
 insert into app.apple_tokens (user_id, client_id, refresh_token) values ('a5000000-0000-4000-8000-000000000001', 'com.example.app', 'rt-tom');
+-- #4929 (20261220120000): the language the app wrote is gone with the rest of the profile
+update public.users set locale = 'ru' where id = 'a5000000-0000-4000-8000-000000000001';
 -- delete Tom
 :as_tom50
 select tst.fresh(2);
@@ -5127,6 +5129,7 @@ select tst.ok((select count(*) = 1 from app.apple_tokens where user_id = 'a50000
               'T50 #3395 delete_account leaves the Apple token for step 2a (no cascade, no erase)');
 select tst.ok((select every(status = 'deleted' and deleted_at is not null and title is null and not share_location) from public.memberships where user_id = 'a5000000-0000-4000-8000-000000000001'), 'his membership is deleted');
 select tst.ok((select full_name = 'Deleted user' and email = 'deleted+a5000000-0000-4000-8000-000000000001@deleted.invalid' and phone is null and deleted_at is not null from public.users where id = 'a5000000-0000-4000-8000-000000000001'), 'the profile is anonymised');
+select tst.ok((select locale = 'en' from public.users where id = 'a5000000-0000-4000-8000-000000000001'), 'T4929 the erased profile keeps no language (locale back to en)');
 select tst.ok((select count(*) from public.member_prefs where user_id = 'a5000000-0000-4000-8000-000000000001') = 0, 'his settings are gone');
 select tst.ok((select every(revoked_at is not null) from public.member_signatures where user_id = 'a5000000-0000-4000-8000-000000000001'), 'his signature is revoked (kept on signed documents)');
 select tst.ok((select count(*) from public.notes where body = 'Tom private 50') = 0, 'his private note is gone');
@@ -25077,6 +25080,93 @@ select tst.ok(not has_function_privilege('anon', 'public.publish_estimate_link(u
           and has_function_privilege('authenticated', 'public.publish_estimate_link(uuid)', 'EXECUTE'), 'T4828 not for anon (rule 18)');
 rollback;
 \echo 'T4828 publish_estimate_link'
+
+-- T4901 (#4901): the person's language is their own — they write public.users.locale of their own row; a teammate reads it
+-- (the work order is printed in the crew's language), nobody writes another person's; only en / es / ru
+begin;
+:as_tech_a
+update public.users set locale = 'es' where id = 'a0000000-0000-0000-0000-000000000003';
+select tst.ok((select locale from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 'es', 'T4901 my own language is written');
+select tst.fails($q$update public.users set locale = 'fr' where id = 'a0000000-0000-0000-0000-000000000003'$q$, 'T4901 only en / es / ru');
+update public.users set locale = 'ru' where id = 'a0000000-0000-0000-0000-000000000004';
+:as_owner_a
+select tst.ok((select locale from public.users where id = 'a0000000-0000-0000-0000-000000000004') = 'en', 'T4901 another person''s language is not written (not even by a teammate)');
+update public.users set locale = 'ru' where id = 'a0000000-0000-0000-0000-000000000003';
+select tst.ok((select locale from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 'es', 'T4901 the owner does not write a worker''s language either; the teammate reads it');
+:as_owner_b
+select tst.ok((select count(*) from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 0, 'T4901 another company does not read it');
+-- a subcontractor reads a colleague's language only with a shared visit (app.sees_user) — none here
+:as_super
+update public.memberships set role = 'subcontractor' where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000004';
+delete from public.visit_assignees where user_id = 'a0000000-0000-0000-0000-000000000004';
+:as_tech2_a
+select tst.ok(not exists (select 1 from public.users where id = 'a0000000-0000-0000-0000-000000000003'), 'T4901 a subcontractor without a shared visit does not read a colleague''s language');
+-- nobody signed in reads it
+:as_super
+select tst.ok(not has_column_privilege('anon', 'public.users', 'locale', 'SELECT'), 'T4901 anon does not read users.locale');
+rollback;
+\echo 'T4901 member locale'
+
+-- ---------------------------------------------------------------- T4930 (20261220120000): the sign-up takes only en / es / ru as the language
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4930000-0000-4000-8000-000000000001', 'fr4930@a.test', '{"full_name":"Fr Test","locale":"fr"}'),
+  ('a4930000-0000-4000-8000-000000000002', 'ru4930@a.test', '{"full_name":"Ru Test","locale":"ru"}'),
+  ('a4930000-0000-4000-8000-000000000003', 'none4930@a.test', '{"full_name":"No Locale"}'),
+  ('a4930000-0000-4000-8000-000000000004', 'empty4930@a.test', '{"full_name":"Empty","locale":""}');
+select tst.ok((select locale = 'en' from public.users where id = 'a4930000-0000-4000-8000-000000000001'), 'T4930 locale fr: the sign-up passes, the language is en');
+select tst.ok((select locale = 'ru' from public.users where id = 'a4930000-0000-4000-8000-000000000002'), 'T4930 locale ru: kept');
+select tst.ok((select locale = 'en' from public.users where id = 'a4930000-0000-4000-8000-000000000003'), 'T4930 no locale: en');
+select tst.ok((select locale = 'en' from public.users where id = 'a4930000-0000-4000-8000-000000000004'), 'T4930 an empty locale: en');
+rollback;
+\echo 'T4929 / T4930 the profile language: erased with the account, checked at sign-up ok'
+
+-- ---------------------------------------------------------------- T4846 (20261220100000): the client's link only for the sales person's own deal
+-- security-check on PR #4844: send_estimate / estimate_link gave the salesman the live token of ANOTHER person's estimate — by it
+-- portal_estimate opens the invoices, payments, the contract total and the client's contacts (closed for sales in #2075).
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c4846000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4846 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4846000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', '4846 Link St', 'Pasadena');
+-- 1: the office's estimate (not the salesman's deal); 2: the salesman's own (created_by = sales_a); both already sent, with a live link
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by, status) values
+  ('0e484600-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 office', 'a0000000-0000-0000-0000-000000000002', 'sent'),
+  ('0e484600-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 own', 'a0000000-0000-0000-0000-000000000005', 'sent'),
+  ('0e484600-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 office draft', 'a0000000-0000-0000-0000-000000000002', 'draft');
+select tst.set_token('0e484600-0000-4000-8000-000000000001', 't4846-office-token-aaaaaaaaaaaa');
+select tst.set_token('0e484600-0000-4000-8000-000000000002', 't4846-own-token-bbbbbbbbbbbbbbb');
+:as_sales_a
+select tst.fails_like($q$select public.send_estimate('0e484600-0000-4000-8000-000000000001')$q$, '%only the office or the director sends an estimate%',
+  'T4846 a salesman gets no link of another person''s estimate by send_estimate');
+select tst.fails_like($q$select public.estimate_link('0e484600-0000-4000-8000-000000000001')$q$, '%only the office or the director manages the client link%',
+  'T4846 … nor by estimate_link');
+select tst.ok(public.send_estimate('0e484600-0000-4000-8000-000000000002') = 't4846-own-token-bbbbbbbbbbbbbbb', 'T4846 his own deal: send_estimate gives the link');
+select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000002') = 't4846-own-token-bbbbbbbbbbbbbbb', 'T4846 his own deal: estimate_link gives the link');
+-- the text is the same as for an estimate that does not exist (nothing about whose it is)
+select tst.fails_like($q$select public.estimate_link('0e484600-0000-4000-8000-0000000000ff')$q$, '%only the office or the director manages the client link%',
+  'T4846 a missing estimate: the same refusal');
+-- the refusal comes BEFORE any write: another's draft stays a draft, and the phone's own token (p_token) is not stored
+select tst.fails_like($q$select public.send_estimate('0e484600-0000-4000-8000-000000000003', 't4846-sales-own-token-cccccccc')$q$, '%only the office or the director sends an estimate%',
+  'T4846 a salesman sending another''s draft with his own token: refused');
+:as_super
+select tst.ok((select status = 'draft' from public.estimates where id = '0e484600-0000-4000-8000-000000000003')
+          and not exists (select 1 from app.estimate_tokens where estimate_id = '0e484600-0000-4000-8000-000000000003'),
+  'T4846 … nothing was written: still a draft, no link stored');
+:as_office_a
+select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000001') = 't4846-office-token-aaaaaaaaaaaa', 'T4846 the office still gets any link (estimate_link)');
+select tst.ok(public.send_estimate('0e484600-0000-4000-8000-000000000001') = 't4846-office-token-aaaaaaaaaaaa', 'T4846 the office still gets any link (send_estimate)');
+select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000002') = 't4846-own-token-bbbbbbbbbbbbbbb', 'T4846 the office: the salesman''s estimate too');
+:as_owner_b
+select tst.fails($q$select public.estimate_link('0e484600-0000-4000-8000-000000000001')$q$, 'T4846 another company: no link');
+:as_super
+set role anon;
+select tst.fails($q$select public.send_estimate('0e484600-0000-4000-8000-000000000002')$q$, 'T4846 anon has no EXECUTE (send_estimate)');
+select tst.fails($q$select public.estimate_link('0e484600-0000-4000-8000-000000000002')$q$, 'T4846 anon has no EXECUTE (estimate_link)');
+reset role;
+rollback;
+\echo 'T4846 the client link of an estimate: sales only on their own deal ok'
 
 \echo 'ALL TESTS PASSED'
 

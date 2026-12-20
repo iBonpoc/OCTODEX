@@ -35,6 +35,9 @@ export interface Member {
   title?: string;
   /** CA home improvement salesperson registration number */
   hisNumber?: string;
+  /** #4901: the person's own language — the language of their app (public.users.locale, written by them only); the crew's papers
+   *  (the work order) are printed in it (rule 7). Unknown (demo people, an invitation) — absent; the server's default is en */
+  language?: import("@/i18n/translate").DocLang;
   /** E2b-2: the company owner (the only one who gives or takes the right to sign); absent in demo data → a director counts */
   isOwner?: boolean;
   /** wave 7б-2: shares their location during visits (server: memberships.share_location); unknown → not said */
