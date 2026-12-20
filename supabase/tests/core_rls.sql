@@ -25449,8 +25449,8 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['change_orders', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its five keys');
+              = array['billed_invoice_number', 'change_orders', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its six keys');
 select tst.ok((:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = (select contract_total_cents from public.jobs where id = tst.co_id('918', '31'))
           and (:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = 120000 + 45000,
   'T4918 the contract = the job''s contract today: $1,200.00 + $450.00');
@@ -25467,30 +25467,47 @@ select tst.ok((select count(*) from jsonb_array_elements(:'t4918_jt'::jsonb -> '
   'T4918 the invoices of this job only (not the other job''s)');
 select tst.ok(exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i
                        where i ->> 'kind' = 'deposit' and (i ->> 'sent')::boolean and (i ->> 'paid_cents')::bigint = 30000
-                         and i ->> 'paid_at' is not null and not (i ->> 'pending')::boolean and i ->> 'number' is not null)
+                         and i ->> 'paid_at' is not null and (i ->> 'pending_cents')::bigint = 0 and i ->> 'number' is not null)
           and exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i
                        where i ->> 'kind' = 'final' and not (i ->> 'sent')::boolean and i ->> 'number' is null and i ->> 'paid_at' is null),
   'T4918 a paid deposit has its paid_at; a draft final — no number, not sent');
 select tst.ok(:'t4918_jt'::jsonb::text not like '%cost%' and :'t4918_jt'::jsonb::text not like '%31000%'
           and :'t4918_jt'::jsonb::text not like '%"id"%' and :'t4918_jt'::jsonb::text not like '%' || tst.co_id('918', '31')::text || '%',
   'T4918 no cost, no id');
-select tst.ok((:'t4918_jt'::jsonb ->> 'credit_notes_cents')::bigint = 0, 'T4918 no earlier credit notes: 0');
--- a credit note of change order 1 (earlier, seq 1 < 2) counts; one of a later change order would not (fixture past the triggers)
+select tst.ok((:'t4918_jt'::jsonb ->> 'credit_notes_cents')::bigint = 0, 'T4918 no other credit notes: 0');
+-- this change order (sent) has no own invoice yet; change order 1's own invoice has its number on change order 1's page
+select tst.ok(:'t4918_jt'::jsonb -> 'billed_invoice_number' = 'null'::jsonb, 'T4918 not approved yet: no own invoice number');
+-- a credit note of change order 1 (another change order of the job) counts; this change order's own would not (fixture past the triggers)
 set session_replication_role = replica;
 insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents)
 values (tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '31'), tst.co_id('918', 'a1'), 'T4918-CN-1', 5000);
 set session_replication_role = origin;
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((public.portal_change_order(:'t4918_tok') -> 'job_total' ->> 'credit_notes_cents')::bigint = 5000,
-  'T4918 the earlier change order''s credit note: $50.00');
+  'T4918 another change order''s credit note: $50.00');
 reset role;
+-- this change order's own credit note is not counted (the page has it as credit_note); its own invoice gives its number
+set session_replication_role = replica;
+savepoint t4918_b;
+insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents)
+values (tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '31'), tst.co_id('918', 'a2'), 'T4918-CN-2', 700);
+update public.change_orders set billed_invoice_id = :'t4918_dep' where id = tst.co_id('918', 'a2');
+select tst.ok((select (r -> 'job_total' ->> 'credit_notes_cents')::bigint = 5000
+                      and r -> 'job_total' ->> 'billed_invoice_number' = (select number from public.invoices where id = :'t4918_dep')
+                 from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 its own credit note is not in credit_notes_cents; its own invoice''s number is billed_invoice_number');
+update public.invoices set status = 'void', void_reason = 'T4918' where id = :'t4918_dep';
+select tst.ok((select r -> 'job_total' -> 'billed_invoice_number' = 'null'::jsonb from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 a void own invoice: no number');
+rollback to savepoint t4918_b;
+set session_replication_role = origin;
 -- an ACH on its way on the final: pending
 insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
 values (tst.co_id('918', '01'), :'t4918_fin', tst.co_id('918', '21'), 'ach', 1000, 'pending', 't4918-ach');
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(exists (select 1 from jsonb_array_elements(public.portal_change_order(:'t4918_tok') -> 'job_total' -> 'invoices') i
-                       where i ->> 'kind' = 'final' and (i ->> 'pending')::boolean),
-  'T4918 a payment on its way: pending');
+                       where i ->> 'kind' = 'final' and (i ->> 'pending_cents')::bigint = 1000),
+  'T4918 a payment on its way: pending_cents $10.00');
 reset role;
 -- the early answers stay without job_total: a deleted change order, a cancelled job, a closed company (fixtures past the triggers)
 set session_replication_role = replica;

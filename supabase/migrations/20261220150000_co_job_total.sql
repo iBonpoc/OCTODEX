@@ -3,8 +3,8 @@
 -- improvement contract states the change of the price and its effect on the payment schedule.
 -- public.portal_change_order = 20261118020000 + one key at the end, job_total:
 --   {contract_total_cents, this_seq, change_orders: [{seq, number, cents, approved_at}],
---    invoices: [{number, kind, total_cents, paid_cents, credited_cents, due_date, paid_at, sent, pending}],
---    credit_notes_cents}
+--    invoices: [{number, kind, total_cents, paid_cents, credited_cents, due_date, paid_at, sent, pending_cents}],
+--    credit_notes_cents (the job's other change orders), billed_invoice_number}
 -- The token gives its own job only (j = the change order's job). No key for a closed company, an ended link, a deleted
 -- change order, a cancelled or deleted job — those return before, as ever. Never a cost, a markup, a note or an id.
 -- rule 16: create or replace, same signature, a key added; revoke / grant as before (anon reads by token, rule 18).
@@ -86,17 +86,23 @@ begin
                                                           where p.invoice_id = i.id and p.company_id = i.company_id
                                                             and p.status in ('succeeded', 'partially_refunded') and p.deleted_at is null) end,
                                    'sent', i.status = 'sent',
-                                   'pending', exists (select 1 from public.payments p
-                                                       where p.invoice_id = i.id and p.company_id = i.company_id
-                                                         and p.status = 'pending' and p.deleted_at is null))
+                                   -- what is on its way (an ACH not settled yet): the page holds and credits by the sum
+                                   'pending_cents', coalesce((select sum(p.amount_cents) from public.payments p
+                                                               where p.invoice_id = i.id and p.company_id = i.company_id
+                                                                 and p.status = 'pending' and p.deleted_at is null), 0))
                                  order by i.sent_at nulls last, i.created_at, i.id)
                             from public.invoices i
                            where i.job_id = j.id and i.company_id = co.company_id and i.kind in ('deposit', 'progress', 'final')
                              and i.status <> 'void' and i.deleted_at is null), '[]'::jsonb),
+    -- the credit notes of the job's OTHER change orders (this one's own is credit_note above) — as the app's payWay counts
     'credit_notes_cents', coalesce((select sum(n.amount_cents) from public.credit_notes n
                                       join public.change_orders x on x.id = n.change_order_id and x.company_id = n.company_id
-                                     where x.job_id = j.id and n.company_id = co.company_id and x.seq < co.seq
-                                       and x.status = 'approved' and x.deleted_at is null), 0));
+                                     where x.job_id = j.id and n.company_id = co.company_id and x.id <> co.id
+                                       and x.status = 'approved' and x.deleted_at is null), 0),
+    -- this change order's own invoice («a separate invoice INV-…»): its number while it stands (not void, not deleted)
+    'billed_invoice_number', (select nullif(b.number, '') from public.invoices b
+                               where b.id = co.billed_invoice_id and b.company_id = co.company_id
+                                 and b.status <> 'void' and b.deleted_at is null));
   return jsonb_build_object(
     'credit_note', v_cn,
     'status', co.status, 'number', co.number, 'reason', nullif(btrim(app.co_text_clean(co.reason, true)), ''),
