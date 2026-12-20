@@ -117,13 +117,7 @@ export const DEFAULT_TAX: TaxSettings = { enabled: false, rateBps: 0, groups: { 
 export interface CustomTotals extends OptionTotals {
   groupSubtotals: Record<LineGroup, number>;
   deposit: number;
-  /** CA limit for this total (lesser of 10% and $1,000) */
-  caDepositLimit: number;
-  depositOverCaLimit: boolean;
 }
-
-/** CA B&P §7159: deposit for a home improvement contract may not exceed the lesser of 10% and $1,000. */
-export const caDepositLimit = (totalCents: number): number => Math.min(roundCents(dec(totalCents).mul("0.1")), 100000);
 
 export function depositAmount(totalCents: number, rule: DepositSetting): number {
   if (rule.kind === "none" || totalCents <= 0) return 0;
@@ -185,8 +179,7 @@ export function computeCustomOption(option: CustomOption, s: CustomSettings): Cu
     if (!l.optional || l.selected) groupSubtotals[l.group] += totals.lineTotals[i]!;
   });
   const deposit = depositAmount(totals.total, s.deposit);
-  const limit = caDepositLimit(totals.total);
-  return { ...totals, groupSubtotals, deposit, caDepositLimit: limit, depositOverCaLimit: !!s.caHic && deposit > limit };
+  return { ...totals, groupSubtotals, deposit };
 }
 
 /**

@@ -257,7 +257,7 @@ jobs:
     # #4741 (queue stop 19.12, lead's decision): «сейчас только веб» (rule 27) — a PR does NOT build the phone bundles; they stay on main,
     # the nightly and a manual run, and on a PR that carries the label «натив» (put it, then push or re-run). The list «проверить на iPhone»
     # (#4698) says to bring the bundle back on PRs before the App Store round.
-    # #4871 (queue stop 20.12): a push to main does not build it either (only the web goes out now); the nightly and a manual run do.
+    # #4881 (queue stop 20.12): a push to main does not build it either (only the web goes out now); the nightly and a manual run do.
     if: needs.changes.outputs.app == 'true' && needs.changes.outputs.draft != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'натив')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -377,7 +377,7 @@ jobs:
             node e2e/run.cjs --no-build --all-layouts $SPECS
             exit $?
           fi
-          # a push to main (#4871): the smoke specs at 390 light, one job
+          # a push to main (#4881): the smoke specs at 390 light, one job
           if [ "$view" = "smoke" ]; then
             [ -n "$SPECS" ] || { echo "::error::view smoke without specs"; exit 1; }
             node e2e/run.cjs --no-build --width=390 --theme=light $SPECS
@@ -554,7 +554,7 @@ jobs:
           if [ "$docs" = true ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
           # #4741: a PR without the label «натив» builds no phone bundle (rule 27) — skipped is green there; on main, the nightly and a manual run it is not
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ contains(github.event.pull_request.labels.*.name, 'натив') }}" = "false" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
-          # #4871: a push to main builds no phone bundle either (the nightly and a manual run still do)
+          # #4881: a push to main builds no phone bundle either (the nightly and a manual run still do)
           if [ "${{ github.event_name }}" = "push" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
           # a draft PR without «к-влитию» (#3117 А): no bundle, no e2e (mode none above) — green on the quick checks
           if [ "${{ needs.changes.outputs.draft }}" = "true" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
