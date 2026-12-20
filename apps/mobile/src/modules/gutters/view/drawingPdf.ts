@@ -5,10 +5,13 @@
  * - for the crew: the drawing, every gutter along the wall and along the face, the corners' cut, the downspouts'
  *   fittings and the parts with their quantities — in the app's language (the company's own people).
  * The drawing is the sheet «как на бумаге» (#739, view/blueprint.ts) — the same one «Просмотр замера» shows — drawn by
- * the core (sheetSvg): the storey is a word («эт 2»), never a colour (rule 2). The page shell is the core's (docPage).
+ * the core (sheetSvg): the storey is a word («эт 2»), never a colour (rule 2). The page shell is the core's v7 sheet (#4914: `sheetPage`,
+ * DS §19.2б — the company's head, the footer on every page; the drawing and the tables as a module's pages `.attach`, as the appendices of an
+ * estimate, #4852): the client's family for the client, the work family for the crew.
  */
 import type { DictKey } from "@/i18n";
-import { docPage, esc, type DocOpts } from "@/features/docPdf";
+import { docPageLabel, type DocOpts } from "@/features/docPdf";
+import { esc, mapLink, sheetPage } from "@/features/docSheet";
 import type { PortalData } from "@/cloud/portal";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import type { Drawing } from "../geometry";
@@ -110,7 +113,6 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .join("")}</table>`
     : "";
   const title = t(crew ? "mod.gutters.pdf.titleCrew" : "mod.gutters.pdf.title");
-  const meta = [`${t("mod.gutters.pdf.date")}: ${x.date}`, x.who, x.address].filter(Boolean) as string[];
   // #495 а PR-2: the rain chains — their own rows (no size, elbows or bottom): «Downspout 1 · Rain Chain» and its length · storey
   const chainWord = t("mod.gutters.attr.kind.chain").replace("\n", " ");
   const chains = spec.chains?.length
@@ -118,8 +120,18 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .map((c) => `<tr><td><b>${esc(t("mod.gutters.view.houseDs", { n: c.n }))}</b> · ${esc(chainWord)}</td><td>${story ? esc(t("mod.gutters.story", { n: c.story })) : ""}</td><td class="r">${esc(len(c.lengthIn))}</td></tr>`)
         .join("")}</table>`
     : "";
-  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${chains}${outlets}${partsTable}${specTable}`;
-  return docPage({ title, meta, footer: [title, x.company.name].filter(Boolean).join(" · "), company: x.company, body, opts: x.opts });
+  // who and where under the head (the address a map link, DS §19.2б п.2); the drawing, then the tables — a module's pages (`.attach`)
+  const whoWhere = x.who || x.address ? `<section class="block"><div>${x.who ? `<b>${esc(x.who)}</b>` : ""}${x.who && x.address ? "<br>" : ""}${x.address ? mapLink([x.address]) : ""}</div></section>` : "";
+  const tables = `${runsTable}${corners}${ds}${chains}${outlets}${partsTable}${specTable}`;
+  return sheetPage({
+    lang: x.opts?.lang ?? "en",
+    kind: title,
+    dateLine: `${t("mod.gutters.pdf.date")}: ${x.date}`,
+    company: x.company,
+    pageLabel: docPageLabel(t as never),
+    family: crew ? "work" : "client",
+    blocks: [whoWhere, sheet ? `<div class="attach">${sheetSvg(sheet)}</div>` : "", tables ? `<div class="attach">${tables}</div>` : ""],
+  });
 }
 
 export const drawingPdfName = (kind: "client" | "crew", t: Tr, who?: string) =>
