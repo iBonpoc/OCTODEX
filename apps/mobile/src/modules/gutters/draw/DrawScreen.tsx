@@ -114,7 +114,7 @@ import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from ".
 import { ChecksSheet } from "./ChecksSheet";
 import { SameSheet } from "./SameSheet";
 import { sameDownspouts, sameGutters } from "../canvas/same";
-import { canvasNoPrice, checksCount, variantNoPrice } from "./checksPrice";
+import { variantNoPrice } from "./checksPrice";
 import { measurementTotal } from "../estimate";
 
 type Tool = "line" | "ds";
@@ -1987,8 +1987,7 @@ function DrawCanvas() {
   // #3459 PR2b (spec 79 §5.4): lines of the estimate with no price in the company's list — an item of «Проверить», for those who change
   // prices only (the card's rule); counted from the settled drawing too (С7)
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
-  const noPrice = useMemo(() => canvasNoPrice(store.role, settledParts.length ? measurementTotal(settledParts, store.db.catalog).noPrice : 0), [store.role, settledParts, store.db.catalog]);
-  const checksN = checksCount(hints.length, noPrice);
+  const checksN = hints.length;
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
   const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.code === "ds_load" && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
@@ -2466,12 +2465,6 @@ function DrawCanvas() {
         visible={checksOpen}
         hints={hints}
         kept={keptHints}
-        noPrice={noPrice}
-        // «Цены»: the module's prices; back on the canvas the count is the store's again (the drawing is already in it — rule 6)
-        onPrices={() => {
-          setChecksOpen(false);
-          router.push("/module/gutters/prices" as Href);
-        }}
         drawing={drawing}
         fmt={ch.lenFormat}
         onClose={() => { dsAfterChecks.current = null; sameAfterChecks.current = null; setChecksOpen(false); }}

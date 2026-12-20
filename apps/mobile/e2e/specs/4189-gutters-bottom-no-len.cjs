@@ -85,10 +85,11 @@ exports.run = async (h) => {
   await h.seed(KEY, st3);
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: /Проверить \d+/ }).waitFor({ timeout: 8000 });
-  await tid("draw-checks").click();
-  await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
-  await tid("draw-check-prices").first().waitFor({ timeout: 5000 });
+  // nothing to check (#4790: the canvas says nothing of prices): no «Проверить» on the plate; the sheet, opened by its address, says it is all right
+  await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
+  await h.go(`/module/gutters/draw?m=${M}&checks=1`);
+  await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
+  await tid("draw-check-none").waitFor({ timeout: 5000 });
   h.expect((await p.locator('[data-testid^="draw-check-ds_bottom_no_len:"]').count()) === 0, "#4191: a flex extension with no length — no hint");
   h.expect(!/без длины/.test(await tid("draw-checks-sheet").innerText()), "#4191: no «без длины» words");
   await h.shot("flex");
