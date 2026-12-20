@@ -1683,7 +1683,7 @@ export function StoreProvider({
         const made = madeOnQueue(op, prev);
         // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
         const touched = touchedBy(prev, next);
-        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), touched };
+        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}) };
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
           replaced = outboxRef.current[at]!;
@@ -4030,7 +4030,7 @@ export function StoreProvider({
       readNotices: () => {
         const ids = dbRef.current.notices.filter((n) => !n.read).map((n) => n.id);
         if (!ids.length) return;
-        mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => ({ ...n, read: true })) }), { k: "notice.read", ids });
+        mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => (n.read ? n : { ...n, read: true })) }), { k: "notice.read", ids }); // #5001: only the unread ones change (touched)
       },
       signEstimate: (id, path) =>
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)

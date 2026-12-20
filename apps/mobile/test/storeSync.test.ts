@@ -1076,6 +1076,8 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     convertLead: (leadId: string, text: string) => unknown;
     saveJobLine: (line: Omit<import("../src/data/types").JobLineItem, "totalCents">, isNew: boolean) => unknown;
     assignVisit: (visitId: string, userIds: string[]) => unknown;
+    setCompanyMaterialMarkup: (bps: number) => unknown;
+    readNotices: () => void;
   };
   const f = (r: Root<P>) => valueOf(r) as unknown as Full;
   /** #5001: the op of a real action fails «not now» three times over 10 minutes — stuck (the clock moved, not waited) */
@@ -1105,11 +1107,14 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     void v(r).refresh();
     await settle();
     // the server has not got the payment
-    server.loads.at(-1)!.resolve({ ...makeSeed(), invoices: before.invoices, payments: before.payments } as never);
+    const other = before.invoices.find((i) => i.id !== inv.id)!;
+    server.loads.at(-1)!.resolve({ ...makeSeed(), invoices: before.invoices.map((i) => (i.id === other.id ? { ...i, title: "Changed on the server" } : i)), payments: before.payments } as never);
     await settle();
     const d = f(r).db;
     expect(d.payments.map((p) => p.id)).toContain(paid.id);
     expect(d.invoices.find((i) => i.id === inv.id)!.paidCents).toBe(inv.totalCents);
+    // the other side: what the payment did not change is the server's (another invoice the server changed meanwhile)
+    expect(d.invoices.find((i) => i.id === other.id)!.title).toBe("Changed on the server");
     // conditions 1 and 4: the queue holds the ids of exactly what the payment changed — no record copies, no other list
     const item = (stored() as unknown as { op: { k: string }; touched?: Record<string, Record<string, string>> }[]).find((x) => x.op.k === "payment.record")!;
     expect(item.touched).toEqual({ invoices: { [inv.id.toLowerCase()]: "keep" }, payments: { [paid.id.toLowerCase()]: "keep" } });
@@ -1182,6 +1187,42 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     server.loads.at(-1)!.resolve(server0 as never);
     await settle();
     expect(f(r).db.visits.find((x) => x.id === visit.id)).toEqual(phoneVisit);
+  });
+  it("#5001 review №1: a stuck change of the company's markup — the markup and the catalog's prices both the server's (never half)", async () => {
+    // an item priced «as the company» (followCompanyMarkup moves it with the markup)
+    const seedM = () => { const s0 = makeSeed(); return { ...s0, costsVisible: true, catalog: s0.catalog.map((c) => ({ ...c, markupFromCompany: true })) }; };
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    server.loads.splice(0).forEach((d) => d.resolve(seedM() as never));
+    await settle();
+    const server0 = seedM();
+    const was = f(r).db.catalog;
+    f(r).setCompanyMaterialMarkup(4321);
+    await settle();
+    expect(f(r).db.catalog).not.toEqual(was); // the prices followed the markup on the phone
+    await stuckNow(r);
+    expect(v(r).stuckOps.map((o) => o.kind)).toEqual(["company.materialMarkup"]);
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(server0 as never);
+    await settle();
+    const d = f(r).db;
+    expect(d.company?.materialMarkupBps).toBe(server0.company?.materialMarkupBps);
+    expect(d.catalog).toEqual(server0.catalog);
+  });
+  it("#5001 review №3: reading the notices touches only the unread ones (a read one stays the server's)", async () => {
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const s0 = makeSeed();
+    const N = (id: string, read: boolean) => ({ id, kind: "deposit.paid", estimateId: "e1", invoiceId: "i1", customer: "Ann", depositCents: 100, at: AGO, read });
+    server.loads.splice(0).forEach((d) => d.resolve({ ...s0, notices: [N(U(41), false), N(U(42), true)] } as never));
+    await settle();
+    f(r).readNotices();
+    await settle();
+    const item = (stored() as unknown as { op: { k: string }; touched?: object }[]).find((x) => x.op.k === "notice.read")!;
+    expect(item.touched).toEqual({ notices: { [U(41)]: "keep" } });
   });
   it("an op that can still go holds the reload, as before", async () => {
     seedOutbox(ev("X", 1, { stuck: true, fails: 3, failSince: AGO }), ev("Y", 2));

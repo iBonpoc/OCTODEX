@@ -15,7 +15,8 @@
  * not lose it). What goes to the server does not change. Refused / dropped / taken back — the op leaves the queue and its records
  * are the server's at the next read (the «не сохранено» card compares with the server's copy, `clientConflict`).
  * The cost (accepted, director of shift 65): while my change of a record waits, another person's change of THAT record is not
- * seen; the read after my change goes shows both. Not here: the module data (#812), the photos (#4982) — own layers; a change of
+ * seen; the read after my change goes shows both. Also (review of #5001 №7): an op the server applied but whose answer was lost
+ * (a timeout, then «stuck») — what the server filled in (a receipt's number, a row version) is not seen until it goes again. Not here: the module data (#812), the photos (#4982) — own layers; a change of
  * role (`fresh`) and the company plan parked (`keepWhilePlanParked`, #4722) — store.tsx lays nothing over.
  */
 import type { DB } from "./types";
@@ -25,19 +26,28 @@ import { mineOf } from "./outboxOwner";
 type Rec = Record<string, unknown>;
 const idOf = (r: unknown) => (r && typeof r === "object" && typeof (r as Rec).id === "string" ? ((r as Rec).id as string).toLowerCase() : undefined);
 
+/** the person's own settings (not records, not the company's): a change of them does not make a mutation unknown */
+const OWN_SETTINGS = new Set(["prefs", "pushPrefs", "location"]);
+
 /**
  * The records a mutation changed: in every list of the store (an array of records with an `id`) that is not the same array, a
  * record that is not the same object — «keep», one gone — «gone». By reference only (the store's mutations copy what they
- * change and keep the rest): O(n) of the changed lists, no deep comparison. Not arrays (`moduleData`, `prefs`) — not looked at.
+ * change and keep the rest): O(n) of the changed lists, no deep comparison. Anything else changed (the company, a module's data) —
+ * undefined: unknown (the person's own settings excepted).
  */
-export function touchedBy(prev: DB, next: DB): Touched {
+export function touchedBy(prev: DB, next: DB): Touched | undefined {
   const out: Touched = {};
   const p = prev as unknown as Rec;
   const n = next as unknown as Rec;
-  for (const list of Object.keys(n)) {
+  for (const list of new Set([...Object.keys(n), ...Object.keys(p)])) {
     const after = n[list];
     const before = p[list];
-    if (after === before || !Array.isArray(after)) continue;
+    if (after === before) continue;
+    // review of #5001 №1: a change of what is not a list of records (the company — its material markup together with the
+    // catalog's prices, company.materialMarkup) cannot be held by records: the whole change is unknown — nothing is laid over while
+    // the op waits (as before #4984). Only the person's own settings, tied to no record, do not count
+    if (!Array.isArray(after) && !Array.isArray(before)) { if (OWN_SETTINGS.has(list)) continue; return undefined; }
+    if (!Array.isArray(after)) return undefined;
     const was = new Map<string, unknown>();
     if (Array.isArray(before)) for (const r of before) { const id = idOf(r); if (id) was.set(id, r); }
     const acts: Record<string, "keep" | "gone"> = {};
@@ -49,13 +59,6 @@ export function touchedBy(prev: DB, next: DB): Touched {
       if (was.get(id) !== r) acts[id] = "keep";
     }
     for (const id of was.keys()) if (!seen.has(id)) acts[id] = "gone";
-    if (Object.keys(acts).length) out[list] = acts;
-  }
-  // a list the mutation took away whole (never done today) — its records gone
-  for (const list of Object.keys(p)) {
-    if (list in n || !Array.isArray(p[list])) continue;
-    const acts: Record<string, "keep" | "gone"> = {};
-    for (const r of p[list] as unknown[]) { const id = idOf(r); if (id) acts[id] = "gone"; }
     if (Object.keys(acts).length) out[list] = acts;
   }
   return out;

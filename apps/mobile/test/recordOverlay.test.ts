@@ -30,10 +30,15 @@ describe("touchedBy: the records a mutation changed, by reference", () => {
     expect(touchedBy(prev, prev)).toEqual({});
     expect(touchedBy(prev, { ...prev, customers: [a] } as unknown as DB)).toEqual({});
   });
-  it("not arrays (moduleData, prefs) and rows without an id are not looked at; ids in lower case", () => {
+  it("the person's own settings (prefs) and rows without an id are not looked at; ids in lower case", () => {
     const prev = db({ customers: [] });
-    const next = { ...prev, moduleData: { x: 1 }, prefs: { a: 1 }, customers: [{ id: "ABC" }, { name: "no id" }] } as unknown as DB;
+    const next = { ...prev, prefs: { a: 1 }, customers: [{ id: "ABC" }, { name: "no id" }] } as unknown as DB;
     expect(touchedBy(prev, next)).toEqual({ customers: { abc: "keep" } });
+  });
+  it("review №1: the company (or a module's data) changed with records — unknown (company.materialMarkup: the markup and the catalog's prices)", () => {
+    const prev = db({ catalog: [row(1, "$1.30")] });
+    expect(touchedBy(prev, { ...prev, company: { name: "Co", materialMarkupBps: 4000 }, catalog: [row(1, "$1.40")] } as unknown as DB)).toBeUndefined();
+    expect(touchedBy(prev, { ...prev, moduleData: { x: 1 } } as unknown as DB)).toBeUndefined();
   });
 });
 
@@ -103,13 +108,13 @@ describe("a read from the server under my queued ops (their touched records)", (
   it("review of #4998: a property's gate code is always the read's — after a restart (none on the phone) and outside the window (none in the read)", () => {
     const op = { k: "property.update", id: U(7), city: "x" };
     // after a restart the phone's copy has no code (memory only): the tech still sees the read's
-    const restarted = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server", gateCode: "1234" }] }), db({ properties: [{ id: U(7), v: "phone" }] }), [q("a", op)], me);
+    const restarted = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server", gateCode: "1234" }] }), db({ properties: [{ id: U(7), v: "phone" }] }), [q("a", op, { properties: k(7) })], me);
     expect((restarted as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "phone", gateCode: "1234" }]);
     // yesterday's copy holds a code the read no longer gives (out of can_see_gate_code's window): not shown
-    const outside = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server" }] }), db({ properties: [{ id: U(7), v: "phone", gateCode: "1234" }] }), [q("a", op)], me);
+    const outside = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server" }] }), db({ properties: [{ id: U(7), v: "phone", gateCode: "1234" }] }), [q("a", op, { properties: k(7) })], me);
     expect((outside as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "phone" }]);
     // made on the phone, not on the server yet: no code until the read gives one
-    const made = keepQueuedRecords(db({ properties: [] }), db({ properties: [{ id: U(7), v: "new", gateCode: "1" }] }), [q("a", { k: "property.save", property: { id: U(7) } })], me);
+    const made = keepQueuedRecords(db({ properties: [] }), db({ properties: [{ id: U(7), v: "new", gateCode: "1" }] }), [q("a", { k: "property.save", property: { id: U(7) } }, { properties: k(7) })], me);
     expect((made as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "new" }]);
   });
   it("laid over a copy already laid over (the phone's copy as the next read) — the same", () => {
