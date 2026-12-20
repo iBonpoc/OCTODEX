@@ -4064,7 +4064,6 @@ export const en: Dict = {
   "mod.gutters.card.docClientDrawing": "Drawing without prices · {lang}",
   "mod.gutters.card.docCrew": "For the crew",
   "mod.gutters.card.docCrewSub": "Drawing with the cut · parts: {n}",
-  "mod.gutters.card.open": "Open",
   "mod.gutters.card.send": "Send",
   "mod.gutters.card.details": "Details",
   "mod.gutters.card.detailsHide": "Hide details",
