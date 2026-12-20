@@ -4,7 +4,7 @@
  * Refused before the store: a job from an estimate (its lines are the estimate's, t20), a job that is done, and a change
  * that brings the total below what is already invoiced (engine jobLinesBelowInvoiced, db T69).
  */
-import { bpsFromPpm, caWrittenContractRequired, dec, jobLineQty, jobLinesBelowInvoiced, jobLinesTotals, parsePctToPpm, ppmToPctText, roundCents, taxRatePpm } from "@octo/estimating-engine";
+import { bpsFromPpm, dec, jobLineQty, jobLinesBelowInvoiced, jobLinesTotals, parsePctToPpm, ppmToPctText, roundCents, taxRatePpm } from "@octo/estimating-engine";
 import type { DB, ID, Job, JobLineItem } from "@/data/types";
 import { findJob } from "@/data/jobs";
 import { contractInvoices } from "@/features/contractKind";
@@ -119,18 +119,6 @@ export function lineChangeRefusal(before: D, after: D, jobId: ID): LineRefusal |
   // #1193 п.1: only what the contract billed holds its total up (a standalone invoice is outside it) — as the server's t19
   if (next < j.amountCents && jobLinesBelowInvoiced(next, contractInvoices(before, jobId))) return "belowInvoiced";
   return null;
-}
-
-/** «Для такой суммы нужен письменный договор» (B&P §7159): the engine decides, the app only gathers the facts */
-export function caContractWarning(d: Pick<DB, "jobs" | "cancelledJobs" | "properties" | "company" | "jobLines">, jobId: ID): boolean {
-  const j = findJob(d, jobId);
-  if (!j || !linesOf(d, jobId).length) return false;
-  return caWrittenContractRequired({
-    companyState: d.company?.address?.state,
-    propertyKind: d.properties.find((p) => p.id === j.propertyId)?.kind,
-    hasEstimate: !!j.estimateId,
-    totalCents: j.amountCents,
-  });
 }
 
 /** the quantity as the total counts it (4 places, half up, no trailing zeros: "1.23455" → "1.2346"), like the estimate's

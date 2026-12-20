@@ -12,7 +12,7 @@ import { useStore } from "@/data/store";
 import { uid } from "@/features/estimateDoc";
 import type { Job, JobLineItem, Role } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { caContractWarning, jobClientExempt, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
+import { jobClientExempt, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -58,7 +58,6 @@ export function JobLinesBlock({ job }: { job: Job }) {
   const editable = linesEditable(job) && canEditJobMoney(store.role);
   const exempt = jobClientExempt(db, job);
   const totals = totalOf(lines, job);
-  const warn = caContractWarning(db, job.id);
   // «Отменить» may be refused (an invoice went out meanwhile): then say why, nothing changes
   const done = (msg: string, undo: GuardedUndo) => toast.show(store.online ? msg : t("offline.queued"), whenLate(undo, () => toast.show(t("job5.lines.err.undo"))));
   const refuse = (after: typeof db): boolean => {
@@ -105,14 +104,6 @@ export function JobLinesBlock({ job }: { job: Job }) {
   return (
     <View style={{ gap: space[2] }}>
       <SectionTitle title={t("job5.lines.title")} right={editable ? <Button testID="job-lines-add" label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" onPress={() => open()} /> : undefined} />
-      {warn ? (
-        <Card status="warn">
-          <RowView>
-            <StatusChip status="warn" label={t("job5.ca.chip")} />
-          </RowView>
-          <T v="body">{t("job5.ca.text")}</T>
-        </Card>
-      ) : null}
       {lines.length ? (
         <Card>
           {lines.map((l) => (

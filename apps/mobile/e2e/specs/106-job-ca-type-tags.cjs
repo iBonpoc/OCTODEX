@@ -29,16 +29,17 @@ exports.run = async (h) => {
   await h.go("/job/j3");
   await tab("Обзор");
   await line("5", "100");
-  h.expect((await p.getByText("Нужен договор", { exact: true }).count()) === 0, "exactly $500.00 — no warning");
+  h.expect((await p.getByText("Нужен договор", { exact: true }).count()) === 0, "exactly $500.00 — no warning"); // i18n-old: ok
   await p.getByText("Repair", { exact: true }).first().click(); await p.waitForTimeout(400);
   await h.sheet().getByPlaceholder("Цена").fill("100.01");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
-  await h.expectText(/Нужен договор/, "over $500.00 on a home in CA — the warning");
-  await h.expectText(/нужен письменный договор/, "it says what is needed");
+  await h.expectText(/\$500\.05/, "the lines are there");
+  h.expect((await p.getByText("Нужен договор", { exact: true }).count()) === 0, "over $500.00 on a home in CA — still no law hint (#3381)"); // i18n-old: ok
+  h.expect((await p.getByText(/письменный договор/).count()) === 0, "…and no «written contract» text"); // i18n-old: ok
   h.expect((await p.getByRole("button", { name: /Сделать смету/ }).count()) === 0, "no «Сделать смету» button (it would make a second job)");
   await h.shot("ca");
 
-  // a commercial property: no warning
+  // a commercial property: none either
   await p.evaluate(() => {
     const k = "octo.db.v5";
     const s = JSON.parse(localStorage.getItem(k));
@@ -48,7 +49,7 @@ exports.run = async (h) => {
   await h.go("/job/j3");
   await tab("Обзор");
   await h.expectText(/\$500\.05/, "the lines are there");
-  h.expect((await p.getByText("Нужен договор", { exact: true }).count()) === 0, "a commercial property — no warning");
+  h.expect((await p.getByText("Нужен договор", { exact: true }).count()) === 0, "a commercial property — no warning"); // i18n-old: ok
 
   // «Тип работы»: Ремонт → Гарантия — in the job's «⌄» (#4259: the type, the tags and the direction are the panel's «Сведения»)
   await tab("Обзор");

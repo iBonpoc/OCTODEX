@@ -415,7 +415,7 @@ describe("stand.yml «should»: a workflow_run counts by its file and repository
     expect(go({ EVENT: "workflow_dispatch", REF: "refs/heads/other" })).toBe("go=false");
     expect(go({ EVENT: "workflow_dispatch", REF: "refs/heads/main" })).toBe("go=true");
   });
-  it("a push to main rebuilds the stand ONLY when a PR has «стенд» or stand/auto still carries a merge (#4871: it was every push)", () => {
+  it("a push to main rebuilds the stand ONLY when a PR has «стенд» or stand/auto still carries a merge (#4881: it was every push)", () => {
     const push = { EVENT: "push", REF: "refs/heads/main", FAKE_CLEAN: "1" };
     expect(go({ ...push, FAKE_OPEN: "0" })).toBe("go=false"); // no PR on the stand, stand/auto = main: nothing to build
     expect(go({ ...push, FAKE_OPEN: "2" })).toBe("go=true");
