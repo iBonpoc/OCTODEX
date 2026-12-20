@@ -1331,6 +1331,11 @@ export const es: Dict = {
   "pay.check": "Cheque",
   "pay.zelle": "Zelle",
   "pay.ach": "Banco (ACH)",
+  // #4858: the ways people pay by hand — brands as they are (rule 7), «Other» with the company's own name next to it
+  "pay.venmo": "Venmo",
+  "pay.cash_app": "Cash App",
+  "pay.paypal": "PayPal",
+  "pay.other": "Otro",
   "board.open": "Abiertos",
   "board.noEstimates": "Sin presupuestos",
   "sales.title": "Ventas",
