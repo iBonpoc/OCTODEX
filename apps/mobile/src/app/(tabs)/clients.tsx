@@ -6,7 +6,7 @@ import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
 import type { Customer } from "@/data/types";
 import { canImportClients } from "@/features/client/importRun";
-import { canArchive, clientHistory, isAddedItem, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, statusOf, tagLabel, visibleClients } from "@/features/clients";
+import { canArchive, clientHistory, isAddedItem, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, leadOfProspect, statusOf, tagLabel, visibleClients } from "@/features/clients";
 import { canSeeClientDups, clientDuplicates } from "@/features/clientDuplicates";
 import { clientListGroups } from "@/features/clientGroups";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
@@ -44,7 +44,8 @@ export default function Clients() {
   const { db, role } = store;
   const toast = useToast();
   const ago = useAgo();
-  const clients = visibleClients(db, role);
+  // #4841: a prospect with a lead is the lead, not a client (any filter)
+  const clients = visibleClients(db, role).filter((c) => !leadOfProspect(db, c));
   const office = role !== "tech";
   const [q, setQ] = useState("");
   // spec 31 §6 п.7: the chosen filter is kept on this device for this list; the search is not
