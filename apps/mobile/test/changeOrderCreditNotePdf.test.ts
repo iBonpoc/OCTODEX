@@ -51,7 +51,9 @@ describe("unit:changeOrderCreditNotePdf", () => {
     const { db, co, cn } = world();
     const c = companyForPortal(db, "Acme");
     for (const lang of ["en", "ru", "es"] as const) {
-      expect(sums(changeOrderHtml(db, co, c, { lang }))).toEqual(CO_SUMS);
+      // the change order's own sums — the paper up to the job-total block (#4918, its own test below)
+      const h = changeOrderHtml(db, co, c, { lang });
+      expect(sums(h.slice(0, h.lastIndexOf('<section class="block">')))).toEqual(CO_SUMS);
       expect(sums(creditNoteHtml(db, cn, c, { lang }))).toEqual(CN_SUMS);
     }
   });
@@ -142,5 +144,105 @@ describe("unit:changeOrderCreditNotePdf", () => {
     expect(ru).toContain("Налог");
     expect(ru).toContain("first<br>second");
     expect(ru).toContain("Согласовано");
+  });
+});
+
+import { changeOrderTotal } from "../src/features/changeOrder/contractParts";
+import { contractStatement, fmtUsd, sumCents } from "@octo/estimating-engine";
+describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change order (CA B&P §7159)", () => {
+  /** the job with its estimate, an approved #1 (+$100), this one #2 (+$472.50) and a later approved #3 (−$50) */
+  function three() {
+    const { db, co } = world();
+    const job = db.jobs.find((j) => j.id === co.jobId)!;
+    const co1: ChangeOrder = { ...co, id: "co0", seq: 1, number: "CO-0001", amountCents: 10000, taxCents: 0, approvedAt: "2026-12-01T20:00:00Z" };
+    const co3: ChangeOrder = { ...co, id: "co3", seq: 3, number: "CO-0003", amountCents: -5000, taxCents: 0, approvedAt: "2026-12-03T20:00:00Z" };
+    db.changeOrders = [co1, co, co3];
+    // the job's sum holds every approved change order (the server's contract_total_cents)
+    const base = 250000;
+    db.jobs = db.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: sumCents([base, 10000, co.amountCents, -5000]) } : j));
+    return { db, co, base };
+  }
+  it("approved: the estimate and the earlier ones, this one, the new total through it — the later ones not counted; sum of parts = total to the cent", () => {
+    const { db, co, base } = three();
+    const t = changeOrderTotal(db, co)!;
+    expect(t.before.map((p) => (p.kind === "base" ? "base" : p.id))).toEqual(["base", "co0"]);
+    expect(t.before[0]!.cents).toBe(base);
+    expect(t.total).toBe(base + 10000 + 47250);
+    expect(sumCents([...t.before.map((p) => p.cents), t.cents])).toBe(t.total);
+  });
+  it("waiting or a draft: every approved part and this one («if you approve»); declined — no block", () => {
+    const { db, co, base } = three();
+    const wait: ChangeOrder = { ...co, status: "sent", approvedAt: undefined };
+    db.changeOrders = db.changeOrders!.map((c) => (c.id === co.id ? wait : c));
+    db.jobs = db.jobs.map((j) => (j.id === co.jobId ? { ...j, amountCents: sumCents([base, 10000, -5000]) } : j));
+    const t = changeOrderTotal(db, wait)!;
+    expect(t.before.map((p) => (p.kind === "base" ? "base" : p.id))).toEqual(["base", "co0", "co3"]);
+    expect(t.total).toBe(base + 10000 - 5000 + 47250);
+    expect(sumCents([...t.before.map((p) => p.cents), t.cents])).toBe(t.total);
+    const h = changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).toContain("New job total, if approved");
+    const no: ChangeOrder = { ...co, status: "declined" };
+    expect(changeOrderTotal(db, no)).toBeNull();
+    expect(changeOrderHtml(db, no, companyForPortal(db, "Acme"), { lang: "en" })).not.toContain("New job total");
+  });
+  it("the paper: the parts, «New job total», paid and left to pay — in the client's language, no «contract» word", () => {
+    const { db, co, base } = three();
+    const inv = { id: "i1", customerId: db.jobs.find((j) => j.id === co.jobId)!.customerId!, jobId: co.jobId, kind: "final", number: "INV-0009", totalCents: 100000, paidCents: 60000, dueDate: "2026-12-30" } as DB["invoices"][number];
+    db.invoices = [inv];
+    const total = base + 10000 + 47250;
+    const paid = contractStatement(total, [inv]).paid;
+    const h = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).toContain("<h2>What the job total is made of</h2>");
+    expect(h).toContain("Extra work #1 · CO-0001");
+    expect(h).toContain("+$100.00");
+    expect(h).toContain(`<dt class="g">New job total</dt><dd class="g">${fmtUsd(total)}</dd>`);
+    // #1 is older (a later #3 is approved): the total is as of its approval — no payments line beside it
+    expect(h).not.toContain("Paid so far");
+    expect(h).not.toContain("CO-0003");
+    expect(h).not.toMatch(/contract/i);
+    const ru = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "ru" });
+    expect(ru).toContain("Новая сумма работы");
+    expect(ru).not.toMatch(/договор/i);
+  });
+  it("the latest one: paid (money only — a credit applied is not paid) and left to pay; no payments — left to pay the whole", () => {
+    const { db, co, base } = three();
+    db.changeOrders = db.changeOrders!.filter((c) => c.id !== "co3");
+    db.jobs = db.jobs.map((j) => (j.id === co.jobId ? { ...j, amountCents: sumCents([base, 10000, co.amountCents]) } : j));
+    const total = base + 10000 + 47250;
+    const cust = db.jobs.find((j) => j.id === co.jobId)!.customerId!;
+    // $600 of the invoice is closed: $500 money, $100 a credit memo applied (#3867) — paid is $500
+    db.invoices = [{ id: "i1", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0009", totalCents: 100000, paidCents: 60000, creditedCents: 10000, dueDate: "2026-12-30" } as DB["invoices"][number]];
+    const h = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).toContain("Paid so far $500.00");
+    expect(h).toContain(`Left to pay ${fmtUsd(total - 50000)}`);
+    db.invoices = [];
+    const none = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(none).not.toContain("Paid so far");
+    expect(none).toContain(`Left to pay ${fmtUsd(total)}`);
+  });
+  it("paid more than the new total (a reduction): «Credit due to you», never a hidden overpayment", () => {
+    const { db, co, base } = three();
+    const cut: ChangeOrder = { ...co, amountCents: -200000, taxCents: 0 };
+    db.changeOrders = [db.changeOrders![0]!, cut];
+    db.jobs = db.jobs.map((j) => (j.id === co.jobId ? { ...j, amountCents: sumCents([base, 10000, -200000]) } : j));
+    const cust = db.jobs.find((j) => j.id === co.jobId)!.customerId!;
+    db.invoices = [{ id: "i1", customerId: cust, jobId: co.jobId, kind: "deposit", number: "INV-0001", totalCents: 100000, paidCents: 100000, dueDate: "2026-12-30" } as DB["invoices"][number]];
+    const h = changeOrderHtml(db, cut, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).toContain(`Credit due to you ${fmtUsd(100000 - (base + 10000 - 200000))}`);
+    expect(h).not.toContain("Left to pay");
+  });
+  it("no number yet (made offline): «This extra work», never a second «#1»; a stale «sent» copy in the store does not count the later ones", () => {
+    const { db, co, base } = three();
+    const noSeq: ChangeOrder = { ...co, seq: undefined, number: undefined, status: "sent", approvedAt: undefined };
+    const h = changeOrderHtml(db, noSeq, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).toContain("<dt>This extra work</dt>");
+    expect(h).not.toContain("This extra work #1");
+    db.changeOrders = db.changeOrders!.map((c) => (c.id === co.id ? { ...c, status: "sent" as const } : c));
+    expect(changeOrderTotal(db, co)!.before.map((p) => (p.kind === "base" ? "base" : p.id))).toEqual(["base", "co0"]);
+    expect(changeOrderTotal(db, co)!.before[0]!.kind === "base" && base > 0).toBe(true);
+  });
+  it("Spanish: the block in the client's language", () => {
+    const { db, co } = three();
+    expect(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "es" })).toContain("Nuevo total del trabajo");
   });
 });
