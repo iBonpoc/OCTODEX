@@ -1051,7 +1051,8 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   for (const ds of input.downspouts) {
     const run = runs.get(ds.runId);
     // #535: the outlet's own shape and size (the pipe's when none is chosen, or a rectangular one asked of a round pipe)
-    const own = ds.outlet && ds.outlet.size && !(ds.shape === "round" && ds.outlet.shape !== "round") ? ds.outlet : undefined;
+    // (a «D» end outlet is its own part by the pipe — its screen follows it, never the choice: code-review)
+    const own = ds.outlet && ds.outlet.size && !ds.endOutlet && !(ds.shape === "round" && ds.outlet.shape !== "round") ? ds.outlet : undefined;
     const oShape = own?.shape ?? ds.shape;
     const oSize = own?.size ?? ds.size;
     if (!run) { advice.push({ code: "downspout_without_run", downspoutId: ds.id }); continue; }

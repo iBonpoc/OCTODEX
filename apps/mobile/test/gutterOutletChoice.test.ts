@@ -11,6 +11,8 @@ import { founderCostCents } from "../src/modules/gutters/founderPrices";
 import { matchAttrs } from "../src/modules/gutters/prices";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
+import { MODULE_CHOICES as ch, newDsAttrs } from "../src/modules/gutters/settings";
+import { dsFor, likeElement } from "../src/modules/gutters/canvas/toolDefaults";
 
 const drawing = (outlet?: { shape: "rect" | "round"; size: string }, run = {}): Drawing => ({
   runs: [{ id: "r1", a: [0, 0], b: [360, 0], attrs: { ...DEFAULT_RUN_ATTRS, ...run } }],
@@ -59,3 +61,18 @@ describe("#535: the parts and the starting prices", () => {
     expect(founderCostCents(matchAttrs(cap("k", "6")), "ea")).toBe(275);
   });
 });
+
+describe("#535: the outlet is each downspout's own (code-review)", () => {
+  it("«Новые — так же» on a downspout with a round outlet — the next ones keep the pipe's own (no field in «Для новых»)", () => {
+    const a = { ...newDsAttrs(ch), color: "brown", outlet: { shape: "round" as const, size: "2-3/8" } } as ReturnType<typeof dsFor>;
+    const next = dsFor(ch, likeElement(ch, {}, { kind: "ds", attrs: a }));
+    expect(next.outlet).toBeUndefined();
+    expect(next.color).toBe("brown"); // what it looks like still goes on
+  });
+  it("a «D» end outlet ignores the choice — its screen follows the pipe", () => {
+    const d: Drawing = { runs: [{ id: "r1", a: [0, 0], b: [360, 0], attrs: { ...DEFAULT_RUN_ATTRS, profile: "half_round", size: "6" } }], downspouts: [{ ...DEFAULT_DS_ATTRS, id: "d1", runId: "r1", atIn: 0, shape: "round", size: "3", endOutlet: "start", outletScreen: true, outlet: { shape: "round", size: "2-3/8" } }] };
+    const p = parts(d);
+    expect(p.find((x) => x.attrs.part === "outlet_screen")?.attrs.size).toBe("3");
+  });
+});
+

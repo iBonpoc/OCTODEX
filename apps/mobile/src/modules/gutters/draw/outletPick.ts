@@ -27,7 +27,7 @@ export function outletPatch(ds: { shape: DsShape }, key: string): { outlet: Outl
 }
 
 /** the outlet the engine counts (its rule, `gutterParts`): the chosen one — none, or a rectangular one of a round pipe, is the pipe's */
-export function outletOf(ds: { shape: string; size: string; outlet?: OutletChoice }): OutletChoice | undefined {
+export function outletOf(ds: { shape: string; size: string; outlet?: OutletChoice; endOutlet?: unknown }): OutletChoice | undefined {
   const o = ds.outlet;
-  return o && o.size && !(ds.shape === "round" && o.shape !== "round") ? o : undefined;
+  return o && o.size && !ds.endOutlet && !(ds.shape === "round" && o.shape !== "round") ? o : undefined;
 }
