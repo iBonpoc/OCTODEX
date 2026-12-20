@@ -1145,6 +1145,8 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
     return {
       id: s(p.id), customerId: s(p.customer_id), amountCents: net,
       method: paymentMethodFromDb(s(p.method)),
+      // #4858: the name of an «Other» way (payments.method_label; an older server has no column — none)
+      ...(typeof p.method_label === "string" && p.method_label.trim() ? { methodLabel: p.method_label.trim() } : {}),
       at: s(p.received_at), receiptNumber: (p.receipt_number as string | null) ?? undefined, reference: (p.reference as string | null) ?? undefined,
       receivedBy: (p.received_by as string | null) ?? undefined, refundedCents: refunded || undefined,
       needsReview: p.needs_review === true || undefined,
