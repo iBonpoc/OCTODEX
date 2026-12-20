@@ -114,6 +114,7 @@ export function TemplateFrame({
   kind,
   title,
   kicker,
+  kickerStatus,
   avatar,
   sub,
   state,
@@ -127,6 +128,8 @@ export function TemplateFrame({
   kind: HeaderKind;
   title: string;
   kicker?: string;
+  /** #4822: the object's status in the kind line */
+  kickerStatus?: ReactNode;
   avatar?: { initials: string; onPress?: () => void; label: string };
   sub?: { line1?: string; line2?: ReactNode };
   state?: string;
@@ -152,7 +155,7 @@ export function TemplateFrame({
       <View testID={testID} style={{ borderRadius: radius.card, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.bg, overflow: "hidden" }}>
         <View style={{ padding: space[4], paddingTop: 0, gap: space[3] }}>
           <HeaderBar testID={`${testID}-head`} kind={kind} lead={lead} parent={kind === "object" && back ? { label: t("common.back"), onPress: back } : undefined} mini={title} state={state} right={right} />
-          {kind === "editor" ? null : <HeaderBig kind={kind === "root" ? "root" : "object"} title={title} kicker={kicker} sub={sub} />}
+          {kind === "editor" ? null : <HeaderBig kind={kind === "root" ? "root" : "object"} title={title} kicker={kicker} kickerStatus={kickerStatus} sub={sub} />}
           {under}
           {children}
         </View>

@@ -29,7 +29,7 @@ exports.run = async (h) => {
   h.expect(/Напомнить/.test((await tid("est-send").textContent()) || ""), "a sent estimate: «Напомнить», not «Отправить клиенту»");
   // 390 (#4692): the fact of what next is the bar's hint, not the line under the name
   const subLine = ((await tid("estimate-screen-subtitle").count()) ? await tid("estimate-screen-subtitle").textContent() : "") + " " + ((await tid("est-bar-hint").count()) ? await tid("est-bar-hint").textContent() : "");
-  h.expect(/(сегодня|\d+ (день|дня|дней) назад) · не подписана|Без ответа · \d+ (день|дня|дней)|Клиент открыл/.test(subLine), `the line under the name counts the days since sending (В8): ${subLine}`);
+  h.expect(/(сегодня|\d+ (день|дня|дней) назад) · не подписана|Без ответа · \d+ (день|дня|дней)|Клиент открыл/i.test(subLine), `the line under the name counts the days since sending (В8): ${subLine}`);
   h.expect((subLine.match(/Отправлена/g) || []).length <= 1, `the status word is said once (#4074): ${subLine}`);
   // 390 (#4692): the bar holds the step; «Подписать здесь» is the strip's tab «Подпись на месте»
   h.expect((await visible("est-sign-here")) || (await visible("estimate-screen-sections-sign")), "«Подписать здесь» is the pair's second (or the strip's tab on a phone), not «⋯»'s");

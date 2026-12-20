@@ -38,7 +38,13 @@ exports.run = async (h) => {
   await p.getByTestId("job-next-close").locator("visible=true").first().waitFor({ timeout: 8000 });
   // DS: the «Сейчас» card asks «Работа выполнена?» with «Да, выполнена» and «Нужен ещё выезд» beside it
   // #4015 PR 6 (DS §12.13.0): why this step is the fact under the name, the step itself — the summary `job-now`
-  const now = async () => (await Promise.all(["job-screen-subtitle", "job-now", "job-bar"].filter((id) => id !== "job-bar" || h.layout.width < 820).map((id) => p.getByTestId(id).locator("visible=true").first().innerText()))).join(" | ").replace(/\n/g, " | ");
+  // #4822: no fact — no line under the name (the 390 card's bar says why instead): read the line only when it is drawn
+  const now = async () => {
+    const ids = ["job-screen-subtitle", "job-now", "job-bar"].filter((id) => id !== "job-bar" || h.layout.width < 820);
+    const on = [];
+    for (const id of ids) if (id !== "job-screen-subtitle" || (await p.getByTestId(id).locator("visible=true").count()) > 0) on.push(id);
+    return (await Promise.all(on.map((id) => p.getByTestId(id).locator("visible=true").first().innerText()))).join(" | ").replace(/\n/g, " | ");
+  };
   h.expect(/Работа выполнена\?/.test(await now()), `the office is asked on the job (${await now()})`);
   await h.shot("ask");
 

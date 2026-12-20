@@ -5,54 +5,33 @@
  *   «Черновик · без адреса» in the document's own language — never an empty head;
  * - tied to a lead with an address: each document says the lead's name and the lead's address (it was missing — only a
  *   client's property gave an address).
- * The web prints from a hidden frame: the spec reads the frame's HTML. Finds things by testID; waits on what it checks.
+ * The web shows the document in the document view (#4821): the spec reads the view's HTML. Finds things by testID; waits on what it checks.
  */
 const { skipLength, openView, stands, sheetGone, docsFor, enableGutters } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db || {}, KEY);
-  const catchPrint = () =>
-    p.evaluate(() => {
-      window.__pdf = null;
-      for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-      if (window.__printHooked) return;
-      window.__printHooked = true;
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => {
-        const r = add(el);
-        if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-        return r;
-      };
-    });
-  const framed = (ms) =>
-    p
-      .waitForFunction(
-        () => {
-          const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => (x.contentDocument?.body?.innerHTML || "").length > 200);
-          if (f) window.__pdf = f.contentDocument.documentElement.outerHTML;
-          return !!window.__pdf;
-        },
-        null,
-        { timeout: ms },
-      )
-      .then(() => true, () => false);
-  /** press where the button stands and read the printed frame */
+  /** press where the button stands and read the document view (#4821: nothing prints by itself); the view is closed again */
   const printVia = async (id) => {
     await docsFor(p, id); // #2989: the crew's documents are in «⋯ → Документы бригады»
     const btn = tid(id).getByRole("button");
     await btn.scrollIntoViewIfNeeded();
     await stands(btn);
-    await catchPrint();
-    let ok = false;
-    for (let i = 0; i < 3 && !ok; i++) {
-      await btn.click();
-      ok = await framed(i < 2 ? 3000 : 8000);
-    }
-    h.expect(ok, `${id}: a printed frame`);
-    return p.evaluate(() => window.__pdf);
+    await watchPrint(p);
+    await btn.click();
+    await openedDoc(p, "", 10000);
+    // a real document, not a blank page (as the frame of > 200 characters before)
+    const html = await (await p.waitForFunction(() => {
+      const d = document.querySelector('[data-testid="doc-view-frame"]')?.contentDocument;
+      return (d?.body?.innerHTML || "").length > 200 ? d.documentElement.outerHTML : null;
+    }, null, { timeout: 8000 })).jsonValue();
+    h.expect((await printCount(p)) === 0, `${id}: nothing printed by itself`);
+    await closeDoc(p);
+    return html;
   };
   const text = (html) => html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
   const docs = async () => ({

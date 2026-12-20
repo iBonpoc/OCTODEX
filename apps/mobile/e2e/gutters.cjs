@@ -1,5 +1,6 @@
 const { pressEscUntilClosed } = require("./sheet.cjs");
 const { settle, appReady } = require("./settle.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("./docView.cjs");
 /** the Gutters module's own page (#3314): its status and «Подключить» are only there */
 const MODULE_PAGE = "/company/modules/gutters";
 // Gutters canvas: right after a gutter is drawn the «Длина желоба» sheet opens (feet focused, the drawn length in the
@@ -511,30 +512,17 @@ async function openDrawing(p, root = p) {
 }
 
 // #4331: the crew's numbers (along the wall / the face, the corners, the downspouts with their bottoms, the outlets, the parts) left the
-// overview — they are in the crew's PDF («⋯ → Документы бригады» → «Открыть»). The PDF's frame is caught before it prints (no print
-// dialog); returns its text (rows of the tables one per line, no-break spaces as spaces) and its HTML
+// overview — they are in the crew's PDF («⋯ → Документы бригады» → «Открыть»). The PDF opens in the document view (#4821); returns its
+// text (rows of the tables one per line, no-break spaces as spaces) and its HTML, nothing printed; the view is closed again
 async function crewPdf(p) {
   await docsFor(p, "view-pdf-crew");
-  await p.evaluate(() => {
-    window.__pdf = null;
-    for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-    if (window.__printHooked) return;
-    window.__printHooked = true;
-    const add = document.body.appendChild.bind(document.body);
-    document.body.appendChild = (el) => {
-      const r = add(el);
-      if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-      return r;
-    };
-  });
+  await watchPrint(p);
   await p.getByTestId("view-pdf-crew").locator("visible=true").first().getByRole("button").click();
-  await p.waitForFunction(() => {
-    const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg"));
-    if (f) window.__pdf = { html: f.contentDocument.documentElement.outerHTML, text: f.contentDocument.body.innerText };
-    return !!window.__pdf;
-  }, null, { timeout: 10000 });
-  const doc = await p.evaluate(() => window.__pdf);
-  return { html: doc.html, text: doc.text.replace(/\u00a0/g, " ") };
+  const html = await openedDoc(p, "<svg", 10000);
+  const text = await p.evaluate(() => document.querySelector('[data-testid="doc-view-frame"]').contentDocument.body.innerText);
+  if ((await printCount(p)) !== 0) throw new Error("crewPdf: the crew's PDF printed by itself");
+  await closeDoc(p);
+  return { html, text: text.replace(/\u00a0/g, " ") };
 }
 
 /** #3027: a lead with nothing open of its own — its «Готово» makes a NEW estimate (a lead with an open one gets the drawing in it, e2e 3027 B) */

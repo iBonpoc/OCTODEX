@@ -8,7 +8,7 @@
  * - spec 82 §4.3: a sent one, «⋯ → Клиент отказался» (the office) with one line of why → declined; «Вернуть» → sent again;
  * - the tech: no sums — «Кол-во: N» on a line (#3754 brings the unit), no «Итого», no main step.
  */
-const { objSection, objMore, objMoreHas } = require("../objectScreen.cjs");
+const { objSection, objMore, objMoreHas, objHead } = require("../objectScreen.cjs");
 const { pressUndo } = require("../gutters.cjs");
 const { waited } = require("../sheet.cjs");
 
@@ -23,10 +23,12 @@ exports.run = async (h) => {
   await tid("job-co-co-demo-1").click();
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect(p.url().includes("/change-order/co-demo-1"), "the row opens the card");
-  const head = await tid("co-screen-subtitle").innerText();
-  // #3975: the number is in the line over the name («CO-0001»), not twice in the status line
-  h.expect(head.includes("Одобрены") && head.includes("+$180.00") && !head.includes("CO-0001") && head.includes("Согласовано устно"), `the status line: status, the sum first, how (${head})`);
-  h.expect((await tid("screen-head-kicker").innerText()).includes("CO-0001"), "the number over the name");
+  // #4822 (DS §12.13.0 п.2): «Доп. работы · CO-0001 · ✓ Одобрены» over the name; under it the facts — the sum first, how
+  const head = await objHead(p, "co-screen", "co-head");
+  h.expect(/Одобрены/.test(head.status) && head.row && head.sep && head.above && !head.statusUnder, `the status in the kind line over the name (${JSON.stringify(head)})`);
+  h.expect(head.kicker.includes("CO-0001"), `the number over the name (${head.kicker})`);
+  // #3975: the number is in the line over the name, not twice; the status not repeated under the name
+  h.expect(/^\+\$180\.00/.test(head.fact) && !head.fact.includes("CO-0001") && !/Одобрены/.test(head.fact) && /Согласовано устно/i.test(head.fact) && head.factUnder, `the line under the name: the sum first, how (${head.fact})`);
   h.expect((await tid("co-lines").innerText()).includes("Ceiling paint, 1 room"), "the lines");
   h.expect((await p.getByText("+$180.00", { exact: true }).locator("visible=true").count()) >= 1, "«Итого +$180.00»");
   h.expect((await tid("co-main").innerText()).includes("PDF клиенту"), "approved: the main step «PDF клиенту»");
@@ -44,7 +46,7 @@ exports.run = async (h) => {
   await h.go("/change-order/co-e2e-draft");
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect((await tid("co-main").innerText()).includes("Подпись клиента"), "a draft: the main step «Подпись клиента»");
-  h.expect((await tid("co-screen-subtitle").innerText()).includes("Клиенту ещё не показан"), "a draft says it is not shown yet");
+  h.expect(/Клиенту ещё не показан/i.test(await tid("co-screen-subtitle-text").innerText()), "a draft says it is not shown yet");
   await h.shot("draft");
   // «Подпись клиента»: the whole sheet in the client's language (en) — the lines and «Total +$X» (#3744, rule 7)
   await tid("co-main").click();
@@ -62,7 +64,7 @@ exports.run = async (h) => {
   await p.mouse.up();
   await tid("signature-confirm").click();
   h.expect(await waited(p.waitForFunction(([k]) => JSON.parse(localStorage.getItem(k)).db.changeOrders.find((c) => c.id === "co-e2e-draft")?.status === "approved", [KEY], { timeout: 4000 })), "signed on site: approved");
-  h.expect(await waited(tid("co-screen-subtitle").filter({ hasText: "Подпись клиента на месте" }).waitFor({ timeout: 4000 })), "the card says «Подпись клиента на месте»");
+  h.expect(await waited(tid("co-screen-subtitle-text").filter({ hasText: /Подпись клиента на месте/i }).waitFor({ timeout: 4000 })), "the card says «Подпись клиента на месте»");
 
   // another draft: «⋯ → Удалить черновик» — gone, «Вернуть» brings it back
   {
