@@ -8,12 +8,6 @@ const { enableGutters } = require("../gutters.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  const waitFor = async (ok, what, tries = 40) => {
-    let v = await ok();
-    for (let i = 0; i < tries && !v; i++) { await p.waitForTimeout(150); v = await ok(); }
-    h.expect(!!v, what);
-    return v;
-  };
   const vp = p.viewportSize();
   const near = (a, b) => Math.abs(a - b) <= 3;
   await h.go("/company/modules/gutters");
@@ -27,17 +21,15 @@ exports.run = async (h) => {
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 15; i++) await p.mouse.move(a[0] + ((to[0] - a[0]) * i) / 15, a[1] + ((to[1] - a[1]) * i) / 15);
-    const frame = await waitFor(async () => (await p.getByTestId(`draw-drop-${place}`).count()) ? p.getByTestId(`draw-drop-${place}`).boundingBox() : null, `the frame of the ${place} edge shows while carried`);
+    await p.getByTestId(`draw-drop-${place}`).waitFor({ state: "visible", timeout: 5000 }); // the frame of that edge shows while carried
+    const frame = await p.getByTestId(`draw-drop-${place}`).boundingBox();
     await h.shot(`frame-${place}`);
     await p.mouse.up();
     // the plate where it stands now
-    const plate = await waitFor(async () => {
-      const b = await tid("draw-toolbar").boundingBox();
-      if (!b) return null;
-      return place === "bottom" || place === "top" ? (b.width > b.height ? b : null) : b.height > b.width ? b : null;
-    }, `the plate stands at the ${place} edge`);
+    const lying = place === "bottom" || place === "top"; // a row; at a side — a column
+    await p.waitForFunction((row) => { const e = [...document.querySelectorAll('[data-testid="draw-toolbar"]')].find((x) => x.getClientRects().length > 0); if (!e) return false; const r = e.getBoundingClientRect(); return row ? r.width > r.height : r.height > r.width; }, lying, { timeout: 6000 }); // the plate stands at the edge
+    const plate = await tid("draw-toolbar").boundingBox();
     h.expect(frame.width <= plate.width + 3 && frame.height <= plate.height + 3, `${place}: the frame is no bigger than the plate (${Math.round(frame.width)}×${Math.round(frame.height)} vs ${Math.round(plate.width)}×${Math.round(plate.height)})`);
     h.expect(near(frame.x, plate.x) && near(frame.y, plate.y) && near(frame.width, plate.width) && near(frame.height, plate.height), `${place}: the frame IS the plate's rectangle (${JSON.stringify(frame)} vs ${JSON.stringify(plate)})`);
-    await p.waitForTimeout(200);
   }
 };
