@@ -175,15 +175,17 @@ exports.run = async (h) => {
   // a phone of an older build kept it in its own key: the measurement without it, the key with it — opened, it is moved into the
   // measurement once and the key's entry goes (code review №4: the move itself checked)
   const OLD = "octo.mod.gutters.newDefaults.v1";
-  const mid = await p.evaluate(([k, old]) => {
-    const v = JSON.parse(localStorage.getItem(k) || "null");
-    const m = v.db.moduleData.gutters.measurements.find((x) => x.newDefaults);
-    localStorage.setItem(old, JSON.stringify({ [m.id]: m.newDefaults }));
-    delete m.newDefaults;
-    localStorage.setItem(k, JSON.stringify(v));
-    return m.id;
-  }, [KEY, OLD]);
-  await p.reload();
+  // written from a page without the app (h.seed, CHECKS §9 №12): the running app would write its own state over it when left
+  const here = new URL(p.url());
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const ms = st.db.moduleData.gutters.measurements;
+  const m0 = ms.find((x) => x.newDefaults);
+  const mid = m0.id;
+  const oldEntry = { [mid]: m0.newDefaults };
+  delete m0.newDefaults;
+  await h.seed(KEY, st);
+  await h.seed(OLD, oldEntry);
+  await h.go(here.pathname + here.search);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await p.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || []).find((m) => m.id === id)?.newDefaults?.run?.color === "brown", [KEY, mid], { timeout: 8000 });
   await p.waitForFunction(([old, id]) => !(JSON.parse(localStorage.getItem(old) || "{}") || {})[id], [OLD, mid], { timeout: 8000 });
