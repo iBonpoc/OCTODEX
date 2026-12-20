@@ -12,12 +12,15 @@ const job = (name: string) => {
 
 describe("the phone bundle is off on a PR (rule 27)", () => {
   it("the bundle job runs on main / the nightly / by hand, and on a PR only with the label «натив»", () => {
-    expect(job("bundle")).toContain("(github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'натив'))");
+    // #4871 (queue stop 20.12): a push to main builds no phone bundle either — only the nightly, a manual run and a PR with «натив»
+    expect(job("bundle")).toContain("(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'натив')))");
     expect(job("bundle")).toContain("needs.changes.outputs.app == 'true' && needs.changes.outputs.draft != 'true'");
   });
   it("«checks» reads a skipped bundle as green ONLY on a pull request without the label (main/nightly: skipped stays red)", () => {
     const c = job("checks");
     expect(c).toContain(`[ "\${{ github.event_name }}" = "pull_request" ] && [ "\${{ contains(github.event.pull_request.labels.*.name, 'натив') }}" = "false" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi`);
+    // a push to main (#4871): skipped is green there too; the nightly and a manual run — never
+    expect(c).toContain('[ "${{ github.event_name }}" = "push" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi');
     // the final condition still needs bundle=success
     expect(c).toContain('[ "$bundle" = "success" ] ||');
   });

@@ -4,19 +4,20 @@
  * one job) or no e2e. scripts/e2eScope.cjs decides; release.yml is not touched.
  */
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Scope = { mode: string; views: string[]; parts: number[]; specs: string[]; draft: boolean; message: string };
-const { decide, specsFrom, helperChanged, MERGE_LABEL, ALL_VIEWS, FAST_MODE } = require("../../../scripts/e2eScope.cjs") as {
+const { decide, specsFrom, helperChanged, MERGE_LABEL, ALL_VIEWS, FAST_MODE, SMOKE_SPECS } = require("../../../scripts/e2eScope.cjs") as {
   decide: (a: { event: string; labels: string[]; changedSpecs: string[] | null; helper?: boolean; draft?: boolean; fast?: boolean }) => Scope;
   FAST_MODE: boolean;
   helperChanged: (p: unknown) => boolean;
   specsFrom: (p: unknown) => string[];
   MERGE_LABEL: string;
   ALL_VIEWS: string[];
+  SMOKE_SPECS: string[];
 };
 const yml = readFileSync(join(__dirname, "../../../.github/workflows/checks.yml"), "utf8");
 const job = (name: string) => {
@@ -60,19 +61,29 @@ describe("e2eScope.decide: the full matrix only with «к-влитию» (and al
   });
 });
 
-describe("e2eScope.decide: fast mode until the launch (#3220) — a push to main runs only its own specs", () => {
+describe("e2eScope.decide: fast mode until the launch (#3220) — a push to main runs one smoke job (#4871)", () => {
   it("fast mode is on until stage 6 (set FAST_MODE = false to bring the full matrix back on every push)", () => {
     expect(FAST_MODE).toBe(true);
   });
-  it("a push that changed specs: only those, all 6 views in one job", () => {
-    expect(decide({ event: "push", labels: [], changedSpecs: ["469-date-field.cjs", "12-tech-day.cjs"] })).toMatchObject({ mode: "changed", views: ["all"], parts: [1], specs: ["12-tech-day.cjs", "469-date-field.cjs"] });
+  it("a push to main: the smoke specs at 390 light in ONE job — whatever it changed (own specs ran on the PR, the nightly runs everything)", () => {
+    const smoke = { mode: "changed", views: ["smoke"], parts: [1], specs: SMOKE_SPECS };
+    expect(decide({ event: "push", labels: [], changedSpecs: ["469-date-field.cjs", "12-tech-day.cjs"] })).toMatchObject(smoke);
+    expect(decide({ event: "push", labels: [], changedSpecs: [] })).toMatchObject(smoke);
+    // a helper change or an unreadable diff no longer widens a push to 12 jobs (20.12: 70 min, the site stood still)
+    expect(decide({ event: "push", labels: [], changedSpecs: [], helper: true })).toMatchObject(smoke);
+    expect(decide({ event: "push", labels: [], changedSpecs: null })).toMatchObject(smoke);
   });
-  it("a push that changed no spec: no e2e (the nightly runs every spec)", () => {
-    expect(decide({ event: "push", labels: [], changedSpecs: [] })).toMatchObject({ mode: "none", views: [], parts: [] });
+  it("the smoke specs exist and are the main path (estimate, invoice, lead → estimate)", () => {
+    expect(SMOKE_SPECS.length).toBeGreaterThanOrEqual(3);
+    for (const f of SMOKE_SPECS) expect(existsSync(join(__dirname, "../e2e/specs", f)), f).toBe(true);
   });
-  it("a push that changed an e2e helper, or whose diff is unknown: the full matrix (never less by accident)", () => {
-    expect(decide({ event: "push", labels: [], changedSpecs: [], helper: true }).mode).toBe("full");
-    expect(decide({ event: "push", labels: [], changedSpecs: null }).mode).toBe("full");
+  it("checks.yml runs the smoke view as one job at 390 light, and the bundle only on the nightly, by hand or a PR «натив»", () => {
+    const yml = readFileSync(join(__dirname, "../../../.github/workflows/checks.yml"), "utf8");
+    expect(yml).toContain('if [ "$view" = "smoke" ]; then');
+    expect(yml).toContain("node e2e/run.cjs --no-build --width=390 --theme=light $SPECS");
+    expect(yml).toContain("matrix.view == 'smoke' && 15");
+    expect(yml).toContain("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'натив'))");
+    expect(yml).toContain('[ "${{ github.event_name }}" = "push" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi');
   });
   it("strict mode (before stage 6): a push to main runs the full matrix again", () => {
     expect(decide({ event: "push", labels: [], changedSpecs: ["68-a.cjs"], fast: false })).toMatchObject({ mode: "full", views: SIX, parts: [1, 2] });
@@ -141,7 +152,7 @@ describe("checks.yml wiring", () => {
   it("view «all» runs only the PR's specs at all 6 views (--all-layouts); other views keep width/theme/shard", () => {
     const e = job("e2e");
     expect(e).toContain("SPECS: ${{ needs.changes.outputs.specs }}");
-    expect(e).toContain("timeout-minutes: ${{ matrix.view == 'all' && 120 || 45 }}");
+    expect(e).toContain("timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 45 }}");
     expect(e).toMatch(/if \[ "\$view" = "all" \]; then[\s\S]*node e2e\/run\.cjs --no-build --all-layouts \$SPECS/);
     expect(e).toMatch(/node e2e\/run\.cjs --no-build --width="\$\{view%-\*\}" --theme="\$\{view#\*-\}" --shard=\$\{\{ matrix\.part \}\}\/2/);
   });

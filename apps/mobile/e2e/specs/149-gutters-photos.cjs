@@ -105,6 +105,15 @@ exports.run = async (h) => {
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await waitFor(async () => (await photos()).filter((f) => f.measurementId === m.id).length === 2, "after a reload: both photos");
+  // #4792 (founder 19.12: «кнопки на чертеже сверху овальные»): the camera is the shared IconButton — a square of its role, not a pill — and the
+  // photos' count is its round corner count (the number, neutral)
+  if (!wide) {
+    await tid("draw-photos-btn-badge").waitFor({ timeout: 5000 });
+    h.expect(/^\d+$/.test((await tid("draw-photos-btn-badge").innerText()).trim()), "the camera wears the photos' count on its corner");
+    const r = await tid("draw-photos-btn").evaluate((e) => { const b = e.getBoundingClientRect(); return { radius: parseFloat(getComputedStyle(e.firstElementChild || e).borderTopLeftRadius), h: b.height }; });
+    h.expect(r.radius < r.h / 2 - 1, `the camera is a square with a rounded corner, not a pill (radius ${r.radius} of ${r.h})`);
+    await h.shot("camera-with-photos");
+  }
   if (!wide) await tid("draw-photos-open").getByRole("button").click();
   await waitFor(async () => (await tid("draw-photos").count()) === 1 && /Фото замера · 1/.test(await tid("draw-photos").innerText()), "after a reload: the measurement shows its photo");
   await p.waitForTimeout(500);
