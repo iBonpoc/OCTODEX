@@ -79,7 +79,7 @@ exports.run = async (h) => {
   h.expect(/Drain без длины/.test(await banner.innerText()), "the review says the finding");
   await h.shot("view");
 
-  // #4191: a Flex extension with no length is one piece in the estimate — no «без длины» hint (the price item of the empty demo list stays)
+  // #4191: a Flex extension with no length is one piece in the estimate — no «без длины» hint
   const st3 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   st3.db.moduleData.gutters.elements = st3.db.moduleData.gutters.elements.map((e) => (e.id === D1 ? { ...e, attrs: { ...e.attrs, bottom: { kind: "flex" } } } : e));
   await h.seed(KEY, st3);

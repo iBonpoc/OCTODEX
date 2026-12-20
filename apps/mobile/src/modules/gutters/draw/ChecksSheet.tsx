@@ -5,12 +5,10 @@
  * (`verb`, DS §5.5) on every view; the native phone also by a swipe left (and a long press);
  * the hint goes to the folded group «Отмечено верным · N» at the bottom, from where «Показать снова» brings it back the same way.
  * Never blocking: nothing here stops the estimate.
- * #3459 PR2b (spec 79 §5.4, design-reviewer 10.12 — variant A2): lines of the estimate with no price are an item of their own group
- * «Цены» above «Чертёж» — no «Всё верно» (a price is no hint to keep), a press opens the module's prices. Only for those who change
- * prices (`canvasNoPrice`).
- * #4189 (spec 79 §5.6, design-review 11.12): the group is «Смета» (was «Цены») — what leaves money out of the estimate: the price item and a
+ * #4790 (founder 19.12): the sheet is about the drawing, not money — no price item, no «Цены» group (prices are assigned elsewhere, #4791).
+ * #4189 (spec 79 §5.6, design-review 11.12): the group is «Смета» (was «Цены») — what leaves money out of the estimate: a
  * Flex extension / Drain with no length (`ESTIMATE_CODES`). Its rows have no «Всё верно» (an empty value is never right, DS §15.3) and a «›»:
- * a press opens the place to fill — the prices, the downspout's window.
+ * a press opens the place to fill — the downspout's window.
  */
 import { Platform, View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -30,7 +28,7 @@ export { hintText };
 
 const k = (s: string) => `mod.gutters.check.${s}` as DictKey;
 
-export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onExited, onGo, onKeep, onBack, }: {
+export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onExited, onGo, onKeep, onBack }: {
   visible: boolean;
   /** the sheet has gone (#4189: the downspout's window opens after it — never two windows at once, #743) */
   onExited?: () => void;

@@ -115,7 +115,6 @@ import { ChecksSheet } from "./ChecksSheet";
 import { SameSheet } from "./SameSheet";
 import { sameDownspouts, sameGutters } from "../canvas/same";
 import { variantNoPrice } from "./checksPrice";
-import { measurementTotal } from "../estimate";
 
 type Tool = "line" | "ds";
 /** a finger's reach on the glass, whatever the zoom: half the 44 pt touch target */
@@ -1984,8 +1983,7 @@ function DrawCanvas() {
   const runPerDsFt = useMemo(() => readRules(settings).runPerDsFt, [settings]);
   const hints = useMemo(() => shownHints(settled, runPerDsFt), [settled, runPerDsFt]);
   const keptHints = useMemo(() => drawingChecks(settled, runPerDsFt, true), [settled, runPerDsFt]);
-  // #3459 PR2b (spec 79 §5.4): lines of the estimate with no price in the company's list — an item of «Проверить», for those who change
-  // prices only (the card's rule); counted from the settled drawing too (С7)
+  // the settled drawing's parts: only the no-price banner's role rule (`variantNoPrice`) reads them — «Проверить» has no price item (#4790)
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
   const checksN = hints.length;
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
