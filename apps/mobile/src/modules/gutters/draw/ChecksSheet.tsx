@@ -100,7 +100,8 @@ export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onExi
         title={x.title}
         wrap
         subtitle={x.where}
-        lines={x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : undefined}
+        // #4874 (crm-review): the row's press leads to the fix — said for the findings whose fix is «Поставить downspout» under the picked gutter
+        lines={[...(x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : []), ...(!isKept && (h.code === "no_ds" || h.code === "ds_load") ? [{ text: t(k("putHint")), testID: `draw-check-put-${h.key}` }] : [])]}
         onPress={() => onGo(h)}
         verb={{ label: act.label, onPress: act.onPress, testID: act.testID, a11y: `${act.label}: ${x.title}` }}
         swipe={swipe ? { right: [act] } : undefined}

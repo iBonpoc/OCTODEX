@@ -1999,7 +1999,15 @@ function DrawCanvas() {
     const r = readRules(settings);
     const before = cur.current.drawing;
     const next = loadChain(before, loadable.runIds, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() });
-    if (next !== before) commit(next, before, true);
+    if (next === before) return;
+    commit(next, before, true);
+    // #4874 (rule 5, the leader of shift 63): «Вернуть» for 5 s — the downspouts put here come off again (the drawing as it is then, less them)
+    const had = new Set(before.downspouts.map((x) => x.id));
+    const put = next.downspouts.filter((x) => !had.has(x.id)).map((x) => x.id);
+    toast.show(t("mod.gutters.check.dsPutDone", { n: put.length }), localUndo(() => {
+      const now = cur.current.drawing;
+      commit({ ...now, downspouts: now.downspouts.filter((x) => !put.includes(x.id)) }, now, true);
+    }));
   };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });

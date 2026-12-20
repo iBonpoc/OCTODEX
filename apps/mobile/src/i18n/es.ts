@@ -4444,6 +4444,8 @@ export const es: Dict = {
   "mod.gutters.check.back": "Mostrar otra vez",
   "mod.gutters.check.kept": "Marcado como bien",
   "mod.gutters.check.okDone": "Marcado: está bien",
+  "mod.gutters.check.dsPutDone": "Downspouts puestos: {n}",
+  "mod.gutters.check.putHint": "Toque — mostramos el lugar y ponemos un downspout",
   "mod.gutters.check.viewRow": "Revisión del plano: {n}",
   "mod.gutters.check.show": "Mostrar",
   // #3459 PR2b (spec 79 §5.4), #4189: the group «Смета» (was «Цены») in «Проверка чертежа»

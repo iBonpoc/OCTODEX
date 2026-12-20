@@ -47,6 +47,7 @@ exports.run = async (h) => {
   const said = (await row.innerText()).replace(/ /g, " ");
   h.expect(/Нет downspout/.test(said), `the finding (${said})`);
   h.expect((await p.evaluate(onR2, [KEY, R2])) === 0, "a finding only: Gutter № 2 still has no downspout");
+  h.expect(/покажем место и поставим downspout/.test(said), `the row says its press leads to the fix (${said})`);
   await h.shot("sheet");
 
   // the press: the sheet closes, Gutter № 2 picked, the chip under it
@@ -60,9 +61,14 @@ exports.run = async (h) => {
   await chip.click();
   await p.waitForFunction(([k, r2]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "downspout" && e.geom?.runId === r2).length >= 1, [KEY, R2], { timeout: 8000 });
   await p.getByTestId("draw-ds-load").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
+  // rule 5: «Вернуть» on the toast takes them off again (the leader of shift 63)
+  h.expect(/Поставлено downspout: \d+/.test(await tid("toast-text").first().innerText()), "the toast says what was put");
   const left = before - 1;
   if (left > 0) await tid("draw-checks").filter({ hasText: new RegExp(`Проверить ${left}(\\D|$)`) }).waitFor({ timeout: 8000 });
   else await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   h.expect(true, "Gutter № 2 has its downspout, «Проверить» one less, the plate gone");
   await h.shot("put");
+  await tid("toast").getByRole("button", { name: "Вернуть" }).first().click();
+  await p.waitForFunction(([k, r2]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout" && e.geom?.runId === r2).length === 0, [KEY, R2], { timeout: 8000 });
+  h.expect(true, "«Вернуть»: Gutter № 2 has no downspout again");
 };
