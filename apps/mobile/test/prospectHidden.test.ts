@@ -10,8 +10,8 @@ describe("unit:prospectHidden — #4841: a prospect is a lead, not a client", ()
     const db = makeSeed();
     const c = db.customers.find((x) => (x.status ?? "active") === "active" && !x.mergedIntoId)!;
     const word = c.name.split(" ")[0]!;
-    expect(searchAll(db, word, "owner").clients.some((h) => h.id === c.id)).toBe(true);
+    expect(searchAll(db, word, "director").clients.some((h) => h.id === c.id)).toBe(true);
     const hidden = { ...db, customers: db.customers.map((x) => (x.id === c.id ? { ...x, status: "prospect" as const } : x)) };
-    expect(searchAll(hidden, word, "owner").clients.some((h) => h.id === c.id)).toBe(false);
+    expect(searchAll(hidden, word, "director").clients.some((h) => h.id === c.id)).toBe(false);
   });
 });
