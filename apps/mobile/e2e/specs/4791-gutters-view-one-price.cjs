@@ -8,6 +8,7 @@
  * С4 (#4795) черновик без клиента и адреса: «Черновик» в шапке один раз; вкладка «Сметы» без сметы — «Сметы ещё нет» и почему, без своей кнопки.
  * By testID (rule 19). Finds things by testID; waits on what it checks.
  */
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const { skipLength, enableGutters, showSection } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
@@ -71,8 +72,7 @@ exports.run = async (h) => {
   // the labour of the drawing is made too (at a sample rate): the sheet opens at once, one by one (crm-/design-review: the press must open it)
   await tid("qp-sheet").waitFor({ timeout: 8000 });
   await h.shot("series-made");
-  await p.keyboard.press("Escape");
-  await p.getByTestId("qp-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  await pressEscUntilClosed(p, p.getByTestId("qp-sheet").locator("visible=true").first());
   h.expect(/\/module\/gutters\/view/.test(p.url()), `С2: still the measurement's review (${p.url()})`);
   // a made gutter item at a $0 sample price (as a part with no supplier's row is made): the same button opens ITS price sheet right here
   const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
@@ -89,8 +89,7 @@ exports.run = async (h) => {
   h.expect(/6″/.test(await tid("qp-name").innerText()), `С2: the price sheet of THIS drawing's 6″ gutter (${await tid("qp-name").innerText()})`);
   h.expect(/\/module\/gutters\/view/.test(p.url()), `С2: the sheet over the review, not the price list (${p.url()})`);
   await h.shot("series");
-  await p.keyboard.press("Escape");
-  await p.getByTestId("qp-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  await pressEscUntilClosed(p, p.getByTestId("qp-sheet").locator("visible=true").first());
 
   // С4: «Сметы» with no estimate — why, and no button of its own (the step is «Сейчас», rule 34). The 1280 panel has no tabs: its own page
   if (wide) await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);

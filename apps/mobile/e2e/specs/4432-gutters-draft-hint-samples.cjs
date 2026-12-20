@@ -9,6 +9,7 @@
  * By testID (rule 19): `draw-surface`, `view-now`, `view-action-link`, `link-sheet`, `link-client-new`, `view-noprice`, `view-samples`, `qp-sheet`.
  */
 const { skipLength, enableGutters, sheetGone, pressUndo, pressWhenStill } = require("../gutters.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -65,7 +66,7 @@ exports.run = async (h) => {
   h.expect(/\/module\/gutters\/view/.test(p.url()) && (await p.getByTestId("qp-sheet").locator("visible=true").count()) === 1, `С2: one price sheet over the review (${p.url()})`);
   const ids = await p.evaluate((k) => (JSON.parse(localStorage.getItem(k)).db.catalog || []).map((x) => x.id), KEY);
   h.expect(new Set(ids).size === ids.length, "С2: the double press made nothing twice");
-  await p.keyboard.press("Escape");
+  await pressEscUntilClosed(p, p.getByTestId("qp-sheet").locator("visible=true").first());
   await sheetGone(p);
 
   // what this drawing still lacks — from «Цены и прайс» (as e2e 4373); then the samples are the measurement's banner

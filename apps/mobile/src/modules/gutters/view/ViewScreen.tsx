@@ -361,6 +361,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   );
   const madeHere = useRef(false);
   const afterMake = useRef(false);
+  const seriesTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** #4364: after «Создать позиции» the banner there («Назначить цены» or the samples') — its buttons `toastArmMs` later: the second tap
    *  of a double one opens no price and leaves not for «Цены» */
   const [armed, setArmed] = useState(true);
@@ -450,8 +451,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     // once the made items are in the list (nothing missing any more): the series of what is left to price, or nothing — the flag never waits
     if (!afterMake.current || missingHere.length) return;
     afterMake.current = false;
-    if (toPrice.length) setSample();
+    if (!toPrice.length) return;
+    // after `toastArmMs`, as the banner's buttons come back: the second tap of a double press lands on the review, not on the sheet just opened
+    // (a ref, not the effect's cleanup: the catalog can change again inside that time and the flag is spent)
+    seriesTimer.current = setTimeout(() => { seriesTimer.current = null; setSample(); }, motion.toastArmMs);
   }, [toPrice, missingHere]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (seriesTimer.current) clearTimeout(seriesTimer.current); }, []);
   const noPriceN = preview?.noPrice ?? 0;
   const priceTop = asking || hints.length ? null
     : priceBanner?.tone === "info" ? <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: noPriceN })} hint={t("mod.gutters.view.noPriceTech")} />
