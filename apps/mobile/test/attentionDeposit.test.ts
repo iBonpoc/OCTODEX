@@ -86,6 +86,16 @@ describe("unit:attentionDeposit — #4989 п.3", () => {
     expect(dep(signedWithJob({ paidCents: 50000 }), "director", later).some((x) => x.kind === "deposit")).toBe(false);
     expect(dep(signedWithJob({ none: true }), "director", later).some((x) => x.kind === "deposit")).toBe(false);
   });
+  it("signed, the job cancelled (its deposit invoice void) — no line back on the estimate", () => {
+    const a = signedWithJob({ none: true });
+    a.cancelledJobs = [...(a.cancelledJobs ?? []), a.jobs[0]!];
+    a.jobs = a.jobs.slice(1);
+    expect(dep(a, "director", at("2026-12-22T20:00:00Z")).some((x) => x.kind === "deposit")).toBe(false);
+  });
+  it("signed, its deposit invoice long overdue — not below the other overdue invoices (it took their place)", () => {
+    const its = dep(signedWithJob(), "director", at("2027-01-20T20:00:00Z"));
+    expect(its[0]!.score).toBeGreaterThanOrEqual(800 + 31);
+  });
   it("sent again after an edit (sentAt empty, lastSentAt kept) — the line and «Без ответа» count from lastSentAt", () => {
     expect(dep(dbWith({ sentAt: undefined, lastSentAt: "2026-12-20T20:00:00Z" }), "director", at("2026-12-21T09:00:00Z")).map((x) => x.kind)).toEqual(["deposit"]);
     const noDep = dbWith({ sentAt: undefined, lastSentAt: "2026-12-01T20:00:00Z", depositCents: 0 });

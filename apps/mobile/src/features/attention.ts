@@ -14,6 +14,7 @@ import { businessHoursOf, companyTz, scheduleSettingsOf } from "./scheduleSettin
 import { dayKeyIn } from "./zone";
 import { isSnoozed } from "@/features/attentionSnooze";
 import { jobAwaitingClose } from "@/features/jobDone";
+import { jobOfEstimate } from "@/data/jobs";
 import { isContractKind, jobCreditCents } from "@/features/contractKind";
 import { creditLeft } from "@/features/payments/creditNote";
 import { goneId } from "./team";
@@ -344,7 +345,8 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   const depositInvoices = new Set<string>();
   for (const e of office3 ? db.estimates : []) {
     if ((e.status !== "sent" && e.status !== "approved") || !((e.depositCents ?? 0) > 0)) continue;
-    const job = db.jobs.find((j) => j.estimateId === e.id);
+    // a cancelled job counts too (review of 11075ca): its money stays in it, never a line back on the estimate
+    const job = jobOfEstimate(db, e.id);
     const inv = e.status === "approved" && job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
     // a job without a deposit invoice (paid or billed another way), a sent estimate with a job — the money lives in the job
     if (job ? !inv || inv.paidCents >= inv.totalCents : !!e.depositPaidAt) continue;
@@ -356,7 +358,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     if (inv) depositInvoices.add(inv.id);
     deposits.set(e.id, {
       id: `dep-${e.id}`, kind: "deposit", refId: e.id, name: who, label: e.status === "sent" ? "att.depositSent" : "att.deposit", params: { name: who },
-      chip: "att.depositChip", status: "bad", amountCents: inv ? invoiceOwes(inv) : e.depositCents, score: 810, ...(inv ? { href: `/invoice/${inv.id}` } : {}),
+      chip: "att.depositChip", status: "bad", amountCents: inv ? invoiceOwes(inv) : e.depositCents, score: inv && isOverdue(inv.dueDate, now, tz) ? Math.max(810, 800 + daysOverdue(inv.dueDate, now, tz)) : 810, ...(inv ? { href: `/invoice/${inv.id}` } : {}),
     });
   }
   // overdue invoices: those with «Счета» (owner, admin, office, sales — as RLS invoices_select); never the technician,
