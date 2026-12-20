@@ -79,6 +79,7 @@ import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winD
 import { useConfirm } from "@/ui/confirmDialog";
 import { MeasurePhotos } from "./Photos";
 import { fmtLen, type LenUnit } from "../canvas/format";
+import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf } from "../data";
@@ -1587,6 +1588,8 @@ function DrawCanvas() {
   };
   /** how far the toolbar is dragged by its grip, px */
   const [gripAt, setGripAt] = useState<[number, number]>([0, 0]);
+  /** the storey cell's width (its word makes it wider than the others), measured where it stands natural — the carried plate's frame counts it (#4794) */
+  const storyW = useRef<number>(0);
   /** the toolbar is being dragged by its grip: it stands out and says where to let go (founder 09.11) */
   const [gripping, setGripping] = useState(false);
   /** where it would stick if let go now — that edge is outlined while dragging (founder 09.11) */
@@ -1958,7 +1961,7 @@ function DrawCanvas() {
     >
       <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={lineIcon} label={t("mod.gutters.draw.line")} selected={tool === "line"} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
       <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={dsIcon} label={t("mod.gutters.draw.downspout")} selected={tool === "ds"} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-story" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-story" onLayout={(e) => { if (!grow) storyW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
       <View testID="draw-undo" {...({ "aria-disabled": !canUndo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} disabled={!canUndo} /></View>
       {/* «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from
           the accuracy mark at the top */}
@@ -2253,6 +2256,14 @@ function DrawCanvas() {
       {swing && view ? <SwingChip swing={swing} view={view} box={{ w: size.w, h: size.h, top: ins.top + space[8] + space[6] }} gap={dt.labelGap + dt.runWSel} out={outerPt} /> : null}
 
       {/* bottom: the toolbar (bottom / right hand / left hand) and the $ — always at the bottom */}
+      {/* the word of the grip (founder 09.11): in the middle of the screen, where no edge's frame stands (#4794: at the bottom it lay over the frame) */}
+      {gripping ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: ins.left + space[3], right: ins.right + space[3] + panelSide, top: win.height / 2, alignItems: "center" }}>
+          <View testID="draw-grip-hint" style={{ paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
+            <T v="caption" w="semibold" center>{t("mod.gutters.draw.gripHint")}</T>
+          </View>
+        </View>
+      ) : null}
       {/* where the toolbar sticks if let go now (founder 09.11): that edge outlined */}
       {gripping && dropAt ? (
         <View
@@ -2264,10 +2275,8 @@ function DrawCanvas() {
             borderStyle: "dashed",
             borderColor: c.ink,
             borderRadius: radius.card,
-            ...(dropAt === "bottom" ? { left: ins.left + space[2], right: ins.right + space[2] + panelSide, bottom: ins.bottom + space[2], height: space[8] * 3 } : {}),
-            ...(dropAt === "top" ? { left: ins.left + space[2], right: ins.right + space[2] + panelSide, top: ins.top + space[2], height: space[8] * 3 } : {}),
-            ...(dropAt === "left" ? { left: ins.left + space[2], top: ins.top + space[2], bottom: ins.bottom + space[2], width: space[8] * 3 } : {}),
-            ...(dropAt === "right" ? { right: ins.right + space[2] + panelSide, top: ins.top + space[2], bottom: ins.bottom + space[2], width: space[8] * 3 } : {}),
+            // #4794: the plate's own rectangle where it will stand — not the whole edge
+            ...dropFrame(dropAt, plateBox(storyW.current || STORY_CELL_FALLBACK), { w: win.width, h: win.height, l: ins.left, r: ins.right, b: ins.bottom, panelSide, headerBottom: lay.current.header - (at === "top" && !flat ? plateBox(storyW.current || STORY_CELL_FALLBACK).row.h + space[2] : 0), flat, stretch: !wide && !flat }),
           }}
         />
       ) : null}
@@ -2295,11 +2304,6 @@ function DrawCanvas() {
           }}
           style={[row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }, chipsAside ? { opacity: 0 } : null]}
         >
-        {gripping ? (
-          <View pointerEvents="none" testID="draw-grip-hint" style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
-            <T v="caption" w="semibold" center>{t("mod.gutters.draw.gripHint")}</T>
-          </View>
-        ) : null}
         {hintText && !gripping ? (
           <View pointerEvents="none" testID="draw-hint" style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
             <T v="caption" w="semibold" center>{hintText}</T>
