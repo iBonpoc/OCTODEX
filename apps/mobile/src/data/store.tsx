@@ -94,6 +94,7 @@ import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUns
 export { mineOf, type OwnedItem } from "./outboxOwner";
 import { companyToday, setZone } from "@/features/zone";
 import { eventProblems } from "@/features/planFeed";
+import { overlayModuleOps } from "./moduleOverlay";
 import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
@@ -1065,7 +1066,8 @@ export function StoreProvider({
         // #4722: changes waiting for the plan — the phone's copy stays (they are on it), the plan and the site's new leads are read
         const base = fresh ? next : planParked ? keepWhilePlanParked(next, dbRef.current) : keepCostHistory(keepModuleData(next, dbRef.current, parked), dbRef.current);
         // #1431: a photo's file on this phone and why the cloud refused it — only the phone knows them
-        setDb(keepReceiptLocal(keepPhotoLocal(base, dbRef.current), dbRef.current));
+        // #812 (G-13): my module changes still in the queue (stuck) lie over the read — a stuck edit of a drawing does not vanish
+        setDb(keepReceiptLocal(keepPhotoLocal(fresh ? base : overlayModuleOps(base, outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
         // #808: the module is usable again (paid, switched on) — its waiting changes go in their order, its card goes
