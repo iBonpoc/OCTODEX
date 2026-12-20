@@ -6871,7 +6871,7 @@ export const ru = {
   "e4590.pickMany": "Выбрать несколько",
 
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
-  "card.main.book_visit": "Записать",
+  "card.main.book_visit": "Записать на замер",
   "card.main.call_back": "Перезвонить",
   "lead.call.missed.one": "Пропущенный звонок — перезвоните",
   "lead.call.missed.few": "{n} пропущенных звонка — перезвоните",
@@ -6890,7 +6890,7 @@ export const ru = {
   "card.main.send": "Отправить",
   "card.main.remind": "Напомнить",
   "card.main.remindName": "Напомнить: {name}",
-  "card.main.schedule_job": "Запланировать",
+  "card.main.schedule_job": "Назначить работу",
   "card.main.open_job": "Открыть работу",
   "card.main.sign": "Подписать",
   "card.main.collect": "Принять {amount}",

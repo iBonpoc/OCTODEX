@@ -71,10 +71,10 @@ describe("card template: lead main button — the table (status × role)", () =>
     expect(step(lf("won", "director", { hasJob: true, jobScheduled: true }))).toBe("open_job");
     for (const role of ROLES) expect(step(lf("won", role))).toBe("open_client");
   });
-  it("lost / declined → Return to work, for everyone", () => {
+  it("lost / declined → no main button (SPEC); «Return to work» is in «⋯»", () => {
     for (const role of ROLES) {
-      expect(step(lf("lost", role, { lostReason: true }))).toBe("reopen");
-      expect(step(lf("declined", role, { lostReason: true }))).toBe("reopen");
+      expect(step(lf("lost", role, { lostReason: true }))).toBeNull();
+      expect(step(lf("declined", role, { lostReason: true }))).toBeNull();
     }
   });
   it("every real lead status × role has an answer", () => {

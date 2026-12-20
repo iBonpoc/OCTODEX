@@ -868,7 +868,8 @@ export default function JobScreen() {
     <CardBar
       testID="job-bar"
       // the next visit is already the line under the title — never twice (and never cut): the hint says only a reason that line does not
-      hint={jobHint}
+      // the news in the status tone (the bar's hint: strong), the quiet reason in text
+      hint={jobHint ? (jobHint.tone === "info" ? { text: jobHint.text, tone: "info" } : { strong: jobHint.text, tone: jobHint.tone }) : undefined}
       side={cardSide({
         t,
         id: "job-contact",

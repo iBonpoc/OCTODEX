@@ -40,7 +40,6 @@ export type MainAction =
   | { key: "low_or_wait" }
   | { key: "tasks"; done?: boolean }
   | { key: "unsnooze" }
-  | { key: "reopen" }
   | { key: "on_my_way" }
   | { key: "start_measurement" }
   | { key: "create_estimate" }
@@ -187,7 +186,8 @@ export function leadMainWithStep(f: LeadFacts): LeadMainResult {
     case "unsnooze":
       return done({ key: "unsnooze" });
     case "reopen":
-      return done({ key: "reopen" });
+      // SPEC 2026-12-18-cards «lost / declined → none»: «Вернуть в работу» is in «⋯» (and the status menu), not the main button (design review #4851)
+      return done(null);
   }
 }
 export const leadMain = (f: LeadFacts): MainAction | null => leadMainWithStep(f).action;
