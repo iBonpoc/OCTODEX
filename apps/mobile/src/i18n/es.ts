@@ -4414,7 +4414,7 @@ export const es: Dict = {
   // #4364: what «Создать» made, which prices, where they are; the sample prices left to set
   "mod.gutters.pr.madePriced": "Creados {n} ({where}), todos al precio del proveedor",
   "mod.gutters.pr.madeSample": "Creados {n} ({where}), todos con precio de muestra",
-  "mod.gutters.pr.madeMix": "Creados {n} ({where}): {k} al precio del proveedor, {m} de muestra",
+  "mod.gutters.pr.madeMix": "Creados {n} ({where}): {k} del proveedor, {m} de muestra",
   "mod.gutters.pr.madeBelow": "abajo",
   "mod.gutters.pr.madeInPrices": "en «Precios»",
   "mod.gutters.pr.madeOffline": "Creados {n} — sin conexión, se enviará cuando haya red",

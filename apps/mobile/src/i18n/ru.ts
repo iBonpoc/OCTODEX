@@ -4414,9 +4414,9 @@ export const ru = {
   // #4364: what «Создать» made, which prices, where they are; the sample prices left to set
   "mod.gutters.pr.madePriced": "Создано {n} ({where}), все по цене поставщика",
   "mod.gutters.pr.madeSample": "Создано {n} ({where}), все с ценой-образцом",
-  "mod.gutters.pr.madeMix": "Создано {n} ({where}): {k} по цене поставщика, {m} с образцом",
+  "mod.gutters.pr.madeMix": "Создано {n} ({where}): {k} с ценой поставщика, образцов: {m}",
   "mod.gutters.pr.madeBelow": "ниже",
-  "mod.gutters.pr.madeInPrices": "в «Цены и прайс»",
+  "mod.gutters.pr.madeInPrices": "в прайсе",
   "mod.gutters.pr.madeOffline": "Создано {n} — без сети, отправится, когда будет сеть",
   "mod.gutters.pr.samplesHint.one": "Смета возьмёт примерную цену — поставьте свою.",
   "mod.gutters.pr.samplesHint.few": "Смета возьмёт примерные цены — поставьте свои.",

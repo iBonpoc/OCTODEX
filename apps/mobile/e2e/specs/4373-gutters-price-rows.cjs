@@ -64,7 +64,7 @@ exports.run = async (h) => {
   await tid("view-noprice").getByRole("button").first().click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
   const viewSaid = await p.getByTestId("toast-text").locator("visible=true").first().innerText();
-  h.expect(/^Создано \d+/.test(viewSaid) && /в «Цены и прайс»/.test(viewSaid), `С2 (#4364): the toast says where the items are (${viewSaid})`);
+  h.expect(/^Создано \d+/.test(viewSaid) && /в прайсе/.test(viewSaid), `С2 (#4364): the toast says where the items are (${viewSaid})`);
   h.expect(true, "С2: items of the 6″ parts are in the price list");
 
   // С3: what is left, made from the list; only then «Всё есть»
@@ -76,7 +76,7 @@ exports.run = async (h) => {
     const toast = p.getByTestId("toast-text").locator("visible=true").first();
     await toast.waitFor({ timeout: 5000 });
     const said = await toast.innerText();
-    h.expect(/^Создано \d+ \(ниже\)/.test(said) && /по цене поставщика|с образцом|ценой-образцом/.test(said), `С4: the toast says what was made and where (${said})`);
+    h.expect(/^Создано \d+ \(ниже\)/.test(said) && /по цене поставщика|с ценой поставщика|образцов|ценой-образцом/.test(said), `С4: the toast says what was made and where (${said})`);
   }
   await tid("gpr-samples").waitFor({ timeout: 8000 });
   h.expect(true, "С3: nothing is missing — said only now (#4364: the samples left to set)");

@@ -4414,9 +4414,9 @@ export const en: Dict = {
   // #4364: what «Создать» made, which prices, where they are; the sample prices left to set
   "mod.gutters.pr.madePriced": "Created {n} ({where}), all at the supplier's price",
   "mod.gutters.pr.madeSample": "Created {n} ({where}), all with a sample price",
-  "mod.gutters.pr.madeMix": "Created {n} ({where}): {k} at the supplier's price, {m} samples",
+  "mod.gutters.pr.madeMix": "Created {n} ({where}): {k} supplier's, {m} sample",
   "mod.gutters.pr.madeBelow": "below",
-  "mod.gutters.pr.madeInPrices": "in “Prices”",
+  "mod.gutters.pr.madeInPrices": "in Prices",
   "mod.gutters.pr.madeOffline": "Created {n} — offline, will sync when online",
   "mod.gutters.pr.samplesHint.one": "The estimate will take a sample price — set your own.",
   "mod.gutters.pr.samplesHint.few": "The estimate will take sample prices — set your own.",

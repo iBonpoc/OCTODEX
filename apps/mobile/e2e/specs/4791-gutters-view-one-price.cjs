@@ -70,7 +70,7 @@ exports.run = async (h) => {
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
   h.expect(/^Создано \d+/.test(await tid("toast-text").innerText()), "С2: the items are made (the toast)");
   // the labour of the drawing is made too (at a sample rate): the sheet opens at once, one by one (crm-/design-review: the press must open it)
-  await tid("qp-sheet").waitFor({ timeout: 8000 });
+  await tid("qp-sheet").waitFor({ timeout: 15000 }); // #4925: it opens once the toast «Создано … · Вернуть» is gone (rule 5)
   await h.shot("series-made");
   await pressEscUntilClosed(p, p.getByTestId("qp-sheet").locator("visible=true").first());
   h.expect(/\/module\/gutters\/view/.test(p.url()), `С2: still the measurement's review (${p.url()})`);

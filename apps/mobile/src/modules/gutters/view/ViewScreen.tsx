@@ -25,7 +25,7 @@ import { Collapsible } from "@/ui/collapsible";
 import { shownHints } from "../canvas/checks";
 import { hintText } from "../draw/ChecksSheet";
 import { Icon, T, type IconKey } from "@/ui/primitives";
-import { Sheet, useToast } from "@/ui/overlays";
+import { Sheet, useToast, useToastShown } from "@/ui/overlays";
 import { Card, CardList, Empty, ListRow, Screen } from "@/ui/surfaces";
 import { NotFound } from "@/ui/emptyStates";
 import { blueprint } from "./blueprint";
@@ -361,6 +361,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   );
   const madeHere = useRef(false);
   const afterMake = useRef(false);
+  const toastShown = useToastShown();
   const seriesTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** #4364: after «Создать позиции» the banner there («Назначить цены» or the samples') — its buttons `toastArmMs` later: the second tap
    *  of a double one opens no price and leaves not for «Цены» */
@@ -416,6 +417,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     return [...out.values()];
   }, [canPrice, parts, store.db.catalog, samples]);
   const setSample = () => {
+    afterMake.current = false; // pressed by hand before the toast went: the series opens now, not once more later
     const it = toPrice[0];
     if (!it) return;
     if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
@@ -448,14 +450,14 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // opens one by one over THIS drawing's items only (`QuickPriceSheet` series, #4766) — never the whole price list. Only samples left (all
   // priced) — the same words and series (design-review: one action, one word), «Всё верно» keeps them; the drawing's labour is made too. The technician — info, no button: the office sets prices
   useEffect(() => {
-    // once the made items are in the list (nothing missing any more): the series of what is left to price, or nothing — the flag never waits
-    if (!afterMake.current || missingHere.length) return;
+    // once the made items are in the list (nothing missing any more) AND the toast «Создано … · Вернуть» is gone (rule 5: «Вернуть» is never
+    // under the sheet — design-/crm-review #4925): the series of what is left to price; «Вернуть» drops the flag, nothing opens
+    if (!afterMake.current || missingHere.length || toastShown) return;
     afterMake.current = false;
     if (!toPrice.length) return;
-    // after `toastArmMs`, as the banner's buttons come back: the second tap of a double press lands on the review, not on the sheet just opened
-    // (a ref, not the effect's cleanup: the catalog can change again inside that time and the flag is spent)
+    // after `toastArmMs`, as the banner's buttons come back (a ref, not the effect's cleanup: the flag is spent)
     seriesTimer.current = setTimeout(() => { seriesTimer.current = null; setSample(); }, motion.toastArmMs);
-  }, [toPrice, missingHere]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toPrice, missingHere, toastShown]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (seriesTimer.current) clearTimeout(seriesTimer.current); }, []);
   const noPriceN = preview?.noPrice ?? 0;
   const priceTop = asking || hints.length ? null

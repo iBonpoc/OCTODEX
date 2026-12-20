@@ -60,7 +60,8 @@ exports.run = async (h) => {
   await tid("view-noprice").getByRole("button").first().click();
   await p.waitForFunction(() => ((JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db?.catalog || []).some((x) => x.attributes && x.attributes.part === "gutter"), null, { timeout: 8000 });
   // the demo's items come at the supplier's price (no sample): no price sheet — the review stays, the total's card has no button
-  if (await p.getByTestId("qp-sheet").locator("visible=true").first().waitFor({ timeout: 2000 }).then(() => true, () => false)) {
+  // the series opens once the toast «Создано … · Вернуть» is gone (rule 5): the drawing's labour is a sample, so it does
+  if (await p.getByTestId("qp-sheet").locator("visible=true").first().waitFor({ timeout: 15000 }).then(() => true, () => false)) {
     await pressEscUntilClosed(p, p.getByTestId("qp-sheet").locator("visible=true").first());
   }
   h.expect(!new URL(p.url()).pathname.startsWith("/module/gutters/prices"), `«Поставить цены» stays on the review (${p.url()})`);

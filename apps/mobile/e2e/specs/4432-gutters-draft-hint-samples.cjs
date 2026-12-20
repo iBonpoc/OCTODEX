@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await tid("toast-text").waitFor({ timeout: 5000 });
   // #4791: the press makes the items AND opens their price sheet one by one right here — once: the second tap makes nothing twice and opens
   // no second sheet, never the price list
-  await tid("qp-sheet").waitFor({ timeout: 8000 });
+  await tid("qp-sheet").waitFor({ timeout: 15000 }); // #4925: it opens once the toast «Создано … · Вернуть» is gone (rule 5)
   h.expect(/\/module\/gutters\/view/.test(p.url()) && (await p.getByTestId("qp-sheet").locator("visible=true").count()) === 1, `С2: one price sheet over the review (${p.url()})`);
   const ids = await p.evaluate((k) => (JSON.parse(localStorage.getItem(k)).db.catalog || []).map((x) => x.id), KEY);
   h.expect(new Set(ids).size === ids.length, "С2: the double press made nothing twice");
