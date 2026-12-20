@@ -1,5 +1,6 @@
 /** Company setup steps (wizard after "Create company" + checklist on Today). docs/13 §1–2. */
 import type { Company, ServiceCategory } from "@/data/types";
+import { hasPayWay } from "@/features/payments/payWays";
 import type { DictKey } from "@/i18n";
 import type { IconKey } from "@/ui/primitives";
 
@@ -46,7 +47,8 @@ export function stepDone(c: Company, s: SetupStep, cats: ServiceCategory[] = [])
     case "trades":
       return cats.some((x) => !x.archivedAt);
     case "documents":
-      return !!(c.payment.zelle || c.payment.checkPayableTo) && c.estimate.validDays > 0;
+      // #4858: any switched-on way of the list (Venmo alone counts); a company without a list — its old Zelle / check fields
+      return hasPayWay(c.payment) && c.estimate.validDays > 0;
   }
 }
 

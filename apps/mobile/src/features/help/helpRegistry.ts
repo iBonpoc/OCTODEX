@@ -31,6 +31,10 @@ export const HELP = {
   triage: { body: "help.triage" },
   calls: { body: "help.calls" },
   messages: { body: "help.messages" },
+  // blocks of a screen (#4987: «Сметы и оплата», «?» у заголовка блока — `HelpTitle` / `MarkupTitle lead`)
+  coNewEstimates: { body: "co.help.newEstimates" },
+  coPayment: { body: "co.help.payment", to: { href: "/invoice", label: "co.help.toInvoices" } },
+  coPayWays: { body: "co.help.payWays" },
 } as const satisfies Record<string, HelpEntry>;
 
 export type HelpId = keyof typeof HELP;
