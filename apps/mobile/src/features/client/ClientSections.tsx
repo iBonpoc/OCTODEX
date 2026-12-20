@@ -8,6 +8,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -688,7 +689,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
               testID={`client-receipt-${p.id}`}
               lead={{ icon: OBJECT_ICON.payment }}
               title={objectTitle("payment", t(OBJECT_WORD.payment), p.receiptNumber)}
-              subtitle={[t(`pay.${p.method}` as DictKey), day(p.at), p.receivedBy ? t("proto.client.takenBy", { who: memberName(db, p.receivedBy, t) ?? "—" }) : null].filter(Boolean).join(" · ")}
+              subtitle={[paymentWayName(p, t), day(p.at), p.receivedBy ? t("proto.client.takenBy", { who: memberName(db, p.receivedBy, t) ?? "—" }) : null].filter(Boolean).join(" · ")}
               figureRight
               value={moneyWhole(p.amountCents)}
               onPress={() => router.push(`/receipt/${p.id}`)}

@@ -6,7 +6,7 @@
  * (`zelle`, `checkPayableTo`) — those ARE its ways until the first save. On save the old fields are kept equal to the list's first
  * switched-on Zelle / check (the hand-over of #4968: else the mapping would take the «old field» back into the list).
  */
-import type { Company, PayWay, PayWayKind } from "@/data/types";
+import type { Company, PaymentMethod, PayWay, PayWayKind } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { cleanPayText } from "@/cloud/companyMap";
 
@@ -93,3 +93,48 @@ export const firstFreeKind = (ways: PayWay[]): PayWayKind => PAY_WAY_KINDS.find(
 
 export const togglePayWay = (ways: PayWay[], id: string): PayWay[] => ways.map((w) => (w.id === id ? { ...w, on: !w.on } : w));
 export const removePayWay = (ways: PayWay[], id: string): PayWay[] => ways.filter((w) => w.id !== id);
+
+/**
+ * #4858 PR3б-2 (этап 0 — 7890215112 п.3, 7): «Способ ⌄» of a payment — «Принять оплату», the deposit, the visit. First the card (Tap to
+ * Pay in «Принять оплату»), cash and a check — always; then the company's SWITCHED-ON ways in its order (its check is the «Чек» above;
+ * no list at all — Zelle, as the four ways were before); «Другое…» last, with a name typed (the server takes no «Other» without one).
+ */
+export const PICK_OTHER = "other-new";
+export interface PayPick {
+  key: string;
+  method: PaymentMethod;
+  /** what the menu says */
+  name: string;
+  /** a company's «Other» way: its name is the payment's methodLabel */
+  methodLabel?: string;
+  /** «Другое…»: typed under the field — its own group with the pencil (DS §9б.2) */
+  own?: boolean;
+}
+export function payPicks(payment: Payment | undefined, t: (k: DictKey) => string, cardName?: string): PayPick[] {
+  // a company that never saved its list: its old fields, and Zelle as the four ways were before; a saved list (even empty) — as it is
+  const list = payWaysNow(payment).filter((w) => w.on && w.kind !== "check" && (w.kind !== "other" || !!cleanPayText(w.label, PAY_LABEL_MAX)));
+  const own = !payment?.ways && !list.some((w) => w.kind === "zelle") ? [...list, { id: "zelle", kind: "zelle" as const, on: true }] : list;
+  return [
+    { key: "card", method: "card", name: cardName ?? t("pay.card") },
+    { key: "cash", method: "cash", name: t("pay.cash") },
+    { key: "check", method: "check", name: t("pay.check") },
+    // the key: the kind for the first way of a kind («zelle», as before — the same testID), `way:<id>` for an «Other» and a repeat
+    ...own.map((w, i): PayPick => ({ key: w.kind !== "other" && own.findIndex((x) => x.kind === w.kind) === i ? w.kind : `way:${w.id}`, method: w.kind, name: payWayName(w, t), ...(w.kind === "other" ? { methodLabel: cleanPayText(w.label, PAY_LABEL_MAX) } : {}) })),
+    { key: PICK_OTHER, method: "other", name: t("pay.otherPick"), own: true },
+  ];
+}
+/** the picked way as the store takes it; «Другое…» needs its name (`ready`); a key no longer in the list (the way was switched off
+ *  meanwhile) is NOT quietly the card — nothing is ready until a way is picked again (crm-review) */
+export function pickedMethod(picks: PayPick[], key: string, otherName: string): { method: PaymentMethod; methodLabel?: string; ready: boolean } {
+  const p = picks.find((x) => x.key === key);
+  if (!p) return { method: "card", ready: false };
+  if (p.key === PICK_OTHER) {
+    const name = cleanPayText(otherName, PAY_LABEL_MAX);
+    return name ? { method: "other", methodLabel: name, ready: true } : { method: "other", ready: false };
+  }
+  return { method: p.method, ...(p.methodLabel ? { methodLabel: p.methodLabel } : {}), ready: true };
+}
+/** a payment's way in words (history, receipt, refund): the name of an «Other» it was taken by, else the method's word */
+export function paymentWayName(p: { method: PaymentMethod; methodLabel?: string }, t: (k: DictKey) => string): string {
+  return p.method === "other" && p.methodLabel ? p.methodLabel : t(`pay.${p.method}` as DictKey);
+}
