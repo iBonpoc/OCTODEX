@@ -18,7 +18,9 @@ import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { Card, Divider, RowView, Screen } from "@/ui/surfaces";
+import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
+import { payWayText } from "./jobTotal";
+import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
 import { changeOrderPortalFail } from "./changeOrderPortalFail";
@@ -26,6 +28,15 @@ import { changeOrderPortalFail } from "./changeOrderPortalFail";
 export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeOrderPortalData; token: string; back?: () => void; reload: () => void }) {
   const store = useStore();
   const { t, money, day } = useI18n();
+  // #4918 PR В: the job total around this change order — the page is in the client's language (I18nOverride, rule 7)
+  const jobTotal = (() => {
+    // never let the server's numbers take the client's page down: no block instead (code review)
+    try {
+      return portalJobTotal(data, t);
+    } catch {
+      return null;
+    }
+  })();
   const toast = useToast();
   const [consent, setConsent] = useState(false);
   const [declining, setDeclining] = useState(false);
@@ -168,6 +179,53 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
             <StatusChip status="neutral" label={t("chg.p.declinedTitle")} />
             {data.declinedAt ? <T v="body">{t("chg.p.declinedOn", { date: day(data.declinedAt) })}</T> : null}
           </Card>
+        </View>
+      ) : null}
+      {/* #4918 PR В (CA B&P §7159): what the job total is made of — the same model as the PDF, the client's words */}
+      {jobTotal ? (
+        <View testID="cop-job-total" style={{ gap: space[2] }}>
+          <SectionTitle title={t("inv.parts.title")} />
+          <Card>
+            {jobTotal.rows.map((r, i) => (
+              <View key={r.key} testID={`cop-job-total-${r.kind === "co" ? `co-${r.number ?? r.key}` : r.kind}`} style={{ gap: space[2] }}>
+                {r.kind === "total" ? <Divider /> : i > 0 ? <Divider /> : null}
+                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                  <T v={r.kind === "total" ? "heading" : "body"} style={{ flex: 1 }}>
+                    {r.label}
+                  </T>
+                  {/* the job's total as the estimate page's (PortalContractParts): heading + title (design review) */}
+                  <T v={r.kind === "total" ? "title" : "body"} tabular>
+                    {r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents)}
+                  </T>
+                </RowView>
+              </View>
+            ))}
+            {/* the payments only once something is paid (else «what is left» is the new total twice); the sum in the
+                column on the right, as every row above (design / crm review) */}
+            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? (
+              <View testID="cop-job-pay" style={{ gap: space[2] }}>
+                <Divider />
+                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                  <T v="body" style={{ flex: 1 }}>{t("chg.p.paid")}</T>
+                  <T v="body" tabular>{money(jobTotal.pay.paidCents)}</T>
+                </RowView>
+                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                  <T v="body" w="semibold" style={{ flex: 1 }}>
+                    {jobTotal.pay.creditDueCents > 0 ? t(jobTotal.pending ? "chg.p.creditDueIf" : "chg.p.creditDue") : t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}
+                  </T>
+                  <T v="body" w="semibold" tabular>
+                    {money(jobTotal.pay.creditDueCents > 0 ? jobTotal.pay.creditDueCents : jobTotal.pay.leftCents)}
+                  </T>
+                </RowView>
+              </View>
+            ) : null}
+          </Card>
+          {/* the document's number never breaks at its hyphen (a word joiner after it, as the PDF's .nw) */}
+          {jobTotal.way ? (
+            <View testID="cop-job-how">
+              <T v="caption" tone="mut">{payWayText(jobTotal.way, t, (jobTotal.way.number ?? "").replace(/-/g, "-\u2060"))}</T>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {/* #3866 (spec 82 §14.3 Ф4, Ф5): the yes made a new invoice — sent to the client at once; here it is, with its payment */}

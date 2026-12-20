@@ -134,3 +134,26 @@ describe("unit:tabBarRule — which tab is lit (by the source)", () => {
     expect(litSection("visit/[id]", "clients", undefined)).toBe("clients");
   });
 });
+
+/** #4679: a card opened from a module's own tab (a stack screen, not in «(tabs)») lights that tab, not the tab under it. */
+describe("a module's tab lights the cards opened from it", () => {
+  const tabs = [{ tabId: "module-m-list", href: "/module/m/list" }];
+  const stack = (...cards: { name: string; params?: object }[]) => ({
+    routeNames: ["__root"],
+    index: 0,
+    routes: [{ name: "__root", state: { routeNames: ["(tabs)"], index: cards.length, routes: [{ name: "(tabs)", state: { index: 0, routes: [{ name: "index" }] } }, ...cards] } }],
+  });
+  const list = { name: "module/[key]/[screen]", params: { key: "m", screen: "list" } };
+  it("the module's list first over the tabs: its tab, for the card on it and the cards after", async () => {
+    const { moduleTabUnder } = await import("../src/nav/tabBarRule");
+    expect(moduleTabUnder(stack(list, { name: "module/[key]/[screen]", params: { key: "m", screen: "view" } }), tabs)).toBe("module-m-list");
+    expect(moduleTabUnder(stack(list, { name: "module/[key]/[screen]", params: { key: "m", screen: "view" } }, { name: "client/[id]" }), tabs)).toBe("module-m-list");
+  });
+  it("opened from a core tab (no module list first): none — the core rule lights its tab", async () => {
+    const { moduleTabUnder } = await import("../src/nav/tabBarRule");
+    expect(moduleTabUnder(stack({ name: "client/[id]" }, { name: "module/[key]/[screen]", params: { key: "m", screen: "view" } }), tabs)).toBeUndefined();
+    expect(moduleTabUnder(stack(list), tabs)).toBeUndefined(); // the list itself is on top: its own path lights it
+    expect(moduleTabUnder(stack({ name: "module/[key]/[screen]", params: { key: "m", screen: "draw" } }, { name: "x" }), tabs)).toBeUndefined();
+    expect(moduleTabUnder(undefined, tabs)).toBeUndefined();
+  });
+});

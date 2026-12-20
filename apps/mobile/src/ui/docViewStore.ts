@@ -5,7 +5,7 @@
 import type { DocLang } from "@/i18n/translate";
 
 export interface ShownDoc {
-  /** the document as one HTML page (docPage) */
+  /** the document as one HTML page (`sheetPage`, DS §19.2б) */
   html: string;
   /** the name over the sheet and the file name «Save as PDF» offers */
   title: string;

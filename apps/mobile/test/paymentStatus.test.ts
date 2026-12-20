@@ -32,11 +32,15 @@ describe("unit:paymentStatus", () => {
     expect(paymentShown("")).toBe(false);
     expect(paymentShown("constructor")).toBe(false);
   });
-  it("methods: ach is the bank; tap to pay is a card; an unknown method falls back to a card", () => {
+  it("methods: ach is the bank; tap to pay is a card; financing and an unknown method — «Other» (#4858: not a card)", () => {
     expect(paymentMethodFromDb("ach")).toBe("ach");
     expect(paymentMethodFromDb("zelle")).toBe("zelle");
     expect(paymentMethodFromDb("tap_to_pay")).toBe("card");
-    expect(paymentMethodFromDb("financing")).toBe("card");
-    expect(paymentMethodFromDb("")).toBe("card");
+    expect(paymentMethodFromDb("financing")).toBe("other");
+    expect(paymentMethodFromDb("")).toBe("other");
+    expect(paymentMethodFromDb("constructor")).toBe("other");
+  });
+  it("#4858: Venmo, Cash App, PayPal and Other are read as themselves (a Venmo payment read as «Card» before)", () => {
+    for (const m of ["venmo", "cash_app", "paypal", "other", "card", "cash", "check"] as const) expect(paymentMethodFromDb(m)).toBe(m);
   });
 });

@@ -35,7 +35,7 @@ export function madeSummary(items: readonly Pick<CatalogItem, "placeholder">[]):
   return { n: items.length, priced: items.length - sample, sample };
 }
 
-/** #4364: the items with a sample price behind the screen's rows, once each, in the rows' order — «Назначить цены» opens the first */
+/** #4364: the items with a sample price behind the screen's rows, once each, in the rows' order — «Поставить цены» opens the first */
 export function sampleItems(rows: readonly { part: PartQty }[], found: (p: PartQty) => CatalogItem | undefined): CatalogItem[] {
   const out = new Map<string, CatalogItem>();
   for (const { part } of rows) {
@@ -59,7 +59,7 @@ export function madeText(t: (key: DictKey, params?: Record<string, string | numb
   return !s.sample ? t("mod.gutters.pr.madePriced", { n: s.n, where: at }) : !s.priced ? t("mod.gutters.pr.madeSample", { n: s.n, where: at }) : t("mod.gutters.pr.madeMix", { n: s.n, where: at, k: s.priced, m: s.sample });
 }
 
-/** #4766: the price sheet open on an item — `series`: opened by «Назначить цены» of the samples' banner (it goes through them) */
+/** #4766: the price sheet open on an item — `series`: opened by «Поставить цены» of the samples' banner (it goes through them) */
 export type QuickAt = { id: string; series: boolean };
 
 /** #4766 (director's review of #4770 №1): the next of a series — an item: its sheet, still the series; a kit: no sheet, the series ends

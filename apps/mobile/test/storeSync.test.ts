@@ -117,6 +117,7 @@ import { summarize } from "../src/features/estimateDoc";
 import { readFileSync } from "node:fs";
 import { isDeviceKey } from "../src/features/deleteAccount";
 import { wipedOnDelete } from "../src/data/outboxOwner";
+import { registerModule } from "../src/modules/registry";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const signIn = (userId: string, companyId: string) => Object.assign(auth, { session: {}, userId, company: { companyId, role: "owner", companyName: "Co" } });
@@ -978,6 +979,69 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     expect(server.loads.length).toBe(loads + 1);
     await wait(300);
     expect(st().map((x) => x.id)).toEqual(["X"]); // the op stays (rule 6)
+  });
+  it("#812 (G-13): a stuck change of a module is laid over the read — the drawing on the screen keeps it (it vanished before)", async () => {
+    // a module of the test: its data is what the last change drew; `replay` lays a queued change over a read
+    registerModule({ key: "ov_demo", replay: (_d: unknown, op: { payload: Record<string, unknown> }) => ({ drawn: op.payload.k }) } as never);
+    seedOutbox(q("X", { k: "module.op", module: "ov_demo", kind: "element.save", payload: { k: "el-1 (the phone)" } }, { fails: 3, failSince: new Date(Date.now() - 20 * 60_000).toISOString(), stuck: true }));
+    const r = await start();
+    await pass(r);
+    server.sends.at(-1)?.d.reject(timeout());
+    await settle();
+    void v(r).refresh();
+    await settle();
+    // the server has not got it yet: the read says the old drawing
+    server.loads.at(-1)!.resolve({ ...makeSeed(), moduleData: { ov_demo: { drawn: "el-1 (the server, before)" } } } as never);
+    await settle();
+    expect(((v(r).db as unknown as { moduleData?: Record<string, unknown> }).moduleData)?.ov_demo).toEqual({ drawn: "el-1 (the phone)" });
+    await wait(300);
+    expect(st().map((x) => x.id)).toEqual(["X"]); // and it still goes (rule 6)
+  });
+  it("#4982: a stuck photo of a client is kept over the read; a stuck removal does not come back", async () => {
+    const seedF = (files: object[]) => ({ ...makeSeed(), files } as never);
+    seedOutbox(
+      q("A", { k: "file.add", id: U(7), customerId: "c1", uri: "file:///p7.jpg", at: AGO }, { fails: 3, failSince: new Date(Date.now() - 20 * 60_000).toISOString(), stuck: true }),
+      q("B", { k: "photo.remove", id: U(8) }, { fails: 3, failSince: new Date(Date.now() - 20 * 60_000).toISOString(), stuck: true }),
+    );
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    // the phone's state is set by the first read (as the server had it): the photo it took — on the server only once its add goes
+    server.loads.splice(0).forEach((d) => d.resolve(seedF([{ id: U(7), kind: "photo", customerId: "c1", at: AGO, uri: "file:///p7.jpg" }])));
+    await settle();
+    await pass(r);
+    server.sends.at(-1)?.d.reject(timeout());
+    await settle();
+    void v(r).refresh();
+    await settle();
+    // the server has not got the add, and still has the removed one
+    server.loads.at(-1)!.resolve(seedF([{ id: U(8), kind: "photo", customerId: "c1", at: AGO }]));
+    await settle();
+    const ids = ((v(r).db as unknown as { files?: { id: string }[] }).files ?? []).map((x) => x.id);
+    expect(ids).toEqual([U(7)]);
+  });
+  it("#4982: a stuck photo of a visit goes back into its visit over the read", async () => {
+    seedOutbox(q("A", { k: "photo.add", id: U(9), visitId: "VIS", stage: "before", uri: "file:///p9.jpg", at: AGO }, { fails: 3, failSince: new Date(Date.now() - 20 * 60_000).toISOString(), stuck: true }));
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    // the phone's state is set by the first read: a visit with the photo it took (the photo's add still waits)
+    const withVisit = (photos: object[]) => {
+      const s0 = makeSeed();
+      const v0 = s0.visits[0]!;
+      return { ...s0, visits: [{ ...v0, id: "VIS", photos }, ...s0.visits.slice(1)] } as never;
+    };
+    server.loads.splice(0).forEach((d) => d.resolve(withVisit([{ id: U(9), kind: "before", at: AGO, uri: "file:///p9.jpg" }])));
+    await settle();
+    await pass(r);
+    server.sends.at(-1)?.d.reject(timeout());
+    await settle();
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(withVisit([])); // the server has not got it
+    await settle();
+    const vis = (v(r).db as unknown as { visits: { id: string; photos: { id: string }[] }[] }).visits.find((x) => x.id === "VIS")!;
+    expect(vis.photos.map((p) => p.id)).toEqual([U(9)]);
   });
   it("an op that can still go holds the reload, as before", async () => {
     seedOutbox(ev("X", 1, { stuck: true, fails: 3, failSince: AGO }), ev("Y", 2));

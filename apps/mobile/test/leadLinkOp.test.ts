@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const calls: { table: string; op: string; row: Record<string, unknown> }[] = [];
+const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
+let rpcAnswer: { data: unknown; error: { code: string } | null } = { data: null, error: { code: "PGRST202" } };
 const chain = (table: string): Record<string, unknown> => {
   const done = Promise.resolve({ data: null, error: null });
   const c: Record<string, unknown> = {
@@ -19,7 +21,7 @@ const chain = (table: string): Record<string, unknown> => {
   return c;
 };
 vi.mock("../src/cloud/client", () => ({
-  supabase: { from: (t: string) => chain(t), rpc: () => Promise.resolve({ data: null, error: null }) },
+  supabase: { from: (t: string) => chain(t), rpc: (fn: string, args: Record<string, unknown>) => { rpcCalls.push({ fn, args }); return Promise.resolve(rpcAnswer); } },
 }));
 
 import { applyOp } from "../src/cloud/ops";
@@ -28,9 +30,30 @@ import { makeSeed } from "../src/data/seed";
 
 afterEach(() => {
   calls.length = 0;
+  rpcCalls.length = 0;
+  rpcAnswer = { data: null, error: { code: "PGRST202" } };
 });
 
-describe("lead.link (the server side of «Это он» and the automatic link)", () => {
+describe("lead.link → link_lead_to_client (#4932: one transaction on the server)", () => {
+  it("the server has the function: one rpc with the ids, the new property and the hand flag — no table writes", async () => {
+    rpcAnswer = { data: { customer_id: "c-1" }, error: null };
+    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-9", byHand: true, newProperty: { address: "1 Main St", city: "Reno", state: "nv" } }, "co-1", "u-1");
+    expect(rpcCalls).toEqual([{ fn: "link_lead_to_client", args: { p_lead_id: "l-1", p_customer_id: "c-1", p_property_id: "p-9", p_new_property: { address: "1 Main St", city: "Reno", state: "nv", zip: null }, p_by_hand: true } }]);
+    expect(calls).toEqual([]);
+  });
+  it("the automatic link is not by hand; an existing property sends no new one", async () => {
+    rpcAnswer = { data: {}, error: null };
+    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1" }, "co-1", "u-1");
+    expect(rpcCalls[0]!.args).toMatchObject({ p_by_hand: false, p_new_property: null, p_property_id: "p-1" });
+  });
+  it("a refusal of the server (not a missing function) is the op's failure — nothing is written the old way", async () => {
+    rpcAnswer = { data: null, error: { code: "22023" } };
+    await expect(applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1" }, "co-1", "u-1")).rejects.toBeTruthy();
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("lead.link (a server before the function: the two writes as before)", () => {
   it("only the lead is updated when the client has a property; no customer, no contact is made", async () => {
     await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1" }, "co-1", "u-1");
     expect(calls.some((x) => x.table === "customers" || x.table === "contacts" || x.table === "properties")).toBe(false);
