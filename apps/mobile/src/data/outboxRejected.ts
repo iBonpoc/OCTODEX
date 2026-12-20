@@ -211,7 +211,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
  * #787: the device's own writes the person did not make as an edit (where they are, a notice read, a snoozed item, a
  * «client notified» mark, a push switch, a lead's contact time) — a refusal of these is no card: nothing they typed is lost
  */
-export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "visit.notified", "me.pushKind"]);
+export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "visit.notified", "me.pushKind", "me.locale"]);
 /** a lead's contact time is quiet; the call's outcome or a note the person wrote is not (review №4) */
 const quiet = (op: Op): boolean => QUIET_REJECTED.has(op.k) || (op.k === "lead.touch" && !op.outcome && !op.note);
 /** where a subject (a note, a task, a message) lives */

@@ -39,3 +39,20 @@ describe("unit:myLanguage — the op and the read", () => {
     expect([null, undefined, "fr", "", 5].map(memberLanguage)).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });
+
+import { languageStep } from "../src/features/myLanguageRule";
+describe("unit:myLanguage — when the phone writes it (code review: no ping-pong, no loop after a refusal)", () => {
+  it("my row not loaded — nothing; the server has it — only remember; another — write", () => {
+    expect(languageStep({}, undefined, "es", undefined)).toBe("none");
+    expect(languageStep({}, "u1", "es", "es")).toBe("remember");
+    expect(languageStep({}, "u1", "es", "en")).toBe("write");
+  });
+  it("sent once from this device — never again for the same language, whatever the server says (another device, a refusal)", () => {
+    expect(languageStep({ u1: "es" }, "u1", "es", "ru")).toBe("none");
+    expect(languageStep({ u1: "es" }, "u1", "es", "en")).toBe("none");
+  });
+  it("the language changed on this device — written again; another person on the same device is their own", () => {
+    expect(languageStep({ u1: "es" }, "u1", "ru", "es")).toBe("write");
+    expect(languageStep({ u1: "es" }, "u2", "es", "en")).toBe("write");
+  });
+});

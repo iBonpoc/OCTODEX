@@ -25092,6 +25092,15 @@ update public.users set locale = 'ru' where id = 'a0000000-0000-0000-0000-000000
 select tst.ok((select locale from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 'es', 'T4901 the owner does not write a worker''s language either; the teammate reads it');
 :as_owner_b
 select tst.ok((select count(*) from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 0, 'T4901 another company does not read it');
+-- a subcontractor reads a colleague's language only with a shared visit (app.sees_user) — none here
+:as_super
+update public.memberships set role = 'subcontractor' where company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'a0000000-0000-0000-0000-000000000004';
+delete from public.visit_assignees where user_id = 'a0000000-0000-0000-0000-000000000004';
+:as_tech2_a
+select tst.ok(not exists (select 1 from public.users where id = 'a0000000-0000-0000-0000-000000000003'), 'T4901 a subcontractor without a shared visit does not read a colleague''s language');
+-- nobody signed in reads it
+:as_super
+select tst.ok(not has_column_privilege('anon', 'public.users', 'locale', 'SELECT'), 'T4901 anon does not read users.locale');
 rollback;
 \echo 'T4901 member locale'
 
