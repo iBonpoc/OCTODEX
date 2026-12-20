@@ -1,5 +1,5 @@
 /**
- * e2e 512 — #2156 (founder 18.11: меню «⋯» — «Весь рисунок, Свойства, Где панель, Слои, Удалить замер»; «„Где панель“ нужно
+ * e2e 512 — #2156 (founder 18.11: меню «⋯» — «Весь рисунок, Свойства, Где панель, Слои, Удалить замер»; с #4793 «Свойства» из «⋯» ушли; «„Где панель“ нужно
  * убрать. Зачем она там?»). Every view.
  * - «⋯» on the canvas of a saved measurement: «Весь рисунок», «Слои…», «Удалить замер» are there, «Где панель» is not;
  * - the toolbar still moves — by its grip (e2e 171); its kept place still comes back (nothing about the place is lost).

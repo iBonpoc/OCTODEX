@@ -23,6 +23,7 @@ import { docDay, docMoney, docPage, docTime, esc, type DocOpts } from "./docPdf"
 import { docCards, docNote, docSection, docSigs, docTable, docTotals, type DocRow } from "./docBlocks";
 import { pagesHtml } from "./docPages";
 import { clientRows } from "./clientLayout";
+import { withDocFonts } from "./docFonts";
 
 /** mm in a point (25.4 mm in an inch of 72 pt) — a unit, not a design value */
 const MM_PER_PT = 25.4 / 72;
@@ -180,7 +181,9 @@ export function estimateFileName(p: Pick<PortalData, "number" | "customer">): st
  * Save/share the PDF (phone). The web: the document view (#4821, DS Б11) — nothing prints by itself, «Печать / PDF» is a press
  * inside it, in the document's own language (rule 7).
  */
-export async function saveEstimatePdf(html: string, fileName: string): Promise<void> {
+export async function saveEstimatePdf(raw: string, fileName: string): Promise<void> {
+  // #4852: a v7 document gets its own font (Inter) at this moment — the document's HTML stays a pure function of the data
+  const html = await withDocFonts(raw);
   if (Platform.OS === "web") {
     showDocument({ html, title: fileName });
     return;
@@ -196,7 +199,8 @@ export async function saveEstimatePdf(html: string, fileName: string): Promise<v
  * document view (#4821, founder 19.12: «я пытаюсь открыть документ он сразу хочет его печатать») — the sheet, «Печать / PDF»
  * inside. Sending the file at once stays `saveEstimatePdf` («Отправить»).
  */
-export async function openPdfPreview(html: string, fileName: string, page?: { width: number; height: number }): Promise<void> {
+export async function openPdfPreview(raw: string, fileName: string, page?: { width: number; height: number }): Promise<void> {
+  const html = await withDocFonts(raw);
   if (Platform.OS === "web") return showDocument({ html, title: fileName, page: page ? { wMm: page.width * MM_PER_PT, hMm: page.height * MM_PER_PT } : undefined });
   await Print.printAsync(page ? { html, width: page.width, height: page.height, margins: { top: 0, bottom: 0, left: 0, right: 0 } } : { html, ...A4_PT });
 }

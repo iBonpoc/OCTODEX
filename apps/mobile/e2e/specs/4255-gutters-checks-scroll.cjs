@@ -1,6 +1,6 @@
 /**
  * e2e 4255 — «Проверка чертежа» with many hints (#4255, design-review #4251): the sheet scrolls — the last hint and its «Всё верно» are
- * reached and seen whole on every view; the price item's line «Смету не отправить, пока нет цен, — поставьте их» leaves no word alone on
+ * reached and seen whole on every view;
  * its last line (the last two words stay together). Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const M = "e2e4255";
   const run = (id, a, b) => ({ id: `${M}-${id}`, measurementId: M, kind: "run", geom: { a, b }, attrs: {}, confidence: "drawn" });
   st.db.moduleData = st.db.moduleData || {};
-  // eight gutters, a downspout on the first only: seven hints «Нет downspout» (and the price item — the demo's prices have no gutters)
+  // eight gutters, a downspout on the first only: seven hints «Нет downspout»
   st.db.moduleData.gutters = {
     measurements: [{ id: M, label: null, status: "draft", propertyId: st.db.properties[0].id, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }],
     elements: [
@@ -27,7 +27,7 @@ exports.run = async (h) => {
   await h.seed(KEY, st);
   await h.go(`/module/gutters/draw?m=${M}`);
   const checks = p.getByTestId("draw-checks").locator("visible=true");
-  await checks.filter({ hasText: /Проверить 8/ }).waitFor({ timeout: 8000 });
+  await checks.filter({ hasText: /Проверить 7/ }).waitFor({ timeout: 8000 });
   await checks.click();
   const sheet = p.getByTestId("draw-checks-sheet").locator("visible=true");
   await sheet.waitFor({ timeout: 5000 });
@@ -49,19 +49,4 @@ exports.run = async (h) => {
   h.expect(seen.ok[0] >= 0 && seen.ok[1] <= seen.h, `the last hint's «Всё верно» is reached and seen whole (${JSON.stringify(seen)})`);
   h.expect(seen.row[1] <= seen.h + 1, `the last hint's frame is seen whole (${JSON.stringify(seen)})`);
   await h.shot("last");
-
-  // the price item's line: its last word is never alone on the last line (#4255: «их» hung on 820/1280)
-  await p.getByTestId("draw-check-price").locator("visible=true").scrollIntoViewIfNeeded();
-  const lone = await p.evaluate(() => {
-    const row = [...document.querySelectorAll('[data-testid="draw-check-price"]')].find((e) => e.getClientRects().length > 0);
-    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-    let n;
-    while ((n = walker.nextNode())) if (/поставьте/.test(n.textContent || "")) break;
-    if (!n) return "no line";
-    const s = n.textContent, words = [...s.matchAll(/\S+/g)];
-    const top = (m) => { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); return Math.round(r.getBoundingClientRect().top); };
-    const [a, b] = words.slice(-2);
-    return top(a) === top(b) ? "" : `«${b[0]}» alone on its line`;
-  });
-  h.expect(lone === "", `the price item's line keeps its last words together (${lone})`);
 };

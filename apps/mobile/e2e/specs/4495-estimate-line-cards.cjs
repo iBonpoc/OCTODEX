@@ -78,7 +78,6 @@ exports.run = async (h) => {
   h.expect(/\$68\.00/.test(flat(await tid("est-client-total").innerText())), "the total");
 
   // «Подпись на месте»: the same cards in the client's language (es)
-  await tid("estimate-screen-sections-sign").first().click();
   await tid("sign-client-doc").waitFor({ timeout: 8000 });
   const signCap = p.getByTestId("sign-client-doc").locator("visible=true").getByTestId("est-client-line-cap");
   await signCap.getByRole("button").first().click();

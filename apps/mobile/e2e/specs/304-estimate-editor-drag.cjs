@@ -7,48 +7,15 @@
  * - the body of a folded row is taken by the mouse (a move of 5), not only the handle;
  * - a row held at the bottom edge of a long list: the page runs to the end and stops (it cannot go further), and a drop there
  *   puts the row last (#1245: the page's offset used to grow past the end and the drop turned into a spring back);
- * - the module leads its own: its line has no handle; a row let go in the module's section is refused (a toast, nothing moves).
+ * - the module leads its own section (#4839: its lines are carried INSIDE it — a handle, a drop among them; not out of it): a row of the person's
+ *   let go in the module's section is refused (a toast, nothing moves); a module's line let go in another section is refused too.
  */
 exports.run = async (h) => {
   const p = h.page;
   const line = require("../estimateLine.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const order = () => p.locator('[data-testid^="est-line-"], [data-testid^="est-section-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-line-", "l:").replace("est-section-", "s:")));
-  // `target`: a number, or a function that reads the place on the screen AFTER the row is taken (the page may have moved)
-  // `bar: false` — let go where it was taken: the bar shows only once the place differs (DS §14.6)
-  const drag = async (key, target, { release = true, bar = true } = {}) => {
-    // #4455/#4453 (CHECKS §9 №11): the row is taken once the last drop has landed (its flash is over, the landing's scroll done)
-    // and the row stands still for 10 frames — a box read while the page still moved put the press beside the row: no drag began
-    await p.waitForFunction(() => document.querySelectorAll('[data-testid^="sort-flash-"]').length === 0, null, { timeout: 5000 });
-    const hd = await line.grip(h, key);
-    await line.toMiddle(h, hd);
-    await p.waitForFunction((el) => new Promise((r) => {
-      let prev = null;
-      let still = 0;
-      const f = () => {
-        const b = el.getBoundingClientRect();
-        const k = `${b.x},${b.y},${b.width},${b.height}`;
-        still = k === prev ? still + 1 : 0;
-        prev = k;
-        still >= 10 ? r(true) : requestAnimationFrame(f);
-      };
-      f();
-    }), await hd.elementHandle(), { timeout: 5000 });
-    const b = await hd.boundingBox();
-    const x = b.x + b.width / 2;
-    await p.mouse.move(x, b.y + b.height / 2);
-    await p.mouse.down();
-    const first = typeof target === "function" ? b.y - 30 : target;
-    await p.mouse.move(x, b.y + b.height / 2 + (first > b.y ? 12 : -12), { steps: 4 });
-    // the list folds when a row is lifted (DS §14.6): the places are read once it has folded and settled
-    await p.getByTestId("sort-folded").first().waitFor({ state: "attached", timeout: 3000 });
-    const toY = typeof target === "function" ? await target() : target;
-    await p.mouse.move(x, toY, { steps: 12 });
-    if (release) {
-      if (bar) await p.getByTestId("sort-bar").first().waitFor({ timeout: 3000 });
-      await p.mouse.up();
-    }
-  };
+  const drag = require("../estimateDrag.cjs").makeDrag(h, line);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
   await line.addCustom(h, "Alpha", 10);
@@ -216,16 +183,51 @@ exports.run = async (h) => {
   const raw2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
   const o0 = raw2.db.estimates.find((e) => e.id === est.id).doc.options[0];
   o0.sections = [{ id: "MOD", kind: "module", module: "gutters", title: "Gutters" }];
-  o0.lines[0] = { ...o0.lines[0], sectionId: "MOD", source: { module: "gutters", key: "run" } };
+  // three lines of the measurement in its section (#4839): carried inside it
+  for (let i = 0; i < 3; i++) o0.lines[i] = { ...o0.lines[i], sectionId: "MOD", source: { module: "gutters", key: `run${i}` } };
   await h.seed("octo.db.v5", raw2);
   await h.go(`/estimate/new?id=${est.id}`);
   await tid("est-add-new").waitFor({ timeout: 8000 });
   const modLine = o0.lines[0].id;
-  h.expect((await p.getByTestId(`sort-handle-l:${modLine}`).count()) === 0, "the module's line has no handle");
-  const other = o0.lines[1].id;
+  await p.getByTestId(`sort-handle-l:${modLine}`).first().waitFor({ timeout: 5000 }); // the module's line has its handle (#4839: it is carried inside its section)
+  const other = o0.lines[3].id;
   const before2 = (await order()).join(" ");
-  await drag(`l:${other}`, async () => { const m = await tid("est-section-MOD").boundingBox(); return m.y + m.height + 8; });
+  // (let go on the middle of the module's second line: the place is inside its section)
+  await drag(`l:${other}`, async () => { const m = await tid(`est-line-${o0.lines[1].id}`).boundingBox(); return m.y + m.height / 2; });
   await p.getByTestId("toast-undo").or(p.getByText(/Порядок этих позиций ведёт замер/)).first().waitFor({ timeout: 4000 });
   h.expect(/Порядок этих позиций ведёт замер/.test(await p.locator("body").innerText()), "the refusal is said");
   h.expect((await order()).join(" ") === before2, "nothing moved");
+
+  // #4839: a module's line is carried among its own — the last of the three above the first; «Вернуть» gives the order back
+  const [m1, , m3] = [o0.lines[0].id, o0.lines[1].id, o0.lines[2].id];
+  const mods = async () => (await order()).filter((k) => [m1, o0.lines[1].id, m3].includes(k.replace("l:", ""))).map((k) => k.replace("l:", ""));
+  await drag(`l:${m3}`, async () => { const b = await tid(`est-line-${m1}`).boundingBox(); return b.y + 4; });
+  await tid("toast").waitFor({ timeout: 4000 });
+  h.expect((await mods())[0] === m3, "a module's line above the first of its own: it is first now");
+  await p.waitForFunction(() => { const u = document.querySelector('[data-testid="toast-undo"]'); return !!u && u.getAttribute("aria-busy") !== "true"; }, null, { timeout: 4000 }); // the toast's «Вернуть» is armed a moment after it shows
+  await tid("toast-undo").click();
+  await p.waitForFunction((want) => {
+    const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", ""));
+    return want.every((id, i) => ids.indexOf(id) >= 0 && (i === 0 || ids.indexOf(id) > ids.indexOf(want[i - 1])));
+  }, [m1, o0.lines[1].id, m3], { timeout: 4000 }).catch(async () => h.expect(false, `«Вернуть» gives the order back (${(await mods()).join(" ")} want ${[m1, o0.lines[1].id, m3].join(" ")})`));
+  // the gesture is a button too (#4839, code-review): «⋯ → Переместить» is on the module's line — «Выше» swaps it with the neighbour of its section;
+  // «в раздел…» (another section) says it stays
+  const m2 = o0.lines[1].id;
+  await tid(`est-line-${m2}`).click();
+  await line.menu(h, m2);
+  await tid(`est-act-move-${m2}`).click();
+  // the window of a module's line offers only «Выше / Ниже» — no other section, no «Без раздела», no refusal to read (#4839, code-review)
+  await tid("est-move-picker").waitFor({ timeout: 4000 });
+  await h.sheet().getByText("Ниже", { exact: true }).first().waitFor({ timeout: 4000 });
+  const pickerItems = (await h.sheet().innerText()).split("\n").map((x) => x.trim()).filter(Boolean);
+  h.expect(!pickerItems.includes("Без раздела"), `a module's line is not offered «Без раздела» (${pickerItems.join(" | ")})`);
+  h.expect(pickerItems.filter((x) => x !== "Переместить").join(" ") === "Выше Ниже", `a module's line is offered only «Выше / Ниже» (${pickerItems.join(" | ")})`);
+  await h.sheet().getByText("Выше", { exact: true }).first().click();
+  await p.waitForFunction(([a, b]) => { const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", "")); return ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b); }, [m2, m1], { timeout: 4000 })
+    .catch(() => h.expect(false, "«Выше» on a module's line: it stands above its neighbour"));
+  // …but not out of its section: let go among the person's lines — refused, nothing moves
+  const before3 = (await order()).join(" ");
+  await drag(`l:${m1}`, async () => { const b = await tid(`est-line-${other}`).boundingBox(); return b.y + b.height + 8; });
+  await p.getByText(/Позиция замера остаётся в своём разделе/).first().waitFor({ timeout: 4000 });
+  h.expect((await order()).join(" ") === before3, "a module's line let go in another section: nothing moved");
 };
