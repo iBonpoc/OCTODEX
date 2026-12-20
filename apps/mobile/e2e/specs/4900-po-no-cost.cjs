@@ -15,10 +15,13 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const tap = (id) => tid(id).locator('[role="button"]').first().click();
-  const dbWhen = async (ok) => {
-    let db = await h.db();
-    for (let i = 0; i < 40 && !ok(db); i++) { await p.waitForTimeout(150); db = await h.db(); }
-    return db;
+  // the store writes a moment later: wait on the saved line's cost itself
+  const costIn = async (poId, lineId, cents) => {
+    await p.waitForFunction(([a, b, c]) => {
+      const db = JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db;
+      return db?.purchaseOrders?.find((o) => o.id === a)?.lines.find((l) => l.id === b)?.costCents === c;
+    }, [poId, lineId, cents], { timeout: 6000 });
+    return h.db();
   };
   await h.go("/today");
   await p.evaluate(() => {
@@ -52,7 +55,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("po-no-cost").locator("visible=true").count()) === 0, "С1: back in the order the note is gone");
   h.expect(/\$5\.00/.test(await tid("po-line-0").innerText()), "С1: the line shows the catalog's price");
   await tap("po-save");
-  const db = await dbWhen((d) => d.purchaseOrders.find((o) => o.id === "po-e1")?.lines.find((l) => l.id === "l1")?.costCents === 500);
+  const db = await costIn("po-e1", "l1", 500);
   h.expect(db.purchaseOrders.find((o) => o.id === "po-e1").lines.find((l) => l.id === "l1").costCents === 500, "С1: «Сохранить» keeps the price in the order");
 
   // С2
@@ -78,6 +81,6 @@ exports.run = async (h) => {
   await p.getByTestId("po-no-cost").locator("visible=true").first().waitFor({ state: "detached", timeout: 5000 });
   h.expect(/\$5\.00/.test(await tid("po-line-0").innerText()), "С3: the line takes the catalog's price");
   await tap("po-save");
-  const db3 = await dbWhen((d) => d.purchaseOrders.find((o) => o.id === "po-e3")?.lines[0]?.costCents === 500);
+  const db3 = await costIn("po-e3", "l5", 500);
   h.expect(db3.purchaseOrders.find((o) => o.id === "po-e3").lines[0].costCents === 500 && db3.purchaseOrders.find((o) => o.id === "po-e3").printPrices === true, "С3: «Сохранить» keeps the price and «печатать цены»");
 };
