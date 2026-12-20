@@ -1,7 +1,7 @@
 /**
- * e2e 4446 — DS §12.2а (rule 34, #4435): an estimate made of a Gutters drawing has «Чертёж» in its row of actions, under the
- * title, at the left edge; the press opens the measurement's card (not the canvas). An estimate without lines of a drawing has
- * no such cell. #4450: an estimate of a drawing without a lead and a job still has «⌄ → Связано» with its «Чертёж». Every view. The measurement and the two estimates are put in before the app loads (h.seed); finds by testID.
+ * e2e 4446 — DS §12.2а (rule 34, #4435; #4822 п.1): an estimate made of a Gutters drawing has «Чертёж» in «Связано» only (no cell
+ * of its own in the row of actions); the press opens the measurement's card (not the canvas). An estimate without lines of a drawing
+ * has no such row. #4450: an estimate of a drawing without a lead and a job still has «⌄ → Связано» with its «Чертёж». Every view. The measurement and the two estimates are put in before the app loads (h.seed); finds by testID.
  */
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
@@ -45,23 +45,19 @@ exports.run = async (h) => {
   st.db.estimates = [...st.db.estimates.filter((e) => ![DRAW, PLAIN, ALONE].includes(e.id)), clone(DRAW, true), clone(PLAIN, false), clone(ALONE, true, true)];
   await h.seed(KEY, st);
 
-  // С1: the estimate of a drawing — «Чертёж» in the row under the title, at its left edge
+  // С1 (#4822 п.1, founder 19.12 «дублируется кнопка чертёж»): «Чертёж» lives only in «Связано» — no cell of its own in the row of actions
   await h.go(`/estimate/${DRAW}`);
-  const cell = tid("est-act-drawing");
-  await cell.waitFor({ timeout: 8000 });
-  h.expect(/Чертёж|Drawing/.test(await cell.innerText()), "the cell says «Чертёж»");
-  const row = await tid("estimate-screen-actions").boundingBox();
-  const box = await cell.boundingBox();
-  h.expect(!!row && !!box, "the row and its cell are drawn");
-  h.expect(box.x - row.x <= 8, `the one cell starts at the row's left edge (${Math.round(box.x - row.x)} px)`);
-  await h.shot("drawing");
-
-  // С1а (DS §12.2а п.7): the same drawing in «⌄ → Связано», right after the lead
-  await tid("estimate-head-toggle").click();
+  await tid("est-act-related").waitFor({ timeout: 8000 });
+  h.expect((await tid("est-act-drawing").count()) === 0, "no «Чертёж» cell in the row of actions");
+  // С1а (DS §12.2а п.7): the drawing in «Связано», right after the lead
+  await tid("est-act-related").click();
   await tid("est-fold").waitFor({ timeout: 5000 });
-  await tid("related-module-gutters-drawing").waitFor({ timeout: 5000 });
+  const cell = tid("related-module-gutters-drawing");
+  await cell.waitFor({ timeout: 5000 });
+  h.expect(/Чертёж|Drawing/.test(await cell.innerText()), "the row says «Чертёж»");
   const order = await tid("est-fold").evaluate((el) => [...el.querySelectorAll('[data-testid^="related-"]')].map((x) => x.dataset.testid).filter((x) => x !== "related-line"));
   h.expect(order.indexOf("related-lead") >= 0 && order.indexOf("related-module-gutters-drawing") === order.indexOf("related-lead") + 1, `«Чертёж» right after the lead (${order.join(", ")})`);
+  await h.shot("drawing");
 
   // С2: the press opens the measurement's card, not the canvas
   await cell.scrollIntoViewIfNeeded();
@@ -70,15 +66,17 @@ exports.run = async (h) => {
   await tid("view-screen").waitFor({ timeout: 8000 });
   h.expect(!/\/draw/.test(p.url()), "the card, not the canvas");
 
-  // С3: an estimate without lines of a drawing — no cell
+  // С3: an estimate without lines of a drawing — no «Чертёж» in «Связано»
   await h.go(`/estimate/${PLAIN}`);
   await tid("est-send").first().waitFor({ timeout: 8000 });
-  h.expect((await tid("est-act-drawing").count()) === 0, "no «Чертёж» on an estimate not made of a drawing");
+  await tid("est-act-related").click();
+  await tid("est-fold").waitFor({ timeout: 5000 });
+  h.expect((await tid("related-module-gutters-drawing").count()) === 0, "no «Чертёж» on an estimate not made of a drawing");
 
   // С4 (#4450): a drawing, no lead and no job — «⌄ → Связано» is drawn with its «Чертёж» (was hidden: the panel counted links only)
   await h.go(`/estimate/${ALONE}`);
-  await tid("est-act-drawing").waitFor({ timeout: 8000 });
-  await tid("estimate-head-toggle").click();
+  await tid("est-act-related").waitFor({ timeout: 8000 });
+  await tid("est-act-related").click();
   await tid("est-fold").waitFor({ timeout: 5000 });
   await tid("related-module-gutters-drawing").waitFor({ timeout: 5000 });
   h.expect((await tid("related-lead").count()) === 0 && (await tid("related-job").count()) === 0, "no lead and no job in «Связано»");

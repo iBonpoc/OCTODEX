@@ -7,7 +7,7 @@ import { useFontScale } from "./fontScale";
 import type { IconAction } from "./templates/types";
 
 /** an IconRow action: the shared `IconAction` + its visible caption («Позвонить») and, when it cannot be done, why */
-export type IconRowItem = IconAction & { label?: string; disabled?: boolean; reason?: string };
+export type IconRowItem = IconAction & { label?: string; disabled?: boolean; reason?: string; /** #4822 п.Б: a cell that opens a panel under the row («Связано») — pressed look while it is open, VoiceOver «развёрнуто» */ expanded?: boolean };
 
 /**
  * QuickActions — the icon AND its word (BUILD-SPEC §1: a bare icon is not recognised in the sun), a replacement of `features/ActionTile`.
@@ -44,13 +44,13 @@ export function IconRow({ actions, variant = "row", testID }: { actions: IconRow
           accessibilityRole="button"
           accessibilityLabel={a.a11y}
           accessibilityHint={a.disabled ? a.reason : undefined}
-          accessibilityState={{ disabled: !!a.disabled }}
+          accessibilityState={{ disabled: !!a.disabled, ...(a.expanded !== undefined ? { expanded: a.expanded } : null) }}
           containerStyle={inline ? undefined : cellStyle}
           style={{ alignItems: "center", gap: component.iconRow.gap }}
         >
           {/* the square (`radius.iconButton`) is the look this component defines (BUILD-SPEC §1 QuickActions); the touch is the whole column */}
           {/* DS §12.12 «Круглые кнопки»: the quick row's 44 is a card on the screen (`surf` + the top highlight); inline — the cell */}
-          <View style={{ width: d, height: d, borderRadius: radius.iconButton, backgroundColor: inline ? c.surf2 : c.surf, borderTopWidth: inline ? 0 : component.hairline, borderTopColor: c.hl, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: d, height: d, borderRadius: radius.iconButton, backgroundColor: inline ? c.surf2 : a.expanded ? c.surf3 : c.surf, borderTopWidth: inline ? 0 : component.hairline, borderTopColor: c.hl, alignItems: "center", justifyContent: "center" }}>
             <Icon name={a.icon} s={size.iconMd} color={c.ink} />
           </View>
           {!inline && a.label ? (

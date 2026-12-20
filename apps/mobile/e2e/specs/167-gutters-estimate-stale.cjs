@@ -100,13 +100,11 @@ exports.run = async (h) => {
   // the estimate says so; sending and the PDF ask first
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-stale").waitFor({ timeout: 8000 });
-  // on site: the client signs what they would get by link — the same question first (DS #2350: the section «Подпись на месте»
-  // of the estimate's strip `estimate-screen-sections`; the main step «Отправить» stands in «Смета»)
-  await tid("estimate-screen-sections-sign").click();
+  // on site: the client signs what they would get by link — the same question first (#4822 п.Б: the signature is at the end of the
+  // estimate, no section of its own)
   await tid("sign-check-module").waitFor({ timeout: 8000 });
   h.expect((await tid("sign-check-force").count()) === 1, "on-site signing: «Всё равно» (not a stop)");
   await h.shot("stale");
-  await tid("estimate-screen-sections-doc").click();
   await tid("est-send").click(); // the MainStep: its testID is on the button itself
   await tid("send-check-module").waitFor({ timeout: 8000 });
   h.expect((await tid("send-check-review").count()) === 1, "«Проверьте перед отправкой», not a stop");
@@ -164,4 +162,42 @@ exports.run = async (h) => {
   await waitFor(async () => Number((await lineOf(eid, g.id))?.quantity) > q2, "the gutter line took the new quantity");
   const lines2 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
   h.expect(!lines2.some((l) => l.source.key === victim.source.key), `the deleted part is not back (${victim.source.key})`);
+
+  // #4839 (founder 19.12, #4832): the order the person put the measurement's lines in stays at the next «Перенести изменения» (the drag itself —
+  // e2e 304): the module's last line dragged above the first by the gesture, the drawing changes again, the update — the same order, a new part at the end
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
+  const o3 = raw.db.estimates.find((e) => e.id === eid).doc.options[0];
+  const at = o3.lines.map((l, i) => (ofM(l, mid) ? i : -1)).filter((i) => i >= 0);
+  // the gutter line (the earliest group) is taken out of the estimate AND out of what the section remembers: the next update brings it back as a NEW part
+  const early = at.map((i) => o3.lines[i]).find((l) => l.source.section === "gutter");
+  h.expect(!!early, "the estimate has a line of the earliest group (the gutter)");
+  o3.lines = o3.lines.filter((l) => l.id !== early.id);
+  const mod3 = (o3.sections || []).find((x) => x.kind === "module");
+  if (mod3 && Array.isArray(mod3.keys)) mod3.keys = mod3.keys.filter((k) => k !== early.source.key);
+  await h.seed("octo.db.v5", raw);
+  // the order is put by hand, with the GESTURE (the shared drag of e2e 304): the second of the measurement's lines goes above the first, then «Готово» saves
+  await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
+  const mine0 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
+  const firstId = mine0[0].id, lastId = mine0[1].id; // the second one goes above the first (neighbours: both stay in the view at 390)
+  await tid(`est-line-${firstId}`).waitFor({ timeout: 8000 });
+  const drag = require("../estimateDrag.cjs").makeDrag(h, line);
+  await line.toMiddle(h, await line.grip(h, `l:${lastId}`));
+  await drag(`l:${lastId}`, async () => (await tid(`est-line-${firstId}`).boundingBox()).y + 2);
+  await p.waitForFunction(([a, b]) => { const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", "")); return ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b); }, [lastId, firstId], { timeout: 5000 });
+  await line.save(h);
+  const idsTurned = (await waitFor(async () => (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid)).some((l, i, all) => l.id === lastId && i < all.findIndex((x) => x.id === firstId)), "the hand order is saved"), (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid)).map((l) => l.id));
+  const q3 = Number((await lineOf(eid, g.id))?.quantity);
+  await h.go(`/module/gutters/draw?m=${encodeURIComponent(mid)}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await drawRun(0.6);
+  await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "draft"), "the measurement changed once more");
+  await h.go(`/estimate/${eid}`);
+  await tid("module-gutters-stale-update").getByRole("button").click();
+  await tid("view-estimate-ask-action").getByRole("button").click();
+  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  await waitFor(async () => (await estimatesOf(mid))[0].doc.options[0].lines.some((l) => ofM(l, mid) && l.source.key === early.source.key), "the gutter part came back as a new line");
+  const afterLines = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
+  const after = afterLines.map((l) => l.id);
+  h.expect(afterLines[afterLines.length - 1].source.key === early.source.key, "the new part of the earliest group stands LAST of the measurement's lines (a hand order: the end of the section)");
+  h.expect(after.filter((id) => idsTurned.includes(id)).join(" ") === idsTurned.filter((id) => after.includes(id)).join(" "), "the update kept the hand order of the lines (the second one dragged to the top)");
 };

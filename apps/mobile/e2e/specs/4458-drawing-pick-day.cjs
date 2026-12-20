@@ -52,7 +52,10 @@ exports.run = async (h) => {
 
   // С1: «Чертёж» → the choice; the newest first, each with its day under the name
   await h.go(`/estimate/${EST}`);
-  const cell = tid("est-act-drawing");
+  // #4822 п.1: «Чертёж» — a row of «Связано» (the row of actions' «Связано» opens it)
+  await tid("est-act-related").first().waitFor({ timeout: 8000 });
+  await tid("est-act-related").first().click();
+  const cell = tid("related-module-gutters-drawing");
   await cell.waitFor({ timeout: 8000 });
   await cell.click();
   const rowNew = tid(`module-gutters-drawing-pick-${NEW}`);

@@ -319,8 +319,7 @@ exports.run = async (h) => {
   // «Отменить» twice then «Отменить изменения»: ONE way back — to the estimate it was opened from, never past it (a check that fails
   // if the way back runs twice); the editor opened in the app (its own history), from the estimate's «Изменить»
   await h.go(`/estimate/${ID}`);
-  // «Изменить» lives in «⋯» (#2997: the icon row is the person's — Позвонить · SMS · Почта · PDF)
-  await tid("estimate-screen-more").getByRole("button").first().click();
+  // «Изменить» — the first cell of the row of actions (#4822 п.Б, DS §12.2а)
   await tid("est-act-edit").click();
   await tid("ue-title").waitFor({ timeout: 8000 });
   await titleInput().fill("Правка 523 · дважды");
@@ -330,7 +329,7 @@ exports.run = async (h) => {
   await dialog("k1-cancel-ask");
   await tid("k1-cancel-yes").getByRole("button").click();
   await p.waitForFunction(() => !location.pathname.startsWith("/estimate/new"), null, { timeout: 5000 });
-  await p.getByTestId("est-summary").locator("visible=true").first().waitFor({ timeout: 5000 });
+  await p.getByTestId("est-act-related").locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect(new URL(p.url()).pathname === `/estimate/${ID}`, `one step back, to the estimate (${new URL(p.url()).pathname})`);
   await waitDraft(false);
   await open();

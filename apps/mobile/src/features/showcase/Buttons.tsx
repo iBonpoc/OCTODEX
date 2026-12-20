@@ -102,7 +102,7 @@ export function ButtonsSection() {
           <T v="caption" tone="mut">{t("ds.cv.shrink")}</T>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], maxWidth: "60%" }}>
             <Button label={t("ds.cv.long")} variant="secondary" shrink onPress={press} />
-            <IconButton icon="camera" label="Photo" onPress={press} />
+            <IconButton icon="camera" label="Photo" badge={{ n: 3 }} onPress={press} />
           </View>
         </View>
       </Card>
