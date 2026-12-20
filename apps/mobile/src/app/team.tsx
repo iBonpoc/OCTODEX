@@ -23,6 +23,7 @@ import { inviteMember, resendInvitation, revokeInvitation, setMemberStatus } fro
 import { WEB_APP_URL } from "@/config/backend";
 import { copyText, shareText } from "@/features/sendEstimate";
 import { canDisable, dbRoleFor, INVITE_ROLES, inviteLink, teamErrorKey, teamList, teamState, validInviteEmail } from "@/features/team";
+import { useHelp } from "@/features/help/useHelp";
 
 /** «Пригласить» → the link (cloud) to send by «Поделиться» or copy; email comes with the mail service (П1b) */
 type LinkFor = { name: string; link: string } | null;
@@ -32,6 +33,7 @@ export default function Team() {
   const store = useStore();
   const { db } = store;
   const { t, tn } = useI18n();
+  const help = useHelp("team");
   const toast = useToast();
   const auth = useAuth();
   const [open, setOpen] = useState(false);
@@ -126,7 +128,7 @@ export default function Team() {
     <Screen
       title={t("team.title")}
       back={back}
-      help={t("team.help")}
+      help={help}
       hintKey="team"
       // DS §12.13 «Шапка» Д-шапка-6 (ревью design/crm #2841): «Пригласить» is the screen's main action, not a «создать» — said with its word
       right={store.role === "director" ? <Button label={t("team.invite")} icon="plus" size="sm" onPress={() => setOpen(true)} /> : undefined}
