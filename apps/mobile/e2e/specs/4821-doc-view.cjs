@@ -8,6 +8,7 @@
  * С5. ДАНО просмотр сметы. ТОГДА лист — A4 (210 мм) и целое число страниц A4 по высоте; лист уже экрана — весь лист по ширине экрана, «Увеличить»
  *     (`doc-view-mode`) — настоящий размер; помещается (820, 1280) — лист в настоящем размере, кнопки нет; Esc закрывает просмотр.
  * С4. ДАНО просмотр счёта. КОГДА «Печать / PDF». ТОГДА print вызван ровно один раз — только по нажатию.
+ * С7 (#4887). ДАНО просмотр сметы на 2 листа закрыт. КОГДА открыт короткий счёт. ТОГДА лист счёта — одна страница A4, не высота прежнего листа.
  * С6 (#4852 PR2, DS §19.2б). ДАНО просмотр счёта и квитанции. ТОГДА документ v7: шапка, один главный блок, кнопок нет; шрифт Inter
  *     встроен и загружен в документе.
  * Finds things by testID; waits on what it checks.
@@ -90,6 +91,14 @@ exports.run = async (h) => {
   await vis("invoice-pdf").click();
   const inv = await openedDoc(p);
   h.expect(/INV-|Invoice|Счёт/.test(inv), "С2: the invoice's document is in the view"); // i18n-old: ok — any language of the document
+  // С7 (#4887): the invoice's sheet is as tall as its own content in whole pages — not the stretched frame of the estimate before
+  const invSheet = await p.evaluate(() => {
+    const f = document.querySelector('[data-testid="doc-view-frame"]');
+    const d = f.contentDocument;
+    return { h: f.offsetHeight, content: Math.ceil(d.body.getBoundingClientRect().height) };
+  });
+  const invPages = Math.max(1, Math.ceil(invSheet.content / A4.h - 1e-6));
+  h.expect(Math.abs(invSheet.h - invPages * A4.h) <= 1, `С7: the invoice sheet is ${invPages} page(s) of its content (${JSON.stringify(invSheet)})`);
   const iv = await v7Doc(p);
   h.expect(iv.keys === 1 && iv.buttons === 0, `С6: the invoice is v7 — one key block, no buttons (${JSON.stringify(iv)})`);
   h.expect(iv.inter && /^"?Inter/.test(iv.family), `С6: Inter is embedded and loaded in the invoice (${JSON.stringify(iv)})`);

@@ -4067,7 +4067,6 @@ export const en: Dict = {
   "mod.gutters.card.docClientDrawing": "Drawing without prices · {lang}",
   "mod.gutters.card.docCrew": "For the crew",
   "mod.gutters.card.docCrewSub": "Drawing with the cut · parts: {n}",
-  "mod.gutters.card.open": "Open",
   "mod.gutters.card.send": "Send",
   "mod.gutters.card.details": "Details",
   "mod.gutters.card.detailsHide": "Hide details",
@@ -4472,7 +4471,6 @@ export const en: Dict = {
   "mod.gutters.check.ds_loadPut": "Put downspout",
   "mod.gutters.check.outlet_nowhereWin": "No gutter below: the water has nowhere to go",
   "mod.gutters.check.drawing": "Drawing",
-  "mod.gutters.check.priceHint": "The estimate can’t be sent without prices — set\u00a0them",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Suppliers by group",
   "mod.gutters.sup.hint": "Each group of parts has its own supplier: «Order materials» on a job splits the materials by them. New items of the group get it at once.",
@@ -6129,7 +6127,8 @@ export const en: Dict = {
   "proto.client.tile.source": "Source",
   "proto.client.tile.toBill": "Left to bill",
   "proto.client.trip": "On my way",
-  "proto.client.tripWhy": "We'll mark that you left",
+  "proto.client.tripWhy": "We mark the trip and open an SMS to the client",
+  "proto.client.tripWhyNoTel": "We mark the trip (the client has no phone — no SMS)",
   "proto.client.visitBy": "Visit {when} · {who}",
   "proto.client.visitOf": "visit {n} of {m}",
   "proto.client.yesterday": "Yesterday",
@@ -6881,6 +6880,7 @@ export const en: Dict = {
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Book visit",
   "card.main.call_back": "Call back",
+  "card.main.tell_time": "Text the time",
   "lead.call.missed.one": "Missed call — call back",
   "lead.call.missed.few": "{n} missed calls — call back",
   "lead.call.missed.many": "{n} missed calls — call back",

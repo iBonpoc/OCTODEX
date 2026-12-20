@@ -209,26 +209,23 @@ describe("card template: invoice main button", () => {
   });
 });
 
-describe("card template: client main button", () => {
-  const base = { role: "director" as Role, status: "active" as const, visitSoonOnIt: false, debtCents: 0, canEstimate: true };
-  it("visit in the next 2 h on it → On my way, before the debt", () => {
-    expect(keyOf(clientMain({ ...base, visitSoonOnIt: true, debtCents: 10_000 }))).toBe("on_my_way");
+describe("card template: client main button — the ladder of the client card, one source", () => {
+  const inv = { id: "i1", number: "INV-1" } as never;
+  const est = { id: "e1", number: "EST-1" } as never;
+  it("each step of the ladder is one template action", () => {
+    expect(clientMain({ kind: "pay", invoice: inv, owesCents: 10_000, href: "/invoice/i1" })).toEqual({ key: "collect", cents: 10_000 });
+    expect(keyOf(clientMain({ kind: "bill", estimate: est, job: {} as never, toInvoiceCents: 5, href: "/job/j1" }))).toBe("create_invoice");
+    expect(keyOf(clientMain({ kind: "send", estimate: est, href: "/estimate/e1" }))).toBe("send");
+    expect(keyOf(clientMain({ kind: "estimate", href: "/estimate/new" }))).toBe("new_estimate");
+    expect(keyOf(clientMain({ kind: "restore" }))).toBe("restore");
+    expect(keyOf(clientMain({ kind: "trip", visitId: "v1", go: true }))).toBe("on_my_way");
+    // tomorrow's visit, or one already on the way: not «On my way» again (a second press would set «on site» and send the SMS again)
+    expect(keyOf(clientMain({ kind: "trip", visitId: "v1", go: false }))).toBe("arrived");
+    expect(keyOf(clientMain({ kind: "remind", estimate: est }))).toBe("remind");
+    expect(keyOf(clientMain({ kind: "tellTime", visit: {} as never, job: {} as never }))).toBe("tell_time");
   });
-  it("debt → Collect $X for the office; a tech never sees the client's debt", () => {
-    expect(clientMain({ ...base, debtCents: 10_000 })).toEqual({ key: "collect", cents: 10_000 });
-    expect(keyOf(clientMain({ ...base, role: "tech", debtCents: 10_000 }))).toBe("new_estimate");
-  });
-  it("else New estimate, or nothing when the person may not make one here", () => {
-    expect(keyOf(clientMain(base))).toBe("new_estimate");
-    expect(clientMain({ ...base, role: "tech", canEstimate: false })).toBeNull();
-  });
-  it("archived → Restore (office); do not service → no new work", () => {
-    expect(keyOf(clientMain({ ...base, status: "archived" }))).toBe("restore");
-    expect(clientMain({ ...base, status: "archived", role: "tech" })).toBeNull();
-    expect(clientMain({ ...base, status: "do_not_service" })).toBeNull();
-  });
-  it("every real client status × role has an answer", () => {
-    for (const status of CUSTOMER_STATUSES) for (const role of ROLES) expect(() => clientMain({ ...base, status, role })).not.toThrow();
+  it("no step (do not service, a tech without a visit, an archived client for a tech) — no main button", () => {
+    expect(clientMain(null)).toBeNull();
   });
 });
 

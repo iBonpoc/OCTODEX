@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   // С8: the drawing's hint and the price item — one count
-  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 8000 });
   h.expect((await tid("draw-summary-box").count()) === 1, "one plate of two rows, not a second plate (DS №4)");
   h.expect((await tid("draw-checks-sheet").count()) === 0, "nothing popped up by itself (#1856)");
   await h.shot("plate");
@@ -120,17 +120,17 @@ exports.run = async (h) => {
   h.expect(!/Нажмите на подсказку/.test(await tid("draw-checks-sheet").innerText()), "#4251 no «Нажмите на подсказку…» when there is no hint");
   // the toast stands over the canvas: the sheet goes first
   await pressEscUntilClosed(p);
-  // kept: only the price item is left (it has no «Всё верно»)
-  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 5000 });
+  // kept: nothing is left to check (#4790: no price item) — the plate has no «Проверить»
+  await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 5000 });
   h.expect(await undo(h), "«Вернуть» on the toast");
-  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 5000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 5000 });
   // kept again: no «Проверить»; after a reload still kept (the drawing carries it — rule 6)
   await openSheet();
   await tid(`draw-check-ok-${HINT}`).click();
   await tid("draw-checks-kept").waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
-  // kept: only the price item is left (it has no «Всё верно»)
-  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 5000 });
+  // kept: nothing is left to check — no «Проверить»
+  await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 5000 });
   await h.go(`/module/gutters/draw?m=${M}&checks=1`);
   await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
   await tid("draw-checks-kept").waitFor({ timeout: 5000 });
@@ -142,23 +142,15 @@ exports.run = async (h) => {
   await tid(`draw-check-back-${HINT}`).click();
   await tid(`draw-check-ok-${HINT}`).waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
-  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 5000 });
+  await tid("draw-checks").filter({ hasText: "Проверить 1" }).waitFor({ timeout: 5000 });
 
-  // С8: the group «Цены» — the price item, no «Всё верно»; a press → the module's prices; «Назад» → the same drawing, the same count
+  // С8 (#4790, founder 19.12: «ошибки о чертеже, а не о деньгах»): the demo's price list has no Gutters items, and still the canvas says nothing of prices —
+  // no price item, no group «Цены», «Проверить» is the drawing's hint alone
   await openSheet();
-  const price = tid("draw-check-price").first();
-  await price.waitFor({ timeout: 5000 });
-  h.expect(/Без цены в смете: \d+/.test(await price.innerText()), "the price item says how many lines have no price");
-  h.expect(/Смету не отправить, пока нет цен/.test(await price.innerText()), `#4171 the item is true: the estimate is not sent without prices (${await price.innerText()})`);
-  h.expect((await tid("draw-check-prices").filter({ hasText: "Всё верно" }).count()) === 0, "no «Всё верно» at the price item");
-  await h.shot("price");
-  await price.click();
-  await sheetGone(p);
-  await p.waitForURL(/\/module\/gutters\/prices/, { timeout: 8000 });
-  await p.goBack();
-  await p.waitForURL(new RegExp(`draw\\?m=${M}`), { timeout: 8000 });
-  await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: "Проверить 2" }).waitFor({ timeout: 8000 });
+  h.expect((await tid("draw-check-price").count()) === 0 && (await tid("draw-check-prices").filter({ hasText: /Без цены/ }).count()) === 0, "С8: no price item on the canvas's check");
+  h.expect(!/Без цены в смете/.test(await tid("draw-checks-sheet").innerText()), "С8: no «Без цены в смете» in the sheet");
+  await h.shot("no-price");
+  await pressEscUntilClosed(p);
 
   // #4257 (founder 12.12; was С12, С13 of #4177): a corner of K-Style 5″ and Half Round 6″ — no hint of it (different kinds on a corner do
   // not happen: they are repairs, not counted). The sheet's rows are read once it has them (the price item: the demo prices are empty)
@@ -194,7 +186,7 @@ exports.run = async (h) => {
   await tid("view-checks-action").click();
   await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
 
-  // С9: the technician — no price item: «Проверить» is the drawing's hint alone, the sheet has no «Цены»
+  // С9: the technician — «Проверить» is the drawing's hint alone, as for everybody (#4790)
   await h.seed("octo.role.v1", "tech");
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
