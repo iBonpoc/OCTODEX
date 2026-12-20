@@ -27,6 +27,8 @@ export interface NextStepInput {
   role: Role;
   /** «Новая смета» of this client's «＋» (role, «do not service»): its address, or none */
   newEstimateHref?: string;
+  /** #4846: whose draft this role may send (sales — only the estimate of their own deal); none given — every one */
+  maySend?: (e: Estimate) => boolean;
 }
 
 const live = (i: Invoice) => i.status !== "void";
@@ -45,7 +47,7 @@ export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Inv
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");
 
-export function clientNextStep({ estimates, jobs, invoices, role, newEstimateHref }: NextStepInput): NextStep | null {
+export function clientNextStep({ estimates, jobs, invoices, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
   // 1) money waits: the invoice due first (the overdue ones are the earliest) that this role can take a payment of
   const unpaid = invoices
     .filter(live)
@@ -66,7 +68,7 @@ export function clientNextStep({ estimates, jobs, invoices, role, newEstimateHre
   }
 
   // 3) a draft to send: the estimate opens with its send sheet (`?send=1`, the estimate's own screen)
-  const draft = estimates.filter((e) => e.status === "draft").sort(newest)[0];
+  const draft = estimates.filter((e) => e.status === "draft" && (!maySend || maySend(e))).sort(newest)[0];
   if (draft) return { kind: "send", estimate: draft, href: `/estimate/${draft.id}?send=1` };
 
   // 4) nothing to move: a new estimate (when this role may make one for this client)

@@ -21,3 +21,16 @@ describe("unit:salesOwnDealLink — #4846: the client link of an estimate", () =
     expect(canSeeClientLinkOf(d, "tech", { createdBy: "u-me" })).toBe(false);
   });
 });
+
+import { clientNextStep } from "../src/features/client/nextStep";
+
+describe("unit:salesOwnDealLink — the client's main step", () => {
+  const draft = (id: string, createdBy: string) => ({ id, status: "draft", createdBy, savedAt: "2026-12-20T10:00:00Z" }) as never;
+  it("sales: the step «send» is only a draft of their own deal; another's draft is not offered", () => {
+    const mine = draft("e-mine", "u-me");
+    const theirs = draft("e-theirs", "u-other");
+    const step = (est: never[]) => clientNextStep({ estimates: est, jobs: [], invoices: [], role: "sales", newEstimateHref: undefined, maySend: (e) => canSeeClientLinkOf(d, "sales", e) });
+    expect(step([theirs] as never[])?.kind).not.toBe("send");
+    expect(step([theirs, mine] as never[])).toMatchObject({ kind: "send", estimate: { id: "e-mine" } });
+  });
+});
