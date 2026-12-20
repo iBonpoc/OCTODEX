@@ -4448,6 +4448,8 @@ export const en: Dict = {
   "mod.gutters.check.back": "Show again",
   "mod.gutters.check.kept": "Marked right",
   "mod.gutters.check.okDone": "Marked: looks right",
+  "mod.gutters.check.dsPutDone": "Downspouts put: {n}",
+  "mod.gutters.check.putHint": "Tap — we show the place and put a downspout",
   "mod.gutters.check.viewRow": "Drawing check: {n}",
   "mod.gutters.check.show": "Show",
   // #3459 PR2b (spec 79 §5.4), #4189: the group «Смета» (was «Цены») in «Проверка чертежа»
