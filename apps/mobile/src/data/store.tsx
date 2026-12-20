@@ -10,7 +10,7 @@ import { clientPropertyFor, existingClientFor } from "@/features/leads";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
-import { autoApplyOrder, changeOrderInvoiceDue } from "@octo/estimating-engine";
+import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -3805,7 +3805,7 @@ export function StoreProvider({
             continue;
           }
           const o: PurchaseOrder = {
-            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, createdAt: new Date().toISOString(), jobId,
+            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
             ...(g.supplierId ? { supplierId: g.supplierId } : {}),
             ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
             lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),
