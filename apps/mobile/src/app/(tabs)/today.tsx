@@ -135,7 +135,7 @@ export default function Today() {
   const { current, next } = crewNow(day.filter((x) => isOpenVisit(x) && !(x.step === "scheduled" && Date.parse(visitEnd(x)) <= nowMs)));
   const v: Visit | undefined = next ?? current;
   const enRoute = useEnRoute(v);
-  // #4894: the office's «Сейчас» is the urgent thing first (a lead waiting 15+ min, a late or missed visit); a tech's — their own visit
+  // #4894: the office's «Сейчас» is the urgent thing first (a lead waiting 15+ min, a late visit); a tech's — their own visit
   const urgent = urgentFirst(att.lines, role);
   const nextCard = ((): Omit<NowCardProps, "testID"> => {
     if (urgent?.line.verb) {
