@@ -32,12 +32,6 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
           {t("portal.need")}
         </T>
       ) : null}
-      {/* #1324: the right to cancel — as on the contract PDF: large, bold, right before the signature (B&P §7159) */}
-      <View testID="sign-rescission">
-        <T v="heading" w="bold">
-          {t("est.rescission")}
-        </T>
-      </View>
       <StackBackGestureOff />
       <SignaturePad consent="est.signConsent" confirmLabel={t("portal.approve")} disabled={!ready} onConfirm={(svg) => onSign(name.trim(), svg)} />
     </View>
