@@ -14,7 +14,7 @@ import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useDevice } from "@/theme/ThemeProvider";
 import { ChoiceChips, Segmented, TextField } from "../controls";
-import { GroupedList, GroupRow, ListGroup, type GroupRowProps } from "../groupedList";
+import { GroupedList, GroupRow, ListGroup, type GroupHelp, type GroupRowProps } from "../groupedList";
 import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { shownGroups, templateLayout } from "./templateRules";
@@ -39,7 +39,7 @@ export interface ListScreenProps<T> {
   chipsAs?: "segment";
   /** the filter bar (FilterBar) under the chips */
   filters?: ReactNode;
-  groups: { key: string; title?: string; rows: T[]; all?: { label: string; onPress: () => void } }[];
+  groups: { key: string; title?: string; help?: GroupHelp; rows: T[]; all?: { label: string; onPress: () => void } }[];
   /** a row of the list: GroupRow (56) — its `swipe` is also in its long press and VoiceOver actions */
   row: (t: T) => GroupRowProps & { key: string };
   more?: MoreAction;
@@ -112,7 +112,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   ) : (
     <GroupedList testID={`${p.testID}-groups`}>
       {groups.map((g) => (
-        <ListGroup key={g.key} title={g.title} all={g.all} separate={p.separate} testID={`${p.testID}-group-${g.key}`}>
+        <ListGroup key={g.key} title={g.title} help={g.help} all={g.all} separate={p.separate} testID={`${p.testID}-group-${g.key}`}>
           {g.rows.map((r) => {
             const { key, ...row } = p.row(r);
             return <GroupRow key={key} {...row} />;

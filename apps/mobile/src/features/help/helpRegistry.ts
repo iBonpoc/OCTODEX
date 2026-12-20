@@ -40,6 +40,12 @@ export const HELP = {
   visits: { body: "helpscr.visits", to: { href: "/plan", label: "helpscr.to.plan" } },
   clients: { body: "helpscr.clients", to: { href: "/leads", label: "helpscr.to.leads" } },
   leads: { body: "helpscr.leads", to: { href: "/company/intake", label: "helpscr.to.intake" } },
+  // groups inside a screen (#890 wave 1b: «?» right after the title of a group — `ListGroup help`)
+  leadsAction: { body: "helpscr.leadsAction" },
+  leadsWork: { body: "helpscr.leadsWork" },
+  homeAttention: { body: "helpscr.homeAttention", to: { href: "/triage", label: "helpscr.to.triage" } },
+  homeCrews: { body: "helpscr.homeCrews", to: { href: "/plan", label: "helpscr.to.plan" } },
+  visitsRest: { body: "helpscr.visitsRest", to: { href: "/plan", label: "helpscr.to.plan" } },
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
 } as const satisfies Record<string, HelpEntry>;
 
@@ -76,10 +82,10 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "estimate/signature.tsx": { ids: ["estimateSignature"] },
   "(tabs)/triage.tsx": { ids: ["triage"] },
   "(tabs)/plan.tsx": { ids: ["plan"] },
-  "(tabs)/leads.tsx": { ids: ["leads"] },
+  "(tabs)/leads.tsx": { ids: ["leads", "leadsAction", "leadsWork"] },
   "(tabs)/clients.tsx": { ids: ["clients"] },
-  "(tabs)/visits.tsx": { ids: ["visits"] },
-  "(tabs)/today.tsx": { ids: ["home"] },
+  "(tabs)/visits.tsx": { ids: ["visits", "visitsRest"] },
+  "(tabs)/today.tsx": { ids: ["home", "homeAttention", "homeCrews"] },
   "(tabs)/messages.tsx": { ids: ["messages"], at: ["src/features/comms/MessagesScreen.tsx"] },
   "calls.tsx": { ids: ["calls", "messages"], at: ["src/features/comms/CommsScreen.tsx"] },
   "module/[key]/[screen].tsx": { notNeeded: "дверь в экраны модулей: «?» каждого экрана ставит сам модуль (ядро о модулях не знает, правило «ничего нишевого в ядре»)" },

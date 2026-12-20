@@ -23,6 +23,20 @@ exports.run = async (h) => {
     await p.waitForURL((u) => u.pathname === to, { timeout: 8000 });
     h.expect(new URL(p.url()).pathname === to, `${title}: the way «${way}» leads to ${to} (${p.url()})`);
   }
+  // groups inside the screen: «?» right after the title of the group (DS Б7), the words say by what rule a record gets in
+  const groups = [
+    ["/leads", "Нужно действие", /ход за вами/],
+    ["/leads", "В работе", /теперь ход за клиентом/],
+    ["/today", "Требует действия", /Что ждёт вашего решения/],
+    ["/today", "Сегодня у бригад", /Выезды на сегодня по бригадам/],
+  ];
+  for (const [path, title, words] of groups) {
+    await h.go(path);
+    await help(title).waitFor({ timeout: 8000 });
+    await help(title).click();
+    await h.sheet().getByText(words).waitFor({ timeout: 5000 });
+    await p.keyboard.press("Escape");
+  }
   // the technician: «Визиты» has its «?»; the way to the company's settings is not given to a role that may not open it, «Календарь» is
   await h.seed("octo.role.v1", "tech");
   await h.go("/visits");
