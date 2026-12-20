@@ -31,7 +31,7 @@ import {
   MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type ManualWinReason,
 } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
-import { canSeeClientMoney, canServe, notServed } from "@/features/clients";
+import { canSeeClientMoney, canServe, leadOfProspect, notServed } from "@/features/clients";
 import { estView } from "@/features/boards";
 import { canMakeEstimateAt, canSeeEstimate, leadEstimatePropertyId } from "@/features/access";
 import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
@@ -96,6 +96,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(null);
+  // #4841: the lead's client is a hidden «prospect» (its card is this one): no «Open client» — nothing to open
+  const own = db.customers.find((c) => c.id === l.customerId);
+  const hiddenClient = !!own && !!leadOfProspect(db, own);
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   // a form starts fresh at each opening — a counter that grows at the opening, not a key that flips at the close (#1163)
   const openCall = useOpening(sheet === "call");
@@ -264,7 +267,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         // the call, then its outcome (CallResultSheet); «SMS» stays beside it
         return { ...base, testID: "lead-next-callback", label, onPress: call };
       case "open_client":
-        return { ...base, testID: "lead-next-client", label, onPress: () => router.push(`/client/${l.customerId}`) };
+        return { ...base, testID: "lead-next-client", label, onPress: () => (hiddenClient ? setSheet("next") : router.push(`/client/${l.customerId}`)) };
       case "next":
         return { ...base, testID: "lead-next-next", label, onPress: () => setSheet("next") };
       case "low_or_wait":
