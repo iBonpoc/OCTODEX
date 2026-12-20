@@ -75,6 +75,7 @@ import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft } from "@/features/payments/creditNote";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
@@ -620,6 +621,7 @@ export default function JobScreen() {
   const overview = (
     <>
       {access}
+      {foreign ? <View testID="job-foreign"><StatusNote tone="info">{t("foreign.note")}</StatusNote></View> : null}
       {!servable ? <Banner tone="warn" testID="job-no-service" title={t("client.st.doNotService")} hint={`${t("job5.noService")} ${t("job5.noServiceHint")}`} /> : null}
       {/* «Позиции · N» — the job's own lines (the technician reads them, changes nothing — server: app.is_staff) */}
       <JobLinesBlock job={j} />
@@ -831,7 +833,8 @@ export default function JobScreen() {
     overview: true,
     visits: true,
     estimates: showMoney,
-    invoices: true,
+    // #4986 PR-3: another person's deal — its invoices are not the salesman's (the server gives none; never «К оплате $0»)
+    invoices: !foreign,
     expenses: showMoney,
     orders: (canEditOrders(store.role) && !db.purchaseOrdersLegacy) || orders.length > 0,
     photos: true,

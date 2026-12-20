@@ -198,7 +198,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // #4473: the estimate's own steps — the module's («Сделать / Обновить смету» from its thing) for whom may make one here, then the
   // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
   const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
-  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft" && canSeeClientLinkOf(db, role, e)).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
+  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft" && !e.moneyHidden && canSeeClientLinkOf(db, role, e)).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
   // #4810 part 2: ONE source of the bar's step — `leadMainWithStep` (features/card/mainAction): the turn's ladder of 16.12 + the template's table
   const todayVisit = visitTodayOf(visits, { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
   const wonJob = l.status === "won" ? db.jobs.find((j) => !!j.estimateId && estimates.some((e) => e.id === j.estimateId)) : undefined;

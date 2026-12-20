@@ -94,7 +94,7 @@ export function useNoticeCard() {
           wrap
           lines={[{ text: [n.number, n.invoiceNumber, day(n.at)].filter(Boolean).join(" · ") }]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
-          value={n.totalCents ? moneyWhole(n.totalCents) : undefined}
+          value={n.totalCents && !noticeForeign(db, n) ? moneyWhole(n.totalCents) : undefined}
           status={chip[kind]}
           statusBelow
           chevron={!!noticeHref(n)}

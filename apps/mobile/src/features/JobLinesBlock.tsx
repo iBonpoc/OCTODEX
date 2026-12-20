@@ -115,11 +115,12 @@ export function JobLinesBlock({ job }: { job: Job }) {
               <ListRow
                 title={l.name}
                 subtitle={`${shownLineQty(l.quantity)}${foreign ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
-                right={<T v="body" tabular>{money(l.totalCents)}</T>}
+                right={foreign ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
               />
             </View>
           ))}
+          {foreign ? null : (<>
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>
             <T v="body" tabular>{money(totals.subtotal)}</T>
@@ -138,6 +139,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
               <T v="title" tabular>{money(totals.total)}</T>
             </RowView>
           </View>
+          </>)}
         </Card>
       ) : (
         <T v="caption" tone="mut">{t("job5.lines.empty")}</T>

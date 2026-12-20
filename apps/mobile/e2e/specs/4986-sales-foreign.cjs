@@ -11,8 +11,15 @@ exports.run = async (h) => {
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
   const e6 = raw.db.estimates.find((x) => x.id === "e6");
   h.expect(!!e6 && raw.db.jobs.some((j) => j.id === "j3"), "the demo has e6 and j3");
-  raw.db.estimates = raw.db.estimates.map((x) => (x.id === "e6" ? { ...x, moneyHidden: true } : x));
-  raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, moneyHidden: true } : j));
+  // as the cloud gives them (#5004): the sums of another person's deal are not there (0)
+  const zero = (l) => ({ ...l, unitPriceCents: 0, totalCents: 0 });
+  raw.db.estimates = raw.db.estimates.map((x) =>
+    x.id === "e6"
+      ? { ...x, moneyHidden: true, totalCents: 0, depositCents: 0, doc: x.doc ? { ...x.doc, options: x.doc.options.map((o) => ({ ...o, lines: o.lines.map(zero) })) } : x.doc }
+      : x,
+  );
+  raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, moneyHidden: true, amountCents: 0 } : j));
+  raw.db.jobLines = (raw.db.jobLines ?? []).map((l) => (l.jobId === "j3" ? zero(l) : l));
   await h.seed(DB_KEY, raw);
   await h.seed("octo.role.v1", "sales");
 
@@ -22,8 +29,7 @@ exports.run = async (h) => {
   await note.waitFor({ timeout: 8000 });
   h.expect(/другого продавца/.test(await note.innerText()), "the note: another salesperson's deal, sums hidden, who may change it");
   const body = await p.locator("body").innerText();
-  h.expect(body.includes("—"), "the sum reads «—»");
-  h.expect(!/\$0(\.00)?\b/.test(body), "never $0");
+  h.expect(!/\$\d/.test(body), "no sum at all on another person's estimate — never $0");
   for (const id of ["est-send", "est-act-edit", "est-act-pdf", "est-act-client", "onsite-sign", "est-deposit-method", "est-countersign-main"])
     h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `no ${id} on another person's estimate`);
   await h.shot("estimate");
@@ -33,15 +39,16 @@ exports.run = async (h) => {
   await p.getByTestId("job-kind").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-lines-add").locator("visible=true").count()) === 0, "no «＋ Позиция» on another person's job");
   h.expect(!/\$\d/.test(await p.locator("body").innerText()), "no sum on another person's job");
+  h.expect((await p.getByTestId("job-foreign").locator("visible=true").count()) === 1, "the job says why: another salesperson's deal");
+  h.expect((await p.getByRole("tab", { name: "Счета", exact: true }).locator("visible=true").count()) === 0, "no «Счета» tab on another person's job (never «К оплате $0»)");
   await h.shot("job");
 
   // the list: e6 reads «—»; an estimate of his own keeps its sum
   await h.go("/estimates");
   const row = p.getByTestId("est-row-e6").locator("visible=true").first();
-  if (await row.count()) {
-    const txt = await row.innerText();
-    h.expect(txt.includes("—") && !/\$/.test(txt), `the list row of e6: «—», no $ (${txt.replace(/\s+/g, " ")})`);
-  }
+  await row.waitFor({ timeout: 8000 });
+  const txt = await row.innerText();
+  h.expect(txt.includes("—") && !/\$/.test(txt), `the list row of e6: «—», no $ (${txt.replace(/\s+/g, " ")})`);
   const other = p.locator('[data-testid^="est-row-"]:visible').filter({ hasText: "$" });
   h.expect((await other.count()) > 0, "his own estimates keep their sums");
   await h.shot("list");

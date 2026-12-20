@@ -7144,4 +7144,6 @@ export const en: Dict = {
   // #4986 PR-3: another salesperson's deal (moneyHidden)
   "foreign.note": "Another salesperson's deal: amounts are hidden; its author and the office can change it",
   "foreign.refused": "This is another salesperson's deal — its author and the office can change it",
+  "foreign.handOffWhy": "The office takes the payment for this job by its invoice",
+  "foreign.visitNote": "Another salesperson's job: its author and the office take the client's signature and the payment",
 };

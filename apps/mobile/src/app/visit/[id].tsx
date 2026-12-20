@@ -180,7 +180,8 @@ export default function VisitScreen() {
   const startStep = startStepOf(problem, { office, onVisit: onVisit(v, db.me) });
 
   // #2018: what «Подпись» offers — never a dead end, never «Принять оплату» on $0
-  const signed = foreign && due > 0 ? "closeOffice" : signedAction(store.role, due);
+  // #4986 PR-3: on another person's deal the sum here is not real (0) — the money is the office's: always «Передать офису»
+  const signed = foreign ? "closeOffice" : signedAction(store.role, due);
   const advance = (msg: string) => {
     haptic();
     const undo = store.advanceVisit(v.id);
@@ -191,6 +192,8 @@ export default function VisitScreen() {
   // #1558: not made anew yet — kept on this phone as «preparing» (the original never sent), the phone tries again by itself
   const addPreparing = (kind: Photo["kind"]) => (got: Extract<PickedPhoto, { preparing: unknown }>) => toast.show(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got));
   const sign = (path: string) => {
+    // #4986 PR-3: the client's signature on another person's deal is not this salesman's (the store refuses it) — said, never a silent «done»
+    if (foreign) return toast.show(t("foreign.refused"));
     haptic();
     setSigning(false);
     toast.show(queuedHint() ?? t("toast.step", { step: t("step.pay") }), store.signVisit(v.id, path));
@@ -292,6 +295,8 @@ export default function VisitScreen() {
                 onPress: goWork,
                 testID: "visit-main-work",
               }
+            : v.step === "working" && foreign
+              ? null
             : v.step === "working" && !signing
               ? { label: t("proto.visit.finish"), reason: t("proto.visit.finishWhy"), onPress: () => setSigning(true), testID: "visit-main-finish" }
               : v.step === "working"
@@ -302,7 +307,7 @@ export default function VisitScreen() {
                   : v.step === "signed" && signed === "close"
                     ? { label: t("visit.close"), reason: t("proto.visit.closeWhy"), onPress: close, testID: "visit-close" }
                     : v.step === "signed"
-                      ? { label: t("proto.visit.handOff"), reason: t("proto.visit.handOffWhy", { amount: money(due) }), onPress: handOff, testID: "visit-hand-off" }
+                      ? { label: t("proto.visit.handOff"), reason: foreign ? t("foreign.handOffWhy") : t("proto.visit.handOffWhy", { amount: money(due) }), onPress: handOff, testID: "visit-hand-off" }
                       : v.step === "done" && isInspection && servable
                         ? // after an inspection the main action is the estimate, lead and property filled in (13 §3.9, 17-job §7.2)
                           { label: t("job3.makeEstimate"), reason: t("proto.visit.estimateWhy"), onPress: makeEstimate, testID: "visit-main-estimate" }
@@ -692,6 +697,11 @@ export default function VisitScreen() {
               onRetry={retryPhoto}
               onMoveAfter={v.step === "working" ? (id) => toast.show(t("c4185.moved"), store.setPhotoStage(v.id, id, "after")) : undefined}
             />
+          </View>
+        ) : null}
+        {v.step === "working" && foreign ? (
+          <View testID="visit-foreign">
+            <StatusNote tone="info">{t("foreign.visitNote")}</StatusNote>
           </View>
         ) : null}
         {v.step === "working" && !signing ? (

@@ -92,7 +92,7 @@ export function EstimateView({
         qty={qty}
         qtyNote={l.optional ? t("portal.addons") : undefined}
         detail={details}
-        figure={sum}
+        figure={noMoney ? undefined : sum}
         figureMark={np}
         figureTestID={np ? `est-client-line-${l.id}-noprice` : undefined}
         quiet={!!l.optional && !l.selected}

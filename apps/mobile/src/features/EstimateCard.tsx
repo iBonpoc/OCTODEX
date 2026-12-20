@@ -532,7 +532,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // #4134 (DS §8 «Строки без цены»): lines without a price — «Без цены» instead of $0.00, the send greyed by its check and one banner
   // at the top with the way out; the sums stay the engine's (`e.totalCents`, the $0 lines add nothing)
   const options = universal ? (e.doc?.options.length ?? 0) : 0;
-  const np = universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
+  const np = !foreign && universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
   const held = !!np && np.all > 0;
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
   // #4822 п.7: the total is one quiet line under the title — «$895.86 · депозит $89.59 · маржа 63%» (the margin only for who sees costs)
