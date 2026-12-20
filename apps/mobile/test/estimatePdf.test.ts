@@ -15,7 +15,7 @@ vi.mock("expo-clipboard", () => ({}));
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 
-import { estimateFileName, estimateHtml } from "../src/features/estimatePdf";
+import { canSignOnline, estimateFileName, estimateHtml } from "../src/features/estimatePdf";
 import { docDay, esc, invoiceHtml, invoiceMessage, receiptHtml, receiptMessage } from "../src/features/docPdf";
 import { estimateMessage } from "../src/features/sendEstimate";
 import { portalFromEstimate } from "../src/cloud/portal";
@@ -65,9 +65,9 @@ describe("estimate PDF: in the client's language for every app language", () => 
         const html = estimateHtml(p, { lang: p.lang });
         expect(html).toContain(`lang="${client}"`);
         expect(html).toContain(word(client, "est.pdf.customer"));
-        expect(html).toContain(word(client, "ue.subtotal"));
-        for (const other of DOC_LANGS.filter((l) => l !== client && word(l, "ue.subtotal") !== word(client, "ue.subtotal")))
-          expect(html, `no ${other} words`).not.toContain(`>${word(other, "ue.subtotal")}<`);
+        expect(html).toContain(word(client, "doc.totals"));
+        for (const other of DOC_LANGS.filter((l) => l !== client && word(l, "doc.totals") !== word(client, "doc.totals")))
+          expect(html, `no ${other} words`).not.toContain(`>${word(other, "doc.totals")}<`);
       });
 
   it("the app's translator cannot be passed: the type only takes the client's language", () => {
@@ -127,10 +127,11 @@ describe("estimate PDF: in the client's language for every app language", () => 
     const { db, e } = dbWith("es");
     const p = portalFromEstimate(db, e, "Acme");
     const html = estimateHtml(p, { lang: "es" });
-    expect(html).toContain(word("es", "est.pdf.contractor"));
-    expect(html).toContain(translate("es", "est.pdf.forCompany", { company: p.company.name }));
-    // #4319 PR-3: on paper — a place to write the date by hand under each line, not «Awaiting signature»
-    expect(html.split(`>${word("es", "portal.date")}:<`).length - 1).toBe(2);
+    // #4852 PR3: the client's line and the company's line, each with its own date line to fill in by hand
+    expect(html).toContain(translate("es", "doc.clientSig", { name: p.customer.name }));
+    expect(html).toContain(translate("es", "doc.forCompany", { company: p.company.name }));
+    expect((html.match(/<div class="sig">/g) ?? []).length).toBe(2);
+    expect(html.split(`<div class="s">${word("es", "portal.date")}</div>`).length - 1).toBe(2);
   });
 
   it("signed by the client: the signature record names the signer and the time", () => {
@@ -184,7 +185,7 @@ describe("estimate PDF: in the client's language for every app language", () => 
     db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
     const html = estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "es" });
     expect(html).toContain("Sam Lee, Project manager");
-    expect(html).toContain(translate("es", "est.pdf.forCompany", { company: portalFromEstimate(db, signed, "Acme").company.name }));
+    expect(html).toContain(translate("es", "doc.forCompany", { company: portalFromEstimate(db, signed, "Acme").company.name }));
     expect(html).toContain(translate("es", "est.pdf.his", { n: "HIS-77" }));
     expect(html).toContain("<path d=\"M2 2 L9 9\"");
     expect(html.split(`>${word("es", "portal.date")}:<`).length - 1).toBe(0);
@@ -197,11 +198,12 @@ describe("estimate PDF: in the client's language for every app language", () => 
     const open = { ...e, validUntil: "2026-11-12" };
     db.estimates = db.estimates.map((x) => (x.id === e.id ? open : x));
     const html = estimateHtml(portalFromEstimate(db, open, "Acme"), { lang: "en" });
-    expect(html).toContain(`${word("en", "est.pdf.validUntil")}: 11/12/2026`);
-    // #4319 PR-3: the client's card — name, phone and email each on its line
-    expect(html).toContain("<div>(916) 555-0101</div><div>rosa@example.com</div>");
+    expect(html).toContain("Valid until <b>11/12/2026</b>");
+    // #4852 PR3: the client — phone and email are links
+    expect(html).toContain(`<a href="tel:+19165550101">(916) 555-0101</a>`);
+    expect(html).toContain(`<a href="mailto:rosa@example.com">rosa@<wbr>example.com</a>`);
     const signed = { ...open, status: "awaiting_countersign" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
-    expect(estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "en" })).not.toContain(word("en", "est.pdf.validUntil"));
+    expect(estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "en" })).not.toContain("Valid until");
   });
 
   it("E2b-2: dates and times on the company's clock (its time zone), whatever the device's", () => {
@@ -227,11 +229,11 @@ describe("estimate PDF: in the client's language for every app language", () => 
     expect(hidden).toContain("$240.00");
   });
 
-  it("three print styles change the layout, not the content", () => {
+  it("#4852 PR3 (DS §19.2б): one look — the old print styles no longer change the paper; the content is all there", () => {
     const { db, e } = dbWith("en");
     const p = portalFromEstimate(db, e, "Acme");
     const [a, b, c] = (["classic", "modern", "compact"] as const).map((style) => estimateHtml(p, { lang: "en", style }));
-    expect(new Set([a, b, c]).size).toBe(3);
+    expect(new Set([a, b, c]).size).toBe(1);
     for (const h of [a, b, c]) expect(h).toContain("Ремонт крыльца по-русски");
   });
 
@@ -289,8 +291,8 @@ describe("estimate PDF: sections for the client (РС-7b, §5)", () => {
   };
   it("PDF of an unsigned estimate (the company's own): every add-on is there, «— optional, not included + $40.00», and none is in the total", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
-    expect(h).toContain("Guards — optional, not included");
-    expect(h).toContain(`<tr class="opt d1">`); // #4354: grey and still indented in its section
+    expect(h).toContain(`Guards <span class="s">· optional, not included</span>`);
+    expect(h).toContain(`<tr class="out d1">`); // #4354: grey and still indented in its section
     expect(h).toContain(">+ $40.00<");
     expect(h).toContain("$286.50"); // Roof's subtotal without the add-on
     expect(h).toContain("$336.50"); // the total: $286.50 + $50.00 — no add-on
@@ -298,15 +300,19 @@ describe("estimate PDF: sections for the client (РС-7b, §5)", () => {
   });
   it("#4354: an add-on not taken inside a section keeps the section's indent — both marks, «opt» and «d1»", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
-    const guards = h.match(/<tr class="([^"]*)"><td>Guards — optional, not included/);
-    expect(guards?.[1].split(" ").sort()).toEqual(["d1", "opt"]);
+    const guards = h.match(/<tr class="([^"]*)"><td>Guards <span class="s">· optional, not included/);
+    expect(guards?.[1].split(" ").sort()).toEqual(["d1", "out"]);
     // a line of the section that is not an add-on keeps only the indent
     expect(h).toMatch(/<tr class="d1"><td>Board</);
   });
   it("#4354: the optional line is not in Total — the Total row says the sum without it", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
-    const total = h.match(/<tr class="tot"><td>Total<\/td><td class="r">([^<]+)</);
+    const total = h.match(/<dt class="g">Total<\/dt><dd class="g">([^<]+)</);
     expect(total?.[1]).toBe("$336.50");
+  });
+  it("ревью PR3: подпись подытога раздела переносится (не nowrap), число — справа", () => {
+    const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
+    expect(h).toMatch(/<tr class="tot"><td colspan="3">Roof subtotal<\/td><td class="n">\$286\.50<\/td><\/tr>/);
   });
   it("PDF of the client's page repeats their choice: the chosen add-on is in the lines and the total, like on the page", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en", choice: { optionId: "o1", addonIds: ["l3"] } });
@@ -484,9 +490,9 @@ describe("#4319 PR-3: the estimate on the document blocks", () => {
     for (const lang of DOC_LANGS) {
       const { db, e } = dbWith(lang);
       const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang });
-      expect(h).toContain(`<div class="cards">`);
-      expect(h).toContain(`>${word(lang, "est.pdf.address")}<`);
-      expect(h).toContain(`>${word(lang, "est.pdf.job")}<`);
+      // #4852 PR3: «Prepared for» and «Job» — two titled columns
+      expect(h).toContain(`<section class="block two"><div><h2>${esc(word(lang, "doc.preparedFor"))}</h2>`);
+      expect(h).toContain(`<h2>${esc(word(lang, "doc.job"))}</h2>`);
       expect(h).toContain(`>${esc(word(lang, "est.pdf.item"))}<`);
       expect(h).not.toContain(({ en: "Right to cancel", es: "Derecho a cancelar", ru: "Право отказа" } as const)[lang as "en" | "es" | "ru"]);
       expect(h).not.toContain(`class="notice"`);
@@ -507,7 +513,8 @@ describe("#4319 PR-3: the estimate on the document blocks", () => {
     const d = { ...doc, settings: { ...doc.settings, deposit: { kind: "pct", bps: 1000 } } } as unknown as EstimateDoc;
     const e2 = { ...e, doc: d };
     const h = estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? e2 : x)) }, e2, "Acme"), { lang: "en" });
-    expect(h).toContain(">Deposit due on signing<");
+    // v7: the deposit and when it is due — in the key block
+    expect(h).toContain("Deposit due on signing <b>$28.65</b>");
   });
   it("#4354: the deposit is a sum of its own under Total — 10% of Total, and Total does not grow by it", () => {
     const { db, e } = dbWith("en");
@@ -515,23 +522,124 @@ describe("#4319 PR-3: the estimate on the document blocks", () => {
     const e2 = { ...e, doc: d };
     const h = estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? e2 : x)) }, e2, "Acme"), { lang: "en" });
     const cents = (s: string) => Math.round(Number(s.replace(/[$,]/g, "")) * 100);
-    const total = cents(h.match(/<tr class="tot"><td>Total<\/td><td class="r">([^<]+)</)![1]);
-    const dep = cents(h.match(/>Deposit due on signing<\/td><td class="r">([^<]+)</)![1]);
+    const total = cents(h.match(/<dt class="g">Total<\/dt><dd class="g">([^<]+)</)![1]);
+    const dep = cents(h.match(/Deposit due on signing <b>([^<]+)</)![1]);
     expect(dep).toBe(Math.round(total / 10));
     // the same estimate without a deposit has the same Total: the deposit is a part of it, not added to it
     const plain = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en" });
-    expect(cents(plain.match(/<tr class="tot"><td>Total<\/td><td class="r">([^<]+)</)![1])).toBe(total);
-    // the deposit row comes after Total
-    expect(h.indexOf(">Deposit due on signing<")).toBeGreaterThan(h.indexOf(`<tr class="tot">`));
+    expect(cents(plain.match(/<dt class="g">Total<\/dt><dd class="g">([^<]+)</)![1])).toBe(total);
+    // v7: the deposit is in the key block only — no row of its own in the totals
+    expect(h).not.toContain("<dt>Deposit due on signing");
   });
   it("#4354: the shared paper style — a heading never stays alone at a page's foot; the signature line is one height, signed or not", () => {
     const { db, e } = dbWith("en");
     const blank = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en" });
     expect(blank).toMatch(/h2 \{[^}]*break-after: avoid;[^}]*page-break-after: avoid;/);
-    const lineCss = (h: string) => h.match(/\.sig \.line \{[^}]*\}/)?.[0];
-    expect(lineCss(blank)).toMatch(new RegExp(`height: ${print.block.sigLinePt}pt`));
+    const lineCss = (h: string) => h.match(/\.sig \.ln \{[^}]*\}/)?.[0];
+    expect(lineCss(blank)).toMatch(new RegExp(`height: ${print.doc.sigLineMm}mm`));
     const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
     const h2 = estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? signed : x)) }, signed, "Acme"), { lang: "en" });
     expect(lineCss(h2)).toBe(lineCss(blank));
+  });
+});
+
+describe("#4852 PR3 (DS §19.2б): the estimate, v7", () => {
+  const SIGN = "https://example.test/p/E8R1Q";
+  const withDeposit = () => {
+    const { db, e } = dbWith("en");
+    const d = { ...doc, settings: { ...doc.settings, deposit: { kind: "pct", bps: 1000 } } } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: d, validUntil: "2027-01-18" };
+    db.estimates = db.estimates.map((x) => (x.id === e.id ? e2 : x));
+    return { db, e: e2 };
+  };
+  it("the key block: the total, «Valid until» and the deposit on one line, «Review and sign online: …» a text link — no button", () => {
+    const { db, e } = withDeposit();
+    const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en", signUrl: SIGN });
+    const key = h.slice(h.indexOf(`<section class="key">`), h.indexOf("</section>", h.indexOf(`<section class="key">`)));
+    expect(key).toContain("Estimate total");
+    expect(key).toContain(`<div class="fig">$286.50</div>`);
+    expect(key).toContain(`<div class="due">Valid until <b>01/18/2027</b> &nbsp;·&nbsp; Deposit due on signing <b>$28.65</b></div>`);
+    expect(key).toContain(`<div class="go">Review and sign online: <a href="${SIGN}">example.test/p/E8R1Q</a> &nbsp;·&nbsp; or sign on the last page</div>`);
+    expect(h).not.toMatch(/<button|role="button"/);
+    // no link given (a draft) — no line
+    expect(estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en" })).not.toContain("Review and sign online");
+  });
+  it("signed: «Signed {date} by {name}» with the mark, no link and no «Valid until»; the record and the signatures stay together at the end", () => {
+    const { db, e } = withDeposit();
+    const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 2865 } };
+    db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
+    const h = estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "en", signUrl: SIGN });
+    expect(h).toContain(`<div class="state ok">`);
+    expect(h).toContain("Signed 11/05/2026 by Rosa Diaz");
+    expect(h).not.toContain("Review and sign online");
+    expect(h).not.toContain("Valid until");
+    const end = h.indexOf(`<div class="end">`);
+    expect(end).toBeGreaterThan(0);
+    expect(h.indexOf(`<div class="sigs">`)).toBeGreaterThan(end);
+    expect(h.indexOf("<h2>Signature record</h2>")).toBeGreaterThan(h.indexOf(`<div class="sigs">`));
+  });
+  it("an estimate is a contract (#1324): the small text 10 pt, not the invoice's 9; «By signing below, you accept this estimate for $X.»", () => {
+    const { db, e } = dbWith("en");
+    const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en" });
+    expect(h).toMatch(/\.s \{ font-size: 10pt;/);
+    expect(h).toContain("By signing below, you accept this estimate for <b>$286.50</b>.");
+  });
+  it("several options, none chosen: «N options to choose from» and the range of their totals; each option its own block", () => {
+    const { db, e } = dbWith("en");
+    const two = { ...doc, options: [doc.options[0]!, { ...doc.options[0]!, id: "o2", name: "Better", recommended: false, lines: [{ ...doc.options[0]!.lines[0]!, id: "x1", quantity: "4" }] }] } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: two };
+    db.estimates = db.estimates.map((x) => (x.id === e.id ? e2 : x));
+    const h = estimateHtml(portalFromEstimate(db, e2, "Acme"), { lang: "en" });
+    expect(h).toContain("2 options to choose from");
+    expect(h).toContain(`<div class="fig">$286.50 – $480.00</div>`);
+    expect(h).toContain("<h2>Good · Recommended</h2>");
+    expect(h).toContain("<h2>Better</h2>");
+  });
+  it("ревью PR3: «Totals» своим блоком; Subtotal — только когда между ним и Total есть скидка или налог", () => {
+    const { db, e } = dbWith("en");
+    const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en" });
+    expect(h).toContain(`<section class="block"><div class="sums"><div><h2>Totals</h2></div>`);
+    expect(h).not.toContain("<dt>Subtotal</dt>");
+    const taxed = { ...doc, settings: { ...doc.settings, tax: { enabled: true, rateBps: 950, ratePpm: 95000, groups: { service: true, labor: true, material: true } } } } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: taxed };
+    db.estimates = db.estimates.map((x) => (x.id === e.id ? e2 : x));
+    expect(estimateHtml(portalFromEstimate(db, e2, "Acme"), { lang: "en" })).toContain("<dt>Subtotal</dt>");
+  });
+  it("ревью PR3: несколько вариантов — на бумаге клиент отмечает вариант: строка на каждый с суммой и квадратом", () => {
+    const { db, e } = dbWith("en");
+    const two = { ...doc, options: [doc.options[0]!, { ...doc.options[0]!, id: "o2", name: "Better", recommended: false, lines: [{ ...doc.options[0]!.lines[0]!, id: "x1", quantity: "4" }] }] } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: two };
+    db.estimates = db.estimates.map((x) => (x.id === e.id ? e2 : x));
+    const h = estimateHtml(portalFromEstimate(db, e2, "Acme"), { lang: "en" });
+    expect(h).toContain("Tick the option you accept and sign below:");
+    expect(h).toContain(`<div class="pick"><span class="box"></span>Good — <b>$286.50</b></div>`);
+    expect(h).toContain(`<div class="pick"><span class="box"></span>Better — <b>$480.00</b></div>`);
+    expect(h).not.toContain("or sign on the last page");
+  });
+  it("ревью PR3: компания подписала без рисунка — её имя в строке подписи; «For {company}» с большой буквы", () => {
+    const { db, e } = dbWith("en");
+    const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
+    db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
+    const p = { ...portalFromEstimate(db, signed, "Acme"), countersign: { signerName: "Sam Lee", signedAt: "2026-11-06T18:00:00Z" } };
+    const h = estimateHtml(p, { lang: "en" });
+    expect(h).toContain(`<div class="ln"><span class="b">Sam Lee</span></div>`);
+    expect(h).toContain(`For ${p.company.name}`);
+  });
+  it("ревью PR3: задаток — одно число движка; внесён — значок и слово «Deposit paid»", () => {
+    const { db, e } = dbWith("en");
+    const d = { ...doc, settings: { ...doc.settings, deposit: { kind: "pct", bps: 1000 } } } as unknown as EstimateDoc;
+    const signed = { ...e, doc: d, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 99999 } };
+    db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
+    const p = portalFromEstimate(db, signed, "Acme");
+    const h = estimateHtml({ ...p, depositPaid: false }, { lang: "en" });
+    expect(h).toContain("Deposit due on signing <b>$28.65</b>");
+    expect(h).not.toContain("$999.99");
+    expect(estimateHtml({ ...p, depositPaid: true }, { lang: "en" })).toMatch(/<div class="state ok">[^<]*<svg[\s\S]*?<\/svg>Deposit paid<\/div>/);
+  });
+  it("ревью PR3: «Review and sign online» — только отправленной или просмотренной и не просроченной", () => {
+    expect(canSignOnline({ status: "sent" }, "2026-12-20")).toBe(true);
+    expect(canSignOnline({ status: "viewed", validUntil: "2026-12-20" }, "2026-12-20")).toBe(true);
+    expect(canSignOnline({ status: "viewed", validUntil: "2026-12-19" }, "2026-12-20")).toBe(false);
+    for (const status of ["draft", "declined", "expired", "approved", "awaiting_countersign"]) expect(canSignOnline({ status }, "2026-12-20")).toBe(false);
   });
 });

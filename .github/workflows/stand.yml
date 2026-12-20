@@ -66,7 +66,7 @@ jobs:
             push|workflow_dispatch)
               if [ "$REF" = "refs/heads/main" ]; then
                 if [ "$EVENT" = "workflow_dispatch" ]; then go=true
-                # #4871 (queue stop 20.12): a push to main rebuilt the stand (merge → build up to 90 min → deploy) EVERY time, even with no PR on it
+                # #4881 (queue stop 20.12): a push to main rebuilt the stand (merge → build up to 90 min → deploy) EVERY time, even with no PR on it
                 # (then the stand is main = the site). Only when a PR has «стенд» now, or stand/auto still carries a merge «stand: #N» (to clean it)
                 elif [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '[.[]|select(any(.labels[]; .name=="стенд"))]|length' 2>/dev/null || echo err)" != "0" ]; then go=true
                 elif gh api "repos/$GITHUB_REPOSITORY/compare/main...stand/auto" --jq '.commits[].commit.message' 2>/dev/null | grep -q "^stand: #"; then go=true

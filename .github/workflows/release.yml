@@ -29,7 +29,8 @@ on:
 jobs:
   # Which commit, and whether to release it at all (review #221). Release the commit whose checks are green when
   # 1) it is a push to main or the nightly run (the nightly one catches a release that was missed, and is the TestFlight batch),
-  # 2) nothing newer than it on main changes the app (a newer app commit releases itself, newer docs do not count),
+  # 2) no newer app commit on main whose own Checks can still release it (running, waiting or green; a cancelled or red one cannot, #4881;
+  #    newer docs do not count),
   # 3) since the last released commit (tag `released`) something besides docs changed
   #    (founder 05.11.2026: docs-only pushes do not release).
   # So a docs PR merged right after an app PR never swallows the app's release.
@@ -38,6 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read   # #4881: do the newer app commits still have live Checks?
     outputs:
       go: ${{ steps.g.outputs.go }}
       sha: ${{ steps.g.outputs.sha }}
@@ -75,7 +77,19 @@ jobs:
           [ "$ev" = "workflow_dispatch" ] && [ "$RUN_TITLE" = "Checks · nightly" ] && ev=schedule
           [ "$ev" = "push" ] || [ "$ev" = "schedule" ] || no "checks event $ev"
           web=true; why=""
-          docs_only "$(git diff --name-only "$sha" origin/main)" || { web=false; why="a newer app commit on main releases itself"; }
+          # #4881 (20.12: merges came faster than a Checks run; the waiting run was replaced by the newer one, so the green commit
+          # was skipped «a newer app commit releases itself» and the site stood still for 1.5 h): a newer app commit counts ONLY while
+          # its own push Checks can still release it (running, waiting, or green). A cancelled/red/missing run of it releases nothing —
+          # then THIS green commit goes out. Unreadable GitHub → the old rule (skip). The web never goes back: the ancestor check below.
+          newer_live() {
+            for c in $(git rev-list --reverse "$sha..origin/main"); do
+              docs_only "$(git diff-tree --no-commit-id --name-only -r "$c")" && continue
+              n="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs?head_sha=$c&event=push&per_page=10" --jq '[.workflow_runs[]|select(.status!="completed" or .conclusion=="success")]|length' 2>/dev/null || echo 1)"
+              [ "$n" != "0" ] && { echo "newer app commit ${c:0:7} has live or green Checks"; return 0; }
+            done
+            return 1
+          }
+          docs_only "$(git diff --name-only "$sha" origin/main)" || { newer_live && { web=false; why="a newer app commit on main releases itself"; } || echo "newer app commits have no live Checks (cancelled or red): releasing this green commit"; }
           if [ "$web" = true ] && git rev-parse -q --verify refs/tags/released >/dev/null; then
             git merge-base --is-ancestor "$sha" released && { web=false; why="already released"; }
             [ "$web" = true ] && docs_only "$(git diff --name-only released "$sha")" && { web=false; why="only docs since the last release"; }
