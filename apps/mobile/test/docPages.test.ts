@@ -121,7 +121,7 @@ describe("the estimate and its pages", () => {
     expect(h.indexOf("<h2>Drawing</h2>")).toBeGreaterThan(h.indexOf('class="sigs"'));
     const old = { ...e, id: "eQ", doc: doc() };
     db.estimates = [...db.estimates, old];
-    expect(estimateHtml(portalFromEstimate(db, old, "Acme"), { lang: "en" })).not.toContain("attach");
+    expect(estimateHtml(portalFromEstimate(db, old, "Acme"), { lang: "en" })).not.toContain('class="attach"');
   });
   it("to the server: pages it would refuse are left out, the estimate goes; good pages go as they are", () => {
     const five = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, title: "P", w: 1, h: 1, items: [] }));

@@ -87,6 +87,13 @@ describe("unit:docSheet — sizes and page (DS §19.2б п.1, п.7)", () => {
     expect(h).toContain(`<div class="foot">Mitchell Home Services  ·  Invoice INV-0214</div>`);
     expect(h).toContain(`content: "Page " counter(page) " of " counter(pages) "";`);
     expect(h).toContain(`<tfoot><tr><td><div class="room"></div></td></tr></tfoot>`);
+    // ревью PR3: in Chromium both halves of the footer are page-margin boxes on one line; the fixed line stays for iOS
+    expect(h).toContain(`@bottom-left { content: "Mitchell Home Services  ·  Invoice INV-0214";`);
+    expect(h).toContain("@supports (-webkit-app-region: drag) { @media print { .foot { display: none; } .room { height: 0; } } }");
+    // a company name never closes the stylesheet from a CSS string
+    const evil = page({ name: `A "B" </style><script>x</script>` });
+    expect(evil).toContain(`@bottom-left { content: "A \\"B\\" \\3C /style>\\3C script>x\\3C /script>  ·  Invoice INV-0214";`);
+    expect(evil.indexOf("</style>")).toBe(evil.lastIndexOf("</style>"));
   });
 });
 

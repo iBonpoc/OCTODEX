@@ -39,7 +39,9 @@ import { smsHref, telHref } from "@/features/contactLinks";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { MoreButton } from "@/ui/templates/parts";
 import { ContactRow } from "@/ui/contactRow";
+import { centsIfAny } from "@/features/card/barStep";
 import { HeadSummary } from "@/ui/headSummary";
+import type { StatusName } from "@octo/design-tokens";
 import { clientListAddress } from "@/features/clientListAddress";
 import { paymentRight } from "@/features/moneyLists";
 import { StatusNote } from "@/ui/statusNote";
@@ -68,7 +70,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const { db } = store;
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 and the list panel keep the step in the summary
   const footerOn = useFooterShown() && !frame;
-  const { t, money, day } = useI18n();
+  const { t, money, day, moneyWhole } = useI18n();
   const toast = useToast();
   const remind = useInvoiceRemind();
   const voiding = useVoidInvoice(inv);
@@ -160,7 +162,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     step === "send" ? t("proto.money.reason.send") : step === "remind" ? [sent, reminded].filter(Boolean).join(" · ") : step === "pay" ? t("proto.money.reason.due", { date: day(inv.dueDate) }) : undefined;
   const who = cust?.name ?? "";
   const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
-  const payStep: MainAction = { label: t("proto.money.main.pay", { amount: money(payCents) }), onPress: takePay, reason, testID: "invoice-take-payment" };
+  const payStep: MainAction = { label: t("proto.money.main.pay", { amount: centsIfAny(payCents, money, moneyWhole) }), onPress: takePay, reason, testID: "invoice-take-payment" };
   const sendStep: MainAction | undefined = step === "send" ? { label: t("proto.money.main.send"), onPress: send!, reason, testID: "invoice-send" } : undefined;
   const remindStep: MainAction | undefined = canRemind ? { label: t("proto.money.main.remind"), onPress: () => setRemindOpen(true), reason, testID: "invoice-remind-main" } : undefined;
   // #3012 (founder 27.11 «сделай как надо», вариант А): «Принять оплату» is THE step of an unpaid invoice whoever may take it;
@@ -230,6 +232,9 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const fact = invoiceHeadFact(inv, { reminded: lastReminder ? day(lastReminder.at) : undefined, due: day(inv.dueDate), paidOn: lastPay ? day(lastPay) : undefined });
   // DS §12.13.0 part 4: the sum once — what is owed now, or (paid in full) what came in; under it what it is for and, only when they
   // differ from it, the total, what came in, the tax (П7: no sum twice); the steps as a pair, never with the sum on the button
+  // the hint (rule 34: one place — the bar on a phone, the summary's step from 820): the due date as the news in the status tone, else the step's reason
+  const hint: { strong?: string; text?: string; tone: StatusName } | undefined =
+    main?.testID === "invoice-take-payment" ? { strong: t("card.hint.due", { date: day(inv.dueDate) }), tone: chip.s } : main?.reason ? { text: main.reason, tone: chip.s } : undefined;
   const summary = (
     <HeadSummary
       testID="invoice-balance"
@@ -247,9 +252,11 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         .filter(Boolean)
         .join(" · ")}
       main={main && !barMode ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
+      reason={!barMode ? [hint?.strong, hint?.text].filter(Boolean).join(" · ") || undefined : undefined}
+      reasonTone={!barMode && hint && (hint.tone === "warn" || hint.tone === "bad") ? hint.tone : undefined}
       second={second && !barMode ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
-      // #4093 п.б: the PDF — a round «PDF» at the pair's end (alone when no step is left: a paid invoice)
-      square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" }}
+      // #4093 п.б: the PDF — the document icon at the pair's end (no word: a 44 square; its name is `a11y`) (alone when no step is left: a paid invoice)
+      square={{ icon: "doc", a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" }}
     />
   );
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
@@ -257,7 +264,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     <CardBar
       testID="invoice-bar"
       // DS §8.9б: the news in the status tone 600, the rest quiet; the due date by the template's key, never «Просрочен N дн» again (the status line says it)
-      hint={main?.testID === "invoice-take-payment" ? { strong: t("card.hint.due", { date: day(inv.dueDate) }), tone: chip.s } : main?.reason ? { text: main.reason, tone: chip.s } : undefined}
+      hint={hint}
       side={cardSide({
         t,
         id: "invoice-contact",

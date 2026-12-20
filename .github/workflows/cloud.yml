@@ -21,7 +21,7 @@ on:
       - 'apps/mobile/e2e/serve.cjs'
       - 'apps/mobile/e2e/h.cjs'
       - 'apps/mobile/src/cloud/**'
-      # #4871 (queue stop 20.12): src/data/** and src/features/** are NO LONGER here (almost every PR touched them: ~60 runs a day, 10 job-min each
+      # #4881 (queue stop 20.12): src/data/** and src/features/** are NO LONGER here (almost every PR touched them: ~60 runs a day, 10 job-min each
       # with `supabase start`). They are covered by the nightly of this workflow (10:47 UTC) and, on the PR, by the unit/database tests and Scenarios
       - '.github/workflows/cloud.yml'
 

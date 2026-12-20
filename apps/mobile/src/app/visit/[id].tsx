@@ -20,7 +20,6 @@ import { visitServable } from "@/features/jobs";
 import { leadPeopleOf, peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
 import { smsWithBody } from "@/features/sms";
-import { enRouteSms } from "@/features/jobHistory";
 import { canSeeGateCode, propertyTitle } from "@/features/properties";
 import { linesOf } from "@/features/jobLines";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
@@ -36,7 +35,8 @@ import { PhotoStrip } from "@/features/PhotoStrip";
 import type { PickedPhoto } from "@/data/photoShrink";
 import { canAddItem, canEditVisitItems, checklistGate, photoStageOf, visitSettings } from "@/features/checklist";
 import { ChecklistCard, ChecklistEditor, MissingSheet } from "@/features/VisitChecklist";
-import { OfficeLocation, TechLocation, useConsentQuestion } from "@/features/LocationParts";
+import { OfficeLocation, TechLocation } from "@/features/LocationParts";
+import { useEnRoute } from "@/features/card/useEnRoute";
 import { Button, IconButton, TextField } from "@/ui/controls";
 import { FigureRow, ProgressWords, TimerLine, TonePill } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
@@ -114,7 +114,8 @@ export default function VisitScreen() {
   const handedOff = useRef(false);
   const v = db.visits.find((x) => x.id === id);
   // wave 7б-2: the location question comes before the first «On the way» on my own visit (docs/specs/03 §12)
-  const consent = useConsentQuestion(v);
+  // «Выезжаю»: the ONE handler of every card (features/card/useEnRoute) — the question, the step, the SMS to the client
+  const enRouteHook = useEnRoute(v);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const cancelAsk = (
@@ -234,13 +235,7 @@ export default function VisitScreen() {
   const addr = property ? [property.address, property.city].filter(Boolean).join(", ") : "";
   // «Маршрут»: the platform's own maps (#2353) through the one shared rule
   const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
-  // «В пути» marks the step; until our own number (#2352) nothing is said as sent — the phone's SMS opens with a ready text in
-  // the CLIENT's language (rule 7), the tech sends it himself
-  const enRoute = () =>
-    consent.ask(() => {
-      advance(t("proto.visit.enRouteDone"));
-      if (tel) Linking.openURL(smsWithBody(tel, enRouteSms(db, customer?.id, time(v.start)))).catch(() => {});
-    });
+  const enRoute = () => enRouteHook.run(v, { customerId: customer?.id, tel });
   const pay = () => {
     haptic();
     const undo = store.payVisit(v.id, method);
@@ -551,7 +546,7 @@ export default function VisitScreen() {
         create={create}
         onCreate={onCreate}
       >
-        {consent.sheet}
+        {enRouteHook.sheet}
 
         {/* «Позиции · 7 / по смете EST-0004 ›» and «Материалы / ABC Supply · вчера / Сумма $884» (DS rows «цифры справа») */}
         {job ? (

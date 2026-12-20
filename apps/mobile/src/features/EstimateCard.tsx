@@ -21,7 +21,8 @@ import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { clientDoc, issueCount, isUniversal, mainOption, marginView, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
 import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, toTemplateDoc } from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
-import { estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
+import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
+import { companyToday } from "@/features/zone";
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
@@ -127,7 +128,9 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.length > 0)) return setPdfOpen(true);
     setPdfOpen(false);
     const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
-    saveEstimatePdf(estimateHtml(p, { lang: p.lang }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
+    // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
+    const signUrl = e.token && !e.linkRevokedAt && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
+    saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
   };
 
   // #1412: one main button (the next step) and «⋯» with the rest in Б4's order (Изменить, PDF, the rest; the dangerous last; «…» where a
@@ -1112,7 +1115,6 @@ function LegacyBody({ e }: { e: Estimate }) {
             <T v="caption" tone="mut">
               {t("est.esign")}
             </T>
-            <StatusNote tone="warn">{t("est.rescission")}</StatusNote>
             <View testID="est-sign-on-site">
               <StackBackGestureOff />
               <SignaturePad
