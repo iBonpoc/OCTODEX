@@ -25577,6 +25577,12 @@ insert into public.activities (company_id, subject_type, subject_id, kind, direc
 select tst.ok((select last_inbound_at is not null and last_outbound_at is not null and last_outbound_at > last_inbound_at
                  from public.leads where id = '24568000-0000-4000-8000-000000000001'),
   'T4568 the server''s triggers still move both times (a tech''s event and the office''s)');
+-- the service role (the lead-intake function) passes the guard as before
+set role service_role;
+update public.leads set last_inbound_at = now() where id = '24568000-0000-4000-8000-000000000001';
+reset role;
+select tst.ok((select last_inbound_at = now() from public.leads where id = '24568000-0000-4000-8000-000000000001'),
+  'T4568 the service role still writes it (server functions)');
 select tst.ok(not has_function_privilege('authenticated', 'app.tg_lead_member_guard()', 'EXECUTE')
           and not has_function_privilege('anon', 'app.tg_lead_member_guard()', 'EXECUTE'), 'T4568 the guard is nobody''s to call');
 rollback;

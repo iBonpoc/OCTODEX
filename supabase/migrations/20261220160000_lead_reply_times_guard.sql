@@ -5,6 +5,8 @@
 -- (the office included — the app never sends them); a server function, a trigger (definer) and the service role pass as before.
 -- app.tg_lead_member_guard = 20261117370000 + the check before the office's pass. rule 16: create or replace, same signature;
 -- the trigger t12_lead_member_guard stays (it calls the function by name); revoke as before (a trigger function: nobody).
+-- Note for later code (security-check of #4568): a function a person calls that moves or copies these times (e.g. merging
+-- two leads) must be a security definer — as an invoker it would get this 42501.
 
 create or replace function app.tg_lead_member_guard()
 returns trigger language plpgsql set search_path = '' as $$
