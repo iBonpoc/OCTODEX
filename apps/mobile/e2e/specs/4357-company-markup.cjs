@@ -10,6 +10,7 @@
  * Seeded from a page without the app (h.seed, CHECKS §9 №12).
  */
 const { escOnPage } = require("../sheet.cjs");
+const { pressUndo } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const BARE = "cat-e2e-4357-bare";
 const CO = "cat-e2e-4357-co";
@@ -79,7 +80,8 @@ exports.run = async (h) => {
   await kept(([k, i]) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.catalog || []).find((x) => x.id === i)?.markupFromCompany === true, [DB_KEY, BARE]);
   const bare1 = await itemOf(BARE);
   h.expect(bare1.markupBps === 1800 && bare1.priceCents === 1180, `the material without a markup gets 18 % (${bare1.markupBps}, ${bare1.priceCents})`);
-  await h.click("Вернуть");
+  // #4974: «Вернуть» takes a tap only once armed (`toastArmMs`, CHECKS §9 №31) — under load a click came before and was lost
+  await pressUndo(p);
   await kept(([k, i]) => !(JSON.parse(localStorage.getItem(k) || "null")?.db?.catalog || []).find((x) => x.id === i)?.markupFromCompany, [DB_KEY, BARE]);
   const bare2 = await itemOf(BARE);
   h.expect(!bare2.markupBps && bare2.priceCents === 1000, "«Вернуть» takes it back");
