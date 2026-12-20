@@ -1,12 +1,16 @@
 /**
  * Purchase orders (docs/specs/37) between the app and the database rows: what ops.ts writes and repo.ts reads. Pure.
  */
+import { DEFAULT_PO_TAX_PPM, ppmOk } from "@octo/estimating-engine";
 import type { PoStatus, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 
 const STATUSES: PoStatus[] = ["draft", "sent", "partially_received", "received", "cancelled"];
 const str = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
 /** a numeric column as the app's decimal text ("2", "1.5") */
 const num = (v: unknown) => (v === null || v === undefined ? "0" : String(Number(v)));
+
+/** #4985: the order's tax rate in ppm — its own, or the default 10.25 % (an order made before the rate) */
+export const poTaxPpm = (o: Pick<PurchaseOrder, "taxRatePpm">): number => (o.taxRatePpm !== undefined && ppmOk(o.taxRatePpm) ? o.taxRatePpm : DEFAULT_PO_TAX_PPM);
 
 /** the header as the server takes it (every column: the save sends what is on the phone) */
 export function poToRow(o: PurchaseOrder, companyId: string): Record<string, unknown> {
@@ -15,6 +19,9 @@ export function poToRow(o: PurchaseOrder, companyId: string): Record<string, unk
     revision: o.revision, fulfillment: o.fulfillment, deliver_to: o.deliverTo || null, needed_on: o.neededOn || null,
     note: o.note || null, print_prices: o.printPrices, supplier_name: o.supplierName || null, supplier_phone: o.supplierPhone || null,
     supplier_email: o.supplierEmail || null, supplier_address: o.supplierAddress || null, sent_at: o.sentAt || null,
+    // #4985: the rate only when this phone has one — an order from an older build or cache (no rate) must not write the
+    // default over the one the office set on another phone; a new row without it gets the column's 10.25 %
+    ...(o.taxRatePpm !== undefined && ppmOk(o.taxRatePpm) ? { tax_rate_ppm: o.taxRatePpm } : {}),
   };
 }
 
@@ -51,7 +58,7 @@ export function posFromRows(orders: Record<string, unknown>[], lines: Record<str
     const status = STATUSES.includes(r.status as PoStatus) ? (r.status as PoStatus) : "draft";
     return {
       id: String(r.id), status, revision: Number(r.revision ?? 0), fulfillment: r.fulfillment === "pickup" ? "pickup" : "delivery",
-      printPrices: r.print_prices === true, createdAt: String(r.created_at ?? ""),
+      printPrices: r.print_prices === true, taxRatePpm: r.tax_rate_ppm != null && ppmOk(Number(r.tax_rate_ppm)) ? Number(r.tax_rate_ppm) : DEFAULT_PO_TAX_PPM, createdAt: String(r.created_at ?? ""),
       ...(typeof r.row_version === "number" || typeof r.row_version === "string" ? { rowVersion: Number(r.row_version) } : {}),
       lines: (linesOf.get(String(r.id)) ?? []).sort((a, b) => a.position - b.position),
       ...(str(r.number) ? { number: str(r.number) } : {}),

@@ -414,7 +414,7 @@ export function makeSeed(lang: Lang = "en"): DB {
     creditApplications: [],
     purchaseOrders: [
       {
-        id: "po-demo-1", number: "PO-0001", supplierId: "sup-hd", jobId: "j1", status: "sent", revision: 1, fulfillment: "pickup", printPrices: false,
+        id: "po-demo-1", number: "PO-0001", supplierId: "sup-hd", jobId: "j1", status: "sent", revision: 1, fulfillment: "pickup", printPrices: false, taxRatePpm: 102500,
         supplierName: "Home Depot", supplierPhone: "(555) 010-0100", sentAt: daysAgo(1), createdAt: daysAgo(1),
         lines: [
           { id: "pol-demo-1", position: 0, catalogItemId: "cat-bracket", name: "Railing bracket", qty: "12", unit: "ea", receivedQty: "0", checkPack: true },
