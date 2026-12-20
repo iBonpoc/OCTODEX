@@ -6091,7 +6091,7 @@ export const ru = {
   "proto.client.points": "пунктов: {n}",
   "proto.client.proto": "(прототип)",
   "proto.client.restore": "Вернуть в активные",
-  "proto.client.restoreWhy": "Вернуть, чтобы снова составлять сметы",
+  "proto.client.restoreWhy": "Восстановите, чтобы снова составлять сметы",
   "proto.client.sec.log": "Журнал",
   "proto.client.sec.money": "Деньги",
   "proto.client.sec.places": "Объекты",

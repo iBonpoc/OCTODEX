@@ -35,3 +35,9 @@ export function mainLabel(t: (key: string, params?: Record<string, string | numb
   if (a.key === "remind" && a.name) return t("card.main.remindName", { name: a.name });
   return t(`card.main.${a.key}`);
 }
+
+/**
+ * The sum on a card's main button («Принять $680»): whole dollars, cents only when there are some — ONE function for the client and the invoice
+ * (design review #4863 / #4872; rule 31: the button says what is taken). `money` — with cents, `whole` — whole dollars (useI18n).
+ */
+export const centsIfAny = (cents: number, money: (c: number) => string, whole: (c: number) => string): string => (cents % 100 ? money(cents) : whole(cents));
