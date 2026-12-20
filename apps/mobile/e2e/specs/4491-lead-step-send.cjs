@@ -44,10 +44,10 @@ exports.run = async (h) => {
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === id && e.status === "draft"), lead.id, { timeout: 8000 });
   const est = (await h.db()).estimates.find((e) => e.leadId === lead.id && e.status === "draft");
 
-  // after: the step is «Отправить смету», the old «Составить смету» is gone
+  // after: the step is «Отправить», the old «Составить смету» is gone
   await h.go(`/lead/${lead.id}`);
   await tid("lead-next-send").waitFor({ timeout: 8000 });
-  h.expect(/Отправить смету/.test(await tid("lead-next-send").innerText()), "the step's word is «Отправить смету»");
+  h.expect(/^Отправить/.test((await tid("lead-next-send").innerText()).trim()), "the step is «Отправить» — the template's word (card.main.send), its draft in the hint");
   h.expect((await p.getByTestId("lead-next-estimate").locator("visible=true").count()) === 0, "no second «Составить смету» over the draft");
   h.expect(/черновик/.test(await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()), `the reason says it is a draft: ${await p.locator('[data-testid="lead-now"], [data-testid="lead-bar-hint"]').locator("visible=true").first().innerText()}`);
   // #4493: the reason names the draft's sum in whole dollars (rule 31: an overview's step, not the document)

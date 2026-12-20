@@ -23,6 +23,7 @@ import { PeopleEditSheet } from "@/features/client/ClientSheets";
 import { useStore } from "@/data/store";
 import type { Estimate, Lead, Photo, Task, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
+import { ru } from "@/i18n/ru";
 import {
   canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
   MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type ManualWinReason,
@@ -54,7 +55,10 @@ import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardBar } from "@/ui/actionBar";
 import { useFooterShown } from "@/ui/surfaces";
-import { routeAction } from "@/features/card/mainAction";
+import { leadMainWithStep, routeAction } from "@/features/card/mainAction";
+import { mainLabel, visitTodayOf } from "@/features/card/barStep";
+import { useEnRoute } from "@/features/card/useEnRoute";
+import { companyTz, lateAfterOf } from "@/features/scheduleSettings";
 import { Icon, T } from "@/ui/primitives";
 import { Empty, Grid } from "@/ui/surfaces";
 import { NowCard } from "@/ui/nowCard";
@@ -62,7 +66,7 @@ import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
 import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
-import { fmtWait, leadStepOf, type LeadStep } from "./leadRows";
+import { fmtWait, type LeadStep } from "./leadRows";
 
 export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
 /** #4692 (SPEC 18.12): Overview · Chat · Estimates · Files — the tasks moved into «Обзор» («Next task»), nothing removed */
@@ -86,7 +90,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   useTick();
   const store = useStore();
   const { db, role } = store;
-  const { t, day, time, moneyWhole } = useI18n();
+  const { t, tn, day, time, moneyWhole } = useI18n();
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(null);
@@ -188,12 +192,37 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
   const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
   const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft").sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
-  const step = leadStepOf(l, turn, { servable, tech: role === "tech", lostReason: !!l.lostReason, ...(modStep ? { module: modStep.kind } : {}), draft: !!draft, draftEmpty: !!draft && draft.totalCents <= 0 });
+  // #4810 part 2: ONE source of the bar's step — `leadMainWithStep` (features/card/mainAction): the turn's ladder of 16.12 + the template's table
+  const todayVisit = visitTodayOf(visits, { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
+  const wonJob = l.status === "won" ? db.jobs.find((j) => !!j.estimateId && estimates.some((e) => e.id === j.estimateId)) : undefined;
+  // «Выезжаю»: the one handler of every card — the question, the visit's step, the SMS to the client (features/card/useEnRoute)
+  const enRoute = useEnRoute(todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined);
+  const res = leadMainWithStep({
+    status: l.status,
+    role,
+    firstName: l.name.split(" ")[0],
+    ...(todayVisit ? { visitToday: todayVisit } : {}),
+    reachable: !!(l.phone || l.email),
+    jobScheduled: !!wonJob && db.visits.some((v) => v.jobId === wonJob.id),
+    hasJob: !!wonJob,
+    canRemind: mayMakeEstimate,
+    lead: l,
+    turn,
+    servable,
+    ...(modStep ? { module: modStep.kind } : {}),
+    draft: !!draft,
+    draftEmpty: !!draft && draft.totalCents <= 0,
+    lostReason: !!l.lostReason,
+  });
+  const step = res.step;
+  const main0 = res.action;
+  // the reason a lead was lost, in words; a reason the dictionary does not know (an older / foreign value) is «Другое», never a raw key
+  const lostWhy = (x: Lead): string => (x.lostReason === "other" && x.lostReasonText ? x.lostReasonText : (`lead.reason.${x.lostReason}` in ru ? t(`lead.reason.${x.lostReason}` as DictKey) : t("lead.reason.other")));
   const reasonOf = (s: LeadStep): string | undefined => {
     switch (s) {
       case "reply":
         // #4530: the client called and nobody took it — say how many times, the step is to call back
-        if (turn.kind === "reply" && turn.missedIn) return t("lead.call.whyMissed", { n: turn.missedIn });
+        if (turn.kind === "reply" && turn.missedIn) return tn("lead.call.missed", turn.missedIn);
         return turn.kind === "reply" ? t("proto.leads.why.reply", { time: fmtWait(turn.minutes, t), n: settings.replyBadMin }) : undefined;
       case "client":
         return t(servable ? "proto.leads.why.won" : "proto.leads.why.noService");
@@ -216,53 +245,62 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "unsnooze":
         return turn.kind === "snoozed" ? t("lead.turn.snoozed", { date: day(turn.until) }) : undefined;
       case "reopen":
-        return l.lostReason ? t("proto.leads.why.closed", { r: l.lostReason === "other" && l.lostReasonText ? l.lostReasonText : t(`lead.reason.${l.lostReason}` as DictKey) }) : undefined;
+        return l.lostReason ? t("proto.leads.why.closed", { r: lostWhy(l) }) : undefined;
     }
   };
-  const mainOf = (s: LeadStep): MainAction => {
-    const base = { testID: `lead-next-${s}`, reason: reasonOf(s) };
-    switch (s) {
+  const mainFor = (a: NonNullable<typeof main0>): MainAction | undefined => {
+    const label = mainLabel(t as never, a, moneyWhole);
+    const reason = step ? reasonOf(step) : undefined;
+    const base = { reason };
+    switch (a.key) {
+      case "book_visit":
+        return { ...base, testID: "lead-next-book", label, onPress: () => setSheet("book") };
       case "reply":
-        return { ...base, label: t("inbox.reply"), onPress: () => setSheet("reply") };
-      case "client":
-        return { ...base, label: t("lead.openClient"), onPress: () => router.push(`/client/${l.customerId}`) };
+        return { ...base, testID: "lead-next-reply", label, onPress: () => setSheet("reply") };
+      case "call_back":
+        // the call, then its outcome (CallResultSheet); «SMS» stays beside it
+        return { ...base, testID: "lead-next-callback", label, onPress: call };
+      case "open_client":
+        return { ...base, testID: "lead-next-client", label, onPress: () => router.push(`/client/${l.customerId}`) };
       case "next":
-        return { ...base, label: t("lead.next.title"), onPress: () => setSheet("next") };
-      case "lowOrWait":
-        return { ...base, label: t("lead.low.title"), onPress: () => setSheet("low") };
+        return { ...base, testID: "lead-next-next", label, onPress: () => setSheet("next") };
+      case "low_or_wait":
+        return { ...base, testID: "lead-next-lowOrWait", label, onPress: () => setSheet("low") };
       case "remind":
-        return { ...base, label: t("lead.remind"), onPress: remind };
-      case "estimate":
-        return { ...base, label: t("lead.makeEstimate"), onPress: makeEstimate };
-      case "module":
-        return modStep
-          ? { ...base, testID: `lead-next-module-${modStep.kind}`, label: t(modStep.labelKey), onPress: () => router.push(modStep.href as Href) }
-          : { ...base, label: t("lead.makeEstimate"), onPress: makeEstimate };
+        return { ...base, testID: "lead-next-remind", label: t("lead.remind"), onPress: remind };
       case "send":
-        return { ...base, label: t("cc.next.send"), onPress: () => draft && router.push(`/estimate/${draft.id}?send=1`) };
+        return { ...base, testID: "lead-next-send", label: t("cc.next.send"), onPress: () => draft && router.push(`/estimate/${draft.id}?send=1`) };
+      case "on_my_way":
+        return { ...base, testID: "lead-next-visit", label, onPress: () => enRoute.run(visits.find((v) => v.id === todayVisit?.id), { customerId: l.customerId, tel }) };
+      case "start_measurement":
+        // the visit's own screen holds the steps after «Выезжаю» (photos, signature gates): the word says what the button does
+        return { ...base, testID: "lead-next-visit", label: t("proto.job.openVisit"), onPress: () => todayVisit && router.push(`/visit/${todayVisit.id}` as Href) };
+      case "create_estimate":
+        return step === "module" && modStep
+          ? { ...base, testID: `lead-next-module-${modStep.kind}`, label: t(modStep.labelKey), onPress: () => router.push(modStep.href as Href) }
+          : { ...base, testID: "lead-next-estimate", label, onPress: makeEstimate };
+      case "schedule_job":
+      case "open_job":
+        return { ...base, testID: "lead-next-job", label, onPress: () => wonJob && router.push(`/job/${wonJob.id}` as Href) };
       case "tasks": {
         // on «Задачи» itself the step is the task: «Выполнено» (with «Отменить»), not a jump to where you already are
         const first = openTasks(db, l.id)[0];
+        const tb = { ...base, testID: "lead-next-tasks" };
         if (section === "overview" && first)
-          return { ...base, label: t("w6.task.doneBtn"), onPress: () => toast.show(q(t("task.doneToast")), store.saveTask({ ...first, doneAt: new Date().toISOString() }).undo) };
+          return { ...tb, label: t("w6.task.doneBtn"), onPress: () => toast.show(q(t("task.doneToast")), store.saveTask({ ...first, doneAt: new Date().toISOString() }).undo) };
         // crm review #4692: no open task — the step is the lead's estimate visit (the strip has no «Задачи» to jump to any more)
         const visit = first ? undefined : visits.find((v) => isOpenVisit(v));
-        if (visit) return { ...base, label: t("tday.open"), onPress: () => router.push(`/visit/${visit.id}` as Href) };
-        return { ...base, label: t("lead.tab.tasks"), onPress: () => onSection("overview") };
+        if (visit) return { ...tb, label: t("tday.open"), onPress: () => router.push(`/visit/${visit.id}` as Href) };
+        return { ...tb, label, onPress: () => onSection("overview") };
       }
       case "unsnooze":
-        return { ...base, label: t("lead.unsnooze"), onPress: () => toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id)) };
-      case "reopen":
-        return { ...base, label: t("lead.reopen"), onPress: () => toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id)) };
+        return { ...base, testID: "lead-next-unsnooze", label, onPress: () => toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id)) };
+      default:
+        return undefined;
     }
   };
-  // #4692 (SPEC, founder 18.12): a NEW lead's one step is «Book visit» (the office books it); the reply is «Text» — it opens the reply sheet (templates, the client's language, rule 7)
-  const bookFirst = step === "reply" && l.status === "new" && office;
-  const main: MainAction | undefined = bookFirst
-    ? { testID: "lead-next-book", label: t("card.main.book_visit"), onPress: () => setSheet("book"), reason: reasonOf("reply") }
-    : step
-      ? mainOf(step)
-      : undefined;
+  const bookFirst = main0?.key === "book_visit";
+  const main: MainAction | undefined = main0 ? mainFor(main0) : undefined;
   // #2995 (crm + design review 27.11): the ONE step stands alone — «Потерян?» is in «⋯» (a rare, dangerous step)
   const second: MainAction | undefined = undefined;
 
@@ -288,8 +326,10 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     { key: "missedIn", label: t("lead.call.inMissed"), icon: "phone" as const, testID: "lead-act-missed-call" },
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
     ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
-    ...(step === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
+    ...(main0?.key === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
     // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
+    // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
+    ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
     ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
@@ -298,6 +338,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       return toast.show(q(t("proto.leads.answeredToast", { source: src.name })));
     }
     if (k === "unsnooze") return toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id));
+    if (k === "reopen") return toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id));
     if (k === "missedIn") return toast.show(q(t("lead.call.inMissedToast")), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
     setSheet(k as SheetName);
   };
@@ -315,7 +356,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   );
 
   /* ---------- the header ---------- */
-  const statusLabel = isClosedLead(l) && l.lostReason ? `${t(sv.label)}: ${l.lostReason === "other" && l.lostReasonText ? l.lostReasonText : t(`lead.reason.${l.lostReason}` as DictKey)}` : t(sv.label);
+  const statusLabel = isClosedLead(l) && l.lostReason ? `${t(sv.label)}: ${lostWhy(l)}` : t(sv.label);
   const turnWord =
     turn.kind === "reply" ? t("proto.leads.turn.reply", { time: fmtWait(turn.minutes, t) })
     : turn.kind === "wait" ? t("lead.turn.wait", { n: turn.days })
@@ -368,11 +409,16 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   );
   /* ---------- #4692: the card's bottom bar on a phone — Call · Text · Route and the one step (the «Сейчас» card keeps the turn) ---------- */
   const where = routeAction(addr ? ["addr"] : []);
+  // the news is the first part of the reason («Пропущенный звонок — перезвоните»): the bar says it in the status tone, the rest quiet (design review #4851)
+  const hintOf = (text: string, tone?: "warn" | "bad") => {
+    const at = text.indexOf(" — ");
+    return at > 0 ? { strong: text.slice(0, at), text: text.slice(at + 3), ...(tone ? { tone } : {}) } : { text, ...(tone ? { tone } : {}) };
+  };
   const barHint =
     step === "reply" && turn.kind === "reply" && !turn.missedIn
       ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: bookFirst ? t("card.hint.leadBook") : t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "clock" as const }
       : main?.reason || turnWord
-        ? { text: (main?.reason ?? turnWord)!, tone: urgent ?? undefined }
+        ? hintOf((main?.reason ?? turnWord)!, urgent ?? undefined)
         : undefined;
   const cardBar = (
     <CardBar
@@ -394,6 +440,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   );
   const sheets = (
     <>
+      {enRoute.sheet}
       <ReplySheet leadId={sheet === "reply" ? l.id : null} onClose={() => setSheet(null)} />
       <CallResultSheet key={`call-${openCall}`} l={l} visible={sheet === "call"} onClose={() => setSheet(null)} onAnswered={() => (isOpenLead(l) ? setSheet("next") : undefined)} />
       <NextStepSheet office={office} l={l} visible={sheet === "next"} onClose={() => setSheet(null)} onBook={() => setSheet("book")} onEstimate={makeEstimate} onCloseLead={() => setSheet("close")} />
