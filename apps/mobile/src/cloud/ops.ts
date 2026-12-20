@@ -209,6 +209,8 @@ export type Op =
       k: "lead.link";
       leadId: string; customerId: string; propertyId: string;
       newProperty?: { address: string; city: string; state?: string; zip?: string };
+      /** «Это он» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
+      byHand?: boolean;
     }
   | {
       k: "lead.convert";
@@ -1217,6 +1219,14 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
     }
     case "lead.link": {
+      // #4932: one transaction on the server (rights by meaning, the match checked there); a server before that migration (PGRST202) — the two writes as before
+      const n0 = op.newProperty;
+      const linked = await supabase.rpc("link_lead_to_client", {
+        p_lead_id: op.leadId, p_customer_id: op.customerId, p_property_id: op.propertyId,
+        p_new_property: n0 ? { address: n0.address, city: n0.city, state: n0.state ?? null, zip: n0.zip ?? null } : null,
+        p_by_hand: !!op.byHand,
+      });
+      if (linked.error?.code !== "PGRST202") return run(Promise.resolve(linked));
       if (op.newProperty) {
         const n = op.newProperty;
         const place = { ...(n.state?.trim() ? { address_state: n.state.trim().toUpperCase() } : {}), ...(n.zip?.trim() ? { address_zip: n.zip.trim() } : {}) };

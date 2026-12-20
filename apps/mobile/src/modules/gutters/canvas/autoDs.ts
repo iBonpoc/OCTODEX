@@ -309,3 +309,16 @@ export function refillChain(d: Drawing, runIds: readonly string[], o: AutoDsOpti
   // downspouts that stand where they belong are not moved
   return autoDownspouts(cleared, o, undefined, true);
 }
+
+/**
+ * #4874 (rule 33): «Поставить downspout» under the gutter of a finding — «Воды больше» (`ds_load`) or «Нет downspout» (`no_ds`). A chain with no
+ * downspout at all may be an automatic one whose downspouts were taken off by hand (counted, `dsAutoOff`): asked to put them, it forgets those
+ * (as «Поставить водосток» of the banner, `refillChain`) — else the rule wants none and nothing is put (code-review #4874). Then `loadChain`.
+ */
+export function putForHint(d: Drawing, hint: { code: string; runIds: readonly string[] }, o: AutoDsOptions): Drawing {
+  const set = new Set(hint.runIds);
+  const cleared: Drawing = hint.code === "no_ds" && d.runs.some((r) => set.has(r.id) && offOf(r))
+    ? { ...d, runs: d.runs.map((r) => { if (!set.has(r.id) || !offOf(r)) return r; const { dsAutoOff: _o, ...rest } = r.attrs; return { ...r, attrs: rest }; }) }
+    : d;
+  return loadChain(cleared, hint.runIds, o);
+}
