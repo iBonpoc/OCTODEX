@@ -15,16 +15,33 @@ export { markupPct } from "@/features/companyMarkupText";
 import { HelpButton } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
+import type { ScreenHelp } from "@/features/help/helpRegistry";
 
-/** the words of a group with «?» right after them (DS Б7; a row of 44, #4138) */
-export function MarkupTitle({ title, to, toLabel, testID }: { title: string; to?: Href; toLabel?: string; testID?: string }) {
+/** «Это ваш процент…» → «это ваш процент…» after «Наценка — » (design review #4987: each paragraph of the block's «?» starts with its field) */
+const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
+
+/** the words of a group with «?» right after them (DS Б7; a row of 44, #4138). #4987: `lead` — the block's own words first (the
+ *  estimate's days, the deposit), then the markup's; `helpTitle` — the sheet's title then (the block's, not «Наценка…») */
+export function MarkupTitle({ title, to, toLabel, testID, lead, helpTitle }: { title: string; to?: Href; toLabel?: string; testID?: string; lead?: string; helpTitle?: string }) {
   const { t } = useI18n();
   return (
     <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
       <T v="heading" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>
         {title}
       </T>
-      <HelpButton title={t("cmk.help.title")} text={t("cmk.help.text")} to={to ? { href: to, label: toLabel } : undefined} testID={testID} />
+      <HelpButton title={helpTitle ?? t("cmk.help.title")} text={lead ? `${lead}\n\n${t("co.help.markup")} — ${lowerFirst(t("cmk.help.text"))}` : t("cmk.help.text")} to={to ? { href: to, label: toLabel } : undefined} testID={testID} />
+    </RowView>
+  );
+}
+
+/** #4987 (founder «где знаки вопроса? просил везде», #890): a block's title with its «?» — an entry of the registry (`resolveHelp`, #890) — the same row */
+export function HelpTitle({ title, help, testID }: { title: string; help: ScreenHelp; testID?: string }) {
+  return (
+    <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
+      <T v="heading" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>
+        {title}
+      </T>
+      <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} testID={testID} />
     </RowView>
   );
 }

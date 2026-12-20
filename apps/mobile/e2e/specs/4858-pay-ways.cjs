@@ -1,6 +1,7 @@
+const { pressEscUntilClosed } = require("../sheet.cjs");
 /**
  * e2e 4858 — «Способы оплаты» in the company settings (#4858 PR3б-1; этап 0 — 7890215112), every view, by testID and the store:
- * С1. ДАНО компания без списка: Zelle и «чек на GoRix Demo» в старых полях. ТОГДА в «Как вам платить» — список «Способы оплаты · 2»:
+ * С1. ДАНО компания без списка: Zelle и «чек на GoRix Demo» в старых полях. ТОГДА в «Оплата от клиентов» (было «Как вам платить», #4987) — список «Способы оплаты · 2»:
  *     Zelle, Чек — по порядку, включены.
  * С2. КОГДА «＋ Добавить способ» → Venmo «@gorix-demo» → «Добавить». ТОГДА третья строка Venmo.
  * С3. КОГДА «Другое»: без названия «Добавить» недоступна; «Binance», «ID 4821» → «Добавить». ТОГДА четвёртая строка Binance.
@@ -102,4 +103,17 @@ exports.run = async (h) => {
   await tid("pw-list").waitFor({ timeout: 8000 });
   rows = await titles();
   h.expect(rows.length === 3 && /^Venmo/.test(rows[1]) && /Выключен/.test(rows[0]), `С6: after a reload — the same list (${JSON.stringify(rows)})`);
+
+  // #4987 (#4989 п.4, founder 20.12): the words of «Сметы и оплата» and the «?» of the two blocks, each with its example
+  const grp = (id) => tid(id).innerText();
+  h.expect(/Оплата от клиентов/.test(await grp("co-group-payment")) && /Оплатить счёт/.test(await grp("co-group-payment")), "#4987: «Оплата от клиентов», «Оплатить счёт»");
+  h.expect(/Действует/.test(await grp("co-group-estimate")), "#4987: «Действует · дн.»");
+  for (const [id, words] of [["co-payment-help", /со 2-го у него «Просрочено»/], ["co-markup-help", /до 16-го включительно/], ["pw-help", /кроме онлайн-оплаты/]]) {
+    await tid(id).click();
+    await h.sheet().waitFor({ timeout: 3000 });
+    h.expect(words.test(await h.sheet().innerText()), `#4987: the «?» ${id} says its example`);
+    await h.shot(`help-${id}`);
+    await pressEscUntilClosed(p);
+  }
 };
+

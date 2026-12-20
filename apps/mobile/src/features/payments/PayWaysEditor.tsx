@@ -15,6 +15,8 @@ import { SelectField } from "@/ui/selectField";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Menu, Sheet } from "@/ui/overlays";
 import { useConfirm } from "@/ui/confirmDialog";
+import { HelpTitle } from "@/features/CompanyMarkupField";
+import type { ScreenHelp } from "@/features/help/helpRegistry";
 import {
   PAY_HANDLE_MAX,
   PAY_KIND_LABEL,
@@ -42,7 +44,7 @@ const HANDLE_HINT: Record<PayWayKind, DictKey> = {
 };
 type Act = "edit" | "up" | "down" | "toggle" | "remove";
 
-export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; onChange: (ways: PayWay[]) => void; readOnly?: boolean }) {
+export function PayWaysEditor({ ways, onChange, readOnly, help }: { ways: PayWay[]; onChange: (ways: PayWay[]) => void; readOnly?: boolean; /** the list's «?» (#4987) */ help?: ScreenHelp }) {
   const { t } = useI18n();
   const [dialog, ask] = useConfirm();
   const [edit, setEdit] = useState<PayWay | null>(null);
@@ -81,9 +83,11 @@ export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; on
   return (
     <View style={{ gap: space[3] }} testID="pw-editor">
       {dialog}
+      {/* #4987 (founder «?» везде; design review): «Способы оплаты» with its own «?» — the list's title moves into the row with it */}
+      {help ? <HelpTitle title={t("pw.title")} help={help} testID="pw-help" /> : null}
       {/* design-review: the state first, the handle after — a long handle is cut, never «выключен» */}
       {ways.length ? (
-        <ListGroup title={t("pw.title")} testID="pw-list">
+        <ListGroup title={help ? undefined : t("pw.title")} testID="pw-list">
           {ways.map((w, i) => (
             <View key={w.id} ref={(r) => { rows.current[w.id] = r; }} collapsable={false} testID={`pw-row-${w.id}`}>
               <GroupRow
@@ -113,7 +117,7 @@ export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; on
         </ListGroup>
       ) : (
         // none: a row in the same frame (DS «строкой», rule 33 — the way to fix it is the button right under it)
-        <ListGroup title={t("pw.title")} testID="pw-empty">
+        <ListGroup title={help ? undefined : t("pw.title")} testID="pw-empty">
           <GroupRow title={t("pw.emptyTitle")} subtitle={t("pw.empty")} subtitleLines={2} lead={{ icon: "wallet" }} />
         </ListGroup>
       )}

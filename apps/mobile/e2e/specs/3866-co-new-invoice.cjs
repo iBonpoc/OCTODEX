@@ -1,6 +1,6 @@
 /**
  * e2e 3866 — a change order's new invoice (#3865, #3866; spec 82 §14.3 Ф3, Ф4, С16, С17), every view, by testID:
- * - «Настройки компании → Документы»: «Срок оплаты счетов» — «При получении» by default, «15 дней» chosen and saved;
+ * - «Настройки компании → Документы»: «Оплатить счёт» (was «Срок оплаты счетов», #4987) — «При получении» by default, «Через 15 дней» chosen and saved;
  * - demo j4 (opened again: «Завершена» is #3868), its final INV-0102 sent, not paid, not due yet (Ф3): the sheet's step says nothing of a new invoice (the
  *   final grows);
  * - the final paid $100.00 (Ф4): over «Добавить · +$X» the note «Новый счёт $X уйдёт клиенту» (rule 5: seen before the tap);
@@ -18,13 +18,13 @@ exports.run = async (h) => {
 
   // С17: the company's terms
   await h.go("/company/documents");
-  // #4740: «Срок оплаты счетов · Due on receipt ⌄» — a field with its menu
+  // #4740: «Оплатить счёт · При получении ⌄» — a field with its menu
   await tid("co-invoice-due-button").waitFor({ timeout: 8000 });
   await h.shot("terms-default");
   await tid("co-invoice-due-button").click();
   await tid("co-invoice-due-15").click();
   await h.click("Сохранить");
-  h.expect(await waited(kept(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.company?.payment?.invoiceDueDays === 15)), "«Срок оплаты счетов» 15 дней is saved");
+  h.expect(await waited(kept(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.company?.payment?.invoiceDueDays === 15)), "«Оплатить счёт» через 15 дней is saved");
 
   // the final of j4: not paid, not due yet (rule 19: a date the calendar never passes)
   const raw0 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));

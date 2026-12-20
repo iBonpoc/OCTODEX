@@ -26,7 +26,8 @@ import { useConfirm } from "@/ui/confirmDialog";
 import { useLeaveGuard } from "@/ui/templates";
 import { seeCosts } from "@/features/access";
 import { companyMarkupBps, markupCandidates } from "@/data/companyMarkup";
-import { MarkupInput, MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
+import { HelpTitle, MarkupInput, MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
+import { resolveHelp, type ScreenHelp } from "@/features/help/helpRegistry";
 import { PayWaysEditor } from "@/features/payments/PayWaysEditor";
 import { payWaysNow, withPayWays } from "@/features/payments/payWays";
 
@@ -39,6 +40,9 @@ const emptyAddr: Address = { line1: "", city: "", state: "", zip: "" };
  * One section of the company profile. With ?wizard=1 it is a step of the first-run setup:
  * "Save and continue" / "Skip" go to the next step; the last step returns home.
  */
+/** the words of a «?» from the registry (its link, when it has one, stays with the block's own «?») */
+const helpText = (h: ScreenHelp) => (typeof h === "string" ? h : h.body);
+
 export default function CompanySection() {
   const { section, wizard } = useLocalSearchParams<{ section: SetupStep; wizard?: string }>();
   const store = useStore();
@@ -64,6 +68,11 @@ export default function CompanySection() {
   const [mk, setMk] = useState<number | null>(c?.materialMarkupBps ?? null);
   const [mkBad, setMkBad] = useState(false);
   // #4740: «Действует, дней» is typed (a field in its frame) — its own text while typing, the stored number on leaving
+  // #4987: the «?» of the blocks «Новые сметы» and «Оплата от клиентов» — entries of the registry (#890); `useHelp` is the SCREEN's «?»
+  // (its guard), the blocks' step is #890 PR-3 — until then the entry is read with `resolveHelp`
+  const estHelp = resolveHelp("coNewEstimates", t);
+  const payHelp = resolveHelp("coPayment", t);
+  const waysHelp = resolveHelp("coPayWays", t);
   const [validText, setValidText] = useState(String(c?.estimate.validDays ?? ""));
   const markupUnset = !ro && mk === null && c?.materialMarkupBps === undefined;
   const [dialog, ask] = useConfirm();
@@ -270,13 +279,27 @@ export default function CompanySection() {
               language; a client's language stays on the person (docLanguageFor), the company's stored default is kept as it is */}
           {/* #4740 (founder 19.12: «зачем разделил на каждую строку… Valid days, депозит, маркап — на одной»): the three numbers of a new
               estimate in one row, each in its frame with its label inside; the markup's «?» by the block's title; what is wrong — under the row */}
-          <FieldGroup block testID="co-group-estimate" head={seesCosts ? <MarkupTitle title={t("co.blk.newEstimates")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" /> : undefined} title={seesCosts ? undefined : t("co.blk.newEstimates")}>
+          {/* #4987 (founder «?» везде; #4989 п.4): the block's «?» says the estimate's days with an example and the deposit, then the markup */}
+          <FieldGroup
+            block
+            testID="co-group-estimate"
+            head={
+              seesCosts ? (
+                <MarkupTitle title={t("co.blk.newEstimates")} helpTitle={t("co.blk.newEstimates")} lead={helpText(estHelp)} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />
+              ) : (
+                <HelpTitle title={t("co.blk.newEstimates")} help={estHelp} testID="co-estimate-help" />
+              )
+            }
+          >
             <RowView style={{ gap: space[2], alignItems: "flex-start" }}>
               <View testID="co-valid-days" style={{ flex: 1, minWidth: 0 }}>
                 <TextField
                   type="integer"
                   float
                   label={t("co.validDays")}
+                  // #4987 (#4989 п.4): «Действует · 15 дн.» — the whole words («Смета действует, дней») do not fit a third of the row at 390
+                  suffix={t("co.validDaysUnit")}
+                  a11yLabel={t("co.validDaysA11y")}
                   value={validText}
                   onChangeText={(v) => {
                     setValidText(v);
@@ -313,7 +336,7 @@ export default function CompanySection() {
           <FieldGroup block title={t("co.tl.title")} testID="co-group-terms">
             <CompanyTerms noTitle noHint oneLang est={draft.estimate} onChange={(estimate) => set({ estimate })} />
           </FieldGroup>
-          <FieldGroup block title={t("co.payment")} testID="co-group-payment">
+          <FieldGroup block head={<HelpTitle title={t("co.payment")} help={payHelp} testID="co-payment-help" />} testID="co-group-payment">
             {/* #3866 (spec 82 §6, §14.3): «Срок оплаты счетов» — a change order's new invoice is due by it */}
             {/* #4740: one way for every field — «Срок оплаты счетов · Net 15 ⌄» in its frame (was a paragraph, a hint and a segment) */}
             <SelectField<string>
@@ -328,7 +351,7 @@ export default function CompanySection() {
               ]}
             />
             {/* #4858 PR3б-1: the ways to be paid as a list (was two fields, Zelle and «Чек на…»); the old fields stay its mirror */}
-            <PayWaysEditor readOnly={ro} ways={payWaysNow(draft.payment)} onChange={(ways) => set({ payment: withPayWays(draft.payment, ways) })} />
+            <PayWaysEditor readOnly={ro} help={waysHelp} ways={payWaysNow(draft.payment)} onChange={(ways) => set({ payment: withPayWays(draft.payment, ways) })} />
           </FieldGroup>
         </>
       ) : null}
