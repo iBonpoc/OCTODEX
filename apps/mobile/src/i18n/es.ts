@@ -5988,6 +5988,7 @@ export const es: Dict = {
   // redesign #2344: «Сегодня» — Дальше, Требует действия, деньги одной строкой
   "todayR.next": "A continuación",
   "home.now.urgent": "Urgente",
+  "home.now.nextVisit": "Próxima visita",
   "todayR.openVisit": "Abrir visita",
   "todayR.noVisits": "No hay más visitas hoy",
   "todayR.laterToday": "Más tarde hoy: {n}",

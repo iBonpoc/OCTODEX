@@ -10,6 +10,9 @@ exports.run = async (h) => {
   h.expect(/Ответить/.test(await tid("home-main-verb").innerText()), "the office: «Сейчас» holds the reply to the waiting lead");
   h.expect((await p.getByTestId("home-main-en-route").count()) === 0 && (await p.getByTestId("home-main-open").count()) === 0, "the office: not the next visit's step");
   await h.expectText(/Срочно/i, "the card says «Срочно»");
+  // the person with their own next visit keeps the day's main step: a quiet row «Следующий выезд» with «В пути» under the card
+  await tid("home-next-en-route").waitFor({ timeout: 5000 });
+  h.expect(/Следующий выезд/.test(await tid("home-own-next").innerText()), "the own next visit stands in its row under the urgent card");
   await h.shot("urgent");
   // the tech: their own visit, never the office's lead
   await h.seed("octo.role.v1", "tech");

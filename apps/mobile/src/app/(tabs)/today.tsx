@@ -253,6 +253,29 @@ export default function Today() {
   });
   void crewShown;
   void sum;
+  // #4894 (lead 20.12): the urgent card took «Сейчас», so a person with their OWN next visit still has the day's main step: a quiet
+  // row «Следующий выезд» with «В пути» right under it (the card's one yellow button stays the urgent step)
+  const ownNext = urgent ? day.find((x) => x.step === "scheduled" && isAssigned(x, db.me) && Date.parse(visitEnd(x)) > nowMs) : undefined;
+  // the row's «В пути» is the same shared handler as the card's (`useEnRoute`), for THIS visit
+  const ownEnRoute = useEnRoute(ownNext);
+  const ownNextRow = ownNext
+    ? (() => {
+        const { customer, job } = visitContext(db, ownNext);
+        return (
+          <ListGroup testID="today-own-next">
+            <GroupRow
+              testID="home-own-next"
+              title={customer?.name ?? db.leads.find((l) => l.id === ownNext.leadId)?.name ?? "—"}
+              subtitle={[t("home.now.nextVisit"), ownNext.allDay ? t("plan5.allDay") : time(ownNext.start), job?.title.split(":")[0]?.trim()].filter(Boolean).join("\u00a0·\u00a0")}
+              subtitleLines={2}
+              wrap
+              verb={{ label: t("proto.visit.enRoute"), onPress: ownEnRoute.go, testID: "home-next-en-route", a11y: `${t("proto.visit.enRoute")} · ${customer?.name ?? ""}` }}
+              onPress={() => router.push(`/visit/${ownNext.id}`)}
+            />
+          </ListGroup>
+        );
+      })()
+    : null;
   // «Сметы ждут · до 6 дн»: the longest wait of a sent estimate
   const estDays = Math.max(0, ...db.estimates.filter((e) => e.status === "sent").map((e) => daysSince(e.sentAt) ?? 0));
 
@@ -268,6 +291,7 @@ export default function Today() {
     >
       {/* v2 макет 1: «Требует действия» is the 2 × 2 tiles (the rows of the queue are «Все ›» — Triage); each opens exactly the records
           it counts (founder 05.11); a zero tile is not drawn; none is yellow — the Home's one yellow is «В пути» */}
+      {ownNextRow}
       {refused.length ? (
         <ListGroup testID="today-refused">
           {refused.map((it) => (
@@ -330,6 +354,7 @@ export default function Today() {
       <FirstStepsCard />
       {att.sheets}
       {enRoute.sheet}
+      {ownEnRoute.sheet}
     </OverviewScreen>
   );
 }
