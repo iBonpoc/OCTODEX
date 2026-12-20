@@ -36,6 +36,7 @@ import { Menu, Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, RowView, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
+import { cardHint, estimateMain } from "@/features/card/mainAction";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
@@ -389,16 +390,43 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           : tn("est.head.sentAgo", remind.days);
   const clientSigned = a?.at ? t("est.countersign.clientSigned", { name: a.signerName, date: day(a.at) }) : t("est.countersign.clientSignedNoDate");
 
-  // ONE main step by the state (object-cards «Смета», спека 68 В1 (а), #2997)
-  const step: MainAction | undefined = canSend
+  // #4810 ч.4 (DS §8.9б, rule 34): WHETHER the card has a main step — `estimateMain` decides, by the state and the role (one source for
+  // every card); what the button says and does — the lines below. «Напомнить» keeps its place for anyone who may send (спека 68 В8)
+  const rule = estimateMain({
+    status: e.status,
+    role: store.role,
+    canSend: !!canSend,
+    canCountersign: !!(countersign && signer && mine),
+    firstName: customer?.name.split(/\s+/)[0],
+    jobScheduled: visits.length > 0,
+  });
+  // the one-line hint (`cardHint`): sent, no answer past the company's days → «N дн без ответа · действует до …»; waiting for the company's
+  // signature and this person may not sign → «Ждёт подписи компании»; else the step's own reason (viewed on…, sent on…)
+  const estHint = cardHint({
+    kind: "estimate",
+    // only for who has the «Напомнить» next to it (rule 33: what is wrong → the button that fixes it)
+    noReplyDays: canSend && e.status === "sent" && remind?.overdue ? remind.days : undefined,
+    validUntil: e.validUntil,
+    waitOfficeSign: countersign && !signer,
+  });
+  const hintParts: { strong?: string; text?: string; tone: StatusName } | undefined =
+    estHint?.key === "estimate_no_reply"
+      ? { strong: tn("card.hint.estimate.noReply", estHint.days), ...(estHint.validUntil ? { text: t("card.hint.validUntil", { date: day(estHint.validUntil) }) } : {}), tone: estHint.tone }
+      : estHint?.key === "estimate_wait_office"
+        ? { strong: t("card.hint.waitOfficeSign"), text: clientSigned, tone: estHint.tone }
+        : undefined;
+  const hintLine = hintParts ? [hintParts.strong, hintParts.text].filter(Boolean).join(" · ") : undefined;
+  const sendStep: MainAction | undefined = canSend
     ? e.status === "sent"
       ? // #4019 (DS §12.13.0 «Шаги по типам»): the sent estimate's main step is «Напомнить» — filled
-        { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: sentReason, testID: "est-send" }
+        { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: hintLine ?? sentReason, testID: "est-send" }
       : draftWentOut(e)
         ? // #3160: it went out before and was edited — the client has the older version (the chip: «Изменена после отправки»)
           { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
         : { label: t("ue.send"), onPress: () => setSendOpen(true), reason: t("proto.est.reason.notSeen"), testID: "est-send" }
-    : countersign && signer && mine
+    : undefined;
+  const signStep: MainAction | undefined =
+    countersign && signer && mine
       ? {
           label: t("est.countersign.sign"),
           // the saved signature signs at once («Отменить» on the toast); none yet — the pad at the end of the estimate is the step
@@ -409,11 +437,13 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           reason: clientSigned,
           testID: "est-countersign-main",
         }
-      : toSchedule
-        ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" }
-        : undefined;
+      : undefined;
+  const scheduleStep: MainAction | undefined =
+    toSchedule ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" } : undefined;
+  const step: MainAction | undefined =
+    rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
-  const why = step?.reason ?? (countersign ? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
+  const why = step?.reason ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
 
   const who = customer?.name ?? "";
   // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name and the address; ☎ · SMS · маршрут; the tap opens the client
@@ -591,7 +621,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       <CardBar
         testID="est-bar"
         // the one fact of what next, with the status tone's icon; the head's lines keep the status and the sum
-        hint={why ? { text: why, tone: st.s } : undefined}
+        hint={hintParts ?? (why ? { text: why, tone: st.s } : undefined)}
         side={cardSide({
           t,
           id: "est-contact",

@@ -4,6 +4,7 @@
  * the lead's or the client's name and the job's address (the client's property; else the lead's own address). A
  * measurement tied to nobody is «Черновик · без адреса» in the document's language — never an empty head.
  */
+import { joinAddress } from "@/features/addressLine";
 import type { DB } from "@/data/types";
 import type { MeasurementRow } from "./canvas/model";
 
@@ -15,25 +16,7 @@ export interface DocWho {
   draft: boolean;
 }
 
-/**
- * The one-line address from its parts (#4867: «…, CA 91367, CA 91367»): a street that already carries the town / state / ZIP, or a town line that
- * repeats a piece of it, said the piece twice. Pieces (between commas) are compared without case and spacing; the first one stays, in its place. Whole pieces only: «Northridge CA 91367» (no comma) and «Northridge, CA 91367» are not the same piece.
- */
-export function joinAddress(...xs: (string | undefined)[]): string | undefined {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const x of xs) {
-    for (const part of (x ?? "").split(",")) {
-      const t = part.trim().replace(/\s+/g, " ");
-      const key = t.toLowerCase();
-      if (!t || seen.has(key)) continue;
-      seen.add(key);
-      out.push(t);
-    }
-  }
-  return out.join(", ") || undefined;
-}
-
+export { joinAddress } from "@/features/addressLine";
 const line = joinAddress;
 
 export function docWho(db: Pick<DB, "leads" | "properties" | "customers">, m: Pick<MeasurementRow, "leadId" | "propertyId">, draftWord: string): DocWho {
