@@ -26,15 +26,22 @@ export function visitUrgency(st: { status: StatusName; label: string }): Urgency
 
 /**
  * #4894 (founder 20.12 on #4652, variant «А»; DS §12.12 «Рамка срочности»; the lead's threshold 20.12): what the office's Home «Сейчас»
- * shows instead of the next visit — the first urgent line: a lead waiting past the company's «bad» minutes (15+, `bad`) or a late visit
- * (`late`: «не выехал» / «в пути, опаздывает» — `warn`, `bad` when it runs long); red before orange, each in the order of «Требует
- * действия». A lead waiting less than that stays in the list (not urgent). Checklists left undone, estimates, invoices, tasks are never
- * urgent here. A line without a step (`verb`) cannot be the card's one button, so it is skipped. Nothing urgent — undefined (the next
- * visit, as before). A tech never asks: the tech's «Сейчас» is their own visit, with its own frame (`visitUrgency`).
+ * shows instead of the next visit — the first urgent line: a lead waiting past the company's «bad» minutes (15+, red) or a late visit
+ * of a crew (`late`: «не выехал» / «в пути, опаздывает» — orange; attention gives `late` as warn only); red before orange, each in the
+ * order of «Требует действия». A lead waiting less than that stays in the list (not urgent). Checklists left undone, estimates,
+ * invoices, tasks are never urgent here. A line without a step (`verb`) cannot be the card's one button, so it is skipped. My OWN late
+ * visit (`own`: ids of visits assigned to me — the owner-operator) is not taken: the card stays that visit with «В пути» and its own
+ * frame (`visitUrgency`), never «Позвонить клиенту» over my own step. Nothing urgent — undefined (the next visit, as before). A tech
+ * never asks: the tech's «Сейчас» is their own visit.
  */
-export function urgentFirst<T extends { kind: string; status: string; verb?: unknown }>(lines: T[], role: string): { line: T; urgency: Urgency } | undefined {
+export function urgentFirst<T extends { kind: string; status: string; verb?: unknown; refId?: string }>(
+  lines: T[],
+  role: string,
+  own?: ReadonlySet<string>,
+): { line: T; urgency: Urgency } | undefined {
   if (role === "tech") return undefined;
-  const ok = lines.filter((x) => !!x.verb && ((x.kind === "lead" && x.status === "bad") || (x.kind === "late" && (x.status === "bad" || x.status === "warn"))));
+  const lateOk = (x: T) => x.kind === "late" && (x.status === "bad" || x.status === "warn") && !(x.refId && own?.has(x.refId));
+  const ok = lines.filter((x) => !!x.verb && ((x.kind === "lead" && x.status === "bad") || lateOk(x)));
   const bad = ok.find((x) => x.status === "bad");
   if (bad) return { line: bad, urgency: "bad" };
   const warn = ok.find((x) => x.status === "warn");

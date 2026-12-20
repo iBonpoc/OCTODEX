@@ -136,7 +136,9 @@ export default function Today() {
   const v: Visit | undefined = next ?? current;
   const enRoute = useEnRoute(v);
   // #4894: the office's «Сейчас» is the urgent thing first (a lead waiting 15+ min, a late visit); a tech's — their own visit
-  const urgent = urgentFirst(att.lines, role);
+  // my own visits: their lateness is my card's frame and «В пути», not an urgent «Позвонить клиенту» (owner-operator)
+  const ownIds = new Set(db.visits.filter((x) => isAssigned(x, db.me)).map((x) => x.id));
+  const urgent = urgentFirst(att.lines, role, ownIds);
   const nextCard = ((): Omit<NowCardProps, "testID"> => {
     if (urgent?.line.verb) {
       const x = urgent.line;
@@ -255,9 +257,9 @@ export default function Today() {
   void sum;
   // #4894 (lead 20.12): the urgent card took «Сейчас», so a person with their OWN next visit still has the day's main step: a quiet
   // row «Следующий выезд» with «В пути» right under it (the card's one yellow button stays the urgent step)
-  const ownNext = urgent ? day.find((x) => x.step === "scheduled" && isAssigned(x, db.me) && Date.parse(visitEnd(x)) > nowMs) : undefined;
-  // the row's «В пути» is the same shared handler as the card's (`useEnRoute`), for THIS visit
-  const ownEnRoute = useEnRoute(ownNext);
+  // it is the SAME visit the card would show without urgency (`v`, the one `crewNow` picks), when it is mine and not started;
+  // my own late visit never gets here: it is not urgent for me (`urgentFirst` own), so the card stays it
+  const ownNext = urgent && v?.step === "scheduled" && isAssigned(v, db.me) ? v : undefined;
   const ownNextRow = ownNext
     ? (() => {
         const { customer, job } = visitContext(db, ownNext);
@@ -269,7 +271,7 @@ export default function Today() {
               subtitle={[t("home.now.nextVisit"), ownNext.allDay ? t("plan5.allDay") : time(ownNext.start), job?.title.split(":")[0]?.trim()].filter(Boolean).join("\u00a0·\u00a0")}
               subtitleLines={2}
               wrap
-              verb={{ label: t("proto.visit.enRoute"), onPress: ownEnRoute.go, testID: "home-next-en-route", a11y: `${t("proto.visit.enRoute")} · ${customer?.name ?? ""}` }}
+              verb={{ label: t("proto.visit.enRoute"), onPress: enRoute.go, testID: "home-next-en-route", a11y: `${t("proto.visit.enRoute")} · ${customer?.name ?? ""}` }}
               onPress={() => router.push(`/visit/${ownNext.id}`)}
             />
           </ListGroup>
@@ -290,7 +292,7 @@ export default function Today() {
       next={nextCard}
     >
       {/* v2 макет 1: «Требует действия» is the 2 × 2 tiles (the rows of the queue are «Все ›» — Triage); each opens exactly the records
-          it counts (founder 05.11); a zero tile is not drawn; none is yellow — the Home's one yellow is «В пути» */}
+          it counts (founder 05.11); a zero tile is not drawn; none is yellow — the Home's one yellow is the «Сейчас» step («В пути», or the urgent step — #4894) */}
       {ownNextRow}
       {refused.length ? (
         <ListGroup testID="today-refused">
@@ -354,7 +356,6 @@ export default function Today() {
       <FirstStepsCard />
       {att.sheets}
       {enRoute.sheet}
-      {ownEnRoute.sheet}
     </OverviewScreen>
   );
 }
