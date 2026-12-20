@@ -3,6 +3,7 @@
  * of the main lists, shared with the lists behind the «Today» figures. Same facts, same amount, same status — only the screen's
  * own actions (status picker, call result, reply) are passed in by the screen that has them.
  */
+import { joinAddress } from "@/features/properties";
 import { estimateWaitOf } from "./estimateRemind";
 import { leadSettingsOf } from "./leadSettings";
 import { findJob } from "@/data/jobs";
@@ -70,7 +71,7 @@ export function LeadListCard({ l, density, showResp, onStatus, onContact, onRepl
   const sv = leadStatusView[l.status];
   const sign = leadCardSign(db, l, t);
   const task = openTasks(db, l.id)[0];
-  const addr = [l.address, [l.city, [l.state, l.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+  const addr = joinAddress(l.address, l.city, [l.state, l.zip].filter(Boolean).join(" ")) ?? "";
   const cost = office && (l.costCents ?? 0) > 0 ? ` — ${money(l.costCents ?? 0)}` : "";
   const waiting = waitingMinutes(l) !== null;
   return (

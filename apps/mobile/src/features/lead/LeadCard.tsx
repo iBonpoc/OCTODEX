@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
@@ -112,7 +113,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const src = sourceOf(db, l.sourceId);
   const tel = cleanPhone(l.phone);
   const mail = mailtoHref(l.email);
-  const addr = [l.address, l.city, l.state, l.zip].filter(Boolean).join(", ");
+  const place = leadPlace(l);
+  const addr = place.full;
   const who = { role, mode: store.mode, me: db.me };
   // a tech: only the estimates the server shows him (canSeeEstimate, #1138); a new one only where he works (estimates_insert)
   const estimates = db.estimates.filter((e) => (e.leadId === l.id || (l.customerId && e.customerId === l.customerId)) && canSeeEstimate(db, who, e.id));
@@ -167,7 +169,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       testID="lead-fold"
       people={people}
       name={l.name}
-      places={addr ? [{ id: "addr", title: l.address || l.city || addr, sub: [l.address ? l.city : undefined, [l.state, l.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined, addr }] : []}
+      places={addr ? [{ id: "addr", title: place.title || addr, sub: place.sub, addr }] : []}
       related={{ of: { type: "lead", id: l.id }, hide: ["lead"] }}
       onContact={onFoldContact}
       onMail={(url) => touch("email", url)}

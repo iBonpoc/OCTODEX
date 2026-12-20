@@ -3,6 +3,7 @@
  * (clientConflict, src/data/rejectedClientEdit.ts), field by field («Имя: Sarah Mitchel → у вас Sarah Mitchell») or person by
  * person («Добавили: Tom Lee»). Pure, no react-native: test/clientResaveLines.test.ts.
  */
+import { joinAddress } from "@/features/addressLine";
 import type { DictKey } from "@/i18n";
 import type { ClientConflict, ClientField } from "@/data/rejectedClientEdit";
 import type { BillingAddress, DB } from "@/data/types";
@@ -27,7 +28,7 @@ export function valueWords(field: ClientField, v: unknown, db: Pick<DB, "sources
   if (field === "sourceId") return db.sources.find((s) => s.id === v)?.name ?? String(v);
   if (field === "billing" && typeof v === "object") {
     const a = v as BillingAddress;
-    return [a.line1, a.line2, a.unit, a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter((x) => x && String(x).trim()).join(", ") || t("client.rej.empty");
+    return joinAddress(a.line1, a.line2, a.unit, a.city, [a.state, a.zip].filter(Boolean).join(" ")) ?? t("client.rej.empty");
   }
   return String(v);
 }
