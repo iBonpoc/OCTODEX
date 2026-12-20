@@ -32,6 +32,7 @@ export function HeadSummary({
   square,
   pairTestID,
   reason,
+  reasonTone,
   row,
   testID,
 }: {
@@ -48,6 +49,8 @@ export function HeadSummary({
   pairTestID?: string;
   /** #4093 п.б: why a greyed step cannot be done yet — one quiet line under the pair (DS §4 «причина шага рядом с кнопкой — до 2 строк») */
   reason?: string;
+  /** the reason is a problem (late, missed): icon + word in this status tone (warn / bad) instead of the quiet line */
+  reasonTone?: "warn" | "bad";
   /** #4259 (founder via #4093: «Маржа — строкой в итогах»): one quiet line of the figure's card under its note — the estimate's
    *  margin; a `tone` (warn: «Маржа не посчитана · строк без себестоимости: 4») — its icon and words (StatusNote, rule 2); `onPress`
    *  — the line is a link with «›» (to the lines without a cost), the zone 44. Only with the figure */
@@ -124,9 +127,14 @@ export function HeadSummary({
         ) : null}
         {reason && main ? (
           <View testID={`${testID}-reason`}>
-            <T v="caption" tone="mut" numberOfLines={2}>
-              {reason}
-            </T>
+            {reasonTone ? (
+              // #4851 (design review): a problem in the status tone — icon + word (rule 2), as the phone's bar says it
+              <StatusNote tone={reasonTone}>{reason}</StatusNote>
+            ) : (
+              <T v="caption" tone="mut" numberOfLines={2}>
+                {reason}
+              </T>
+            )}
           </View>
         ) : null}
       </View>

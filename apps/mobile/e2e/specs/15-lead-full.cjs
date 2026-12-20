@@ -129,7 +129,10 @@ exports.run = async (h) => {
   l = await lead(id);
   h.expect(l.status === "declined" && l.lostReason === "not_profitable", "declined with a contractor reason");
   h.expect(/Отклонён: Невыгодно/.test(await tid("lead-header-status").innerText()), "reason on the card");
-  await tid("lead-next-reopen").click();
+  // lost / declined: no main button (SPEC); «Вернуть в работу» is an item of «⋯»
+  h.expect((await p.getByTestId("lead-next-reopen").count()) === 0, "a closed lead has no main button");
+  await tid("lead-screen-more").getByRole("button").first().click();
+  await tid("lead-act-reopen").click();
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === id)?.status === "replied", id, { timeout: 5000 });
   l = await lead(id);
   h.expect(l.status === "replied" && !l.lostReason, "back to work");
