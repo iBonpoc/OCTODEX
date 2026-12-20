@@ -1,0 +1,222 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Estimate EST-0124</title><style>@font-face { font-family: "Inter"; font-style: normal; font-weight: 300; src: url("../../node_modules/@expo-google-fonts/inter/INTER_FONT.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; src: url("../../node_modules/@expo-google-fonts/inter/INTER_FONT.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; src: url("../../node_modules/@expo-google-fonts/inter/INTER_FONT.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 700; src: url("../../node_modules/@expo-google-fonts/inter/INTER_FONT.ttf") format("truetype"); }
+@page { size: A4; margin: 12mm 16mm 10mm;
+  @bottom-right { content: counter(page) " / " counter(pages); vertical-align: top; padding-top: 1mm; font: 400 10pt/1 "Inter", -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; color: #575C68; } }
+.frame { width: 100%; border-collapse: collapse; }
+.frame > tbody > tr > td, .frame > tfoot > tr > td { padding: 0; border: 0; }
+.frame > tfoot { display: table-footer-group; }
+.frame > tbody > tr, .frame > tfoot > tr { break-inside: auto; }
+.room { height: 6mm; }
+.foot { position: fixed; bottom: 0; left: 0; right: 0; height: 4mm; display: flex; align-items: flex-end; gap: 6mm; font-size: 10pt; line-height: 1; color: #575C68; }
+@media screen { .foot { position: static; margin-top: 10mm; } .room { display: none; } }
+
+:root { --bad: #A3221A; --brand: #1F4E79; --title: #1F4E79; --ink: #15161A; --mut: #575C68; --rule: rgba(20,22,30,0.14); --ok: #176428; --small: 10pt; }
+* { box-sizing: border-box; }
+html { background: #fff; }
+body { margin: 0; font-family: "Inter", -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: var(--ink); background: #fff;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media screen { body { width: 210mm; min-height: 297mm; padding: 12mm 16mm 10mm; margin: 0 auto; } }
+.num-col, .fig, .totals dd { font-variant-numeric: tabular-nums; }
+/* links: tappable in the PDF, no underline on paper; a faint underline only on screen */
+a { color: inherit; text-decoration: none; }
+@media screen { a { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 2pt; } }
+p { margin: 0; }
+.bar { height: 4pt; background: var(--brand); margin-bottom: 4.5mm; }
+.head { display: grid; grid-template-columns: 1fr auto; gap: 8mm; align-items: start; }
+.who { display: flex; gap: 4mm; align-items: flex-start; }
+.logo { width: 13mm; height: 13mm; flex: none; }
+.co { font-size: 14pt; font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; margin-bottom: 1.5mm; }
+.who .lines { font-size: var(--small); color: var(--mut); line-height: 1.5; }
+.what { text-align: right; }
+.kind { font-size: 26pt; font-weight: 300; letter-spacing: -0.02em; line-height: 1; color: var(--title); }
+.num { font-size: 11pt; font-weight: 600; margin-top: 2.5mm; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 6mm; }
+.key { margin-top: 3.5mm; border-top: 1pt solid var(--ink); border-bottom: 0.75pt solid var(--rule); padding: 2mm 0 2.5mm; align-items: end; }
+.key .lbl { font-size: var(--small); color: var(--mut); }
+.key .fig { font-size: 26pt; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; margin-top: 1mm; white-space: nowrap; }
+.key .side { grid-column: 2 / 4; display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; padding-bottom: 1mm; align-items: end; }
+.payqr { display: flex; gap: 3mm; align-items: flex-end; }
+.qr { width: 19mm; height: 19mm; flex: none; display: block; }
+.parties { margin-top: 3.5mm; grid-template-columns: 1fr 0.85fr 1.25fr; }
+.lbl { font-size: var(--small); color: var(--mut); margin-bottom: 1mm; }
+.kv { display: grid; grid-template-columns: auto 1fr; column-gap: 3mm; row-gap: 0.6mm; margin: 0; }
+.kv dt { color: var(--mut); font-size: var(--small); padding-top: 0.6pt; }
+.kv dd { margin: 0; }
+/* lines: one table per section; its <thead> is the section's name with the column labels and repeats on every page it runs onto */
+.secs { margin-top: 2mm; }
+table.lines { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 2.5mm; }
+.lines col.q { width: 16mm; } .lines col.p { width: 23mm; } .lines col.a { width: 24mm; }
+.lines thead { display: table-header-group; }
+.lines th { text-align: right; font-size: var(--small); font-weight: 400; color: var(--mut); padding: 2mm 0 1.2mm; border-bottom: 1.25pt solid var(--brand); vertical-align: bottom; white-space: nowrap; }
+.lines th.s { text-align: left; font-size: 10.5pt; font-weight: 600; color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
+.lines td { padding: 1.1mm 0 1.3mm; border-bottom: 0.75pt solid var(--rule); vertical-align: top; }
+.lines td.num-col { text-align: right; white-space: nowrap; }
+.lines td.it { overflow-wrap: anywhere; hyphens: manual; padding-right: 3mm; }
+.lines .d { color: var(--mut); margin-top: 0.6mm; }
+.lines tr { break-inside: avoid; page-break-inside: avoid; }
+.lines tbody { break-inside: auto; }
+.lines tbody.keep { break-inside: avoid; page-break-inside: avoid; }
+.lines .sub td { border-bottom: 0; color: var(--mut); padding-top: 1.6mm; }
+.lines .sub td.num-col { color: var(--ink); font-weight: 600; }
+.lines .out td { color: var(--mut); }
+/* the end of the document — totals, notes, terms, signatures — is one block that never splits */
+.end { break-inside: avoid; page-break-inside: avoid; }
+.totals { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 6mm; margin-top: 3mm; }
+.totals .aside { grid-column: 1; grid-row: 1; }
+.totals .aside .txt { white-space: pre-line; overflow-wrap: anywhere; margin-bottom: 2mm; }
+.totals dl { grid-column: 2 / 4; grid-row: 1; align-self: start; margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 1mm; }
+.totals dd { margin: 0; text-align: right; white-space: nowrap; }
+.totals .grand { border-top: 1pt solid var(--ink); padding-top: 2.4mm; margin-top: 1.2mm; font-size: 14pt; font-weight: 600; }
+.totals .m { color: var(--mut); }
+.sect { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 6mm; margin-top: 4mm; break-inside: avoid; page-break-inside: avoid; }
+.sect > .lbl { font-size: 10pt; color: var(--ink); font-weight: 600; margin: 0; }
+.sect > .txt { grid-column: 2 / 4; white-space: pre-line; overflow-wrap: anywhere; }
+.sect.rule { border-top: 0.75pt solid var(--rule); padding-top: 3mm; }
+.pay { grid-column: 2 / 4; display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; row-gap: 3mm; }
+.pay .lbl { margin: 0; }
+.sigs.wide { grid-column: 1 / 4; }
+.sigs { grid-column: 2 / 4; display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; }
+.sig { display: grid; grid-template-columns: 2fr 1fr; column-gap: 3mm; align-items: end; }
+.sig .line { height: 9mm; border-bottom: 0.75pt solid var(--ink); }
+.sig .cap { font-size: var(--small); color: var(--mut); margin-top: 1.2mm; }
+.sig .date { height: 9mm; border-bottom: 0.75pt solid var(--ink); }
+.ok { color: var(--ok); font-weight: 600; }
+.ok svg { width: 0.8em; height: 0.8em; margin-right: 1.2mm; vertical-align: -0.05em; }
+/* notes and terms: full-width blocks, one under the other */
+.note { margin-top: 3mm; border-top: 0.75pt solid var(--rule); padding-top: 2mm; break-inside: avoid; page-break-inside: avoid; display: grid; grid-template-columns: 32mm 1fr; column-gap: 4mm; }
+.nh { font-size: 10pt; font-weight: 600; margin: 0; }
+.mut { color: var(--mut); }
+.keepbox { break-inside: avoid; page-break-inside: avoid; }
+.accept { margin-top: 3mm; border-top: 0.75pt solid var(--rule); padding-top: 2mm; break-inside: avoid; page-break-inside: avoid; }
+.accept p { margin: 0 0 1mm; }
+.note .txt { white-space: pre-line; overflow-wrap: anywhere; max-width: 150mm; }
+/* payments: Date, Method, Amount, then the running sums as rows */
+.lines col.dt { width: 30mm; }
+.lines th.l, .lines td.l { text-align: left; }
+.ttl { font-size: 10.5pt; font-weight: 600; margin: 6mm 0 0; break-after: avoid; page-break-after: avoid; }
+.lines.pays { margin-top: 0.5mm; }
+.lines col.pa { width: 34mm; }
+.lines.pays td.num-col.l { text-align: left; }
+.lines .me td { font-weight: 600; }
+.lines .tag { font-weight: 400; color: var(--mut); margin-left: 3mm; }
+.lines .sum td { border-bottom: 0; padding: 1.2mm 0 0.4mm; }
+.lines .grand td { border-bottom: 0; border-top: 1pt solid var(--ink); padding-top: 2.4mm; font-size: 14pt; font-weight: 600; }
+.lines .grand td:first-child { border-top: 0; }
+.lines .tail td { border: 0; padding: 0; }
+/* how to pay: the invoice's main block */
+.howpay { margin-top: 5mm; border-top: 1.25pt solid var(--brand); padding-top: 3mm; break-inside: avoid; page-break-inside: avoid; }
+.howpay .nh { font-size: 12pt; margin-bottom: 2.5mm; }
+.howpay .nh { display: block; }
+.hp { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 6mm; }
+.hp .online { display: flex; gap: 3mm; align-items: flex-start; }
+.hp .qr { width: 24mm; height: 24mm; }
+.hp .hint { font-size: var(--small); color: var(--mut); margin-top: 1mm; }
+.hp .lbl.gap { margin-top: 3mm; }
+/* v5: one grid for every set of ways to pay — online (the only QR) spans two rows on the left */
+.hpg { display: grid; grid-template-columns: 50mm 1fr 1fr; column-gap: 6mm; }
+.hpg .t { border-top: 0.75pt solid var(--rule); padding: 1.8mm 0 2.2mm; overflow-wrap: break-word; }
+.hpg .t:nth-child(2), .hpg .t:nth-child(3) { border-top: 0; padding-top: 0; }
+.hpg .online { grid-row: span 2; border-top: 0; padding-top: 0; display: block; }
+.hpg .online .qr { width: 24mm; height: 24mm; margin: -1mm 0 1.5mm -1.3mm; }
+.hpg .online .v { font-weight: 600; }
+.many .hpg { grid-template-columns: 44mm 1fr 1fr 1fr; column-gap: 5mm; }
+.many .hpg .t:nth-child(4) { border-top: 0; padding-top: 0; }
+/* invoice states: a mark and a word, never a coloured amount */
+.state { margin-top: 1.2mm; font-weight: 600; display: flex; align-items: center; gap: 1.4mm; }
+.state svg { width: 0.95em; height: 0.95em; flex: none; }
+.state.ok { color: var(--ok); }
+.state.bad { color: var(--bad); }
+.totals dt .d { color: var(--mut); font-size: var(--small); }
+/* the section heading over its own «(continued)» header */
+.sec { margin-top: 2.5mm; }
+.sec .hd { position: relative; z-index: 2; break-after: avoid; page-break-after: avoid; margin: 0; }
+.sec .bd { margin-top: -7mm; position: relative; z-index: 1; }
+.sec .hd th, .sec .bd thead th { height: 7mm; box-sizing: border-box; padding: 0 0 1.2mm; vertical-align: bottom; border-bottom: 0;
+  background: #fff linear-gradient(var(--brand), var(--brand)) left bottom / 100% 1.25pt no-repeat; }
+
+/* many ways to pay: tiles of one height in a grid, online first and larger; only the methods the company turned on */
+.hpm { display: grid; grid-template-columns: 44mm 1fr 1fr; column-gap: 6mm; }
+.hpm .t { border-top: 0.75pt solid var(--rule); padding: 1.6mm 0 2mm; overflow-wrap: break-word; }
+.hpm .online-big { grid-row: span 2; border-top: 0; padding-top: 0; }
+.hpm .online-big .qr { width: 26mm; height: 26mm; margin: -1mm 0 1.5mm -1.5mm; }
+.hpm .online-big .hint { margin-top: 0.5mm; }
+.hpm .online-big .v { font-weight: 600; }
+.hpm .venmo { display: flex; justify-content: space-between; gap: 3mm; }
+.hpm .qr.sm { width: 14mm; height: 14mm; }
+.hpm .other { grid-column: 2 / 4; }
+.hpm .t:nth-child(2), .hpm .t:nth-child(3) { border-top: 0; padding-top: 0; }
+.howpay .ask { margin: 2mm 0 0; color: var(--mut); }
+
+/* receipt fields: one per row */
+.fields { grid-column: 2 / 4; margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0; align-self: end; }
+.fields dt { color: var(--mut); font-size: var(--small); padding: 1mm 6mm 1mm 0; border-bottom: 0.75pt solid var(--rule); }
+.fields dd { margin: 0; padding: 1mm 0; text-align: right; border-bottom: 0.75pt solid var(--rule); }
+.fields dd.nm { font-variant-numeric: tabular-nums; }
+/* direction B: the plate */
+body.b { --on: #FFFFFF; --on-mut: rgba(255,255,255,0.78); --on-rule: rgba(255,255,255,0.35); }
+.b .plate { background: var(--brand); color: var(--on); padding: 6mm 6mm 4.5mm; }
+.b .plate .who .lines, .b .plate .lbl { color: var(--on-mut); }
+.b .plate .kind { color: var(--on); font-weight: 400; }
+.b .plate .tile { background: #fff; padding: 1.2mm; border-radius: 1.5mm; flex: none; }
+.b .plate .tile .logo { display: block; width: 12mm; height: 12mm; }
+.b .plate .head { align-items: end; }
+.b .plate .kindrow { font-size: 12pt; font-weight: 600; margin-bottom: 3mm; }
+.b .plate .what .lbl { margin-bottom: 0; }
+.b .parties { margin-top: 5mm; }
+.b .plate .fig { font-size: 32pt; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.b .lines th { border-bottom: 2pt solid var(--brand); }
+.b .lines th.s { font-size: 12pt; color: var(--title); }
+.b .lines .sub td { color: var(--ink); }
+.b .totals .grand { border-top: 2pt solid var(--brand); font-size: 16pt; }
+</style></head><body>
+<table class="frame"><tfoot><tr><td><div class="room"></div></td></tr></tfoot><tbody><tr><td>
+<div class="bar"></div>
+<header class="head">
+  <div class="who"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="0" y="0" width="48" height="48" rx="6" fill="#1F4E79"/><path d="M10 26 24 14l14 12" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M15 24v12h18V24" fill="none" stroke="#fff" stroke-width="3.2"/><path d="M8 38h32" stroke="#fff" stroke-width="2.4"/></svg><div>
+    <div class="co">Mitchell Home Services</div>
+    <div class="lines"><a href="https://www.google.com/maps/search/?api=1&amp;query=1180%20E%20Walnut%20St%2C%20Pasadena%2C%20CA%2091106">1180 E Walnut St, Pasadena, CA 91106</a><br><a href="tel:+16265550187">(626) 555-0187</a> &nbsp; <a href="mailto:office@mitchellhomeservices.com">office@<wbr>mitchellhomeservices.com</a><br><a href="https://mitchellhomeservices.com">mitchellhomeservices.com</a> &nbsp; CSLB Lic. #1048213 (B, C-43)</div>
+  </div></div>
+  <div class="what"><div class="kind">Estimate</div><div class="num">EST-0124</div></div>
+</header>
+<section class="grid3 key">
+  <div><div class="lbl">Estimate total</div><div class="fig">$8,542.44</div></div>
+  <div class="side">
+    <div><div class="lbl">Deposit due on signing</div><div>$854.24</div></div>
+    <div><div class="lbl">Valid until</div><div>01/18/2027</div></div>
+  </div>
+</section>
+<section class="grid3 parties">
+  <div><div class="lbl">Prepared for</div><div>Daniel Ortega<br><a href="tel:+16265550142">(626) 555-0142</a><br><a href="mailto:d.ortega@example.com">d.ortega@<wbr>example.com</a></div></div>
+  <div><div class="lbl">Service address</div><div><a href="https://www.google.com/maps/search/?api=1&amp;query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103">1420 Oak Grove Ave<br>Pasadena, CA 91103</a></div></div>
+  <div><div class="lbl">Details</div><dl class="kv"><dt>Issued</dt><dd>12/19/2026</dd><dt>Job</dt><dd>Seamless gutter replacement<br>JOB-0088</dd></dl></div>
+</section>
+<div class="secs"><div class="sec"><table class="lines hd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><tbody><tr><th class="s">Front elevation</th><th>Qty</th><th>Price</th><th>Amount</th></tr></tbody></table>
+<table class="lines bd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><thead><tr><th class="s">Front elevation (continued)</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody class="keep"><tr><td class="it">K-style gutter 5″, 0.027 aluminum, white</td><td class="num-col">64′</td><td class="num-col">$12.00/ft</td><td class="num-col">$768.00</td></tr><tr><td class="it">Custom-fabricated 6″ half-round copper gutter with soldered seams, hand-formed end caps and decorative copper brackets on the historic front porch fascia<div class="d">Copper is 16 oz cold-rolled, left to patina naturally. Brackets every 24″ into rafter tails, pre-drilled to avoid splitting the original 1920s fascia. Seams are lap-soldered on site, not caulked, so they do not open with heat cycles. Includes one mitered outside corner at the porch return and a conductor head at the north end.</div></td><td class="num-col">38′</td><td class="num-col">$48.00/ft</td><td class="num-col">$1,824.00</td></tr></tbody><tbody><tr><td class="it">Hidden hanger, every 24″</td><td class="num-col">32 ea</td><td class="num-col">$3.25/ea</td><td class="num-col">$104.00</td></tr><tr><td class="it">Downspout 2×3, white</td><td class="num-col">18′</td><td class="num-col">$9.50/ft</td><td class="num-col">$171.00</td></tr><tr><td class="it">Elbow A 2×3</td><td class="num-col">4 ea</td><td class="num-col">$8.00/ea</td><td class="num-col">$32.00</td></tr><tr><td class="it">Elbow B 2×3</td><td class="num-col">2 ea</td><td class="num-col">$8.00/ea</td><td class="num-col">$16.00</td></tr></tbody><tbody class="keep"><tr><td class="it">End caps and outlets</td><td class="num-col">4 ea</td><td class="num-col">$6.50/ea</td><td class="num-col">$26.00</td></tr><tr class="out"><td class="it">Rain chain, copper cups, at the porch instead of the downspout — optional, not included</td><td class="num-col">1 ea</td><td class="num-col">$320.00/ea</td><td class="num-col">+ $320.00</td></tr><tr class="sub"><td colspan="3">Front elevation subtotal</td><td class="num-col">$2,941.00</td></tr></tbody></table></div>
+<div class="sec"><table class="lines hd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><tbody><tr><th class="s">Back and side elevations</th><th>Qty</th><th>Price</th><th>Amount</th></tr></tbody></table>
+<table class="lines bd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><thead><tr><th class="s">Back and side elevations (continued)</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody class="keep"><tr><td class="it">K-style gutter 5″, 0.027 aluminum, white</td><td class="num-col">96′</td><td class="num-col">$12.00/ft</td><td class="num-col">$1,152.00</td></tr><tr><td class="it">Hidden hanger, every 24″</td><td class="num-col">48 ea</td><td class="num-col">$3.25/ea</td><td class="num-col">$156.00</td></tr></tbody><tbody><tr><td class="it">Downspout 2×3, white</td><td class="num-col">40′</td><td class="num-col">$9.50/ft</td><td class="num-col">$380.00</td></tr><tr><td class="it">Elbow A 2×3</td><td class="num-col">8 ea</td><td class="num-col">$8.00/ea</td><td class="num-col">$64.00</td></tr><tr><td class="it">Inside miter, factory-cut</td><td class="num-col">2 ea</td><td class="num-col">$24.00/ea</td><td class="num-col">$48.00</td></tr><tr><td class="it">Outside miter, factory-cut</td><td class="num-col">3 ea</td><td class="num-col">$24.00/ea</td><td class="num-col">$72.00</td></tr><tr><td class="it">End caps and outlets</td><td class="num-col">6 ea</td><td class="num-col">$6.50/ea</td><td class="num-col">$39.00</td></tr><tr><td class="it">Splash block, concrete</td><td class="num-col">5 ea</td><td class="num-col">$18.00/ea</td><td class="num-col">$90.00</td></tr></tbody><tbody class="keep"><tr><td class="it">Downspout strap, white</td><td class="num-col">14 ea</td><td class="num-col">$1.75/ea</td><td class="num-col">$24.50</td></tr><tr class="out"><td class="it">Gutter guard, micro-mesh, on all aluminum runs — optional, not included</td><td class="num-col">204′</td><td class="num-col">$7.00/ft</td><td class="num-col">+ $1,428.00</td></tr><tr class="sub"><td colspan="3">Back and side elevations subtotal</td><td class="num-col">$2,025.50</td></tr></tbody></table></div>
+<div class="sec"><table class="lines hd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><tbody><tr><th class="s">Detached garage</th><th>Qty</th><th>Price</th><th>Amount</th></tr></tbody></table>
+<table class="lines bd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><thead><tr><th class="s">Detached garage (continued)</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody class="keep"><tr><td class="it">K-style gutter 5″, 0.027 aluminum, white</td><td class="num-col">44′</td><td class="num-col">$12.00/ft</td><td class="num-col">$528.00</td></tr><tr><td class="it">Hidden hanger, every 24″</td><td class="num-col">22 ea</td><td class="num-col">$3.25/ea</td><td class="num-col">$71.50</td></tr></tbody><tbody><tr><td class="it">Downspout 2×3, white</td><td class="num-col">20′</td><td class="num-col">$9.50/ft</td><td class="num-col">$190.00</td></tr></tbody><tbody class="keep"><tr><td class="it">Elbow A 2×3</td><td class="num-col">4 ea</td><td class="num-col">$8.00/ea</td><td class="num-col">$32.00</td></tr><tr><td class="it">Underground drain adapter 2×3 to 4″ round, with 20 ft of solid corrugated pipe to the pop-up emitter at the curb<div class="d">Trench 8″ deep along the driveway edge, hand-dug around the irrigation line. Pop-up emitter set flush with the lawn.</div></td><td class="num-col">1 ea</td><td class="num-col">$385.00/ea</td><td class="num-col">$385.00</td></tr><tr class="sub"><td colspan="3">Detached garage subtotal</td><td class="num-col">$1,206.50</td></tr></tbody></table></div>
+<div class="sec"><table class="lines hd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><tbody><tr><th class="s">Repairs and preparation</th><th>Qty</th><th>Price</th><th>Amount</th></tr></tbody></table>
+<table class="lines bd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><thead><tr><th class="s">Repairs and preparation (continued)</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody class="keep"><tr><td class="it">Remove and haul away old gutters</td><td class="num-col">204′</td><td class="num-col">$2.00/ft</td><td class="num-col">$408.00</td></tr><tr><td class="it">Fascia board repair<div class="d">Replace the rotted section at the back corner, prime and paint to match.</div></td><td class="num-col">16′</td><td class="num-col">$14.00/ft</td><td class="num-col">$224.00</td></tr></tbody><tbody><tr><td class="it">Rafter-tail reinforcement at front porch</td><td class="num-col">6 ea</td><td class="num-col">$45.00/ea</td><td class="num-col">$270.00</td></tr><tr><td class="it">Drip edge, aluminum, white</td><td class="num-col">60′</td><td class="num-col">$4.00/ft</td><td class="num-col">$240.00</td></tr><tr><td class="it">Repaint fascia, front elevation, two coats</td><td class="num-col">64′</td><td class="num-col">$3.50/ft</td><td class="num-col">$224.00</td></tr></tbody><tbody class="keep"><tr><td class="it">Seal roof-to-wall flashing at the chimney</td><td class="num-col">1 ea</td><td class="num-col">$165.00/ea</td><td class="num-col">$165.00</td></tr><tr><td class="it">HOA submittal package, reference HOA-ARC-2026-11-PASADENA-OAKGROVE-HISTORIC-DISTRICT-REVIEW-0042-REV-B<div class="d">We prepare drawings, color samples and the copper spec sheet for the architectural review committee.</div></td><td class="num-col">1 ea</td><td class="num-col">$75.00/ea</td><td class="num-col">$75.00</td></tr><tr class="sub"><td colspan="3">Repairs and preparation subtotal</td><td class="num-col">$1,606.00</td></tr></tbody></table></div>
+<div class="sec"><table class="lines hd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><tbody><tr><th class="s">Cleanup</th><th>Qty</th><th>Price</th><th>Amount</th></tr></tbody></table>
+<table class="lines bd"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup><thead><tr><th class="s">Cleanup (continued)</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody class="keep"><tr><td class="it">Magnetic sweep of driveway and lawn</td><td class="num-col">1 ea</td><td class="num-col">$45.00/ea</td><td class="num-col">$45.00</td></tr><tr><td class="it">Flush and test all downspouts with a garden hose</td><td class="num-col">11 ea</td><td class="num-col">$12.00/ea</td><td class="num-col">$132.00</td></tr><tr><td class="it">Before-and-after photos sent by email</td><td class="num-col">1 ea</td><td class="num-col"></td><td class="num-col">Included</td></tr><tr class="out"><td class="it">Annual gutter cleaning plan, two visits a year — optional, not included</td><td class="num-col">1 ea</td><td class="num-col">$290.00/ea</td><td class="num-col">+ $290.00</td></tr><tr class="sub"><td colspan="3">Cleanup subtotal</td><td class="num-col">$177.00</td></tr><tr class="tail"><td colspan="4"><div class="totals"><dl>
+  <dt>Subtotal</dt><dd>$7,956.00</dd>
+  <dt>Sales tax 9.5% on materials ($6,173.00)<div class="d">Gutters, downspouts and hardware. Labor is not taxed.</div></dt><dd>$586.44</dd>
+  <dt class="grand">Total</dt><dd class="grand">$8,542.44</dd>
+</dl></div></td></tr></tbody></table></div></div>
+<div class="tail">
+
+<section class="note"><h3 class="nh">Notes</h3><div class="txt">Work takes three days, weather permitting. Copper work on day one, aluminum runs and the garage on day two, drainage and cleanup on day three.
+We protect landscaping with drop cloths and plywood under ladders, and leave the site clean at the end of each day.
+Your HOA must approve the copper before we order it; the start date is set once approval is received.</div></section>
+<section class="note"><h3 class="nh">Terms</h3><div class="txt">Balance due on completion. 5-year workmanship warranty on all gutter installations.</div></section>
+<section class="accept"><p>By signing below, you accept this estimate for <b>$8,542.44</b>. A deposit of $854.24 is due on signing.</p><div class="sigs wide">
+  <div class="sig"><div class="line"></div><div class="date"></div><div class="cap">Client signature, Daniel Ortega</div><div class="cap">Date</div></div>
+  <div class="sig"><div class="line"></div><div class="date"></div><div class="cap">For Mitchell Home Services</div><div class="cap">Date</div></div>
+</div></section>
+</div>
+</td></tr></tbody></table>
+<div class="foot"><span>Estimate EST-0124</span><span>Mitchell Home Services</span></div>
+</body></html>
