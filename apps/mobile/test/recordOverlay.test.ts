@@ -1,87 +1,101 @@
 import { describe, expect, it } from "vitest";
 import type { DB } from "../src/data/types";
 import type { OwnedItem } from "../src/data/outboxOwner";
-import { keepQueuedRecords } from "../src/data/recordOverlay";
+import { keepQueuedRecords, LAID_OVER } from "../src/data/recordOverlay";
 
-/** #4984 (К1): a core record whose change of mine still waits is shown as the phone has it over a read from the server. */
+/** #4984 (К1, PR 1): a core record whose one-record change of mine still waits is shown as the phone has it over a read. */
 const me = { userId: "u1", companyId: "c1" };
 const other = { userId: "u2", companyId: "c1" };
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const q = (id: string, op: object, owner: typeof me | null = me): OwnedItem => ({ id, op, at: "2026-12-20T00:00:00Z", tries: 3, stuck: true, ...(owner ? { owner } : {}) }) as unknown as OwnedItem;
-const cust = (n: number, name: string) => ({ id: U(n), name });
-const ev = (n: number, title: string) => ({ id: U(n), title });
-const db = (customers: object[], calendarEvents: object[], extra: object = {}) => ({ customers, calendarEvents, company: { name: "Co" }, ...extra }) as unknown as DB;
-const names = (d: DB) => d.customers.map((c) => (c as unknown as { name: string }).name);
-const evIds = (d: DB) => (d.calendarEvents ?? []).map((e) => e.id);
+const row = (n: number, v: string) => ({ id: U(n), v });
+const db = (lists: Record<string, object[]>) => ({ customers: [], leads: [], activities: [], calendarEvents: [], tasks: [], notes: [], properties: [], invoices: [], payments: [], company: { name: "Co" }, ...lists }) as unknown as DB;
+const vs = (d: DB, list: string) => ((d as unknown as Record<string, { v: string }[]>)[list] ?? []).map((x) => x.v);
 
-describe("a read from the server under my queued core changes", () => {
-  it("a stuck edit of a client: the phone's version, the others as read", () => {
-    const phone = db([cust(1, "Ann (phone)"), cust(2, "Bob")], []);
-    const read = db([cust(1, "Ann (server, before)"), cust(2, "Bob (server, newer)")], []);
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "customer.update", id: U(1), name: "Ann (phone)" })], me);
-    expect(names(out)).toEqual(["Ann (phone)", "Bob (server, newer)"]);
+describe("a read from the server under my queued one-record changes (the table)", () => {
+  const cases: [string, object, string, number][] = [
+    ["customer.update", { k: "customer.update", id: U(1), name: "x" }, "customers", 1],
+    ["customer.tags", { k: "customer.tags", id: U(1), tagIds: [] }, "customers", 1],
+    ["lead.add", { k: "lead.add", id: U(2) }, "leads", 2],
+    ["lead.update", { k: "lead.update", id: U(2), cols: {} }, "leads", 2],
+    ["lead.close", { k: "lead.close", leadId: U(2), activityId: U(3), status: "lost", reason: "x", from: "new" }, "leads", 2],
+    ["lead.reopen", { k: "lead.reopen", leadId: U(2), activityId: U(3), from: "lost" }, "leads", 2],
+    ["lead.assign", { k: "lead.assign", leadId: U(2), userId: U(9), activityId: U(3) }, "leads", 2],
+    ["calendarEvent.save", { k: "calendarEvent.save", event: { id: U(4) }, isNew: false }, "calendarEvents", 4],
+    ["task.save", { k: "task.save", task: { id: U(5) } }, "tasks", 5],
+    ["note.add", { k: "note.add", id: U(6), subjectType: "customer", subjectId: U(1), body: "", visibility: "team" }, "notes", 6],
+    ["note.update", { k: "note.update", id: U(6), body: "x" }, "notes", 6],
+    ["property.update", { k: "property.update", id: U(7), city: "x" }, "properties", 7],
+    ["property.save", { k: "property.save", property: { id: U(7) } }, "properties", 7],
+  ];
+  for (const [kind, op, list, n] of cases)
+    it(`${kind}: the phone's ${list} row over the read; the others as read`, () => {
+      const phone = db({ [list]: [row(n, "phone"), row(99, "other, phone")] });
+      const read = db({ [list]: [row(n, "server, before"), row(99, "other, server newer")] });
+      expect(vs(keepQueuedRecords(read, phone, [q("a", op)], me), list)).toEqual(["phone", "other, server newer"]);
+    });
+  it("a lead's step keeps its own activity too (made on the phone, not on the server yet)", () => {
+    const phone = db({ leads: [row(2, "lost")], activities: [row(3, "closed")] });
+    const read = db({ leads: [row(2, "new")], activities: [] });
+    const out = keepQueuedRecords(read, phone, [q("a", { k: "lead.close", leadId: U(2), activityId: U(3), status: "lost", reason: "x", from: "new" })], me);
+    expect(vs(out, "leads")).toEqual(["lost"]);
+    expect(vs(out, "activities")).toEqual(["closed"]);
   });
-  it("a stuck removal: the record does not come back; a record made on the phone and not on the server yet: there", () => {
-    const phone = db([], [ev(5, "new")]);
-    const read = db([], [ev(4, "removed on the phone")]);
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "calendarEvent.remove", id: U(4) }), q("b", { k: "calendarEvent.save", event: ev(5, "new"), isNew: true })], me);
-    expect(evIds(out)).toEqual([U(5)]);
+  it("a stuck removal (calendarEvent.remove, note.update deleted): not back with the read", () => {
+    const phone = db({ calendarEvents: [], notes: [] });
+    const read = db({ calendarEvents: [row(4, "removed")], notes: [row(6, "removed")] });
+    const out = keepQueuedRecords(read, phone, [q("a", { k: "calendarEvent.remove", id: U(4) }), q("b", { k: "note.update", id: U(6), deleted: true })], me);
+    expect(vs(out, "calendarEvents")).toEqual([]);
+    expect(vs(out, "notes")).toEqual([]);
   });
-  it("a reference does not freeze the record it names (an op about one record that refers to a client)", () => {
-    const phone = db([cust(1, "Ann (phone)")], []);
-    const read = db([cust(1, "Ann (server, newer)")], []);
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "note.add", id: U(9), customerId: U(1), text: "hi" })], me);
-    expect(names(out)).toEqual(["Ann (server, newer)"]);
+  it("made on the phone, not on the server yet: added; a phone that has not read the company yet: the read row stays", () => {
+    expect(vs(keepQueuedRecords(db({ tasks: [] }), db({ tasks: [row(5, "new")] }), [q("a", { k: "task.save", task: { id: U(5) } })], me), "tasks")).toEqual(["new"]);
+    expect(vs(keepQueuedRecords(db({ customers: [row(1, "server")] }), db({}), [q("a", { k: "customer.update", id: U(1) })], me), "customers")).toEqual(["server"]);
   });
-  it("only mine (an older op with no owner is mine); module ops and settings — not here; none — the read itself", () => {
-    const phone = db([cust(1, "Ann (phone)")], []);
-    const read = db([cust(1, "Ann (server)")], []);
+  it("only mine (an older op with no owner is mine); none waiting — the read itself", () => {
+    const phone = db({ customers: [row(1, "phone")] });
+    const read = db({ customers: [row(1, "server")] });
     expect(keepQueuedRecords(read, phone, [q("a", { k: "customer.update", id: U(1) }, other)], me)).toBe(read);
-    expect(names(keepQueuedRecords(read, phone, [q("a", { k: "customer.update", id: U(1) }, null)], me))).toEqual(["Ann (phone)"]);
-    expect(keepQueuedRecords(read, phone, [q("a", { k: "module.op", module: "gutters", kind: "element.save", payload: { e: { id: U(1) } } })], me)).toBe(read);
+    expect(vs(keepQueuedRecords(read, phone, [q("a", { k: "customer.update", id: U(1) }, null)], me), "customers")).toEqual(["phone"]);
     expect(keepQueuedRecords(read, phone, [], me)).toBe(read);
   });
-  it("files are the photos' (#4982), the company is one row — neither is touched", () => {
-    const phone = db([], [], { files: [{ id: U(3), kind: "photo" }] });
-    const read = db([], [], { files: [] });
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "file.add", id: U(3), customerId: U(1) })], me);
-    expect((out as unknown as { files: unknown[] }).files).toEqual([]);
-    expect(out.company).toBe(read.company);
+  it("review of #4998: an op not in the table is not laid over — money, a merge, ops that make several records (#5001)", () => {
+    const phone = db({ customers: [row(1, "phone")], leads: [row(2, "phone")], invoices: [row(8, "phone")], payments: [row(9, "phone")] });
+    const read = db({ customers: [row(1, "server"), row(10, "dropped, server")], leads: [row(2, "server")], invoices: [row(8, "server")], payments: [] });
+    const ops = [
+      q("a", { k: "payment.record", id: U(9), invoiceId: U(8), amountCents: 100 }),
+      q("b", { k: "invoice.pay", invoiceId: U(8), paymentId: U(9) }),
+      q("c", { k: "customer.merge", keepId: U(1), dropId: U(10) }),
+      q("d", { k: "lead.convert", leadId: U(2), customerId: U(11) }),
+      q("e", { k: "customer.create", customerId: U(1) }),
+      q("f", { k: "jobLine.save", line: { id: U(12), jobId: U(13) }, isNew: true }),
+      q("g", { k: "catalog.save", item: { id: U(14) } }),
+      q("h", { k: "module.op", module: "gutters", kind: "element.save", payload: { e: { id: U(1) } } }),
+    ];
+    expect(keepQueuedRecords(read, phone, ops, me)).toBe(read);
+    for (const k of ["payment.record", "invoice.pay", "customer.merge", "lead.convert", "customer.create", "jobLine.save", "catalog.save", "module.op", "estimate.approve", "job.schedule"]) expect(LAID_OVER.has(k)).toBe(false);
   });
-  it("a phone that has not read the company yet (its copy lacks the record): the read row stays — never dropped by absence", () => {
-    const phone = db([], []);
-    const read = db([cust(1, "Ann (server)")], [ev(4, "on the server")]);
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "customer.update", id: U(1) }), q("b", { k: "calendarEvent.save", event: ev(4, "x"), isNew: false })], me);
-    expect(names(out)).toEqual(["Ann (server)"]);
-    expect(evIds(out)).toEqual([U(4)]);
+  it("second review: an op outside the table waiting too — nothing is laid over (the phone's row carries its traces)", () => {
+    const pairs: [object, object, string, number][] = [
+      [{ k: "lead.update", id: U(2), cols: {} }, { k: "lead.convert", leadId: U(2), customerId: U(11) }, "leads", 2],
+      [{ k: "customer.update", id: U(10), name: "x" }, { k: "customer.merge", keepId: U(1), dropId: U(10) }, "customers", 10],
+      [{ k: "customer.update", id: U(11), name: "x" }, { k: "customer.create", customerId: U(11) }, "customers", 11],
+      [{ k: "task.save", task: { id: U(5) } }, { k: "job.schedule", jobId: U(13) }, "tasks", 5],
+    ];
+    for (const [inTable, outside, list, n] of pairs) {
+      const read = db({ [list]: [row(n, "server")] });
+      const out = keepQueuedRecords(read, db({ [list]: [row(n, "phone")] }), [q("a", inTable), q("b", outside)], me);
+      expect(out).toBe(read);
+    }
+    // a module's or a photo's op waiting does not stop it: they have their own layer
+    const read = db({ customers: [row(1, "server")] });
+    const out = keepQueuedRecords(read, db({ customers: [row(1, "phone")] }), [q("a", { k: "customer.update", id: U(1) }), q("b", { k: "module.op", module: "gutters", kind: "element.save", payload: {} }), q("c", { k: "file.add", id: U(3), customerId: U(1) })], me);
+    expect(vs(out, "customers")).toEqual(["phone"]);
   });
-  it("review: a voided invoice (moved to voidInvoices on the phone) is not in both lists", () => {
-    const inv = { id: U(30), totalCents: 100 };
-    const phone = db([], [], { invoices: [], voidInvoices: [{ ...inv, reason: "x" }] });
-    const read = db([], [], { invoices: [inv], voidInvoices: [] });
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "invoice.void", id: U(30), jobId: U(31), reason: "x", totalCents: 100 })], me) as unknown as { invoices: { id: string }[]; voidInvoices: { id: string }[] };
-    expect(out.invoices.map((x) => x.id)).toEqual([]);
-    expect(out.voidInvoices.map((x) => x.id)).toEqual([U(30)]);
-  });
-  it("review: a note removed by note.update deleted, the dropped client of a merge — not back", () => {
-    const phone = db([cust(1, "Keep")], [], { notes: [] });
-    const read = db([cust(1, "Keep"), cust(2, "Dropped")], [], { notes: [{ id: U(40), body: "removed" }] });
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "note.update", id: U(40), deleted: true }), q("b", { k: "customer.merge", keepId: U(1), dropId: U(2) })], me) as unknown as DB & { notes: unknown[] };
-    expect(out.notes).toEqual([]);
-    expect(names(out)).toEqual(["Keep"]);
-  });
-  it("review: an op that names its record by <kind>Id (lead.close → leadId) is laid over; a line takes its job with it", () => {
-    const phone = db([], [], { leads: [{ id: U(50), status: "lost" }], jobs: [{ id: U(60), amountCents: 300 }], jobLines: [{ id: U(61), jobId: U(60), totalCents: 300 }] });
-    const read = db([], [], { leads: [{ id: U(50), status: "new" }], jobs: [{ id: U(60), amountCents: 0 }], jobLines: [] });
-    const out = keepQueuedRecords(read, phone, [q("a", { k: "lead.close", leadId: U(50), reason: "x" }), q("b", { k: "jobLine.save", line: { id: U(61), jobId: U(60) }, isNew: true })], me) as unknown as { leads: { status: string }[]; jobs: { amountCents: number }[]; jobLines: unknown[] };
-    expect(out.leads[0]!.status).toBe("lost");
-    expect(out.jobs[0]!.amountCents).toBe(300);
-    expect(out.jobLines).toHaveLength(1);
-  });
-  it("laid twice — the same", () => {
-    const phone = db([cust(1, "Ann (phone)")], [ev(5, "new")]);
-    const qs = [q("a", { k: "customer.update", id: U(1) }), q("b", { k: "calendarEvent.save", event: ev(5, "new"), isNew: true })];
-    const once = keepQueuedRecords(db([cust(1, "x")], []), phone, qs, me);
+  it("laid over a copy already laid over (the phone's copy as the next read) — the same", () => {
+    const phone = db({ customers: [row(1, "phone")], tasks: [row(5, "new")] });
+    const qs = [q("a", { k: "customer.update", id: U(1) }), q("b", { k: "task.save", task: { id: U(5) } })];
+    const once = keepQueuedRecords(db({ customers: [row(1, "server")] }), phone, qs, me);
     expect(keepQueuedRecords(once, phone, qs, me)).toEqual(once);
   });
 });

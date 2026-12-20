@@ -1070,8 +1070,9 @@ export function StoreProvider({
         // #1431: a photo's file on this phone and why the cloud refused it — only the phone knows them
         // #812 (G-13): my module changes still in the queue (stuck) lie over the read — a stuck edit of a drawing does not vanish
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
-        // #4984: my core records whose change still waits — the phone's copy (a stuck edit does not vanish, a removal does not come back)
-        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
+        // #4984: my core records whose one-record change still waits — the phone's copy (a stuck edit does not vanish, a removal does not
+        // come back); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
+        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? base : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();

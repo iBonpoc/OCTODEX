@@ -1,104 +1,102 @@
 /**
  * #4984 (G-13 for the core's records, К1): a read from the server must not hide a change of mine to a core record that still waits
- * in the queue (a «stuck» op does not hold the read, docs/specs/23 §3) — the edit of a client, a lead, an expense, an event, an
- * estimate vanished from the screen until it went (and a stuck removal brought the record back). Here a record of the core an op of
- * mine still in the queue is ABOUT — the op's own `id`, or the `id` of a record it carries whole (`event`, `lead`…); not the ids it
- * refers to (`customerId`, `jobId`…: a note does not freeze its client) — is taken as the phone has it: the last op about it a removal (`….remove` / `….delete`) — taken out of the read; any other —
- * the phone's version (made on the phone and not on the server yet — added); not on the phone at all — as read (a phone that has
- * not read the company yet must not lose it). What goes to the server does not change.
+ * in the queue (a «stuck» op does not hold the read, docs/specs/23 §3) — the edit of a client, a lead, an event, a task, a note
+ * vanished from the screen until it went, and a stuck removal brought the record back.
+ *
+ * ONLY the ops of the table below — each changes ONE record of one list (and, for a lead's step, its own activity) and no money —
+ * and ONLY while every core op of mine in the queue is one of them (any other waiting: nothing is laid over).
+ * Every other op is as before (not laid over): money (a payment and its invoice, a deposit, a visit's payment), a merge of clients,
+ * ops that make several records at once (a lead converted / booked / linked, a client created, a job scheduled, an estimate
+ * approved), lines and change orders with the job's sum, the catalog (its price the server recounts) — #5001 (PR 2): laid over
+ * half, they would show a state that never was (review of #4998).
+ *
+ * The last op of mine about a record (the queue's order) decides: a removal — out of the read; any other — the phone's copy (made
+ * on the phone and not on the server yet — added); not on the phone at all — as read (a phone that has not read the company yet must
+ * not lose it). What goes to the server does not change.
  * The cost (accepted, director of shift 65): while my change of a record waits, another person's change of THAT record is not
- * seen; the read after my change goes shows both. Not here: the module data (#812, `moduleOverlay`), the photos (#4982,
- * `photoOverlay`), the company's and the modules' settings (one row each, their own row version), a change of role (`fresh`).
+ * seen; the read after my change goes shows both. Not here: the module data (#812), the photos (#4982), a change of role (`fresh`),
+ * the company plan parked (`keepWhilePlanParked` keeps the phone's copy already, #4722).
  */
+import type { Op } from "@/cloud/ops";
 import type { DB } from "./types";
 import type { OwnedItem, Owner } from "./outboxOwner";
 import { mineOf } from "./outboxOwner";
 
-/** ops that are not about a core record kept here (they have their own way after a read) */
-const NOT_RECORDS = new Set(["module.op", "module.enable", "module.disable", "module.saveSettings"]);
-/** ops that take a record away (a cancel keeps it — a cancelled visit stays, with its mark) */
-const REMOVALS = /\.(remove|delete)$/;
-/** a change of a line changes its owner's sum too (`features/jobLines.ts`): the owner is taken from the phone with it */
-const OWNER_OF: Record<string, string> = { jobLine: "jobId", co: "jobId", invoice: "jobId" };
+type List = "customers" | "leads" | "activities" | "calendarEvents" | "tasks" | "notes" | "properties";
+type Act = "keep" | "gone";
+type Touch = [List, string | undefined, Act];
+type By<K extends Op["k"]> = (o: Extract<Op, { k: K }>) => Touch[];
+
+/** op → the records it changes (one list each); an op not here is not laid over */
+const TABLE: { [K in Op["k"]]?: By<K> } = {
+  "customer.update": (o) => [["customers", o.id, "keep"]],
+  "customer.tags": (o) => [["customers", o.id, "keep"]],
+  "lead.add": (o) => [["leads", o.id, "keep"]],
+  "lead.update": (o) => [["leads", o.id, "keep"]],
+  "lead.close": (o) => [["leads", o.leadId, "keep"], ["activities", o.activityId, "keep"]],
+  "lead.reopen": (o) => [["leads", o.leadId, "keep"], ["activities", o.activityId, "keep"]],
+  "lead.assign": (o) => [["leads", o.leadId, "keep"], ["activities", o.activityId, "keep"]],
+  "calendarEvent.save": (o) => [["calendarEvents", o.event?.id, "keep"]],
+  "calendarEvent.remove": (o) => [["calendarEvents", o.id, "gone"]],
+  "task.save": (o) => [["tasks", o.task?.id, "keep"]],
+  "note.add": (o) => [["notes", o.id, "keep"]],
+  "note.update": (o) => [["notes", o.id, o.deleted ? "gone" : "keep"]],
+  "property.update": (o) => [["properties", o.id, "keep"]],
+  "property.save": (o) => [["properties", o.property?.id, "keep"]],
+};
+
+/** the ops laid over (for the test: every other kind is not) */
+export const LAID_OVER: ReadonlySet<string> = new Set(Object.keys(TABLE));
 
 type Row = { id?: unknown };
-type Act = "keep" | "gone";
-const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+const idOf = (r: unknown) => (r && typeof r === "object" && typeof (r as Row).id === "string" ? ((r as Row).id as string).toLowerCase() : undefined);
 
-/**
- * The records an op is about and what it does to them: its own `id`; the `id` of a record it carries whole one level down (`event`,
- * `line`…); `<kind>Id` of its own kind (`lead.close` → `leadId`, `visit.step` → `visitId`, `customer.create` → `customerId`); the
- * owner whose sum a line changes (`jobLine.*`, `co.*` → the job). Never another `…Id` (a note does not freeze its client). A removal:
- * `….remove` / `….delete`, `deleted: true` (a note), the dropped one of a merge.
- */
-function actsOf(op: Record<string, unknown>, k: string, prev: DB): [string, Act][] {
-  const kind = k.split(".")[0] ?? "";
-  if (k === "customer.merge") return [[str(op.keepId), "keep"], [str(op.dropId), "gone"]].filter((x): x is [string, Act] => !!x[0]);
-  const gone = REMOVALS.test(k) || op.deleted === true;
-  const out: [string, Act][] = [];
-  const own = str(op.id) ?? str(op[`${kind}Id`]);
-  if (own) out.push([own, gone ? "gone" : "keep"]);
-  for (const [key, v] of Object.entries(op)) {
-    const id = key !== "id" && v && typeof v === "object" && !Array.isArray(v) ? str((v as Row).id) : undefined;
-    if (id) out.push([id, "keep"]);
-  }
-  const ownerKey = OWNER_OF[kind];
-  if (ownerKey) {
-    const line = op.line as Record<string, unknown> | undefined;
-    const owner = str(op[ownerKey]) ?? str(line?.[ownerKey]) ?? (own ? str(((prev as unknown as Record<string, unknown>).jobLines as Row[] | undefined)?.find((x) => x.id === own)?.[ownerKey as keyof Row]) : undefined);
-    if (owner) out.push([owner, "keep"]);
-  }
-  return out;
-}
+/** ops laid over by their own layer (#812 the modules, #4982 the photos) — they do not stop this one */
+const OWN_LAYER = new Set(["module.op", "photo.add", "photo.remove", "photo.retry", "photo.stage", "file.add", "file.send"]);
 
 export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null): DB {
-  // the last op of mine about each record (the queue's order): a removal takes it out of the read; any other — the phone's copy
-  const last = new Map<string, Act>();
-  for (const it of mineOf(outbox, who)) if (!NOT_RECORDS.has(it.op.k)) for (const [id, act] of actsOf(it.op as unknown as Record<string, unknown>, it.op.k, prev)) last.set(id.toLowerCase(), act);
-  if (!last.size) return next;
-  const ids = new Set(last.keys());
-  const removed = (id: string) => last.get(id) === "gone";
-  // where each of these records lies on the phone: a record moved to another list there (a voided invoice goes to the list of voided ones) is
-  // taken out of the list it left — never in both
-  const phoneLists = new Map<string, Set<string>>();
-  for (const [key, list] of Object.entries(prev as unknown as Record<string, unknown>))
-    if (Array.isArray(list)) for (const r of list) if (r && typeof r === "object" && typeof (r as Row).id === "string" && ids.has(((r as Row).id as string).toLowerCase())) {
-      const id = ((r as Row).id as string).toLowerCase();
-      phoneLists.set(id, (phoneLists.get(id) ?? new Set()).add(key));
+  const mine = mineOf(outbox, who);
+  // second review of #4998: the phone's row carries every change of mine to it — also one of an op NOT in the table (a lead
+  // converted, a client merged or created, a job made): laid over, it would point at records the read has not. While any such op of
+  // mine waits, nothing is laid over (as before #4984); #5001 lays those over whole
+  if (mine.some((it) => !TABLE[it.op.k] && !OWN_LAYER.has(it.op.k))) return next;
+  const last = new Map<List, Map<string, Act>>();
+  for (const it of mine) {
+    const by = TABLE[it.op.k] as By<Op["k"]> | undefined;
+    if (!by) continue;
+    for (const [list, id, act] of by(it.op as never)) {
+      if (typeof id !== "string" || !id) continue;
+      const m = last.get(list) ?? new Map<string, Act>();
+      m.set(id.toLowerCase(), act);
+      last.set(list, m);
     }
-  const mine = (r: unknown) => !!r && typeof r === "object" && typeof (r as Row).id === "string" && ids.has(((r as Row).id as string).toLowerCase());
+  }
+  if (!last.size) return next;
   let out: DB | null = null;
-  const n = next as unknown as Record<string, unknown>;
-  const p = prev as unknown as Record<string, unknown>;
-  for (const key of Object.keys(n)) {
-    const list = n[key];
-    const before = p[key];
-    // a list of records (rows with an id); the company, the modules' data, the settings — not here
-    if (!Array.isArray(list) || !Array.isArray(before) || key === "files") continue;
-    const had = new Map<string, unknown>();
-    for (const r of before) if (mine(r)) had.set(((r as Row).id as string).toLowerCase(), r);
+  const n = next as unknown as Record<List, unknown[] | undefined>;
+  const p = prev as unknown as Record<List, unknown[] | undefined>;
+  for (const [list, acts] of last) {
+    const read = n[list];
+    const phoneList = p[list];
+    if (!Array.isArray(read) || !Array.isArray(phoneList)) continue;
+    const phone = new Map<string, unknown>();
+    for (const r of phoneList) { const id = idOf(r); if (id && acts.has(id)) phone.set(id, r); }
     const inRead = new Set<string>();
     let changed = false;
     const kept: unknown[] = [];
-    for (const r of list) {
-      if (!mine(r)) { kept.push(r); continue; }
-      const id = ((r as Row).id as string).toLowerCase();
+    for (const r of read) {
+      const id = idOf(r);
+      if (!id || !acts.has(id)) { kept.push(r); continue; }
       inRead.add(id);
-      if (removed(id)) { changed = true; continue; } // the removal still waits: not back with the read
-      const phone = had.get(id);
-      if (phone === undefined) {
-        // on the phone in another list: it moved there (a voided invoice) — not here
-        if (phoneLists.get(id)?.size) { changed = true; continue; }
-        // not on the phone at all and not removed (a phone that has not read the company yet): as read — never dropped by absence
-        kept.push(r);
-        continue;
-      }
-      if (phone !== r) changed = true;
-      kept.push(phone);
+      if (acts.get(id) === "gone") { changed = true; continue; } // the removal still waits: not back with the read
+      const mine = phone.get(id);
+      if (mine === undefined) { kept.push(r); continue; } // not on the phone at all (it has not read the company yet): as read
+      if (mine !== r) changed = true;
+      kept.push(mine);
     }
     // made on the phone, not on the server yet
-    for (const [id, r] of had) if (!inRead.has(id) && !removed(id)) { kept.push(r); changed = true; }
-    if (changed) out = { ...(out ?? next), [key]: kept } as DB;
+    for (const [id, r] of phone) if (!inRead.has(id) && acts.get(id) !== "gone") { kept.push(r); changed = true; }
+    if (changed) out = { ...(out ?? next), [list]: kept } as DB;
   }
   return out ?? next;
 }
