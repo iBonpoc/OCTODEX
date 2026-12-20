@@ -54,6 +54,25 @@ const idOf = (r: unknown) => (r && typeof r === "object" && typeof (r as Row).id
 /** ops laid over by their own layer (#812 the modules, #4982 the photos) — they do not stop this one */
 const OWN_LAYER = new Set(["module.op", "photo.add", "photo.remove", "photo.retry", "photo.stage", "file.add", "file.send"]);
 
+/**
+ * Fields only the read may say, never the phone's copy (review of #4998 by shift 65): a property's gate code comes from
+ * property_secrets under RLS (`can_see_gate_code`, the visit's window) and lives in memory only (store.tsx `splitGateCodes`) —
+ * after a restart the phone's copy has none (a tech would lose it), and a copy from yesterday would show it outside the window.
+ */
+const READ_ONLY: { [list: string]: readonly string[] } = { properties: ["gateCode"] };
+function withReadOnly(list: string, mine: unknown, read: unknown): unknown {
+  const fields = READ_ONLY[list];
+  if (!fields || !mine || typeof mine !== "object") return mine;
+  const out: Record<string, unknown> = { ...(mine as Record<string, unknown>) };
+  for (const f of fields) {
+    const v = read && typeof read === "object" ? (read as Record<string, unknown>)[f] : undefined;
+    if (v === undefined) delete out[f];
+    else out[f] = v;
+  }
+  const same = fields.every((f) => out[f] === (mine as Record<string, unknown>)[f]) && Object.keys(out).length === Object.keys(mine as object).length;
+  return same ? mine : out;
+}
+
 export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null): DB {
   const mine = mineOf(outbox, who);
   // second review of #4998: the phone's row carries every change of mine to it — also one of an op NOT in the table (a lead
@@ -91,11 +110,12 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
       if (acts.get(id) === "gone") { changed = true; continue; } // the removal still waits: not back with the read
       const mine = phone.get(id);
       if (mine === undefined) { kept.push(r); continue; } // not on the phone at all (it has not read the company yet): as read
-      if (mine !== r) changed = true;
-      kept.push(mine);
+      const laid = withReadOnly(list, mine, r);
+      if (laid !== r) changed = true;
+      kept.push(laid);
     }
     // made on the phone, not on the server yet
-    for (const [id, r] of phone) if (!inRead.has(id) && acts.get(id) !== "gone") { kept.push(r); changed = true; }
+    for (const [id, r] of phone) if (!inRead.has(id) && acts.get(id) !== "gone") { kept.push(withReadOnly(list, r, undefined)); changed = true; }
     if (changed) out = { ...(out ?? next), [list]: kept } as DB;
   }
   return out ?? next;

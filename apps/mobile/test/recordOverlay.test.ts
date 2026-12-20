@@ -92,6 +92,18 @@ describe("a read from the server under my queued one-record changes (the table)"
     const out = keepQueuedRecords(read, db({ customers: [row(1, "phone")] }), [q("a", { k: "customer.update", id: U(1) }), q("b", { k: "module.op", module: "gutters", kind: "element.save", payload: {} }), q("c", { k: "file.add", id: U(3), customerId: U(1) })], me);
     expect(vs(out, "customers")).toEqual(["phone"]);
   });
+  it("review of #4998: a property's gate code is always the read's — after a restart (none on the phone) and outside the window (none in the read)", () => {
+    const op = { k: "property.update", id: U(7), city: "x" };
+    // after a restart the phone's copy has no code (memory only): the tech still sees the read's
+    const restarted = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server", gateCode: "1234" }] }), db({ properties: [{ id: U(7), v: "phone" }] }), [q("a", op)], me);
+    expect((restarted as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "phone", gateCode: "1234" }]);
+    // yesterday's copy holds a code the read no longer gives (out of can_see_gate_code's window): not shown
+    const outside = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server" }] }), db({ properties: [{ id: U(7), v: "phone", gateCode: "1234" }] }), [q("a", op)], me);
+    expect((outside as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "phone" }]);
+    // made on the phone, not on the server yet: no code until the read gives one
+    const made = keepQueuedRecords(db({ properties: [] }), db({ properties: [{ id: U(7), v: "new", gateCode: "1" }] }), [q("a", { k: "property.save", property: { id: U(7) } })], me);
+    expect((made as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "new" }]);
+  });
   it("laid over a copy already laid over (the phone's copy as the next read) — the same", () => {
     const phone = db({ customers: [row(1, "phone")], tasks: [row(5, "new")] });
     const qs = [q("a", { k: "customer.update", id: U(1) }), q("b", { k: "task.save", task: { id: U(5) } })];
