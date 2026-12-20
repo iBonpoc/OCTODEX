@@ -1,4 +1,5 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
+import { joinAddress } from "@/features/addressLine";
 import { recordOverKeepNumber } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -219,7 +220,7 @@ export default function JobScreen() {
     .map((mid) => memberName(db, mid, t))
     .filter(Boolean)
     .join(", ");
-  const addr = [p?.address, p?.city].filter(Boolean).join(", ");
+  const addr = joinAddress(p?.address, p?.city) ?? "";
   const gate = p ? canSeeGateCode(db, store.role, p.id) : false;
 
   // #4259 (crm review PR2): «⌄» calls and writes the person and the number of the pressed row; the contact row — the main person

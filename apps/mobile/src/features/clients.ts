@@ -2,6 +2,7 @@
  * Client card logic (docs/specs/04-clients-and-properties.md §4, §7): status label, tags, money, search, history,
  * who sees what. Pure — tested in test/clients.test.ts.
  */
+import { joinAddress } from "@/features/addressLine";
 import type { StatusName } from "@octo/design-tokens";
 import { clientMoney } from "@octo/estimating-engine";
 import { peopleOf } from "@/data/people";
@@ -207,7 +208,7 @@ export function clientHistory(db: DB, customerId: ID, role: Role): HistoryItem[]
     : undefined;
   for (const p of added) {
     if (p === together) continue;
-    out.push({ id: `added-p-${p.id}`, at: p.createdAt!, kind: "docs", icon: "home2", title: "client.h.placeAdded", detail: [p.address, p.city].filter(Boolean).join(", "), href: `/property/${p.id}`, by: p.createdBy });
+    out.push({ id: `added-p-${p.id}`, at: p.createdAt!, kind: "docs", icon: "home2", title: "client.h.placeAdded", detail: joinAddress(p.address, p.city) ?? "", href: `/property/${p.id}`, by: p.createdBy });
   }
   return out.filter((x) => !!x.at).sort((a, b) => b.at.localeCompare(a.at));
 }
