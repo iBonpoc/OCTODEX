@@ -5,6 +5,7 @@
 import { useStore } from "@/data/store";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
+import { tFor } from "@/i18n/translate";
 import { useToast } from "@/ui/overlays";
 import { companyForPortal } from "@/cloud/portal";
 import { APP_NAME } from "@/config/product";
@@ -23,7 +24,8 @@ export function useWorkOrder(): (jobId: ID, visitId?: ID) => Promise<void> | und
     // #4901 (rule 7): the crew's paper in the crew's language (the first of the visit's crew whose language is known), else mine
     const html = workOrderHtml(w, companyForPortal(db, store.companyName ?? APP_NAME), { lang: w.language ?? lang });
     // a visit's paper: its day in the file name too («Наряд JOB-0001 12-14-2026») — two visits' files do not collide
-    const name = [t("wo.title"), w.number, w.visitDay ? docDay(w.visitDay).replace(/\//g, "-") : ""].filter(Boolean).join(" ");
+    // the file is the crew's paper too: its name in the paper's language
+    const name = [tFor(w.language ?? lang)("wo.title"), w.number, w.visitDay ? docDay(w.visitDay).replace(/\//g, "-") : ""].filter(Boolean).join(" ");
     return saveEstimatePdf(html, name).catch(() => {
       toast.show(t("err.pdfSave"));
     });

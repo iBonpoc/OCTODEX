@@ -57,7 +57,7 @@ exports.run = async (h) => {
 
   // #4901: the visit's crew speaks Spanish — the paper is in Spanish (the app stays Russian)
   const raw2 = JSON.parse(await p.evaluate(() => localStorage.getItem("octo.db.v5")));
-  raw2.db.visits = raw2.db.visits.map((v) => (v.id === "v7" ? { ...v, assigneeIds: ["m-dima"] } : v));
+  raw2.db.visits = raw2.db.visits.map((v) => (v.id === "v7" ? { ...v, techId: "m-dima", assigneeIds: ["m-dima"] } : v));
   await h.seed("octo.db.v5", raw2);
   await h.go("/visit/v7");
   const esPaper = await paper(() => visitAct(p, "visit-act-work-order"));

@@ -80,7 +80,9 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
   const next = asked ?? visits[0];
   const gateOk = !!p && canSeeGateCode(db, role, p.id, now);
   const crewIds = next ? next.assigneeIds ?? (next.techId ? [next.techId] : []) : [];
-  const crewLanguage = crewIds.map((id) => db.members.find((m) => m.id === id)?.language).find((l): l is DocLang => !!l);
+  // #4901: a stable order — the visit's lead tech first, then the crew as listed; the first whose language is known
+  const langOrder = next ? [...new Set([...(next.techId ? [next.techId] : []), ...crewIds])] : [];
+  const crewLanguage = langOrder.map((id) => db.members.find((m) => m.id === id)?.language).find((l): l is DocLang => !!l);
   return {
     number: j.number,
     title: j.title,
