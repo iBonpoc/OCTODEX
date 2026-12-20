@@ -4,6 +4,8 @@
  * - «＋ Раздел» in an empty estimate shows the new section with its name field (code review: it used to be made unseen);
  * - «Вариант» is in the editor's «⋯».
  */
+const { useFontScale } = require("../fontScale.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -28,4 +30,17 @@ exports.run = async (h) => {
   await tid("est-add-section").getByRole("button").click();
   await p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect((await p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").count()) === 1, "the new section's name field is on the screen");
+
+  // the bigger system text on a phone (#4892): the four words do not fit a quarter — two rows of two, no «…» (DS §4.3)
+  const small = (p.viewportSize()?.width ?? 0) < 480;
+  await useFontScale(p, 1.25);
+  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await tid("est-empty").waitFor({ timeout: 8000 });
+  const [n2, c2, s2, t2] = [await box("est-add-new"), await box("est-add-catalog"), await box("est-add-section"), await box("est-from-template")];
+  const cut = await p.evaluate(() => ["est-add-new", "est-add-catalog", "est-add-section", "est-from-template"].some((id) => {
+    const el = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getBoundingClientRect().height > 0);
+    return [...el.querySelectorAll("*")].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflow !== "visible");
+  }));
+  h.expect(!cut, "bigger text: no word is cut («…») in the row of four");
+  if (small) h.expect(Math.abs(mid(n2) - mid(c2)) < 2 && Math.abs(mid(s2) - mid(t2)) < 2 && mid(s2) > mid(n2) + 10, "bigger text on a phone: two rows of two");
 };
