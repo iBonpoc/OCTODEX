@@ -25492,6 +25492,19 @@ select tst.ok(exists (select 1 from jsonb_array_elements(public.portal_change_or
                        where i ->> 'kind' = 'final' and (i ->> 'pending')::boolean),
   'T4918 a payment on its way: pending');
 reset role;
+-- the early answers stay without job_total: a deleted change order, a cancelled job, a closed company (fixtures past the triggers)
+set session_replication_role = replica;
+savepoint t4918_a;
+update public.change_orders set deleted_at = now() where id = tst.co_id('918', 'a2');
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a deleted change order: no job_total');
+rollback to savepoint t4918_a;
+update public.jobs set status = 'cancelled' where id = tst.co_id('918', '31');
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a cancelled job: no job_total');
+rollback to savepoint t4918_a;
+update public.companies set closed_at = now() where id = tst.co_id('918', '01');
+select tst.ok((select not (r ? 'job_total') and r ->> 'status' = 'closed' from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a closed company: no job_total');
+rollback to savepoint t4918_a;
+set session_replication_role = origin;
 -- the office ends the link: no job_total
 reset role; select tst.co_as('918', '12'); set role authenticated;
 select public.revoke_change_order_link(tst.co_id('918', 'a2')) is not null as t4918_rev;

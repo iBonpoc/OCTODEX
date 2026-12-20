@@ -95,7 +95,8 @@ begin
                              and i.status <> 'void' and i.deleted_at is null), '[]'::jsonb),
     'credit_notes_cents', coalesce((select sum(n.amount_cents) from public.credit_notes n
                                       join public.change_orders x on x.id = n.change_order_id and x.company_id = n.company_id
-                                     where x.job_id = j.id and n.company_id = co.company_id and x.seq < co.seq), 0));
+                                     where x.job_id = j.id and n.company_id = co.company_id and x.seq < co.seq
+                                       and x.status = 'approved' and x.deleted_at is null), 0));
   return jsonb_build_object(
     'credit_note', v_cn,
     'status', co.status, 'number', co.number, 'reason', nullif(btrim(app.co_text_clean(co.reason, true)), ''),
