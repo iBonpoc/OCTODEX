@@ -137,7 +137,7 @@ describe("unit:purchaseOrders — statuses and rights (map §5)", () => {
 describe("unit:purchaseOrders — server rows", () => {
   it("an order there and back (costs only when read)", () => {
     const ord: PurchaseOrder = {
-      id: "o1", status: "sent", revision: 2, fulfillment: "pickup", printPrices: false, createdAt: "2026-11-08T00:00:00Z", supplierId: "s1", jobId: "j1",
+      id: "o1", status: "sent", revision: 2, fulfillment: "pickup", printPrices: false, taxRatePpm: 95000, createdAt: "2026-11-08T00:00:00Z", supplierId: "s1", jobId: "j1",
       supplierName: "ABC (test)", sentAt: "2026-11-08T01:00:00Z",
       lines: [{ id: "l1", position: 0, name: "Hanger", qty: "2", unit: "box", receivedQty: "0", checkPack: false, bomQty: "65", catalogItemId: "hanger", costCents: 1850 }],
     };
