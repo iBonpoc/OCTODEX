@@ -25122,5 +25122,51 @@ select tst.ok((select locale = 'en' from public.users where id = 'a4930000-0000-
 rollback;
 \echo 'T4929 / T4930 the profile language: erased with the account, checked at sign-up ok'
 
+-- ---------------------------------------------------------------- T4846 (20261220100000): the client's link only for the sales person's own deal
+-- security-check on PR #4844: send_estimate / estimate_link gave the salesman the live token of ANOTHER person's estimate — by it
+-- portal_estimate opens the invoices, payments, the contract total and the client's contacts (closed for sales in #2075).
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c4846000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4846 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4846000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', '4846 Link St', 'Pasadena');
+-- 1: the office's estimate (not the salesman's deal); 2: the salesman's own (created_by = sales_a); both already sent, with a live link
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by, status) values
+  ('0e484600-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 office', 'a0000000-0000-0000-0000-000000000002', 'sent'),
+  ('0e484600-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 own', 'a0000000-0000-0000-0000-000000000005', 'sent'),
+  ('0e484600-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 office draft', 'a0000000-0000-0000-0000-000000000002', 'draft');
+select tst.set_token('0e484600-0000-4000-8000-000000000001', 't4846-office-token-aaaaaaaaaaaa');
+select tst.set_token('0e484600-0000-4000-8000-000000000002', 't4846-own-token-bbbbbbbbbbbbbbb');
+:as_sales_a
+select tst.fails_like($q$select public.send_estimate('0e484600-0000-4000-8000-000000000001')$q$, '%only the office or the director sends an estimate%',
+  'T4846 a salesman gets no link of another person''s estimate by send_estimate');
+select tst.fails_like($q$select public.estimate_link('0e484600-0000-4000-8000-000000000001')$q$, '%only the office or the director manages the client link%',
+  'T4846 … nor by estimate_link');
+select tst.ok(public.send_estimate('0e484600-0000-4000-8000-000000000002') = 't4846-own-token-bbbbbbbbbbbbbbb', 'T4846 his own deal: send_estimate gives the link');
+select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000002') = 't4846-own-token-bbbbbbbbbbbbbbb', 'T4846 his own deal: estimate_link gives the link');
+-- the text is the same as for an estimate that does not exist (nothing about whose it is)
+select tst.fails_like($q$select public.estimate_link('0e484600-0000-4000-8000-0000000000ff')$q$, '%only the office or the director manages the client link%',
+  'T4846 a missing estimate: the same refusal');
+-- the refusal comes BEFORE any write: another's draft stays a draft, and the phone's own token (p_token) is not stored
+select tst.fails_like($q$select public.send_estimate('0e484600-0000-4000-8000-000000000003', 't4846-sales-own-token-cccccccc')$q$, '%only the office or the director sends an estimate%',
+  'T4846 a salesman sending another''s draft with his own token: refused');
+:as_super
+select tst.ok((select status = 'draft' from public.estimates where id = '0e484600-0000-4000-8000-000000000003')
+          and not exists (select 1 from app.estimate_tokens where estimate_id = '0e484600-0000-4000-8000-000000000003'),
+  'T4846 … nothing was written: still a draft, no link stored');
+:as_office_a
+select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000001') = 't4846-office-token-aaaaaaaaaaaa', 'T4846 the office still gets any link (estimate_link)');
+select tst.ok(public.send_estimate('0e484600-0000-4000-8000-000000000001') = 't4846-office-token-aaaaaaaaaaaa', 'T4846 the office still gets any link (send_estimate)');
+select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000002') = 't4846-own-token-bbbbbbbbbbbbbbb', 'T4846 the office: the salesman''s estimate too');
+:as_owner_b
+select tst.fails($q$select public.estimate_link('0e484600-0000-4000-8000-000000000001')$q$, 'T4846 another company: no link');
+:as_super
+set role anon;
+select tst.fails($q$select public.send_estimate('0e484600-0000-4000-8000-000000000002')$q$, 'T4846 anon has no EXECUTE (send_estimate)');
+select tst.fails($q$select public.estimate_link('0e484600-0000-4000-8000-000000000002')$q$, 'T4846 anon has no EXECUTE (estimate_link)');
+reset role;
+rollback;
+\echo 'T4846 the client link of an estimate: sales only on their own deal ok'
+
 \echo 'ALL TESTS PASSED'
 
