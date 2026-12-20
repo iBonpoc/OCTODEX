@@ -1,11 +1,9 @@
 /**
  * e2e 4751 — the estimate card's bottom bar on a phone (#4692, SPEC «Вёрстка шаблона»).
  * С1. ДАНО отправленная смета e6, директор. КОГДА телефон (390). ТОГДА внизу панель `est-bar`: Call · Text · Route клиента
- *     (`est-contact-call/sms/map`) и жёлтая «Напомнить» (`est-send`) — под вкладками разделов; строки клиента (`est-contact`) нет;
- *     в итоге (`est-summary`) кнопок шага нет — «Подписать здесь» это вкладка полосы.
- * С2. ДАНО то же. КОГДА 820 / 1280. ТОГДА панели нет, «Напомнить» и «Подписать здесь» — пара в итоге, строка клиента на месте.
- * С3. ДАНО смета e6 на 390. КОГДА «Подпись на месте». ТОГДА панель убрана (площадка подписи — на весь экран), строка клиента не
- *     возвращается и вкладки разделов не двигаются.
+ *     (`est-contact-call/sms/map`) и жёлтая «Напомнить» (`est-send`); строки клиента (`est-contact`) нет; кнопки «Подписать здесь» нет.
+ * С2. ДАНО то же. КОГДА 820 / 1280. ТОГДА панели нет, «Напомнить» — под строкой действий (1280 — в правой колонке), строка клиента на месте.
+ * С3. ДАНО смета e6 на 390. КОГДА прокрутка к подписи в конце сметы (#4822 п.Б). ТОГДА панель на месте, строки клиента нет.
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -15,32 +13,32 @@ exports.run = async (h) => {
   const tid = (id) => vis(id).first();
 
   await h.go("/estimate/e6");
-  await tid("est-summary").waitFor({ timeout: 8000 });
+  await tid("est-act-related").waitFor({ timeout: 8000 });
   if (w < 820) {
     await tid("est-bar").waitFor({ timeout: 5000 });
     for (const id of ["est-contact-call", "est-contact-sms", "est-contact-map"]) h.expect((await vis(id).count()) === 1, `С1: «${id}» is a button of the bar, once`);
     h.expect((await vis("est-contact").count()) === 0, "С1: no client's row on a phone — the bar holds Call · Text · Route");
     const bar = await tid("est-bar").boundingBox();
     const send = await tid("est-send").boundingBox();
-    const secs = await tid("estimate-screen-sections").boundingBox();
-    h.expect(send.y >= bar.y - 1 && send.y > secs.y, `С1: «Напомнить» is the bar's yellow button, under the strip (${send.y} / ${bar.y} / ${secs.y})`);
+    const row = await tid("est-act-related").boundingBox();
+    h.expect(send.y >= bar.y - 1 && send.y > row.y, `С1: «Напомнить» is the bar's yellow button (${send.y} / ${bar.y})`);
     h.expect(/Напомнить/.test((await tid("est-send").innerText()) || ""), "С1: the sent estimate's step is «Напомнить»");
-    // one step — one place (design review 19.12, rule 34): no step button in the summary; «Подписать здесь» is the strip's tab
-    h.expect((await vis("est-sign-here").count()) === 0 && (await vis("estimate-screen-sections-sign").count()) === 1, "С1: no «Подписать здесь» button in the summary — it is the strip's tab");
+    // one step — one place (rule 34); #4822 п.Б: no «Подписать здесь» button — the signature is at the end of the estimate
+    h.expect((await vis("est-sign-here").count()) === 0, "С1: no «Подписать здесь» button");
     await h.shot("bar");
-    // С3: the signature section gives the pad the whole screen
-    const strip = await tid("estimate-screen-sections").boundingBox();
-    await tid("estimate-screen-sections-sign").click();
+    // С3: the signature at the end, the bar stays (no section of its own any more)
+    await tid("onsite-sign").scrollIntoViewIfNeeded();
     await tid("sign-client-doc").waitFor({ timeout: 4000 });
-    h.expect((await vis("est-bar").count()) === 0 && (await vis("est-contact").count()) === 0, "С3: no bar and no client's row on «Подпись на месте»");
-    const strip2 = await tid("estimate-screen-sections").boundingBox();
-    h.expect(Math.abs(strip.y - strip2.y) <= 1, `С3: the strip does not move (${strip.y} → ${strip2.y})`);
+    h.expect((await vis("est-bar").count()) === 1 && (await vis("est-contact").count()) === 0, "С3: at the signature the bar stays, no client's row");
   } else {
     h.expect((await vis("est-bar").count()) === 0, "С2: no bottom bar from 820");
     await tid("est-contact").waitFor({ timeout: 5000 });
-    const sum = await tid("est-summary").boundingBox();
     const send = await tid("est-send").boundingBox();
-    h.expect(send.y >= sum.y - 1 && send.y + send.height <= sum.y + sum.height + 1, "С2: «Напомнить» stands in the summary");
-    h.expect((await vis("est-sign-here").count()) === 1, "С2: «Подписать здесь» is the pair's second");
+    const row = await tid("est-act-related").boundingBox();
+    if (w >= 1280) {
+      const side = await tid("estimate-screen-side").boundingBox();
+      h.expect(send.x >= side.x - 1 && send.x + send.width <= side.x + side.width + 1, "С2: 1280 — «Напомнить» stands in the right column");
+    } else h.expect(send.y > row.y, "С2: 820 — «Напомнить» stands under the row of actions");
+    h.expect((await vis("est-sign-here").count()) === 0, "С2: no «Подписать здесь» button — the signature is at the end");
   }
 };

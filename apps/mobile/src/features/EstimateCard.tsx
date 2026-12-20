@@ -48,7 +48,10 @@ import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { ContactRow } from "@/ui/contactRow";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
-import { HeadSummary } from "@/ui/headSummary";
+import { MainStep } from "@/ui/mainStep";
+import { type IconRowItem } from "@/ui/iconRow";
+import { useDevice } from "@/theme/ThemeProvider";
+import { estimateHeadTitle } from "@/features/estimateHeadTitle";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
 import { clientListAddress } from "@/features/clientListAddress";
@@ -333,39 +336,38 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
   );
 }
 
-type EstSection = "doc" | "sign";
-type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink" | "changeOrder";
+type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
 
 /**
  * «Смета — просмотр» — the Object template (DS §12.11 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.8, object-cards «Смета»).
  * The screen's one job: bring the estimate to a signature and a deposit — «Отправить → Подписать → Задаток».
- * ObjectHeader («EST-0006 · название», «статус · сумма · задаток» once, the client ›; ⌄ — the address, the facts, the margin, the
- * direction) → IconRow: SMS · Почта · Ссылка · PDF · Изменить → ONE main step by the state (a 40 button by its words, the reason
- * under it): draft → «Отправить клиенту»; sent → «Напомнить»; signed by the client → «Подписать договор»; approved → «Взять задаток
- * · $X» or «Запланировать работу»; none after that → the sections «Смета · Подпись на месте» (the client signs on this phone —
- * there the signature's own button is the step, the screen draws no other). «⋯»: «Подписать здесь», «Как видит клиент»,
- * «Сохранить как шаблон», «Не подписывать — изменить», «Отказать», «Отозвать ссылку» (red, last).
+ * #4822 п.Б (founder 19.12, макет «как есть | как будет» одобрен): the head is two lines — «Смета · EST-0001 · ◷ Отправлена» over
+ * the work with the SHORT address («Roof repair · 6121 Glade Ave»), the facts one quiet line under it («$895.86 · маржа 63%»); the row of
+ * actions «Изменить · Открыть PDF · Связано» (the drawing is a row of «Связано» only, never a tile of its own); «Направление» a row of
+ * the facts' group; no «Итого» card and no tabs — the lines, their total and, at the very end, the signature (the client's on site,
+ * the company's countersignature). ONE main step by the state: draft → «Отправить клиенту»; sent → «Напомнить»; signed by the client →
+ * «Подписать договор» (the saved signature; none — the pad at the end is the step); approved → «Запланировать работу».
+ * «⋯»: «Написать письмо», «Копировать ссылку», «Как видит клиент», «Сохранить как шаблон», «Не подписывать — изменить», «Отказать»,
+ * «Отозвать ссылку» (red, last).
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { store, db, t, tn, money, day, toast, method, setMethod, maySend, setSendOpen, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
-  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the summary
+  const { store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
   const footerOn = useFooterShown();
-  const [section, setSection] = useState<EstSection>("doc");
+  const { device } = useDevice();
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
-  // #4435 (DS §12.2а): the estimate's row of actions — a module's place «estimate» («Чертёж» of a drawing); «Изменить» comes with #4436
-  const mods = placeActions("estimate", db.company, { role: store.role, estimateId: e.id, estimate: e }, undefined, db.moduleData);
-  const modPress = useModulePress(mods);
+  // #4822 п.Б: «Связано» of the row of actions opens the header's panel (the client's people, the place, «Связано» with the drawing)
+  const [relOpen, setRelOpen] = useState(false);
+  // #4822 п.Б (crm review): the client ticked the consent at the end — the phone is in their hands: the office bar (its step, the
+  // client's Call · Text · Route) steps aside, as it did on the old «Подпись на месте» tab
+  const [signing, setSigning] = useState(false);
   const planner = canPlan([store.role]);
   const visits = job ? db.visits.filter((v) => v.jobId === job.id) : [];
   const mine = mySignature(db, db.me);
   const signer = canCountersign(db, db.me);
   const manage = canManageLinkAs(db, db.me, store.role);
   const a = e.approval;
-  // the client signs on this phone: an unsigned universal estimate; the company signs: one the client signed (S8b)
-  const signHere = universal && (e.status === "draft" || e.status === "sent");
   const countersign = universal && e.status === "awaiting_countersign";
-  const sections: { key: EstSection; label: string }[] = signHere || countersign ? [{ key: "doc", label: t("proto.est.sec.doc") }, { key: "sign", label: t(countersign ? "proto.est.sec.countersign" : "proto.est.sec.sign") }] : [];
-  const onSign = sections.length > 0 && section === "sign";
   const toSchedule = e.status === "approved" && !!job && visits.length === 0 && planner;
   // the fact after the status «Отправлена» — never the word twice (#4074, design review #4066)
   const sentOn = e.sentAt ? t("est.head.sentOn", { date: day(e.sentAt) }) : undefined;
@@ -380,54 +382,36 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         : remind.days === 0
           ? t("est.head.sentToday")
           : tn("est.head.sentAgo", remind.days);
+  const clientSigned = a?.at ? t("est.countersign.clientSigned", { name: a.signerName, date: day(a.at) }) : t("est.countersign.clientSignedNoDate");
 
-  // ONE main step by the state (object-cards «Смета»), always under the header (спека 68 В1 (а), #2997): it stands on both
-  // sections, so the strip under it never moves; in «Подпись на месте» the signature's own button is the yellow one — the step is quiet there
-  const mainOf = (): MainAction | undefined =>
-    canSend
-      ? e.status === "sent"
-        ? // #4019 (DS §12.13.0 «Шаги по типам»): the sent estimate's main step is «Напомнить» — filled; the days are the head's fact
-          { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: sentReason, testID: "est-send" }
-        : draftWentOut(e)
-          ? // #3160: it went out before and was edited — the client has the older version (the chip: «Изменена после отправки»)
-            { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
-          : { label: t("ue.send"), onPress: () => setSendOpen(true), reason: t("proto.est.reason.notSeen"), testID: "est-send" }
-      : countersign && signer
-        ? {
-            label: t("est.countersign.sign"),
-            // the saved signature signs at once («Отменить» on the toast); none yet — the pad in «Подпись»
-            onPress: mine
-              ? () => {
-                  haptics.success();
-                  toast.show(store.online ? t("est.countersign.done") : t("offline.queued"), store.countersignEstimate(e.id, { savedId: mine.id }));
-                }
-              : () => setSection("sign"),
-            reason: a?.at ? t("est.countersign.clientSigned", { name: a.signerName, date: day(a.at) }) : t("est.countersign.clientSignedNoDate"),
-            testID: "est-countersign-main",
-          }
-        : toSchedule
-          ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" }
-          : undefined;
-  const step = mainOf();
-  // #4015 PR 5: on «Подпись компании» the pad's own «Подписать договор» is the step — the summary does not say it a second time
-  // (on 1280 the two stood one beside the other); its cell leads back to «Смета», so the pair keeps its height
-  const main: MainAction | undefined =
-    onSign && countersign && step?.testID === "est-countersign-main" ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : step;
-  // a second step goes into «⋯» on an object: «Подписать здесь» — the client is beside you
-  // #4093 п.б (founder 11.12: «нигде нет места, где я могу поставить подпись»): on an unsigned estimate «Подписать здесь» always
-  // stands; when it cannot be done yet it is grey with the reason under the pair — no right to sign contracts, a draft only the
-  // office sends first, lines without a price (#4134) — never hidden
-  const signWhy = !signHere ? undefined : !canCountersign(db, db.me) ? t("est.countersign.noRightOnSite") : !canSignDraftOnSite(store.role, e.status) ? t("est.signOnSite.afterSend") : undefined;
-  const signSecond: MainAction | undefined = signHere && !onSign ? { label: t("proto.est.second.signHere"), onPress: () => setSection("sign"), testID: "est-sign-here" } : undefined;
-  // #4015 PR 5: on «Подпись на месте» the pair keeps its two cells (on 390 a column — one leaving would move the strip by a row,
-  // #2363): the second there leads back to «Смета»
-  const second: MainAction | undefined = signSecond ?? (onSign && signHere ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : undefined);
+  // ONE main step by the state (object-cards «Смета», спека 68 В1 (а), #2997)
+  const step: MainAction | undefined = canSend
+    ? e.status === "sent"
+      ? // #4019 (DS §12.13.0 «Шаги по типам»): the sent estimate's main step is «Напомнить» — filled
+        { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: sentReason, testID: "est-send" }
+      : draftWentOut(e)
+        ? // #3160: it went out before and was edited — the client has the older version (the chip: «Изменена после отправки»)
+          { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
+        : { label: t("ue.send"), onPress: () => setSendOpen(true), reason: t("proto.est.reason.notSeen"), testID: "est-send" }
+    : countersign && signer && mine
+      ? {
+          label: t("est.countersign.sign"),
+          // the saved signature signs at once («Отменить» on the toast); none yet — the pad at the end of the estimate is the step
+          onPress: () => {
+            haptics.success();
+            toast.show(store.online ? t("est.countersign.done") : t("offline.queued"), store.countersignEstimate(e.id, { savedId: mine.id }));
+          },
+          reason: clientSigned,
+          testID: "est-countersign-main",
+        }
+      : toSchedule
+        ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" }
+        : undefined;
+  // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
+  const why = step?.reason ?? (countersign ? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
 
   const who = customer?.name ?? "";
-  const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
-  // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name (the work is the big title) and the address; ☎ · SMS · маршрут;
-  // the tap opens the client (it was the row of icons «Позвонить · SMS · Почта · PDF» and «Клиент › · задаток» under the name).
-  // The e-mail and the PDF are in «⋯»; nothing here sends the estimate — sending is the summary's step and its sheet
+  // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name and the address; ☎ · SMS · маршрут; the tap opens the client
   const mail = mailtoHref(customer?.email);
   const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
   const addr = customer ? clientListAddress(customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
@@ -436,29 +420,26 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       testID="est-contact"
       // DS §12.13.0 п.3: the name — the big title is the work, not the person (the invoice shows the phone: its big title is the client)
       title={who || customer.phone}
-      // #4259 (founder via #4093 п.1): the address is in «⌄» on the estimate; the route circle still takes it
       initials={initialsOf(who)}
       kind="document"
       contact={{ phone: customer.phone, email: customer.email, addr }}
       onOpen={canOpen(store.role, `/client/${customer.id}`) ? () => router.push(`/client/${customer.id}`) : undefined}
     />
   ) : null;
+  // #4822 п.Б (DS §12.2а): «Изменить» and «Открыть PDF» are the row's, not «⋯»'s
   const moreList: MoreAction = [
-    // #4093 п.б (founder 11.12: «кнопка PDF у нас почему-то где-то в жопе»): the PDF is the summary's round «PDF», not in «⋯»
-    ...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
+    ...actions.filter((x) => x.key !== "pdf" && x.key !== "edit").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
     // DS §12.13.0 part 3: the e-mail is not in the head — the phone's own mail app to the client, from «⋯»
     ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, place: "send" as const, testID: "est-client-mail" }] : []),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
     ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, place: "send" as const, testID: "est-act-copy-link" }] : []),
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
     ...(e.status === "approved" && job && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
-    // «Подписать здесь» keeps its place in «⋯» when «Позвонить» holds the second step; 
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
   ];
   const onMore = (k: string) => {
     const key = k as EstMore;
     if (key === "reopen" || key === "decline") return setAsk(key);
-    if (key === "signHere") return setSection("sign");
     if (key === "changeOrder") {
       if (job) router.push(`/job/${job.id}?co=1`);
       return;
@@ -474,17 +455,18 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     act(key);
   };
 
-  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the estimate's place (its route), «Связано», «Действует до»;
-  // no title (the head says it), no sums, no margin (the summary's line) and no direction (the card's row)
+  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the estimate's place (its route), «Связано» (the lead, the
+  // drawing — #4822 п.1: its only place), «Действует до»
   const place = property ?? null;
   const details = (
     <ObjectFold
       testID="est-fold"
-      people={customer ? peopleOf(customer) : []}
+      // #4822 п.Б (design review): «Связано» is the related things only — the address (full), the lead, the drawing, the job…; the
+      // client's phones and the route are the contact row / the bar's Call · Text · Route — not twice (rule 34)
+      people={[]}
       name={who}
-      places={place ? [{ id: place.id, title: propertyTitle(place), sub: place.city || undefined, addr: [place.address, place.city].filter(Boolean).join(", ") }] : []}
-      // the client is the contact row right under the panel (it opens the client) — not twice (design review PR1)
-      related={{ of: { type: "estimate", id: e.id }, hide: ["estimate", "property", "customer"] }}
+      places={[]}
+      related={{ of: { type: "estimate", id: e.id }, hide: ["estimate", "customer"] }}
       facts={
         e.validUntil && (e.status === "draft" || e.status === "sent") ? (
           <ListGroup>
@@ -494,73 +476,71 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       }
     />
   );
+  // #4822 п.Б (DS §12.2а): the row of actions in one order — «Изменить» first, then «Открыть PDF», «Связано»
+  const rowActs: IconRowItem[] = [
+    ...(canEdit ? [{ icon: "pencil" as const, label: t("ue.edit"), a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" }] : []),
+    ...(universal ? [{ icon: "doc" as const, label: t("ue.pdf"), a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-act-pdf" }] : []),
+    { icon: "link" as const, label: t("card.fact.links"), a11y: t("card.fact.links"), onPress: () => setRelOpen((o) => !o), testID: "est-act-related" },
+  ];
 
-  // DS §12.13.0 part 4 (#4015 PR 5): the total once (it stood in the line under the name), under it the deposit and the options; the
-  // steps as a pair — the second on the left («Подписать здесь»), the main on the right; in «Подпись на месте» the signature's own
-  // button is the yellow one, the head's main is quiet (`filledBelow`)
+  // #4134 (DS §8 «Строки без цены»): lines without a price — «Без цены» instead of $0.00, the send greyed by its check and one banner
+  // at the top with the way out; the sums stay the engine's (`e.totalCents`, the $0 lines add nothing)
   const options = universal ? (e.doc?.options.length ?? 0) : 0;
-  // #4134 (DS §8 «Строки без цены», §12.13.0 ч.4; design- and crm-reviewer, variant В): lines without a price — «Без цены» instead
-  // of $0.00 (the shown option's lines), the send and the on-site signing greyed in place (they are forbidden, П23.9) and one banner
-  // under the summary with the way out; the sums stay the engine's (`e.totalCents`, the $0 lines add nothing)
   const np = universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
   const held = !!np && np.all > 0;
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
-  const heldStep = (id: string) => held && (id === "est-send" || id === "est-sign-here");
-  // #4093 п.б: no step of its own (a draft the office sends, on the technician's phone) — «Подписать здесь» takes the step's place
-  // (quiet, greyed with its reason): it is never hidden on an unsigned estimate
-  const headMain = main ?? signSecond;
-  const headSecond = main ? second : undefined;
-  const signShownGrey = [headMain, headSecond].some((x) => x?.testID === "est-sign-here") && (!!signWhy || heldStep("est-sign-here"));
-  // #4692: the main step moves into the bar's yellow button; a held / greyed step and the signature pad's own button stay in the summary
-  const barMode = footerOn && !!customer && !!main && !heldStep(main.testID) && main.testID !== "est-sign-back";
-  const inBar = barMode && !onSign;
-  // with the bar the summary holds no step button at all (design review 19.12, rule 34: one step — one place): the step is the bar's, «Подписать здесь» is the strip's tab «Подпись на месте»
-  const sumMain = barMode ? undefined : headMain;
-  const summary = (
-    <HeadSummary
-      testID="est-summary"
-      label={t("ue.total")}
-      figure={shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents)}
-      note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
-      main={sumMain ? { label: sumMain.label, onPress: sumMain.onPress, testID: sumMain.testID, idle: heldStep(sumMain.testID), disabled: sumMain.testID === "est-sign-here" && !!signWhy, outline: sumMain.testID === "est-sign-here" } : null}
-      second={headSecond && !barMode ? { label: headSecond.label, onPress: headSecond.onPress, testID: headSecond.testID, disabled: heldStep(headSecond.testID) || (headSecond.testID === "est-sign-here" && !!signWhy) } : null}
-      // #4259 (founder via #4093): the margin — a line of the summary, only for who sees costs (`margin` is null for the others);
-      // not counted — the warn line with the way to the lines without a cost (the editor), for who edits the estimate
-      row={
-        margin?.kind === "pct"
-          ? { label: t("est.margin", { p: margin.pct }), testID: "est-margin" }
-          : margin?.kind === "missing"
-            ? { label: t("est.marginNoCost", { n: margin.lines }), tone: "warn", onPress: canEdit ? () => router.push(`/estimate/new?id=${e.id}&noCost=1`) : undefined, testID: "est-margin-missing" }
-            : null
-      }
-      // the greyed «Подписать здесь» says why under the pair (#4093 п.б)
-      reason={signShownGrey && !barMode ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
-      // #4093 п.б: the PDF — a round «PDF» at the pair's end, the same before and after the signature (the signed one carries it)
-      square={universal ? { icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-pdf" } : null}
-      filledBelow={onSign}
-      // the second is «Подписать здесь» on «Смета» and «Смета» on «Подпись на месте»: one layout for both, the strip stands still
-      layoutLabels={signHere ? [t("proto.est.second.signHere"), t("proto.est.sec.doc")] : undefined}
-    />
-  );
+  // #4822 п.7: the total is one quiet line under the title — «$895.86 · депозит $89.59 · маржа 63%» (the margin only for who sees costs)
+  const factsLine = [
+    shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents),
+    shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined,
+    e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined,
+    options > 1 ? t("ue.nOptions", { n: options }) : undefined,
+    margin?.kind === "pct" ? t("est.margin", { p: margin.pct }) : undefined,
+  ]
+    .filter((x): x is string => !!x)
+    // one sentence: the words after the sum go on in small letters («$895.86 · маржа 63%», макет #4822)
+    .map((x, i) => (i === 0 ? x : x.charAt(0).toLocaleLowerCase() + x.slice(1)))
+    .join(" · ");
 
   const doc = e.doc;
   const docView = (() => {
     if (!universal || !doc) return <LegacyBody e={e} />;
     if (e.status === "approved" && a) return <ApprovedCard e={e} jobId={job?.id} noPlan={toSchedule} />;
-    if (e.status === "declined") return (
-      <>
-        <DeclinedCard e={e} />
-        <EstimateView doc={clientDoc(doc)} optionId={mainOption(doc).id} addonIds={[]} readOnly terms={clientTerms(db, e)} />
-      </>
-    );
-    // signed by the client: what they chose; unsigned: the document as the client will read it (no hidden $0 lines, no costs)
-    return <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} noPriceMarks={held ? noPriceIds(doc) : undefined} />;
+    if (e.status === "declined")
+      return (
+        <>
+          <DeclinedCard e={e} />
+          <EstimateView doc={clientDoc(doc)} optionId={mainOption(doc).id} addonIds={[]} readOnly terms={clientTerms(db, e)} />
+        </>
+      );
+    // signed by the client: the company signs it — this status's one job, so its pad comes FIRST (crm review: never a long scroll to
+    // the next step), then what the client chose; a saved signature is the step (the bar), the card keeps only «draw another»
+    if (countersign)
+      return (
+        <>
+          <CountersignCard e={e} onAsk={setAsk} savedInStep={step?.testID === "est-countersign-main"} />
+          <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} />
+        </>
+      );
+    if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} onActive={setSigning} />;
+    return <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} />;
   })();
-  // #2363 (founder 21.11: «кнопка „Отправить клиенту“ сдвигает контент»): with the «Смета · Подпись на месте» strip the step lived
-  // ABOVE the strip and left on «Подпись» — the strip and all under it jumped 79 pt. Now the step is the first thing of «Смета»
-  // itself, under the strip (ObjectScreen `mainBelowSections`): the strip stands still on both sections
+  const factsShown = db.serviceCategories.length > 0 || margin?.kind === "missing";
+  // #4134 (variant В): lines without a price — the send stands greyed in place (the banner says why); on a phone it is not the bar's
+  // yellow button then, it stands greyed at the top of the content
+  const off = held && step?.testID === "est-send";
+  const shownStep: MainAction | undefined = step && off ? { ...step, disabled: true } : step;
   const body = (
     <>
+      {off && footerOn && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
+      {held ? (
+        // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
+        canEdit && store.role !== "tech" ? (
+          <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("est.np.action"), onPress: () => router.push(`/estimate/new?id=${e.id}`) }} />
+        ) : (
+          <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
+        )
+      ) : null}
       {notes.map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} />
       ))}
@@ -571,26 +551,40 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           </T>
         </View>
       ) : null}
-      {/* #4259 (founder via #4093): «Направление» — a row of the estimate's card, out of «⌄» (T2, S16: read-only once signed) */}
-      {onSign ? null : (
-        <View testID="est-direction">
-          <ServiceCategoryRow value={e.serviceCategoryId} readOnly={!canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
+      {/* #4822 п.2: «Направление» — a row of the estimate's facts (one frame), not a card of its own; the margin not counted — the warn
+          row with the way to the lines without a cost (the editor), for who edits the estimate */}
+      {factsShown ? (
+        <View testID="est-facts">
+          <ListGroup>
+            <ServiceCategoryRow group value={e.serviceCategoryId} readOnly={!canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
+            {margin?.kind === "missing" ? (
+              <GroupRow
+                compact
+                testID="est-margin-missing"
+                lead={{ icon: "alert", tone: "warn" }}
+                title={t("est.marginNoCost", { n: margin.lines })}
+                wrap
+                chevron={canEdit}
+                onPress={canEdit ? () => router.push(`/estimate/new?id=${e.id}&noCost=1`) : undefined}
+              />
+            ) : null}
+          </ListGroup>
         </View>
-      )}
-      {onSign ? (countersign ? <CountersignCard e={e} onAsk={setAsk} /> : <OnSiteSign e={e} />) : docView}
+      ) : null}
+      {docView}
       {/* #2997: before the work is done the rest is not billed from the estimate — the statement's buttons are quiet (one accent) */}
-      {!onSign && job && e.status === "approved" ? <ContractStatement jobId={job.id} quiet={job.status !== "done"} /> : null}
-      {!onSign && e.status === "approved" && !job && e.depositCents && e.depositPaidAt ? <StatusNote tone="ok">{t("est.depositPaid")}</StatusNote> : null}
+      {job && e.status === "approved" ? <ContractStatement jobId={job.id} quiet={job.status !== "done"} /> : null}
+      {e.status === "approved" && !job && e.depositCents && e.depositPaidAt ? <StatusNote tone="ok">{t("est.depositPaid")}</StatusNote> : null}
     </>
   );
 
   // #4692: the bottom bar on a phone — the hint (why this step), Call · Text · Route of the client, the one step
   const cardBar =
-    customer && footerOn && !onSign ? (
+    customer && footerOn && !signing ? (
       <CardBar
         testID="est-bar"
-        // the one fact of what next, with the status tone's icon; the header's status line keeps the status alone (never the same words twice)
-        hint={step?.reason ? { text: step.reason, tone: st.s } : undefined}
+        // the one fact of what next, with the status tone's icon; the head's lines keep the status and the sum
+        hint={why ? { text: why, tone: st.s } : undefined}
         side={cardSide({
           t,
           id: "est-contact",
@@ -604,64 +598,50 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
           onFixAddress: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
         })}
-        main={inBar && main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined}
+        main={step && !off ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
       />
     ) : undefined;
+  // 1280 (DS §12.12 «Десктоп»): the right column is the client's row over the step (with its reason) — the step in one place
+  const desktop = device === "desktop";
+  const sideStep = desktop ? <View testID="est-side-step">{shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}</View> : undefined;
 
   return (
     <>
-      <ObjectScreen<EstSection>
+      <ObjectScreen<never>
         testID="estimate-screen"
         back={back}
         header={{
           testID: "estimate-head",
-          // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — what it is about (the work's title), the kind and
-          // number in the small line over it — «Смета · EST-0005»; no title yet — «Смета» big, the line only with a number
-          title: e.title || t("est.detail"),
+          // DS §12.13 «Шапка», вариант B: big — what it is about, the kind and number over it — «Смета · EST-0005»; #4822 п.5: the
+          // title with the short address («Roof repair · 6121 Glade Ave»), the full one in «Связано»
+          title: estimateHeadTitle(e.title, property) || t("est.detail"),
           record: e.number ? recordLine(t("rec.kind.estimate"), e.number) : e.title ? t("rec.kind.estimate") : undefined,
           status: { name: st.s, label: t(st.l), draft: st.d },
           details,
+          toggleInRow: true,
+          open: relOpen,
+          onToggle: setRelOpen,
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
-        // DS §12.13.0 part 2 (#4015 PR 5): the status and ONE fact of what next under the work's title («ⓘ Отправлена · Нет ответа
-        // 5 дн») — what stood as the reason under the step; the sum moved to the summary (it was said here and on the step)
-        // no step (signed and planned, declined): the day it was signed — the status always stands as one line under the title
-        // #4822: the fact line is off whenever the phone has the bar (its hint says the same) — not only on the doc section: the
-        // sign section hides the bar, and the line coming then pushed the sections strip down 35 (e2e 384, 4066)
-        subtitle={customer && footerOn ? undefined : step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
+        // #4822 п.7: under the title the facts — the sum once, the deposit, the margin
+        subtitle={factsLine}
         statusLine
-        actions={mods.map((a) => ({ icon: a.icon, label: t(a.labelKey), a11y: t(a.labelKey), onPress: () => modPress.press(a), testID: `est-act-${a.id}` }))}
-        // on a phone the client's row is the bar's Call · Text · Route (also on «Подпись», where the bar gives the pad the whole screen)
+        actions={rowActs}
+        main={desktop ? undefined : shownStep}
+        // on a phone the client's row is the bar's Call · Text · Route
         contact={footerOn && customer ? undefined : contact}
         cardBar={cardBar}
-        summary={
-          held ? (
-            <View style={{ gap: space[3] }}>
-              {summary}
-              {/* one banner on the screen (Б9), right under the summary, before the sections; who edits the estimate (not the technician:
-                  he sets no prices, as on the measurement card) — the way to the editor (not the module's prices: the draft is not repriced
-                  by itself — crm-reviewer); the rest — info, the office sets them */}
-              {canEdit && store.role !== "tech" ? (
-                <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("est.np.action"), onPress: () => router.push(`/estimate/new?id=${e.id}`) }} />
-              ) : (
-                <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
-              )}
-            </View>
-          ) : (
-            summary
-          )
-        }
-        sections={sections}
-        section={section}
-        onSection={setSection}
-        sectionsLabel={t("proto.est.sections")}
+        summary={sideStep}
+        sections={[]}
+        section={undefined as never}
+        onSection={() => {}}
+        sectionsLabel=""
         more={moreList}
         onMore={onMore}
       >
         {body}
       </ObjectScreen>
       {sheets}
-      {modPress.ui}
       {countersign ? <ReasonSheets e={e} sheet={ask} onClose={() => setAsk(null)} /> : null}
     </>
   );
@@ -710,7 +690,7 @@ function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPla
 const clientTerms = (db: DB, e: Estimate) =>
   termsForClient(e.doc, db.company, docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign");
 
-function OnSiteSign({ e }: { e: Estimate }) {
+function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -727,11 +707,14 @@ function OnSiteSign({ e }: { e: Estimate }) {
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
   const clientLang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
   const shown = useMemo(() => clientDoc(doc), [doc]);
+  // #4822 п.Б: the estimate's one document now (no «Смета» tab) — the client picks an option or an extra only where they can sign here;
+  // else it reads as the document (no switches on a sent estimate the office cannot have signed on this phone)
+  const signable = !issues && canCountersign(store.db, store.db.me) && canSignDraftOnSite(store.role, e.status);
   return (
     <>
       <I18nOverride lang={clientLang}>
         <View testID="sign-client-doc" style={{ gap: space[3] }}>
-          <EstimateView doc={shown} optionId={optionId} onOption={setOptionId} addonIds={addonIds} onAddons={setAddonIds} terms={clientTerms(store.db, e)} />
+          <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} />
         </View>
       </I18nOverride>
       <View testID="onsite-sign">
@@ -768,9 +751,11 @@ function OnSiteSign({ e }: { e: Estimate }) {
           <I18nOverride lang={clientLang}>
             <SignBlock
               defaultName={customer?.name ?? ""}
+              onActive={onActive}
               onSign={(name, svg) => {
                 haptics.success();
                 const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" });
+                onActive?.(false);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
             />
@@ -1117,7 +1102,7 @@ function LegacyBody({ e }: { e: Estimate }) {
  * Wave E2a: drawn with a finger; the saved signature, the sheet and «My signature» come in E2b.
  */
 /** `onAsk` — the screen holds «Не подписывать — изменить» and «Отказать» (in its «⋯», `ReasonSheets`): the card does not draw them */
-function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "decline") => void }) {
+function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "reopen" | "decline") => void; /** #4822 п.Б: the screen's step signs with the saved signature — the card does not say it again (rule 34) */ savedInStep?: boolean }) {
   const store = useStore();
   const { t, day, money } = useI18n();
   const toast = useToast();
@@ -1147,7 +1132,7 @@ function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "de
             {hisWarning(store.db, store.db.me) ? (
               <StatusNote tone="warn">{t("est.countersign.hisWarning")}</StatusNote>
             ) : null}
-            {mine ? (
+            {mine && !savedInStep ? (
               <>
                 <SignaturePreview svg={mine.svg} label={t("est.sig.title")} />
                 <Button

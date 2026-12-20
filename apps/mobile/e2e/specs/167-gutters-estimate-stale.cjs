@@ -99,13 +99,11 @@ exports.run = async (h) => {
   // the estimate says so; sending and the PDF ask first
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-stale").waitFor({ timeout: 8000 });
-  // on site: the client signs what they would get by link — the same question first (DS #2350: the section «Подпись на месте»
-  // of the estimate's strip `estimate-screen-sections`; the main step «Отправить» stands in «Смета»)
-  await tid("estimate-screen-sections-sign").click();
+  // on site: the client signs what they would get by link — the same question first (#4822 п.Б: the signature is at the end of the
+  // estimate, no section of its own)
   await tid("sign-check-module").waitFor({ timeout: 8000 });
   h.expect((await tid("sign-check-force").count()) === 1, "on-site signing: «Всё равно» (not a stop)");
   await h.shot("stale");
-  await tid("estimate-screen-sections-doc").click();
   await tid("est-send").click(); // the MainStep: its testID is on the button itself
   await tid("send-check-module").waitFor({ timeout: 8000 });
   h.expect((await tid("send-check-review").count()) === 1, "«Проверьте перед отправкой», not a stop");

@@ -9,7 +9,7 @@ import { T } from "@/ui/primitives";
 import { ToggleRow } from "@/ui/toggleRow";
 
 /** Client name + E-SIGN consent + finger signature (client page and on-site signing). */
-export function SignBlock({ onSign, defaultName = "", busy }: { onSign: (name: string, svg: string) => void; defaultName?: string; busy?: boolean }) {
+export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign: (name: string, svg: string) => void; defaultName?: string; busy?: boolean; /** #4822 п.Б: the client ticked the consent — they are signing now (the screen hides its office bar) */ onActive?: (on: boolean) => void }) {
   const { t } = useI18n();
   const [name, setName] = useState(defaultName);
   const [consent, setConsent] = useState(false);
@@ -18,7 +18,7 @@ export function SignBlock({ onSign, defaultName = "", busy }: { onSign: (name: s
     <View style={{ gap: space[3] }}>
       <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" />
       {/* E-SIGN consent: a row with its switch, off by default, the full text as its label (spec 56 §3 row 1) */}
-      <ToggleRow testID="sign-consent" label={t("portal.consent")} value={consent} onChange={setConsent} />
+      <ToggleRow testID="sign-consent" label={t("portal.consent")} value={consent} onChange={(v) => { setConsent(v); onActive?.(v); }} />
       {!ready ? (
         <T v="caption" tone="mut">
           {t("portal.need")}

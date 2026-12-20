@@ -16,6 +16,7 @@ const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
+  const facts = async () => ((await p.getByTestId("estimate-screen-subtitle").locator("visible=true").count()) ? await p.getByTestId("estimate-screen-subtitle").locator("visible=true").first().innerText() : "");
   const seen = async (id, what) => {
     h.expect(await waited(tid(id).first().waitFor({ timeout: 8000 })), what);
   };
@@ -40,8 +41,9 @@ exports.run = async (h) => {
 
   // the office: the margin from the document
   await h.go(`/estimate/${FULL}`);
-  await seen("est-margin", "the margin is shown although the server has none");
-  h.expect(/50(\.0)?\s?%/.test(await tid("est-margin").first().innerText()), "the margin counted from the costs: 50%");
+  // #4822 п.7: the margin is a word of the facts line under the name («$123.46 · маржа 50%»)
+  await seen("estimate-screen-subtitle", "the facts line under the name");
+  h.expect(/маржа 50(\.0)?\s?%/.test(await facts()), `the margin is shown although the server has none, counted from the costs: 50% (${await facts()})`);
   h.expect((await tid("est-margin-missing").count()) === 0, "no «not counted» when every line has a cost");
   await h.shot("margin");
 
@@ -49,14 +51,14 @@ exports.run = async (h) => {
   await h.go(`/estimate/${PART}`);
   await seen("est-margin-missing", "«Маржа не посчитана» instead of an empty place");
   h.expect(/:\s*2\b/.test(await tid("est-margin-missing").first().innerText()), "how many lines have no cost: 2");
-  h.expect((await tid("est-margin").count()) === 0, "no margin figure when a line has no cost");
+  h.expect(!/маржа \d/.test(await facts()), "no margin figure when a line has no cost");
   await h.shot("missing");
 
   // a tech: neither
   await setRole(h, "tech");
   await h.go(`/estimate/${PART}`);
   await h.expectText(/EST-0175B/, "the tech opens the estimate");
-  h.expect((await tid("est-margin-missing").count()) === 0 && (await tid("est-margin").count()) === 0, "a tech sees no margin at all");
+  h.expect((await tid("est-margin-missing").count()) === 0 && !/маржа \d/.test(await facts()), "a tech sees no margin at all");
   await setRole(h, "director");
 
   // who may not see costs (sales without view_costs: db.costsVisible false) — no margin, no «not counted» (review PR-A №1)
@@ -64,7 +66,7 @@ exports.run = async (h) => {
   await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.db.costsVisible = false; localStorage.setItem(k, JSON.stringify(s)); }, DB_KEY);
   await h.go(`/estimate/${PART}`);
   await h.expectText(/EST-0175B/, "sales opens the estimate");
-  h.expect((await tid("est-margin-missing").count()) === 0 && (await tid("est-margin").count()) === 0, "no margin without the right to see costs");
+  h.expect((await tid("est-margin-missing").count()) === 0 && !/маржа \d/.test(await facts()), "no margin without the right to see costs");
   await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); delete s.db.costsVisible; localStorage.setItem(k, JSON.stringify(s)); }, DB_KEY);
   await setRole(h, "director");
 
