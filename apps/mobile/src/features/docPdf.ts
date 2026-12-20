@@ -21,7 +21,6 @@ import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { allModules } from "@/modules/registry";
 import { pagesHtml } from "@/features/docPages";
-import { docCards, docTable, docTotals, type DocRow, type DocTotal } from "@/features/docBlocks";
 import { getZone, zonedFormat } from "@/features/zone";
 import { isOverdue } from "@/data/selectors";
 import { payQrSvg } from "@/features/docQr";
@@ -341,7 +340,6 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const money = docMoney;
   const job = findJob(db, co.jobId);
   const cust = db.customers.find((c) => c.id === job?.customerId);
-  const prop = db.properties.find((p) => p.id === job?.propertyId);
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const lines = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
@@ -351,46 +349,57 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
     co.status === "approved"
       ? [
           coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
-          co.approvedAt ? docDay(co.approvedAt) : null,
         ]
           .filter(Boolean)
           .join(" · ")
       : "";
-  // #4319 PR-6: the document's blocks (DS §19.2а) — the client, the address, the job as cards; the lines as a table; the tax and the total
-  // under it; how the client agreed. Sums as before.
-  const rows: DocRow[] = lines.map((l) => ({
-    cells: [lineTitleInline(coNameOf(l.name)), [l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" "), signed(l.unitPriceCents), signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))],
+  // #4852 PR5 (DS §19.2б): v7 — the key block «Extra work amount» with how the client agreed (a mark and a word), the client and
+  // the job, the reason, the lines, the tax and the total. Sums as before.
+  const state =
+    co.status === "approved"
+      ? stateLine("ok", how)
+      : co.status === "declined"
+        ? stateLine("bad", t("chg.how.declined"))
+        : co.status === "sent"
+          ? `<div class="due">${esc(t("chg.how.waiting"))}</div>`
+          : "";
+  const key = keyBlock({
+    label: co.amountCents < 0 ? t("doc.co.reduction") : t("doc.co.amount"),
+    fig: signed(co.amountCents),
+    lines: state + (est?.number ? `<div class="s">${esc(t(co.status === "approved" ? "doc.co.ofEstimate" : "doc.co.forEstimate", { n: est.number }))}</div>` : ""),
+  });
+  const rows: SheetRow[] = lines.map((l) => ({
+    cells: [
+      esc(lineTitleInline(coNameOf(l.name))),
+      esc([l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" ")),
+      signed(l.unitPriceCents),
+      signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents))),
+    ],
   }));
-  // the last three columns are numbers
-  const numbers = 3;
-  const sums: DocTotal[] = [
+  const totals = sumsList([
     ...(co.taxCents
       ? [
           { label: t("job5.lines.subtotal"), value: signed(sumCents([co.amountCents, -co.taxCents])) },
           { label: t("chg.tax"), value: signed(co.taxCents) },
         ]
       : []),
-    { label: t("chg.total"), value: signed(co.amountCents), kind: "tot" },
-  ];
-  const body = [
-    docCards([
-      { label: t("est.pdf.customer"), lines: [cust?.name, cust?.phone, cust?.email] },
-      { label: t("est.pdf.address"), lines: [prop?.address, prop?.city] },
-      { label: t("est.pdf.job"), lines: [job?.title] },
-    ]),
-    reason ? `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>` : "",
-    docTable({ head: [t("chg.pdf.item"), t("chg.pdf.qty"), t("chg.pdf.price"), t("chg.total")], rows, right: numbers }),
-    docTotals(sums),
-    how ? `<p class="ok">✓ ${esc(how)}</p>` : "",
-  ].join("\n");
-  const title = [t("chg.row", { n: co.seq ?? 1 }), est?.number ? t("chg.pdf.toEstimate", { n: est.number }) : null].filter(Boolean).join(" ");
-  return docPage({
-    title,
-    meta: [co.number ?? "", co.approvedAt ? `${t("inv.date")}: ${docDay(co.approvedAt)}` : ""].filter(Boolean),
-    footer: [title, company.name].filter(Boolean).join(" · "),
+    { label: t("chg.total"), value: signed(co.amountCents), grand: true },
+  ]);
+  const work = block(t("doc.work"), sheetTable({ cols: ["", "q", "p", "a"], head: [t("doc.item"), t("chg.pdf.qty"), t("doc.unitPrice"), t("doc.amount")], rows, num: 3 }) + totals, "flow");
+  return sheetPage({
+    lang: opts.lang,
+    kind: t("chg.row", { n: co.seq ?? 1 }),
+    number: co.number,
+    // the header's date is when the client said yes or no (the key block says how, without repeating the date)
+    dateLine:
+      co.status === "approved" && co.approvedAt
+        ? t("doc.co.approvedOn", { date: docDay(co.approvedAt) })
+        : co.status === "declined" && co.declinedAt
+          ? t("doc.co.declinedOn", { date: docDay(co.declinedAt) })
+          : "",
     company,
-    body,
-    opts,
+    pageLabel: docPageLabel(t),
+    blocks: [key, partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t), reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work],
   });
 }
 
@@ -482,29 +491,42 @@ export function receiptMessage(p: Payment, company: PortalData["company"], lang:
  */
 export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["company"], opts: DocOpts): string {
   const t = tFor(opts.lang);
-  const cust = db.customers.find((c) => c.id === n.customerId);
   const co = (db.changeOrders ?? []).find((c) => c.id === n.changeOrderId);
-  const job = db.jobs.find((j) => j.id === n.jobId);
   const apps = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id);
   const inv = (id: string) => db.invoices.find((i) => i.id === id);
   const left = Math.max(0, n.amountCents - n.refundedCents - n.appliedCents);
-  // #4319 PR-6: the client and the change order it came from as cards; the credit, its tax, what became of it — the totals
-  const sums: DocTotal[] = [
-    { label: t("cn.doc.amount"), value: `−${docMoney(n.amountCents)}`, kind: "tot" },
-    ...(n.taxCents ? [{ label: t("cn.doc.tax"), value: docMoney(n.taxCents) }] : []),
-    ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
-    ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
-    ...(left ? [{ label: n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"), value: docMoney(left) }] : []),
-  ];
-  const body = [
-    docCards([
-      { label: t("cn.doc.to"), lines: [cust?.name, cust?.phone, cust?.email] },
-      { label: t("cn.doc.for"), lines: co ? [t("chg.row", { n: co.seq ?? 1 }), co.number, job?.title] : [] },
-    ]),
-    docTotals(sums),
-  ].join("\n");
-  const title = `${t("cn.title")} ${n.number}`.trim();
-  return docPage({ title, meta: [`${t("cn.doc.date")}: ${docDay(n.createdAt)}`], footer: [title, company.name].filter(Boolean).join(" · "), company, body, opts });
+  // #4852 PR5 (DS §19.2б): v7 — the key block «Credit amount» (the change order it came from, its tax), the client and the job,
+  // what became of the credit: refunded, applied to which invoices, what is left and where it goes. Sums as before.
+  const from = co ? [t("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ") : "";
+  const key = keyBlock({
+    label: t("cn.doc.amount"),
+    fig: `−${docMoney(n.amountCents)}`,
+    lines:
+      (from ? `<div class="s">${esc(t("doc.cn.fromCo", { co: from }))}</div>` : "") +
+      (n.taxCents ? `<div class="s">${esc(t("doc.cn.inclTax", { amount: docMoney(n.taxCents) }))}</div>` : ""),
+  });
+  const use = block(
+    t("doc.cn.use"),
+    sumsList(
+      [
+        // the sum starts from the credit: credit − refunded − applied = remaining, read down the column
+        { label: t("cn.doc.amount"), value: docMoney(n.amountCents) },
+        ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
+        ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
+        { label: t("doc.cn.left"), value: docMoney(left), grand: true },
+      ],
+      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"))}</div>` : "",
+    ),
+  );
+  return sheetPage({
+    lang: opts.lang,
+    kind: t("cn.title"),
+    number: n.number,
+    dateLine: t("doc.cn.issuedOn", { date: docDay(n.createdAt) }),
+    company,
+    pageLabel: docPageLabel(t),
+    blocks: [key, partiesOf(db, n.customerId, n.jobId, t("cn.doc.to"), t), use],
+  });
 }
 
 /** SMS / email text of a credit memo — in the CLIENT's language (rule 7) */
