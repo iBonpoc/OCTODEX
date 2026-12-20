@@ -72,6 +72,29 @@ describe("the drawing as a PDF", () => {
       expect(make(kind, "ru", rough)).not.toMatch(/промер|перемер|можно резать|примерн/i);
     }
   });
+  it("#4914: the sheet of v7 — the client's family and the crew's, the address a map link, each table its own block", () => {
+    const c = make("client", "en");
+    const w = make("crew", "en");
+    for (const h of [c, w]) {
+      expect(h).toContain('class="sheet"');
+      expect(h).toContain('class="attach"');
+      expect(h).toContain("<h2>Job</h2>");
+      expect(h).toMatch(/<a [^>]*href="[^"]*12%20Oak%20St[^"]*"/);
+    }
+    expect(w).toContain("grayscale(100%)"); // the work family: black and white
+    expect(c).not.toContain("grayscale(100%)");
+    // a heading never left alone at the foot of a sheet: every table sits in a block (DS §19.2б п.2)
+    expect((w.match(/<section class="block flow"><h2>/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    expect(w).toContain('<tr class="grp">');
+    expect(w).not.toContain("<th colspan");
+    // lengths are numbers: on the right (DS §19.2б п.6)
+    expect(c).toMatch(/<th class="r">Length<\/th>/);
+  });
+  it("#4914: a typed address is escaped in its map link too", () => {
+    const h = drawingPdfHtml({ kind: "client", drawing: d, spec, t: tFor("en"), opts: { lang: "en" }, company, address: "<b>12 Oak</b>", rough: false, date: "11/10/2026" });
+    expect(h).not.toContain("<b>12 Oak</b>");
+    expect(h).toContain("&lt;b&gt;12 Oak&lt;/b&gt;");
+  });
   it("a text a person typed is escaped", () => {
     const h = drawingPdfHtml({ kind: "client", drawing: d, spec, t: tFor("en"), opts: { lang: "en" }, company, who: "<b>x</b>", rough: false, date: "11/10/2026" });
     expect(h).not.toContain("<b>x</b>");

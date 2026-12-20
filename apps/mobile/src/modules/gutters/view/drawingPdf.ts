@@ -5,10 +5,13 @@
  * - for the crew: the drawing, every gutter along the wall and along the face, the corners' cut, the downspouts'
  *   fittings and the parts with their quantities — in the app's language (the company's own people).
  * The drawing is the sheet «как на бумаге» (#739, view/blueprint.ts) — the same one «Просмотр замера» shows — drawn by
- * the core (sheetSvg): the storey is a word («эт 2»), never a colour (rule 2). The page shell is the core's (docPage).
+ * the core (sheetSvg): the storey is a word («эт 2»), never a colour (rule 2). The page shell is the core's v7 sheet (#4914: `sheetPage`,
+ * DS §19.2б — the company's head, the footer on every page; the drawing and the tables as a module's pages `.attach`, as the appendices of an
+ * estimate, #4852): the client's family for the client, the work family for the crew.
  */
 import type { DictKey } from "@/i18n";
-import { docPage, esc, type DocOpts } from "@/features/docPdf";
+import { docPageLabel, type DocOpts } from "@/features/docPdf";
+import { esc, mapLink, sheetPage } from "@/features/docSheet";
 import type { PortalData } from "@/cloud/portal";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import type { Drawing } from "../geometry";
@@ -52,17 +55,17 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
   const len = (inches: number) => fmtLen(inches, fmt);
   // the drawing as on paper (#739): the same sheet as «Просмотр замера», in this document's language
   const sheet = x.drawing.runs.length ? blueprint(x.drawing, t, { company: x.company.name, address: x.address ?? x.who, date: x.date, rough: x.rough, fmt }) : null;
-  const th = (k: DictKey) => `<th>${esc(t(k))}</th>`;
+  const th = (k: DictKey, cls = "") => `<th${cls ? ` class="${cls}"` : ""}>${esc(t(k))}</th>`;
   // «эт N» only when the drawing has more than one storey (#1275, #1766)
   const story = spec.manyStories;
   const gutterOf = (r: MeasureSpec["runs"][number]) => `${esc(sizeText(r.size))} ${word(t, `mod.gutters.pr.prof.${r.profile}`, r.profile)}`;
   const runs = spec.runs
     .map(
       (r) =>
-        `<tr><td>${r.n}</td>${crew ? `<td>${esc(len(r.backIn))}</td><td><b>${esc(len(r.frontIn))}</b></td>` : `<td>${esc(len(r.backIn))}</td>`}${story ? `<td>${esc(t("mod.gutters.story", { n: r.story }))}</td>` : ""}<td>${esc(gutterOf(r))}</td><td>${esc(r.color ? word(t, `mod.gutters.attr.c.${r.color}`, r.color) : "")}</td></tr>`,
+        `<tr><td>${r.n}</td>${crew ? `<td class="r">${esc(len(r.backIn))}</td><td class="r"><b>${esc(len(r.frontIn))}</b></td>` : `<td class="r">${esc(len(r.backIn))}</td>`}${story ? `<td>${esc(t("mod.gutters.story", { n: r.story }))}</td>` : ""}<td>${esc(gutterOf(r))}</td><td>${esc(r.color ? word(t, `mod.gutters.attr.c.${r.color}`, r.color) : "")}</td></tr>`,
     )
     .join("");
-  const runsTable = `<h2>${esc(t("mod.gutters.view.runs"))}</h2><table><tr>${th("mod.gutters.pdf.n")}${crew ? th("mod.gutters.pdf.wall") + th("mod.gutters.pdf.face") : th("mod.gutters.pdf.len")}${story ? th("mod.gutters.pdf.story") : ""}${th("mod.gutters.pdf.gutter")}${th("mod.gutters.pdf.color")}</tr>${runs}</table>`;
+  const runsTable = `<h2>${esc(t("mod.gutters.view.runs"))}</h2><table><tr>${th("mod.gutters.pdf.n")}${crew ? th("mod.gutters.pdf.wall", "r") + th("mod.gutters.pdf.face", "r") : th("mod.gutters.pdf.len", "r")}${story ? th("mod.gutters.pdf.story") : ""}${th("mod.gutters.pdf.gutter")}${th("mod.gutters.pdf.color")}</tr>${runs}</table>`;
   const kindWord = (k: string) => t(k === "in" ? "mod.gutters.draw.cornerIn" : k === "out" ? "mod.gutters.draw.cornerOut" : "mod.gutters.draw.cornerBay");
   const corners = crew && spec.corners.length
     ? `<h2>${esc(t("mod.gutters.view.corners"))}</h2>${spec.corners
@@ -94,7 +97,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .map(
           // three groups (#1766, DS §8.14): the group's common properties once, then a row per part
           (g) =>
-            `<tr><th colspan="2">${esc([g.title, ...g.common].join(" · "))}</th></tr>${g.rows
+            `<tr class="grp"><td colspan="2">${esc([g.title, ...g.common].join(" · "))}</td></tr>${g.rows
               .map((r) => `<tr><td><b>${esc(r.title)}</b>${r.props.length ? `<br>${esc(r.props.join(" · "))}` : ""}</td><td class="r">${esc(r.qty)}</td></tr>`)
               .join("")}`,
         )
@@ -110,7 +113,6 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .join("")}</table>`
     : "";
   const title = t(crew ? "mod.gutters.pdf.titleCrew" : "mod.gutters.pdf.title");
-  const meta = [`${t("mod.gutters.pdf.date")}: ${x.date}`, x.who, x.address].filter(Boolean) as string[];
   // #495 а PR-2: the rain chains — their own rows (no size, elbows or bottom): «Downspout 1 · Rain Chain» and its length · storey
   const chainWord = t("mod.gutters.attr.kind.chain").replace("\n", " ");
   const chains = spec.chains?.length
@@ -118,8 +120,23 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .map((c) => `<tr><td><b>${esc(t("mod.gutters.view.houseDs", { n: c.n }))}</b> · ${esc(chainWord)}</td><td>${story ? esc(t("mod.gutters.story", { n: c.story })) : ""}</td><td class="r">${esc(len(c.lengthIn))}</td></tr>`)
         .join("")}</table>`
     : "";
-  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${chains}${outlets}${partsTable}${specTable}`;
-  return docPage({ title, meta, footer: [title, x.company.name].filter(Boolean).join(" · "), company: x.company, body, opts: x.opts });
+  // who and where under the head (the address a map link, DS §19.2б п.2); the drawing, then the tables — a module's pages (`.attach`)
+  const whoWhere = x.who || x.address ? `<section class="block"><h2>${esc(t("doc.job"))}</h2><div>${x.who ? `<b>${esc(x.who)}</b>` : ""}${x.who && x.address ? "<br>" : ""}${x.address ? mapLink([x.address]) : ""}</div></section>` : "";
+  // each table its own block of v7 (DS §19.2б п.2): a line and air between them, the heading kept with its table; a long
+  // table runs on to the next sheet (`flow`), its head repeated
+  const tables = [runsTable + (crew ? "" : ds), corners, crew ? ds : "", chains, outlets, partsTable, specTable]
+    .filter(Boolean)
+    .map((b) => `<section class="block flow">${b}</section>`)
+    .join("");
+  return sheetPage({
+    lang: x.opts?.lang ?? "en",
+    kind: title,
+    dateLine: `${t("mod.gutters.pdf.date")}: ${x.date}`,
+    company: x.company,
+    pageLabel: docPageLabel(t as never),
+    family: crew ? "work" : "client",
+    blocks: [whoWhere, sheet ? `<div class="attach">${sheetSvg(sheet)}</div>` : "", tables ? `<div class="attach">${tables}</div>` : ""],
+  });
 }
 
 export const drawingPdfName = (kind: "client" | "crew", t: Tr, who?: string) =>
