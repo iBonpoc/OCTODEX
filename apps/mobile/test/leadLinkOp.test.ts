@@ -51,9 +51,12 @@ describe("existingClientFor (spec 04 S3)", () => {
     const lead = { ...db.leads.find((l) => !l.customerId)!, phone: client.phone, email: undefined, phone2: undefined, people: undefined, customerId: undefined };
     return { db, client, lead };
   };
-  it("one client by the phone, in any format: linkable", () => {
+  it("one client by the phone and the same name, in any format: linkable; a phone alone (another name) — found, not linkable by itself", () => {
     const { db, client, lead } = world();
-    const fmt = { ...lead, phone: `+1 ${client.phone.replace(/\D/g, "").slice(-10)}` };
+    const fmt = { ...lead, name: client.name, phone: `+1 ${client.phone.replace(/\D/g, "").slice(-10)}` };
+    expect(existingClientFor(db, { ...fmt, name: "Zed Unrelated" })).toMatchObject({ kind: "one", linkable: false });
+    expect(existingClientFor(db, { ...fmt, name: client.name.toUpperCase() })).toMatchObject({ kind: "one", linkable: true });
+    expect(existingClientFor(db, { ...fmt, name: `${client.name.split(" ")[0]} Someone` })).toMatchObject({ kind: "one", linkable: true });
     expect(existingClientFor(db, fmt)).toMatchObject({ kind: "one", customer: { id: client.id }, linkable: true });
   });
   it("none: a phone nobody has; a lead that already has a client", () => {
@@ -62,7 +65,8 @@ describe("existingClientFor (spec 04 S3)", () => {
     expect(existingClientFor(db, { ...lead, customerId: "c-x" })).toEqual({ kind: "none" });
   });
   it("archived or «do not service»: found, but not linkable by itself", () => {
-    const { db, client, lead } = world();
+    const { db, client, lead: lead0 } = world();
+    const lead = { ...lead0, name: client.name };
     for (const status of ["archived", "do_not_service"] as const) {
       const d = { ...db, customers: db.customers.map((c) => (c.id === client.id ? { ...c, status } : c)) };
       expect(existingClientFor(d, lead)).toMatchObject({ kind: "one", linkable: false });
@@ -80,7 +84,9 @@ describe("existingClientFor (spec 04 S3)", () => {
     const { db, client } = world();
     const mine = db.properties.filter((p) => p.customerId === client.id);
     expect(clientPropertyFor(db, client.id, { address: mine[0]!.address })?.id).toBe(mine[0]!.id);
-    expect(clientPropertyFor(db, client.id, { address: "1 Nowhere Rd" })?.id).toBe(mine[0]!.id);
+    // another street: none (a new property is made — a visit never goes to another address); no street at all: the first
+    expect(clientPropertyFor(db, client.id, { address: "1 Nowhere Rd" })).toBeUndefined();
+    expect(clientPropertyFor(db, client.id, { address: "" })?.id).toBe(mine[0]!.id);
     expect(clientPropertyFor({ ...db, properties: [] }, client.id, { address: "x" })).toBeUndefined();
   });
 });

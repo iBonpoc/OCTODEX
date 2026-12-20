@@ -1960,7 +1960,8 @@ export function StoreProvider({
    */
   const leadLinkPlan = (d: DB, l: Lead, want?: { customerId?: ID; propertyId?: ID }, chosen?: ID) => {
     const customer = chosen ? d.customers.find((c) => c.id === chosen && !c.mergedIntoId) : (() => { const m = existingClientFor(d, l); return m.kind === "one" && m.linkable ? m.customer : undefined; })();
-    if (!customer || l.customerId) return null;
+    // a tech cannot change a lead's client (the server refuses it: t12_lead_member_guard, properties_insert is staff only)
+    if (!customer || l.customerId || role === "tech") return null;
     const own = clientPropertyFor(d, customer.id, l);
     if (own) return { customer, propertyId: own.id, property: undefined as Property | undefined };
     const propertyId = want?.propertyId ?? uid();

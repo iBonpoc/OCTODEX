@@ -85,7 +85,8 @@ async function leadOfClient(r: Root<P>, over: { status?: string } = {}) {
   const d = () => valueOf(r).db;
   const client = d().customers.find((c) => c.phone && !c.mergedIntoId)!;
   const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
-  call(r, "updateLead", lead.id, { phone: client.phone });
+  // the same person: the phone and the name (a phone alone is only a warning — see the test below)
+  call(r, "updateLead", lead.id, { phone: client.phone, name: client.name });
   await settle();
   if (over.status) {
     call(r, "setCustomerStatus", client.id, over.status);
@@ -154,6 +155,37 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     expect(undo()).toBe(true);
     await settle();
     expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBeUndefined();
+  });
+  it("a phone alone (another name, no email): NOT linked by itself — a household, a landlord, an office line; «Это он» links it by hand", async () => {
+    const r = await demo();
+    const { client, lead, d } = await leadOfClient(r);
+    call(r, "updateLead", lead.id, { name: "Zed Unrelated" });
+    await settle();
+    const n = d().customers.length;
+    call(r, "leadEstimateTarget", lead.id);
+    await settle();
+    expect(d().leads.find((l) => l.id === lead.id)!.customerId).not.toBe(client.id);
+    expect(d().customers.length).toBe(n + 1);
+  });
+  it("«Это он» on a lead of another name still links it (by hand)", async () => {
+    const r = await demo();
+    const { client, lead, d } = await leadOfClient(r);
+    call(r, "updateLead", lead.id, { name: "Zed Unrelated" });
+    await settle();
+    const n = d().customers.length;
+    call(r, "linkLeadToClient", lead.id, client.id);
+    await settle();
+    expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBe(client.id);
+    expect(d().customers.length).toBe(n);
+  });
+  it("a lead of another street: the plan keeps the existing client but a NEW property (the visit never goes to another address)", async () => {
+    const r = await demo();
+    const { client, lead, d } = await leadOfClient(r);
+    call(r, "updateLead", lead.id, { address: "1 Nowhere Rd" });
+    await settle();
+    const plan = call(r, "leadEstimatePlan", lead.id) as { customerId: string; propertyId: string };
+    expect(plan.customerId).toBe(client.id);
+    expect(d().properties.some((p) => p.id === plan.propertyId)).toBe(false);
   });
   it("two clients with the phone: never chosen for the person (the old way, the card asks)", async () => {
     const r = await demo();

@@ -110,14 +110,25 @@ export function existingClientFor(db: DB, l: Lead): ExistingClient {
   if (customers.length === 0) return { kind: "none" };
   if (customers.length > 1) return { kind: "many", customers };
   const c = customers[0]!;
-  return { kind: "one", customer: c, linkable: c.status !== "archived" && c.status !== "do_not_service" };
+  // by itself only when the person is the same one: an email in common, or a name in common (a first or last name) — a phone alone can be a
+  // household, a landlord, an office line: then it is only a warning and «Это он» by hand (crm review #4933)
+  const sameEmail = mine.some((p) => p.emails.some((e) => emailKey(e.address) && peopleOf(c).some((x) => x.emails.some((y) => emailKey(y.address) === emailKey(e.address)))));
+  const sameName = sharesName(l.name, [c.name, ...peopleOf(c).map((p) => p.name)]);
+  return { kind: "one", customer: c, linkable: c.status !== "archived" && c.status !== "do_not_service" && (sameEmail || sameName) };
+}
+const nameTokens = (n: string | undefined) => (n ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 2);
+/** a first or a last name in common (case and punctuation aside) */
+export function sharesName(a: string | undefined, others: (string | undefined)[]): boolean {
+  const mine = new Set(nameTokens(a));
+  return others.some((o) => nameTokens(o).some((t) => mine.has(t)));
 }
 
-/** the property of an existing client a lead's work goes to: the one with the lead's street, else the client's first; none — the caller makes one */
+/** the property of an existing client a lead's work goes to: the one with the lead's street (the client's first when the lead has no street); none — the caller makes one */
 export function clientPropertyFor(db: DB, customerId: string, l: Pick<Lead, "address">): Property | undefined {
   const mine = db.properties.filter((p) => p.customerId === customerId);
   const street = (x: string | undefined) => (x ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-  return (street(l.address) ? mine.find((p) => street(p.address) === street(l.address)) : undefined) ?? mine[0];
+  // the lead's street: that property or none (a new one is made — a visit never goes to another address); no street at all: the client's first
+  return street(l.address) ? mine.find((p) => street(p.address) === street(l.address)) : mine[0];
 }
 
 /**

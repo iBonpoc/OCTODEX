@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { NO_UNDO } from "@/data/undo";
 import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
@@ -538,7 +539,7 @@ function LeadDups({ l }: { l: Lead }) {
   const toast = useToast();
   // #4841 «Это он»: a lead with no client of its own goes to the existing one (with «Вернуть»; the people of the lead are not moved)
   const thisIsHim = (c: { id: string; name: string }) =>
-    !l.customerId ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `lead-link-${c.id}`, onPress: () => toast.show(t("lead.linkedToast", { name: c.name }), store.linkLeadToClient(l.id, c.id)) } : undefined;
+    !l.customerId && role !== "tech" ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `lead-link-${c.id}`, onPress: () => { const undo = store.linkLeadToClient(l.id, c.id); if (undo !== NO_UNDO) toast.show(t("lead.linkedToast", { name: c.name }), undo); } } : undefined;
   // a tech sees only the duplicate leads he may see (canSeeLead, review #442) — one rule, unit-tested
   const dups = leadDuplicatesFor(db, role, l);
   // «do not service» (04 §4, §12): the client of this lead, or a client with the same phone / email
