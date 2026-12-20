@@ -1,4 +1,5 @@
 /** App lead fields → public.leads columns (only the fields present in the patch). Pure — tested in test/leads.test.ts. */
+import { joinAddress } from "@/features/addressLine";
 import type { Lead } from "@/data/types";
 
 export type LeadPatch = Partial<
@@ -44,7 +45,7 @@ export function leadCols(p: LeadPatch, full?: Pick<Lead, "address" | "city" | "s
   // keep the one-line address in sync for older readers (search, client page)
   if ("address" in p || "city" in p || "state" in p || "zip" in p) {
     const a = { ...full, ...p };
-    out.address_text = [a.address, a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
+    out.address_text = joinAddress(a.address, a.city, [a.state, a.zip].filter(Boolean).join(" ")) ?? null;
   }
   if (out.contact_name === null) delete out.contact_name; // name is required
   return out;
