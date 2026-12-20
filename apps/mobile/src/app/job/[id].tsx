@@ -168,6 +168,11 @@ export default function JobScreen() {
   }, []);
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the summary
   const footerOn = useFooterShown();
+  // the location question of «Выезжаю» is about the visit the step is made on: today's one when it is mine and not started, else the next open one.
+  // A hook: it stands HERE, above the early returns (a cancelled job returns early — the hooks must be the same on every render)
+  const consentToday = visitTodayOf(db.visits.filter((v) => v.jobId === id), { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
+  const consentNext = nextOpenVisit(db, id);
+  const consent = useConsentQuestion(consentToday?.onVisit && consentToday.step === "scheduled" ? db.visits.find((v) => v.id === consentToday.id) : consentNext);
   const j = findJob(db, id);
   if (!j)
     return (
@@ -313,8 +318,6 @@ export default function JobScreen() {
   const todayV = todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined;
   // #4812 review: «В пути» does the step — as the visit's own screen: the consent question, the step is set (the toast carries «Вернуть»),
   // then the phone's SMS with the time of THIS visit; with no phone the step is still set and the toast says the SMS did not go
-  // the question is about the visit the step is made on: today's one when the main button is «Выезжаю», else the next open one
-  const consent = useConsentQuestion(main0?.key === "on_my_way" ? todayV : next);
   const enRouteFor = (v: Visit | undefined) =>
     consent.ask(() => {
       if (!v) return;
