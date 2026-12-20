@@ -8,6 +8,8 @@ import type { ChangeOrder, DB } from "@/data/types";
 import { docLanguageFor } from "@/data/people";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
+import { sumCents } from "@octo/estimating-engine";
+import { contractInvoices } from "@/features/contractKind";
 import { supabase } from "./client";
 
 export interface ChangeOrderPortalLine {
@@ -28,6 +30,24 @@ export interface PortalCreditNote {
   autoCredit: boolean;
   /** the numbers of the client's invoices it was credited to */
   appliedTo: string[];
+}
+
+/**
+ * #4918 PR В (CA B&P §7159): the raw facts of THIS job the page builds «What the job total is made of» from — the same model as
+ * the PDF and the card (`features/changeOrder/portalJobTotal.ts` → `changeOrderJobTotal`). The server's `job_total` of
+ * portal_change_order (migration 20261220150000, «База №1»); the demo's — from this device. No cost; only this job.
+ */
+export interface PortalJobTotalRaw {
+  changeOrderId: string;
+  billedInvoiceId?: string;
+  /** the job's sum now (the approved change orders in it) */
+  contractTotalCents: number;
+  jobDone: boolean;
+  /** the job's approved change orders (this one too, when approved) */
+  changeOrders: { id: string; seq?: number; number?: string; amountCents: number; approvedAt?: string }[];
+  /** the job's contract invoices (deposit / progress / final) */
+  invoices: { id: string; number?: string; kind: string; totalCents: number; paidCents: number; creditedCents: number; pendingCents: number; dueDate?: string; sentAt?: string; paidAt?: string }[];
+  creditNotes: { changeOrderId?: string; number: string; amountCents: number }[];
 }
 
 export interface ChangeOrderPortalData {
@@ -57,6 +77,8 @@ export interface ChangeOrderPortalData {
   invoice?: { title: string; totalCents: number; dueDate?: string; paid: boolean; payToken?: string };
   /** #3867 (spec 82 §15.7): a minus past what the client paid — the credit note: what is owed to them and what became of it */
   creditNote?: PortalCreditNote;
+  /** #4918 PR В: the raw facts of the job total (absent: an older server, or revoked / closed / declined) */
+  jobTotal?: PortalJobTotalRaw;
   company: { name: string; phone?: string };
 }
 
@@ -99,8 +121,41 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     declinedAt: str(r.declined_at),
     ...invoiceFrom(r.invoice),
     ...creditNoteFrom(r.credit_note),
+    ...(typeof r.seq === "number" ? { seq: r.seq } : {}),
+    ...jobTotalFrom(r.job_total),
     company: { name: str(company.name) ?? "", phone: str(company.phone) },
   };
+}
+
+/** the server's `job_total` → the raw facts (#4918 PR В); junk or a missing whole number — none (the block is not drawn) */
+export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"> {
+  if (!x || typeof x !== "object") return {};
+  const r = x as Record<string, unknown>;
+  const id = str(r.change_order_id);
+  const whole = (v: unknown) => typeof v === "number" && Number.isInteger(v);
+  if (!id || !whole(r.contract_total_cents)) return {};
+  const list = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter((e): e is Record<string, unknown> => !!e && typeof e === "object") : []);
+  const changeOrders = list(r.change_orders)
+    .filter((c) => str(c.id) && whole(c.amount_cents))
+    .map((c) => ({ id: str(c.id)!, ...(whole(c.seq) ? { seq: c.seq as number } : {}), number: str(c.number), amountCents: c.amount_cents as number, approvedAt: str(c.approved_at) }));
+  const invoices = list(r.invoices)
+    .filter((i) => str(i.id) && whole(i.total_cents))
+    .map((i) => ({
+      id: str(i.id)!,
+      number: str(i.number),
+      kind: str(i.kind) ?? "final",
+      totalCents: i.total_cents as number,
+      paidCents: num(i.paid_cents),
+      creditedCents: num(i.credited_cents),
+      pendingCents: num(i.pending_cents),
+      dueDate: str(i.due_date),
+      sentAt: str(i.sent_at),
+      paidAt: str(i.paid_at),
+    }));
+  const creditNotes = list(r.credit_notes)
+    .filter((n) => str(n.number) && whole(n.amount_cents))
+    .map((n) => ({ changeOrderId: str(n.change_order_id), number: str(n.number)!, amountCents: n.amount_cents as number }));
+  return { jobTotal: { changeOrderId: id, billedInvoiceId: str(r.billed_invoice_id), contractTotalCents: r.contract_total_cents as number, jobDone: r.job_done === true, changeOrders, invoices, creditNotes } };
 }
 
 /** the server's `credit_note` → the page's (junk — none) */
@@ -169,7 +224,35 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     declinedAt: co.declinedAt,
     ...localInvoice(db, co, est?.token),
     ...localCreditNote(db, co),
+    ...(co.status === "sent" || co.status === "approved" ? { jobTotal: localJobTotal(db, co, job) } : {}),
     company,
+  };
+}
+
+/** the demo's raw facts of the job total — what the server gives (#4918 PR В): the job's approved change orders, its contract
+ *  invoices (a payment on its way by `pendingPayments`), its credit notes */
+function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): PortalJobTotalRaw {
+  return {
+    changeOrderId: co.id,
+    ...(co.billedInvoiceId ? { billedInvoiceId: co.billedInvoiceId } : {}),
+    contractTotalCents: job.amountCents,
+    jobDone: job.status === "done",
+    changeOrders: (db.changeOrders ?? [])
+      .filter((c) => c.jobId === job.id && c.status === "approved")
+      .map((c) => ({ id: c.id, seq: c.seq, number: c.number, amountCents: c.amountCents, approvedAt: c.approvedAt })),
+    invoices: contractInvoices({ invoices: db.invoices ?? [] }, job.id).map((i) => ({
+      id: i.id,
+      number: i.number,
+      kind: i.kind ?? "final",
+      totalCents: i.totalCents,
+      paidCents: i.paidCents,
+      creditedCents: i.creditedCents ?? 0,
+      pendingCents: sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
+      dueDate: i.dueDate,
+      sentAt: i.sentAt,
+      paidAt: i.paidAt,
+    })),
+    creditNotes: (db.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => ({ changeOrderId: n.changeOrderId, number: n.number, amountCents: n.amountCents })),
   };
 }
 

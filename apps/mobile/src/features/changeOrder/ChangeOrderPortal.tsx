@@ -18,7 +18,9 @@ import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { Card, Divider, RowView, Screen } from "@/ui/surfaces";
+import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
+import { payWayText } from "./jobTotal";
+import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
 import { changeOrderPortalFail } from "./changeOrderPortalFail";
@@ -26,6 +28,8 @@ import { changeOrderPortalFail } from "./changeOrderPortalFail";
 export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeOrderPortalData; token: string; back?: () => void; reload: () => void }) {
   const store = useStore();
   const { t, money, day } = useI18n();
+  // #4918 PR В: the job total around this change order — the page is in the client's language (I18nOverride, rule 7)
+  const jobTotal = portalJobTotal(data, t);
   const toast = useToast();
   const [consent, setConsent] = useState(false);
   const [declining, setDeclining] = useState(false);
@@ -168,6 +172,44 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
             <StatusChip status="neutral" label={t("chg.p.declinedTitle")} />
             {data.declinedAt ? <T v="body">{t("chg.p.declinedOn", { date: day(data.declinedAt) })}</T> : null}
           </Card>
+        </View>
+      ) : null}
+      {/* #4918 PR В (CA B&P §7159): what the job total is made of — the same model as the PDF, the client's words */}
+      {jobTotal ? (
+        <View testID="cop-job-total" style={{ gap: space[2] }}>
+          <SectionTitle title={t("inv.parts.title")} />
+          <Card>
+            {jobTotal.rows.map((r, i) => (
+              <View key={r.key} testID={`cop-job-total-${r.kind === "co" ? `co-${r.id}` : r.kind}`} style={{ gap: space[2] }}>
+                {r.kind === "total" ? <Divider /> : i > 0 ? <Divider /> : null}
+                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                  <T v={r.kind === "total" ? "heading" : "body"} style={{ flex: 1 }}>
+                    {r.label}
+                  </T>
+                  <T v={r.kind === "total" ? "heading" : "body"} tabular>
+                    {r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents)}
+                  </T>
+                </RowView>
+              </View>
+            ))}
+            {jobTotal.pay ? (
+              <View testID="cop-job-pay" style={{ gap: space[1] }}>
+                <Divider />
+                {jobTotal.pay.paidCents > 0 ? <T v="body">{t("doc.co.paid", { amount: money(jobTotal.pay.paidCents) })}</T> : null}
+                <T v="body" w="semibold">
+                  {jobTotal.pay.creditDueCents > 0
+                    ? t(jobTotal.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(jobTotal.pay.creditDueCents) })
+                    : t(jobTotal.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(jobTotal.pay.leftCents) })}
+                </T>
+              </View>
+            ) : null}
+          </Card>
+          {/* the document's number never breaks at its hyphen (a word joiner after it, as the PDF's .nw) */}
+          {jobTotal.way ? (
+            <View testID="cop-job-how">
+              <T v="caption" tone="mut">{payWayText(jobTotal.way, t, (jobTotal.way.number ?? "").replace(/-/g, "-\u2060"))}</T>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {/* #3866 (spec 82 §14.3 Ф4, Ф5): the yes made a new invoice — sent to the client at once; here it is, with its payment */}
