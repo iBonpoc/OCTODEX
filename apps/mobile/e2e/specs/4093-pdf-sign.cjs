@@ -32,7 +32,9 @@ exports.run = async (h) => {
   await h.go("/invoice/i1");
   await tid("invoice-pdf").waitFor({ timeout: 8000 });
   // 390 (#4692): no step left in the summary — the PDF is the one button, the whole width (its words)
-  h.expect(/PDF/.test((await tid("invoice-pdf").innerText()).trim()), "the invoice: the button says «PDF»");
+  // 820 / 1280 (#4872): the PDF is a square icon-only button — its name is the aria-label
+  const pdfName = ((await tid("invoice-pdf").innerText()).trim() || (await tid("invoice-pdf").getAttribute("aria-label")) || "").trim();
+  h.expect(/PDF/.test(pdfName), "the invoice: the button says «PDF»");
 
   // a draft on the technician's phone: «Подписать здесь» greyed with the reason, the PDF beside it
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
