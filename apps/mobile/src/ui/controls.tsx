@@ -226,8 +226,8 @@ export function IconButton({
   onAccessibilityAction,
   badge,
 }: {
-  /** #4792: a round count on the corner (the photos of a measurement): the status's fill with its number in the `on` colour — `neutral` by default;
-   *  none at 0, «99+» past 99; testID `<testID>-badge`. The count is read in the label by the screen */
+  /** #4792: a round count on the corner (the photos of a measurement): `ink` with its number in `bg` by default (a `tone` — that status's fill and `on`);
+   *  none at 0, «99+» past 99; testID `<testID>-badge`. The count is read in the label by the screen. Default colour — `ink` with the number in `bg` */
   badge?: { n: number; tone?: StatusName };
   icon: IconKey;
   /** #4093 п.б (founder 11.12: «кнопка PDF… я не могу её найти»): a short word in the circle instead of the icon — «PDF», the
@@ -315,16 +315,19 @@ export function IconButton({
   );
   const count = badge ? (!(badge.n > 0) ? null : badge.n > 99 ? "99+" : String(Math.floor(badge.n))) : null;
   if (!count) return btn;
-  const tn = c.status[badge?.tone ?? "neutral"];
+  // a count must be seen on the plate in both themes: the neutral status fill is as quiet as the plate — default is the ink (inverted, as a chosen tool);
+  // a tone is the status's own fill
+  const fillOf = badge?.tone ? c.status[badge.tone].fill : c.ink;
+  const onOf = badge?.tone ? c.status[badge.tone].on : c.bg;
   return (
     <View>
       {btn}
       <View
         testID={testID ? `${testID}-badge` : undefined}
         pointerEvents="none"
-        style={{ position: "absolute", top: -space[1], right: -space[1], minWidth: component.chip.h, height: component.chip.h, paddingHorizontal: space[1], borderRadius: radius.round.count, backgroundColor: tn.fill, alignItems: "center", justifyContent: "center" }}
+        style={{ position: "absolute", top: -space[1], right: -space[1], minWidth: component.chip.h, height: component.chip.h, paddingHorizontal: space[1], borderRadius: radius.round.count, backgroundColor: fillOf, alignItems: "center", justifyContent: "center" }}
       >
-        <T v="micro" w="semibold" tabular capped style={{ color: tn.on }}>
+        <T v="micro" w="semibold" tabular capped style={{ color: onOf }}>
           {count}
         </T>
       </View>
