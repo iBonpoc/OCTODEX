@@ -216,6 +216,7 @@
   --component-tip-radius: 8px;
   --component-tip-max: 220;
   --component-tip-gap: 6px;
+  --component-tip-touch-ignore-ms: 800;
   --component-fab: 52px;
   --component-dock-btn: 40;
   --component-tape-tick: 16;

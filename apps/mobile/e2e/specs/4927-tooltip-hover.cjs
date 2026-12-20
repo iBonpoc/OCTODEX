@@ -15,11 +15,8 @@ exports.run = async (h) => {
   const tip = () => p.getByTestId("tooltip").locator("visible=true").count();
   const box = await tid("draw-tool-line").boundingBox();
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  if (phone) {
-    await p.waitForTimeout(800);
-    h.expect((await tip()) === 0, "a phone: the hover shows no tip");
-    return;
-  }
+  // a phone shows no tip by hover — the rule is a unit test (`tipShows`, test/tooltip.test.ts); an absence cannot be waited for here
+  if (phone) return;
   h.expect((await tip()) === 0, "the tip does not show at once under a mouse (the delay)");
   await p.getByTestId("tooltip").first().waitFor({ state: "visible", timeout: 3000 });
   h.expect(/Gutter|Желоб|Canaleta/i.test(await p.getByTestId("tooltip").first().innerText()), "the tip says the tool's word");
@@ -27,8 +24,12 @@ exports.run = async (h) => {
   await p.mouse.move(2, 2);
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="tooltip"]').length === 0, null, { timeout: 2000 });
   h.expect((await tip()) === 0, "the tip goes at once on leaving");
-  // a keyboard focus shows it at once
+  // a keyboard focus shows it at once (a key press first: `:focus-visible` follows the last input), Esc puts it away
   await p.keyboard.press("Tab");
-  for (let i = 0; i < 30 && (await tip()) === 0; i++) await p.keyboard.press("Tab");
+  await tid("draw-tool-line").getByRole("button").focus();
+  await p.getByTestId("tooltip").first().waitFor({ state: "visible", timeout: 2000 });
   h.expect((await tip()) === 1, "a keyboard focus on a tool shows its tip");
+  await p.keyboard.press("Escape");
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="tooltip"]').length === 0, null, { timeout: 2000 });
+  h.expect((await tip()) === 0, "Esc puts the tip away");
 };
