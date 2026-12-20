@@ -23,13 +23,13 @@ import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet"
 import { callPlaceForClient } from "@/features/comms/comms";
 import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
-import { mainLabel } from "@/features/card/barStep";
+import { centsIfAny, mainLabel } from "@/features/card/barStep";
 import { invoiceSigns } from "@/features/listSigns";
 import { remindersOf } from "@/features/invoiceRemind";
 import { clientMain } from "@/features/card/mainAction";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { NotifySheet } from "@/features/VisitForm";
-import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
+import { clientSectionKeys, jobChain, payHintOf, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
@@ -149,7 +149,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     : (() => {
         const testID = stepTestID(step);
         // whole dollars, with cents only when there are some (the sum on the button is what is taken)
-        const word = mainLabel(t as never, act, (cents) => (cents % 100 ? money(cents) : moneyWhole(cents)));
+        const word = mainLabel(t as never, act, (cents) => centsIfAny(cents, money, moneyWhole));
         switch (step.kind) {
           case "pay":
             return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
@@ -267,14 +267,14 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
   const paySign = step?.kind === "pay" ? invoiceSigns(step.invoice)[0] : undefined;
   const payReminder = step?.kind === "pay" ? remindersOf(db, step.invoice.id)[0] : undefined;
-  const payHint =
-    step?.kind === "pay" && paySign
-      ? {
-          strong: t(paySign.key as never, paySign.params as never),
-          ...(payReminder ? { text: t("card.hint.lastReminder", { n: Math.max(0, Math.floor((Date.now() - new Date(payReminder.at).getTime()) / 86_400_000)) }) } : {}),
-          tone: paySign.tone as "warn" | "bad",
-        }
-      : undefined;
+  const payFacts = payHintOf(paySign, payReminder ? Math.floor((Date.now() - new Date(payReminder.at).getTime()) / 86_400_000) : undefined);
+  const payHint = payFacts
+    ? {
+        strong: t(payFacts.sign.key as never, payFacts.sign.params as never),
+        ...(payFacts.reminderDaysAgo != null ? { text: t("card.hint.lastReminder", { n: payFacts.reminderDaysAgo }) } : {}),
+        tone: payFacts.tone,
+      }
+    : undefined;
   const cardBar = barOn ? (
     <CardBar
       testID="client-bar"
