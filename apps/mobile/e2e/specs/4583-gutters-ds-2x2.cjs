@@ -5,7 +5,7 @@
  * - its size field offers 2×2; picked and kept — the store has 2×2.
  * Finds things by testID and the stored drawing; waits on what it checks.
  */
-const { skipLength, pickAttr, winSave, enableGutters, dsMore, kindFor } = require("../gutters.cjs");
+const { skipLength, pickAttr, winSave, enableGutters, dsMore, kindFor, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -30,7 +30,7 @@ exports.run = async (h) => {
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run"), KEY, { timeout: 8000 });
 
   // a downspout on the gutter: 2×3 by default
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(a[0] + (z[0] - a[0]) * 0.5, y);
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
   await dsSize("2x3");

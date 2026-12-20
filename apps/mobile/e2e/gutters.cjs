@@ -81,11 +81,38 @@ async function stands(el) {
 // #4677, #4787: with an estimate to make / update / open, the header's main button is the estimate's and there is no «Готово»: the review opens by
 // the plate's figures (`done()`: the drawing is written first, `from=draw`). A drawing with no downspout yet has no such plate (it is the downspout
 // tool, #4819) — the review is then opened by its address, as the list of measurements does
+// #4793 (director 20.12): on the phone the plate of a PICKED gutter / downspout opens its window, not the review — a tap on an empty
+// place of the canvas puts the pick down first (the plate then shows the totals and opens «Просмотр замера»; with no downspout yet it is
+// the downspout tool). On 820/1280 the plate of a picked one is no button (its column is the window). Nothing picked — nothing done
+async function unpick(p) {
+  const picked = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.getClientRects().length > 0));
+  if (!picked) return;
+  const at = await p.evaluate(() => {
+    const s = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0);
+    if (!s) return null;
+    const b = s.getBoundingClientRect();
+    const busy = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"], [data-testid="draw-svg"] [id^="mark-"], [data-testid="draw-svg"] [id^="c:"]')].map((e) => e.getBoundingClientRect());
+    for (let fy = 0.3; fy <= 0.8; fy += 0.05)
+      for (let fx = 0.1; fx <= 0.9; fx += 0.1) {
+        const x = b.x + b.width * fx, y = b.y + b.height * fy;
+        const el = document.elementFromPoint(x, y);
+        if (!el || !el.closest('[data-testid="draw-surface"]')) continue;
+        if (busy.every((r) => x < r.left - 48 || x > r.right + 48 || y < r.top - 48 || y > r.bottom + 48)) return [x, y];
+      }
+    return null;
+  });
+  if (!at) throw new Error("unpick: no empty place on the canvas");
+  await pastDoubleTap(p); // a tap on the canvas just before would make this one a double tap («весь рисунок»)
+  await p.mouse.click(at[0], at[1]);
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 3000 });
+}
+
 async function openView(p) {
   const done = p.getByTestId("draw-done").locator("visible=true").first();
   await headMain(p).waitFor({ timeout: 8000 });
   if (await done.count()) await done.getByRole("button").click();
   else {
+    await unpick(p);
     await p.getByTestId("draw-summary").locator("visible=true").first().click();
     const opened = await p.getByTestId("view-screen").locator("visible=true").first().waitFor({ timeout: 2500 }).then(() => true, () => false);
     if (!opened) {
@@ -155,9 +182,9 @@ const savedOnce = (p, timeout = 8000) => p.waitForFunction(() => { const g = (JS
 // opens them; wider, the panel is beside the canvas already. The tool is «Желоб» first (with «Водосток» a tap on a gutter puts a downspout).
 async function openProps(p, { force = false } = {}) {
   if (!force && (p.viewportSize()?.width ?? 0) > 390) return; // wider: the panel is beside the canvas already (a phone on its side asks with force)
-  // the spec may have tapped «Желоб» just before: two taps on a tool open «Для новых желобов» (#1563 PR B) — this one is a first tap again
+  // the spec may have tapped «Желоб» just before — the tool is picked here only when it is not (a press on the chosen one opens «Для новых желобов», #4793)
   await pastDoubleTap(p);
-  await p.getByTestId("draw-tool-line").locator("visible=true").getByRole("button").click();
+  await pickTool(p, "line"); // #4793: a press on the CHOSEN tool would open «Для новых желобов»
   const at = await p.evaluate(() => {
     const dots = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
     const clear = (q) => dots.every((d) => Math.hypot(d[0] - q[0], d[1] - q[1]) > 24); // never a downspout's mark: that would open ITS menu
@@ -599,7 +626,18 @@ async function setPick(p, field, key) {
 /** what a settings field (SelectField) shows */
 const setShown = async (p, field) => (await p.getByTestId(`${field}-button`).locator("visible=true").innerText()).replace(/\s+/g, " ").trim();
 
+/**
+ * #4793 (founder 19.12): a press on the tool that is ALREADY chosen opens the window of the new ones — so a spec that only wants the tool picked presses it
+ * when it is not (`aria-pressed`) and leaves a chosen one alone.
+ */
+async function pickTool(p, tool) {
+  const b = p.getByTestId(`draw-tool-${tool}`).locator("visible=true").getByRole("button");
+  if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+}
+
 module.exports = {
+  unpick,
+  pickTool,
   headMain,
   openSetPage, setPick, setShown,
   DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

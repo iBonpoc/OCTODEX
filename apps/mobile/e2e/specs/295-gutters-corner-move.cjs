@@ -3,7 +3,7 @@
  * default) and moved: the joint follows the finger, both far ends stand, a side near its axis is held there, the chip says the
  * angle; «Назад» puts everything back. Every view. Finds things by testID / id; waits on what it checks (no pauses).
  */
-const { skipLength, pressWhenStill, enableGutters } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -68,7 +68,7 @@ exports.run = async (h) => {
   await p.waitForFunction(([k, jx, jy]) => { const g = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).map((e) => e.geom); return g.length === 2 && g.every((q) => [q.a, q.b].some((v) => Math.abs(v[0] - jx) < 1.5 && Math.abs(v[1] - jy) < 1.5)); }, [KEY, ...joint(before)], { timeout: 8000 });
 
   // the downspout tool: a plain drag from the corner (no hold, nothing to pick first) takes it — «Водосток» has no other use for it
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   const corner2 = await svg().locator('[id^="c:"]').first().evaluate((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await p.mouse.move(corner2[0], corner2[1]);
   await p.mouse.down();
@@ -80,7 +80,7 @@ exports.run = async (h) => {
   await pressWhenStill(tid("draw-undo").getByRole("button")); // back, for the next step
 
   // «Желоб» without a hold: drawing from the corner goes on as always — a third gutter, the corner is not taken
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   const corner3 = await svg().locator('[id^="c:"]').first().evaluate((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await stroke(corner3, [corner3[0] + 80, corner3[1] + 80]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 3, KEY, { timeout: 8000 });

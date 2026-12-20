@@ -5,7 +5,7 @@
  *   its prices — no Cyrillic on the screen (the demo has no Russian names on these screens).
  * Finds things by testID; waits on what it checks.
  */
-const { doubleTap, openProps, skipLength, openAttrMore, attrClose, winSave, enableGutters, kindFor } = require("../gutters.cjs");
+const { doubleTap, openProps, skipLength, openAttrMore, attrClose, winSave, enableGutters, kindFor, pickTool } = require("../gutters.cjs");
 
 exports.init = { lang: "en" };
 
@@ -57,7 +57,7 @@ exports.run = async (h) => {
     await clean("the canvas with gutters and a corner", lang);
 
     // a gutter's properties
-    await tid("draw-tool-line").getByRole("button").click();
+    await pickTool(p, "line");
     await p.mouse.click(x0 + (x1 - x0) * 0.3, y0);
     if (!wide) await openProps(p);
     await tid("attr-panel").waitFor({ timeout: 5000 });
@@ -66,7 +66,7 @@ exports.run = async (h) => {
     await closePanel();
 
     // a downspout's menu
-    await tid("draw-tool-ds").getByRole("button").click();
+    await pickTool(p, "ds");
     await p.mouse.click(x0 + (x1 - x0) * 0.6, y0 + 2);
     await tid("attr-panel").waitFor({ timeout: 5000 });
     await openAttrMore(p);
@@ -79,7 +79,7 @@ exports.run = async (h) => {
     await closePanel();
 
     // a corner's sheet
-    await tid("draw-tool-line").getByRole("button").click();
+    await pickTool(p, "line");
     const k = await svg().locator('[id^="c:"]').boundingBox();
     await doubleTap(p, k.x + k.width / 2, k.y + k.height / 2);
     await tid("corner-sheet").waitFor({ timeout: 5000 });

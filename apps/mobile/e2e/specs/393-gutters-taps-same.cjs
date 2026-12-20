@@ -5,7 +5,7 @@
  * menu at once, as before; a tap on one that stands picks it, two open it — the same as with «Желоб». Every view (a wide screen shows what is
  * picked in its side panel, by design: the «no menu» checks are the phone's). Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, openDsMenu, pastDoubleTap, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { skipLength, openDsMenu, pastDoubleTap, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -39,7 +39,7 @@ exports.run = async (h) => {
   await skipLength(p);
 
   // «Водосток», a tap on the gutter: a downspout is put and its menu opens at once — as before (founder 15.11: «как сейчас — оставить»)
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(x0 + (x1 - x0) * 0.4, y);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "downspout"), KEY, { timeout: 8000 });
   await svg().locator(DS_MARK).first().waitFor({ timeout: 5000 });
@@ -59,7 +59,7 @@ exports.run = async (h) => {
   await closeMenu();
 
   // the same with «Желоб»: one tap picks, two open
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await pastDoubleTap(p);
   await p.mouse.click(m[0], m[1]);
   await pastDoubleTap(p);
