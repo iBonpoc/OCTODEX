@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  computeCustomOption, computeAllOptional, catalogCost, catalogPrice, costWithoutTax, depositAmount, depositSettingFromRule, caDepositLimit, parseMoneyToCents, parsePctToBps, parseQty, partsCost, marginPctOf,
+  computeCustomOption, computeAllOptional, catalogCost, catalogPrice, costWithoutTax, depositAmount, depositSettingFromRule, parseMoneyToCents, parsePctToBps, parseQty, partsCost, marginPctOf,
   DEFAULT_TAX, type CustomLine, type CustomSettings,
 } from "../src/custom.js";
 
@@ -25,6 +25,10 @@ const HANDYMAN = {
 };
 
 describe("universal estimate", () => {
+  it("a 20% deposit is the amount — no state cap is applied (#3381: no state-law hints)", () => {
+    const r = computeCustomOption(HANDYMAN, S({ deposit: { kind: "pct", bps: 2000 } }));
+    expect(r.deposit).toBe(14671);
+  });
   it("sums groups, tax off by default, add-on not included until selected", () => {
     const r = computeCustomOption(HANDYMAN, S());
     expect(r.groupSubtotals).toEqual({ service: 15000, labor: 43000, material: 15356 });
@@ -82,15 +86,6 @@ describe("deposit", () => {
   it("fixed amount is not more than the total", () => {
     expect(depositAmount(200000, { kind: "fixed", cents: 50000 })).toBe(50000);
     expect(depositAmount(20000, { kind: "fixed", cents: 50000 })).toBe(20000);
-  });
-  it("CA limit is a warning, not a cap", () => {
-    expect(caDepositLimit(2000000)).toBe(100000);
-    expect(caDepositLimit(50000)).toBe(5000);
-    const r = computeCustomOption(HANDYMAN, S({ deposit: { kind: "pct", bps: 2000 }, caHic: true }));
-    expect(r.deposit).toBe(14671);
-    expect(r.depositOverCaLimit).toBe(true);
-    expect(computeCustomOption(HANDYMAN, S({ deposit: { kind: "pct", bps: 1000 }, caHic: true })).depositOverCaLimit).toBe(false);
-    expect(computeCustomOption(HANDYMAN, S({ deposit: { kind: "pct", bps: 2000 } })).depositOverCaLimit).toBe(false);
   });
 });
 
