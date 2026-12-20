@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Estimate, Job, PurchaseOrder } from "../src/data/types";
-import { canEditOrders, canMove, canReceive, draftsForJob, jobMaterialNeeds, linesEditable, openDraft, orderTotalCents, statusAfterReceive } from "../src/features/purchaseOrders";
+import { canEditOrders, canMove, canReceive, draftsForJob, fillCostsFromCatalog, jobMaterialNeeds, linesEditable, linesWithoutCost, openDraft, orderTotalCents, statusAfterReceive } from "../src/features/purchaseOrders";
 import { posFromRows, poLineToRow, poToRow } from "../src/features/purchaseOrderRows";
 
 const mat = (id: string, over: Partial<CatalogItem> = {}): CatalogItem => ({ id, kind: "material", name: id, unit: "ea", priceCents: 0, costCents: 37, ...over });
@@ -162,5 +162,23 @@ describe("unit:purchaseOrders — slot S11g in the registry", () => {
     const on = (keys: string[]) => ({ ...base, company: { ...base.company!, modules: Object.fromEntries(keys.map((k) => [k, { enabled: true, trialEndsAt: future, settings: {}, rowVersion: 1 }])) } }) as DB;
     expect(modulePurchaseLines(on(["t37mod", "t37bad"]), "jP")).toEqual([{ catalogItemId: "loose", qty: "3", note: "jP" }]);
     expect(modulePurchaseLines(on([]), "jP")).toEqual([]);
+  });
+});
+
+describe("unit:purchaseOrders — #4900 lines with no cost", () => {
+  const ln = (id: string, catalogItemId: string | undefined, costCents?: number) =>
+    ({ id, name: id, catalogItemId, qty: "1", unit: "ea", receivedQty: "0", position: 0, checkPack: false, ...(costCents !== undefined ? { costCents } : {}) }) as PurchaseOrder["lines"][number];
+  it("linesWithoutCost: only the lines with no cost (a cost of $0 is a cost)", () => {
+    expect(linesWithoutCost([ln("a", "x", 100), ln("b", "y"), ln("c", "z", 0)]).map((l) => l.id)).toEqual(["b"]);
+  });
+  it("fillCostsFromCatalog: a line with no cost takes its item's pack cost; a line's own cost is never touched", () => {
+    const cat = [mat("x", { costCents: 250, packSize: "4" }), mat("y", { costCents: 999 })];
+    const out = fillCostsFromCatalog([ln("a", "x"), ln("b", "y", 123)], cat);
+    expect(out[0]!.costCents).toBe(1000);
+    expect(out[1]!.costCents).toBe(123);
+  });
+  it("fillCostsFromCatalog: nothing to take (no item, an item with no cost, no catalog link) — the same array, no edit", () => {
+    const lines = [ln("a", "gone"), ln("b", "x"), ln("c", undefined)];
+    expect(fillCostsFromCatalog(lines, [mat("x", { costCents: undefined })])).toBe(lines);
   });
 });
