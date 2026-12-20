@@ -1323,6 +1323,12 @@ function DrawCanvas() {
   };
   const attrs = !sel ? null : (
     <>
+      {/* #4793 (founder 20.12): one part's window is for THIS part only — said in words; «Для новых …» says it is the whole drawing's */}
+      {canSave && !kindPage ? (
+        <View testID="attr-only-this">
+          <T v="caption" tone="mut">{t("a" in sel ? "mod.gutters.win.onlyRun" : "mod.gutters.win.onlyDs")}</T>
+        </View>
+      ) : null}
       {kindPage ? (
         <>
           {/* 820/1280: the column has no sheet head — the page's own «‹ Назад» and title on top of it (design-review #4154 №4) */}

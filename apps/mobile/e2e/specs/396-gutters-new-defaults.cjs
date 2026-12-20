@@ -6,6 +6,8 @@
  * #2987 (founder 27.11, one window): «Новые …» is the same window as one gutter's — its title on top, no ✕, «Закрыть / Сохранить» at the bottom;
  * a change is kept only by «Сохранить» («Закрыть» with a change asks, «Не сохранять» drops it); a press on the chosen tool opens it (#4793: no row in «⋯»);
  * «Новые — так же» in a gutter's own window: saved with it on, the next gutter is drawn like it.
+ * #4793 (founder 20.12): «Для новых …» says «Настройка всего чертежа»; one gutter's window says «Только этот gutter»; one gutter changed
+ * alone stays changed, the next new ones follow the drawing's setting; both kept after the drawing is opened again.
  */
 const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters } = require("../gutters.cjs");
 const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
@@ -171,6 +173,8 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await openNew("line");
   h.expect((await chosen("attr-color")) === "Brown", `after a reload: «Для новых gutter» still brown (${await chosen("attr-color")})`);
+  // #4793 (founder 20.12): «Для новых …» says it is the setting of the whole drawing
+  h.expect(/всего чертежа/.test(await tid("draw-new-defaults").first().innerText()), "«Для новых gutter»: «Настройка всего чертежа»");
   // «Как в настройках компании»: white again (as in the company's settings), kept by «Сохранить»
   await tid("draw-new-defaults-reset").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-new-defaults-reset"]'), null, { timeout: 5000 });
@@ -233,6 +237,37 @@ exports.run = async (h) => {
   const ids = new Set([first.id, second.id, newest.id]);
   const likeIt = (await runs()).filter((r) => !ids.has(r.id)).pop();
   h.expect(likeIt && likeIt.attrs.color === "brown", `«Новые — так же»: the next gutter takes the colour (${likeIt && likeIt.attrs.color})`);
+
+  // #4793 (founder 20.12): one gutter changed in ITS window (no «Новые — так же») stays changed; the next new ones are drawn by the
+  // drawing's setting (brown, from «Новые — так же» above); both kept after the drawing is left and opened again (a reload)
+  await pastDoubleTap(p);
+  {
+    const at = await p.evaluate((id) => { const r = document.querySelector(`[id="face-${id}"]`)?.getBoundingClientRect(); return r ? [r.x + r.width * 0.6, r.y + r.height / 2] : null; }, likeIt.id);
+    await doubleTapUntil(p, at[0], at[1], { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the last gutter's own window");
+  }
+  h.expect(/^Только этот gutter/.test((await tid("attr-only-this").first().innerText()).trim()), "one gutter's window: «Только этот gutter»");
+  await choose("attr-color", "white");
+  await winSave(p);
+  await sheetGone(p);
+  await p.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).find((e) => e.id === id)?.attrs?.color === "white", [KEY, likeIt.id], { timeout: 8000 });
+  const had2 = (await runs()).length;
+  const freeY2 = await p.evaluate((ys) => {
+    const b = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
+    const lines = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"]')].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    return ys.find((y) => lines.every((ly) => Math.abs(b.top + b.height * y - ly) > 48)) ?? ys[0];
+  }, [0.85, 0.15, 0.38, 0.52, 0.66]);
+  await stroke(freeY2);
+  await waitRuns(had2 + 1);
+  const known = new Set([...ids, likeIt.id]);
+  const after1 = (await runs()).filter((r) => !known.has(r.id)).pop();
+  h.expect(after1 && after1.attrs.color === "brown", `one gutter changed alone: the next new one is by the drawing's setting (${after1 && after1.attrs.color})`);
+  await p.reload();
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  const back = await runs();
+  h.expect(back.find((r) => r.id === likeIt.id)?.attrs.color === "white" && back.find((r) => r.id === after1.id)?.attrs.color === "brown", "after leaving and opening again: the changed one white, the new one brown");
+  await openNew("line");
+  h.expect((await chosen("attr-color")) === "Brown", `after leaving and opening again: «Для новых gutter» still brown (${await chosen("attr-color")})`);
+  await closeNew();
 
   // one tap on a tool that is NOT chosen just picks it (no properties; #4793: on the chosen one — it opens them)
   await pastDoubleTap(p);
