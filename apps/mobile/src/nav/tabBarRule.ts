@@ -173,6 +173,21 @@ export function litSection(route: string, own: SectionId | undefined, under: str
   return under === "index" ? "home" : sectionOfRoute(under) ?? own;
 }
 
+/**
+ * #4679 (iPhone, «Мост №4»): a module's own tab (place «tab») is a stack screen `module/[key]/[screen]`, not one of «(tabs)» — a card
+ * opened from it (a drawing, then its client or estimate) lit the tab UNDER the stack («Главная»). By the source (audit 12 §1): when
+ * the first screen over «(tabs)» is a module's tab screen and something lies over it, that tab is lit. The list on top lights itself
+ * by its path; a card opened from a core tab — undefined (the core rule). Knows no module by name: the tabs come from the registry.
+ */
+export function moduleTabUnder(state: NavState, tabs: readonly { tabId: string; href: string }[]): string | undefined {
+  const routes = appStack(state)?.routes ?? [];
+  const at = routes.findIndex((r) => r.name === "(tabs)");
+  const first = at >= 0 && routes.length > at + 2 ? routes[at + 1] : undefined;
+  if (first?.name !== "module/[key]/[screen]") return undefined;
+  const p = (first.params ?? {}) as { key?: unknown; screen?: unknown };
+  return tabs.find((tb) => tb.href === `/module/${String(p.key)}/${String(p.screen)}`)?.tabId;
+}
+
 /** the app's own stack (app/_layout: the one that has «(tabs)»), or undefined */
 function appStack(state: NavState): NavState {
   for (let s = state, depth = 0; s && depth < 4; depth++) {

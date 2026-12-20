@@ -58,7 +58,7 @@ import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
-import { clientListAddress } from "@/features/clientListAddress";
+import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
@@ -449,7 +449,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name and the address; ☎ · SMS · маршрут; the tap opens the client
   const mail = mailtoHref(customer?.email);
   const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
-  const addr = customer ? clientListAddress(customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
+  // #4684: the contact row and «Маршрут» lead to the estimate's own property (a drawing's estimate — where it was drawn), else the client's
+  const addr = customer ? estimateAddress(property, customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
   const contact = customer ? (
     <ContactRow
       testID="est-contact"
