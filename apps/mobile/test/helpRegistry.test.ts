@@ -3,6 +3,7 @@
  * Сторож: каждый файл-маршрут src/app есть в реестре (со «?», «не нужна, потому что…») либо в HELP_TODO — списке без «?», который ТОЛЬКО
  * сокращается (как LISTCARD_LEFT); новый экран без «?» — красный. Тексты — на трёх языках, ссылки — на существующие маршруты.
  */
+import { canOpen } from "../src/nav/roles";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -62,8 +63,8 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
     expect(new Set(HELP_TODO).size, "в HELP_TODO есть повторы").toBe(HELP_TODO.length);
   });
 
-  it("HELP_TODO только сокращается: не длиннее 59 (20.12.2026), и в нём нет экрана, у которого «?» уже есть", () => {
-    expect(HELP_TODO.length).toBeLessThanOrEqual(59);
+  it("HELP_TODO только сокращается: не длиннее 54 (21.12.2026, волна 1), и в нём нет экрана, у которого «?» уже есть", () => {
+    expect(HELP_TODO.length).toBeLessThanOrEqual(54);
     const has = HELP_TODO.filter((r) => HELP_MARK.test(read(`src/app/${r}`)));
     expect(has, `у этих экранов «?» уже есть — переведи в SCREEN_HELP и убери из HELP_TODO: ${has.join(", ")}`).toEqual([]);
   });
@@ -141,6 +142,17 @@ describe("«?» реестр (#890): тексты на трёх языках, с
     expect(unaccounted(ROUTES, SCREEN_HELP, HELP_TODO)).toEqual([]);
     expect(brokenLinks({ ok: { to: { href: "/catalog" } }, bad: { to: { href: "/no-such-screen" } }, plain: {} }, ROUTES)).toEqual(["bad"]);
     expect(brokenLinks(HELP as never, ROUTES)).toEqual([]);
+  });
+  it("ссылка «?» не ведёт туда, куда роль не пускает (мастер и продавец — без настроек компании)", () => {
+    const bad: string[] = [];
+    for (const [id, e] of Object.entries(HELP) as [string, { to?: { href: unknown } }][]) {
+      if (!e.to) continue;
+      const out = resolveHelp(id as never, tr(ru as Record<string, string>) as never, HELP, (href) => canOpen("tech", href)) as unknown;
+      if (typeof out !== "string" && !canOpen("tech", String(e.to.href))) bad.push(id);
+    }
+    expect(bad).toEqual([]);
+    expect(typeof resolveHelp("leads", tr(ru as Record<string, string>) as never, HELP, (href) => canOpen("tech", href))).toBe("string");
+    expect(typeof resolveHelp("leads", tr(ru as Record<string, string>) as never, HELP, (href) => canOpen("director", href))).toBe("object");
   });
   it("resolveHelp со ссылкой отдаёт {body, to} на языке (синтетическая запись)", () => {
     const reg = { x: { body: "jobs.help", to: { href: "/catalog", label: "cmk.help.toCatalog" } } } as never;

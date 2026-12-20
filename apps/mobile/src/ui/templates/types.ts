@@ -2,9 +2,13 @@
  * Shared types of the DS §12.11 templates and their parts (docs/design/BUILD-PLAN.md §1, wave 1, поток А).
  * ObjectHeader, IconRow, MainStep (поток Б), DayStrip (поток В) and the five screen templates (поток Г) take these.
  */
+import type { Href } from "expo-router";
 import type { MenuItem } from "../overlays";
 import type { StatusName } from "@octo/design-tokens";
 import type { IconKey } from "../primitives";
+
+/** the screen's «?» (DS Б7, #890): its words, or its words and the way where to set / what is related — what `Screen` takes as `help` */
+export type TemplateHelp = string | { body: string; to: { href: Href; label?: string } };
 
 /**
  * The one main step of a screen: a button (40, or 44 pinned at the bottom) and, if it is held back, the reason under / over it.
