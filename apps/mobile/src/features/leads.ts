@@ -9,7 +9,7 @@ import { isInspectionOf, isOpenVisit, sameDayIn, visitPropertyId, workDaysAfter 
 import { businessHoursOf, companyTz } from "@/features/scheduleSettings";
 import type { StatusName } from "@octo/design-tokens";
 import { LEAD_SETTINGS_DEFAULT, type LeadSettings } from "./leadSettings";
-import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, type Lead, type LeadStatus, type Person, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
+import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, type Lead, type LeadStatus, type Person, type Property, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
 import { memberName } from "./team";
 import type { DictKey } from "@/i18n";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
@@ -94,6 +94,30 @@ export function findDuplicates(db: DB, q: { phone?: string; phones?: string[]; e
   const recent = now - 30 * 86_400_000;
   const leads = db.leads.filter((l) => l.id !== exceptLeadId && hit(leadPeopleOf(l)) && (isOpenLead(l) || new Date(l.receivedAt).getTime() >= recent));
   return { customers, leads };
+}
+
+/**
+ * #4841 (spec 04 S3: «повторная заявка существующего клиента привязывается к нему, нового не создаётся»): the existing client of a lead that
+ * has none yet — found by any phone / email of the lead's people, the same keys as `findDuplicates`; a merged card is not a client.
+ * `one` — a single match: `linkable` unless the client is archived or «do not service» (then it is only a warning + «Это он» by hand);
+ * `many` — never chosen for the person, only by a choice («Это он» on the card).
+ */
+export type ExistingClient = { kind: "none" } | { kind: "one"; customer: Customer; linkable: boolean } | { kind: "many"; customers: Customer[] };
+export function existingClientFor(db: DB, l: Lead): ExistingClient {
+  if (l.customerId) return { kind: "none" };
+  const mine = peopleForLead(db, l);
+  const { customers } = findDuplicates(db, { phones: phonesOfPeople(mine), emails: mine.flatMap((p) => p.emails.map((e) => e.address)) }, l.id);
+  if (customers.length === 0) return { kind: "none" };
+  if (customers.length > 1) return { kind: "many", customers };
+  const c = customers[0]!;
+  return { kind: "one", customer: c, linkable: c.status !== "archived" && c.status !== "do_not_service" };
+}
+
+/** the property of an existing client a lead's work goes to: the one with the lead's street, else the client's first; none — the caller makes one */
+export function clientPropertyFor(db: DB, customerId: string, l: Pick<Lead, "address">): Property | undefined {
+  const mine = db.properties.filter((p) => p.customerId === customerId);
+  const street = (x: string | undefined) => (x ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return (street(l.address) ? mine.find((p) => street(p.address) === street(l.address)) : undefined) ?? mine[0];
 }
 
 /**

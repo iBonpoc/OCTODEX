@@ -532,8 +532,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
 
 /** clients / leads found by the same phone or email — first in the overview, when there are any (object-cards «Лид») */
 function LeadDups({ l }: { l: Lead }) {
-  const { db, role } = useStore();
+  const store = useStore();
+  const { db, role } = store;
   const { t, day } = useI18n();
+  const toast = useToast();
+  // #4841 «Это он»: a lead with no client of its own goes to the existing one (with «Вернуть»; the people of the lead are not moved)
+  const thisIsHim = (c: { id: string; name: string }) =>
+    !l.customerId ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `lead-link-${c.id}`, onPress: () => toast.show(t("lead.linkedToast", { name: c.name }), store.linkLeadToClient(l.id, c.id)) } : undefined;
   // a tech sees only the duplicate leads he may see (canSeeLead, review #442) — one rule, unit-tested
   const dups = leadDuplicatesFor(db, role, l);
   // «do not service» (04 §4, §12): the client of this lead, or a client with the same phone / email
@@ -551,6 +556,7 @@ function LeadDups({ l }: { l: Lead }) {
           title={t("lead.noService", { name: c.name })}
           subtitle={c.statusReason ? t("client.reason", { r: c.statusReason }) : t("lead.noServiceHint")}
           status={{ status: "bad", label: t("client.st.doNotService") }}
+          verb={thisIsHim(c)}
           onPress={() => router.push(`/client/${c.id}`)}
         />
       ))}
@@ -562,6 +568,7 @@ function LeadDups({ l }: { l: Lead }) {
           title={t("lead.alreadyClient", { name: c.name })}
           subtitle={t("lead.alreadyClientHint")}
           status={{ status: "warn", label: t("proto.leads.dupSign") }}
+          verb={thisIsHim(c)}
           onPress={() => router.push(`/client/${c.id}`)}
         />
       ))}

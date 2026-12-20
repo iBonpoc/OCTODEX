@@ -225,7 +225,7 @@ export function changeHref(op: Op): string {
     case "lead.update": case "lead.people": return `/lead/${op.id}`;
     // a record that was never made on the server cannot open: the place it was made from (review №3)
     case "lead.add": return "/leads";
-    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect":
+    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect": case "lead.link":
     case "lead.reply": case "lead.touch": case "lead.close": case "lead.reopen": case "lead.assign": case "lead.cost": case "lead.contactSave": return `/lead/${op.leadId}`;
     case "job.create": return `/client/${op.customerId}`;
     case "customer.create": return "/clients";
