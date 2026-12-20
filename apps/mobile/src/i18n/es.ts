@@ -1233,7 +1233,6 @@ export const es: Dict = {
   "clients.f.all": "Todos",
   "clients.f.owes": "Deben",
   "clients.f.estimate": "Presupuesto enviado",
-  "clients.f.prospect": "Potenciales",
   "client.editTitle": "Datos del cliente",
   "notes.title": "Notas",
   "notes.placeholder": "Perro en el patio, dónde estacionar…",

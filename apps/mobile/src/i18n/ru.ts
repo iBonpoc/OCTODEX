@@ -1232,7 +1232,6 @@ export const ru = {
   "clients.f.all": "Все",
   "clients.f.owes": "Должны",
   "clients.f.estimate": "Смета у клиента",
-  "clients.f.prospect": "Потенциальные",
   "client.editTitle": "Данные клиента",
   "notes.title": "Заметки",
   "notes.placeholder": "Собака во дворе, где парковаться…",

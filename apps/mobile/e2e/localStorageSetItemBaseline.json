@@ -70,7 +70,7 @@
  "e2e/specs/247-storage-errors.cjs": 3,
  "e2e/specs/26-estimate-pdf.cjs": 1,
  "e2e/specs/27-properties.cjs": 1,
- "e2e/specs/29-client-list-cards.cjs": 2,
+ "e2e/specs/29-client-list-cards.cjs": 1,
  "e2e/specs/30-lead-list-cards.cjs": 1,
  "e2e/specs/31-estimate-list-cards.cjs": 1,
  "e2e/specs/32-invoice-list-cards.cjs": 1,

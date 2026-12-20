@@ -52,6 +52,17 @@ export function canSeeClientLink(role: Role): boolean {
   return role === "director" || role === "dispatcher" || role === "sales";
 }
 
+/**
+ * #4846: the same, for one estimate. The server (send_estimate, estimate_link, publish_estimate_link — 20261220100000) gives the
+ * client's link to sales only on the estimate of their own deal: made by them, or its lead assigned to them (app.sales_deal_estimate);
+ * the phone does not offer what the server will refuse. No estimate yet (a new one) — it will be theirs.
+ */
+export function canSeeClientLinkOf(d: Pick<DB, "leads" | "me">, role: Role, e: Pick<Estimate, "createdBy" | "leadId"> | undefined): boolean {
+  if (!canSeeClientLink(role)) return false;
+  if (role !== "sales" || !e) return true;
+  return e.createdBy === d.me || (!!e.leadId && d.leads.some((l) => l.id === e.leadId && l.assigneeId === d.me));
+}
+
 /** A draft is signed on site only by someone who may send it (the office side): the server signs only a sent, locked version,
  *  and a tech may not send — his signature of a draft would never be kept (review of §4д п.10). A sent estimate: the right
  *  to sign contracts decides, as before. */
