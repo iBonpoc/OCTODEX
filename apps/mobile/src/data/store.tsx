@@ -460,6 +460,9 @@ interface StoreCtx {
   setPushKind: (kind: PushGroup, enabled: boolean) => Undo;
   /** #1606: my own name — at once in the team list, then to public.users.full_name through the queue; undo brings the old one back */
   setMyName: (name: string) => Undo;
+  /** #4901: my language (the app's) — at once on my row of the team, then to public.users.locale through the queue; the same
+   *  language again writes nothing */
+  setMyLanguage: (lang: DocLang) => Undo;
   /** spec 33 П15 (C2a): owner / admin switch an add-on module on (the first time — the trial) or off; nothing of the
    *  module is deleted by «off». Locally at once, then module_enable / module_disable through the queue (rule 6). */
   enableModule: (key: string) => Undo;
@@ -2679,6 +2682,12 @@ export function StoreProvider({
         const clean = cleanName(name) || (dbRef.current.members.find((m) => m.id === me)?.name ?? "");
         const init = clean.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase() || "?";
         return mutate("me.name", (d) => ({ ...d, members: d.members.map((m) => (m.id === me ? { ...m, name: clean, initials: init } : m)) }), { k: "me.name", name: clean });
+      },
+      setMyLanguage: (lang) => {
+        const me = dbRef.current.me;
+        const mine = dbRef.current.members.find((m) => m.id === me);
+        if (!mine || mine.language === lang) return NO_UNDO;
+        return mutate("me.locale", (d) => ({ ...d, members: d.members.map((m) => (m.id === me ? { ...m, language: lang } : m)) }), { k: "me.locale", locale: lang });
       },
       setPushKind: (kind, enabled) =>
         mutate("me.pushKind", (d) => ({ ...d, pushPrefs: { ...d.pushPrefs, [kind]: enabled } }), { k: "me.pushKind", kind, enabled }),
