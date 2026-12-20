@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { invoicedCents, jobLinesBelowInvoiced } from "../src/caContract.js";
+import { invoicedCents, jobLinesBelowInvoiced } from "../src/contract.js";
 
 describe("job lines never go below what is invoiced (db T69)", () => {
   const inv = [{ totalCents: 30_000 }, { totalCents: 10_000, void: true }, { totalCents: 5_000 }];
