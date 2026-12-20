@@ -210,7 +210,7 @@ export interface EstimateFacts {
   jobScheduled?: boolean;
 }
 /**
- * draft → Send; sent → Remind (office); awaiting_countersign → Sign (who may sign for the company); approved → Collect the
+ * draft → Send; sent → Remind (office, and who may send); awaiting_countersign → Sign (who may sign for the company); approved → Collect the
  * required unpaid deposit (anyone — a tech takes payment) else Schedule job (office) / Open job; declined → Revise.
  */
 export function estimateMain(f: EstimateFacts): MainAction | null {
@@ -218,7 +218,8 @@ export function estimateMain(f: EstimateFacts): MainAction | null {
     case "draft":
       return f.canSend ? { key: "send" } : null;
     case "sent":
-      return isOffice(f.role) && f.reachable !== false ? { key: "remind", name: f.firstName } : null;
+      // remind is sending again: the office and whoever may send (a salesperson on their own deal) — never a tech (no send right)
+      return !isTech(f.role) && (isOffice(f.role) || f.canSend) && f.reachable !== false ? { key: "remind", name: f.firstName } : null;
     case "awaiting_countersign":
       return f.canCountersign ? { key: "sign" } : null;
     case "approved":
