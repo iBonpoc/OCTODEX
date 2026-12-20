@@ -7,6 +7,7 @@ import { SETUP_STEPS, isOptionalStep, setupProgress, stepDone, stepHint, stepIco
 import { Button, StatusChip } from "@/ui/controls";
 import { Icon, T } from "@/ui/primitives";
 import { Card, Empty, RowView, Screen } from "@/ui/surfaces";
+import { useHelp } from "@/features/help/useHelp";
 
 /** Company profile: 8 sections with a done/not-done chip. Opens a section to edit. */
 export default function CompanyScreen() {
@@ -14,6 +15,7 @@ export default function CompanyScreen() {
   // spec 26 §3 (07.11): the office sees the company settings, only the director changes them
   const ro = role !== "director";
   const { t } = useI18n();
+  const help = useHelp("company");
   const c = db.company;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
   if (!c) {
@@ -25,7 +27,7 @@ export default function CompanyScreen() {
   }
   const p = setupProgress(c, db.serviceCategories);
   return (
-    <Screen title={t("co.title")} back={back} help={t("co.help")} hintKey="company">
+    <Screen title={t("co.title")} back={back} help={help} hintKey="company">
       <Card>
         <RowView style={{ alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: space[1] }}>

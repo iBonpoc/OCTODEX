@@ -121,6 +121,8 @@ export const motion = {
   durSlow: 350,
   /** a press held this long is a long press (iOS 0.5 s): the canvas takes an end or a corner by it (founder 12.11, #818) */
   longPressMs: 500,
+  /** #4864 (DS Б6): the hover tip waits this long under a mouse before it shows (a keyboard focus shows it at once) */
+  tipDelayMs: 500,
   /** a second tap on the same object within this is a double tap (app-only like longPressMs; = the toast's arm time): the canvas opens properties by it (spec 33, #1273) */
   doubleTapMs: 300,
   /** a downspout just put blinks this many beats (off, on, …) and only then its sheet opens (founder 16.11, #1763: «вначале
@@ -248,7 +250,7 @@ export const component = {
   /** DS §9 А5 (spec 56 §3.3, wave 1а): the knob 18 (was 16), pad 2 inside the 1-px edge */
   switch: { w: 42, h: 24, knob: 18 },
   help: { visible: 18, icon: 11 },
-  tip: { fs: 13, px: 8, py: 4, radius: radius.tip, max: 220, gap: 6 },
+  tip: { fs: 13, px: 8, py: 4, radius: radius.tip, max: 220, gap: 6, /** mouse events this soon after a touch are the browser's emulation of the tap, not a mouse */ touchIgnoreMs: 800 },
   fab: 52,
   dockBtn: 40,
   /** a module's tape measure: px between two marks, 1/16″ or 1 mm — stretched over a real tape so a finger can hit a mark (founder 13.11.2026, #1315: «чуть растянутая, ничего страшного») */

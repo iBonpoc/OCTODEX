@@ -189,7 +189,13 @@ exports.run = async (h) => {
       // no double padding: after the side menu the content starts 16 from it, the notch is the menu's (useNavInsets)
       const cl = await contentLeft(p);
       // #3803: since #3666 the pair stands «second left, main right» (DS §7.3) — the leftmost button of the card is «Маршрут» when it is there
-      if (name === "Главная") cl.left = Math.min(cl.left, await p.evaluate(() => { const els = [...document.querySelectorAll('[data-testid="home-main-en-route"], [data-testid="home-main-open"], [data-testid="home-route"]')].filter((e) => e.offsetParent !== null); return els.length ? Math.min(...els.map((e) => e.getBoundingClientRect().left)) : Infinity; }));
+      // #4894: the office's urgent card's step is «home-main-verb»; with it a row «Следующий выезд» (a group row, at the content's own
+      // edge) may stand under the card — so on «Главная» the measure is the card's own button when the card has one, not the leftmost
+      if (name === "Главная") {
+        const card = await p.evaluate(() => { const els = [...document.querySelectorAll('[data-testid="home-main-en-route"], [data-testid="home-main-open"], [data-testid="home-route"], [data-testid="home-main-verb"]')].filter((e) => e.offsetParent !== null); return els.length ? Math.min(...els.map((e) => e.getBoundingClientRect().left)) : Infinity; });
+        // at 820 the measure is the card's own button (16 further, below); elsewhere the leftmost of all, the card's button too
+        cl.left = wide && c.w < 1280 && card < Infinity ? card : Math.min(cl.left, card);
+      }
       // v2 «Главная» has no avatar from 820 (the profile is in the side menu): at 820 the leftmost button is the one inside the first card, 16 further
       const want = wide ? cl.nav + 16 + (name === "Главная" && c.w < 1280 ? 16 : 0) : Math.max(c.l, 16);
       if (wide && cl.nav === null) h.failures.push(`${c.name} ${name}: no side menu`);

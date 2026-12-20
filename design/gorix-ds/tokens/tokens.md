@@ -204,6 +204,7 @@
 | `motion.durBase` | 220 |
 | `motion.durSlow` | 350 |
 | `motion.longPressMs` | 500 |
+| `motion.tipDelayMs` | 500 |
 | `motion.doubleTapMs` | 300 |
 | `motion.blinkSteps` | 4 |
 | `motion.blinkStepMs` | 125 |
@@ -347,6 +348,7 @@
 | `component.tip.radius` | 8 |
 | `component.tip.max` | 220 |
 | `component.tip.gap` | 6 |
+| `component.tip.touchIgnoreMs` | 800 |
 | `component.fab` | 52 |
 | `component.dockBtn` | 40 |
 | `component.tapeTick` | 16 |

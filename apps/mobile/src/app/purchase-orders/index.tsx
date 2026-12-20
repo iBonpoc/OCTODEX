@@ -16,6 +16,7 @@ import { usePersistentState } from "@/data/persist";
 import { CardList, Empty, Screen } from "@/ui/surfaces";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { useDevice } from "@/theme/ThemeProvider";
+import { useHelp } from "@/features/help/useHelp";
 
 type Lane = "open" | "done";
 const OPEN = new Set(["draft", "sent", "partially_received"]);
@@ -23,6 +24,7 @@ const OPEN = new Set(["draft", "sent", "partially_received"]);
 export default function PurchaseOrders() {
   const { db } = useStore();
   const { t, day } = useI18n();
+  const help = useHelp("purchaseOrders");
   const { device } = useDevice();
   const [q, setQ] = useState("");
   const [kept, setLane] = usePersistentState<Lane>(`${filterStoreKey("purchase-orders")}.lane`, "open");
@@ -65,7 +67,7 @@ export default function PurchaseOrders() {
     <Screen
       title={t("po.title")}
       back={back}
-      help={t("po.help")}
+      help={help}
       headerIcons={db.purchaseOrdersLegacy ? undefined : [{ icon: "plus", a11y: t("po.new"), testID: "po-new", onPress: newOrder }]}
     >
       <FilterBar<Lane>

@@ -21,11 +21,13 @@ import { SNOOZE_DAYS, canSnoozeTo, snoozeDay, snoozeUntil } from "@/features/att
 import { PickDaySheet } from "@/features/PickDaySheet";
 import type { DayKey } from "@/features/zone";
 import { waitParams } from "@/features/shortTime";
+import { useHelp } from "@/features/help/useHelp";
 
 /** Dispatcher home: one item at a time, most urgent first; resolve with one tap or snooze. */
 export default function Triage() {
   useTick();
   const { t, moneyWhole, dayOf, day } = useI18n();
+  const help = useHelp("triage");
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
   const rejChoice = useRejectedEstimateChoice();
@@ -127,7 +129,7 @@ export default function Triage() {
   };
 
   return (
-    <Screen title={t("triage.title")} help={t("help.triage")} hintKey="triage" fab="home" home>
+    <Screen title={t("triage.title")} help={help} hintKey="triage" fab="home" home>
       {rejChoice.dialog}
       {!cur ? (
         <Empty icon="check" title={t("triage.done")} hint={t("triage.doneHint")} />
