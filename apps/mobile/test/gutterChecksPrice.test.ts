@@ -1,24 +1,28 @@
 /**
- * Spec 79 §5.4 (#3459 PR2b): «нет цены» on the canvas — an item of «Проверить: N» for those who change prices; the count is the
- * card's (`measurementTotal().noPrice`), the role rule is the card's (`noPriceBanner`).
+ * #4790 (founder 19.12: «тут ошибки о чертеже, а не о деньгах»; spec 79 §5.4 снят): the canvas's «Проверить N» and «Проверка чертежа» say nothing of
+ * prices — the number is the drawing's hints, there is no price item and no group of it. What is left of prices on the canvas is the mark of
+ * «Сделать одинаковыми» (#4541): a kind with no price in the list says so before it is picked, for those who see prices.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { canvasNoPrice, checksCount } from "../src/modules/gutters/draw/checksPrice";
+import { variantNoPrice } from "../src/modules/gutters/draw/checksPrice";
+import * as checksPrice from "../src/modules/gutters/draw/checksPrice";
 
-describe("unit:gutterChecksPrice — the price item of «Проверить» (spec 79 §5.4)", () => {
-  it("С8: the director with 10 lines without a price — the item says 10, «Проверить» counts it once beside a drawing hint", () => {
-    expect(canvasNoPrice("director", 10)).toBe(10);
-    expect(checksCount(1, canvasNoPrice("director", 10))).toBe(2);
-    // the price item alone still shows «Проверить: 1»
-    expect(checksCount(0, canvasNoPrice("director", 10))).toBe(1);
+const src = (f: string) => readFileSync(join(__dirname, "../src/modules/gutters/draw", f), "utf8");
+
+describe("unit:gutterChecksPrice — no price in «Проверить» (spec 79 §5.4, снято 19.12)", () => {
+  it("the number on the plate is the drawing's hints only", () => {
+    expect(src("DrawScreen.tsx")).toMatch(/const checksN = hints\.length;/);
+    expect("checksCount" in checksPrice).toBe(false);
+    expect("canvasNoPrice" in checksPrice).toBe(false);
   });
-  it("С9: the technician — no price item, «Проверить» counts only the drawing's hints", () => {
-    expect(canvasNoPrice("tech", 10)).toBe(0);
-    expect(checksCount(1, canvasNoPrice("tech", 10))).toBe(1);
-    expect(checksCount(0, canvasNoPrice("tech", 10))).toBe(0);
+  it("«Проверка чертежа» has no price item, no «Цены» group and no way to the prices", () => {
+    const s = src("ChecksSheet.tsx");
+    expect(s).not.toMatch(/draw-check-price"|onPrices|noPriceTitle/);
+    expect(src("DrawScreen.tsx")).not.toMatch(/onPrices|\/module\/gutters\/prices/);
   });
-  it("С10: every line priced — no item for anybody", () => {
-    for (const r of ["director", "dispatcher", "sales", "tech"] as const) expect(canvasNoPrice(r, 0)).toBe(0);
-    expect(checksCount(0, 0)).toBe(0);
+  it("the mark of «Сделать одинаковыми» keeps its role rule: who does not see prices gets none", () => {
+    expect(variantNoPrice("tech", [], [], "mixed_gutter", "k:5")).toBe(false);
   });
 });

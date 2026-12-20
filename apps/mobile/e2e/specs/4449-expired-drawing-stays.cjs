@@ -45,7 +45,10 @@ exports.run = async (h) => {
 
   // С1: the estimate keeps «Чертёж»; the press opens the card for reading
   await h.go(`/estimate/${EST}`);
-  const cell = tid("est-act-drawing");
+  // #4822 п.1: «Чертёж» — a row of «Связано» (the row of actions' «Связано» opens it)
+  await tid("est-act-related").first().waitFor({ timeout: 8000 });
+  await tid("est-act-related").first().click();
+  const cell = tid("related-module-gutters-drawing");
   await cell.waitFor({ timeout: 8000 });
   await h.shot("estimate");
   await cell.click();

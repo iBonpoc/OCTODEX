@@ -21,16 +21,23 @@ import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { allModules } from "@/modules/registry";
 import { pagesHtml } from "@/features/docPages";
-import { docCards, docNote, docSection, docTable, docTotals, type DocRow, type DocTotal } from "@/features/docBlocks";
+import { docCards, docTable, docTotals, type DocRow, type DocTotal } from "@/features/docBlocks";
 import { getZone, zonedFormat } from "@/features/zone";
+import { isOverdue } from "@/data/selectors";
+import { payQrSvg } from "@/features/docQr";
+import { block, esc, facts, goLine, howToPay, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, stateLine, sumsList, telLink, withBold, companyPhone, type SheetRow } from "@/features/docSheet";
 
 /** What a document function needs to know: the client's language and the company's print style. Never a translator. */
 export interface DocOpts {
   lang: DocLang;
   style?: PrintStyleName;
+  /** #4852: the client page where the invoice is paid (`clientLink(invoicePageToken(…))`) — «Pay online: …» and the QR; none — neither */
+  payUrl?: string;
+  /** the moment «overdue» is judged at (tests); default now */
+  now?: number;
 }
 
-export const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+export { esc };
 /** $ amounts, US format, the same for every client language, always with cents (#2672, #2888): the engine's `fmtUsd` */
 export const docMoney = (cents: number) => fmtUsd(cents);
 /**
@@ -181,72 +188,145 @@ export function modulePages(db: DB, job: ReturnType<typeof findJob>, lang: DocLa
 
 const kindKey = (i: Invoice): DictKey => (i.kind === "deposit" ? "inv.kind.deposit" : i.kind === "progress" ? "inv.kind.progress" : "inv.kind.final");
 
-export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"], opts: DocOpts): string {
-  const t = tFor(opts.lang);
+/** the invoice's rows of work: its parts (the estimate and each change order), the contract line, the «less» lines — the same rows
+ *  and sums as before v7 (#2061, #3852); none for an invoice of its own (then one row: its title and amount) */
+function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow[] {
   const money = docMoney;
-  const day = docDay;
-  const cust = db.customers.find((c) => c.id === inv.customerId);
   const job = findJob(db, inv.jobId);
-  const prop = db.properties.find((p) => p.id === job?.propertyId);
-  const pays = db.payments.filter((p) => p.invoiceId === inv.id);
   // #2061: the contract's own invoices — a final «less» lists only them (a standalone one is extra work, not a part paid
   // of this contract), as the server's app.job_contract_billed; a standalone / recurring invoice shows no «Договор» line,
   // and an older final with no kind lists its «less» lines as a final
   const jobInvoices = inv.jobId ? contractInvoices(db, inv.jobId) : [];
   const st = job ? contractStatement(job.amountCents, jobInvoices, jobCreditCents(db, job.id)) : null;
   const prior = jobInvoices.filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
-  // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one
-  // «Договор» line, and «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent (§14.3 Ф3)
+  // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one line
   const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
-  // #4319 PR-4: the job's sum in its parts, the less lines, then the totals — the document's blocks (DS §19.2а); the sums are the same
-  const rows: DocRow[] = [];
+  const rows: SheetRow[] = [];
   if (st && hasChangeOrderParts(parts)) {
     for (const p of parts)
       rows.push(
         p.kind === "base"
-          ? { kind: "d1", cells: [p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"), money(p.cents)] }
-          : { kind: "d1", cells: [`${t("inv.parts.co", { n: p.seq ?? "" })}${p.number ? ` · ${p.number}` : ""}`, signed(p.cents)] },
+          ? { cells: [esc(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")), money(p.cents)] }
+          : { cells: [esc(`${t("inv.parts.co", { n: p.seq ?? "" })}${p.number ? ` · ${p.number}` : ""}`), signed(p.cents)] },
       );
-    rows.push({ cells: [`${t("inv.parts.total")}: ${job!.title}`, money(st.contract)] });
-  } else if (job && st && isContractKind(inv.kind) && inv.kind !== "deposit") rows.push({ cells: [`${t("inv.contract")}: ${job.title}`, money(st.contract)] });
+    rows.push({ kind: "tot", cells: [esc(`${t("inv.parts.total")}: ${job!.title}`), money(st.contract)] });
+  } else if (job && st && isContractKind(inv.kind) && inv.kind !== "deposit") rows.push({ cells: [esc(`${t("inv.contract")}: ${job.title}`), money(st.contract)] });
   if (inv.kind === "final" || inv.kind === undefined)
-    for (const i of prior) rows.push({ kind: "opt", cells: [`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim(), `−${money(i.totalCents)}`] });
-  const sums: DocTotal[] = [
-    { label: t("inv.amount"), value: money(inv.totalCents), kind: "tot" },
-    ...pays.map((p): DocTotal => ({
-      label: `${t("inv.paymentOn", { date: day(p.at) })} · ${t(`pay.${p.method}` as DictKey)}${p.receiptNumber ? ` · ${p.receiptNumber}` : ""}`,
-      value: `−${money(p.amountCents)}`,
-      kind: "mut",
-    })),
-    { label: t("inv.balance"), value: money(invoiceOwes(inv)), kind: "tot" },
-  ];
+    for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
+  if (!rows.length) rows.push({ cells: [esc(inv.title || t(kindKey(inv))), money(inv.totalCents)] });
+  return rows;
+}
+
+/** «Page {n} of {m}» around the two counters of the page margin (CSS `counter(page)`) */
+const pageLabel = (t: ReturnType<typeof tFor>): [string, string, string] => {
+  const [a, rest = ""] = t("doc.page", { n: "\u0001", m: "\u0002" }).split("\u0001");
+  const [b, c = ""] = rest.split("\u0002");
+  return [a ?? "", b ?? "", c];
+};
+
+/** the client and the place of the job — «Bill to» / «Received from» and «Job» (DS §19.2б п.2.3); phone, email, address are links */
+function partiesOf(db: DB, customerId: string | undefined, jobId: string | undefined, clientTitle: string, t: ReturnType<typeof tFor>): string {
+  const cust = db.customers.find((c) => c.id === customerId);
+  const job = findJob(db, jobId);
+  const prop = db.properties.find((p) => p.id === job?.propertyId);
+  const contact = [telLink(cust?.phone), mailLink(cust?.email)].filter(Boolean).join(" &nbsp;·&nbsp; ");
+  const client = [cust?.name ? esc(cust.name) : "", contact].filter(Boolean).join("<br>");
+  const place = [job ? `${esc(job.title)}${job.number ? ` <span class="s">${esc(job.number)}</span>` : ""}` : "", mapLink([prop?.address, prop?.city])].filter(Boolean).join("<br>");
+  return parties([[clientTitle, client], ...(place ? ([[t("doc.job"), place]] as [string, string][]) : [])]);
+}
+
+/** the invoice's payments, oldest first — the receipt marks its own row */
+function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: string, inv?: Pick<Invoice, "paidCents" | "creditedCents">): string {
+  // the rows add up to what closes the invoice: the recorded payments, the credit memos' credit (#3867 — not money received)
+  // and what the invoice counts as paid beyond them (marked paid by hand) — never a total the rows above do not give
+  const credited = inv?.creditedCents ?? 0;
+  const other = inv ? inv.paidCents - credited - sumCents(pays.map((p) => p.amountCents)) : 0;
+  const rows: SheetRow[] = [...pays]
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .map((p) => ({
+      kind: p.id === mark ? "me" : undefined,
+      cells: [
+        docDay(p.at),
+        `${esc(payHow(p, t))}${p.receiptNumber ? ` <span class="s">· ${esc(p.receiptNumber)}</span>` : ""}${p.id === mark ? `<span class="tag">${esc(t("doc.thisReceipt"))}</span>` : ""}`,
+        docMoney(p.amountCents),
+      ],
+    }));
+  if (other > 0) rows.push({ cells: ["", esc(t("doc.otherPayments")), docMoney(other)] });
+  if (credited > 0) rows.push({ kind: "out", cells: ["", esc(t("doc.credited")), docMoney(credited)] });
+  return sheetTable({ cols: ["dt", "", "a"], head: [t("doc.date"), t("doc.method"), t("doc.amount")], rows, num: 1 });
+}
+
+/** «Check · 1234», «Card, online — test mode»: how a payment came (a simulated online one never shows its reference) */
+const payHow = (p: Payment, t: ReturnType<typeof tFor>) =>
+  `${t(`pay.${p.method}` as DictKey)}${p.reference ? ` · ${p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference}` : ""}`;
+
+/** #4852 PR2 (DS §19.2б): the invoice, v7 — the key block «Amount due» (or «paid in full»), the client and the job, the work,
+ *  the payments, how to pay (the QR of the pay link, Zelle, check), the modules' pages at the end. Every sum as before v7. */
+export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"], opts: DocOpts): string {
+  const t = tFor(opts.lang);
+  const money = docMoney;
+  const day = docDay;
+  const job = findJob(db, inv.jobId);
+  const pays = db.payments.filter((p) => p.invoiceId === inv.id).sort((a, b) => a.at.localeCompare(b.at));
+  const owes = invoiceOwes(inv);
+  const paidUp = inv.paidCents >= inv.totalCents;
+  const last = pays[pays.length - 1];
+  // #3867: a credit memo's credit closes an invoice but is not money received — «paid» counts money only, the credit is its own fact
+  const credited = inv.creditedCents ?? 0;
+  const paidMoney = inv.paidCents - credited;
+  const closedAt = inv.paidAt ?? last?.at;
+  const key = paidUp
+    ? keyBlock({
+        label: t("doc.amountPaid"),
+        fig: money(paidMoney),
+        lines:
+          stateLine("ok", closedAt ? t("doc.paidInFullOn", { date: day(closedAt) }) : t("inv.paidInFull")) +
+          facts([...(credited ? ([[t("doc.credited"), money(credited)]] as [string, string][]) : []), [t("doc.balanceDue"), money(owes)]]),
+      })
+    : keyBlock({
+        label: t("doc.amountDue"),
+        fig: money(owes),
+        lines:
+          (isOverdue(inv.dueDate, opts.now) ? stateLine("bad", t("doc.overdueSince", { date: day(inv.dueDate) })) : `<div class="due">${withBold((date) => t("doc.dueBy", { date }), day(inv.dueDate))}</div>`) +
+          goLine(t("doc.payOnline"), opts.payUrl),
+      });
+  // #3852 Ф3: «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const changes = invoiceChanges(db, inv);
-  const changedHtml = changes.length
-    ? `<p class="changed">${changes.map((c) => esc(t("inv.parts.changed", { amount: signed(c.cents), n: c.seq ?? "" }))).join("<br>")}</p>`
-    : "";
-  const body = [
-    docCards([
-      { label: t("est.pdf.customer"), lines: [cust?.name, cust?.phone, cust?.email] },
-      { label: t("est.pdf.address"), lines: [prop?.address, prop?.city] },
-      { label: t("est.pdf.job"), lines: [job?.title] },
-    ]),
-    docSection(inv.title || t(kindKey(inv))),
-    changedHtml,
-    docTable({ rows, right: 1 }),
-    docTotals(sums),
-    inv.paidCents >= inv.totalCents ? `<p class="ok">✓ ${esc(t("inv.paidInFull"))}</p>` : "",
-    payInstructions(db, t),
-    pagesHtml(modulePages(db, job, opts.lang, inv.kind)),
-  ].join("\n");
-  const title = `${t("inv.title")} ${inv.number ?? ""}`.trim();
-  return docPage({
-    title,
-    meta: [`${t("inv.date")}: ${day(inv.sentAt ?? inv.dueDate)}`, `${t("inv.due")}: ${day(inv.dueDate)}`],
-    footer: [title, company.name].filter(Boolean).join(" · "),
+  const changed = changes.length ? `<p class="changed">${changes.map((c) => esc(t("inv.parts.changed", { amount: signed(c.cents), n: c.seq ?? "" }))).join("<br>")}</p>` : "";
+  const rows = invoiceRows(db, inv, t);
+  rows.push({ kind: "tot", cells: [esc(t("doc.invoiceTotal")), money(inv.totalCents)] });
+  const work = block(t("doc.work"), changed + sheetTable({ cols: ["", "a"], head: [t("doc.item"), t("doc.amount")], rows, num: 1 }), "flow");
+  const payments =
+    pays.length || paidMoney > 0 || credited > 0
+      ? block(
+          t("doc.payments"),
+          paymentsTable(pays, t, undefined, inv) +
+            sumsList([
+              { label: t("doc.paidToDate"), value: money(paidMoney) },
+              ...(credited ? [{ label: t("doc.credited"), value: money(credited) }] : []),
+              { label: t("doc.balanceDue"), value: money(owes), grand: true },
+            ]),
+        )
+      : "";
+  const p = db.company?.payment;
+  const ways: [string, string][] = [
+    ...(p?.zelle ? ([["Zelle", p.zelle.includes("@") ? mailLink(p.zelle) : telLink(p.zelle) || esc(p.zelle)]] as [string, string][]) : []),
+    ...(p?.checkPayableTo ? ([[t("doc.check"), esc(t("doc.checkTo", { name: p.checkPayableTo }))]] as [string, string][]) : []),
+  ];
+  const ask = [telLink(companyPhone(company)), mailLink(company.email)].filter(Boolean).join(" · ");
+  // v7 paid invoice: the thanks and whom to ask in place of «How to pay»; an open invoice keeps its page for paying (one A4 sheet)
+  const notes = paidUp ? block(t("doc.notes"), `<div class="txt">${esc(t("doc.invThanks"))}${ask ? `\n${esc(t("doc.questions"))} ${ask}` : ""}</div>`) : "";
+  const how = paidUp ? "" : howToPay({ title: t("doc.howToPay"), qr: payQrSvg(opts.payUrl), payUrl: opts.payUrl, qrTitle: t("doc.qrTitle"), qrHint: t("doc.qrHint"), ways });
+  return sheetPage({
+    lang: opts.lang,
+    kind: t("inv.title"),
+    number: inv.number,
+    dateLine: t("doc.issued", { date: day(inv.sentAt ?? inv.dueDate) }),
     company,
-    body,
-    opts,
+    pageLabel: pageLabel(t),
+    blocks: [key, partiesOf(db, inv.customerId, inv.jobId, t("doc.billTo"), t), work, payments, how, notes, pagesHtml(modulePages(db, job, opts.lang, inv.kind))],
   });
 }
 
@@ -314,35 +394,46 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   });
 }
 
-function payInstructions(db: DB, t: ReturnType<typeof tFor>): string {
-  const p = db.company?.payment;
-  const lines = [p?.zelle ? `Zelle: ${p.zelle}` : "", p?.checkPayableTo ? `${t("inv.checkTo")} ${p.checkPayableTo}` : ""].filter(Boolean);
-  return docNote(undefined, lines.join("\n"));
-}
-
+/** #4852 PR2 (DS §19.2б): the receipt, v7 — the key block «Payment received» with the balance left on the invoice, who paid and
+ *  for which job, the invoice's payment history with this receipt's row marked, the thanks and the company's phone and email. */
 export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], opts: DocOpts): string {
   const t = tFor(opts.lang);
   const money = docMoney;
   const day = docDay;
   const inv = db.invoices.find((i) => i.id === p.invoiceId);
-  const cust = db.customers.find((c) => c.id === p.customerId);
   const balance = inv ? invoiceOwes(inv) : 0;
-  const how = `${t(`pay.${p.method}` as DictKey)}${p.reference ? ` · ${p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference}` : ""}`;
-  // #4319 PR-4: «who paid / for what / how and when» as cards, the amount and the balance as the totals (DS §19.2а)
-  const body = [
-    docCards([
-      { label: t("rcpt.receivedFrom"), lines: [cust?.name, cust?.phone, cust?.email] },
-      { label: t("rcpt.forInvoice"), lines: inv ? [[inv.number, inv.title].filter(Boolean).join(" · ")] : [] },
-      { label: t("rcpt.method"), lines: [how] },
-    ]),
-    docTotals([
-      { label: t("rcpt.amount"), value: money(p.amountCents), kind: "tot" },
-      ...(inv ? [{ label: t("rcpt.balanceAfter"), value: money(balance) }] : []),
-    ]),
-    `<p class="ok">✓ ${esc(t("rcpt.thanks"))}</p>`,
-  ].join("\n");
-  const title = `${t("rcpt.title")} ${p.receiptNumber ?? ""}`.trim();
-  return docPage({ title, meta: [`${t("rcpt.date")}: ${day(p.at)}`], footer: [title, company.name].filter(Boolean).join(" · "), company, body, opts });
+  const key = keyBlock({
+    label: t("doc.paymentReceived"),
+    fig: money(p.amountCents),
+    lines: stateLine("ok", t("doc.paidVia", { date: day(p.at), method: payHow(p, t) })),
+    act: inv
+      ? `<div class="s">${esc(t("doc.balanceRemaining"))}</div><div class="fig">${esc(money(balance))}</div>${inv.number ? `<div class="s">${esc(t("doc.onInvoice", { n: inv.number }))}</div>` : ""}`
+      : "",
+  });
+  const pays = inv ? db.payments.filter((x) => x.invoiceId === inv.id) : [p];
+  const history = inv
+    ? block(
+        inv.number ? t("doc.history", { n: inv.number }) : t("doc.payments"),
+        paymentsTable(pays, t, p.id, inv) +
+          sumsList([
+            { label: t("doc.invoiceTotal"), value: money(inv.totalCents) },
+            { label: t("doc.paidToDate"), value: money(inv.paidCents - (inv.creditedCents ?? 0)) },
+            ...(inv.creditedCents ? [{ label: t("doc.credited"), value: money(inv.creditedCents) }] : []),
+            { label: t("doc.balanceRemaining"), value: money(balance), grand: true },
+          ]),
+      )
+    : "";
+  const ask = [telLink(companyPhone(company)), mailLink(company.email)].filter(Boolean).join(" · ");
+  const note = block(t("doc.notes"), `<div class="txt">${esc(t("doc.rcptNote"))}${ask ? `\n${esc(t("doc.questions"))} ${ask}` : ""}</div>`);
+  return sheetPage({
+    lang: opts.lang,
+    kind: t("rcpt.title"),
+    number: p.receiptNumber,
+    dateLine: t("doc.paidOn", { date: day(p.at) }),
+    company,
+    pageLabel: pageLabel(t),
+    blocks: [key, partiesOf(db, p.customerId, inv?.jobId, t("doc.receivedFrom"), t), history, note],
+  });
 }
 
 /** «How to pay» of the company in the client's language: Zelle and «checks payable to»; "" when neither is filled in

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { computeCustomOption, computeGutterParts, dec, DEFAULT_TAX, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
+import { shiftLine } from "../src/features/sectionLayout";
 import { billQty, goneLines, handChanges, linesFromParts, noPriceLines, resyncLines, sectionAt, SECTION_ORDER, testPriceLines, type LineSource, type ModuleLine } from "../src/modules/gutters/estimate";
 import { findPriced, laborRows, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
 const findIn = (c: CatalogItem[], p: PartQty) => !!findPriced(c, p).it;
@@ -186,12 +187,14 @@ describe("«Обновить смету» — правки руками и св�
     const r2 = resyncLines(touched, linesFromParts(noDs, list(1000), name, uid));
     expect(r2.find((l) => l.id === ds[0]!.id)).toMatchObject({ unitPriceCents: 999, source: { gone: true } });
   });
-  it("новая деталь — в свой раздел, после последней строки раздела; цена из прайса", () => {
+  it("новая деталь — в конец раздела замера (после его последней строки; #4839: порядок строк — дело человека); цена из прайса", () => {
     const old = linesFromParts(computeGutterParts({ ...sampleJob({}), downspouts: [] }).parts, list(1000), name, uid);
     const r = resyncLines(old, linesFromParts(parts, list(1000), name, uid));
-    const secs = r.map((l) => SECTION_ORDER.indexOf(ours(l).section as never));
-    expect(secs).toEqual([...secs].sort((a, b) => a - b));
+    // the old lines keep their places and the new ones stand after them
+    expect(r.slice(0, old.length).map((l) => ours(l).key)).toEqual(old.map((l) => ours(l).key));
+    expect(r.length).toBeGreaterThan(old.length);
     expect(r.some((l) => ours(l).section === "downspouts")).toBe(true);
+    expect(r.slice(old.length).every((l) => l.unitPriceCents === 1000)).toBe(true);
   });
   it("цена появилась в прайсе — строка «нет цены» получает её, если руками не ставили; поставили руками — строка выходит из «нет цены»", () => {
     const old = linesFromParts(parts, [], name, uid);
@@ -249,5 +252,40 @@ describe("«Обновить смету» — правки руками и св�
     const l = linesFromParts(parts, list(1000), name, uid)[0]!;
     expect(Object.keys(l.source!)).not.toContain("unitCostCents");
     expect(JSON.stringify(l.source)).not.toMatch(/cost/i);
+  });
+});
+
+describe("порядок строк из замера, расставленный вручную (#4839, решение основателя 19.12, #4832)", () => {
+  const key = (l: ModuleLine) => ours(l).key;
+  it("«Обновить» оставляет ручной порядок; новая позиция замера — в конец раздела; ушедшая с чертежа — уходит, остальные не двигаются", () => {
+    const all = linesFromParts(parts, list(), name, uid);
+    const first = all.slice(0, 6);
+    const extra = all[6]!;
+    // the person turned the module's lines upside down (the section's order is theirs now)
+    const byHand = [...first].reverse();
+    const synced = resyncLines(byHand, [...first.slice(1), extra]); // `first[0]` left the drawing, `extra` is new
+    // the removed line is gone (nobody changed it), the others keep their hand order, the new one is at the END of the section
+    expect(synced.map(key)).toEqual([...byHand.filter((l) => l !== first[0]).map(key), key(extra)]);
+  });
+  it("новая позиция — ВСЕГДА в конец раздела, и без ручного порядка тоже (решение ревью: без условия)", () => {
+    const all = linesFromParts(parts, list(), name, uid);
+    const hole = all.findIndex((l, i) => i > 1 && i < all.length - 2);
+    const without = all.filter((_, i) => i !== hole);
+    const synced = resyncLines(without, all);
+    expect(synced.map(key)).toEqual([...without.map(key), key(all[hole]!)]);
+  });
+  it("ручной порядок + новая позиция из САМОЙ РАННЕЙ группы — в конец раздела, не на место группы (красный до правки: было первой)", () => {
+    const all = linesFromParts(parts, list(), name, uid);
+    const early = all[0]!; // the earliest group: the module's own order puts it first
+    const byHand = all.slice(1).reverse(); // the person turned the rest upside down
+    const synced = resyncLines(byHand, all);
+    expect(synced.map(key)).toEqual([...byHand.map(key), key(early)]);
+  });
+  it("ручной порядок: shiftLine переставляет строку замера и человека у соседа без раздела (старая смета, sectionId не задан)", () => {
+    const mine = { id: "m", name: "m", group: "material" as const, quantity: "1", unit: "ea", unitPriceCents: 1, source: { module: "gutters", key: "k" } as never };
+    const own = { id: "o", name: "o", group: "material" as const, quantity: "1", unit: "ea", unitPriceCents: 1 };
+    const o = { id: "x", name: "Good", lines: [mine, own] } as never;
+    expect((shiftLine(o, "m", 1) as { lines: { id: string }[] }).lines.map((l) => l.id)).toEqual(["o", "m"]);
+    expect((shiftLine(o, "o", -1) as { lines: { id: string }[] }).lines.map((l) => l.id)).toEqual(["o", "m"]);
   });
 });

@@ -281,13 +281,15 @@ export type MoveFail = "module" | "moduleLine" | "missing" | "self";
 
 /**
  * Move a line to a section (none = «без раздела»), before the line `beforeId` (which stands in that section) or at the end of
- * it. A module's section takes nobody in by hand and a module's line is not moved by hand.
+ * it. A module's section takes nobody in by hand; a module's line (#4839) is moved by hand only INSIDE its own section — its place among
+ * the section's lines is the person's (the drawing's «Обновить» keeps it), another section is the drawing's.
  */
 export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: string; beforeId?: string }): { ok: true; option: T } | { ok: false; reason: MoveFail } {
   const line = o.lines.find((l) => l.id === lineId);
   if (!line) return { ok: false, reason: "missing" };
-  if (line.source) return { ok: false, reason: "moduleLine" };
-  if (to.sectionId) {
+  // a module's line stays in its own section (the same place in the list — none to none); no other
+  if (line.source && (to.sectionId ?? undefined) !== (line.sectionId ?? undefined)) return { ok: false, reason: "moduleLine" };
+  if (to.sectionId && !line.source) {
     const target = countedSections(o).find((s) => s.id === to.sectionId);
     if (!target) return { ok: false, reason: "missing" };
     if (isModule(target)) return { ok: false, reason: "module" };
@@ -311,11 +313,12 @@ export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: 
 /** «Переместить выше / ниже»: swap with the neighbour in the same section (none at the edge → same option) */
 export function shiftLine<T extends Opt>(o: T, lineId: string, dir: -1 | 1): T {
   const i = o.lines.findIndex((l) => l.id === lineId);
-  if (i < 0 || o.lines[i]!.source) return o;
+  if (i < 0) return o;
   const sec = o.lines[i]!.sectionId;
   let j = i + dir;
   while (j >= 0 && j < o.lines.length && o.lines[j]!.sectionId !== sec) j += dir;
-  if (j < 0 || j >= o.lines.length || o.lines[j]!.source) return o;
+  // #4839: a module's line swaps with a neighbour of its own section too (the order among them is the person's)
+  if (j < 0 || j >= o.lines.length) return o;
   const lines = [...o.lines];
   [lines[i], lines[j]] = [lines[j]!, lines[i]!];
   return { ...o, lines };

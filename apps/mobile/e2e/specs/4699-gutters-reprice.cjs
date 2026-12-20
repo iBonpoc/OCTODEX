@@ -56,7 +56,7 @@ exports.run = async (h) => {
 
   // С5: the price list as it was — no word
   await h.go(`/estimate/${eid}`);
-  await p.locator('[data-testid^="estimate-screen-sections"]').locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByTestId("est-act-related").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await tid("module-gutters-prices").count()) === 0, "С5: no word while the prices are the list's");
 
   // С2: one price typed by hand; С1: the price list changes (+$1.00 on every item of the lines)
