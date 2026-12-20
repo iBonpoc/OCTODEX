@@ -680,7 +680,7 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ts = require("typescript") as typeof import("typescript");
   const BUTTON_COLUMNS_LEFT: Record<string, number> = {
-    "app/estimate/new.tsx": 1, // stays: founder 23.11 (audit MAP wave 1 п.6, picture n09) — the four ways to add, two pairs over the lines
+    "ui/pairs.tsx": 2, // stays: `ButtonRow` (its row and its cell) — the estimate's four quiet ways to add in ONE ROW, not a column (founder 20.12.2026, #4833 «Б», #4892; DS §8.2а)
     "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
     "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
     "ui/unsavedAsk.tsx": 1, // stays: the one unsaved question has three answers in a column (HIG Alerts, DS Б1 / §7.5; #4661 PR-3)

@@ -365,6 +365,8 @@
   --component-round-button-header: 40;
   --component-round-button-card: 32;
   --component-round-button-quick: 44;
+  --component-button-row-icons-from: 480;
+  --component-button-row-two-rows-from-scale: 1.15;
   --component-tab-bar-icon: 26px;
   --component-tab-bar-fade: 18px;
   --component-tab-bar-badge: 18px;

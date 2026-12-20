@@ -1,6 +1,6 @@
 /**
- * e2e 529 — the ways to add, two by two (audit wave 1 п.6, founder 23.11; DS §8.2а), every view, by testID:
- * - an empty estimate: the four buttons in its card — «＋ Позиция · ＋ Раздел» over «Каталог · Шаблон», no «˅» menu;
+ * e2e 529 — the ways to add (audit wave 1 п.6, founder 23.11; #4892, founder 20.12: ONE row; DS §8.2а), every view, by testID:
+ * - an empty estimate: the four buttons in one row — «＋ Позиция · Каталог · ＋ Раздел · Шаблон», no «˅» menu;
  * - «＋ Раздел» in an empty estimate shows the new section with its name field (code review: it used to be made unseen);
  * - «Вариант» is in the editor's «⋯».
  */
@@ -13,9 +13,10 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("est-add-layers").count()) === 0, "no «˅» menu");
   const [n, s, c, t] = [await box("est-add-new"), await box("est-add-section"), await box("est-add-catalog"), await box("est-from-template")];
   const mid = (b) => b.y + b.height / 2;
-  // two by two where the pair fits a row (ButtonPair stands its two in a column only when the words do not fit — not at these widths in RU)
-  h.expect(Math.abs(mid(n) - mid(s)) < 2 && Math.abs(mid(c) - mid(t)) < 2 && mid(c) > mid(n), `two rows of two (${[n, s, c, t].map((b) => Math.round(mid(b))).join(", ")})`);
-  h.expect(n.x < s.x && c.x < t.x && Math.abs(n.x - c.x) < 2, "«＋ Позиция» over «Каталог», «＋ Раздел» over «Шаблон»");
+  // #4892: all four in ONE row, in this order, each with a usable width (the words alone on a phone)
+  h.expect([s, c, t].every((b) => Math.abs(mid(n) - mid(b)) < 2), `one row of four (${[n, c, s, t].map((b) => Math.round(mid(b))).join(", ")})`);
+  h.expect(n.x < c.x && c.x < s.x && s.x < t.x, "«＋ Позиция · Каталог · ＋ Раздел · Шаблон» in that order");
+  h.expect([n, c, s, t].every((b) => b.width >= 60), `no button is squeezed (${[n, c, s, t].map((b) => Math.round(b.width)).join(", ")})`);
   await h.shot("empty");
 
   // «Вариант» is in «⋯»

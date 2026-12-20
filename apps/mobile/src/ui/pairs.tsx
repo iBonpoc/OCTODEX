@@ -7,6 +7,7 @@ import type { IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
 import { buttonPairLayout, fieldRowLayout, pairOrder, pairShell, pairLabels } from "./pairLayout";
 import { RowView } from "./surfaces";
+import { useFontScale } from "./fontScale";
 
 type ButtonProps = ComponentProps<typeof Button>;
 
@@ -170,6 +171,32 @@ export function FieldRow({ children, testID }: { children: ReactNode; testID?: s
           </View>
         ))}
       </RowView>
+    </View>
+  );
+}
+
+/**
+ * Three or four quiet buttons of one place in ONE row (#4892, founder 20.12 on #4833 «Б»: the estimate's «＋ Позиция · Каталог ·
+ * ＋ Раздел · Шаблон»): each as wide as its word needs, the spare room shared out equally, `space[2]` apart. A phone is too narrow for a «＋» and a word in a quarter (≈ 83 on 390): below
+ * `component.buttonRow.iconsFrom` the words stand alone (side padding `space[1]`, so «Позиция» reads whole), from it each button has its icon. Variants are the caller's (quiet: `secondary`).
+ */
+export function ButtonRow({ items, testID }: { items: { props: ButtonProps; id?: string }[]; testID?: string }) {
+  const [w, setW] = useState(0);
+  const scale = useFontScale();
+  const icons = w >= component.buttonRow.iconsFrom;
+  // a bigger system text (≥ 1.15) on a phone: the words do not fit a quarter — two rows of two (never «…», DS §4.3)
+  const rows = !icons && scale >= component.buttonRow.twoRowsFromScale && items.length > 2 ? [items.slice(0, 2), items.slice(2)] : [items];
+  return (
+    <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: space[2], alignSelf: "stretch" }}>
+      {rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: "row", gap: space[2] }}>
+          {row.map((it, i) => (
+            <View key={it.id ?? i} testID={it.id} style={rows.length > 1 ? { flex: 1, minWidth: 0 } : { flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
+              <Button {...it.props} {...(icons ? null : { icon: undefined, style: { paddingHorizontal: rows.length > 1 ? space[3] : space[1] } })} full />
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }

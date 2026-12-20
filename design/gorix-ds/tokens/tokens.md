@@ -497,6 +497,8 @@
 | `component.roundButton.header` | 40 |
 | `component.roundButton.card` | 32 |
 | `component.roundButton.quick` | 44 |
+| `component.buttonRow.iconsFrom` | 480 |
+| `component.buttonRow.twoRowsFromScale` | 1.15 |
 | `component.tabBar.icon` | 26 |
 | `component.tabBar.fade` | 18 |
 | `component.tabBar.badge` | 18 |
