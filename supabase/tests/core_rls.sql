@@ -25796,35 +25796,35 @@ select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'e4986000-00
 -- another's deal through the readers: everything but the money
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'scope_text' = 'another''s scope' and not (r ? 'totals') and not (r ? 'tax_rate_bps')
                                          and not (r ? 'deposit_rule') and not (r ? 'calc_inputs'))
-                 from public.sales_foreign_estimate_versions('ca000000-0000-0000-0000-000000000000') r
+                 from (select doc as r from public.sales_foreign_estimate_versions('ca000000-0000-0000-0000-000000000000')) s
                 where r ->> 'estimate_id' = 'e4986000-0000-4000-8000-0000000000e2'),
   'T4986 reader: another''s version — the scope, no totals, tax, deposit or inputs');
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'name' = 'Best' and not (r ? 'discount_value') and not (r ? 'discount_mode'))
-                 from public.sales_foreign_estimate_options('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000b2'),
+                 from (select doc as r from public.sales_foreign_estimate_options('ca000000-0000-0000-0000-000000000000')) s where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000b2'),
   'T4986 reader: another''s option — the name, no discount');
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'name' = 'Gutter (another''s)' and (r ->> 'quantity')::numeric = 20
                                                  and not (r ? 'unit_price_cents') and not (r ? 'line_total_cents')
                                                  and not (r ? 'catalog_item_id') and not (r ? 'is_override'))
-                 from public.sales_foreign_estimate_line_items('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000c2'),
+                 from (select doc as r from public.sales_foreign_estimate_line_items('ca000000-0000-0000-0000-000000000000')) s where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000c2'),
   'T4986 reader: another''s line — the name and quantity, no price or sum');
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'signer_name' = 'Client B' and not (r ? 'selection'))
-                 from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000d2'),
+                 from (select doc as r from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000')) s where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000d2'),
   'T4986 reader: another''s approval — who signed, no selection (total, tax)');
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'title' = 'another''s job' and r ->> 'status' = 'scheduled'
                                                  and not (r ? 'contract_total_cents') and not (r ? 'co_total_cents') and not (r ? 'tax_rate_bps'))
-                 from public.sales_foreign_jobs('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000f2'),
+                 from (select doc as r from public.sales_foreign_jobs('ca000000-0000-0000-0000-000000000000')) s where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000f2'),
   'T4986 reader: another''s job — the title and status, no contract total, change orders or tax');
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'name' = 'Downspout (another''s)' and not (r ? 'unit_price_cents') and not (r ? 'line_total_cents'))
-                 from public.sales_foreign_job_line_items('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-000000000ff2'),
+                 from (select doc as r from public.sales_foreign_job_line_items('ca000000-0000-0000-0000-000000000000')) s where r ->> 'id' = 'e4986000-0000-4000-8000-000000000ff2'),
   'T4986 reader: another''s job line — the name, no price');
-select tst.ok((select count(*) = 1 from public.sales_foreign_job_tags('ca000000-0000-0000-0000-000000000000') r where r ->> 'tag_id' = 'e4986000-0000-4000-8000-0000000000aa'),
+select tst.ok((select count(*) = 1 from (select doc as r from public.sales_foreign_job_tags('ca000000-0000-0000-0000-000000000000')) s where r ->> 'tag_id' = 'e4986000-0000-4000-8000-0000000000aa'),
   'T4986 reader: the tags of another''s job are seen');
 select tst.ok((select count(*) = 1 and bool_and(r -> 'meta' = '{"number": "CO-1"}'::jsonb)
-                 from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000a9'),
+                 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000a9'),
   'T4986 reader: the journal entry of another''s job — every sum key taken out (amount_cents, tax_cents, total)');
-select tst.ok((select count(*) = 0 from public.sales_foreign_estimate_versions('ca000000-0000-0000-0000-000000000000') r
+select tst.ok((select count(*) = 0 from (select doc as r from public.sales_foreign_estimate_versions('ca000000-0000-0000-0000-000000000000')) s
                 where r ->> 'estimate_id' = 'e4986000-0000-4000-8000-0000000000e1')
-          and (select count(*) = 0 from public.sales_foreign_jobs('ca000000-0000-0000-0000-000000000000') r
+          and (select count(*) = 0 from (select doc as r from public.sales_foreign_jobs('ca000000-0000-0000-0000-000000000000')) s
                 where r ->> 'id' in ('e4986000-0000-4000-8000-0000000000f1', 'e4986000-0000-4000-8000-0000000000f3')),
   'T4986 readers do not repeat his own deal (the app reads it from the tables)');
 select tst.ok((select count(*) = 0 from public.sales_foreign_jobs('cb000000-0000-0000-0000-000000000000')),
@@ -25897,7 +25897,7 @@ insert into public.activities (id, company_id, subject_type, subject_id, kind, m
   ('e4986000-0000-4000-8000-0000000000a6', 'ca000000-0000-0000-0000-000000000000', 'lead', 'e4986000-0000-4000-8000-0000000000ee', 'edited', '{"budget_cents": 500000, "summary": "roof"}');
 :as_sales4986
 select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'e4986000-0000-4000-8000-0000000000a6'$q$) = 1
-          and (select count(*) = 0 from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000a6'),
+          and (select count(*) = 0 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000a6'),
   'T4986 a lead''s journal: as before, once (no copy from the reader)');
 :as_super
 select tst.ok(app.meta_without_money('{"amount_cents": 1, "taxCents": 2, "tax_rate": 3, "subtotal": 4, "summary": "s", "generated": "g", "showed": true, "feedback": "f", "number": "CO-1"}')
@@ -25932,7 +25932,7 @@ select tst.fails_like($q$insert into public.custom_field_values (id, company_id,
 insert into public.custom_field_values (id, company_id, field_id, entity_id, value) values ('e4986000-0000-4000-8000-0000000000c9', 'ca000000-0000-0000-0000-000000000000', 'e4986000-0000-4000-8000-0000000000cf', 'e4986000-0000-4000-8000-0000000000f3', '"mine"');
 select tst.ok(tst.cnt($q$select 1 from public.custom_field_values where entity_id = 'e4986000-0000-4000-8000-0000000000f3'$q$) = 1, 'T4986 …on his own job — as before');
 -- the client's signature of another's deal is not his either (personal data, not needed)
-select tst.ok((select bool_and(not (r ? 'signature_svg') and not (r ? 'document_hash')) from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000') r),
+select tst.ok((select bool_and(not (r ? 'signature_svg') and not (r ? 'document_hash')) from (select doc as r from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000')) s),
   'T4986 reader: no client signature of another''s deal');
 -- a job he made on another's estimate is not his deal (the estimate decides)
 :as_super

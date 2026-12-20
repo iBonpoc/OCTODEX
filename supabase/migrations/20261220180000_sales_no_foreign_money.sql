@@ -6,7 +6,7 @@
 --     job_tags, custom_field_values that follow jobs), activities with a sum in meta. The estimates header has no money:
 --     unchanged. An older phone of a salesman simply loads fewer rows (as #2075) — until the app reads the readers below.
 --   * the readers public.sales_foreign_*(company) (security definer, read-only): the rows of other people's deals the base
---     tables no longer give him, as jsonb WITHOUT the money keys (a deny list per table; T4986 pins the tables' columns, so
+--     tables no longer give him, as (id, doc jsonb) WITHOUT the money keys (id — the order the app pages by) (a deny list per table; T4986 pins the tables' columns, so
 --     a new column is decided here). For anyone but a salesman they return nothing (the office and the tech read the tables).
 --     The rights are written out (company member + role sales), not taken from a policy: a definer skips RLS.
 --   * writes: app.can_edit_estimate — the office side (owner, admin, office) or a salesman on his own deal (a tech as
@@ -172,80 +172,80 @@ alter policy activities_select on public.activities
 -- catalog item of a line (quantity × the catalog's price would give the sum back — review of #4999).
 -- Every policy asks the cheap «is a salesman» first: the office and the tech never call the deal functions per row.
 create or replace function public.sales_foreign_estimate_versions(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(v) - array['totals', 'calc_inputs', 'calc_outputs', 'deposit_rule', 'payment_schedule', 'bond_attestation',
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select v.id::text, to_jsonb(v) - array['totals', 'calc_inputs', 'calc_outputs', 'deposit_rule', 'payment_schedule', 'bond_attestation',
                              'tax_enabled', 'tax_rate_id', 'tax_rate_bps', 'tax_rate_ppm', 'tax_profile_id', 'tax_mode',
                              'include_purchase_tax_in_cost', 'pdf_file_id', 'content_hash']
     from public.estimate_versions v
    where v.company_id = p_company_id and v.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_estimate(v.estimate_id)
-   order by v.id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_estimate_options(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(o) - array['discount_mode', 'discount_value', 'tax_enabled', 'tax_rate_id']
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select o.id::text, to_jsonb(o) - array['discount_mode', 'discount_value', 'tax_enabled', 'tax_rate_id']
     from public.estimate_options o
    where o.company_id = p_company_id and o.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_estimate(app.version_estimate_id(o.version_id))
-   order by o.id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_estimate_line_items(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(l) - array['unit_price_cents', 'line_total_cents', 'catalog_item_id', 'assembly_id', 'is_override']
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select l.id::text, to_jsonb(l) - array['unit_price_cents', 'line_total_cents', 'catalog_item_id', 'assembly_id', 'is_override']
     from public.estimate_line_items l
    where l.company_id = p_company_id and l.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_estimate(app.option_estimate_id(l.option_id))
-   order by l.id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_estimate_approvals(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(a) - array['selection', 'signature_svg', 'document_hash']
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select a.id::text, to_jsonb(a) - array['selection', 'signature_svg', 'document_hash']
     from public.estimate_approvals a
    where a.company_id = p_company_id and a.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_estimate(a.estimate_id)
-   order by a.id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_jobs(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(j) - array['contract_total_cents', 'co_total_cents', 'co_tax_cents', 'tax_enabled', 'tax_rate_bps', 'tax_rate_ppm']
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select j.id::text, to_jsonb(j) - array['contract_total_cents', 'co_total_cents', 'co_tax_cents', 'tax_enabled', 'tax_rate_bps', 'tax_rate_ppm']
     from public.jobs j
    where j.company_id = p_company_id and j.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_job(j.id)
-   order by j.id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_job_line_items(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(l) - array['unit_price_cents', 'line_total_cents', 'catalog_item_id']
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select l.id::text, to_jsonb(l) - array['unit_price_cents', 'line_total_cents', 'catalog_item_id']
     from public.job_line_items l
    where l.company_id = p_company_id and l.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_job(l.job_id)
-   order by l.id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_job_tags(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(t)
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select t.job_id::text || ':' || t.tag_id::text, to_jsonb(t)
     from public.job_tags t
    where t.company_id = p_company_id
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_job(t.job_id)
-   order by t.job_id, t.tag_id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_job_field_values(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(f)
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select f.id::text, to_jsonb(f)
     from public.custom_field_values f
    where f.company_id = p_company_id and f.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_job(f.entity_id)
-   order by f.id;
+   order by 1;
 $$;
 create or replace function public.sales_foreign_activities(p_company_id uuid)
-returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_set(to_jsonb(a), '{meta}', coalesce(app.meta_without_money(a.meta), 'null'::jsonb))
+returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
+  select a.id::text, jsonb_set(to_jsonb(a), '{meta}', coalesce(app.meta_without_money(a.meta), 'null'::jsonb))
     from public.activities a
    where a.company_id = p_company_id and a.deleted_at is null
      and app.has_role(p_company_id, array['sales'])
      and a.meta is distinct from app.meta_without_money(a.meta)
      and app.sales_foreign_subject(p_company_id, a.subject_type, a.subject_id)
-   order by a.id;
+   order by 1;
 $$;
 do $$
 declare f text;
