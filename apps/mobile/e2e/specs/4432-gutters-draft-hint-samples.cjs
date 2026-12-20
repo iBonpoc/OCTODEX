@@ -4,7 +4,7 @@
  *    КОГДА «Выбрать клиента» ТОГДА окно привязки сразу на «Клиенты» («＋ Новый клиент» виден).
  * С2 ДАНО на обзоре «Без цены в смете» КОГДА двойное нажатие «Создать позиции» ТОГДА позиции созданы, второй тап ничего не открыл;
  *    КОГДА всё создано ТОГДА на обзоре — «У N позиций цена-образец» этого чертежа.
- * С3 КОГДА «Назначить цены» ТОГДА шторка цены позиции-образца здесь же.
+ * С3 КОГДА «Поставить цены» ТОГДА шторка цены позиции-образца здесь же.
  * С4 КОГДА «Всё верно» ТОГДА баннер образцов ушёл; «Вернуть» — вернулся.
  * By testID (rule 19): `draw-surface`, `view-now`, `view-action-link`, `link-sheet`, `link-client-new`, `view-noprice`, `view-samples`, `qp-sheet`.
  */
@@ -77,7 +77,7 @@ exports.run = async (h) => {
   h.expect(/цена-образец/.test(said), `С2: the samples of this drawing are said (${said})`);
   await h.shot("samples");
 
-  // С3: «Назначить цены» — the price sheet right here
+  // С3: «Поставить цены» — the price sheet right here
   await tid("view-samples-action").getByRole("button").waitFor({ timeout: 5000 });
   await tid("view-samples-action").getByRole("button").click();
   await tid("qp-sheet").waitFor({ timeout: 8000 });
