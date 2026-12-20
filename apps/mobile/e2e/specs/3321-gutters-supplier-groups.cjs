@@ -5,12 +5,13 @@
  *   сразу» → the new guard items have it, the others none;
  * - С1: «Gutters» → another supplier → its items have it, the row says it; «Вернуть» takes it off them and the module's choice in
  *   one step;
+ * - С5 (#4798, founder 19.12: «Или это просто лишний шаг?»): a press on a group opens the supplier picker AT ONCE — two presses from the
+ *   group to the chosen supplier; some items with their own supplier — one question after the pick, «Только остальным» leaves them;
  * - the office sees the groups, read only (the module's settings are the owner's and the admin's on the server).
  * The core's order per supplier (С2) and «со своим поставщиком» along the screen's path (С3) — test/gutterSupplierGroups.test.ts.
  * Finds things by testID and the store; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
-const { sheetGone } = require("../sheet.cjs");
 const { undo } = require("../estimateLine.cjs");
 const KEY = "octo.db.v5";
 
@@ -22,14 +23,14 @@ exports.run = async (h) => {
     p
       .waitForFunction(`(() => { const db = (JSON.parse(localStorage.getItem(${JSON.stringify(KEY)}) || "null") || {}).db; return !!db && (${src})(db); })()`, null, { timeout: 8000 })
       .then(() => true, () => h.expect(false, what));
-  /** a group's row → its sheet → «Поставщик ›» → the core's picker → the supplier */
+  /** #4798: a group's row → the core's picker at once → the supplier (two presses) */
   const pick = async (group, supplier) => {
     await tid(`gpr-sup-${group}`).first().click();
-    await tid("gpr-sup-pick").first().waitFor({ timeout: 5000 });
-    await tid("gpr-sup-pick").first().click();
     await tid(`sup-pick-${supplier}`).first().waitFor({ timeout: 5000 });
+    h.expect((await p.getByTestId("gpr-sup-sheet").count()) === 0, `С5: no sheet of the group between the row and the picker (${group})`);
     await tid(`sup-pick-${supplier}`).first().click();
-    await sheetGone(p);
+    // the picker gone (the question of С3 may come next — a modal of its own, so not «no sheet at all»)
+    await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid^="sup-pick-"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   };
 
   await h.seed("octo.role.v1", "director");
@@ -65,12 +66,40 @@ exports.run = async (h) => {
     "С1: «Вернуть» takes the supplier off the gutter items and the module's choice",
   );
 
+  // С5 (#4798, С3): one gutter item with its own supplier (Home Depot) — choosing Sherwin-Williams for «Gutters» asks once; «Только
+  // остальным» leaves that item as it is, the others take Sherwin-Williams
+  await pick("gutter", "sup-sw"); // the group's supplier first (no item of its own yet: no question)
+  h.expect((await p.getByTestId("gpr-sup-ask").locator("visible=true").count()) === 0, "С5: nobody has their own supplier — no question");
+  await dbWhen(`(db) => db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter").every((x) => x.supplierId === "sup-sw")`, "С5: Gutters → Sherwin-Williams");
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const ownIt = st.db.catalog.find((x) => x.attributes && x.attributes.part === "gutter");
+  ownIt.supplierId = "sup-hd";
+  ownIt.vendor = "Home Depot";
+  const own = ownIt.id;
+  await h.seed(KEY, st);
+  await h.go("/module/gutters/prices");
+  await tid("gpr-sup").waitFor({ timeout: 5000 });
+  await pick("gutter", "sup-sw");
+  await tid("gpr-sup-ask").first().waitFor({ timeout: 5000 });
+  h.expect(/свой поставщик/.test(await tid("gpr-sup-ask").first().innerText()) && /Home Depot/.test(await tid("gpr-sup-ask").first().innerText()), "С5: the question names whose they are");
+  await h.shot("ask-own");
+  await tid("gpr-sup-ask-rest").first().click();
+  await dbWhen(
+    `(db) => { const g = db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter"); return g.length > 0 && g.filter((x) => x.id !== ${JSON.stringify(own)}).every((x) => x.supplierId === "sup-sw") && g.find((x) => x.id === ${JSON.stringify(own)}).supplierId === "sup-hd"; }`,
+    "С5: «Только остальным» — the own item keeps Home Depot, the rest have Sherwin-Williams",
+  );
+  // the same pick again, «Поставить всем» — that item too
+  await pick("gutter", "sup-sw");
+  await tid("gpr-sup-ask").first().waitFor({ timeout: 5000 });
+  await tid("gpr-sup-ask-all").first().click();
+  await dbWhen(`(db) => db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter").every((x) => x.supplierId === "sup-sw")`, "С5: «Поставить всем» — every gutter item has Sherwin-Williams");
+
   // the office: the groups as they are, no «›», a tap opens nothing
   await h.seed("octo.role.v1", "dispatcher");
   await h.go("/module/gutters/prices");
   await tid("gpr-sup-guards").filter({ hasText: "Home Depot" }).first().waitFor({ timeout: 5000 });
   await tid("gpr-sup-guards").first().click();
-  const opened = await tid("gpr-sup-sheet").first().waitFor({ timeout: 1500 }).then(() => true, () => false);
+  const opened = await p.locator('[data-testid^="sup-pick-"]').locator("visible=true").first().waitFor({ timeout: 1500 }).then(() => true, () => false);
   h.expect(!opened, "the office: a group's row opens nothing");
   await tid("gpr-sup").filter({ hasText: /владелец или админ/ }).first().waitFor({ timeout: 5000 });
   await h.shot("office");
