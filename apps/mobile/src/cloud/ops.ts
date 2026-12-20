@@ -237,6 +237,8 @@ export type Op =
   | { k: "me.pushKind"; kind: PushGroup; enabled: boolean }
   /** #1606: my own name (public.users.full_name: update of the own row only, column grant + users_update) */
   | { k: "me.name"; name: string }
+  /** #4901: my language (the app's) — public.users.locale of my own row; the crew's papers are printed in it */
+  | { k: "me.locale"; locale: import("@/i18n/translate").DocLang }
   /** spec 33 П15 (C2a): owner / admin switch an add-on module on (the first time — the 7-day trial) or off; its settings
    *  (only while it is active — founder О2; baseRowVersion = the version edited, a newer one is a conflict) */
   | { k: "module.enable"; module: string }
@@ -1013,6 +1015,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.rpc("set_location_consent", { p_company_id: c, p_on: op.on }));
     case "me.name":
       return run(supabase.from("users").update({ full_name: cleanName(op.name) }).eq("id", userId));
+    case "me.locale":
+      // only the three languages the base takes (its check); anything else is never sent
+      if (op.locale !== "en" && op.locale !== "es" && op.locale !== "ru") return;
+      return run(supabase.from("users").update({ locale: op.locale }).eq("id", userId));
     case "me.pushKind":
       return run(supabase.rpc("set_push_kind", { p_company_id: c, p_kind: op.kind, p_enabled: op.enabled }));
     case "module.enable":

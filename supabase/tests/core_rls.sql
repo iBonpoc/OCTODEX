@@ -25078,5 +25078,22 @@ select tst.ok(not has_function_privilege('anon', 'public.publish_estimate_link(u
 rollback;
 \echo 'T4828 publish_estimate_link'
 
+-- T4901 (#4901): the person's language is their own — they write public.users.locale of their own row; a teammate reads it
+-- (the work order is printed in the crew's language), nobody writes another person's; only en / es / ru
+begin;
+:as_tech_a
+update public.users set locale = 'es' where id = 'a0000000-0000-0000-0000-000000000003';
+select tst.ok((select locale from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 'es', 'T4901 my own language is written');
+select tst.fails($q$update public.users set locale = 'fr' where id = 'a0000000-0000-0000-0000-000000000003'$q$, 'T4901 only en / es / ru');
+update public.users set locale = 'ru' where id = 'a0000000-0000-0000-0000-000000000004';
+:as_owner_a
+select tst.ok((select locale from public.users where id = 'a0000000-0000-0000-0000-000000000004') = 'en', 'T4901 another person''s language is not written (not even by a teammate)');
+update public.users set locale = 'ru' where id = 'a0000000-0000-0000-0000-000000000003';
+select tst.ok((select locale from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 'es', 'T4901 the owner does not write a worker''s language either; the teammate reads it');
+:as_owner_b
+select tst.ok((select count(*) from public.users where id = 'a0000000-0000-0000-0000-000000000003') = 0, 'T4901 another company does not read it');
+rollback;
+\echo 'T4901 member locale'
+
 \echo 'ALL TESTS PASSED'
 
