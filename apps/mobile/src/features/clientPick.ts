@@ -5,6 +5,7 @@
  * with last (a visit, an estimate saved or sent, a lead received); the search also reads what is not shown: the phone's digits
  * (from 3 digits, any part), the company. Pure: no React, no store (unit-tested).
  */
+import { joinAddress } from "@/features/addressLine";
 import type { DB } from "@/data/types";
 import { canServe } from "./clients";
 
@@ -61,7 +62,7 @@ export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: 
     const c = db.customers.find((x) => x.id === p.customerId);
     if (!c || !canServe(db, c.id)) continue;
     const recent = rank.has(`c:${c.id}`);
-    rows.push({ key: p.id, kind: "client", label: c.name, subtitle: sub(words.client, recent, [p.address, p.city].filter(Boolean).join(", ")), match: [c.phone, c.companyName].filter(Boolean).join(" "), recent, customerId: c.id, propertyId: p.id });
+    rows.push({ key: p.id, kind: "client", label: c.name, subtitle: sub(words.client, recent, (joinAddress(p.address, p.city) ?? "")), match: [c.phone, c.companyName].filter(Boolean).join(" "), recent, customerId: c.id, propertyId: p.id });
   }
   for (const l of leads) {
     const recent = rank.has(`l:${l.id}`);

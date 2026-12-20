@@ -3,29 +3,28 @@ import { component } from "@octo/design-tokens";
 import type { ThemeColors } from "@octo/design-tokens";
 
 /**
- * «Заливка» (DS «Выделение выбранного», #1306): the one look of a chosen segment, tab, chip and choice — a neutral raised fill
- * with the small shadow (`component.shadowSm`). Never `acc` (the main action's yellow) and never a status colour.
- * The unchosen: no fill, text `mut`.
+ * «Выбранное» (DS «Выделение выбранного», #1306 → #4890, founder 20.12, variant «Е»): the one look of a chosen segment, tab, chip, tile,
+ * day and tool — the background is NOT changed (no fill, no shadow, no check on a tile); a frame `component.selectedBorder` 2 in `acc`,
+ * the word 600 `ink`; on the light theme an outer 1 `accEdge` edge (the yellow alone is almost lost on a light ground). One role, one
+ * place (#4710). It is not the main action: that one stays the yellow FILL (`oneAccent.test.ts` counts buttons).
+ * The unchosen: no frame (the control's own hairline), text `mut`.
  */
-export function fillStyle(c: ThemeColors): ViewStyle {
+export function selectedFrame(c: ThemeColors): ViewStyle {
+  // on the light theme `accText` is the darkened yellow; on the dark one it equals `acc`
+  const light = c.accText !== c.acc;
   return {
-    backgroundColor: c.surf2,
-    shadowColor: c.shadow.color,
-    shadowOpacity: component.shadowSm.opacity,
-    shadowRadius: component.shadowSm.radius,
-    shadowOffset: { width: 0, height: component.shadowSm.offsetY },
-    // Android draws no shadow* props: the same lift as an elevation
-    elevation: component.shadowSm.elevation,
+    borderWidth: component.selectedBorder,
+    borderColor: c.acc,
+    ...(light ? ({ boxShadow: `0 0 0 ${component.hairline}px ${c.accEdge}` } as ViewStyle) : null),
   };
 }
 
-/**
- * «Заливка» without the shadow: for a moving slider only — the tab bar's pill (inside the iOS 26 GlassView) and Segmented's.
- * Their width and left animate every frame; a shadow (shadow* / elevation) on that layer is the main suspect of the iOS crash
- * on «Сегодня» (#1354, build 1351), so the slider carries the fill alone. Static chips, days and cards keep `fillStyle`.
- * Palette A (#2350): the surfaces are opaque and `surf2` over the segment's `track` is the same tone (1.03 : 1 dark, 1.09 light) —
- * the slider is `surf` (1.20 / 1.34 : 1 over the track), the raised card tone; the weight and ink-vs-mut text stay the sure sign.
- */
+/** The chosen look as a style to spread over a control (name kept: every consumer already calls it). */
+export function fillStyle(c: ThemeColors): ViewStyle {
+  return selectedFrame(c);
+}
+
+/** For a moving slider (Segmented's pill, #1354): the same frame, no shadow of its own. */
 export function fillStyleFlat(c: ThemeColors): ViewStyle {
-  return { backgroundColor: c.surf };
+  return selectedFrame(c);
 }

@@ -7,7 +7,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
-const ACC = "rgb(251, 255, 0)"; // design-tokens: acc #FBFF00 (both themes), as e2e/accent.cjs
+const ACC = "rgb(226, 193, 94)"; // design-tokens: acc #E2C15E
 
 exports.run = async (h) => {
   const p = h.page;
@@ -26,8 +26,8 @@ exports.run = async (h) => {
         return {
           yellow: all.some((el) => getComputedStyle(el).backgroundColor === acc),
           filled: !!bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent",
-          // «Заливка» is the fill AND the small shadow (DS: surf2 + shadow-sm)
-          shadow: !!circle && getComputedStyle(circle).boxShadow !== "none",
+          // «Выбранное» (#4890, «Е»): the 2-wide `acc` frame, no fill
+          frame: circle && parseFloat(getComputedStyle(circle).borderTopWidth) >= 2 ? getComputedStyle(circle).borderTopColor : "",
           bg,
           // the icon's colour (an action's icon is ink)
           ink: box.querySelector("path")?.getAttribute("stroke") || "",
@@ -46,17 +46,12 @@ exports.run = async (h) => {
 
   // «Желоб» is the tool at the start: chosen, filled, not yellow; «Водосток»: not chosen, no fill
   let line = await look("draw-tool-line"), ds = await look("draw-tool-ds");
-  h.expect(line.selected && line.filled && line.shadow && !line.yellow, `the chosen tool: selected, a fill with its shadow, no yellow (${JSON.stringify(line)})`);
-  h.expect(!ds.selected && !ds.filled && !ds.yellow, `the other tool: no fill (${JSON.stringify(ds)})`);
-  // the chosen tool is the ONLY filled circle of the bar: the actions and the storey are icons (a ring) without a fill (DS §19а, design review)
-  // inverted, the most visible thing of the bar (DS §19а, the director's look 14.11: in the light theme a surf2 fill was lost and the
-  // storey's ring looked chosen): the chosen tool's circle is the ink of the actions' icons
-  const undo = await look("draw-undo");
-  const hex = (c) => { const m = c.match(/\d+/g); return m ? "#" + m.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("").toUpperCase() : c.toUpperCase(); };
-  h.expect(hex(line.bg) === undo.ink.toUpperCase(), `the chosen tool is an ink circle (${line.bg} = ${undo.ink})`);
+  h.expect(line.selected && line.frame === ACC && !line.filled && !line.yellow, `the chosen tool: selected, the accent frame, no fill (${JSON.stringify(line)})`);
+  h.expect(!ds.selected && !ds.frame && !ds.filled && !ds.yellow, `the other tool: no frame (${JSON.stringify(ds)})`);
+  // the chosen tool is the ONLY framed circle of the bar: the actions and the storey have no accent frame (DS «Выделение выбранного»)
   for (const id of ["draw-story", "draw-undo", "draw-redo", "draw-delete"]) {
     const l = await look(id);
-    h.expect(!l.yellow && !l.filled, `${id}: no yellow, no fill (${JSON.stringify(l)})`);
+    h.expect(!l.yellow && !l.filled && l.frame !== ACC, `${id}: no yellow, no accent frame (${JSON.stringify(l)})`);
   }
   await h.shot("line");
 
@@ -65,5 +60,5 @@ exports.run = async (h) => {
   await p.waitForFunction(() => document.querySelector('[data-testid="draw-tool-ds"] [role="button"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 });
   line = await look("draw-tool-line");
   ds = await look("draw-tool-ds");
-  h.expect(ds.selected && ds.filled && !ds.yellow && !line.filled, `after the pick: «Downspout» filled, «Gutter» not (${JSON.stringify({ line, ds })})`);
+  h.expect(ds.selected && ds.frame === ACC && !ds.yellow && line.frame !== ACC, `after the pick: «Downspout» framed, «Gutter» not (${JSON.stringify({ line, ds })})`);
 };
