@@ -1,0 +1,136 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Estimate EST-0118</title><style>
+@page { size: A4; margin: 14mm 16mm 10mm;
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); vertical-align: top; padding-top: 2mm; font: 400 9pt/1 "Inter", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #4B505B; }
+  @bottom-left { vertical-align: top; padding-top: 2mm; font: 400 9pt/1 "Inter", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #4B505B; } }
+:root {
+  --ink: #15161A; --mut: #4B505B;
+  --line: rgba(20,22,30,0.16); --fill: #F2F3F5;
+  --brand: #1F4E79; --tint: #edf1f4; --on: #FFFFFF;
+  --ok: #176428; --bad: #A3221A;
+  --h1: 22pt; --h2: 12pt; --t: 10.5pt; --s: 10pt;
+}
+* { box-sizing: border-box; }
+html { background: #fff; }
+body { margin: 0; font-family: "Inter", -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: var(--t); line-height: 1.4; color: var(--ink); background: #fff;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media screen { body { width: 210mm; min-height: 297mm; padding: 14mm 16mm 10mm; margin: 0 auto; } }
+a { color: inherit; text-decoration: none; }
+p { margin: 0; }
+h1, h2 { margin: 0; font-weight: 600; }
+.n, td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.s { font-size: var(--s); color: var(--mut); }
+.b { font-weight: 600; }
+
+/* page frame: the footer line repeats on every page (as docPdf.ts today) */
+.frame { width: 100%; border-collapse: collapse; }
+.frame > tbody > tr > td, .frame > tfoot > tr > td { padding: 0; }
+.frame > tfoot { display: table-footer-group; }
+/* mock: the footer line is a page-margin box next to the page number (Chromium). On iOS (expo-print) margin boxes do not print —
+   the code keeps docPdf.ts's fixed footer there. */
+.room { display: none; }
+.foot { font-size: var(--s); color: var(--mut); margin-top: 10mm; }
+@media print { .foot { display: none; } }
+
+/* 1 · header: logo and company on the left, the document's name, number and date on the right */
+.top { display: grid; grid-template-columns: 1fr auto; column-gap: 8mm; align-items: start; padding-bottom: 3.5mm; border-bottom: 0.75pt solid var(--line); }
+.who { display: flex; gap: 3.5mm; align-items: flex-start; }
+.logo { width: 12mm; height: 12mm; flex: none; }
+.co { font-size: var(--h2); line-height: 1.25; margin-bottom: 1mm; }
+.doc { text-align: right; }
+.doc h1 { font-size: var(--h1); line-height: 1.05; letter-spacing: -0.015em; }
+.doc .no { font-weight: 600; margin-top: 1.5mm; }
+
+/* blocks: a short title, air above, a thin line between */
+.block { margin-top: 4mm; padding-top: 3mm; border-top: 0.75pt solid var(--line); break-inside: avoid; page-break-inside: avoid; }
+.block.flow { break-inside: auto; page-break-inside: auto; }
+.block h2 { font-size: var(--h2); line-height: 1.3; margin-bottom: 2mm; break-after: avoid; page-break-after: avoid; }
+.top + .block, .key + .block { border-top: 0; padding-top: 0; }
+
+/* 2 · the key block: the one thing the document is for */
+.key { margin-top: 4mm; padding: 4mm 5mm; background: var(--tint); border-radius: 2mm; display: grid; grid-template-columns: 1fr auto; column-gap: 8mm; align-items: center; break-inside: avoid; page-break-inside: avoid; }
+
+.key .fig { font-size: var(--h1); font-weight: 600; letter-spacing: -0.015em; line-height: 1.1; margin: 0.5mm 0 1mm; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.key .facts { display: grid; grid-auto-flow: column; column-gap: 8mm; justify-content: start; margin-top: 1.5mm; }
+.key .act { text-align: center; }
+.btn { display: inline-block; background: var(--brand); color: var(--on); font-weight: 600; padding: 3mm 7mm; border-radius: 1.5mm; white-space: nowrap; }
+.key .act .s { margin-top: 1.5mm; }
+.state { font-weight: 600; display: flex; align-items: center; gap: 1.5mm; margin-top: 1mm; }
+.state svg { width: 1em; height: 1em; flex: none; }
+.state.ok { color: var(--ok); } .state.bad { color: var(--bad); }
+
+/* 3 · who and where: two titled columns */
+.two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10mm; }
+
+/* 4 · work: a real table — a filled header row, lines between rows, numbers on the right */
+table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.t col.q { width: 18mm; } .t col.p { width: 26mm; } .t col.a { width: 27mm; } .t col.dt { width: 30mm; } .t col.c { width: 10mm; } .t col.u { width: 14mm; } .t col.sku { width: 31mm; } .t col.rc { width: 13mm; }
+.t thead { display: table-header-group; }
+.t th { background: var(--fill); font-size: var(--s); font-weight: 600; text-align: left; padding: 1.5mm 2.5mm; color: var(--ink);  }
+.t td { padding: 1.15mm 2.5mm; border-bottom: 0.75pt solid var(--line); vertical-align: top; }
+.t td.it { overflow-wrap: anywhere; }
+.t td.nw { white-space: nowrap; }
+.t tbody:last-child tr:last-child td { border-bottom: 0; }
+.t .d { font-size: var(--s); color: var(--mut); margin-top: 0.6mm; }
+.t tr { break-inside: avoid; page-break-inside: avoid; }
+.t tbody.keep { break-inside: avoid; page-break-inside: avoid; }
+.t .grp td { font-weight: 600; padding-top: 2.6mm; border-bottom: 1pt solid var(--ink); }
+.t .sub td { font-weight: 600; border-bottom: 0; padding-bottom: 1mm; }
+.t .out td { color: var(--mut); }
+.t .me td { font-weight: 600; background: var(--tint); }
+.t .tag { font-size: var(--s); font-weight: 600; margin-left: 2mm; }
+
+/* 5 · totals: label left, figure right, in the right half; the grand line bigger */
+.sums { display: grid; grid-template-columns: 1fr 88mm; column-gap: 10mm; align-items: start; }
+.sums dl { margin: 0; display: grid; grid-template-columns: 1fr auto; }
+.sums dt, .sums dd { padding: 1.2mm 0; border-bottom: 0.75pt solid var(--line); margin: 0; }
+.sums dd { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sums .g { font-size: var(--h2); font-weight: 600; border-bottom: 0; border-top: 1pt solid var(--ink); padding-top: 2mm; }
+.sums .note { max-width: 70mm; }
+
+/* 6 · how to pay: the one QR on the left, every other way as a row on the right */
+.pay { display: grid; grid-template-columns: 50mm 1fr; column-gap: 10mm; }
+.qrbox .qr { width: 25mm; height: 25mm; display: block; margin-bottom: 2mm; }
+.ways { margin: 0; display: grid; grid-template-columns: 26mm 1fr; align-content: start; }
+.ways dt, .ways dd { margin: 0; padding: 1.3mm 0; border-bottom: 0.75pt solid var(--line); }
+.ways dt { font-weight: 600; }
+.ways dt:first-of-type, .ways dt:first-of-type + dd { padding-top: 0; }
+.ways dt:last-of-type, .ways dd:last-of-type { border-bottom: 0; }
+.txt { white-space: pre-line; overflow-wrap: anywhere; }
+.sigs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10mm; margin-top: 2mm; }
+.sig { display: grid; grid-template-columns: 1fr 26mm; column-gap: 3mm; }
+.sig .ln { height: 8mm; border-bottom: 0.75pt solid var(--ink); }
+.sig .s { margin-top: 1mm; }
+/* the end of an estimate — notes, terms and the signature — stays together */
+.end { break-inside: avoid; page-break-inside: avoid; }
+.box { display: inline-block; width: 4mm; height: 4mm; border: 0.75pt solid #000; vertical-align: -0.6mm; }
+</style></head><body>
+<table class="frame"><tfoot><tr><td><div class="room"></div></td></tr></tfoot><tbody><tr><td>
+<header class="top">
+  <div class="who"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="6" fill="#1F4E79"/><path d="M10 26 24 14l14 12" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M15 24v12h18V24" fill="none" stroke="#fff" stroke-width="3.2"/><path d="M8 38h32" stroke="#fff" stroke-width="2.4"/></svg><div>
+    <div class="co b">Mitchell Home Services</div>
+    <div class="s"><a href="https://www.google.com/maps/search/?api=1&amp;query=1180%20E%20Walnut%20St%2C%20Pasadena%2C%20CA%2091106">1180 E Walnut St, Pasadena, CA 91106</a> &nbsp;·&nbsp; <a href="tel:+16265550187">(626) 555-0187</a><br><a href="mailto:office@mitchellhomeservices.com">office@<wbr>mitchellhomeservices.com</a> &nbsp;·&nbsp; CSLB Lic. #1048213</div>
+  </div></div>
+  <div class="doc"><h1>Estimate</h1><div class="no">EST-0118</div><div class="s">Issued 12/19/2026</div></div>
+</header>
+<section class="key"><div><div class="s">Estimate total</div><div class="fig">$3,291.49</div><div>Valid until <b>01/18/2027</b> &nbsp;·&nbsp; Deposit on signing <b>$329.15</b></div></div><div class="act"><a class="btn" href="https://gorix.app/p/E8R1Q">Review and sign online</a><div class="s">or sign on the last page</div></div></section>
+<section class="block two">
+  <div class="col"><h2>Prepared for</h2>Daniel Ortega<br><a href="tel:+16265550142">(626) 555-0142</a> &nbsp;·&nbsp; <a href="mailto:d.ortega@example.com">d.ortega@<wbr>example.com</a></div>
+  <div class="col"><h2>Job</h2>Seamless gutter replacement <span class="s">JOB-0088</span><br><a href="https://www.google.com/maps/search/?api=1&amp;query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103">1420 Oak Grove Ave, Pasadena, CA 91103</a></div>
+</section>
+<section class="block flow"><h2>Work</h2><table class="t"><colgroup><col><col class="q"><col class="p"><col class="a"></colgroup>
+<thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Unit price</th><th class="n">Amount</th></tr></thead><tbody class="keep"><tr class="grp"><td colspan="4">Gutters</td></tr><tr><td class="it">K-style gutter 5″, 0.027 aluminum, white</td><td class="n">142 ft</td><td class="n">$12.00</td><td class="n">$1,704.00</td></tr><tr><td class="it">Downspout 2×3, white</td><td class="n">48 ft</td><td class="n">$9.50</td><td class="n">$456.00</td></tr></tbody><tbody><tr><td class="it">Hidden hanger, every 24″</td><td class="n">72 ea</td><td class="n">$3.25</td><td class="n">$234.00</td></tr><tr><td class="it">Elbow A 2×3</td><td class="n">12 ea</td><td class="n">$8.00</td><td class="n">$96.00</td></tr></tbody><tbody class="keep"><tr><td class="it">End caps and outlets</td><td class="n">8 ea</td><td class="n">$6.50</td><td class="n">$52.00</td></tr><tr class="out"><td class="it">Gutter guard, micro-mesh <span class="s">· optional, not in the total</span></td><td class="n">142 ft</td><td class="n">$7.00</td><td class="n">+ $994.00</td></tr><tr class="sub"><td colspan="3" class="n">Gutters subtotal</td><td class="n">$2,542.00</td></tr></tbody><tbody class="keep"><tr class="grp"><td colspan="4">Labor</td></tr><tr><td class="it">Remove and haul away old gutters</td><td class="n">142 ft</td><td class="n">$2.00</td><td class="n">$284.00</td></tr><tr><td class="it">Fascia board repair<div class="d">Replace the rotted section at the back corner, prime and paint to match.</div></td><td class="n">16 ft</td><td class="n">$14.00</td><td class="n">$224.00</td></tr><tr class="sub"><td colspan="3" class="n">Labor subtotal</td><td class="n">$508.00</td></tr></tbody></table></section>
+<section class="block sums"><div><h2>Totals</h2><p class="s note">Sales tax 9.5% applies to materials only (gutters, downspouts and hardware). Labor is not taxed.</p></div>
+<dl><dt>Subtotal</dt><dd>$3,050.00</dd><dt>Sales tax on $2,542.00</dt><dd>$241.49</dd><dt class="g">Total</dt><dd class="g">$3,291.49</dd></dl></section>
+<div class="end">
+<section class="block"><h2>Notes</h2><div class="txt">Work takes one day. We protect landscaping and clean up all debris.</div></section>
+<section class="block"><h2>Terms</h2><div class="txt">Deposit due on signing, balance due on completion. 5-year workmanship warranty on all gutter installations.</div></section>
+<section class="block"><h2>Approval</h2><p>By signing below, you accept this estimate for <b>$3,291.49</b>.</p>
+<div class="sigs">
+  <div class="sig"><div class="ln"></div><div class="ln"></div><div class="s">Client: Daniel Ortega</div><div class="s">Date</div></div>
+  <div class="sig"><div class="ln"></div><div class="ln"></div><div class="s">For Mitchell Home Services</div><div class="s">Date</div></div>
+</div></section>
+</div>
+</td></tr></tbody></table>
+<div class="foot">Mitchell Home Services &nbsp;·&nbsp; Estimate EST-0118</div>
+<style>@page { @bottom-left { content: "Mitchell Home Services  ·  Estimate EST-0118"; } }</style>
+</body></html>
