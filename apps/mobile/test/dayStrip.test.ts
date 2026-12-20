@@ -29,8 +29,8 @@ describe("DayStrip (BUILD-SPEC §1, поток В)", () => {
   });
   // DS §12.12 «Пилюли дней» (21.11): the picked day is the accent's tone with an accent frame, not a fill — the Plan's one fill is «День»
   it("the picked pill is the accent's tone with an accent frame and accText words; today's number accText; the others surf, no frame", () => {
-    expect(pillLook(true, false)).toEqual({ fill: "tint", edge: "acc", num: "accText", head: "accText", bold: true });
-    expect(pillLook(true, true).num).toBe("accText");
+    expect(pillLook(true, false)).toEqual({ fill: "surf", edge: "acc", num: "ink", head: "ink", bold: true });
+    expect(pillLook(true, true).num).toBe("ink");
     expect(pillLook(false, true)).toEqual({ fill: "surf", edge: "transparent", num: "accText", head: "mut", bold: true });
     expect(pillLook(false, false)).toEqual({ fill: "surf", edge: "transparent", num: "ink", head: "mut", bold: false });
   });

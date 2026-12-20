@@ -126,8 +126,7 @@ export function FilterBar<K extends string>({
         gap: space[1],
         // chosen: «Заливка» (DS «Выделение выбранного»); yellow is the main action's alone (rule 2)
         ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
-        borderWidth: component.hairline,
-        borderColor: sel ? "transparent" : c.bd,
+        ...(sel ? null : { borderWidth: component.hairline, borderColor: c.bd }),
       }}
     >
       {icon}
@@ -173,8 +172,7 @@ export function FilterBar<K extends string>({
         justifyContent: "center",
         gap: space[1],
         ...(active ? fillStyle(c) : { backgroundColor: "transparent" }),
-        borderWidth: component.hairline,
-        borderColor: active ? "transparent" : c.bd,
+        ...(active ? null : { borderWidth: component.hairline, borderColor: c.bd }),
       }}
     >
       {sliders}
@@ -388,8 +386,7 @@ function SearchToggle({ state, value, placeholder, width, onChange, onEvent }: {
           justifyContent: "center",
           // on: «Заливка», like a chosen filter — not a colour (rule 2)
           ...(state === "closedActive" ? fillStyle(c) : { backgroundColor: "transparent" }),
-          borderWidth: component.hairline,
-          borderColor: state === "closedActive" ? "transparent" : c.bd,
+          ...(state === "closedActive" ? null : { borderWidth: component.hairline, borderColor: c.bd }),
         }}
       >
         <Icon name="search" s={size.iconSm} color={c.ink} />

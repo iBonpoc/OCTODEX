@@ -14,19 +14,15 @@ exports.run = async (h) => {
   // the Pressable is the outer node; the chip's own style is on the node inside it: the first with a fill, else the outer one
   const look = (sel) => bar.locator(`[role="radio"][aria-checked="${sel}"]`).first().evaluate((el) => {
     const nodes = [el, ...el.querySelectorAll("*")].map((n) => getComputedStyle(n));
-    const solid = nodes.find((st) => !/rgba\(0, 0, 0, 0\)|transparent/.test(st.backgroundColor));
-    const st = solid ?? nodes[0];
-    const shadowed = nodes.find((x) => x.boxShadow && x.boxShadow !== "none");
-    return { bg: solid ? st.backgroundColor : "rgba(0, 0, 0, 0)", shadow: shadowed ? shadowed.boxShadow : "none" };
+    const framed = nodes.find((st) => parseFloat(st.borderTopWidth) >= 2);
+    return { frame: framed ? framed.borderTopColor : "none", bg: nodes.map((st) => st.backgroundColor).find((x) => !/rgba\(0, 0, 0, 0\)|transparent/.test(x)) ?? "none" };
   });
   const on = await look(true);
   const off = await look(false);
-  h.expect(!clear(on.bg), `the chosen chip has a fill (${on.bg})`);
-  h.expect(on.shadow && on.shadow !== "none", `the chosen chip has the small shadow (${on.shadow})`);
-  h.expect(clear(off.bg), `the unchosen chip has no fill (${off.bg})`);
-  h.expect(!off.shadow || off.shadow === "none", "the unchosen chip has no shadow");
-  const [r, g, b] = rgb(on.bg);
-  h.expect(!(r > 200 && g > 200 && b < 90), `the fill is not the yellow accent (${on.bg})`);
+  // «Выбранное» (#4890, «Е»): a 2 `acc` frame, the background unchanged (no fill, no shadow); the unchosen has no frame
+  h.expect(on.frame === "rgb(226, 193, 94)", `the chosen chip has the yellow frame (${on.frame})`);
+  h.expect(on.bg === "none", `the chosen chip has no fill (${on.bg})`);
+  h.expect(off.frame === "none", `the unchosen chip has no 2-wide frame (${off.frame})`);
   // the Plan's day strip (DS #2350: CalendarScreen — the week strip with the check is gone; BUILD-SPEC §1 DayStrip): the picked pill is
   // «Заливка» (tint) with the accent edge — exactly one; a press on another day moves it there
   await h.go("/plan");

@@ -9,7 +9,7 @@ const { addDays, atMinute, minuteOf, todayKey, weekday } = require("../companyTi
  */
 const { expectOneAccent } = require("../accent.cjs");
 const { useFontScale } = require("../fontScale.cjs");
-const ACC = "rgb(251, 255, 0)";
+const ACC = "rgb(226, 193, 94)";
 // design-tokens ink: #F2F3F5 dark, #15161A light
 const INKS = ["rgb(242, 243, 245)", "rgb(21, 22, 26)"];
 
@@ -95,7 +95,7 @@ exports.run = async (h) => {
   h.expect(/выходной/.test(String(await tCell.getAttribute("aria-label"))), "Ivan's day off: the screen reader hears «выходной»");
   await planMaster(p, null);
 
-  // the Month: the same count; the picked day is «Заливка» with a check (DS «Выделение выбранного»), not the accent, no ink frame
+  // the Month: the same count; the picked day is framed in the accent (DS «Выбранное», #4890 «Е»): a 2 `acc` frame, no check, no ink frame
   await h.clickText("Месяц"); await p.waitForTimeout(300);
   h.expect((await countOf(today)) === n1, "the Month counts the same as the Week");
   const cell = dayCell(today);
@@ -103,10 +103,9 @@ exports.run = async (h) => {
     const all = [el, ...el.querySelectorAll("*")].map((x) => getComputedStyle(x));
     return { borders: all.map((st) => st.borderTopColor), shadow: all.some((st) => st.boxShadow && st.boxShadow !== "none") };
   });
-  h.expect(!look.borders.includes(ACC), "the picked day is not yellow");
+  h.expect(look.borders.includes(ACC), "the picked day has the yellow frame");
   h.expect(!look.borders.some((b) => INKS.includes(b)), "the picked day has no ink frame any more");
-  h.expect(look.shadow, "the picked day is raised (the small shadow of «Заливка»)");
-  h.expect((await cell.getByTestId("selected-check").count()) === 1, "the picked day carries the check");
+  h.expect((await cell.getByTestId("selected-check").count()) === 0, "the picked day carries no check");
   await expectOneAccent(h, "the Month");
   await h.shot("month");
 
