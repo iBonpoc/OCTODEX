@@ -289,4 +289,3 @@ describe("порядок строк из замера, расставленны�
     expect((shiftLine(o, "o", -1) as { lines: { id: string }[] }).lines.map((l) => l.id)).toEqual(["o", "m"]);
   });
 });
-

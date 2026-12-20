@@ -189,7 +189,7 @@ exports.run = async (h) => {
   await h.go(`/estimate/new?id=${est.id}`);
   await tid("est-add-new").waitFor({ timeout: 8000 });
   const modLine = o0.lines[0].id;
-  h.expect((await p.getByTestId(`sort-handle-l:${modLine}`).count()) === 1, "the module's line has its handle (#4839: it is carried inside its section)");
+  await p.getByTestId(`sort-handle-l:${modLine}`).first().waitFor({ timeout: 5000 }); // the module's line has its handle (#4839: it is carried inside its section)
   const other = o0.lines[3].id;
   const before2 = (await order()).join(" ");
   // (let go on the middle of the module's second line: the place is inside its section)
@@ -216,6 +216,12 @@ exports.run = async (h) => {
   await tid(`est-line-${m2}`).click();
   await line.menu(h, m2);
   await tid(`est-act-move-${m2}`).click();
+  // the window of a module's line offers only «Выше / Ниже» — no other section, no «Без раздела», no refusal to read (#4839, code-review)
+  await tid("est-move-picker").waitFor({ timeout: 4000 });
+  await h.sheet().getByText("Ниже", { exact: true }).first().waitFor({ timeout: 4000 });
+  const pickerItems = (await h.sheet().innerText()).split("\n").map((x) => x.trim()).filter(Boolean);
+  h.expect(!pickerItems.includes("Без раздела"), `a module's line is not offered «Без раздела» (${pickerItems.join(" | ")})`);
+  h.expect(pickerItems.filter((x) => x !== "Переместить").join(" ") === "Выше Ниже", `a module's line is offered only «Выше / Ниже» (${pickerItems.join(" | ")})`);
   await h.sheet().getByText("Выше", { exact: true }).first().click();
   await p.waitForFunction(([a, b]) => { const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", "")); return ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b); }, [m2, m1], { timeout: 4000 })
     .catch(() => h.expect(false, "«Выше» on a module's line: it stands above its neighbour"));
