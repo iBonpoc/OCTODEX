@@ -1973,7 +1973,7 @@ export function StoreProvider({
   };
 
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
-  const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>): Undo => {
+  const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
     const now = new Date().toISOString();
     return mutate(
       "lead.link",
@@ -1985,6 +1985,7 @@ export function StoreProvider({
       {
         k: "lead.link", leadId: l.id, customerId: plan.customer.id, propertyId: plan.propertyId,
         ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
+        ...(byHand ? { byHand: true } : {}),
       },
     );
   };
@@ -1995,7 +1996,7 @@ export function StoreProvider({
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return NO_UNDO;
     const plan = leadLinkPlan(d0, l, undefined, customerId);
-    return plan ? writeLeadLink(l, plan) : NO_UNDO;
+    return plan ? writeLeadLink(l, plan, true) : NO_UNDO;
   };
 
   /**
