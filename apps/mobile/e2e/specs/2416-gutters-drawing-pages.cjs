@@ -2,10 +2,11 @@
  * e2e 2416 — the founder 22.11 (#2416, docs/notes/review-v2/q10-gutters-menu/after/FOUNDER-2026-11-22-feedback.md): «15–20 отрезков
  * уложить на 1–2 страницы» — the measurement's one drawing («Документы → Чертёж», #2989) of a house of 20 gutters prints on at
  * most 2 pages, on Letter and on A4. Every view.
- * The measurement is put in before the app loads (h.seed: the whole stored state with it added); the printed HTML is caught from
- * the print frame (as e2e 222) and printed by the browser to a PDF whose pages are counted.
+ * The measurement is put in before the app loads (h.seed: the whole stored state with it added); the document's HTML is read from
+ * the document view (#4821, as e2e 222) and printed by the browser to a PDF whose pages are counted.
  */
 const { docsFor, stands, enableGutters } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e2416";
 
@@ -37,37 +38,15 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/view?m=${M}`);
   await tid("view-screen").waitFor({ timeout: 8000 });
 
-  // «Чертёж» → the printed frame's HTML (the print dialog is never opened)
+  // «Чертёж» → the document view's HTML (#4821: nothing prints by itself)
   await docsFor(p, "view-pdf-client");
   const btn = tid("view-pdf-client").first().getByRole("button");
   await stands(btn);
-  await p.evaluate(() => {
-    window.__pdf = null;
-    for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-    if (window.__printHooked) return;
-    window.__printHooked = true;
-    const add = document.body.appendChild.bind(document.body);
-    document.body.appendChild = (el) => {
-      const r = add(el);
-      if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-      return r;
-    };
-  });
-  const framed = () =>
-    p
-      .waitForFunction(() => {
-        const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg"));
-        if (f) window.__pdf = f.contentDocument.documentElement.outerHTML;
-        return !!window.__pdf;
-      }, null, { timeout: 8000 })
-      .then(() => true, () => false);
-  let ok = false;
-  for (let i = 0; i < 3 && !ok; i++) {
-    await btn.click();
-    ok = await framed();
-  }
-  h.expect(ok, "«Чертёж» printed a frame");
-  const html = await p.evaluate(() => window.__pdf);
+  await watchPrint(p);
+  await btn.click();
+  const html = await openedDoc(p, "<svg");
+  h.expect((await printCount(p)) === 0, "«Чертёж» opens the document, nothing printed by itself");
+  await closeDoc(p);
   // all 20 gutters are in it (the table of gutters numbers them)
   h.expect((html.match(/<tr><td>\d+<\/td>/g) || []).length >= 20, "the drawing lists the 20 gutters");
 

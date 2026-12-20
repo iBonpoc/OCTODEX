@@ -1,12 +1,12 @@
 const { sheetGone, waited } = require("../sheet.cjs");
-const { objMore } = require("../objectScreen.cjs");
+const { objMore, objHead } = require("../objectScreen.cjs");
 /**
  * Spec 56 wave 4 — the client (§3а.3, §3а.5, §3а.6), every view, by testID:
  * - «Контакты клиента»: no chips and no segments left (no radio, tablist or checkbox in the sheet); the phone's label menu changes its
  *   kind; «⊕ Добавить телефон» adds a row; «⊖» removes it (its undo toast over the sheet — the separate PR); «Сделать основным» moves a number up and
  *   the saved primary is the first one;
  * - the client form: «Источник» is a SelectField row; «Счета на другой адрес» shows and hides the address fields under it;
- * - the client card (DS, #4259 PR5): «◷ Активный · VIP» — the status with the first tag, one line under the name; «⋯ → Контакты» opens the sheet.
+ * - the client card (DS, #4259 PR5; #4822): «Клиент · CLT-0001 · ◷ Активный» over the name, the first tag «VIP» one line under it; «⋯ → Контакты» opens the sheet.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -14,20 +14,17 @@ exports.run = async (h) => {
   const shown = (id, timeout = 4000) => p.waitForFunction((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout });
   const gone = (id) => p.waitForFunction((id) => ![...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout: 4000 });
 
-  // the card (#4259 PR5, DS §12.13.0): the status a line under the name with the first tag — «◷ Активный · VIP» (never «Клиент»:
-  // «‹ Клиенты» says it, #3023; never all the tags: they are in «⋯ → Метки»); one line, never wrapped
-  const lines = async () =>
-    p.evaluate(() => {
-      const el = [...document.querySelectorAll('[data-testid="client-screen-subtitle"]')].find((e) => e.offsetParent !== null);
-      return { text: el ? el.innerText.replace(/\s+/g, " ").trim() : "", h: el ? Math.round(el.getBoundingClientRect().height) : 0 };
-    });
+  // the card (#4259 PR5, DS §12.13.0; #4822 п.2): the status in the kind line over the name «Клиент · CLT-0001 · ◷ Активный», the
+  // first tag the line under the name «VIP» (never all the tags: they are in «⋯ → Метки»; never «Клиент» there: the kind line says
+  // it, #3023); each one line, never wrapped
+  const lines = () => objHead(p, "client-screen", "client-header");
   await h.go("/client/c1");
-  await vis("client-header-status").waitFor({ timeout: 8000 });
   const one = await lines();
-  h.expect(/Активный/.test(one.text) && /VIP/.test(one.text) && !/Клиент/.test(one.text), `«Активный · VIP» under the name (#3023: no «Клиент») (${JSON.stringify(one)})`);
+  h.expect(/Активный/.test(one.status) && one.row && one.above && !one.statusUnder, `«◷ Активный» in the kind line over the name (${JSON.stringify(one)})`);
+  h.expect(/VIP/.test(one.fact ?? "") && !/Клиент|Активный/.test(one.fact ?? "") && one.factUnder, `«VIP» under the name (#3023: no «Клиент», the status not twice) (${JSON.stringify(one)})`);
   // #4589 (DS §3.1 п.10): the pressable status wears the capsule 32 (`statusPill.hMenu`) — one line is up to 34; a second line is 50+
   const ONE_LINE = 34;
-  h.expect(one.h > 0 && one.h <= ONE_LINE, `one line (${one.h})`);
+  h.expect(one.lineH > 0 && one.lineH <= ONE_LINE && one.factH > 0 && one.factH <= ONE_LINE, `one line each (kind line ${one.lineH}, fact ${one.factH})`);
   // more tags than fit: the line still says the first one only, on one line
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   const extra = ["Pool", "Solar panels", "Two dogs", "Gate code", "Spanish speaking", "Weekends only"].map((name, i) => ({ id: `t-w4-${i}`, name, active: true, position: 100 + i }));
@@ -35,9 +32,8 @@ exports.run = async (h) => {
   raw.db.customers = raw.db.customers.map((c) => (c.id === "c1" ? { ...c, tagIds: [...(c.tagIds || []), ...extra.map((x) => x.id)] } : c));
   await h.seed("octo.db.v5", raw);
   await h.go("/client/c1");
-  await vis("client-header-status").waitFor({ timeout: 8000 });
   const many = await lines();
-  h.expect(/VIP/.test(many.text) && !/Pool|Solar/.test(many.text) && many.h <= ONE_LINE, `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
+  h.expect(/VIP/.test(many.fact ?? "") && !/Pool|Solar/.test(many.fact ?? "") && many.factH <= ONE_LINE && many.lineH <= ONE_LINE, `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
 
   // «⋯ → Контакты» opens the sheet; the panel says «Контакты · 2» with Tom
   h.expect(/Контакты · 2[\s\S]*Tom Mitchell/.test(await p.getByTestId("client-people").first().innerText()), "the panel's «Контакты · 2»");
