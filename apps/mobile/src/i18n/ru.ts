@@ -5987,6 +5987,7 @@ export const ru = {
   "po.variantSkuNotSet": "{what}: код поставщика не задан",
   // redesign #2344: «Сегодня» — Дальше, Требует действия, деньги одной строкой
   "todayR.next": "Дальше",
+  "home.now.urgent": "Срочно",
   "todayR.openVisit": "Открыть выезд",
   "todayR.noVisits": "На сегодня выездов больше нет",
   "todayR.laterToday": "Ещё сегодня: {n}",

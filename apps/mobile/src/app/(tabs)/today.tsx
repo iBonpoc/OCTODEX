@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { visitUrgency } from "@/features/urgency";
+import { urgentFirst, visitUrgency } from "@/features/urgency";
 import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
@@ -135,7 +135,21 @@ export default function Today() {
   const { current, next } = crewNow(day.filter((x) => isOpenVisit(x) && !(x.step === "scheduled" && Date.parse(visitEnd(x)) <= nowMs)));
   const v: Visit | undefined = next ?? current;
   const enRoute = useEnRoute(v);
+  // #4894: the office's «Сейчас» is the urgent thing first (a lead waiting 15+ min, a late or missed visit); a tech's — their own visit
+  const urgent = urgentFirst(att.lines, role);
   const nextCard = ((): Omit<NowCardProps, "testID"> => {
+    if (urgent?.line.verb) {
+      const x = urgent.line;
+      return {
+        urgent: urgent.urgency,
+        kicker: t("home.now.urgent"),
+        status: { status: x.status, label: x.chip },
+        title: x.name,
+        // the chip already says the reason; the line stays only when there are more reasons (`· 2 причины`)
+        sub: x.reason === x.chip ? undefined : x.reason,
+        main: { label: t("proto.home.verbFor", { verb: x.verb!.label, name: x.name.split(/\s+/)[0] ?? "" }), onPress: x.verb!.onPress, testID: "home-main-verb" },
+      };
+    }
     if (!v) {
       // the day has no more visits: the first of «Требует действия» is the step («Ответить Kevin»)
       const first = att.lines.find((x) => x.verb);

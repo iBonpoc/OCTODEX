@@ -5987,6 +5987,7 @@ export const es: Dict = {
   "po.variantSkuNotSet": "{what}: código del proveedor sin indicar",
   // redesign #2344: «Сегодня» — Дальше, Требует действия, деньги одной строкой
   "todayR.next": "A continuación",
+  "home.now.urgent": "Urgente",
   "todayR.openVisit": "Abrir visita",
   "todayR.noVisits": "No hay más visitas hoy",
   "todayR.laterToday": "Más tarde hoy: {n}",
