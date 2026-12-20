@@ -16,6 +16,7 @@ exports.run = async (h) => {
     await tid("invoice-bar-hint").waitFor({ timeout: 5000 });
     h.expect(/Срок/.test(await tid("invoice-bar-hint").innerText()), "С1: the due date is the bar's hint on a phone");
   } else {
+    h.expect((await p.getByTestId("invoice-bar").locator("visible=true").count()) === 0, "С2: no bottom bar from 820 (the hint is not twice)");
     await tid("invoice-balance-reason").waitFor({ timeout: 5000 });
     h.expect(/Срок/.test(await tid("invoice-balance-reason").innerText()), "С2: the same hint stands under the step in the summary from 820");
   }

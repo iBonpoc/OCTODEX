@@ -254,7 +254,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       reason={!barMode ? [hint?.strong, hint?.text].filter(Boolean).join(" · ") || undefined : undefined}
       reasonTone={!barMode && hint && (hint.tone === "warn" || hint.tone === "bad") ? hint.tone : undefined}
       second={second && !barMode ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
-      // #4093 п.б: the PDF — a round «PDF» at the pair's end (alone when no step is left: a paid invoice)
+      // #4093 п.б: the PDF — the document icon at the pair's end (no word: a 44 square; its name is `a11y`) (alone when no step is left: a paid invoice)
       square={{ icon: "doc", a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" }}
     />
   );
