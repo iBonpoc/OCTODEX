@@ -210,10 +210,10 @@ describe("moving (Р5)", () => {
     const empty = moveLine(opt([L("a", "service")], [{ id: "e", title: "E" }]), "a", { sectionId: "e" });
     expect(empty.ok && empty.option.lines[0]!.sectionId).toBe("e");
   });
-  it("into a module's section — refused; a module's line — refused; a missing section — refused", () => {
+  it("into a module's section — refused; a module's line to ANOTHER section — refused (#4839); a missing section — refused", () => {
     expect(moveLine(base(), "a", { sectionId: "m" })).toEqual({ ok: false, reason: "module" });
-    const withMod = opt([L("g", "material", { source: { module: "gutters", key: "k" } as never })]);
-    expect(moveLine(withMod, "g", {})).toEqual({ ok: false, reason: "moduleLine" });
+    const withMod = opt([L("g", "material", { source: { module: "gutters", key: "k" } as never })], [{ id: "x", title: "X" }]);
+    expect(moveLine(withMod, "g", { sectionId: "x" })).toEqual({ ok: false, reason: "moduleLine" });
     expect(moveLine(base(), "a", { sectionId: "zz" })).toEqual({ ok: false, reason: "missing" });
   });
   it("up / down swaps with the neighbour of the same section", () => {
