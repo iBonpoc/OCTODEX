@@ -1,31 +1,34 @@
 import type { ViewStyle } from "react-native";
-import { component } from "@octo/design-tokens";
 import type { ThemeColors } from "@octo/design-tokens";
 
 /**
- * «Заливка» (DS «Выделение выбранного», #1306): the one look of a chosen segment, tab, chip and choice — a neutral raised fill
- * with the small shadow (`component.shadowSm`). Never `acc` (the main action's yellow) and never a status colour.
- * The unchosen: no fill, text `mut`.
+ * «Выбранное» (DS «Выделение выбранного», #1306 → #4890, founder 20.12): the one look of a chosen segment, tab, chip, tile, day and
+ * tool — the solid accent: `acc` fill, `onAcc` ink, the `accEdge` frame where the control has a hairline. One role, one place (#4710):
+ * it is derived from `acc / onAcc / accEdge`, so a changed accent changes every chosen thing at once. No shadow, no check mark on a
+ * tile. It is a separate role from the main action (`oneAccent.test.ts` counts only buttons). The unchosen: no fill, text `mut`.
  */
+export function selectedColors(c: ThemeColors): { fill: string; on: string; edge: string } {
+  return { fill: c.acc, on: c.onAcc, edge: c.accEdge };
+}
+
 export function fillStyle(c: ThemeColors): ViewStyle {
-  return {
-    backgroundColor: c.surf2,
-    shadowColor: c.shadow.color,
-    shadowOpacity: component.shadowSm.opacity,
-    shadowRadius: component.shadowSm.radius,
-    shadowOffset: { width: 0, height: component.shadowSm.offsetY },
-    // Android draws no shadow* props: the same lift as an elevation
-    elevation: component.shadowSm.elevation,
-  };
+  return { backgroundColor: selectedColors(c).fill };
+}
+
+/** Ink of a chosen thing (text and icon on the fill). */
+export function selectedInk(c: ThemeColors): string {
+  return selectedColors(c).on;
+}
+
+/** Frame of a chosen thing where the control draws a hairline (the fill alone is < 3:1 to the ground — palette A). */
+export function selectedEdge(c: ThemeColors): string {
+  return selectedColors(c).edge;
 }
 
 /**
- * «Заливка» without the shadow: for a moving slider only — the tab bar's pill (inside the iOS 26 GlassView) and Segmented's.
- * Their width and left animate every frame; a shadow (shadow* / elevation) on that layer is the main suspect of the iOS crash
- * on «Сегодня» (#1354, build 1351), so the slider carries the fill alone. Static chips, days and cards keep `fillStyle`.
- * Palette A (#2350): the surfaces are opaque and `surf2` over the segment's `track` is the same tone (1.03 : 1 dark, 1.09 light) —
- * the slider is `surf` (1.20 / 1.34 : 1 over the track), the raised card tone; the weight and ink-vs-mut text stay the sure sign.
+ * The same without any shadow — kept as its own name for a moving slider (Segmented's, the tab bar's pill, #1354): the chosen look
+ * has no shadow now, so both are one fill.
  */
 export function fillStyleFlat(c: ThemeColors): ViewStyle {
-  return { backgroundColor: c.surf };
+  return fillStyle(c);
 }

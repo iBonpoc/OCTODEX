@@ -20,7 +20,6 @@ import { RatePctField } from "@/features/fields";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { haptics } from "@/ui/haptics";
 import { fillStyle } from "@/ui/fill";
-import { SelectedCheck } from "@/ui/selectedCheck";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
@@ -74,17 +73,16 @@ function FillSample() {
                   on ? fillStyle(c) : null,
                 ]}
               >
-                <T v="body" w={on ? "semibold" : "medium"} tone={on ? "ink" : "mut"}>
+                <T v="body" w={on ? "semibold" : "medium"} tone={on ? undefined : "mut"} style={on ? { color: c.onAcc } : undefined}>
                   {it.label}
                 </T>
               </Press>
             );
           })}
         </RowView>
-        {/* a chosen card or day: the same fill and the check in its corner (the fill alone is quiet: contrast ≈ 1.4) */}
+        {/* a chosen card or day: the same solid accent (#4890), no check */}
         <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
-          <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
-          <SelectedCheck />
+          <T v="body" w="semibold" style={{ color: c.onAcc }}>{t("ds.rows.fillCard")}</T>
         </View>
         <RowView>
           <Icon name="eyeOff" s={size.iconMd} />

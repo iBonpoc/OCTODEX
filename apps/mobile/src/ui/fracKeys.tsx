@@ -39,13 +39,13 @@ export function FracKeys({ onKey, value, testID }: { onKey: (k: FracKey) => void
               // frame `bdField` (the fill alone is ≈ 1.4:1 to a dark card: the frame tells it apart)
               borderRadius: radius.button,
               borderWidth: component.hairline,
-              borderColor: on ? c.bdField : c.bd,
+              borderColor: on ? c.accEdge : c.bd,
               alignItems: "center",
               justifyContent: "center",
               ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
             }}
           >
-            <T v="button" w={on ? "semibold" : "regular"} numberOfLines={1} style={{ color: c.ink }}>
+            <T v="button" w={on ? "semibold" : "regular"} numberOfLines={1} style={{ color: on ? c.onAcc : c.ink }}>
               {k}
             </T>
           </Press>

@@ -8,7 +8,7 @@ import { Icon, Press, T } from "./primitives";
 import { Sheet } from "./overlays";
 import { Button, TextField } from "./controls";
 import { activeFilterCount, chosenFilters, chosenLabel, filterLabel, SEARCH_FROM, searchAfter, sheetOptions, searchState, visibleFilters, type FilterGroup, type FilterItem, type SearchState } from "./filterBarRules";
-import { fillStyle } from "./fill";
+import { fillStyle, selectedEdge, selectedInk } from "./fill";
 import type { IconAction } from "./templates/types";
 
 export type { FilterGroup, FilterOption } from "./filterBarRules";
@@ -127,11 +127,11 @@ export function FilterBar<K extends string>({
         // chosen: «Заливка» (DS «Выделение выбранного»); yellow is the main action's alone (rule 2)
         ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
         borderWidth: component.hairline,
-        borderColor: sel ? "transparent" : c.bd,
+        borderColor: sel ? selectedEdge(c) : c.bd,
       }}
     >
       {icon}
-      <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? c.ink : c.mut }}>
+      <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? selectedInk(c) : c.mut }}>
         {label}
       </T>
     </Press>
@@ -174,16 +174,16 @@ export function FilterBar<K extends string>({
         gap: space[1],
         ...(active ? fillStyle(c) : { backgroundColor: "transparent" }),
         borderWidth: component.hairline,
-        borderColor: active ? "transparent" : c.bd,
+        borderColor: active ? selectedEdge(c) : c.bd,
       }}
     >
       {sliders}
       {alone ? (
-        <T v="button" w={active ? "bold" : undefined} style={{ color: c.ink }}>
+        <T v="button" w={active ? "bold" : undefined} style={{ color: active ? selectedInk(c) : c.ink }}>
           {active ? `${t("fix.filters.button")} · ${active}` : t("fix.filters.button")}
         </T>
       ) : active ? (
-        <T v="button" w="bold" tabular style={{ color: c.ink }}>
+        <T v="button" w="bold" tabular style={{ color: selectedInk(c) }}>
           {String(active)}
         </T>
       ) : null}
@@ -389,10 +389,10 @@ function SearchToggle({ state, value, placeholder, width, onChange, onEvent }: {
           // on: «Заливка», like a chosen filter — not a colour (rule 2)
           ...(state === "closedActive" ? fillStyle(c) : { backgroundColor: "transparent" }),
           borderWidth: component.hairline,
-          borderColor: state === "closedActive" ? "transparent" : c.bd,
+          borderColor: state === "closedActive" ? selectedEdge(c) : c.bd,
         }}
       >
-        <Icon name="search" s={size.iconSm} color={c.ink} />
+        <Icon name="search" s={size.iconSm} color={state === "closedActive" ? selectedInk(c) : c.ink} />
       </Press>
     );
   return (

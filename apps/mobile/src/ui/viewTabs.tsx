@@ -4,7 +4,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useReducedMotion } from "react-native-reanimated";
 import { component, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { fillStyle } from "./fill";
+import { fillStyle, selectedInk } from "./fill";
 import { Icon, Press, T } from "./primitives";
 import { fadedEdges, nudgeDistance, stepStates, tailRoom, wholeOffset } from "./viewTabsLogic";
 
@@ -201,7 +201,7 @@ function Tabs<K extends string>({
                   ...(sel ? fillStyle(c) : hover === it.key ? { backgroundColor: c.track } : null),
                 }}
               >
-                <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? c.ink : c.mut }} numberOfLines={1}>
+                <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? selectedInk(c) : c.mut }} numberOfLines={1}>
                   {it.label}
                 </T>
                 {it.count ? (

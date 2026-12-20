@@ -2,7 +2,6 @@ import { useNestedRadius } from "./nestedRadius";
 import { Platform, View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { CheckMark } from "./checkMark";
 import { fillStyle } from "./fill";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
@@ -53,7 +52,7 @@ function Tile({
         minHeight: component.optionTile.h,
         borderRadius: nestInner,
         borderWidth: component.hairline,
-        borderColor: c.bdField,
+        borderColor: on ? c.accEdge : c.bdField,
         alignItems: "center",
         justifyContent: "center",
         gap: space[1],
@@ -63,13 +62,12 @@ function Tile({
         ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
       }}
     >
-      <Icon name={icon} s={size.iconMd} color={c.ink} />
+      <Icon name={icon} s={size.iconMd} color={on ? c.onAcc : c.ink} />
       {/* a row of 4–5 (a trade module's window): `micro`, so the longest word of the supplier's chart («Corrugated») reads whole in the
           side panel's 360 too (#3051) */}
-      <T v={dense ? "micro" : "caption"} w={on ? "semibold" : "regular"} style={{ color: c.ink }} center numberOfLines={2}>
+      <T v={dense ? "micro" : "caption"} w={on ? "semibold" : "regular"} style={{ color: on ? c.onAcc : c.ink }} center numberOfLines={2}>
         {label}
       </T>
-      {on ? <CheckMark placement="corner" testID={testID ? `${testID}-check` : undefined} /> : null}
     </Press>
   );
 }
