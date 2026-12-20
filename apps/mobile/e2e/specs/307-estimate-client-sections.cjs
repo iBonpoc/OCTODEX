@@ -6,6 +6,7 @@
  * - a title typed with markup is shown as text on the page and escaped in the PDF (never markup).
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const TOKEN = "demo0handyman0estimate0000000001";
 const DB_KEY = "octo.db.v5";
 const EVIL = "Roof <b>bold</b>";
@@ -29,15 +30,14 @@ exports.run = async (h) => {
   e.doc.settings.tax = { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } };
   e.doc.settings.discount = null;
   await h.seed(DB_KEY, raw);
+  /** the PDF's HTML from the document view (#4821: nothing prints by itself); the view is closed again */
   const pdfHtml = async (clickTestId) => {
-    await p.evaluate(() => {
-      window.__pdf = null;
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => { const r = add(el); if (el.tagName === "IFRAME") el.contentWindow.print = () => { window.__pdf = el.contentDocument.documentElement.outerHTML; }; return r; };
-    });
+    await watchPrint(p);
     await (typeof clickTestId === "function" ? clickTestId() : tid(clickTestId).getByRole("button").click());
-    await p.waitForFunction(() => !!window.__pdf, null, { timeout: 5000 });
-    return p.evaluate(() => window.__pdf);
+    const html = await openedDoc(p);
+    h.expect((await printCount(p)) === 0, "the PDF: nothing printed by itself");
+    await closeDoc(p);
+    return html;
   };
 
   // the client page

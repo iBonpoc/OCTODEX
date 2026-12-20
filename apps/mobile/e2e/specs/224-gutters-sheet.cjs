@@ -7,6 +7,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters, openDrawing, DS_MARK } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -62,20 +63,13 @@ exports.run = async (h) => {
   h.expect(ext >= 4, `extension and dimension lines (${ext})`);
   await h.shot("sheet");
 
-  // the same sheet in the client's PDF (the web prints from a hidden frame: read the new frame)
-  await p.evaluate(() => {
-    for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-    const add = document.body.appendChild.bind(document.body);
-    document.body.appendChild = (el) => {
-      const r = add(el);
-      if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-      return r;
-    };
-  });
+  // the same sheet in the client's PDF (the web shows it in the document view, #4821: read the view's document)
+  await watchPrint(p);
   await showSection(p, "view-pdf-client"); // #3028: on «Сметы»
   await pressWhenStill(tid("view-pdf-client").getByRole("button"));
-  await p.waitForFunction(() => [...document.querySelectorAll("iframe:not([data-seen])")].some((x) => x.contentDocument?.body?.innerHTML.includes("<svg")), null, { timeout: 8000 });
-  const pdf = await p.evaluate(() => [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg")).contentDocument.documentElement.outerHTML);
+  const pdf = await openedDoc(p, "<svg");
+  h.expect((await printCount(p)) === 0, "the client's PDF: nothing printed by itself");
+  await closeDoc(p);
   h.expect(/>D1</.test(pdf) && !/Scale: /.test(pdf), "the client's PDF carries the sheet, no scale bar (in the client's language: en)"); // i18n-old: ok — «Scale» must be absent
   // #4333 (founder 13.12): the specification at the end — coil, gutter, corners and caps, downspouts, hangers, screws; no prices
   const spec = pdf.slice(pdf.indexOf("Specification"));

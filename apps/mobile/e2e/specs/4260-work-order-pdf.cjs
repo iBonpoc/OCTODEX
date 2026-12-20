@@ -2,31 +2,27 @@
  * e2e 4260 — «Наряд»: the job's PDF for the crew, without prices (#4260; DS §12.13.0 — the «PDF» circle, as the estimate's and the
  * invoice's). Every view.
  * - the job JOB-0001: the round «PDF» button `job-pdf` beside the step, VoiceOver «Наряд — PDF без цен»;
- * - pressed (web: the print frame): the paper says «Наряд JOB-0001», the address, «Без цен — для бригады», and no $ at all;
+ * - pressed (web: the document view, #4821): the paper says «Наряд JOB-0001», the address, «Без цен — для бригады», and no $ at all;
  * - the technician on the job: the same circle, the same paper without a $.
  * - #4295: «Наряд» by its name in the job's «⋯» (`job-act-work-order`); the visit's «⋯» (`visit-act-work-order`) makes THAT visit's
  *   paper — V7 (tomorrow) shows its own checklist item, not V1's; the paper ends with «Выполнено — подпись» and «Дата»; no $.
- * Finds things by testID; waits on what it checks (the print frame's text).
+ * Finds things by testID; waits on what it checks (the document view's text).
  */
 const { visitAct } = require("../visitScreen.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
-  // the print frame lives a moment (saveEstimatePdf, web): keep its text when it is written
+  // the paper opens in the document view (#4821, web): its text; nothing printed by itself; the view closed again
   const paper = async (press = () => tid("job-pdf").click()) => {
-    await p.evaluate(() => {
-      window.__paper = null;
-      new MutationObserver((_, o) => {
-        const f = document.querySelector("iframe");
-        if (!f) return;
-        const read = () => { const b = f.contentDocument && f.contentDocument.body; if (b && b.innerText.trim()) { window.__paper = b.innerText; o.disconnect(); } else setTimeout(read, 20); };
-        read();
-      }).observe(document.body, { childList: true, subtree: true });
-    });
+    await watchPrint(p);
     await press();
-    await p.waitForFunction(() => !!window.__paper, null, { timeout: 5000 });
-    return p.evaluate(() => window.__paper);
+    await openedDoc(p);
+    const text = await p.evaluate(() => document.querySelector('[data-testid="doc-view-frame"]').contentDocument.body.innerText);
+    h.expect((await printCount(p)) === 0, "the paper: nothing printed by itself");
+    await closeDoc(p);
+    return text;
   };
 
   await h.go("/job/j1");

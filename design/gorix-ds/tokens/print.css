@@ -10,6 +10,8 @@
   --print-rule:rgba(20,22,30,0.14);
   --print-ok-text:#176428;
   --print-page-pad-mm:14;
+  --print-page-w-mm:210;
+  --print-page-h-mm:297;
   --print-fs-title:18;
   --print-fs-heading:11;
   --print-fs-body:9.5;

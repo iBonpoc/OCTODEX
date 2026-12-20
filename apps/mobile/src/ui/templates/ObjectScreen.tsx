@@ -11,7 +11,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { layout as screenLayout, space, spaceHalf } from "@octo/design-tokens";
+import { layout as screenLayout, space } from "@octo/design-tokens";
 import { IconRow, type IconRowItem } from "../iconRow";
 import { MainStep, type MainStepTotal } from "../mainStep";
 import { ObjectHeader, objectHeadSub, type ObjectHeaderProps } from "../objectHeader";
@@ -23,6 +23,12 @@ import { SECOND_KEY, moreItems, objectColumns, objectContactShown, objectStepPla
 import type { CreateAction, MainAction, MoreAction } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
 import { useDevice } from "@/theme/ThemeProvider";
+
+/** #4822 (design review п.3): the fact line stands alone under the name now — it starts with a capital («Напоминаний не было»), the
+ *  words it was the tail of («… · напоминаний не было») are gone; a node passes as it is */
+function upFirst(v: ReactNode): ReactNode {
+  return typeof v === "string" && v ? v.charAt(0).toLocaleUpperCase() + v.slice(1) : v;
+}
 
 export interface ObjectScreenProps<S extends string> {
   header: ObjectHeaderProps;
@@ -132,33 +138,19 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // jumped to the second line)
   // #3770 (design-reviewer): `stack` — the status its own line under the name, the line under it (the job: a grey `neutral` word
   // beside a grey tail read as one grey line — the founder «не увидел статус»)
-  const statusLine = p.statusLine === "stack" && p.subtitle && p.header.status ? (
-    <View testID={`${p.testID}-subtitle`} style={{ gap: spaceHalf.hair }}>
-      {objectHeadSub(p.header).line2}
-      <View testID={`${p.testID}-subtitle-text`}>
-        <T v="caption" w="medium" tone="mut">
-          {p.subtitle}
-        </T>
+  // #4822 (founder 19.12, DS §12.13.0 п.2): the status stands in the kind line over the name («Смета · EST-0001 · ◷ Отправлена»);
+  // under the name only the fact line, quiet 13 («$895.86 · маржа 63%»)
+  const status = p.header.status ? objectHeadSub(p.header).line2 : undefined;
+  const statusLine =
+    p.statusLine && p.subtitle ? (
+      <View testID={`${p.testID}-subtitle`}>
+        <View testID={`${p.testID}-subtitle-text`}>
+          <T v="caption" w="medium" tone="mut">
+            {upFirst(p.subtitle)}
+          </T>
+        </View>
       </View>
-    </View>
-  ) : p.statusLine && p.subtitle && p.header.status ? (
-    <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "flex-start", columnGap: space[1] }}>
-      {objectHeadSub(p.header).line2}
-      <View testID={`${p.testID}-subtitle-sep`}>
-        <T v="caption" w="medium" tone="mut">
-          ·
-        </T>
-      </View>
-      <View style={{ flexShrink: 1 }} testID={`${p.testID}-subtitle-text`}>
-        <T v="caption" w="medium" tone="mut">
-          {p.subtitle}
-        </T>
-      </View>
-    </View>
-  ) : p.statusLine && p.header.status ? (
-    // #4259 (#4015 PR 8): the status alone under the name (a client without a fact) — a line, not the column right of the rule
-    <View testID={`${p.testID}-subtitle`}>{objectHeadSub(p.header).line2}</View>
-  ) : null;
+    ) : null;
   const top = (
     <View style={{ gap: space[4] }}>
       {statusLine}
@@ -188,7 +180,9 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const head = {
     kind: "object" as const,
     kicker: p.header.record,
-    sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? objectHeadSub(p.header),
+    kickerStatus: status,
+    // the status is in the kind line now (#4822): right of the rule only what the object is, its tags and the sum
+    sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
     expand: p.header.details
       ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
       : undefined,
@@ -245,7 +239,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
 function ObjectPreview<S extends string>(p: ObjectScreenProps<S>) {
   const { right, tabs, top, head, under } = useObjectParts(p);
   return (
-    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} kicker={p.header.record} sub={head.sub} back={p.back} right={right}>
+    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} kicker={p.header.record} kickerStatus={head.kickerStatus} sub={head.sub} back={p.back} right={right}>
       {top}
       {tabs}
       {under}

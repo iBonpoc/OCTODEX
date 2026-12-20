@@ -24,7 +24,11 @@ describe("unit:pdfOpenPreview — «Открыть» shows, «Отправить
   it("«Открыть»: the document's view, no share sheet", async () => {
     const { openPdfPreview } = await import("../src/features/estimatePdf");
     await openPdfPreview("<p>doc</p>", "Doc");
-    expect(calls).toEqual(['print {"html":"<p>doc</p>"}']);
+    // #4821: the paper is A4 — 595.3 × 841.9 pt
+    expect(calls).toHaveLength(1);
+    const o = JSON.parse(calls[0]!.slice("print ".length));
+    expect(o.html).toBe("<p>doc</p>");
+    expect([o.width, o.height].map(Math.round)).toEqual([595, 842]);
   });
   it("«Открыть» the shop drawings: their own page size, margins 0", async () => {
     const { openShopPdf } = await import("../src/modules/gutters/view/shop/savePdf");
@@ -38,16 +42,18 @@ describe("unit:pdfOpenPreview — «Открыть» shows, «Отправить
   });
 });
 
-describe("unit:pdfOpenPreview — the web: «Открыть» is the browser's print preview, as before", () => {
-  it("openPdfPreview on the web goes through saveEstimatePdf (no printAsync)", async () => {
+describe("unit:pdfOpenPreview — the web: «Открыть» and «PDF» show the document, nothing prints (#4821)", () => {
+  it("openPdfPreview and saveEstimatePdf on the web open the document view (no print, no printAsync)", async () => {
     vi.resetModules();
     vi.doMock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
-    const writes: string[] = [];
-    const frame = { style: {}, contentWindow: { document: { open: () => {}, write: (h: string) => writes.push(h), close: () => {}, title: "" }, focus: () => {}, print: () => {} }, remove: () => {} };
-    (globalThis as unknown as { document: unknown }).document = { createElement: () => frame, body: { appendChild: () => {} } };
-    const { openPdfPreview } = await import("../src/features/estimatePdf");
-    await openPdfPreview("<p>web</p>", "Doc");
-    expect(writes).toEqual(["<p>web</p>"]);
+    const { openPdfPreview, saveEstimatePdf } = await import("../src/features/estimatePdf");
+    const { readDocument } = await import("../src/ui/docViewStore");
+    await openPdfPreview("<p>web</p>", "Doc", { width: 792, height: 1224 });
+    expect(readDocument()).toMatchObject({ html: "<p>web</p>", title: "Doc" });
+    expect(readDocument()?.page?.wMm).toBeCloseTo(279.4); // 11 in
+    expect(readDocument()?.page?.hMm).toBeCloseTo(431.8); // 17 in
+    await saveEstimatePdf("<p>inv</p>", "Invoice");
+    expect(readDocument()).toEqual({ html: "<p>inv</p>", title: "Invoice" });
     expect(calls).toEqual([]);
     vi.doUnmock("react-native");
   });

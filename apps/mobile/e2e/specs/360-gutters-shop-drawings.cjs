@@ -4,10 +4,11 @@
  * - the card's «Документы»: «Чертёж» and «Заказ материалов» only;
  * - «⋯ → Документы бригады»: the cut — the shop drawings G-1/G-2 are gone (no row, no paper menu);
  * - «Заказ материалов»: the supplier's order, in English, on Letter, no prices.
- * The web prints from a hidden frame: the spec catches the frame's HTML instead of the print dialog. Finds things by
+ * The web shows the document in the document view (#4821): the spec reads the view's HTML. Finds things by
  * testID; waits on what it checks (no pauses).
  */
 const { skipLength, openView, docsFor, showSection, enableGutters } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -21,45 +22,18 @@ exports.run = async (h) => {
     await skipLength(p);
   };
   const waitRuns = (n) => p.waitForFunction(([k, n]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === n, [KEY, n], { timeout: 8000 });
-  /** the next frame printed: its HTML (the print dialog is not opened) */
-  const catchPrint = () =>
-    p.evaluate(() => {
-      window.__pdf = null;
-      for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-      if (window.__printHooked) return;
-      window.__printHooked = true;
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => {
-        const r = add(el);
-        if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-        return r;
-      };
-    });
-  const framed = (ms) =>
-    p
-      .waitForFunction(
-        () => {
-          const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg"));
-          if (f) window.__pdf = f.contentDocument.documentElement.outerHTML;
-          return !!window.__pdf;
-        },
-        null,
-        { timeout: ms },
-      )
-      .then(() => true, () => false);
-  /** press where the button stands (the review slides in: a press on a moving button is cancelled) and read the frame */
+  /** press where the button stands (the review slides in: a press on a moving button is cancelled) and read the document view
+   *  (#4821: nothing prints by itself); the view is closed again */
   const printVia = async (id) => {
     await docsFor(p, id); // #2989: the crew's documents are in «⋯ → Документы бригады»
     const btn = tid(id).getByRole("button");
     await btn.scrollIntoViewIfNeeded();
-    await catchPrint();
-    let ok = false;
-    for (let i = 0; i < 3 && !ok; i++) {
-      await btn.click();
-      ok = await framed(i < 2 ? 3000 : 8000);
-    }
-    h.expect(ok, `${id}: a printed frame`);
-    return p.evaluate(() => window.__pdf);
+    await watchPrint(p);
+    await btn.click();
+    const html = await openedDoc(p, "<svg", 10000);
+    h.expect((await printCount(p)) === 0, `${id}: nothing printed by itself`);
+    await closeDoc(p);
+    return html;
   };
 
   await h.go("/company/modules/gutters");
