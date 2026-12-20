@@ -6,6 +6,7 @@
  * tomorrow — else «on the visit day»), the client's phone only to a role that sees the job's client, other people's private notes never.
  * Pure: `workOrderData` decides what goes in (tested, `test/workOrderPdf.test.ts`); `workOrderHtml` only draws it.
  */
+import { joinAddress } from "@/features/addressLine";
 import type { DB, ID, Role } from "@/data/types";
 import type { Mode } from "@/data/store";
 import { findJob } from "@/data/jobs";
@@ -78,7 +79,7 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
   return {
     number: j.number,
     title: j.title,
-    address: [p?.address, p?.city].filter(Boolean).join(", "),
+    address: joinAddress(p?.address, p?.city) ?? "",
     access: p?.accessNotes?.trim() || undefined,
     gate: p?.gateCode && gateOk ? p.gateCode : undefined,
     gateLater: !!p?.gateCode && !gateOk,
