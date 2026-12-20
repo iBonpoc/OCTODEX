@@ -6,6 +6,7 @@
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4819";
 
@@ -37,6 +38,17 @@ exports.run = async (h) => {
   await tid("draw-next-press").waitFor({ timeout: 3000 });
   h.expect(/^\d+′/.test((await tid("draw-summary").innerText()).trim()), "no downspout: the plate says the gutters' feet");
   await h.shot("plate");
+  // #4819 (design-review): no downspout on the drawing — «нет downspout» is not a finding at all (`drawingChecks` withholds it, canvas/checks.ts): the «＋» zone is the
+  // decision next to it (rule 33), and «Проверить N» is only what else there is (here the price item)
+  const nPlate = (await tid("draw-checks").count()) ? Number(((await tid("draw-checks").innerText()).match(/(\d+)/) || [])[1]) : 0;
+  if (nPlate) await tid("draw-checks").click();
+  else await p.evaluate(() => {});
+  if (nPlate) {
+    await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
+    h.expect((await p.locator('[data-testid^="draw-check-no_ds:"]').count()) === 0, "no «нет downspout» row while there is no downspout on the drawing");
+    h.expect(nPlate === (await tid("draw-check-price").count()), `the plate's N does not count it (N = ${nPlate}, price items ${await tid("draw-check-price").count()})`);
+    await pressEscUntilClosed(p, tid("draw-checks-sheet"));
+  }
 
   // the «＋ downspout» cell: the tool goes on, the review does not open
   await tid("draw-next-press").click();

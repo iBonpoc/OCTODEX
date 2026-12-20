@@ -1,7 +1,7 @@
 /**
  * #4750 (founder 19.12, «всё в дизайн-систему»; DS §8.1 / §19а): the summary plate of the canvas — ONE floating row over the drawing:
  * what is drawn (`PlateStat`s: an icon and a bold figure) and, when the drawing has checks, «Проверить N» in the same row.
- * Ground `ov` with the hairline `bd`, radius `card`; the two presses have no divider between them. Rule 2: the colour is the
+ * Ground `ov` with the hairline `bd`, radius `button` (a pressable one — one shape, #4694); the two presses have no divider between them. Rule 2: the colour is the
  * status' only — the alert is `status.warn.text` with the icon and the word.
  */
 import type { ReactNode } from "react";
@@ -56,7 +56,7 @@ export function SummaryPlate({
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}
-      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, minHeight: h, borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
       {children ? (
       <Press
@@ -81,10 +81,9 @@ export function SummaryPlate({
           visibleHeight={h}
           accessibilityRole="button"
           accessibilityLabel={then.label}
-          style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingRight: space[3], paddingLeft: space[1] }}
+          style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[2] }}
         >
           {then.children}
-          <Icon name="chevronRight" s={sizes.iconSm} color={c.mut} />
         </Press>
       ) : null}
       {alert ? (
