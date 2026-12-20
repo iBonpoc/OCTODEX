@@ -106,6 +106,7 @@ exports.run = async (h) => {
   await tid("view-docs").scrollIntoViewIfNeeded();
   await h.shot("docs");
   for (const id of ["view-doc-client", "view-doc-shop-order"]) {
+    if (id === "view-doc-client") h.expect((await tid(id).count()) === 1, "the drawing's document row is on the card");
     if (!(await tid(id).count())) continue;
     h.expect((await tid(id).getByRole("button", { name: "Открыть" }).count()) === 0, `${id}: no «Открыть» button`);
     const rowBox = await tid(id).getByRole("button").first().boundingBox();
