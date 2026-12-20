@@ -13,13 +13,15 @@
  *   access note stays on the screen.
  * - PR4, the invoice INV-0102: the contact row says «Клиент» (no phone, no address); «⌄» opens `invoice-fold` — Контакты, Адреса,
  *   Связано (the job; the client is the row), Сведения (sent, due, reminded) — the quiet line at the end left the body.
- * - PR5, the client CLT-0001: the contact row (phone, ☎ · SMS · route) instead of the row of five icons; the status a line under the
- *   name; «⌄» — the client's panel (contacts, addresses, facts), no «Свернуть»; «Замер» is not on the screen (it is in «＋»).
+ * - PR5, the client CLT-0001: the contact row (phone, ☎ · SMS · route) instead of the row of five icons; the status in the kind
+ *   line over the name (#4822); «⌄» — the client's panel (contacts, addresses, facts), no «Свернуть»; «Замер» is not on the screen (it is in «＋»).
  * - PR6, the lead l1: the contact row `lead` is the phone with the circles call · SMS · route (no row of four words); «⌄» opens
  *   `lead-fold` — Контакты (phone, mail), Адреса (the lead's address with its route), «Сведения» — «Кто ведёт» (moved from «Обзор»,
  *   once on the screen); «⋯»: «Статус» first group, «Закрыть лид» last, red.
  * Finds things by testID; waits on what it checks.
  */
+const { objHead } = require("../objectScreen.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -148,7 +150,11 @@ exports.run = async (h) => {
   await p.locator('[data-testid="client-contact"], [data-testid="client-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   for (const c of ["call", "sms", "map"]) h.expect((await count(`client-contact-${c}`)) === 1, `the client's row: the ${c} circle`);
   h.expect((await count("client-screen-actions")) === 0 && (await count("client-measure")) === 0, "no row of five icons, no «Замер» on the screen");
-  h.expect(/Активный/.test(await tid("client-screen-subtitle").innerText()), "the status a line under the name");
+  {
+    // #4822 (DS §12.13.0 п.2): the status in the kind line over the name «Клиент · CLT-0001 · ◷ Активный», not a line under it
+    const hd = await objHead(p, "client-screen", "client-header");
+    h.expect(/Активный/.test(hd.status) && hd.row && hd.above && !hd.statusUnder, `the client's status in the kind line over the name (${JSON.stringify(hd)})`);
+  }
   await tid("client-header-toggle").click();
   await tid("client-details").waitFor({ timeout: 5000 });
   h.expect((await count("client-header-collapse")) === 0, "the client's «⌄» — no «Свернуть»");
@@ -163,7 +169,11 @@ exports.run = async (h) => {
   else h.expect(/555-0170/.test(await tid("lead").innerText()), "the lead's contact row: the phone (the name is the big title)");
   for (const c of ["call", "sms", "map"]) h.expect((await count(`lead-${c}`)) === 1, `the lead's ${phone ? "bar" : "row"}: ${c}`);
   h.expect((await count("lead-mail")) === 0, "no row of four words: the mail is in «⌄»");
-  h.expect(/Новый/.test(await tid("lead-screen-subtitle").innerText()), "the lead's status a line under the name (design review PR6)");
+  {
+    // #4822: the lead's status in the kind line over the name, not a line under it (design review PR6: the status is seen)
+    const hd = await objHead(p, "lead-screen", "lead-header");
+    h.expect(/Новый/.test(hd.status) && hd.row && hd.above && !hd.statusUnder, `the lead's status in the kind line over the name (${JSON.stringify(hd)})`);
+  }
   {
     const w = await inFold("lead-work", "lead-fold");
     h.expect(w.all === 1 && w.fold === 1, `«Кто ведёт» left «Обзор» — only in «⌄» (${JSON.stringify(w)})`);

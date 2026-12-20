@@ -23,7 +23,9 @@ exports.run = async (h) => {
   // the total once: in the summary, not in the line under the name
   const figure = (await tid("est-summary-figure").innerText()).trim();
   h.expect(/^\$[\d,]+\.\d\d$/.test(figure), `${w}: the summary says the total (${figure})`);
-  const sub = (await tid("estimate-screen-subtitle").innerText()).trim();
+  // #4822: no fact — no line under the name at all (390: the bar's hint says it); the status is the kind line's, over the name
+  const sub = (await visCount("estimate-screen-subtitle")) ? (await tid("estimate-screen-subtitle").innerText()).trim() : "";
+  h.expect(!(await tid("estimate-head-status").innerText()).includes(figure), `${w}: the total is not in the status either`);
   h.expect(!sub.includes(figure), `${w}: the total is not repeated under the name (${sub})`);
   // the pair: «Напомнить» the main, «Подписать здесь» the second — both in the summary
   const sum = await tid("est-summary").boundingBox();

@@ -51,6 +51,9 @@ export type HeadSpec =
       /** #3850 (founder 03.12: «нигде не вижу что у меня открыто»): the record's kind and number over the name, 13/600 `mut` —
        *  the same line as a root's kicker («Работа · JOB-0006»; no number yet — the kind word alone). DS §12.13 «Строка вида» */
       kicker?: string;
+      /** #4822 (founder 19.12: the status «в одну строку… там, где написано смета Estimate 001»): the record's status in the kicker
+       *  line after the kind and number — «Смета · EST-0001 · ◷ Отправлена»; DS §12.13.0 п.2 */
+      kickerStatus?: ReactNode;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
@@ -503,6 +506,7 @@ export function HeaderBig({
   title,
   titleRef,
   kicker,
+  kickerStatus,
   sub,
   expand,
   help,
@@ -513,6 +517,8 @@ export function HeaderBig({
   title: string;
   titleRef?: Ref<ComponentRef<typeof View>>;
   kicker?: string;
+  /** #4822: the object's status after the kind and number, in the same line (DS §12.13.0 п.2) */
+  kickerStatus?: ReactNode;
   titlePress?: TitlePress;
   trailing?: ReactNode;
   sub?: { line1?: string; line2?: ReactNode };
@@ -600,12 +606,28 @@ export function HeaderBig({
     ) : (
       <View style={{ minHeight: H.big, justifyContent: "flex-end", paddingTop: spaceHalf.hair, paddingBottom: space[1] }}>
         {/* #3850: «Работа · JOB-0006» over the name — a root's kicker line, fading as it does */}
-        {kicker ? (
+        {kicker || kickerStatus ? (
           <Animated.View style={kickLook}>
-            <View testID="screen-head-kicker">
-              <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
-                {kicker}
-              </T>
+            {/* #4822: «Смета · EST-0001 · ◷ Отправлена» — the kind, the number and the status in one line (no status line under the name) */}
+            <View testID="screen-head-kicker-line" style={{ flexDirection: "row", alignItems: "center", columnGap: space[1], flexWrap: "wrap" }}>
+              {kicker ? (
+                <View testID="screen-head-kicker" style={{ flexShrink: 1 }}>
+                  <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+                    {kicker}
+                  </T>
+                </View>
+              ) : null}
+              {/* «· статус» wraps as one piece — a second line never starts with «·» (design review п.8) */}
+              {kickerStatus ? (
+                <View style={{ flexDirection: "row", alignItems: "center", columnGap: space[1], maxWidth: "100%" }}>
+                  {kicker ? (
+                    <T v="caption" w="semibold" tone="mut">
+                      ·
+                    </T>
+                  ) : null}
+                  {kickerStatus}
+                </View>
+              ) : null}
             </View>
           </Animated.View>
         ) : null}
@@ -659,12 +681,15 @@ export function HeadStatus({ status, icon, label, draft, onPress, testID }: { st
   const { c } = useTheme();
   // #3770: the status's own tone (as StatusPill in a list), not `mut` — the sum beside it stays quiet
   const tone = c.status[status].text;
+  // #4822 (design review): in the kind line a grey `neutral` word beside the grey «Работа · JOB-0002» read as one grey line (#3770
+  // «не увидел статус») — the neutral word is `ink` semibold, its icon keeps the status's tone
+  const word = status === "neutral" ? { color: c.ink } : { color: tone };
   // #4589 (founder 17.12, #4586; DS §3.1 п.10): the pressable status wears the badge — 32, `radius.badge`, the field's thin frame, no fill;
   // the read-only one stays the icon and the word
   const line = (
     <View style={[{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }, onPress ? { minHeight: component.statusPill.hMenu, paddingLeft: component.statusPill.padL, paddingRight: component.statusPill.padR, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: c.bdField } : null]}>
       <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={tone} />
-      <T v="caption" w="medium" numberOfLines={1} style={{ color: tone, flexShrink: 1 }}>
+      <T v="caption" w={status === "neutral" ? "semibold" : "medium"} numberOfLines={1} style={{ ...word, flexShrink: 1 }}>
         {label}
       </T>
       {/* #3023: a status that changes from here says so — «⌄» after its word (the founder did not see it could be changed) */}
