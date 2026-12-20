@@ -11,7 +11,7 @@
  * The core's order per supplier (С2) and «со своим поставщиком» along the screen's path (С3) — test/gutterSupplierGroups.test.ts.
  * Finds things by testID and the store; waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, stands } = require("../gutters.cjs");
 const { undo } = require("../estimateLine.cjs");
 const KEY = "octo.db.v5";
 
@@ -25,7 +25,13 @@ exports.run = async (h) => {
       .then(() => true, () => h.expect(false, what));
   /** #4798: a group's row → the core's picker at once → the supplier (two presses) */
   const pick = async (group, supplier) => {
-    await tid(`gpr-sup-${group}`).first().click();
+    // a row that is still moving (a toast leaving, the page settling) drops the press: pressed when it stands, once more if nothing came
+    const row = tid(`gpr-sup-${group}`).first();
+    for (let i = 0; i < 3; i++) {
+      await stands(row);
+      await row.click();
+      if (await tid(`sup-pick-${supplier}`).first().waitFor({ timeout: 2500 }).then(() => true, () => false)) break;
+    }
     await tid(`sup-pick-${supplier}`).first().waitFor({ timeout: 5000 });
     h.expect((await p.getByTestId("gpr-sup-sheet").count()) === 0, `С5: no sheet of the group between the row and the picker (${group})`);
     await tid(`sup-pick-${supplier}`).first().click();
@@ -79,20 +85,23 @@ exports.run = async (h) => {
   await h.seed(KEY, st);
   await h.go("/module/gutters/prices");
   await tid("gpr-sup").waitFor({ timeout: 5000 });
-  await pick("gutter", "sup-sw");
+  // another supplier (ABC Supply) for «Gutters»: one choice in a sheet, the item named with whose it is; «Только остальным» leaves it
+  await pick("gutter", "sup-abc");
   await tid("gpr-sup-ask").first().waitFor({ timeout: 5000 });
-  h.expect(/свой поставщик/.test(await tid("gpr-sup-ask").first().innerText()) && /Home Depot/.test(await tid("gpr-sup-ask").first().innerText()), "С5: the question names whose they are");
+  const asked = await tid("gpr-sup-ask").first().innerText();
+  h.expect(/Home Depot/.test(asked) && (await p.getByText(/свой поставщик/).locator("visible=true").count()) > 0, `С5: the question names the item and whose it is (${asked})`);
   await h.shot("ask-own");
   await tid("gpr-sup-ask-rest").first().click();
   await dbWhen(
-    `(db) => { const g = db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter"); return g.length > 0 && g.filter((x) => x.id !== ${JSON.stringify(own)}).every((x) => x.supplierId === "sup-sw") && g.find((x) => x.id === ${JSON.stringify(own)}).supplierId === "sup-hd"; }`,
-    "С5: «Только остальным» — the own item keeps Home Depot, the rest have Sherwin-Williams",
+    `(db) => { const g = db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter"); return g.length > 0 && g.filter((x) => x.id !== ${JSON.stringify(own)}).every((x) => x.supplierId === "sup-abc") && g.find((x) => x.id === ${JSON.stringify(own)}).supplierId === "sup-hd"; }`,
+    "С5: «Только остальным» — the own item keeps Home Depot, the rest have ABC Supply",
   );
-  // the same pick again, «Поставить всем» — that item too
-  await pick("gutter", "sup-sw");
+  // the group's own supplier picked again: nothing else to change — only «Поставить и им (N)» (no empty «Только остальным»)
+  await pick("gutter", "sup-abc");
   await tid("gpr-sup-ask").first().waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("gpr-sup-ask-rest").locator("visible=true").count()) === 0, "С5: the same supplier again — no «Только остальным»");
   await tid("gpr-sup-ask-all").first().click();
-  await dbWhen(`(db) => db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter").every((x) => x.supplierId === "sup-sw")`, "С5: «Поставить всем» — every gutter item has Sherwin-Williams");
+  await dbWhen(`(db) => db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter").every((x) => x.supplierId === "sup-abc")`, "С5: «Поставить и им» — every gutter item has ABC Supply");
 
   // the office: the groups as they are, no «›», a tap opens nothing
   await h.seed("octo.role.v1", "dispatcher");

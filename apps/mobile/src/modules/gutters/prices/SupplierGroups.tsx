@@ -16,8 +16,7 @@ import { SupplierPicker } from "@/features/SupplierParts";
 import { supplierOf } from "@/features/suppliers";
 import { useI18n, type DictKey } from "@/i18n";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { ConfirmDialog, type ConfirmAsk } from "@/ui/confirmDialog";
-import { useToast } from "@/ui/overlays";
+import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { groupItems, groupSupplier, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier, type SupplierGroup } from "./suppliers";
 
@@ -34,8 +33,10 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
   const items = useMemo(() => groupItems(catalog), [catalog]);
   const [pickFor, setPickFor] = useState<SupplierGroup | null>(null);
   /** С3: the pick waits for the question when some items have their own supplier (asked once the picker has left — never two at once, #743) */
-  const [ask, setAsk] = useState<{ g: SupplierGroup; s: Supplier; own: number } | null>(null);
+  const [ask, setAsk] = useState<{ g: SupplierGroup; s: Supplier; own: number; same: boolean } | null>(null);
   const picked = useRef<{ g: SupplierGroup; s: Supplier | null } | null>(null);
+  /** the row chosen in the question — written once its sheet has left (one sheet at a time, #743) */
+  const chosenAsk = useRef<{ g: SupplierGroup; s: Supplier; all: boolean } | null>(null);
   /** one write at a time: a second tap before the page redraws writes nothing and never puts an empty «Вернуть» in place of the
    *  first one's (rule 5; code review №5 of 51-4а, as `made` on the page) */
   const busy = useRef(false);
@@ -45,8 +46,12 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
 
   const now = (g: SupplierGroup) => groupSupplier(items.get(g) ?? [], chosen[g]);
   const name = (g: SupplierGroup) => t(k(`g.${g}`));
-  /** whose they are now: «ABC Supply, VGS» (each once) */
-  const ownNames = (g: SupplierGroup, s: Supplier) => [...new Set(supplierWrites(items.get(g) ?? [], s, { was: now(g) }).own.map((it) => supplierOf(store.db, it.supplierId)?.name ?? it.vendor ?? ""))].filter(Boolean).join(", ");
+  /** which they are, by name, and whose (crm-review #4798: the sheet listed them) — three at most, then «и ещё N» */
+  const ownLines = (g: SupplierGroup, s: Supplier) => {
+    const own = supplierWrites(items.get(g) ?? [], s, { was: now(g) }).own;
+    const lines = own.slice(0, 3).map((it) => `${it.name} — ${supplierOf(store.db, it.supplierId)?.name ?? it.vendor ?? ""}`);
+    return [...lines, ...(own.length > 3 ? [t(k("askMore"), { n: own.length - 3 })] : [])].join("\n");
+  };
   const apply = (g: SupplierGroup, s: Supplier | null, all = false) => {
     if (busy.current || !can) return;
     const was = now(g);
@@ -96,7 +101,7 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
           if (!x) return;
           // С3: items with their own other supplier are never moved silently — one question, only when there are such
           const own = x.s ? supplierWrites(items.get(x.g) ?? [], x.s, { was: now(x.g) }).own.length : 0;
-          if (x.s && own) setAsk({ g: x.g, s: x.s, own });
+          if (x.s && own) setAsk({ g: x.g, s: x.s, own, same: x.s.id === now(x.g) });
           else apply(x.g, x.s);
         }}
         onNew={() => {
@@ -104,24 +109,32 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
           router.push("/suppliers/new");
         }}
       />
-      <ConfirmDialog
-        ask={ask ? ({
-          title: tn("mod.gutters.sup.askOwn", ask.own, { name: ask.s.name }),
-          text: t(k("askOwnHint"), { names: ownNames(ask.g, ask.s), group: name(ask.g), name: ask.s.name }),
-          actions: [
-            { key: "all", label: t(k("askAll")), tone: "primary", testID: "gpr-sup-ask-all" },
-            { key: "rest", label: t(k("askRest")), testID: "gpr-sup-ask-rest" },
-            { key: "cancel", label: t("common.cancel"), tone: "cancel" },
-          ],
-          testID: "gpr-sup-ask",
-        } satisfies ConfirmAsk) : null}
-        onPick={(key) => {
-          const a = ask;
-          setAsk(null);
-          if (a && key === "all") apply(a.g, a.s, true);
-          else if (a && key === "rest") apply(a.g, a.s);
-        }}
-      />
+      {/* С3 (#4798): items with their own supplier — a choice in a sheet (DS Б0: a choice, not a confirmation; Б3 is for the irreversible —
+          design-review), its rows neutral; «✕» / the swipe is «Отмена»; the choice writes with «Вернуть» (rule 5) */}
+      <Sheet visible={!!ask} onClose={() => setAsk(null)} onExited={() => { const x = chosenAsk.current; chosenAsk.current = null; if (x) apply(x.g, x.s, x.all); }} title={ask ? tn("mod.gutters.sup.askOwn", ask.own, { name: ask.s.name }) : ""}>
+        {ask ? (
+          <View testID="gpr-sup-ask" style={{ gap: space[3] }}>
+            <T v="caption" tone="mut">{ownLines(ask.g, ask.s)}</T>
+            <ListGroup>
+              <GroupRow
+                compact
+                testID="gpr-sup-ask-all"
+                title={ask.same ? t(k("askThem"), { n: ask.own }) : t(k("askAll"))}
+                onPress={() => { chosenAsk.current = { g: ask.g, s: ask.s, all: true }; setAsk(null); }}
+              />
+              {ask.same ? null : (
+                <GroupRow
+                  compact
+                  testID="gpr-sup-ask-rest"
+                  title={t(k("askRest"))}
+                  subtitle={t(k("askRestHint"), { group: name(ask.g), name: ask.s.name })}
+                  onPress={() => { chosenAsk.current = { g: ask.g, s: ask.s, all: false }; setAsk(null); }}
+                />
+              )}
+            </ListGroup>
+          </View>
+        ) : null}
+      </Sheet>
     </View>
   );
 }
