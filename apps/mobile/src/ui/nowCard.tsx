@@ -161,15 +161,16 @@ export function NowCard({ urgent, kicker, when, soon, window: span, big, mainIco
               </>
             )}
             {main && !second && !icon ? (
-              // inside an object (DS §12.12 «Клиент»): the step's button by its words, its reason beside it (≤ 2 lines) — never across a 1280 card
-              <RowView style={{ marginTop: space[1] }}>
-                <Button label={main.label} onPress={main.onPress} disabled={main.disabled} testID={main.testID} variant={main.outline ? "secondary" : "primary"} />
+              // inside an object (DS §12.12 «Клиент», §12.13.0 ч.4): the step is ONE button the whole width, 44 high (rule 3) — as in the job's
+              // summary; its reason (≤ 2 lines, the status tone when it has one) under it. #4851 (design review: was ~36 pt by its words)
+              <View style={{ gap: space[1], marginTop: space[1] }}>
+                <ButtonPair fill main={{ label: main.label, onPress: main.onPress, disabled: main.disabled, testID: main.testID, variant: main.outline ? "secondary" : "primary" }} />
                 {main.reason ? (
-                  <T v="caption" tone="mut" numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
+                  <T v="caption" tone="mut" numberOfLines={2}>
                     {main.reason}
                   </T>
                 ) : null}
-              </RowView>
+              </View>
             ) : main ? (
               <View style={{ gap: space[1], marginTop: big ? BIG_PAIR_GAP - space[2] : space[1] }}>
                 <ButtonPair

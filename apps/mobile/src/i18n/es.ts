@@ -6879,7 +6879,7 @@ export const es: Dict = {
   "card.main.reply": "Responder",
   "card.main.open_client": "Abrir cliente",
   "card.main.next": "¿Qué sigue?",
-  "card.main.low_or_wait": "¿Perdido o esperar?",
+  "card.main.low_or_wait": "Cerrar o esperar",
   "card.main.tasks": "Abrir tareas",
   "card.main.unsnooze": "Volver ahora",
   "card.main.reopen": "Reabrir",

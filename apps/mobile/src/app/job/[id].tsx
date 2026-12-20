@@ -504,9 +504,10 @@ export default function JobScreen() {
       }
       main={step && !footerOn ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
       reason={!footerOn ? jobHint?.text : undefined}
+      reasonTone={!footerOn && jobHint && jobHint.tone !== "info" ? jobHint.tone : undefined}
       second={step?.second && !footerOn ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
       // #4260: «Наряд» — the job's paper for the crew, no prices (as the estimate's and the invoice's PDF circle); in the app's language
-      square={{ icon: "doc", glyph: "PDF", a11y: t("wo.title"), onPress: () => void workOrder(), testID: "job-pdf" }}
+      square={{ icon: "doc", a11y: t("wo.title"), onPress: () => void workOrder(), testID: "job-pdf" }}
     />
   );
   // DS §12.13.0 part 2: the status and ONE fact of what next — the next visit and who, or why this step; without the sums (the tech)
