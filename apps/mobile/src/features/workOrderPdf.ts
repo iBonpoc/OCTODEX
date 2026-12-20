@@ -1,7 +1,7 @@
 /**
  * #4260 «Наряд» — the job's PDF for the crew and a subcontractor (founder 12.12, #4093 п.4): where, how to get in, whom to call,
  * what to do, the checklist and the notes — and NO money at all: no sums, no unit prices, no cost, no margin, no totals, for any role.
- * In the language of the app of the one who makes it (the crew's paper; the company has no per-member language — as the module crew
+ * In the crew's language (#4901: `language` — the first of the crew whose app language is known), else the maker's (as the module crew
  * PDF). What the maker may not see stays out: the gate code only by `canSeeGateCode` (a tech or sales only on a visit there today or
  * tomorrow — else «on the visit day»), the client's phone only to a role that sees the job's client, other people's private notes never.
  * Pure: `workOrderData` decides what goes in (tested, `test/workOrderPdf.test.ts`); `workOrderHtml` only draws it.
@@ -40,6 +40,9 @@ export interface WorkOrder {
   /** the visit's window and its crew: the one asked for (#4295: «Наряд» from the visit), else the job's next open one */
   when?: { start: string; minutes: number; allDay: boolean };
   crew: string[];
+  /** #4901 (rule 7: to the crew — the worker's language): the language of the first of the crew whose language is known
+   *  (Member.language — their app's); none — the paper is in the language of the one who prints it */
+  language?: DocLang;
   /** #4295: the paper is one visit's (from its «⋯») — its day goes into the title, so two visits' papers do not read the same */
   visitDay?: string;
   /** #4295: the office's phone (the company's own line), not the first «on documents» contact (often the owner's cell) */
@@ -76,6 +79,8 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
   const asked = who.visitId ? db.visits.find((v) => v.id === who.visitId && v.jobId === j.id) : undefined;
   const next = asked ?? visits[0];
   const gateOk = !!p && canSeeGateCode(db, role, p.id, now);
+  const crewIds = next ? next.assigneeIds ?? (next.techId ? [next.techId] : []) : [];
+  const crewLanguage = crewIds.map((id) => db.members.find((m) => m.id === id)?.language).find((l): l is DocLang => !!l);
   return {
     number: j.number,
     title: j.title,
@@ -94,7 +99,8 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
       .map((n) => n.body.trim())
       .filter(Boolean),
     when: next ? { start: next.start, minutes: next.durationMin, allDay: !!next.allDay } : undefined,
-    crew: (next ? next.assigneeIds ?? (next.techId ? [next.techId] : []) : []).map((id) => memberName(db, id, "—")).filter((x): x is string => !!x),
+    crew: crewIds.map((id) => memberName(db, id, "—")).filter((x): x is string => !!x),
+    ...(crewLanguage ? { language: crewLanguage } : {}),
     office: db.company?.phone?.trim() || undefined,
     visitDay: asked ? asked.start : undefined,
   };

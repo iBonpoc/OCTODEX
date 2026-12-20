@@ -6,6 +6,8 @@
  * - the technician on the job: the same circle, the same paper without a $.
  * - #4295: «Наряд» by its name in the job's «⋯» (`job-act-work-order`); the visit's «⋯» (`visit-act-work-order`) makes THAT visit's
  *   paper — V7 (tomorrow) shows its own checklist item, not V1's; the paper ends with «Выполнено — подпись» and «Дата»; no $.
+ * - #4901 (rule 7): the visit's crew is Dmitry, whose app is in Spanish (the demo's m-dima) — the paper is in Spanish
+ *   («Orden de trabajo JOB-0001»), though the one who prints it works in Russian.
  * Finds things by testID; waits on what it checks (the document view's text).
  */
 const { visitAct } = require("../visitScreen.cjs");
@@ -52,6 +54,14 @@ exports.run = async (h) => {
   const visitPaper = await paper(() => visitAct(p, "visit-act-work-order"));
   h.expect(/Наряд JOB-0001/.test(visitPaper) && /Second day: downspouts/.test(visitPaper), `the visit's «Наряд»: its own checklist (${visitPaper.slice(0, 200)})`);
   h.expect(!/\$/.test(visitPaper), "the visit's paper: no $");
+
+  // #4901: the visit's crew speaks Spanish — the paper is in Spanish (the app stays Russian)
+  const raw2 = JSON.parse(await p.evaluate(() => localStorage.getItem("octo.db.v5")));
+  raw2.db.visits = raw2.db.visits.map((v) => (v.id === "v7" ? { ...v, assigneeIds: ["m-dima"] } : v));
+  await h.seed("octo.db.v5", raw2);
+  await h.go("/visit/v7");
+  const esPaper = await paper(() => visitAct(p, "visit-act-work-order"));
+  h.expect(/Orden de trabajo JOB-0001/.test(esPaper) && !/Наряд JOB-0001/.test(esPaper), `#4901: the Spanish crew's paper is in Spanish (${esPaper.slice(0, 120)})`);
 
   // the technician on the job (the demo's me, on V1 today)
   await h.seed("octo.role.v1", "tech");
