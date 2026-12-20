@@ -160,19 +160,19 @@ exports.run = async (h) => {
 
   // the visit: the tech takes the money by the company's «Binance» — the visit's line says «Binance», the payment keeps its name
   await h.go("/today");
-  await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
+  await h.seed("octo.role.v1", "tech");
   const d3 = await h.db();
   const vv = d3.visits.find((x) => x.techId === d3.me && x.jobId && x.step === "scheduled");
-  await p.evaluate(([vid, jid]) => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    const x = raw.db.visits.find((y) => y.id === vid);
+  const raw3 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  {
+    const x = raw3.db.visits.find((y) => y.id === vv.id);
     x.step = "signed";
     x.checklist = (x.checklist ?? []).map((c) => ({ ...c, done: true }));
-    raw.db.jobs.find((j) => j.id === jid).amountCents = 50000;
-    const cust = raw.db.invoices.find((i) => i.jobId === jid)?.customerId ?? "c1";
-    raw.db.invoices = [...raw.db.invoices.filter((i) => i.jobId !== jid), { id: "inv4858v", customerId: cust, jobId: jid, totalCents: 50000, paidCents: 0, dueDate: new Date().toISOString(), kind: "final" }];
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  }, [vv.id, vv.jobId]);
+    raw3.db.jobs.find((j) => j.id === vv.jobId).amountCents = 50000;
+    const cust = raw3.db.invoices.find((i) => i.jobId === vv.jobId)?.customerId ?? "c1";
+    raw3.db.invoices = [...raw3.db.invoices.filter((i) => i.jobId !== vv.jobId), { id: "inv4858v", customerId: cust, jobId: vv.jobId, totalCents: 50000, paidCents: 0, dueDate: new Date().toISOString(), kind: "final" }];
+  }
+  await h.seed(DB_KEY, raw3);
   await h.go(`/visit/${vv.id}`);
   await vis("visit-method-button").first().click();
   await vis("visit-method-way:other-1").first().click();

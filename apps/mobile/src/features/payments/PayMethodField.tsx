@@ -26,7 +26,7 @@ export function PayMethodField({ picks, value, onChange, otherName, onOtherName,
       <SelectField<string> testID={testID} label={label} value={picks.some((p) => p.key === value) ? value : null} onChange={onChange} items={picks.map((p) => ({ key: p.key, label: p.name, ...(p.own ? { own: true } : {}) }))} />
       {value === PICK_OTHER ? (
         <View testID={`${testID}-other`} style={{ gap: space[1] }}>
-          <TextField type="title" float label={t("pay.otherName")} value={otherName} onChangeText={(v) => onOtherName(v.slice(0, PAY_LABEL_MAX))} />
+          <TextField type="title" label={t("pay.otherName")} placeholder={t("pay.otherName")} value={otherName} onChangeText={(v) => onOtherName(v.slice(0, PAY_LABEL_MAX))} />
           {/* rule 33 (design review): why «Записать» is off — right where it is fixed */}
           {otherName.trim() ? null : <T v="caption" tone="mut">{t("pay.otherNameWhy")}</T>}
         </View>
