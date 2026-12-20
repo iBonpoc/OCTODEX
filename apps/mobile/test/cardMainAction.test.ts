@@ -125,10 +125,11 @@ describe("card template: estimate main button", () => {
     expect(estimateMain({ status: "draft", role: "tech", canSend: false, canCountersign: false })).toBeNull();
     expect(estimateMain({ status: "declined", role: "tech", canSend: false, canCountersign: false })).toBeNull();
   });
-  it("sent → Remind for the office; a tech and sales have no main button", () => {
+  it("sent → Remind for the office and for whoever may send (sales); a tech has no main button; sales without the right to send have none", () => {
     expect(estimateMain({ status: "sent", role: "director", firstName: "Tom", ...can })).toEqual({ key: "remind", name: "Tom" });
     expect(estimateMain({ status: "sent", role: "tech", ...can })).toBeNull();
-    expect(estimateMain({ status: "sent", role: "sales", ...can })).toBeNull();
+    expect(estimateMain({ status: "sent", role: "sales", firstName: "Tom", ...can })).toEqual({ key: "remind", name: "Tom" });
+    expect(estimateMain({ status: "sent", role: "sales", ...can, canSend: false })).toBeNull();
   });
   it("awaiting_countersign → Sign only with the right to sign for the company", () => {
     expect(keyOf(estimateMain({ status: "awaiting_countersign", role: "sales", ...can }))).toBe("sign");

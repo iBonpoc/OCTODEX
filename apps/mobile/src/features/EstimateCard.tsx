@@ -404,15 +404,16 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // signature and this person may not sign → «Ждёт подписи компании»; else the step's own reason (viewed on…, sent on…)
   const estHint = cardHint({
     kind: "estimate",
-    noReplyDays: e.status === "sent" && remind?.overdue ? remind.days : undefined,
+    // only for who has the «Напомнить» next to it (rule 33: what is wrong → the button that fixes it)
+    noReplyDays: canSend && e.status === "sent" && remind?.overdue ? remind.days : undefined,
     validUntil: e.validUntil,
     waitOfficeSign: countersign && !signer,
   });
   const hintParts: { strong?: string; text?: string; tone: StatusName } | undefined =
     estHint?.key === "estimate_no_reply"
-      ? { strong: t("card.hint.noReply", { n: estHint.days }), ...(estHint.validUntil ? { text: t("card.hint.validUntil", { date: day(estHint.validUntil) }) } : {}), tone: estHint.tone }
+      ? { strong: tn("card.hint.estimate.noReply", estHint.days), ...(estHint.validUntil ? { text: t("card.hint.validUntil", { date: day(estHint.validUntil) }) } : {}), tone: estHint.tone }
       : estHint?.key === "estimate_wait_office"
-        ? { strong: t("card.hint.waitOfficeSign"), tone: estHint.tone }
+        ? { strong: t("card.hint.waitOfficeSign"), text: clientSigned, tone: estHint.tone }
         : undefined;
   const hintLine = hintParts ? [hintParts.strong, hintParts.text].filter(Boolean).join(" · ") : undefined;
   const sendStep: MainAction | undefined = canSend

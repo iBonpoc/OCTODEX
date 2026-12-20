@@ -8,9 +8,10 @@ describe("estimateMain — the one main step of an estimate card (#4810 ч.4, DS
     expect(estimateMain({ ...base, status: "draft" })).toEqual({ key: "send" });
     expect(estimateMain({ ...base, status: "draft", canSend: false, role: "tech" })).toBeNull();
   });
-  it("sent: remind (the office), nothing for a tech or sales; an unreachable client takes no reminder", () => {
+  it("sent: remind (the office and whoever may send — sales see it), nothing for a tech; an unreachable client takes no reminder", () => {
     expect(estimateMain({ ...base, status: "sent", firstName: "Kevin" })).toEqual({ key: "remind", name: "Kevin" });
-    expect(estimateMain({ ...base, status: "sent", role: "sales" })).toBeNull();
+    expect(estimateMain({ ...base, status: "sent", role: "sales", firstName: "K" })).toEqual({ key: "remind", name: "K" });
+    expect(estimateMain({ ...base, status: "sent", role: "sales", canSend: false })).toBeNull();
     expect(estimateMain({ ...base, status: "sent", role: "tech", canSend: false })).toBeNull();
     expect(estimateMain({ ...base, status: "sent", reachable: false })).toBeNull();
   });
