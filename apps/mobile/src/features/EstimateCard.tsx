@@ -1,4 +1,6 @@
 import { APP_NAME } from "@/config/product";
+import { PayMethodField } from "@/features/payments/PayMethodField";
+import { payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
 import { recordLine } from "@/ui/recordLine";
 import { keepCosts, seeCosts } from "./access";
 import { canPlan, visitWhen } from "@/features/schedule";
@@ -9,7 +11,7 @@ import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import type { DB, Estimate, EstimateDoc, PaymentMethod } from "@/data/types";
+import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { portalFromEstimate } from "@/cloud/portal";
@@ -30,7 +32,7 @@ import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type 
 import { useModulePress } from "@/modules/ModulePlaces";
 import { docLanguageFor, peopleOf } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
-import { Button, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
+import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, RowView, SectionTitle, useFooterShown } from "@/ui/surfaces";
@@ -97,7 +99,9 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const { db } = store;
   const { t, tn, money, day } = useI18n();
   const toast = useToast();
-  const [method, setMethod] = useState<PaymentMethod>("card");
+  // #4858 PR3б-2: «Способ ⌄» of the deposit (card · cash · check · the company's ways · «Другое…»)
+  const [method, setMethod] = useState("card");
+  const [otherName, setOtherName] = useState("");
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
   // opens the sheet only for them
   const maySend = canServe(db, e.customerId) && canSeeClientLinkOf(db, store.role, e);
@@ -183,11 +187,13 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { store, db, t, tn, money, day, toast, method, setMethod, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { store, db, t, tn, money, day, toast, method, setMethod, otherName, setOtherName, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
-  const { store, db, t, money, day, toast, method, setMethod, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { store, db, t, money, day, toast, method, setMethod, otherName, setOtherName, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const depPicks = payPicks(db.company?.payment, t);
+  const depPick = pickedMethod(depPicks, method, otherName);
   const moreRef = useRef<ComponentRef<typeof View>>(null);
   const [moreAt, setMoreAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const label = [e.number, e.title].filter(Boolean).join(" · ");
@@ -288,22 +294,13 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           </T>
           {!e.depositPaidAt ? (
             <>
-              <Segmented
-                full
-                value={method}
-                onChange={setMethod}
-                items={[
-                  { key: "card", label: t("visit.payCard") },
-                  { key: "cash", label: t("visit.payCash") },
-                  { key: "check", label: t("visit.payCheck") },
-                  { key: "zelle", label: t("visit.payZelle") },
-                ]}
-              />
+              <PayMethodField picks={depPicks} value={method} onChange={setMethod} otherName={otherName} onOtherName={setOtherName} label={t("rcpt.method")} testID="est-deposit-method" />
               <Button
                 label={t("est.recordDeposit")}
                 icon="dollar"
                 full
-                onPress={() => toast.show(q(t("est.depositToast", { amount: money(e.depositCents ?? 0) })), store.payDeposit(e.id, method))}
+                disabled={!depPick.ready}
+                onPress={() => (depPick.ready ? toast.show(q(t("est.depositToast", { amount: money(e.depositCents ?? 0) })), store.payDeposit(e.id, depPick.method, undefined, depPick.methodLabel)) : undefined)}
               />
             </>
           ) : (

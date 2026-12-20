@@ -1043,6 +1043,30 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     const vis = (v(r).db as unknown as { visits: { id: string; photos: { id: string }[] }[] }).visits.find((x) => x.id === "VIS")!;
     expect(vis.photos.map((p) => p.id)).toEqual([U(9)]);
   });
+  it("#4984: a stuck edit of a client keeps the phone's name over the read; a stuck removal of an event does not come back", async () => {
+    const STUCK = { fails: 3, failSince: new Date(Date.now() - 20 * 60_000).toISOString(), stuck: true };
+    seedOutbox(q("A", { k: "customer.update", id: U(21), name: "Ann (the phone)" }, STUCK), q("B", { k: "calendarEvent.remove", id: U(22) }, STUCK));
+    const s0 = makeSeed();
+    const c0 = s0.customers[0]!;
+    const shape = (name: string, events: object[]) => ({ ...s0, customers: [{ ...c0, id: U(21), name }, ...s0.customers.slice(1)], calendarEvents: events } as never);
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    // the phone's state is set by the first read: the client as the phone renamed it, the event already removed
+    server.loads.splice(0).forEach((d) => d.resolve(shape("Ann (the phone)", [])));
+    await settle();
+    await pass(r);
+    server.sends.at(-1)?.d.reject(timeout());
+    await settle();
+    void v(r).refresh();
+    await settle();
+    // the server has not got either change
+    server.loads.at(-1)!.resolve(shape("Ann (the server, before)", [{ id: U(22), title: "Removed on the phone", startsAt: AGO, endsAt: AGO }]));
+    await settle();
+    const d = v(r).db as unknown as { customers: { id: string; name: string }[]; calendarEvents?: { id: string }[] };
+    expect(d.customers.find((c) => c.id === U(21))?.name).toBe("Ann (the phone)");
+    expect((d.calendarEvents ?? []).map((e) => e.id)).not.toContain(U(22));
+  });
   it("an op that can still go holds the reload, as before", async () => {
     seedOutbox(ev("X", 1, { stuck: true, fails: 3, failSince: AGO }), ev("Y", 2));
     const r = await start();

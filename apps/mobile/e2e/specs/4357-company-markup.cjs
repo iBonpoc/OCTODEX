@@ -1,6 +1,6 @@
 /**
  * e2e 4357 — the company's markup on materials, part Б (#2437, founder 13.12 #4343), every view, by testID and the store:
- * - «Настройки компании → Документы»: «Новые сметы» (the block's title) with the markup's «?» right after its words; «Срок, дней · Депозит · Наценка» (each «%» in its field) in one row (#4740); a company without its own
+ * - «Настройки компании → Документы»: «Новые сметы» (the block's title) with the markup's «?» right after its words; «Действует · дн. · Депозит · Наценка» (#4987) (each «%» in its field) in one row (#4740); a company without its own
  *   number — the field EMPTY and a warning that says what to do (the server's 15 % is never offered as a choice);
  *   18 typed: the way up asks «Сохранить изменения?»; saved → the company's number 1800, the material «as the company» follows;
  * - the screen stays after the save; «Применить 18% к материалам: 1» → the question → «Применить» → the material gets the company's markup,
