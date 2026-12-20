@@ -2,7 +2,7 @@
  * «Выезжаю» — the ONE handler of the step «On my way» for every card (#4812 / #4851, rule 34: one action — one place, one work):
  * the location question (once, `useConsentQuestion`), the visit's step is set (`store.advanceVisit`, the toast carries «Вернуть»),
  * then the phone's SMS to the client with the time of THAT visit in the client's language (rule 7). With no phone the step is still set and
- * the toast says the SMS did not go. The visit's own screen does the same by its own copy (visit/[id].tsx `enRoute`).
+ * the toast says the SMS did not go. The job, lead, client and the visit's own screen all use it (#4871).
  * A hook: it stands above the screen's early returns; `consentVisit` is the visit the question is about (today's mine, else the next).
  */
 import { useRef } from "react";

@@ -6090,7 +6090,7 @@ export const en: Dict = {
   "proto.client.points": "{n} items",
   "proto.client.proto": "(prototype)",
   "proto.client.restore": "Make active again",
-  "proto.client.restoreWhy": "Bring back to write estimates again",
+  "proto.client.restoreWhy": "Restore to write estimates again",
   "proto.client.sec.log": "Log",
   "proto.client.sec.money": "Money",
   "proto.client.sec.places": "Properties",
