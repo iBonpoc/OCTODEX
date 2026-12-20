@@ -17,6 +17,7 @@ import { Card, CardList, Divider, Empty, ListRow, Screen, SectionTitle } from "@
 import { dayKeyIn, formatDayKey } from "@/features/zone";
 import { memberName } from "@/features/team";
 import { matchExpense } from "@/features/moneyLists";
+import { useHelp } from "@/features/help/useHelp";
 
 /** the kind of an expense as its row's icon */
 const CAT_ICON: Record<string, "box" | "truck" | "trash" | "wrench" | "tag"> = { materials: "box", fuel: "truck", dump: "trash", tools: "wrench", other: "tag" };
@@ -33,6 +34,7 @@ const monthOf = (key: string, lang: Lang) => {
 /** Owner's money view: overdue → awaiting → paid. Manual payments now, Stripe in wave 4. */
 export default function Money() {
   const { t, money, day, lang, moneyWhole } = useI18n();
+  const help = useHelp("money");
   const { db } = useStore();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
@@ -75,7 +77,7 @@ export default function Money() {
     <Screen
       // «Расходы» only: invoices are a section of their own, /invoice (founder 07.11, spec 31 §7а)
       title={t("nav.expenses")}
-      help={t("help.money")}
+      help={help}
       hintKey="money"
       back={back}
       headerIcons={[{ icon: "plus", a11y: t("money.newExpense"), testID: "expense-new", onPress: () => router.push("/expense/new") }]}
