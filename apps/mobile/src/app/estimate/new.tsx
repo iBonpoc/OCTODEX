@@ -1793,8 +1793,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           { key: "__down__", label: t("est.sec.moveDown") },
           // the sections as the list counts them (a broken or past-the-limit one is not offered); a subsection with its parent.
           // #4839: a line of the measurement stays in its own section — only «Выше / Ниже» (and «без раздела» for a line that has none)
-          ...(moveLine0?.source ? [] : countedSections(option).filter((x) => x.kind !== "module").map((x) => {
-            const parent = x.parentId ? option.sections?.find((y) => y.id === x.parentId) : undefined;
+          ...(moveLine0?.source ? [] : countedSections(layoutOpt).filter((x) => x.kind !== "module").map((x) => {
+            const parent = x.parentId ? layoutOpt.sections?.find((y) => y.id === x.parentId) : undefined;
             return { key: x.id, label: parent ? `${secTitle(parent)} > ${secTitle(x)}` : secTitle(x) };
           })),
           ...(moveLine0?.source && moveLine0.sectionId ? [] : [{ key: "__none__", label: t("est.sec.moveNone") }]),
