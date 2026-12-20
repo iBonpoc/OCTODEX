@@ -37,7 +37,8 @@ export type JobTotalView = {
 /** who reads it: the client (the PDF, /p/ — «if you approve», «credit to you») or the office (the card — «if they approve», «credit to the client») */
 export type JobTotalReader = "client" | "office";
 
-export function changeOrderJobTotal(db: DB, co: ChangeOrder, t: Tr, reader: JobTotalReader = "client"): JobTotalView | null {
+/** `today` — the company's day (YYYY-MM-DD) when the caller knows it better than this device (the client's page: the server's) */
+export function changeOrderJobTotal(db: DB, co: ChangeOrder, t: Tr, reader: JobTotalReader = "client", today?: string): JobTotalView | null {
   const tot = changeOrderTotal(db, co);
   if (!tot) return null;
   const partLabel = (p: ContractPart) =>
@@ -67,7 +68,7 @@ export function changeOrderJobTotal(db: DB, co: ChangeOrder, t: Tr, reader: JobT
     const st = contractStatement(tot.total, moneyInvoices);
     pay = { paidCents: st.paid, leftCents: st.remaining, creditDueCents: Math.max(0, sumCents([st.paid, -tot.total])) };
   }
-  return { rows, pending, ...(pay ? { pay } : {}), way: changeOrderPayWay(db, co) };
+  return { rows, pending, ...(pay ? { pay } : {}), way: changeOrderPayWay(db, co, today) };
 }
 
 /** «How the difference is paid: …» — the phrase with a mark where the document's number goes (the PDF keeps the number
