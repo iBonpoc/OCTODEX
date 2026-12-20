@@ -5118,7 +5118,7 @@ select tst.ok((select status from public.memberships where user_id = 'a5000000-0
 -- #3395 (spec 52 §15.9 п.4): Tom signed in with Apple — his token must outlive delete_account (step 2a revokes, then drops it)
 :as_super
 insert into app.apple_tokens (user_id, client_id, refresh_token) values ('a5000000-0000-4000-8000-000000000001', 'com.example.app', 'rt-tom');
--- #4929 (20261220110000): the language the app wrote is gone with the rest of the profile
+-- #4929 (20261220120000): the language the app wrote is gone with the rest of the profile
 update public.users set locale = 'ru' where id = 'a5000000-0000-4000-8000-000000000001';
 -- delete Tom
 :as_tom50
@@ -25107,7 +25107,7 @@ select tst.ok(not has_column_privilege('anon', 'public.users', 'locale', 'SELECT
 rollback;
 \echo 'T4901 member locale'
 
--- ---------------------------------------------------------------- T4930 (20261220110000): the sign-up takes only en / es / ru as the language
+-- ---------------------------------------------------------------- T4930 (20261220120000): the sign-up takes only en / es / ru as the language
 begin;
 :as_super
 insert into auth.users (id, email, raw_user_meta_data) values
