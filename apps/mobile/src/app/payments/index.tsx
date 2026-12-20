@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { paymentWayName } from "@/features/payments/payWays";
 import { router } from "expo-router";
 import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
@@ -63,7 +64,7 @@ export default function Payments() {
     const ref = x.reference === "stripe-simulated" ? t("pay.testMode") : x.reference;
     const review = "needsReview" in x && x.needsReview ? t("mny.refund.review") : undefined;
     // how it was paid once: a reference that already names the way («Check #1042») stands alone
-    const how = t(`pay.${x.method}` as DictKey);
+    const how = paymentWayName(x, t);
     const way = ref && (ref.toLowerCase().includes(x.method) || ref.toLowerCase().includes(how.toLowerCase())) ? ref : [how, ref].filter(Boolean).join(" ");
     // #2992 (lists B): the sum alone on the right; the way («Чек #1042», «Zelle») leads the line, then the day and the invoice
     // the group «Сегодня» already says the day (layout review 27.11, Д-строка-5)

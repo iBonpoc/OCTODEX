@@ -1340,6 +1340,10 @@ export const ru = {
   "pay.cash_app": "Cash App",
   "pay.paypal": "PayPal",
   "pay.other": "Другое",
+  "pay.otherPick": "Другое…",
+  "pay.otherName": "Как назвать способ",
+  "pay.otherNameWhy": "Впишите название — без него оплату не записать",
+  "pay.pickWhy": "Выберите способ оплаты или впишите название «Другого»",
   // #4858 PR3б-1: «Способы оплаты» в настройках компании
   "pw.title": "Способы оплаты",
   "pw.emptyTitle": "Способов оплаты нет",
