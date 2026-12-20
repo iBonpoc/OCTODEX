@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { joinAddress } from "@/features/addressLine";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import type { Job, JobStatus } from "@/data/types";
@@ -80,7 +81,7 @@ export default function Jobs() {
     const when = v && j.status !== "unscheduled" ? time(v.start) : undefined;
     const who = visitPeople(db, v).map((m) => memberLabel(m, t)).filter(Boolean).join(", ") || undefined;
     const tel = telHref(c?.phone);
-    const addrFull = p ? [p.address, p.city].filter(Boolean).join(", ") : "";
+    const addrFull = p ? (joinAddress(p.address, p.city) ?? "") : "";
     return (
       <GroupRow
         key={j.id}

@@ -1,4 +1,5 @@
 import { ModulePlaces } from "@/modules/ModulePlaces";
+import { joinAddress } from "@/features/addressLine";
 import { visitDueCents } from "@/features/visitDue";
 import { signedAction } from "@/features/visitSignedAction";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
@@ -232,7 +233,7 @@ export default function VisitScreen() {
     if (customer && main) return setWriting({ owner: { type: "customer", id: customer.id }, person: main });
     if (tel) Linking.openURL(smsWithBody(tel, "")).catch(() => {});
   };
-  const addr = property ? [property.address, property.city].filter(Boolean).join(", ") : "";
+  const addr = property ? (joinAddress(property.address, property.city) ?? "") : "";
   // «Маршрут»: the platform's own maps (#2353) through the one shared rule
   const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
   const enRoute = () => enRouteHook.run(v, { customerId: customer?.id, tel });
