@@ -57,6 +57,15 @@ $$;
 revoke all on function app.sales_foreign_job(uuid) from public, anon;
 grant execute on function app.sales_foreign_job(uuid) to authenticated;
 
+-- a change order of a salesman's foreign job (a definer: he does not read another's change orders, so a subquery in a
+-- policy would find nothing and let the row through)
+create or replace function app.sales_foreign_change_order(p_change_order_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.change_orders c where c.id = p_change_order_id and app.sales_foreign_job(c.job_id));
+$$;
+revoke all on function app.sales_foreign_change_order(uuid) from public, anon;
+grant execute on function app.sales_foreign_change_order(uuid) to authenticated;
+
 -- a journal entry's meta without any sum: every top-level key that names money (amount_cents, tax_cents, total, subtotal,
 -- contract_total_cents, applied/credit/remaining/refunded/cost_cents, price, balance, deposit, discount, margin, markup,
 -- bps/ppm/rate, fee, sum… — the short words as whole parts of a key (tax_cents, taxCents; not «summary», «generated»).
@@ -100,7 +109,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
     select 1 from public.estimates e
     where e.id = p_estimate_id
       and e.deleted_at is null
-      and ((app.is_staff(e.company_id) and not app.sales_foreign_estimate(e.id))
+      and ((app.is_staff(e.company_id) and (not app.has_role(e.company_id, array['sales']) or not app.sales_foreign_estimate(e.id)))
            or (app.has_role(e.company_id, array['tech'])
                and e.created_by = auth.uid()
                and e.status = 'draft'))
@@ -111,39 +120,43 @@ grant execute on function app.can_edit_estimate(uuid) to authenticated;
 
 -- tags and custom fields of another's job: not his to change either (the FK skips RLS, so the id from a reader would do)
 alter policy job_tags_insert on public.job_tags
-  with check (app.is_staff(company_id) and not app.sales_foreign_job(job_id)
+  with check (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(job_id))
               and exists (select 1 from public.tags t where t.id = job_tags.tag_id and t.company_id = job_tags.company_id
                                                     and t.deleted_at is null and t.is_active));
 alter policy job_tags_delete on public.job_tags
-  using (app.is_staff(company_id) and not app.sales_foreign_job(job_id));
+  using (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(job_id)));
 alter policy custom_field_values_insert on public.custom_field_values
-  with check (app.is_staff(company_id) and not app.sales_foreign_job(entity_id));
+  with check (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(entity_id)));
 alter policy custom_field_values_update on public.custom_field_values
-  using (app.is_staff(company_id) and not app.sales_foreign_job(entity_id))
-  with check (app.is_staff(company_id) and not app.sales_foreign_job(entity_id));
+  using (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(entity_id)))
+  with check (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(entity_id)));
 
 alter policy jobs_update on public.jobs
-  using (app.is_staff(company_id) and not app.sales_foreign_job(id))
-  with check (app.is_staff(company_id) and not app.sales_foreign_job(id));
+  using (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(id)))
+  with check (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(id)));
 
 -- ---- reads: a salesman's foreign deal leaves the base tables -----------------------------------------------------------
 alter policy estimate_versions_select on public.estimate_versions
-  using (app.is_member(company_id) and app.can_read_estimate(estimate_id) and not app.sales_foreign_estimate(estimate_id));
+  using (app.is_member(company_id) and app.can_read_estimate(estimate_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_estimate(estimate_id)));
 alter policy estimate_options_select on public.estimate_options
   using (app.is_member(company_id) and app.can_read_estimate(app.version_estimate_id(version_id))
-         and not app.sales_foreign_estimate(app.version_estimate_id(version_id)));
+         and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_estimate(app.version_estimate_id(version_id))));
 alter policy estimate_line_items_select on public.estimate_line_items
   using (app.is_member(company_id) and app.can_read_estimate(app.option_estimate_id(option_id))
-         and not app.sales_foreign_estimate(app.option_estimate_id(option_id)));
+         and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_estimate(app.option_estimate_id(option_id))));
 alter policy estimate_approvals_select on public.estimate_approvals
-  using (app.is_member(company_id) and app.can_read_estimate(estimate_id) and not app.sales_foreign_estimate(estimate_id));
+  using (app.is_member(company_id) and app.can_read_estimate(estimate_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_estimate(estimate_id)));
 alter policy estimate_line_costs_select on public.estimate_line_costs
-  using (app.can_view_costs(company_id) and not app.sales_foreign_estimate(app.line_item_estimate_id(line_item_id)));
+  using (app.can_view_costs(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_estimate(app.line_item_estimate_id(line_item_id))));
 alter policy estimate_version_costs_select on public.estimate_version_costs
   using (app.can_view_costs(company_id) and app.can_read_estimate(app.version_estimate_id(version_id))
-         and not app.sales_foreign_estimate(app.version_estimate_id(version_id)));
+         and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_estimate(app.version_estimate_id(version_id))));
+-- the cost side of a change order of another's job (sales with view_costs — #4999 review Б1)
+alter policy change_order_line_costs_select on public.change_order_line_costs
+  using (app.can_view_costs(company_id)
+         and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_change_order(change_order_id)));
 alter policy jobs_select on public.jobs
-  using ((app.is_staff(company_id) and not app.sales_foreign_job(id))
+  using ((app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_job(id)))
          or (app.has_role(company_id, array['tech']) and deleted_at is null and app.is_job_assignee(id)));
 alter policy activities_select on public.activities
   using ((app.is_staff(company_id)
@@ -155,7 +168,9 @@ alter policy activities_select on public.activities
 
 -- ---- the readers: another's deal without money (read-only; nothing for anyone but a salesman of the company) -----------
 -- Kept: the scope / intro / terms text (the record of the work; a sum typed into free text is the office's own words),
--- quantities and catalog items of the lines (the founder: «позиции с ценами — скрыты» — the prices, not the scope).
+-- the names and quantities of the lines (the founder: «позиции с ценами — скрыты» — the prices, not the scope). Not the
+-- catalog item of a line (quantity × the catalog's price would give the sum back — review of #4999).
+-- Every policy asks the cheap «is a salesman» first: the office and the tech never call the deal functions per row.
 create or replace function public.sales_foreign_estimate_versions(p_company_id uuid)
 returns setof jsonb language sql stable security definer set search_path = '' as $$
   select to_jsonb(v) - array['totals', 'calc_inputs', 'calc_outputs', 'deposit_rule', 'payment_schedule', 'bond_attestation',
@@ -176,7 +191,7 @@ returns setof jsonb language sql stable security definer set search_path = '' as
 $$;
 create or replace function public.sales_foreign_estimate_line_items(p_company_id uuid)
 returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(l) - array['unit_price_cents', 'line_total_cents']
+  select to_jsonb(l) - array['unit_price_cents', 'line_total_cents', 'catalog_item_id', 'assembly_id', 'is_override']
     from public.estimate_line_items l
    where l.company_id = p_company_id and l.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_estimate(app.option_estimate_id(l.option_id))
@@ -200,7 +215,7 @@ returns setof jsonb language sql stable security definer set search_path = '' as
 $$;
 create or replace function public.sales_foreign_job_line_items(p_company_id uuid)
 returns setof jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(l) - array['unit_price_cents', 'line_total_cents']
+  select to_jsonb(l) - array['unit_price_cents', 'line_total_cents', 'catalog_item_id']
     from public.job_line_items l
    where l.company_id = p_company_id and l.deleted_at is null
      and app.has_role(p_company_id, array['sales']) and app.sales_foreign_job(l.job_id)

@@ -25803,7 +25803,8 @@ select tst.ok((select count(*) = 1 and bool_and(r ->> 'name' = 'Best' and not (r
                  from public.sales_foreign_estimate_options('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000b2'),
   'T4986 reader: another''s option — the name, no discount');
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'name' = 'Gutter (another''s)' and (r ->> 'quantity')::numeric = 20
-                                                 and not (r ? 'unit_price_cents') and not (r ? 'line_total_cents'))
+                                                 and not (r ? 'unit_price_cents') and not (r ? 'line_total_cents')
+                                                 and not (r ? 'catalog_item_id') and not (r ? 'is_override'))
                  from public.sales_foreign_estimate_line_items('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000c2'),
   'T4986 reader: another''s line — the name and quantity, no price or sum');
 select tst.ok((select count(*) = 1 and bool_and(r ->> 'signer_name' = 'Client B' and not (r ? 'selection'))
@@ -25855,6 +25856,29 @@ select tst.fails_like($q$select public.sign_estimate_on_site('e4986000-0000-4000
 select tst.fails_like($q$select public.accept_on_site('e4986000-0000-4000-8000-0000000000e2', 'e4986000-0000-4000-8000-0000000000b2', '{}', 'Client', '<svg/>', true, null, null, 1)$q$, 'estimate not found', 'T4986 accept on site (with a total): another''s — refused before the total');
 select tst.fails_like($q$select public.accept_on_site('e4986000-0000-4000-8000-0000000000e2', 'e4986000-0000-4000-8000-0000000000b2', '{}', 'Client', '<svg/>', true, null, null)$q$, 'estimate not found', 'T4986 accept on site (8 args): another''s — refused');
 select tst.fails_like($q$select public.countersign_estimate('e4986000-0000-4000-8000-0000000000e2', null, null, null, gen_random_uuid())$q$, 'estimate not found', 'T4986 countersign: another''s — refused');
+-- the client's door on site (portal_accept, channel on_site) with another's estimate's token: refused as «not found»
+:as_super
+insert into app.estimate_tokens (token, estimate_id, company_id) values
+  ('tok4986-foreign-0123456789abcdef', 'e4986000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000');
+:as_sales4986
+select tst.fails_like($q$select public.portal_accept('tok4986-foreign-0123456789abcdef', 'e4986000-0000-4000-8000-0000000000b2', null, 'Client', '<svg/>', true, 'on_site')$q$,
+  'estimate not found', 'T4986 portal_accept on site with another''s token: refused');
+-- the cost side of another's change order (sales with view_costs): not seen; of his own job — as before (#4999 review Б1)
+:as_super
+set session_replication_role = replica;
+insert into public.change_orders (id, company_id, job_id, number, seq) values
+  ('e4986000-0000-4000-8000-0000000000d8', 'ca000000-0000-0000-0000-000000000000', 'e4986000-0000-4000-8000-0000000000f2', 'CO-T4986-2', 1),
+  ('e4986000-0000-4000-8000-0000000000d9', 'ca000000-0000-0000-0000-000000000000', 'e4986000-0000-4000-8000-0000000000f1', 'CO-T4986-1', 1);
+insert into public.change_order_line_costs (change_order_id, company_id, line_id, unit_cost_cents) values
+  ('e4986000-0000-4000-8000-0000000000d8', 'ca000000-0000-0000-0000-000000000000', 'l1', 800),
+  ('e4986000-0000-4000-8000-0000000000d9', 'ca000000-0000-0000-0000-000000000000', 'l1', 300);
+set session_replication_role = default;
+:as_sales4986
+select tst.ok(tst.cnt($q$select 1 from public.change_order_line_costs where change_order_id = 'e4986000-0000-4000-8000-0000000000d8'$q$) = 0
+          and tst.cnt($q$select 1 from public.change_order_line_costs where change_order_id = 'e4986000-0000-4000-8000-0000000000d9'$q$) = 1,
+  'T4986 the cost of another''s change order — not seen (view_costs or not); of his own job — as before');
+:as_office4986
+select tst.ok(tst.cnt($q$select 1 from public.change_order_line_costs where change_order_id::text like 'e4986000-%'$q$) = 2, 'T4986 the office: both');
 -- the readers cannot be written through and are no one's but authenticated
 :as_super
 select tst.ok(not has_function_privilege('anon', 'public.sales_foreign_jobs(uuid)', 'EXECUTE')
