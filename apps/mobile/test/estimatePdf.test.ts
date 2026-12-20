@@ -618,7 +618,7 @@ describe("#4852 PR3 (DS §19.2б): the estimate, v7", () => {
   });
   it("ревью PR3: компания подписала без рисунка — её имя в строке подписи; «For {company}» с большой буквы", () => {
     const { db, e } = dbWith("en");
-    const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 }, countersign: { signerName: "Sam Lee", signedAt: "2026-11-06T18:00:00Z" } };
+    const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
     db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
     const p = { ...portalFromEstimate(db, signed, "Acme"), countersign: { signerName: "Sam Lee", signedAt: "2026-11-06T18:00:00Z" } };
     const h = estimateHtml(p, { lang: "en" });
@@ -628,7 +628,7 @@ describe("#4852 PR3 (DS §19.2б): the estimate, v7", () => {
   it("ревью PR3: задаток — одно число движка; внесён — значок и слово «Deposit paid»", () => {
     const { db, e } = dbWith("en");
     const d = { ...doc, settings: { ...doc.settings, deposit: { kind: "pct", bps: 1000 } } } as unknown as EstimateDoc;
-    const signed = { ...e, doc: d, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 99999 } };
+    const signed = { ...e, doc: d, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 99999 } };
     db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
     const p = portalFromEstimate(db, signed, "Acme");
     const h = estimateHtml({ ...p, depositPaid: false }, { lang: "en" });
