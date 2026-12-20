@@ -21,7 +21,7 @@ import { keepTakenBack, keptHere, setMemoryRecords, sweepSoon } from "./localFil
 import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
-import { applyOp, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
@@ -414,7 +414,8 @@ interface StoreCtx {
   /** #2437: the company's markup on materials, bps (owner, admin); every item «as the company» follows */
   setCompanyMaterialMarkup: (bps: number) => Undo;
   signVisit: (visitId: ID, path: string) => Undo;
-  payVisit: (visitId: ID, method: PaymentMethod) => Undo;
+  /** methodLabel (#4858): the name of an «Other» way («Binance») — kept only for «other», trimmed */
+  payVisit: (visitId: ID, method: PaymentMethod, methodLabel?: string) => Undo;
   /** "I replied" (no call/SMS from the app): stops the reply timer */
   replyLead: (id: ID) => Undo;
   /** call / SMS / email / marketplace from the card: history line + first response + new → in touch */
@@ -511,9 +512,9 @@ interface StoreCtx {
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
   signEstimate: (id: ID, path: string) => Undo;
   /** fromClient: paid on the client page → unread notice for the office */
-  payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean) => Undo;
+  payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => Undo;
   /** any amount up to the invoice balance; every payment is a receipt */
-  recordPayment: (invoiceId: ID, amountCents: number, method: PaymentMethod, reference?: string, fromClient?: boolean) => Undo;
+  recordPayment: (invoiceId: ID, amountCents: number, method: PaymentMethod, reference?: string, fromClient?: boolean, methodLabel?: string) => Undo;
   /** 20д: the DEMO's refund only (features/payments/refund.ts applyRefund — the database's rules); in the cloud it does
    *  nothing and says so: there the server refunds (cloud/refund.ts), then refresh(). No undo — money that left is gone;
    *  the sheet asks first (rule 5). null — done, else our word why not. */
@@ -1800,7 +1801,9 @@ export function StoreProvider({
   };
 
   /** Payment on an invoice (capped at its balance by the engine). Deposit invoice paid → estimate deposit paid. */
-  const recordPayment = (invoiceId: ID, amountCents: number, method: PaymentMethod, reference?: string, fromClient?: boolean): Undo => {
+  const recordPayment = (invoiceId: ID, amountCents: number, method: PaymentMethod, reference?: string, fromClient?: boolean, label?: string): Undo => {
+    // #4858: the name of an «Other» way goes with the payment and its op; none for a named way (the same rule as the queue's)
+    const methodLabel = cleanMethodLabel(method, label);
     const d0 = dbRef.current;
     const inv = d0.invoices.find((i) => i.id === invoiceId);
     if (!inv) return NO_UNDO;
@@ -1808,7 +1811,7 @@ export function StoreProvider({
     if (amount <= 0) return NO_UNDO;
     const now = new Date().toISOString();
     // who took it (wave 8): the person recording it; a client paying on /p/ is nobody on the team
-    const payment: Payment = { id: uid(), invoiceId, customerId: inv.customerId, amountCents: amount, method, at: now, reference: reference?.trim() || undefined, receivedBy: fromClient ? undefined : d0.me };
+    const payment: Payment = { id: uid(), invoiceId, customerId: inv.customerId, amountCents: amount, method, ...(methodLabel ? { methodLabel } : {}), at: now, reference: reference?.trim() || undefined, receivedBy: fromClient ? undefined : d0.me };
     const job = findJob(d0, inv.jobId);
     const est = inv.kind === "deposit" && job?.estimateId ? d0.estimates.find((e) => e.id === job.estimateId) : undefined;
     const fullyPaid = inv.paidCents + amount >= inv.totalCents;
@@ -1843,9 +1846,9 @@ export function StoreProvider({
       est && fullyPaid && job && role === "sales"
         ? {
             k: "estimate.deposit", id: est.id, jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
-            title: est.title, totalCents: est.totalCents, depositCents: est.depositCents ?? inv.totalCents, dueDate: companyToday(Date.parse(now)),
+            title: est.title, totalCents: est.totalCents, depositCents: est.depositCents ?? inv.totalCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           }
-        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference },
+        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}) },
     );
   };
 
@@ -2496,8 +2499,9 @@ export function StoreProvider({
       addCheckItem: (visitId, label) => addVisitItemFn(visitId, label, false),
       signVisit: (visitId, path) =>
         mutate("visit.sign", (d) => patchVisit(d, visitId, (v) => ({ ...v, signature: path, step: "signed" })), { k: "visit.sign", visitId, svg: path, at: new Date().toISOString() }), // #866: the moment of the signature
-      payVisit: (visitId, method) => {
+      payVisit: (visitId, method, label) => {
         const d0 = dbRef.current;
+        const methodLabel = cleanMethodLabel(method, label);
         const v = d0.visits.find((x) => x.id === visitId);
         if (!v) return NO_UNDO;
         const invoiceId = uid();
@@ -2533,12 +2537,12 @@ export function StoreProvider({
             return withPayment(
               billed,
               // the invoice's client, as the server writes it (record_visit_payment, #857 С4) — review of #1103 №3
-              { id: paymentId, invoiceId: finalId, customerId: finalInv?.customerId ?? customerId, amountCents: plan.amountCents, method, at: now, receivedBy: d.me },
+              { id: paymentId, invoiceId: finalId, customerId: finalInv?.customerId ?? customerId, amountCents: plan.amountCents, method, ...(methodLabel ? { methodLabel } : {}), at: now, receivedBy: d.me },
               modeRef.current === "demo",
             );
           },
           plan.amountCents > 0 && customerId
-            ? { k: "visit.pay", visitId, jobId: v.jobId!, customerId, invoiceId, paymentId, amountCents: plan.amountCents, method, dueDate: companyToday(Date.parse(now)) }
+            ? { k: "visit.pay", visitId, jobId: v.jobId!, customerId, invoiceId, paymentId, amountCents: plan.amountCents, method, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}) }
             : // nothing to pay: the visit still ends on the server (it stayed open there and the stores drifted)
               { k: "visit.step", visitId, to: "done" },
         );
@@ -2946,7 +2950,7 @@ export function StoreProvider({
         const inv = dbRef.current.invoices.find((i) => i.id === id);
         return inv ? recordPayment(id, invoiceOwes(inv), method) : NO_UNDO;
       },
-      recordPayment: (invoiceId, amountCents, method, reference, fromClient) => recordPayment(invoiceId, amountCents, method, reference, fromClient),
+      recordPayment: (invoiceId, amountCents, method, reference, fromClient, methodLabel) => recordPayment(invoiceId, amountCents, method, reference, fromClient, methodLabel),
       refundPaymentDemo: (paymentId, amountCents) => {
         const r = applyRefund(dbRef.current, paymentId, amountCents, { mode: modeRef.current, appRole: role });
         if (!r.ok) return r.error;
@@ -4037,12 +4041,13 @@ export function StoreProvider({
             ...(signTotalFor(dbRef.current.estimates.find((x) => x.id === id), outboxRef.current.some((x) => x.op.k === "estimate.add" && x.op.id === id))),
           },
         ),
-      payDeposit: (id, method, fromClient) => {
+      payDeposit: (id, method, fromClient, label) => {
+        const methodLabel = cleanMethodLabel(method, label);
         const e = dbRef.current.estimates.find((x) => x.id === id);
         if (!e || !e.depositCents) return NO_UNDO;
         const job0 = jobOfEstimate(dbRef.current, id);
         const depInv = job0 ? dbRef.current.invoices.find((i) => i.jobId === job0.id && i.kind === "deposit") : undefined;
-        if (depInv) return recordPayment(depInv.id, invoiceOwes(depInv), method, undefined, fromClient);
+        if (depInv) return recordPayment(depInv.id, invoiceOwes(depInv), method, undefined, fromClient, methodLabel);
         const now = new Date().toISOString();
         const existingJob = jobOfEstimate(dbRef.current, id);
         const jobId = existingJob?.id ?? uid();
@@ -4064,13 +4069,13 @@ export function StoreProvider({
               { id: invoiceId, customerId: e.customerId, jobId, totalCents: e.depositCents!, paidCents: e.depositCents!, dueDate: now, paidAt: now, method, kind: "deposit", title: tFor(docLanguageFor(d, { customerId: e.customerId }))("path.inv.deposit") },
             ],
             payments: [
-              { id: paymentId, invoiceId, customerId: e.customerId, amountCents: e.depositCents!, method, at: now, receiptNumber: modeRef.current === "demo" ? nextReceipt(d) : undefined },
+              { id: paymentId, invoiceId, customerId: e.customerId, amountCents: e.depositCents!, method, ...(methodLabel ? { methodLabel } : {}), at: now, receiptNumber: modeRef.current === "demo" ? nextReceipt(d) : undefined },
               ...d.payments,
             ],
           }),
           {
             k: "estimate.deposit", id, jobId, invoiceId, paymentId, method, customerId: e.customerId, propertyId: e.propertyId,
-            title: e.title, totalCents: e.totalCents, depositCents: e.depositCents, dueDate: companyToday(Date.parse(now)),
+            title: e.title, totalCents: e.totalCents, depositCents: e.depositCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           },
         );
       },
