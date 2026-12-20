@@ -4864,6 +4864,7 @@ export const es: Dict = {
   "mod.gutters.draw.northUp": "Norte arriba",
   "mod.gutters.draw.northUpHint": "Mantenga pulsado para poner el norte arriba",
   "mod.gutters.draw.turnTop": "Arriba: {side}",
+  "mod.gutters.draw.toolAgain": "{tool} · elegido. Pulse otra vez para configurar los nuevos",
   "mod.gutters.draw.side.n": "norte",
   "mod.gutters.draw.side.e": "este",
   "mod.gutters.draw.side.s": "sur",

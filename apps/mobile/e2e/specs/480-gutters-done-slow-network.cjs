@@ -26,9 +26,9 @@ exports.run = async (h) => {
     await p.mouse.up();
     await skipLength(p);
     await savedOnce(p);
-    // #4793: on the phone the plate of the picked gutter opens its window, and with no downspout the plate is the downspout tool — the review
+    // #4793: the plate of the picked gutter opens its window (390) or is no button (820/1280), and with no downspout the plate is the downspout tool — the review
     // is the totals' plate: a downspout on the first gutter, then nothing picked (`unpick` in `doneWithin`)
-    if (p.viewportSize().width <= 390 && !((await db())?.moduleData?.gutters?.elements ?? []).some((e) => !e.deletedAt && e.kind === "downspout")) {
+    if (!((await db())?.moduleData?.gutters?.elements ?? []).some((e) => !e.deletedAt && e.kind === "downspout")) {
       await pastDoubleTap(p);
       await pickTool(p, "ds");
       await pastDoubleTap(p);

@@ -42,6 +42,30 @@ exports.run = async (h) => {
     await gone();
     await sheetGone(p);
   };
+  /** #4793 (director 20.12, review п.(а)): on the phone the plate of the picked one is a button that opens ITS window — the way a screen reader
+   *  reaches it («Свойства» left «⋯»): the window names the same part («Gutter № N» / «Downspout № N») as the plate. On 820/1280 the column
+   *  beside the canvas is that window: the plate is no button there (design-review: «Gutter № 1 ›» never leads to the review) */
+  const plateOpens = async (part) => {
+    if (wide) {
+      // the column's «Сохранить» may leave nothing picked on 820/1280: only a plate that names a part is checked
+      if (!(await tid("draw-selected").count())) return;
+      return h.expect((await tid("draw-summary").first().getAttribute("role")) !== "button", `820/1280: the picked ${part}'s plate is not a button (its column is open)`);
+    }
+    await tid("draw-selected").waitFor({ timeout: 5000 });
+    const said = (await tid("draw-selected").first().innerText()).replace(/\s+/g, " ").trim();
+    const no = (said.match(new RegExp(`${part} № ?\\d+`)) || [])[0];
+    h.expect(!!no, `the plate names the picked ${part} (${said})`);
+    const plate = tid("draw-summary").first();
+    await sheetGone(p);
+    await pastDoubleTap(p);
+    h.expect((await plate.getAttribute("role")) === "button", `the picked ${part}'s plate is a button`);
+    await plate.click();
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
+    const win = (await p.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.innerText).join(" | "))).replace(/\s+/g, " ");
+    h.expect(win.includes(no), `a press on the plate: the window of ${no} (${win.slice(0, 80)})`);
+    await winSave(p); // no edit: closes
+    await sheetGone(p);
+  };
   const asked = async () => (wide ? (await tid("attr-win-ask").count()) > 0 : (await p.getByText("Сохранить изменения?").locator("visible=true").count()) > 0);
   const dsOf = async () => (await els()).filter((e) => e.kind === "downspout");
   const waitDs = (n) => p.waitForFunction(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout").length === want, [KEY, n], { timeout: 8000 });
@@ -141,6 +165,7 @@ exports.run = async (h) => {
   const dsNew = (await dsOf()).find((x) => x.id !== dsBefore.id);
   h.expect(dsNew.attrs.size === "3x4", `the new downspout: 3×4 (${dsNew.attrs.size})`);
   h.expect((await dsOf()).find((x) => x.id === dsBefore.id).attrs.size === dsBefore.attrs.size && dsBefore.attrs.size !== "3x4", `the downspout put before: still ${dsBefore.attrs.size}`);
+  await plateOpens("Downspout"); // the downspout just put is the picked one
   // after a reload (the same measurement): still brown for new ones (kept on this phone)
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -195,18 +220,7 @@ exports.run = async (h) => {
   await winSave(p);
   // #4793 (director 20.12, review п.(а)): the picked gutter's window opens by a press on its plate — the way a screen reader reaches it
   // («Свойства» left «⋯»); on 820/1280 the column is the window (the plate keeps «Просмотр», not checked here)
-  if (!wide) {
-    await tid("draw-selected").waitFor({ timeout: 5000 });
-    await sheetGone(p);
-    await pastDoubleTap(p);
-    const plate = tid("draw-summary").first();
-    h.expect((await plate.getAttribute("role")) === "button", "the picked gutter's plate is a button");
-    await plate.click();
-    await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
-    h.expect(/^(K-Style|Half Round|Fascia|Box|Euro) \S+″$/.test((await tid("sheet-title").first().innerText()).trim()), "a press on the plate: the picked gutter's own window");
-    await winSave(p); // no edit: closes
-    await sheetGone(p);
-  }
+  await plateOpens("Gutter");
   const had = (await runs()).length;
   // a free height (#4248: the reload fits the drawing with room for its labels — a gutter may lie at 0.7; a stroke started on a line moves it)
   const freeY = await p.evaluate((ys) => {

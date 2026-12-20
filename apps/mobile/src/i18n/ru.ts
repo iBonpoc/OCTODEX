@@ -4864,6 +4864,7 @@ export const ru = {
   "mod.gutters.draw.northUp": "Север вверх",
   "mod.gutters.draw.northUpHint": "Удерживайте, чтобы вернуть север вверх",
   "mod.gutters.draw.turnTop": "Сверху: {side}",
+  "mod.gutters.draw.toolAgain": "{tool} · выбран. Нажмите ещё раз — как рисовать новые",
   "mod.gutters.draw.side.n": "север",
   "mod.gutters.draw.side.e": "восток",
   "mod.gutters.draw.side.s": "юг",

@@ -83,9 +83,8 @@ async function stands(el) {
 // tool, #4819) — the review is then opened by its address, as the list of measurements does
 // #4793 (director 20.12): on the phone the plate of a PICKED gutter / downspout opens its window, not the review — a tap on an empty
 // place of the canvas puts the pick down first (the plate then shows the totals and opens «Просмотр замера»; with no downspout yet it is
-// the downspout tool). Nothing picked, or 820/1280 — nothing done
+// the downspout tool). On 820/1280 the plate of a picked one is no button (its column is the window). Nothing picked — nothing done
 async function unpick(p) {
-  if ((p.viewportSize()?.width ?? 0) > 390) return; // 820/1280: the plate of a picked one still opens the review (its column is the window)
   const picked = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.getClientRects().length > 0));
   if (!picked) return;
   const at = await p.evaluate(() => {
@@ -103,6 +102,7 @@ async function unpick(p) {
     return null;
   });
   if (!at) throw new Error("unpick: no empty place on the canvas");
+  await pastDoubleTap(p); // a tap on the canvas just before would make this one a double tap («весь рисунок»)
   await p.mouse.click(at[0], at[1]);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 3000 });
 }
