@@ -345,7 +345,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   const deposits = new Map<string, AttentionItem>();
   const depositInvoices = new Set<string>();
   for (const e of office3 ? db.estimates : []) {
-    if ((e.status !== "sent" && e.status !== "approved") || !((e.depositCents ?? 0) > 0)) continue;
+    if (e.moneyHidden || (e.status !== "sent" && e.status !== "approved") || !((e.depositCents ?? 0) > 0)) continue; // #4986: not his deal
     // a cancelled job counts too (review of 11075ca): its money stays in it, never a line back on the estimate
     const job = jobOfEstimate(db, e.id);
     const inv = e.status === "approved" && job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
