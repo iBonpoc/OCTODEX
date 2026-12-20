@@ -73,8 +73,10 @@ exports.run = async (h) => {
   h.expect(pdf.indexOf("Términos y condiciones") < pdf.indexOf('class="sigs"'), "the PDF: Terms before the signatures");
   // #1324: a contract — no text below 10 pt; #3358 (DS §19.2а): the PDF prints no right to cancel, the Terms come right before the signatures
   h.expect(!/class="notice"/.test(pdf) && !/Derecho a cancelar/.test(pdf), "the PDF: no right to cancel (#3358)"); // i18n-old: ok
-  h.expect(/<p class="note">[^<]*<\/p>\s*(<p class="ok">[^<]*<\/p>\s*)?<div class="sigs">/.test(pdf), "the PDF: the Terms stand right before the signatures");
-  h.expect(/\.mut \{[^}]*font-size: (1\d|[2-9]\d)(\.\d+)?pt/.test(pdf), "the PDF: the small text ≥ 10 pt (#1324)");
+  // PDF v7 (#4852): notes, terms and the approval with the signatures are one `end` block — the Terms stand inside it, before the signatures
+  const iEnd = pdf.indexOf('class="end"'), iTerms = pdf.indexOf("Términos y condiciones"), iSigs = pdf.indexOf('class="sigs"');
+  h.expect(iEnd >= 0 && iEnd < iTerms && iTerms < iSigs, "the PDF: the Terms stand in the closing block, before the signatures");
+  h.expect(/\.s \{[^}]*font-size: (1\d|[2-9]\d)(\.\d+)?pt/.test(pdf), "the PDF: the small text ≥ 10 pt (#1324; v7 — `.s`)");
 
   // on site: the same Terms above «Client signs on site»
   await h.go("/estimate/e6");
