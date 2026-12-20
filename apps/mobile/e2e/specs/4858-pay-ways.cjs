@@ -16,6 +16,7 @@ const DB_KEY = "octo.db.v5";
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const vis = (id) => p.getByTestId(id).locator("visible=true");
   const company = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.payment ?? null, DB_KEY);
   const titles = async () => {
     const out = [];
@@ -115,5 +116,68 @@ exports.run = async (h) => {
     await h.shot(`help-${id}`);
     await pressEscUntilClosed(p);
   }
+
+  // #4858 PR3б-2: «Принять оплату · Способ ⌄» — the company's switched-on ways in its order, «Другое…» with its name; the payment says
+  // the name of an «Other» (Binance) in the receipt and in the history
+  const raw2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  raw2.db.company.payment = { ...raw2.db.company.payment, ways: [
+    { id: "venmo-1", kind: "venmo", handle: "@gorix-demo", on: true },
+    { id: "zelle-1", kind: "zelle", handle: "office@example.com", on: false },
+    { id: "other-1", kind: "other", label: "Binance", handle: "ID 4821", on: true },
+  ] };
+  const inv = raw2.db.invoices.find((i) => i.paidCents < i.totalCents && i.kind !== "deposit");
+  await h.seed(DB_KEY, raw2);
+  await h.go(`/invoice/${inv.id}`);
+  await p.locator('[data-testid="invoice-take-payment"], [data-testid="invoice-act-pay"]').locator("visible=true").first().click();
+  await tid("pay-method-button").waitFor({ timeout: 5000 });
+  await vis("pay-method-button").last().click();
+  const menu = await p.getByRole("menu").locator("visible=true").last().innerText();
+  h.expect(/Venmo[\s\S]*Binance[\s\S]*Другое…/.test(menu) && !/Zelle/.test(menu), `3б-2: the menu — the switched-on ways in order, no Zelle (off), «Другое…» last (${menu.replace(/\s+/g, " ")})`);
+  await vis("pay-method-other-new").last().click();
+  // «Другое…» without its name records nothing
+  await vis("pay-method-other").last().waitFor({ timeout: 3000 });
+  h.expect(await vis("pay-record").last().getByRole("button").isDisabled(), "3б-2: «Другое…» without a name — «Записать» is off");
+  h.expect(/без него оплату не записать/.test(await vis("pay-method-other").last().innerText()), "3б-2: the reason under the name (rule 33)");
+  await h.shot("pay-other-empty");
+  await vis("pay-method-other").last().locator("input").fill("Crypto");
+  h.expect(!(await vis("pay-record").last().getByRole("button").isDisabled()), "3б-2: «Другое…» with a name — «Записать» is on");
+  await h.shot("pay-other-named");
+  // a check: its number field (optional)
+  await vis("pay-method-button").last().click();
+  await vis("pay-method-check").last().click();
+  await p.locator('[data-testid="pay-sheet"] input').nth(1).waitFor({ timeout: 3000 });
+  await h.shot("pay-check-ref");
+  await vis("pay-method-button").last().click();
+  await vis("pay-method-way:other-1").last().click();
+  await vis("pay-record").last().getByRole("button").click();
+  await vis("pay-receipt").last().waitFor({ timeout: 5000 });
+  h.expect(/Binance/.test(await vis("pay-receipt").last().innerText()), "3б-2: the receipt says «Binance», not «Другое»");
+  await h.shot("pay-binance");
+  // the store writes a moment later (CHECKS §9: wait for what is checked)
+  await p.waitForFunction(([k, id]) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.payments ?? []).some((x) => x.invoiceId === id && x.method === "other"), [DB_KEY, inv.id], { timeout: 5000 });
+  const got = (await h.db()).payments.find((x) => x.invoiceId === inv.id && x.method === "other");
+  h.expect(got && got.methodLabel === "Binance", `3б-2: the payment is «other» with its name (${JSON.stringify(got && { m: got.method, l: got.methodLabel })})`);
+
+  // the visit: the tech takes the money by the company's «Binance» — the visit's line says «Binance», the payment keeps its name
+  await h.go("/today");
+  await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
+  const d3 = await h.db();
+  const vv = d3.visits.find((x) => x.techId === d3.me && x.jobId && x.step === "scheduled");
+  await p.evaluate(([vid, jid]) => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    const x = raw.db.visits.find((y) => y.id === vid);
+    x.step = "signed";
+    x.checklist = (x.checklist ?? []).map((c) => ({ ...c, done: true }));
+    raw.db.jobs.find((j) => j.id === jid).amountCents = 50000;
+    const cust = raw.db.invoices.find((i) => i.jobId === jid)?.customerId ?? "c1";
+    raw.db.invoices = [...raw.db.invoices.filter((i) => i.jobId !== jid), { id: "inv4858v", customerId: cust, jobId: jid, totalCents: 50000, paidCents: 0, dueDate: new Date().toISOString(), kind: "final" }];
+    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
+  }, [vv.id, vv.jobId]);
+  await h.go(`/visit/${vv.id}`);
+  await vis("visit-method-button").first().click();
+  await vis("visit-method-way:other-1").first().click();
+  await vis("visit-record-payment").first().click();
+  await h.expectText(/· Binance/, "3б-2: the visit's payment line says «Binance»");
+  await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.payments ?? []).some((x) => x.invoiceId === "inv4858v" && x.methodLabel === "Binance"), DB_KEY, { timeout: 5000 });
 };
 

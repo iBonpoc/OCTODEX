@@ -3,13 +3,13 @@
  * of the main lists, shared with the lists behind the «Today» figures. Same facts, same amount, same status — only the screen's
  * own actions (status picker, call result, reply) are passed in by the screen that has them.
  */
+import { paymentWayName } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/properties";
 import { estimateWaitOf } from "./estimateRemind";
 import { leadSettingsOf } from "./leadSettings";
 import { findJob } from "@/data/jobs";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
-import type { DictKey } from "@/i18n";
 import { useI18n } from "@/i18n";
 import type { Estimate, Invoice, Lead, Payment } from "@/data/types";
 import { estimateStatusView } from "@/features/estimateStatus";
@@ -204,7 +204,7 @@ export function PaymentListCard({ x, density }: { x: Payment; density: Density }
       valueLabel={t("card.val.paid")}
       facts={{
         num: x.receiptNumber,
-        method: [t(`pay.${x.method}` as DictKey), x.reference].filter(Boolean).join(" · "),
+        method: [paymentWayName(x, t), x.reference].filter(Boolean).join(" · "),
         links: inv?.number,
         phone: c?.phone,
       }}

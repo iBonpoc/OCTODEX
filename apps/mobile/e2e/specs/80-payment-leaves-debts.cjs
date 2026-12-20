@@ -26,7 +26,9 @@ exports.run = async (h) => {
   await h.go(`/invoice/${inv.id}`);
   // «Принять оплату»: the main step, or the icon / the second step when «Напомнить» is the main one (an overdue invoice)
   await p.locator('[data-testid="invoice-take-payment"], [data-testid="invoice-act-pay"]').locator("visible=true").first().click();
-  await h.sheet().getByRole("radio", { name: "Наличные" }).click();
+  // #4858 PR3б-2: «Способ ⌄» is a menu (SelectField), was a segment of four
+  await h.page.getByTestId("pay-method-button").locator("visible=true").last().click();
+  await h.page.getByTestId("pay-method-cash").locator("visible=true").last().click();
   await vis("pay-record").last().getByRole("button").click();
   // #2212: the receipt at once, in the same sheet — «Готово» closes it
   await vis("pay-receipt").last().waitFor({ timeout: 5000 });
