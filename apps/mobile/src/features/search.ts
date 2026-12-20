@@ -17,7 +17,7 @@ import { canSeeEstimate } from "@/features/access";
 import { leadPeopleOf, peopleOf } from "@/data/people";
 import { isAssigned } from "./schedule";
 import { isOpenLead } from "./leads";
-import { statusOf, visibleClients } from "./clients";
+import { leadOfProspect, statusOf, visibleClients } from "./clients";
 
 export type SearchGroup = "clients" | "leads" | "properties" | "jobs" | "estimates" | "invoices" | "payments";
 export const SEARCH_GROUPS: readonly SearchGroup[] = ["clients", "leads", "properties", "jobs", "estimates", "invoices", "payments"];
@@ -98,6 +98,8 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
   };
 
   for (const c of clients) {
+    // #4841: a person who is only a lead (the hidden «prospect» client) is found as the lead, not as a client
+    if (leadOfProspect(db, c)) continue;
     const w: Why | undefined =
       why(text && has(c.name, needle), "name") ??
       why(numberMatches(c.number, needle), "number") ??

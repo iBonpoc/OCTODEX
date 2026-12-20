@@ -6,7 +6,7 @@ import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
 import type { Customer } from "@/data/types";
 import { canImportClients } from "@/features/client/importRun";
-import { canArchive, clientHistory, isAddedItem, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, statusOf, tagLabel, visibleClients } from "@/features/clients";
+import { canArchive, clientHistory, isAddedItem, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, leadOfProspect, statusOf, tagLabel, visibleClients } from "@/features/clients";
 import { canSeeClientDups, clientDuplicates } from "@/features/clientDuplicates";
 import { clientListGroups } from "@/features/clientGroups";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
@@ -26,7 +26,7 @@ import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
 
 /** «Все · Должны · Смета у клиента · Новые · Архив» and the company's tags (`tag:<id>`) — one strip that scrolls sideways */
-type Filter = "all" | "owes" | "estimate" | "prospect" | "archived" | `tag:${string}`;
+type Filter = "all" | "owes" | "estimate" | "archived" | `tag:${string}`;
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
@@ -44,7 +44,8 @@ export default function Clients() {
   const { db, role } = store;
   const toast = useToast();
   const ago = useAgo();
-  const clients = visibleClients(db, role);
+  // #4841: a prospect with a lead is the lead, not a client (any filter)
+  const clients = visibleClients(db, role).filter((c) => !leadOfProspect(db, c));
   const office = role !== "tech";
   const [q, setQ] = useState("");
   // spec 31 §6 п.7: the chosen filter is kept on this device for this list; the search is not
@@ -62,12 +63,11 @@ export default function Clients() {
     if (f === "all") return st === "active" || st === "do_not_service";
     if (f === "owes") return st !== "prospect" && owes(c.id);
     if (f === "estimate") return openEst(c.id);
-    if (f === "prospect") return st === "prospect";
     if (f === "archived") return st === "archived";
     return st !== "archived" && (c.tagIds ?? []).includes(f.slice(4));
   };
   const count = (f: Filter) => clients.filter(pass(f)).length;
-  const filters: Filter[] = office ? ["all", "owes", "estimate", "prospect", ...tags.map((x) => `tag:${x.id}` as Filter), "archived"] : ["all"];
+  const filters: Filter[] = office ? ["all", "owes", "estimate", ...tags.map((x) => `tag:${x.id}` as Filter), "archived"] : ["all"];
   const tab: Filter = filters.includes(kept) ? kept : "all";
   const label = (f: Filter) => {
     if (f.startsWith("tag:")) {
@@ -75,7 +75,7 @@ export default function Clients() {
       return tag ? tagLabel(tag, t) : f;
     }
     const n = count(f);
-    const word = t(`clients.f.${f as "all" | "owes" | "estimate" | "prospect" | "archived"}`);
+    const word = t(`clients.f.${f as "all" | "owes" | "estimate" | "archived"}`);
     return f === "archived" || !n ? word : `${word} ${n}`;
   };
   const list = clients
