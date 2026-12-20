@@ -4064,7 +4064,6 @@ export const ru = {
   "mod.gutters.card.docClientDrawing": "Чертёж без цен · {lang}",
   "mod.gutters.card.docCrew": "Для бригады",
   "mod.gutters.card.docCrewSub": "Чертёж с раскроем · деталей: {n}",
-  "mod.gutters.card.open": "Открыть",
   "mod.gutters.card.send": "Отправить",
   "mod.gutters.card.details": "Подробно",
   "mod.gutters.card.detailsHide": "Свернуть",
@@ -4469,7 +4468,6 @@ export const ru = {
   "mod.gutters.check.ds_loadPut": "Поставить downspout",
   "mod.gutters.check.outlet_nowhereWin": "Ниже нет gutter — воде некуда уйти",
   "mod.gutters.check.drawing": "Чертёж",
-  "mod.gutters.check.priceHint": "Смету не отправить, пока нет цен, — поставьте\u00a0их",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Поставщики по группам",
   "mod.gutters.sup.hint": "У каждой группы деталей — свой поставщик: «Заказ поставщику» из работы делит материалы по ним. Новые позиции группы получают его сразу.",
@@ -6126,7 +6124,8 @@ export const ru = {
   "proto.client.tile.source": "Откуда",
   "proto.client.tile.toBill": "Ещё выставить",
   "proto.client.trip": "В путь",
-  "proto.client.tripWhy": "Отметим, что вы выехали",
+  "proto.client.tripWhy": "Отметим выезд и откроем SMS клиенту",
+  "proto.client.tripWhyNoTel": "Отметим выезд (у клиента нет телефона — SMS не откроется)",
   "proto.client.visitBy": "Выезд {when} · {who}",
   "proto.client.visitOf": "выезд {n} из {m}",
   "proto.client.yesterday": "Вчера",
@@ -6879,6 +6878,7 @@ export const ru = {
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Записать на замер",
   "card.main.call_back": "Перезвонить",
+  "card.main.tell_time": "Сообщить время",
   "lead.call.missed.one": "Пропущенный звонок — перезвоните",
   "lead.call.missed.few": "{n} пропущенных звонка — перезвоните",
   "lead.call.missed.many": "{n} пропущенных звонков — перезвоните",

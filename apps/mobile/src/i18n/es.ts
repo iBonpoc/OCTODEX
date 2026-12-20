@@ -4064,7 +4064,6 @@ export const es: Dict = {
   "mod.gutters.card.docClientDrawing": "Dibujo sin precios · {lang}",
   "mod.gutters.card.docCrew": "Para el equipo",
   "mod.gutters.card.docCrewSub": "Dibujo con el corte · piezas: {n}",
-  "mod.gutters.card.open": "Abrir",
   "mod.gutters.card.send": "Enviar",
   "mod.gutters.card.details": "Detalles",
   "mod.gutters.card.detailsHide": "Ocultar detalles",
@@ -4469,7 +4468,6 @@ export const es: Dict = {
   "mod.gutters.check.ds_loadPut": "Poner downspout",
   "mod.gutters.check.outlet_nowhereWin": "No hay gutter abajo: el agua no tiene adónde ir",
   "mod.gutters.check.drawing": "Dibujo",
-  "mod.gutters.check.priceHint": "El presupuesto no se puede enviar sin precios —\u00a0póngalos",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Proveedores por grupo",
   "mod.gutters.sup.hint": "Cada grupo de piezas tiene su proveedor: «Pedir materiales» de un trabajo divide los materiales por ellos. Los artículos nuevos del grupo lo reciben enseguida.",
@@ -6126,7 +6124,8 @@ export const es: Dict = {
   "proto.client.tile.source": "Origen",
   "proto.client.tile.toBill": "Por facturar",
   "proto.client.trip": "En camino",
-  "proto.client.tripWhy": "Marcaremos que salió",
+  "proto.client.tripWhy": "Marcamos el viaje y abrimos un SMS al cliente",
+  "proto.client.tripWhyNoTel": "Marcamos el viaje (el cliente no tiene teléfono — sin SMS)",
   "proto.client.visitBy": "Visita {when} · {who}",
   "proto.client.visitOf": "visita {n} de {m}",
   "proto.client.yesterday": "Ayer",
@@ -6878,6 +6877,7 @@ export const es: Dict = {
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Agendar visita",
   "card.main.call_back": "Devolver llamada",
+  "card.main.tell_time": "Avisar la hora",
   "lead.call.missed.one": "Llamada perdida — devuélvala",
   "lead.call.missed.few": "{n} llamadas perdidas — devuélvalas",
   "lead.call.missed.many": "{n} llamadas perdidas — devuélvalas",

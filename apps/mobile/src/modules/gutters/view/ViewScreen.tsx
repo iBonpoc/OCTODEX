@@ -26,7 +26,7 @@ import { shownHints } from "../canvas/checks";
 import { hintText } from "../draw/ChecksSheet";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, CardList, ListRow, RowView, Screen } from "@/ui/surfaces";
+import { Card, CardList, ListRow, Screen } from "@/ui/surfaces";
 import { NotFound } from "@/ui/emptyStates";
 import { blueprint } from "./blueprint";
 import { DocSheet } from "@/features/DocPagesView";
@@ -682,25 +682,23 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   );
 }
 
-/** a row of «Документы»: who reads it, what it is, «Открыть» (rule 12: rows of one object inside its card) */
-/** `onSend` — «Отправить» beside it, on a phone only (#2157:
- *  «Открыть» shows the document; on the web the print preview already saves it) */
+/** a row of «Документы»: who reads it, what it is (rule 12: rows of one object inside its card) */
+/** `onSend` — «Отправить» before the «›», on a phone only (#2157); the whole row opens the document (on the web the print preview already saves it) */
 function DocRow({ id, title, sub, openTestID, onOpen, onSend, icon = "invoice" }: { id: string; title: string; sub: string; openTestID: string; onOpen: () => void; onSend?: () => void; /** what the document is (#2989, Н6: not «$» on every row) */ icon?: IconKey }) {
   const { t } = useI18n();
   const send = onSend && Platform.OS !== "web";
+  // #4865 (founder 19.12): the whole row opens the document («›» at the end, no «Открыть»); «Отправить» (phone only) is an icon before the «›»
   return (
     <View testID={`view-doc-${id}`}>
-      <ListRow
-        title={title}
-        subtitle={sub}
-        left={<Icon name={icon} />}
-        right={
-          <RowView style={{ gap: space[1] }}>
-            {send ? <View testID={`${openTestID}-send`}><IconButton icon="send" label={`${t("mod.gutters.card.send")}: ${title}`} onPress={onSend} /></View> : null}
-            <View testID={openTestID}><Button label={t("mod.gutters.card.open")} variant="secondary" size="sm" onPress={onOpen} /></View>
-          </RowView>
-        }
-      />
+      <View testID={openTestID}>
+        <ListRow
+          title={title}
+          subtitle={sub}
+          left={<Icon name={icon} />}
+          onPress={onOpen}
+          right={send ? <View testID={`${openTestID}-send`}><IconButton icon="send" label={`${t("mod.gutters.card.send")}: ${title}`} onPress={onSend} /></View> : undefined}
+        />
+      </View>
     </View>
   );
 }

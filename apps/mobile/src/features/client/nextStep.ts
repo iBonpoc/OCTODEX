@@ -283,12 +283,12 @@ export function clientTileKeys(role: Role, state: ClientState, toBillCents: numb
  * the SMS sheet), an estimate waiting for the client's answer: «Напомнить про смету» (its screen) — only when the chain itself
  * has nothing but «Новая смета».
  */
-export type ClientMainStep = NextStep | { kind: "restore" } | { kind: "trip"; visitId: string } | { kind: "tellTime"; visit: NowVisit; job: Job } | { kind: "remind"; estimate: Estimate };
+export type ClientMainStep = NextStep | { kind: "restore" } | { kind: "trip"; visitId: string; /** «Выезжаю» (today, not started) or «Открыть выезд» (tomorrow / already on the way) */ go: boolean } | { kind: "tellTime"; visit: NowVisit; job: Job } | { kind: "remind"; estimate: Estimate };
 
-export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string }): ClientMainStep | null {
+export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string; techVisitGo?: boolean }): ClientMainStep | null {
   if (o.state === "archived") return o.role === "tech" ? null : { kind: "restore" };
   if (o.state === "noService") return null;
-  if (o.role === "tech") return o.techVisitId ? { kind: "trip", visitId: o.techVisitId } : null;
+  if (o.role === "tech") return o.techVisitId ? { kind: "trip", visitId: o.techVisitId, go: o.techVisitGo ?? true } : null;
   if (o.step && o.step.kind !== "estimate") return o.step;
   if (o.now?.kind === "scheduled" && !o.now.visit.customerNotifiedAt && o.role !== "sales") return { kind: "tellTime", visit: o.now.visit, job: o.now.job };
   // an estimate is with the client and nothing else moves: remind him (BUILD-SPEC §2.4 «смета ждёт → Напомнить про смету»)

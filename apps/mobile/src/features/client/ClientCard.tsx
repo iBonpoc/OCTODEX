@@ -23,6 +23,12 @@ import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet"
 import { callPlaceForClient } from "@/features/comms/comms";
 import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
+import { mainLabel } from "@/features/card/barStep";
+import { invoiceSigns } from "@/features/listSigns";
+import { remindersOf } from "@/features/invoiceRemind";
+import { clientMain } from "@/features/card/mainAction";
+import { useEnRoute } from "@/features/card/useEnRoute";
+import { NotifySheet } from "@/features/VisitForm";
 import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
@@ -63,7 +69,7 @@ export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" 
 export function ClientObject({ c, section, onSection, back }: { c: Customer; section: ClientSectionKey; onSection: (k: ClientSectionKey) => void; back: () => void }) {
   const store = useStore();
   const { db, role } = store;
-  const { t, money } = useI18n();
+  const { t, money, moneyWhole } = useI18n();
   const toast = useToast();
   const f = useClientFacts(c);
   const { r, office, status } = f;
@@ -131,28 +137,39 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const nowJob = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.job : undefined;
   const nowEst = nowJob ? r.estimates.find((e) => e.id === nowJob.estimateId) : undefined;
   const depositPaid = !!nowJob && jobChain(nowJob, nowEst, r.invoices).some((x) => x.key === "deposit" && x.done);
-  const mainStep: MainAction | undefined = !step
+  // «Выезжаю» — the one handler of every card (features/card/useEnRoute): the question, the visit's step, the SMS to the client
+  const tripVisit = step?.kind === "trip" ? db.visits.find((v) => v.id === step.visitId) : undefined;
+  const enRoute = useEnRoute(tripVisit);
+  // «Сообщить время»: the visit's own sheet (SMS / email to the client, marks the visit as told), not an empty message
+  const [notifyId, setNotifyId] = useState<string | null>(null);
+  // ONE source of the step's kind (clientMain: the ladder → the template's action); the words are the template's (card.main.*)
+  const act = clientMain(step);
+  const mainStep: MainAction | undefined = !step || !act
     ? undefined
     : (() => {
         const testID = stepTestID(step);
+        // whole dollars, with cents only when there are some (the sum on the button is what is taken)
+        const word = mainLabel(t as never, act, (cents) => (cents % 100 ? money(cents) : moneyWhole(cents)));
         switch (step.kind) {
           case "pay":
-            return { testID, label: t("w2b.client.pay"), reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
           case "bill":
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
-            return { testID, label: t("inv.issue"), reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
           case "send":
-            return { testID, label: t("cc.next.send"), reason: t("cc.why.send", { n: docNo(step.estimate) }), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: t("cc.why.send", { n: docNo(step.estimate) }), onPress: () => router.push(step.href as Href) };
           case "estimate":
-            return { testID, label: t("est.new"), reason: r.estimates.length ? undefined : t("cc.why.estimate"), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: r.estimates.length ? undefined : t("cc.why.estimate"), onPress: () => router.push(step.href as Href) };
           case "restore":
-            return { testID, outline: true, label: t("proto.client.restore"), reason: t("proto.client.restoreWhy"), onPress: () => toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "active")) };
+            return { testID, outline: true, label: word, reason: t("proto.client.restoreWhy"), onPress: () => toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "active")) };
           case "trip":
-            return { testID, label: t("proto.client.trip"), reason: t("proto.client.tripWhy"), onPress: () => router.push(`/visit/${step.visitId}`) };
+            return step.go
+              ? { testID, label: word, reason: tel ? t("proto.client.tripWhy") : t("proto.client.tripWhyNoTel"), onPress: () => enRoute.run(tripVisit, { customerId: c.id, tel }) }
+              : { testID, label: t("proto.job.openVisit"), onPress: () => router.push(`/visit/${step.visitId}` as Href) };
           case "remind":
-            return { testID, label: t("proto.client.remindEstimate"), reason: t("proto.client.remindWhy", { n: docNo(step.estimate) }), onPress: () => router.push(`/estimate/${step.estimate.id}`) };
+            return { testID, label: word, reason: t("proto.client.remindWhy", { n: docNo(step.estimate) }), onPress: () => router.push(`/estimate/${step.estimate.id}`) };
           case "tellTime":
-            return { testID, label: t("proto.client.tellTime"), reason: t("proto.client.tellTimeWhy"), onPress: () => sms() };
+            return { testID, label: word, reason: t("proto.client.tellTimeWhy"), onPress: () => setNotifyId(step.visit.id) };
         }
       })();
 
@@ -248,11 +265,22 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
+  const paySign = step?.kind === "pay" ? invoiceSigns(step.invoice)[0] : undefined;
+  const payReminder = step?.kind === "pay" ? remindersOf(db, step.invoice.id)[0] : undefined;
+  const payHint =
+    step?.kind === "pay" && paySign
+      ? {
+          strong: t(paySign.key as never, paySign.params as never),
+          ...(payReminder ? { text: t("card.hint.lastReminder", { n: Math.max(0, Math.floor((Date.now() - new Date(payReminder.at).getTime()) / 86_400_000)) }) } : {}),
+          tone: paySign.tone as "warn" | "bad",
+        }
+      : undefined;
   const cardBar = barOn ? (
     <CardBar
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
-      hint={mainStep?.reason ? { text: mainStep.reason, tone: step?.kind === "pay" ? "warn" : "info" } : undefined}
+      // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
+      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",
@@ -265,13 +293,15 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         onFixPhone: () => (office ? router.push(`/client/edit?id=${c.id}`) : toast.show(t("w2b.client.noPhone"))),
         onFixAddress: () => (canServe(db, c.id) ? setNewProp(newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
       })}
-      main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID } : undefined}
+      main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID, outline: mainStep.outline } : undefined}
     />
   ) : undefined;
   const statusWord = status === "active" ? t("w2b.client.active") : t(chip.l);
 
   return (
     <>
+      {enRoute.sheet}
+      <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
         testID="client-screen"
         back={back}

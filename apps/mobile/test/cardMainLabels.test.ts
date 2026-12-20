@@ -23,3 +23,14 @@ describe("the main step of the card bar stands in one line on 390 (RU / EN / ES)
     });
   }
 });
+
+describe("the client's main step says the template's words (rule 34, #4863)", () => {
+  it("every step of the client card's ladder labels itself with `word` (card.main.*), except «Открыть выезд»", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(`${__dirname}/../src/features/client/ClientCard.tsx`, "utf8");
+    const block = src.slice(src.indexOf("const mainStep: MainAction"), src.indexOf("/* ---------- «＋» and «⋯» ---------- */"));
+    const labels = [...block.matchAll(/label: ([^,]+),/g)].map((m) => m[1]);
+    expect(labels.length).toBeGreaterThanOrEqual(8);
+    expect(labels.filter((l) => l !== "word" && l !== 't("proto.job.openVisit")')).toEqual([]);
+  });
+});
