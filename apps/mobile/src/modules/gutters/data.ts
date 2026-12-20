@@ -160,7 +160,7 @@ export const ownFields = (m: MeasurementRow): MeasurementRow => ({ id: m.id, lab
  * keeps its underlay — the save never carries it; an element keeps its place); a remove takes the row away (a measurement — with
  * its elements); the underlay — that field. The measurement is touched at the change's time, as on the phone (`updatedAt` — the
  * newest first, `latestFor`). An element whose measurement is not there (removed meanwhile) is not added. NOT laid over: photos
- * (the core's db.files — a stuck photo.add is still lost on a read, #4982) and a revision (the server's number).
+ * (the core's db.files — the store keeps a queued one, #4982) and a revision (the server's number).
  */
 export function replayGutters(data: unknown, op: { kind: string; payload: Record<string, unknown>; at?: string }): unknown {
   const g = data as GutterData | undefined;
