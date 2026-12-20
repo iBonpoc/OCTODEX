@@ -246,3 +246,76 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     expect(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "es" })).toContain("Nuevo total del trabajo");
   });
 });
+
+import { changeOrderPayWay } from "../src/features/changeOrder/payWay";
+describe("unit:changeOrderCreditNotePdf — #4918 how the difference is paid (the payment schedule, CA B&P §7159)", () => {
+  function job() {
+    const { db, co } = world();
+    const j = db.jobs.find((x) => x.id === co.jobId)!;
+    db.jobs = db.jobs.map((x) => (x.id === j.id ? { ...x, amountCents: 300000 } : x));
+    db.changeOrders = [];
+    db.creditNotes = [];
+    db.pendingPayments = [];
+    return { db, co, cust: j.customerId! };
+  }
+  const inv = (o: Partial<DB["invoices"][number]>) => ({ customerId: "", dueDate: "2099-12-30", paidCents: 0, ...o }) as DB["invoices"][number];
+  it("waiting, an unpaid final: with the final invoice (its number); the paper says so in the client's language", () => {
+    const { db, co, cust } = job();
+    db.invoices = [inv({ id: "f", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0010", totalCents: 300000, sentAt: "2026-12-01T00:00:00Z" })];
+    const wait: ChangeOrder = { ...co, status: "sent", approvedAt: undefined };
+    expect(changeOrderPayWay(db, wait, "2026-12-20")).toMatchObject({ kind: "final", number: "INV-0010", pending: true, minus: false });
+    expect(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" })).toContain("If approved, the difference is paid: with the final invoice INV-0010");
+    expect(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "ru" })).toContain("Если согласуете, разница оплачивается: в финальном счёте INV-0010");
+  });
+  it("waiting, the final paid in full: a separate invoice", () => {
+    const { db, co, cust } = job();
+    db.invoices = [inv({ id: "f", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0010", totalCents: 300000, paidCents: 300000, sentAt: "2026-12-01T00:00:00Z" })];
+    expect(changeOrderPayWay(db, { ...co, status: "sent", approvedAt: undefined }, "2026-12-20")).toMatchObject({ kind: "new" });
+  });
+  it("waiting, a minus beyond what is left to bill: as credit to the client", () => {
+    const { db, co, cust } = job();
+    db.invoices = [inv({ id: "d", customerId: cust, jobId: co.jobId, kind: "deposit", number: "INV-0001", totalCents: 250000, paidCents: 250000 })];
+    expect(changeOrderPayWay(db, { ...co, status: "sent", approvedAt: undefined, amountCents: -100000, taxCents: 0 }, "2026-12-20")).toMatchObject({ kind: "credit", minus: true });
+  });
+  it("approved: what happened — its credit memo, the invoice it made, else the final; declined or $0 — none", () => {
+    const { db, co, cust } = job();
+    db.invoices = [
+      inv({ id: "f", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0010", totalCents: 300000 }),
+      inv({ id: "n", customerId: cust, jobId: co.jobId, kind: "progress", number: "INV-0011", totalCents: 47250 }),
+    ];
+    expect(changeOrderPayWay(db, co, "2026-12-20")).toMatchObject({ kind: "final", number: "INV-0010", pending: false });
+    expect(changeOrderPayWay(db, { ...co, billedInvoiceId: "n" })).toMatchObject({ kind: "new", number: "INV-0011" });
+    db.creditNotes = [{ id: "cn", number: "CN-0002", customerId: cust, jobId: co.jobId, changeOrderId: co.id, amountCents: 100, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "2026-12-02T20:00:00Z" }];
+    expect(changeOrderPayWay(db, co)).toMatchObject({ kind: "credit", number: "CN-0002" });
+    expect(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "es" })).toContain("como crédito a su favor (CN-0002)");
+    expect(changeOrderPayWay(db, { ...co, status: "declined" })).toBeNull();
+    expect(changeOrderPayWay(db, { ...co, amountCents: 0 })).toBeNull();
+  });
+  it("approved in the cloud, the server's answer not loaded yet (no credit memo, no invoice of its own): the same rule as the approval — the final paid in full → a separate invoice, never «with the final»", () => {
+    const { db, co, cust } = job();
+    db.jobs = db.jobs.map((x) => (x.id === co.jobId ? { ...x, amountCents: 300000 + co.amountCents } : x));
+    db.invoices = [inv({ id: "f", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0010", totalCents: 300000, paidCents: 300000, sentAt: "2026-12-01T00:00:00Z" })];
+    expect(changeOrderPayWay(db, co, "2026-12-20")).toMatchObject({ kind: "new", pending: false });
+  });
+  it("waiting: a payment on its way on the final → a separate invoice; an overdue final → a separate invoice; no final yet → with the final", () => {
+    const { db, co, cust } = job();
+    const wait: ChangeOrder = { ...co, status: "sent", approvedAt: undefined };
+    db.invoices = [inv({ id: "f", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0010", totalCents: 300000, sentAt: "2026-12-01T00:00:00Z" })];
+    db.pendingPayments = [{ id: "pp", invoiceId: "f", amountCents: 300000 } as NonNullable<DB["pendingPayments"]>[number]];
+    expect(changeOrderPayWay(db, wait, "2026-12-20")).toMatchObject({ kind: "new" });
+    db.pendingPayments = [];
+    db.invoices = [inv({ id: "f", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0010", totalCents: 300000, dueDate: "2026-12-01", sentAt: "2026-11-20T00:00:00Z" })];
+    expect(changeOrderPayWay(db, wait, "2026-12-20")).toMatchObject({ kind: "new" });
+    db.invoices = [];
+    expect(changeOrderPayWay(db, wait, "2026-12-20")).toEqual({ kind: "final", minus: false, pending: true });
+  });
+  it("a minus that only lowers the unpaid final: «taken off the final invoice», never «paid with»; a closed job's waiting one — none", () => {
+    const { db, co, cust } = job();
+    db.invoices = [inv({ id: "f", customerId: cust, jobId: co.jobId, kind: "final", number: "INV-0010", totalCents: 300000, sentAt: "2026-12-01T00:00:00Z" })];
+    const cut: ChangeOrder = { ...co, status: "sent", approvedAt: undefined, amountCents: -20000, taxCents: 0 };
+    expect(changeOrderPayWay(db, cut, "2026-12-20")).toMatchObject({ kind: "final", minus: true });
+    expect(changeOrderHtml(db, cut, companyForPortal(db, "Acme"), { lang: "en" })).toContain("If approved, the difference is paid: taken off the final invoice INV-0010");
+    db.jobs = db.jobs.map((x) => (x.id === co.jobId ? { ...x, status: "done" as const } : x));
+    expect(changeOrderPayWay(db, cut, "2026-12-20")).toBeNull();
+  });
+});

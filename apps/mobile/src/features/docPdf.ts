@@ -12,6 +12,7 @@ import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { changeOrderPayWay } from "@/features/changeOrder/payWay";
 import { changeOrderTotal, contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyle, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -434,7 +435,14 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
       (st.paid > 0 ? `<div>${esc(t("doc.co.paid", { amount: money(st.paid) }))}</div>` : "") +
       (over > 0 ? `<div class="b">${esc(t("doc.co.creditDue", { amount: money(over) }))}</div>` : `<div class="b">${esc(t("doc.co.left", { amount: money(st.remaining) }))}</div>`);
   }
-  return block(t("inv.parts.title"), sumsList(rows, pay));
+  // how the difference is paid — with the final invoice, a separate one, or as credit (the payment schedule's change, §7159)
+  const way = changeOrderPayWay(db, co);
+  // a minus taken off the final reads «taken off», never «paid with»; waiting — «if approved», as the total above it
+  const wayKey = way ? (way.kind === "final" && way.minus ? "minusFinal" : way.kind) : "";
+  const how = way
+    ? `<div class="s">${esc(t(way.pending ? "doc.co.howIf" : "doc.co.how", { how: way.number ? t(`doc.co.how.${wayKey}N` as DictKey, { n: way.number }) : t(`doc.co.how.${wayKey}` as DictKey) }))}</div>`
+    : "";
+  return block(t("inv.parts.title"), sumsList(rows, pay + how));
 }
 
 /** #4852 PR2 (DS §19.2б): the receipt, v7 — the key block «Payment received» with the balance left on the invoice, who paid and
