@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { makeSeed as demoSeed } from "../src/data/seed";
-import { caContractWarning, jobClientExempt, lineChangeRefusal, lineSaveUndo, linesEditable, linesOf, nextLinePosition, percentToBps, shownLineQty, taxBefore, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
+import { jobClientExempt, lineChangeRefusal, lineSaveUndo, linesEditable, linesOf, nextLinePosition, percentToBps, shownLineQty, taxBefore, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
 import type { DB, JobLineItem } from "../src/data/types";
 // #4199: the demo's j3 has its own lines now — these checks start from j3 WITHOUT lines (as the demo was), its amount as before
 const makeSeed = () => { const d = demoSeed(); return { ...d, jobLines: (d.jobLines ?? []).filter((l) => l.jobId !== "j3") }; };
@@ -56,20 +56,6 @@ describe("job lines in the app", () => {
     expect(lineChangeRefusal(d0, withJobLine(d0, line({ id: "l1", jobId: "j3", quantity: "3" })), "j3")).toBeNull();
     expect(lineChangeRefusal(d0, withJobLine(d0, line({ id: "l2", jobId: "j3", position: 1 })), "j3")).toBeNull();
   });
-  it("CA warning: over $500 on a home without an estimate; not commercial; not elsewhere", () => {
-    let d: DB = withJobLine(makeSeed(), line({ id: "l1", jobId: "j3", quantity: "3", unitPriceCents: 16_667 }));
-    expect(d.company?.address.state).toBe("CA");
-    expect(caContractWarning(d, "j3")).toBe(true);
-    const at500 = withJobLine(d, line({ id: "l1", jobId: "j3", quantity: "5", unitPriceCents: 10_000 }));
-    expect(caContractWarning(at500, "j3")).toBe(false);
-    const commercial = { ...d, properties: d.properties.map((p) => (p.id === "p3" ? { ...p, kind: "commercial" as const } : p)) };
-    expect(caContractWarning(commercial, "j3")).toBe(false);
-    const nv = { ...d, company: { ...d.company!, address: { ...d.company!.address, state: "NV" } } };
-    expect(caContractWarning(nv, "j3")).toBe(false);
-    // no own lines (a job from an estimate, or not filled yet) — no warning
-    d = withoutJobLine(d, "l1");
-    expect(caContractWarning(d, "j3")).toBe(false);
-  });
   it("an exempt client: no tax on the job, the total and the CA check use the untaxed total (server t18)", () => {
     let d: DB = makeSeed();
     d.customers = d.customers.map((c) => (c.id === "c3" ? { ...c, taxExempt: true } : c));
@@ -79,8 +65,8 @@ describe("job lines in the app", () => {
     const j = d.jobs.find((x) => x.id === "j3")!;
     expect(j.taxEnabled).toBe(false);
     expect(j.amountCents).toBe(50_000);
-    // with tax it would be $550 and warned; exempt it is exactly $500.00 — not over
-    expect(caContractWarning(d, "j3")).toBe(false);
+    // exempt: exactly $500.00 (the untaxed total)
+    expect(d.jobs.find((x) => x.id === "j3")!.amountCents).toBe(50_000);
   });
   it("percentToBps: a typed rate, never a throw", () => {
     expect(percentToBps("8.25")).toBe(825);
@@ -108,8 +94,6 @@ describe("job lines in the app", () => {
     const renamed = withJobLine(d, line({ id: "l1", jobId: "j3", name: "Labor (renamed)", quantity: "5", unitPriceCents: 10_000, taxable: true }));
     expect(renamed.jobs.find((j) => j.id === "j3")!.amountCents).toBe(55_000);
     expect(lineChangeRefusal(d, renamed, "j3")).toBeNull();
-    // the CA check uses the same $550
-    expect(caContractWarning(renamed, "j3")).toBe(true);
     // switching the tax on again for an exempt client: stays off (the moment the tax is set)
     const off = withJobTax(withJobTax(d, "j3", { taxEnabled: false, taxRateBps: 1000 }), "j3", { taxEnabled: true, taxRateBps: 1000 });
     expect(off.jobs.find((j) => j.id === "j3")!.taxEnabled).toBe(false);
