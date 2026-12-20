@@ -63,7 +63,11 @@ function DocViewer({ doc, onClose }: { doc: ShownDoc; onClose: () => void }) {
     const d = frame.current?.contentDocument;
     if (!d) return;
     d.title = doc.title;
-    setContentH(d.documentElement.scrollHeight);
+    // #4887: the paper's own height — the body with its margins. Never `documentElement.scrollHeight`: it is at least the
+    // frame's current height, so a short invoice opened in a frame stretched by the document before kept two pages
+    const b = d.body;
+    const m = d.defaultView?.getComputedStyle(b);
+    setContentH(Math.ceil(b.getBoundingClientRect().height + (m ? parseFloat(m.marginTop) + parseFloat(m.marginBottom) : 0)));
   };
   const print = () => {
     const w = frame.current?.contentWindow;

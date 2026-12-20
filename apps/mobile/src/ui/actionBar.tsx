@@ -39,6 +39,8 @@ export interface CardBarSide {
 }
 export interface CardBarMain {
   label: string;
+  /** a quiet step (restore from the archive): `surf2` with the ink words, not the yellow — the yellow is for the selling step (DS §6.1а) */
+  outline?: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
   testID?: string;
@@ -117,9 +119,9 @@ export function CardBar({ hint, side, main, testID }: {
             containerStyle={mainW === undefined ? { flex: 1 } : { width: mainW }}
             accessibilityRole="button"
             accessibilityLabel={main.accessibilityLabel ?? main.label}
-            style={{ minHeight: cb.h, borderRadius: radius.field, backgroundColor: c.acc, alignItems: "center", justifyContent: "center", paddingHorizontal: space[3], ...accEdgeFrame(c, highContrast) }}
+            style={{ minHeight: cb.h, borderRadius: radius.field, backgroundColor: main.outline ? c.surf2 : c.acc, ...(main.outline ? { borderWidth: component.hairline, borderColor: c.bd } : {}), alignItems: "center", justifyContent: "center", paddingHorizontal: space[3], ...(main.outline ? {} : accEdgeFrame(c, highContrast)) }}
           >
-            <T v="body" w="bold" tone="onAcc" numberOfLines={2} center style={{ fontSize: cb.mainText }}>{main.label}</T>
+            <T v="body" w="bold" tone={main.outline ? "ink" : "onAcc"} numberOfLines={2} center style={{ fontSize: cb.mainText }}>{main.label}</T>
           </Press>
         ) : null}
       </View>

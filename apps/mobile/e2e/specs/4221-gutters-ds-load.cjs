@@ -42,7 +42,7 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-checks").filter({ hasText: /Проверить \d+/ }).waitFor({ timeout: 8000 });
-  // the demo price list is empty: «Без цены в смете» is an item of «Проверить» too — the difference is what counts
+  // the demo price list is empty — «Проверить» has no price item (#4790): the difference is what counts
   const before = Number(((await tid("draw-checks").first().innerText()).match(/Проверить (\d+)/) || [])[1]);
   await tid("draw-checks").click();
   await tid("draw-checks-sheet").waitFor({ timeout: 5000 });

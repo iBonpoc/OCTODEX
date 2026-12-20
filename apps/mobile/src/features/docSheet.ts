@@ -166,6 +166,16 @@ table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ways dt:last-of-type, .ways dd:last-of-type { border-bottom: 0; }
 .txt { white-space: pre-line; overflow-wrap: anywhere; }
 .changed { font-weight: 600; margin-bottom: ${mm(D.headingGapMm)}; }
+/* a module's pages at the end (docPages.ts pagesHtml: its drawing and its tables) — the same table look as the sheet's */
+.attach h2 { font-size: ${pt(D.fontPt.heading)}; margin-bottom: ${mm(D.headingGapMm)}; }
+.attach .note { margin-top: ${mm(D.headingGapMm)}; }
+.attach table { width: 100%; border-collapse: collapse; margin-top: ${mm(D.blockPadMm)}; }
+.attach thead { display: table-header-group; }
+.attach th { background: ${fill}; font-size: ${pt(small)}; font-weight: 600; text-align: left; padding: ${mm(D.cellPadHeadMm)} ${mm(D.cellPadHMm)}; color: ${ink};${work ? ` border-top: ${pt(D.work.tableRulePt)} solid ${ink}; border-bottom: ${pt(D.work.tableRulePt)} solid ${ink};` : ""} }
+.attach td { padding: ${mm(D.cellPadMm)} ${mm(D.cellPadHMm)}; border-bottom: ${pt(D.rulePt)} solid ${line}; vertical-align: top; overflow-wrap: anywhere; }
+.attach tr { break-inside: avoid; page-break-inside: avoid; }
+.attach .grp td { font-weight: 600; border-bottom: ${pt(D.strongRulePt)} solid ${ink}; }
+.attach .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media screen { html body.sheet .foot { position: static; margin-top: ${mm(D.blockTopMm)}; } }`;
 }
 

@@ -74,6 +74,18 @@ describe("unit:docAppendix — the core prints a module's pages", () => {
     const en = invoiceHtml(db, inv, companyForPortal(db, "Acme"), { lang: "en" });
     expect(en.indexOf("Appendix of")).toBeGreaterThan(en.indexOf("Balance due"));
   });
+  it("#4852: the invoice's appendix in the v7 sheet has the sheet's table look — heading, filled header row, rules, numbers right", () => {
+    const db = makeSeed();
+    const job = db.jobs.find((j) => j.customerId)!;
+    const inv: Invoice = { id: "i", customerId: job.customerId!, jobId: job.id, kind: "final", number: "INV-1", totalCents: 1000, paidCents: 0, dueDate: "2026-12-30" };
+    db.invoices = [inv];
+    const css = invoiceHtml(db, inv, companyForPortal(db, "Acme"), { lang: "en" }).match(/<style>([\s\S]*?)<\/style>/)![1]!;
+    expect(css).toMatch(/\.attach h2 \{[^}]*font-size: 12pt/);
+    expect(css).toMatch(/\.attach th \{[^}]*background: #F2F3F5/);
+    expect(css).toMatch(/\.attach td \{[^}]*border-bottom: 0\.75pt solid/);
+    expect(css).toMatch(/\.attach \.grp td \{[^}]*font-weight: 600/);
+    expect(css).toMatch(/\.attach \.r \{[^}]*text-align: right/);
+  });
 });
 
 describe("unit:docAppendix — the invoice's pages and the switches", () => {
