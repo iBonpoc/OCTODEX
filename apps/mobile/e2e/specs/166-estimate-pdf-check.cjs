@@ -10,22 +10,15 @@
  * The core reads only the source flags — the estimates are seeded, no module needed. By testID; waits on what it checks.
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  const capture = async () =>
-    p.evaluate(() => {
-      window.__pdf = null;
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => {
-        const r = add(el);
-        if (el.tagName === "IFRAME") el.contentWindow.print = () => { window.__pdf = el.contentDocument.documentElement.outerHTML; };
-        return r;
-      };
-    });
-  const pdfMade = () => p.evaluate(() => window.__pdf);
+  /** the document view comes within `ms` (#4821: the PDF opens in the view, nothing prints by itself) */
+  const docShown = (ms) =>
+    p.waitForFunction(() => !!document.querySelector('[data-testid="doc-view"]'), null, { timeout: ms }).then(() => true, () => false);
   const pressPdf = () => estAct(p, "pdf");
 
   await h.go("/today");
@@ -50,44 +43,49 @@ exports.run = async (h) => {
 
   // «нет цены»: no PDF, only «Изменить смету»
   await h.go("/estimate/e-e2e-166a");
-  await capture();
+  await watchPrint(p);
   await pressPdf();
   await tid("pdf-check-blocked").waitFor({ timeout: 8000 });
   h.expect(/Downspout 3x4/.test(await tid("pdf-check-noPrice").innerText()), "the «нет цены» line by name");
   h.expect((await tid("pdf-check-force").count()) === 0, "no «Всё равно скачать PDF» while a line has no price");
   h.expect((await tid("pdf-check-edit").count()) === 1, "«Изменить смету» is the way out");
-  await p.waitForTimeout(1000); // a PDF would print 250 ms after the press (estimatePdf.ts) — nothing must come
-  h.expect(!(await pdfMade()), "no PDF with a «нет цены» line");
+  // a PDF would open the document view right after the press — nothing must come within 1 s
+  h.expect(!(await docShown(1000)), "no PDF with a «нет цены» line");
+  h.expect((await printCount(p)) === 0, "nothing printed with a «нет цены» line");
   await h.shot("blocked");
   await tid("pdf-check-edit").getByRole("button").click();
   await p.waitForURL(/\/estimate\/new\?id=e-e2e-166a/, { timeout: 8000 });
 
   // only a test price: confirm → the PDF
   await h.go("/estimate/e-e2e-166b");
-  await capture();
+  await watchPrint(p);
   await pressPdf();
   await tid("pdf-check-review").waitFor({ timeout: 8000 });
   h.expect((await tid("pdf-check-testPrice").count()) === 1, "the sample price is listed");
-  h.expect(!(await pdfMade()), "no PDF before the confirmation");
+  h.expect((await p.getByTestId("doc-view").count()) === 0, "no PDF before the confirmation");
   await h.shot("review");
   await tid("pdf-check-force").getByRole("button").click();
-  await p.waitForFunction(() => !!window.__pdf, null, { timeout: 5000 });
-  const pdf = await pdfMade();
+  const pdf = await openedDoc(p, "Gutter 5in K");
   h.expect(/Gutter 5in K/.test(pdf), "the PDF has the estimate");
   h.expect(!/Тестовая цена|Test price|Precio de prueba|Из замера|From measurement/.test(pdf), "no module marks in the PDF"); // i18n-old: ok — the old words must be absent
   h.expect((await tid("pdf-check").count()) === 0, "the check closed with the PDF");
+  h.expect((await printCount(p)) === 0, "nothing printed by itself");
+  await closeDoc(p);
 
   // sent, not signed: the same check
   await h.go("/estimate/e-e2e-166d");
-  await capture();
+  await watchPrint(p);
   await pressPdf();
-  await p.waitForFunction(() => !!window.__pdf, null, { timeout: 5000 });
+  await openedDoc(p);
   h.expect((await tid("pdf-check").count()) === 0, "a sent estimate with only a sample price: no reminder again (#1873)");
+  await closeDoc(p);
 
   // signed: a copy of what was signed, no check
   await h.go("/estimate/e-e2e-166c");
-  await capture();
+  await watchPrint(p);
   await pressPdf();
-  await p.waitForFunction(() => !!window.__pdf, null, { timeout: 5000 });
+  await openedDoc(p);
   h.expect((await tid("pdf-check").count()) === 0, "a signed estimate's PDF has no check");
+  h.expect((await printCount(p)) === 0, "nothing printed by itself");
+  await closeDoc(p);
 };

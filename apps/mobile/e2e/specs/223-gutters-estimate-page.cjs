@@ -9,6 +9,7 @@
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
 const { freeLead, autoEstimateOf, skipLength, openView, backToCanvas, pressWhenStill, enableGutters } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const DB_KEY = "octo.db.v5";
 const TOKEN = "e2e223gutterpage0000000000000001";
 
@@ -66,33 +67,18 @@ exports.run = async (h) => {
     );
     localStorage.setItem(k, JSON.stringify(s));
   }, [DB_KEY, eid]);
-  // the estimate PDF: the page after the lines (the web prints from a hidden frame: read the new frame)
+  // the estimate PDF: the page after the lines (the web shows it in the document view, #4821: read the view's document)
   await h.go(`/estimate/${eid}`);
-  await p.evaluate(() => {
-    for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-    const add = document.body.appendChild.bind(document.body);
-    document.body.appendChild = (el) => {
-      const r = add(el);
-      if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-      return r;
-    };
-  });
+  await watchPrint(p);
   await estAct(p, "pdf");
-  // a module's word may ask first (the check before the PDF, C5): then «Всё равно»; else the PDF prints at once
-  const printedOrAsked = () =>
-    p.waitForFunction(
-      () =>
-        [...document.querySelectorAll("iframe:not([data-seen])")].some((x) => x.contentDocument?.body?.innerHTML.includes("Gutter drawing")) ||
-        !!document.querySelector('[data-testid="pdf-check-force"]'),
-      null,
-      { timeout: 8000 },
-    );
-  await printedOrAsked();
+  // a module's word may ask first (the check before the PDF, C5): then «Всё равно»; else the PDF opens at once
+  await p.waitForFunction(() => !!document.querySelector('[data-testid="doc-view"]') || !!document.querySelector('[data-testid="pdf-check-force"]'), null, { timeout: 8000 });
   if (await tid("pdf-check-force").count()) await pressWhenStill(tid("pdf-check-force").getByRole("button"));
-  await p.waitForFunction(() => [...document.querySelectorAll("iframe:not([data-seen])")].some((x) => x.contentDocument?.body?.innerHTML.includes("Gutter drawing")), null, { timeout: 8000 });
-  const pdf = await p.evaluate(() => [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("Gutter drawing")).contentDocument.documentElement.outerHTML);
+  const pdf = await openedDoc(p, "Gutter drawing");
   h.expect(/class="attach"/.test(pdf) && /<svg/.test(pdf) && !/Scale: /.test(pdf), "the estimate PDF: the drawing's page with the sheet, no scale bar (#4333)"); // i18n-old: ok — «Scale» must be absent
   h.expect(pdf.indexOf("Gutter drawing") > pdf.indexOf('class="sigs"'), "after the signatures");
+  h.expect((await printCount(p)) === 0, "the estimate PDF: nothing printed by itself");
+  await closeDoc(p);
 
   // the client page /p/ (demo: the estimate gets a link)
   await p.evaluate(([k, id, tok]) => {

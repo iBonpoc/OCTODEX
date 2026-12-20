@@ -4,9 +4,10 @@
  *   client's language (a draft for nobody: the company's language, en in the US);
  * - «PDF бригаде»: the drawing, «По стене» / «По лицевой», the corner, the parts — in the language of the app of the one who opens
  *   it (ru here; founder 02.12, #3524: «внутри приложения каждый видит на своём языке интерфейса»), no $.
- * The web prints from a hidden frame: the spec catches the frame's HTML instead of the print dialog.
+ * The web shows the document in the document view (#4821): the spec reads the view's HTML, nothing prints by itself.
  */
 const { skipLength, openView, docsFor, enableGutters } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -23,37 +24,8 @@ exports.run = async (h) => {
     await p.mouse.up();
     await skipLength(p);
   };
-  /** the next frame printed: its HTML. The print dialog is not opened (print is replaced as the frame comes in), and the
-   *  HTML is read from the new frame itself — the frame's window can be replaced after it is added (about:blank), so
-   *  a replaced print alone sometimes never fired (820 light under load, merge of #726) */
-  const catchPrint = () =>
-    p.evaluate(() => {
-      window.__pdf = null;
-      for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-      if (window.__printHooked) return;
-      window.__printHooked = true;
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => {
-        const r = add(el);
-        if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-        return r;
-      };
-    });
-  /** a new frame with the drawing in it, within `ms` */
-  const framed = (ms) =>
-    p
-      .waitForFunction(
-        () => {
-          const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg"));
-          if (f) window.__pdf = f.contentDocument.documentElement.outerHTML;
-          return !!window.__pdf;
-        },
-        null,
-        { timeout: ms },
-      )
-      .then(() => true, () => false);
-  /** the button where it stays: the review slides in, and a press on a button still moving is cancelled (no frame at all,
-   *  1 run in ~40 under load: «no frames») — so wait for it to stand, press, and press again only if nothing was printed */
+  /** the button where it stays: the review slides in, and a press on a button still moving is cancelled — so wait for it to
+   *  stand, press; the document view (#4821) shows the drawing, nothing prints; its HTML, the view closed again */
   const printVia = async (id, what) => {
     await docsFor(p, id); // #2989: the crew's documents are in «⋯ → Документы бригады»
     const btn = tid(id).getByRole("button");
@@ -64,17 +36,12 @@ exports.run = async (h) => {
       box = now;
       await p.waitForTimeout(100);
     }
-    await catchPrint();
-    let ok = false;
-    for (let i = 0; i < 3 && !ok; i++) {
-      await btn.click();
-      ok = await framed(i < 2 ? 3000 : 8000);
-    }
-    if (!ok) {
-      const seen = await p.evaluate(() => [...document.querySelectorAll("iframe")].map((f) => `${f.dataset.seen ? "old" : "new"}:${(f.contentDocument?.body?.innerHTML ?? "-").length}`).join(","));
-      throw new Error(`${what}: no printed frame after 3 presses (${seen || "no frames"})`);
-    }
-    return p.evaluate(() => window.__pdf);
+    await watchPrint(p);
+    await btn.click();
+    const html = await openedDoc(p, "<svg", 10000);
+    h.expect((await printCount(p)) === 0, `${what}: nothing printed by itself`);
+    await closeDoc(p);
+    return html;
   };
 
   await h.go("/company/modules/gutters");
