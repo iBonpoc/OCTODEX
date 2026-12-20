@@ -23,6 +23,9 @@ import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet"
 import { callPlaceForClient } from "@/features/comms/comms";
 import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
+import { mainLabel } from "@/features/card/barStep";
+import { clientMain } from "@/features/card/mainAction";
+import { useEnRoute } from "@/features/card/useEnRoute";
 import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
@@ -63,7 +66,7 @@ export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" 
 export function ClientObject({ c, section, onSection, back }: { c: Customer; section: ClientSectionKey; onSection: (k: ClientSectionKey) => void; back: () => void }) {
   const store = useStore();
   const { db, role } = store;
-  const { t, money } = useI18n();
+  const { t, money, moneyWhole } = useI18n();
   const toast = useToast();
   const f = useClientFacts(c);
   const { r, office, status } = f;
@@ -131,28 +134,34 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const nowJob = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.job : undefined;
   const nowEst = nowJob ? r.estimates.find((e) => e.id === nowJob.estimateId) : undefined;
   const depositPaid = !!nowJob && jobChain(nowJob, nowEst, r.invoices).some((x) => x.key === "deposit" && x.done);
-  const mainStep: MainAction | undefined = !step
+  // «Выезжаю» — the one handler of every card (features/card/useEnRoute): the question, the visit's step, the SMS to the client
+  const tripVisit = step?.kind === "trip" ? db.visits.find((v) => v.id === step.visitId) : undefined;
+  const enRoute = useEnRoute(tripVisit);
+  // ONE source of the step's kind (clientMain: the ladder → the template's action); the words are the template's (card.main.*)
+  const act = clientMain(step);
+  const mainStep: MainAction | undefined = !step || !act
     ? undefined
     : (() => {
         const testID = stepTestID(step);
+        const word = mainLabel(t as never, act, moneyWhole);
         switch (step.kind) {
           case "pay":
-            return { testID, label: t("w2b.client.pay"), reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(step.href as Href) };
           case "bill":
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
-            return { testID, label: t("inv.issue"), reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
           case "send":
             return { testID, label: t("cc.next.send"), reason: t("cc.why.send", { n: docNo(step.estimate) }), onPress: () => router.push(step.href as Href) };
           case "estimate":
-            return { testID, label: t("est.new"), reason: r.estimates.length ? undefined : t("cc.why.estimate"), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: r.estimates.length ? undefined : t("cc.why.estimate"), onPress: () => router.push(step.href as Href) };
           case "restore":
-            return { testID, outline: true, label: t("proto.client.restore"), reason: t("proto.client.restoreWhy"), onPress: () => toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "active")) };
+            return { testID, outline: true, label: word, reason: t("proto.client.restoreWhy"), onPress: () => toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "active")) };
           case "trip":
-            return { testID, label: t("proto.client.trip"), reason: t("proto.client.tripWhy"), onPress: () => router.push(`/visit/${step.visitId}`) };
+            return { testID, label: word, reason: t("proto.client.tripWhy"), onPress: () => enRoute.run(tripVisit, { customerId: c.id, tel }) };
           case "remind":
             return { testID, label: t("proto.client.remindEstimate"), reason: t("proto.client.remindWhy", { n: docNo(step.estimate) }), onPress: () => router.push(`/estimate/${step.estimate.id}`) };
           case "tellTime":
-            return { testID, label: t("proto.client.tellTime"), reason: t("proto.client.tellTimeWhy"), onPress: () => sms() };
+            return { testID, label: word, reason: t("proto.client.tellTimeWhy"), onPress: () => sms() };
         }
       })();
 
@@ -272,6 +281,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
 
   return (
     <>
+      {enRoute.sheet}
       <ObjectScreen<ClientSectionKey>
         testID="client-screen"
         back={back}

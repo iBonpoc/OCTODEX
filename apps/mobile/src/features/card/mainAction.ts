@@ -25,6 +25,7 @@ import { canPlan } from "@/features/schedule";
 import { buttonNeed } from "@/ui/pairLayout";
 import type { Lead } from "@/data/types";
 import type { LeadTurn } from "@/features/leads";
+import type { ClientMainStep } from "@/features/client/nextStep";
 import { leadStepOf, type LeadStep } from "@/features/lead/leadRows";
 
 export type CardKind = "lead" | "estimate" | "job" | "invoice" | "client";
@@ -35,6 +36,7 @@ export type MainAction =
   // the lead's own ladder (#4810 part 2): the turn the card is in — the client wrote / called, who is not served, what next, waiting, a task, snoozed, closed
   | { key: "reply" }
   | { key: "call_back" }
+  | { key: "tell_time" }
   | { key: "open_client" }
   | { key: "next" }
   | { key: "low_or_wait" }
@@ -279,25 +281,33 @@ export function invoiceMain(f: InvoiceFacts): MainAction | null {
 }
 
 /* ---------- client ---------- */
-export interface ClientFacts {
-  role: Role;
-  status: CustomerStatus;
-  /** a visit of this client starts within the next 2 h and this person is on it */
-  visitSoonOnIt: boolean;
-  debtCents: number;
-  /** the person may make an estimate here (access.canMakeEstimateAt) */
-  canEstimate: boolean;
-}
 /**
- * archived → Restore (office); do_not_service → none (no new work — the hint says why); visit in the next 2 h, on it →
- * On my way; debt → Collect $X (never for a tech: the client's debt is not his); else New estimate.
+ * The client's main step is the ladder of the client card (`features/client/nextStep.ts`: `clientNextStep` — money first, the signed job
+ * to bill, a draft to send, a new estimate — and `clientMainStep` — the card's own: restore (archive), none («do not service»), the
+ * tech's trip, tell the time, remind about the estimate). ONE source (rule 34): `clientMain` only says which template action each
+ * step is; the card gives the handlers and the reason. A state the ladder gives no step for (do not service, a tech without a
+ * visit) — none.
  */
-export function clientMain(f: ClientFacts): MainAction | null {
-  if (f.status === "archived") return isOffice(f.role) ? { key: "restore" } : null;
-  if (f.status === "do_not_service") return null;
-  if (f.visitSoonOnIt) return { key: "on_my_way" };
-  if (f.debtCents > 0 && !isTech(f.role)) return { key: "collect", cents: f.debtCents };
-  return f.canEstimate ? { key: "new_estimate" } : null;
+export function clientMain(step: ClientMainStep | null): MainAction | null {
+  if (!step) return null;
+  switch (step.kind) {
+    case "pay":
+      return { key: "collect", cents: step.owesCents };
+    case "bill":
+      return { key: "create_invoice" };
+    case "send":
+      return { key: "send" };
+    case "estimate":
+      return { key: "new_estimate" };
+    case "restore":
+      return { key: "restore" };
+    case "trip":
+      return { key: "on_my_way" };
+    case "remind":
+      return { key: "remind" };
+    case "tellTime":
+      return { key: "tell_time" };
+  }
 }
 
 /* ---------- label ---------- */
