@@ -96,7 +96,7 @@ import { companyToday, setZone } from "@/features/zone";
 import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
-import { keepQueuedRecords } from "./recordOverlay";
+import { keepQueuedRecords, touchedBy } from "./recordOverlay";
 import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
@@ -1070,8 +1070,8 @@ export function StoreProvider({
         // #1431: a photo's file on this phone and why the cloud refused it — only the phone knows them
         // #812 (G-13): my module changes still in the queue (stuck) lie over the read — a stuck edit of a drawing does not vanish
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
-        // #4984: my core records whose one-record change still waits — the phone's copy (a stuck edit does not vanish, a removal does not
-        // come back); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
+        // #4984 / #5001: the core records my waiting ops changed — the phone's copy, all of an op's records together (a stuck edit does
+        // not vanish, a removal does not come back, a payment keeps its invoice); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
         const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? base : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
@@ -1681,7 +1681,9 @@ export function StoreProvider({
         oid = uid();
         // an upsert that cannot tell «new» by itself: what it makes is what was not on the phone before (outboxDeps)
         const made = madeOnQueue(op, prev);
-        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}) };
+        // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
+        const touched = touchedBy(prev, next);
+        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), touched };
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
           replaced = outboxRef.current[at]!;

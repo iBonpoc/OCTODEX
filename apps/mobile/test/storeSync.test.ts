@@ -1045,7 +1045,8 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
   });
   it("#4984: a stuck edit of a client keeps the phone's name over the read; a stuck removal of an event does not come back", async () => {
     const STUCK = { fails: 3, failSince: new Date(Date.now() - 20 * 60_000).toISOString(), stuck: true };
-    seedOutbox(q("A", { k: "customer.update", id: U(21), name: "Ann (the phone)" }, STUCK), q("B", { k: "calendarEvent.remove", id: U(22) }, STUCK));
+    // #5001: the phone wrote the records each op's mutation changed (`touched`) when it queued them
+    seedOutbox(q("A", { k: "customer.update", id: U(21), name: "Ann (the phone)" }, { ...STUCK, touched: { customers: { [U(21)]: "keep" } } }), q("B", { k: "calendarEvent.remove", id: U(22) }, { ...STUCK, touched: { calendarEvents: { [U(22)]: "gone" } } }));
     const s0 = makeSeed();
     const c0 = s0.customers[0]!;
     const shape = (name: string, events: object[]) => ({ ...s0, customers: [{ ...c0, id: U(21), name }, ...s0.customers.slice(1)], calendarEvents: events } as never);
@@ -1066,6 +1067,121 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     const d = v(r).db as unknown as { customers: { id: string; name: string }[]; calendarEvents?: { id: string }[] };
     expect(d.customers.find((c) => c.id === U(21))?.name).toBe("Ann (the phone)");
     expect((d.calendarEvents ?? []).map((e) => e.id)).not.toContain(U(22));
+  });
+  /** #5001: the store's own actions and data (the full value, not the narrowed one above) */
+  type Full = {
+    db: import("../src/data/types").DB;
+    recordPayment: (invoiceId: string, cents: number, method: "cash") => unknown;
+    mergeCustomers: (keepId: string, dropId: string) => unknown;
+    convertLead: (leadId: string, text: string) => unknown;
+    saveJobLine: (line: Omit<import("../src/data/types").JobLineItem, "totalCents">, isNew: boolean) => unknown;
+    assignVisit: (visitId: string, userIds: string[]) => unknown;
+  };
+  const f = (r: Root<P>) => valueOf(r) as unknown as Full;
+  /** #5001: the op of a real action fails «not now» three times over 10 minutes — stuck (the clock moved, not waited) */
+  const stuckNow = async (r: Root<P>) => {
+    const real = Date.now();
+    const spy = vi.spyOn(Date, "now");
+    try {
+      for (const ahead of [0, 60_000, 11 * 60_000]) {
+        spy.mockReturnValue(real + ahead);
+        await pass(r);
+        server.sends.at(-1)?.d.reject(timeout());
+        await settle();
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  it("#5001 (money): a stuck payment keeps the invoice paid over the read — the payment and the invoice together", async () => {
+    const r = await start();
+    const inv = f(r).db.invoices.find((i) => i.totalCents > (i.paidCents ?? 0))!;
+    const before = { invoices: f(r).db.invoices, payments: f(r).db.payments };
+    f(r).recordPayment(inv.id, inv.totalCents - (inv.paidCents ?? 0), "cash");
+    await settle();
+    const paid = f(r).db.payments.find((p) => p.invoiceId === inv.id && !before.payments.includes(p))!;
+    await stuckNow(r);
+    expect(v(r).stuckOps.map((o) => o.kind)).toEqual(["payment.record"]);
+    void v(r).refresh();
+    await settle();
+    // the server has not got the payment
+    server.loads.at(-1)!.resolve({ ...makeSeed(), invoices: before.invoices, payments: before.payments } as never);
+    await settle();
+    const d = f(r).db;
+    expect(d.payments.map((p) => p.id)).toContain(paid.id);
+    expect(d.invoices.find((i) => i.id === inv.id)!.paidCents).toBe(inv.totalCents);
+    // conditions 1 and 4: the queue holds the ids of exactly what the payment changed — no record copies, no other list
+    const item = (stored() as unknown as { op: { k: string }; touched?: Record<string, Record<string, string>> }[]).find((x) => x.op.k === "payment.record")!;
+    expect(item.touched).toEqual({ invoices: { [inv.id.toLowerCase()]: "keep" }, payments: { [paid.id.toLowerCase()]: "keep" } });
+  });
+  it("#5001 (merge): a stuck merge — the dropped client stays merged, its estimates stay with the kept one", async () => {
+    const r = await start();
+    const est0 = f(r).db.estimates[0]!;
+    const drop = f(r).db.customers.find((c) => c.id === est0.customerId);
+    const keep = f(r).db.customers.find((c) => c.id !== est0.customerId);
+    const theirs = f(r).db.estimates.filter((e) => e.customerId === drop!.id).map((e) => e.id);
+    const server0 = makeSeed();
+    f(r).mergeCustomers(keep!.id, drop!.id);
+    await settle();
+    await stuckNow(r);
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(server0 as never); // the server has not merged them
+    await settle();
+    const d = f(r).db;
+    expect(v(r).stuckOps.map((o) => o.kind)).toEqual(["customer.merge"]);
+    expect((d.customers.find((c) => c.id === drop!.id) as { mergedIntoId?: string } | undefined)?.mergedIntoId).toBe(keep!.id);
+    expect(theirs.length).toBeGreaterThan(0);
+    for (const id of theirs) expect(d.estimates.find((e) => e.id === id)?.customerId).toBe(keep!.id);
+  });
+  it("#5001 (several records): a stuck lead conversion — the lead won, its new client, address and note together", async () => {
+    const r = await start();
+    const server0 = makeSeed();
+    const lead = f(r).db.leads.find((l) => l.status !== "won" && !l.customerId)!;
+    f(r).convertLead(lead.id, "Signed at the door");
+    await settle();
+    const won = f(r).db.leads.find((l) => l.id === lead.id)!;
+    await stuckNow(r);
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(server0 as never);
+    await settle();
+    const d = f(r).db;
+    expect(d.leads.find((l) => l.id === lead.id)?.status).toBe("won");
+    expect(d.customers.map((c) => c.id)).toContain(won.customerId);
+    expect(d.properties.map((p) => p.id)).toContain(won.propertyId);
+    expect(d.notes.some((n) => n.subjectId === won.customerId && n.body === "Signed at the door")).toBe(true);
+  });
+  it("#5001 (lines and sums): a stuck job line — the line and the job's sum together", async () => {
+    const r = await start();
+    const server0 = makeSeed();
+    const job = f(r).db.jobs.find((j) => !j.estimateId) ?? f(r).db.jobs[0]!;
+    f(r).saveJobLine({ id: U(31), jobId: job.id, position: 99, name: "Extra downspout", quantity: "2", unitPriceCents: 2500, taxable: false }, true);
+    await settle();
+    const phoneJob = f(r).db.jobs.find((j) => j.id === job.id)!;
+    expect(phoneJob).not.toBe(job);
+    await stuckNow(r);
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(server0 as never);
+    await settle();
+    const d = f(r).db;
+    expect((d.jobLines ?? []).find((l) => l.id === U(31))?.totalCents).toBe(5000);
+    expect(d.jobs.find((j) => j.id === job.id)).toEqual(phoneJob);
+  });
+  it("#5001 (a visit's people): a stuck removal of a tech from a visit — the visit keeps the phone's people", async () => {
+    const r = await start();
+    const server0 = makeSeed();
+    const visit = f(r).db.visits.find((x) => (x.assigneeIds ?? []).length > 0 || x.techId)!;
+    f(r).assignVisit(visit.id, []);
+    await settle();
+    const phoneVisit = f(r).db.visits.find((x) => x.id === visit.id)!;
+    await stuckNow(r);
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(server0 as never);
+    await settle();
+    expect(f(r).db.visits.find((x) => x.id === visit.id)).toEqual(phoneVisit);
   });
   it("an op that can still go holds the reload, as before", async () => {
     seedOutbox(ev("X", 1, { stuck: true, fails: 3, failSince: AGO }), ev("Y", 2));

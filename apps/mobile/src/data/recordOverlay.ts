@@ -1,58 +1,78 @@
 /**
- * #4984 (G-13 for the core's records, К1): a read from the server must not hide a change of mine to a core record that still waits
- * in the queue (a «stuck» op does not hold the read, docs/specs/23 §3) — the edit of a client, a lead, an event, a task, a note
- * vanished from the screen until it went, and a stuck removal brought the record back.
+ * #4984 + #5001 (G-13 for the core's records, К1): a read from the server must not hide a change of mine to a core record that
+ * still waits in the queue (a «stuck» op does not hold the read, docs/specs/23 §3) — the edit of a client vanished from the screen
+ * until it went, a stuck removal brought the record back, a stuck payment showed the invoice unpaid.
  *
- * ONLY the ops of the table below — each changes ONE record of one list (and, for a lead's step, its own activity) and no money —
- * and ONLY while every core op of mine in the queue is one of them (any other waiting: nothing is laid over).
- * Every other op is as before (not laid over): money (a payment and its invoice, a deposit, a visit's payment), a merge of clients,
- * ops that make several records at once (a lead converted / booked / linked, a client created, a job scheduled, an estimate
- * approved), lines and change orders with the job's sum, the catalog (its price the server recounts) — #5001 (PR 2): laid over
- * half, they would show a state that never was (review of #4998).
+ * WHICH records: the ones the op's own mutation changed on the phone — `touchedBy(prev, next)`, written into the queue item by
+ * `mutate` (store.tsx) when the op is queued (`OwnedItem.touched`). So a payment holds its invoice, a merge every record it moved,
+ * a lead converted its client, address, job and visit, a job line the job's sum and the other lines `recount` changed — all of
+ * them together, never half of them (review of #4998: half of a change shows a state that never was). Stage 0: #5001, comment
+ * 7894800813; the director's conditions (shift 65): by reference only, ids only in the queue, an item without `touched` (queued by
+ * an older build or outside `mutate`) — nothing is laid over (as before #4984).
  *
  * The last op of mine about a record (the queue's order) decides: a removal — out of the read; any other — the phone's copy (made
  * on the phone and not on the server yet — added); not on the phone at all — as read (a phone that has not read the company yet must
- * not lose it). What goes to the server does not change.
+ * not lose it). What goes to the server does not change. Refused / dropped / taken back — the op leaves the queue and its records
+ * are the server's at the next read (the «не сохранено» card compares with the server's copy, `clientConflict`).
  * The cost (accepted, director of shift 65): while my change of a record waits, another person's change of THAT record is not
- * seen; the read after my change goes shows both. Not here: the module data (#812), the photos (#4982), a change of role (`fresh`),
- * the company plan parked (`keepWhilePlanParked` keeps the phone's copy already, #4722).
+ * seen; the read after my change goes shows both. Not here: the module data (#812), the photos (#4982) — own layers; a change of
+ * role (`fresh`) and the company plan parked (`keepWhilePlanParked`, #4722) — store.tsx lays nothing over.
  */
-import type { Op } from "@/cloud/ops";
 import type { DB } from "./types";
-import type { OwnedItem, Owner } from "./outboxOwner";
+import type { OwnedItem, Owner, Touched } from "./outboxOwner";
 import { mineOf } from "./outboxOwner";
 
-type List = "customers" | "leads" | "activities" | "calendarEvents" | "tasks" | "notes" | "properties";
-type Act = "keep" | "gone";
-type Touch = [List, string | undefined, Act];
-type By<K extends Op["k"]> = (o: Extract<Op, { k: K }>) => Touch[];
+type Rec = Record<string, unknown>;
+const idOf = (r: unknown) => (r && typeof r === "object" && typeof (r as Rec).id === "string" ? ((r as Rec).id as string).toLowerCase() : undefined);
 
-/** op → the records it changes (one list each); an op not here is not laid over */
-const TABLE: { [K in Op["k"]]?: By<K> } = {
-  "customer.update": (o) => [["customers", o.id, "keep"]],
-  "customer.tags": (o) => [["customers", o.id, "keep"]],
-  "lead.add": (o) => [["leads", o.id, "keep"]],
-  "lead.update": (o) => [["leads", o.id, "keep"]],
-  "lead.close": (o) => [["leads", o.leadId, "keep"], ["activities", o.activityId, "keep"]],
-  "lead.reopen": (o) => [["leads", o.leadId, "keep"], ["activities", o.activityId, "keep"]],
-  "lead.assign": (o) => [["leads", o.leadId, "keep"], ["activities", o.activityId, "keep"]],
-  "calendarEvent.save": (o) => [["calendarEvents", o.event?.id, "keep"]],
-  "calendarEvent.remove": (o) => [["calendarEvents", o.id, "gone"]],
-  "task.save": (o) => [["tasks", o.task?.id, "keep"]],
-  "note.add": (o) => [["notes", o.id, "keep"]],
-  "note.update": (o) => [["notes", o.id, o.deleted ? "gone" : "keep"]],
-  "property.update": (o) => [["properties", o.id, "keep"]],
-  "property.save": (o) => [["properties", o.property?.id, "keep"]],
-};
+/**
+ * The records a mutation changed: in every list of the store (an array of records with an `id`) that is not the same array, a
+ * record that is not the same object — «keep», one gone — «gone». By reference only (the store's mutations copy what they
+ * change and keep the rest): O(n) of the changed lists, no deep comparison. Not arrays (`moduleData`, `prefs`) — not looked at.
+ */
+export function touchedBy(prev: DB, next: DB): Touched {
+  const out: Touched = {};
+  const p = prev as unknown as Rec;
+  const n = next as unknown as Rec;
+  for (const list of Object.keys(n)) {
+    const after = n[list];
+    const before = p[list];
+    if (after === before || !Array.isArray(after)) continue;
+    const was = new Map<string, unknown>();
+    if (Array.isArray(before)) for (const r of before) { const id = idOf(r); if (id) was.set(id, r); }
+    const acts: Record<string, "keep" | "gone"> = {};
+    const seen = new Set<string>();
+    for (const r of after) {
+      const id = idOf(r);
+      if (!id) continue;
+      seen.add(id);
+      if (was.get(id) !== r) acts[id] = "keep";
+    }
+    for (const id of was.keys()) if (!seen.has(id)) acts[id] = "gone";
+    if (Object.keys(acts).length) out[list] = acts;
+  }
+  // a list the mutation took away whole (never done today) — its records gone
+  for (const list of Object.keys(p)) {
+    if (list in n || !Array.isArray(p[list])) continue;
+    const acts: Record<string, "keep" | "gone"> = {};
+    for (const r of p[list] as unknown[]) { const id = idOf(r); if (id) acts[id] = "gone"; }
+    if (Object.keys(acts).length) out[list] = acts;
+  }
+  return out;
+}
 
-/** the ops laid over (for the test: every other kind is not) */
-export const LAID_OVER: ReadonlySet<string> = new Set(Object.keys(TABLE));
-
-type Row = { id?: unknown };
-const idOf = (r: unknown) => (r && typeof r === "object" && typeof (r as Row).id === "string" ? ((r as Row).id as string).toLowerCase() : undefined);
+/** two items folded into one (outboxCoalesce): every record of both, the newer's word last */
+export function mergeTouched(older: Touched | undefined, newer: Touched | undefined): Touched | undefined {
+  if (!older || !newer) return undefined; // one of them unknown: the whole is unknown (nothing laid over while it waits)
+  const out: Touched = {};
+  for (const t of [older, newer]) for (const [list, acts] of Object.entries(t)) out[list] = { ...(out[list] ?? {}), ...acts };
+  return out;
+}
 
 /** ops laid over by their own layer (#812 the modules, #4982 the photos) — they do not stop this one */
 const OWN_LAYER = new Set(["module.op", "photo.add", "photo.remove", "photo.retry", "photo.stage", "file.add", "file.send"]);
+/** queued outside `mutate` and changing no record of a list (store.tsx setLocationConsent: `location`) — they do not stop it */
+const NO_RECORD = new Set(["me.location"]);
 
 /**
  * Fields only the read may say, never the phone's copy (review of #4998 by shift 65): a property's gate code comes from
@@ -74,26 +94,21 @@ function withReadOnly(list: string, mine: unknown, read: unknown): unknown {
 }
 
 export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null): DB {
-  const mine = mineOf(outbox, who);
-  // second review of #4998: the phone's row carries every change of mine to it — also one of an op NOT in the table (a lead
-  // converted, a client merged or created, a job made): laid over, it would point at records the read has not. While any such op of
-  // mine waits, nothing is laid over (as before #4984); #5001 lays those over whole
-  if (mine.some((it) => !TABLE[it.op.k] && !OWN_LAYER.has(it.op.k))) return next;
-  const last = new Map<List, Map<string, Act>>();
-  for (const it of mine) {
-    const by = TABLE[it.op.k] as By<Op["k"]> | undefined;
-    if (!by) continue;
-    for (const [list, id, act] of by(it.op as never)) {
-      if (typeof id !== "string" || !id) continue;
-      const m = last.get(list) ?? new Map<string, Act>();
-      m.set(id.toLowerCase(), act);
+  const mine = mineOf(outbox, who).filter((it) => !OWN_LAYER.has(it.op.k) && !NO_RECORD.has(it.op.k));
+  // an item of mine whose records are not known (an older build queued it): its traces are in the phone's rows — nothing is laid
+  // over while it waits (as before #4984)
+  if (mine.some((it) => !it.touched)) return next;
+  const last = new Map<string, Map<string, "keep" | "gone">>();
+  for (const it of mine)
+    for (const [list, acts] of Object.entries(it.touched!)) {
+      const m = last.get(list) ?? new Map<string, "keep" | "gone">();
+      for (const [id, act] of Object.entries(acts)) m.set(id.toLowerCase(), act);
       last.set(list, m);
     }
-  }
   if (!last.size) return next;
   let out: DB | null = null;
-  const n = next as unknown as Record<List, unknown[] | undefined>;
-  const p = prev as unknown as Record<List, unknown[] | undefined>;
+  const n = next as unknown as Rec;
+  const p = prev as unknown as Rec;
   for (const [list, acts] of last) {
     const read = n[list];
     const phoneList = p[list];
