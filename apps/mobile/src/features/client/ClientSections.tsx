@@ -8,6 +8,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { propertySub } from "@/features/addressLine";
 import { creditLeft } from "@/features/payments/creditNote";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
@@ -768,7 +769,7 @@ function PlaceCard({ p, n, f, onRoute, onCall, onSms }: { p: Property; n: number
         lead={{ icon: "home2" }}
         // the one address rule (propertyTitle: «77 Maple Dr, #3») — never a line of its own here
         title={propertyTitle(p)}
-        subtitle={[p.place ? [p.place.city, [p.place.state, p.place.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : p.city, p.stories ? tn("ov3068.stories", p.stories, { n: p.stories }) : null].filter(Boolean).join(" · ")}
+        subtitle={[propertySub(p), p.stories ? tn("ov3068.stories", p.stories, { n: p.stories }) : null].filter(Boolean).join(" · ")}
         actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }]}
         onPress={open}
       />

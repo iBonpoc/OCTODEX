@@ -32,3 +32,20 @@ export function addressRest(first: string | undefined, ...rest: (string | undefi
     .filter((x) => x && !have.has(x.toLowerCase()))
     .join(", ");
 }
+
+/** a lead's place as the screens show it (#4879): `full` one line; `title` the street (else the town); `sub` what the title does not say — the town and «ST zip», each once */
+export function leadPlace(l: { address?: string; city?: string; state?: string; zip?: string }): { full: string; title?: string; sub?: string } {
+  const stateZip = [l.state, l.zip].filter(Boolean).join(" ");
+  const title = l.address || l.city || undefined;
+  return {
+    full: joinAddress(l.address, l.city, stateZip) ?? "",
+    title,
+    sub: addressRest(title, l.city, stateZip) || undefined,
+  };
+}
+
+/** a client property's second line (#4879): the town and «ST zip» it has, minus what its street already says */
+export function propertySub(p: { address?: string; city: string; place?: { city: string; state?: string; zip?: string } }): string | undefined {
+  const rest = p.place ? addressRest(p.address || p.place.city, p.place.city, [p.place.state, p.place.zip].filter(Boolean).join(" ")) : addressRest(p.address, p.city);
+  return rest || undefined;
+}
