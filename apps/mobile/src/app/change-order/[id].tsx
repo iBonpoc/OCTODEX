@@ -22,6 +22,7 @@ import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
+import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -151,6 +152,8 @@ export default function ChangeOrderScreen() {
   const sub = sumCents([co.amountCents, -co.taxCents]);
   // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
   const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;
+  // the office's view of the job total — sums only to who sees money (the tech: none)
+  const jobTotal = showMoney ? changeOrderJobTotal(db, co, t, "office") : null;
   const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
   return (
     <ObjectScreen
@@ -229,6 +232,41 @@ export default function ChangeOrderScreen() {
             <T v="title" tabular>{signed(co.amountCents)}</T>
           </RowView>
         </Card>
+      ) : null}
+      {/* #4918 (CA B&P §7159): what the job total is made of around this change order — the same model as its PDF, the office's
+          words; the estimate is «Связано» below (one action, one place), an earlier change order opens itself */}
+      {jobTotal ? (
+        <>
+          <ListGroup title={t("inv.parts.title")} testID="co-job-total">
+            {jobTotal.rows.map((r) => (
+              <GroupRow
+                key={r.key}
+                compact
+                testID={`co-job-total-${r.kind === "co" ? `co-${r.id}` : r.kind}`}
+                lead={{ icon: r.kind === "base" ? "estimate" : r.kind === "total" ? "money" : "hammer" }}
+                title={r.name}
+                {...(r.number ? { subtitle: r.number } : {})}
+                wrap
+                value={r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents)}
+                {...(r.kind === "co" && r.id ? { chevron: true, onPress: () => router.push(`/change-order/${r.id}`) } : {})}
+              />
+            ))}
+            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? <GroupRow compact testID="co-job-total-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} /> : null}
+            {jobTotal.pay ? (
+              jobTotal.pay.creditDueCents > 0 ? (
+                <GroupRow compact testID="co-job-total-credit" lead={{ icon: "wallet" }} title={t("chg.tot.creditDue")} value={money(jobTotal.pay.creditDueCents)} />
+              ) : (
+                <GroupRow compact testID="co-job-total-left" lead={{ icon: "wallet" }} title={t("chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
+              )
+            ) : null}
+          </ListGroup>
+          {/* the document's number never breaks at its hyphen («INV-» / «0102»): a word joiner after it, as the PDF's .nw */}
+          {jobTotal.way ? (
+            <View testID="co-job-total-how">
+              <T v="caption" tone="mut">{payWayText(jobTotal.way, t, (jobTotal.way.number ?? "").replace(/-/g, "-\u2060"), "office")}</T>
+            </View>
+          ) : null}
+        </>
       ) : null}
       {/* the job is the header's «Работа ›» link: «Связано» holds what it does not say — the main estimate */}
       {/* not the tech's: the estimate's screen is the office's (crm review п.10) */}
