@@ -12,6 +12,7 @@ import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyle, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -399,8 +400,30 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
           : "",
     company,
     pageLabel: docPageLabel(t),
-    blocks: [key, partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t), reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work],
+    blocks: [key, partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t), reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work, jobTotalBlock(db, co, t)],
   });
+}
+
+/** #4918 (CA B&P §7159): «What the job total is made of» on the change order — the estimate, the approved change orders before
+ *  this one, this one, the new job total; then what is paid and what is left to pay of it (the payment schedule's change). The
+ *  word «договор» is not written (spec 82 §0а). Declined — none. Waiting — «if you approve». */
+function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): string {
+  const v = changeOrderJobTotal(db, co, t);
+  if (!v) return "";
+  const money = docMoney;
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
+  const pay = v.pay
+    ? (v.pay.paidCents > 0 ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
+      // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
+      (v.pay.creditDueCents > 0
+        ? `<div class="b">${esc(t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>`
+        : `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>`)
+    : "";
+  // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
+  const NUM = "\u0000";
+  const how = v.way ? `<div class="s">${esc(payWayText(v.way, t, NUM)).replace(NUM, `<span class="nw">${esc(v.way.number ?? "")}</span>`)}</div>` : "";
+  return block(t("inv.parts.title"), sumsList(rows, pay + how));
 }
 
 /** #4852 PR2 (DS §19.2б): the receipt, v7 — the key block «Payment received» with the balance left on the invoice, who paid and
