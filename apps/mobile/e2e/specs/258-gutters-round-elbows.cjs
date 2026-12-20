@@ -6,6 +6,7 @@
  * Finds things by testID; waits on what it checks (no pauses).
  */
 const { stands, docsFor, enableGutters } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -29,28 +30,11 @@ exports.run = async (h) => {
   await h.go("/module/gutters/view?m=e2e258");
   await tid("view-screen").waitFor({ timeout: 8000 });
   await stands(tid("view-head"));
-  await p.evaluate(() => {
-    window.__pdf = null;
-    for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-    const add = document.body.appendChild.bind(document.body);
-    document.body.appendChild = (el) => {
-      const r = add(el);
-      if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-      return r;
-    };
-  });
+  await watchPrint(p);
   await docsFor(p, "view-pdf-crew"); // #2989: in «⋯ → Документы бригады»
   await tid("view-pdf-crew").getByRole("button").click();
-  await p.waitForFunction(
-    () => {
-      const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg"));
-      if (f) window.__pdf = f.contentDocument.documentElement.outerHTML;
-      return !!window.__pdf;
-    },
-    null,
-    { timeout: 10000 },
-  );
-  const html = await p.evaluate(() => window.__pdf);
+  const html = await openedDoc(p, "<svg", 10000);
+  h.expect((await printCount(p)) === 0, "the crew's PDF: nothing printed by itself");
   // the elbow lines (#1766, #1800: a row is «<b>the supplier's name</b><br>properties | qty»): the corrugated rectangular one by
   // its style «A Elbow 75°», the round one by its angle «Round Elbow 75°» (one, «Расход v2») — never «A»; the plain 2×3 one has none (#1776)
   const rows = [...html.matchAll(/<td><b>([^<]*)<\/b>(?:<br>([^<]*))?<\/td><td class="r">([^<]*)<\/td>/g)]

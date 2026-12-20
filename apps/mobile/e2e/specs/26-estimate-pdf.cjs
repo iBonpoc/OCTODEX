@@ -1,27 +1,22 @@
 /**
  * Rule 7 (founder 05.11.2026, docs/specs/07 §2.1, wave E1): what goes to the client is in the CLIENT's language,
  * whatever the app language is. The app runs in Russian here; the client is English (company default), then Spanish.
- * Checks the estimate PDF (the HTML printed on the web), the client page /p/, and that the app itself stays Russian.
+ * Checks the estimate PDF (the HTML in the document view on the web), the client page /p/, and that the app itself stays Russian.
  */
 const { estAct } = require("../estimateMenu.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const TOKEN = "demo0handyman0estimate0000000001";
 
-/** capture the PDF HTML instead of opening the print dialog */
+/** the PDF's HTML from the document view (#4821: nothing prints by itself); the view is closed again */
 async function capturePdf(h, buttonName) {
-  await h.page.evaluate(() => {
-    window.__pdf = null;
-    const add = document.body.appendChild.bind(document.body);
-    document.body.appendChild = (el) => {
-      const r = add(el);
-      if (el.tagName === "IFRAME") el.contentWindow.print = () => { window.__pdf = el.contentDocument.documentElement.outerHTML; };
-      return r;
-    };
-  });
+  await watchPrint(h.page);
   // the estimate's own PDF lives in «⋯» (#1412); the client page's PDF is a button
   if (buttonName === "PDF") await estAct(h.page, "pdf");
   else await h.page.getByRole("button", { name: buttonName, exact: true }).last().click();
-  await h.page.waitForFunction(() => !!window.__pdf, null, { timeout: 5000 });
-  return h.page.evaluate(() => window.__pdf);
+  const html = await openedDoc(h.page);
+  h.expect((await printCount(h.page)) === 0, `«${buttonName}»: nothing printed by itself`);
+  await closeDoc(h.page);
+  return html;
 }
 
 async function setCompanyDocLanguage(h, lang) {

@@ -626,7 +626,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         // DS §12.13.0 part 2 (#4015 PR 5): the status and ONE fact of what next under the work's title («ⓘ Отправлена · Нет ответа
         // 5 дн») — what stood as the reason under the step; the sum moved to the summary (it was said here and on the step)
         // no step (signed and planned, declined): the day it was signed — the status always stands as one line under the title
-        subtitle={cardBar ? undefined : step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
+        // #4822: the fact line is off whenever the phone has the bar (its hint says the same) — not only on the doc section: the
+        // sign section hides the bar, and the line coming then pushed the sections strip down 35 (e2e 384, 4066)
+        subtitle={customer && footerOn ? undefined : step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
         statusLine
         actions={mods.map((a) => ({ icon: a.icon, label: t(a.labelKey), a11y: t(a.labelKey), onPress: () => modPress.press(a), testID: `est-act-${a.id}` }))}
         // on a phone the client's row is the bar's Call · Text · Route (also on «Подпись», where the bar gives the pad the whole screen)
