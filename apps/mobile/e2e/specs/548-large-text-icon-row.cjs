@@ -3,9 +3,10 @@
  * #4259 PR6: the lead's row of four captioned icons (`IconRow`) became the contact row (`ContactRow`) — what this spec guarded moved:
  * - the contact row `lead` (820/1280) or the card's bottom bar `lead-bar` (390, #4692): call · SMS · route stand on one line, inside the
  *   screen; the row keeps the phone (the bar has no phone — SPEC 18.12);
- * - the object's name and its status line under it (`lead-screen-subtitle`) do not cross.
+ * - the object's name, its status in the kind line over it (`lead-header-status`, #4822) and the fact line under it do not cross.
  */
 const { useFontScale } = require("../fontScale.cjs");
+const { objHead } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -26,9 +27,11 @@ exports.run = async (h) => {
   for (const b of boxes) h.expect(b.x >= 0 && b.x + b.width <= vw + 0.5, `a circle stays on the screen (${Math.round(b.x)}–${Math.round(b.x + b.width)} of ${vw})`);
   if (!phone) h.expect(/555-0170/.test(await row.innerText()), "the phone stays in the row");
 
-  // the name and the status line under it do not cross
+  // #4822: the status in the kind line over the name, the fact line under it — none of them crosses the name
+  const hd = await objHead(p, "lead-screen", "lead-header");
   const name = await p.getByTestId("screen-title").locator("visible=true").first().boundingBox();
-  const status = await p.getByTestId("lead-screen-subtitle").locator("visible=true").first().boundingBox();
-  h.expect(status.y >= name.y + name.height - 0.5, `the status line is under the name (${Math.round(status.y)} ≥ ${Math.round(name.y + name.height)})`);
+  const status = await p.getByTestId("lead-header-status").locator("visible=true").first().boundingBox();
+  h.expect(status.y + status.height <= name.y + 0.5, `the status is over the name (${Math.round(status.y + status.height)} ≤ ${Math.round(name.y)})`);
+  h.expect((hd.kicker === null || hd.row) && hd.above && hd.factUnder, `the kind line over the name, the status on its row, the fact under the name (${JSON.stringify(hd)})`);
   await h.shot("lead");
 };

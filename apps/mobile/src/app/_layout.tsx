@@ -30,6 +30,7 @@ import { NameAsk } from "@/nav/NameAsk";
 import { RemovedCompanyNotice } from "@/nav/RemovedCompanyNotice";
 import { CompanySheetHost, CompanySwitchNotice } from "@/features/CompanySwitcher";
 import { CameraAccessHost } from "@/features/cameraAccess";
+import { DocViewerHost } from "@/ui/docViewer";
 import { BootRoot, useBootDone } from "@/features/boot";
 import { ErrorReporter } from "@/features/ErrorReporter";
 
@@ -64,6 +65,8 @@ function Shell() {
               {/* spec 42 S34: the sheet «Компании» and «Вы в «B»» after a switch (#1673) */}
               <CompanySheetHost />
               <CameraAccessHost />
+              {/* #4821: a document on the web — to look at first, print only by a press inside */}
+              <DocViewerHost />
               <CompanySwitchNotice />
               {/* #1912: looks for an over-the-air update (phone builds only) */}
               <UpdateDriver />

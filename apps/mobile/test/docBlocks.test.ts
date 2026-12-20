@@ -99,6 +99,8 @@ describe("docCss — one stylesheet, every size from the print tokens (#4319, Н
         return [...Object.values(s.fontPt), s.rowPadPt, s.headRulePx, s.brandBandPt, s.logoPt, s.sectionGapPt, s.rowPadPt * P.block.groupRows, s.rowPadPt * P.block.indentRows];
       }),
       P.pagePadMm,
+      P.page.wMm,
+      P.page.hMm,
       100, // a table and the page are the whole width — not a size
     ]);
     for (const k of ["classic", "modern", "compact"] as const) {

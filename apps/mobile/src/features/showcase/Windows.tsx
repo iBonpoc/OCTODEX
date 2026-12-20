@@ -11,6 +11,9 @@ import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { useConfirm } from "@/ui/confirmDialog";
 import { askCameraAccess } from "@/features/cameraAccess";
+import { showDocument } from "@/ui/docViewStore";
+import { docPage, esc } from "@/features/docPdf";
+import { APP_NAME } from "@/config/product";
 
 type Which = null | "fit" | "footer" | "closeSave" | "medium" | "large" | "pages" | "stuck" | "chainA" | "chainB" | "chainC" | "list" | "help";
 
@@ -35,6 +38,10 @@ function HelpSheetPick() {
     </View>
   );
 }
+
+/** a document as every document is laid out (docPage) — the view's sample; the words are the showcase's, not a client's */
+const sampleDoc = (title: string) =>
+  docPage({ title, meta: [], footer: title, company: { name: APP_NAME, licenses: [], contacts: [] }, body: `<p>${esc(title)}</p>`, opts: { lang: "en" } });
 
 /** Windows (DS §10): the sheet in every height, with the pinned bottom bar and with a page inside. */
 export function WindowsSection() {
@@ -156,6 +163,10 @@ export function WindowsSection() {
         {/* #4186 (DS А12 «Разрешения», З26): the one sheet for «no access to the camera» — as the phone shows it */}
         <View testID="showcase-camera-access">
           <Button label={t("cam4186.title")} icon="camera" variant="secondary" onPress={() => void askCameraAccess()} />
+        </View>
+        {/* #4821 (DS Б11 «Просмотр документа»): a document on the web — the sheet first, «Печать / PDF» only by a press inside */}
+        <View testID="showcase-doc-view">
+          <Button label={t("ds.doc.view")} icon="doc" variant="secondary" onPress={() => showDocument({ html: sampleDoc(t("ds.doc.sample")), title: t("ds.doc.sample") })} />
         </View>
       </Card>
       <Card>

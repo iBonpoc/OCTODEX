@@ -5,6 +5,7 @@
  * The supplier and the item are put in through the API (test prices); everything else through the app.
  */
 const { signIn, waitRows } = require("../signIn.cjs");
+const { openedDoc, closeDoc } = require("../../docView.cjs");
 
 exports.run = async (h, { seed, admin }) => {
   const p = h.page;
@@ -38,6 +39,9 @@ exports.run = async (h, { seed, admin }) => {
   await h.sheet().getByText(`${tag} bracket (test)`, { exact: true }).first().click();
   await p.getByTestId("po-qty-0").locator("visible=true").first().locator("input").first().fill("2");
   await tap("po-send");
+  // the web shows the order's PDF in the document view (#4821): it covers the screen — closed before going on
+  await openedDoc(p);
+  await closeDoc(p);
   const [made] = await waitRows(admin, `purchase_orders?select=id,number&supplier_id=eq.${sup.id}`, (r) => r.length === 1 && /^PO-/.test(r[0].number), "the order with the server's number");
   const id = made.id;
   const [sent] = await waitRows(admin, `purchase_orders?select=status,revision,supplier_id,supplier_name&id=eq.${id}`, (r) => r[0]?.status === "sent", "the sent order");

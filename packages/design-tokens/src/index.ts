@@ -760,6 +760,9 @@ export const print = {
   rule: "rgba(20,22,30,0.14)",
   okText: "#176428",
   pagePadMm: 14,
+  /** the paper, mm: A4 (founder 19.12.2026, #4821: «это лист А4 будет… Это должен быть четко А4 лист») — `@page size` of every
+   *  document and the sheet in the web's document view (DS Б11) */
+  page: { wMm: 210, hMm: 297 },
   fontPt: { title: 18, heading: 11, body: 9.5, small: 9 },
   styles: printStyles,
   /** #1324 (docs/specs/41): an estimate's PDF is a CA home-improvement contract — no text below minPt, a section heading at
@@ -777,6 +780,54 @@ export const print = {
     cardGapPt: 8, cardPadPt: 8, cardRadiusPt: 4,
     sigGapPt: 24, sigLinePt: 40, sigDatePt: 22, tickPt: 10,
     footReservePt: 18, ruleW: 1,
+  },
+  /**
+   * #4852 (макеты v7, утверждены основателем 20.12.2026): the documents' ONE look — replaces the three styles and `block` above as
+   * the documents move to it (PR2–PR5). A document is a stack of titled blocks: header → one key block on the brand's tint →
+   * who and where → work → totals → how to pay / terms → footer. Two families: the client's (the brand colour only in the logo mark,
+   * at ≥ `markMinContrast` : 1 on white, else ink; and the key block's tint — the brand at `tintAlpha` on white) and the work family
+   * (purchase order, work order) — black on white, `work`. Sizes: mm on the page, pt for type and rules; an estimate keeps
+   * `contract.minPt`. Mirror: design/gorix-ds/tokens/print.css --print-doc-*.
+   */
+  doc: {
+    page: { topMm: 14, sideMm: 16, bottomMm: 10 },
+    fontPt: { title: 22, heading: 12, body: 10.5, small: 9 },
+    lineHeight: 1.4,
+    mut: "#4B505B",
+    line: "rgba(20,22,30,0.16)",
+    fill: "#F2F3F5",
+    bad: "#A3221A",
+    tintAlpha: 0.08,
+    markMinContrast: 3,
+    work: { ink: "#000000", fill: "#FFFFFF", tint: "#F2F2F2", headRulePt: 1.5, tableRulePt: 1 },
+    logoMm: 12,
+    logoGapMm: 3.5,
+    headPadMm: 3.5,
+    headGapMm: 8,
+    blockTopMm: 4,
+    blockPadMm: 3,
+    headingGapMm: 2,
+    colGapMm: 10,
+    keyPadVMm: 4,
+    keyPadHMm: 5,
+    keyRadiusMm: 2,
+    keyFactsGapMm: 1.5,
+    rulePt: 0.75,
+    strongRulePt: 1,
+    cellPadHeadMm: 1.5,
+    cellPadMm: 1.15,
+    cellPadHMm: 2.5,
+    colMm: { qty: 18, price: 26, amount: 27, date: 30, check: 10, unit: 14, sku: 31, received: 13 },
+    sumsMm: 88,
+    payColMm: 50,
+    wayLabelMm: 26,
+    qrMm: 25,
+    qrMinMm: 20,
+    linkPt: 0.6,
+    linkOffsetMm: 0.6,
+    sigLineMm: 8,
+    sigDateMm: 26,
+    boxMm: 4,
   },
 } as const;
 
