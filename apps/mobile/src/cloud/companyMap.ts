@@ -71,27 +71,55 @@ export function payWaysFrom(v: unknown): { ways?: PayWay[] } {
     const kind = PAY_WAY_KINDS.find((k) => k === o.kind);
     const id = typeof o.id === "string" ? o.id : "";
     if (!kind || !id || id.length > 40 || seen.has(id) || typeof o.on !== "boolean") continue;
-    const label = typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 40) : undefined;
+    const label = typeof o.label === "string" ? cleanPayText(o.label, 40) || undefined : undefined;
     if (kind === "other" && !label) continue;
     seen.add(id);
-    ways.push({ id, kind, on: o.on, ...(typeof o.handle === "string" && o.handle.trim() ? { handle: o.handle.trim().slice(0, 120) } : {}), ...(kind === "other" ? { label } : {}) });
+    ways.push({ id, kind, on: o.on, ...(typeof o.handle === "string" && cleanPayText(o.handle, 120) ? { handle: cleanPayText(o.handle, 120) } : {}), ...(kind === "other" ? { label } : {}) });
     if (ways.length === 12) break;
   }
   return { ways };
 }
+/** a text the client sees, as the server takes it (app.pay_text / the CHECKs of 20261220140000): control characters, line
+ *  and paragraph separators and invisible direction marks become one space; trimmed; cut to max characters without splitting
+ *  an emoji (a lone surrogate in JSON the server refuses). One refused way would drop the whole company.save or a payment. */
+export function cleanPayText(v: string | undefined, max: number): string {
+  const one = (v ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, " ").trim();
+  return Array.from(one).slice(0, max).join("").trim();
+}
+
+/** #4858, rule 16: the old field typed on a screen that does not know the list yet (or saved by an older phone) differs from the
+ *  list's first switched-on way of that kind — the typed one wins, into the list: that way gets it, or a new switched-on way is
+ *  added; cleared — that way is switched off. Never a silent «Saved» that keeps the old handle. */
+function withOldField(ways: PayWay[], kind: "zelle" | "check", typed: string | undefined): PayWay[] {
+  const want = cleanPayText(typed, 120);
+  const i = ways.findIndex((w) => w.kind === kind && w.on && cleanPayText(w.handle, 120));
+  const now = i >= 0 ? cleanPayText(ways[i].handle, 120) : "";
+  if (want === now) return ways;
+  if (!want) return ways.map((w, j) => (j === i ? { ...w, on: false } : w));
+  if (i >= 0) return ways.map((w, j) => (j === i ? { ...w, handle: want } : w));
+  const used = new Set(ways.map((w) => w.id));
+  let id = `${kind}-1`;
+  for (let k = 2; used.has(id); k++) id = `${kind}-${k}`;
+  return [...ways, { id, kind, handle: want, on: true }];
+}
+
 /** what goes to payment_settings: the list (when the phone has one) and the old keys — from the list's first switched-on
- *  Zelle / check (older phones and the server's fallback read them, rule 16); no list — the old keys as typed */
+ *  Zelle / check (older phones and the server's fallback read them, rule 16); no list — the old keys as typed. Only what the
+ *  server takes (app.pay_ways_ok): ids 1–40 and unique, «Other» with its name, ≤ 12, clean text. */
 export function payWaysToDb(p: Company["payment"]): Row {
   const n = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
-  // the characters the server refuses in a handle or a name (control, invisible direction marks) — one space instead
-  const clean = (v: string | undefined, max: number) => (v ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, " ").trim().slice(0, max).trim();
   if (!p.ways) return { zelle: n(p.zelle), check_payable_to: n(p.checkPayableTo) };
-  const first = (k: PayWayKind) => p.ways!.map((w) => (w.kind === k && w.on ? clean(w.handle, 120) : "")).find(Boolean) || null;
-  // «Other» without its name the server refuses (and with it the whole company.save) — such a way is not sent
-  const methods = p.ways.filter((w) => w.kind !== "other" || !!clean(w.label, 40)).slice(0, 12).map((w) => ({
-    id: w.id, kind: w.kind, on: w.on, handle: clean(w.handle, 120) || null,
-    ...(w.kind === "other" ? { label: clean(w.label, 40) } : {}),
-  }));
+  const ways = withOldField(withOldField(p.ways, "zelle", p.zelle), "check", p.checkPayableTo);
+  const ids = new Set<string>();
+  const methods = ways
+    .filter((w) => {
+      const ok = !!w.id && w.id.length <= 40 && !ids.has(w.id) && (w.kind !== "other" || !!cleanPayText(w.label, 40));
+      if (ok) ids.add(w.id);
+      return ok;
+    })
+    .slice(0, 12)
+    .map((w) => ({ id: w.id, kind: w.kind, on: w.on, handle: cleanPayText(w.handle, 120) || null, ...(w.kind === "other" ? { label: cleanPayText(w.label, 40) } : {}) }));
+  const first = (k: PayWayKind) => methods.find((w) => w.kind === k && w.on && w.handle)?.handle ?? null;
   return { methods, zelle: first("zelle"), check_payable_to: first("check") };
 }
 

@@ -15,7 +15,7 @@ import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
 import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
-import { assigneeToSend, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
+import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
 import { expenseCategoryToDb, pages } from "./repo";
 import { classify } from "@/data/outboxRetry";
@@ -485,8 +485,7 @@ async function assignPeople(visitId: string, ids: string[]) {
  *  invisible characters) — nothing for any other method or an empty name, so an op never fails the server's check */
 export function cleanMethodLabel(method: PaymentMethod, label: string | undefined): string | undefined {
   if (method !== "other" || !label) return undefined;
-  const v = label.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, " ").trim().slice(0, 40).trim();
-  return v || undefined;
+  return cleanPayText(label, 40) || undefined;
 }
 /** a direct insert: the column only when there is a name (an older server without the column is not asked for it) */
 export const methodLabelToDb = (method: PaymentMethod, label: string | undefined) => {

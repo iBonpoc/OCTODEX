@@ -23,6 +23,7 @@ vi.mock("../src/cloud/client", () => ({
 
 import { companyFromDb, companyToDb, payWaysFrom, payWaysToDb } from "../src/cloud/companyMap";
 import { applyOp, cleanMethodLabel, methodLabelArg, methodLabelToDb } from "../src/cloud/ops";
+import { paymentsFromRows } from "../src/cloud/repo";
 
 afterEach(() => { inserts.length = 0; rpcCalls.length = 0; });
 
@@ -66,13 +67,14 @@ describe("the company's ways: to the database", () => {
     const out = companyToDb(companyFromDb({ ...base, payment_settings: { zelle: "z@co.test" } }, undefined, [], []), stored) as unknown as Record<string, Record<string, unknown>>;
     expect(out.payment_settings).toMatchObject({ zelle: "z@co.test", methods: stored.payment_settings.methods });
     // an empty list is a list: nothing switched on — the mirror is empty too
-    expect(payWaysToDb({ zelle: "old", ways: [] })).toEqual({ methods: [], zelle: null, check_payable_to: null });
+    expect(payWaysToDb({ ways: [] })).toEqual({ methods: [], zelle: null, check_payable_to: null });
     expect(payWaysToDb({ zelle: " z ", checkPayableTo: "" })).toEqual({ zelle: "z", check_payable_to: null });
   });
   it("a list: sent in order, and the old keys mirror its first switched-on Zelle and check (rule 16)", () => {
     expect(
       payWaysToDb({
-        zelle: "old@co.test",
+        zelle: "pay@co.test",
+        checkPayableTo: "Co LLC",
         ways: [
           { id: "w1", kind: "zelle", handle: "off@co.test", on: false },
           { id: "w2", kind: "zelle", handle: "pay@co.test", on: true },
@@ -141,5 +143,70 @@ describe("the queue sends the name", () => {
     expect(v[0]).toMatchObject({ p_method: "other", p_method_label: "Binance" });
     expect(v[1]).not.toHaveProperty("p_method_label");
     expect(Object.keys(v[1]).sort()).toEqual(["p_due_date", "p_expected_cents", "p_invoice_id", "p_method", "p_payment_id", "p_visit_id"]);
+  });
+});
+
+describe("rule 16: the old field typed on a screen without the list (or by an older phone) is never lost", () => {
+  const stored = { ...base, payment_settings: { zelle: "pay@co.test", methods: [
+    { id: "w1", kind: "zelle", handle: "pay@co.test", on: true }, { id: "w2", kind: "venmo", handle: "@co", on: true } ] } };
+  const save = (edit: (c: ReturnType<typeof companyFromDb>) => void) => {
+    const c = companyFromDb(stored, undefined, [], []);
+    edit(c);
+    return (companyToDb(c, stored) as unknown as Record<string, Record<string, unknown>>).payment_settings;
+  };
+  it("nothing typed — the list and the mirror as they were", () => {
+    const out = save(() => {});
+    expect(out.zelle).toBe("pay@co.test");
+    expect(out.methods).toEqual([
+      { id: "w1", kind: "zelle", on: true, handle: "pay@co.test" }, { id: "w2", kind: "venmo", on: true, handle: "@co" },
+    ]);
+  });
+  it("a new Zelle typed — the list's Zelle gets it (the page /p/ shows the new one)", () => {
+    const out = save((c) => { c.payment.zelle = "new@co.test"; });
+    expect(out.zelle).toBe("new@co.test");
+    expect((out.methods as { id: string; handle: string }[])[0]).toMatchObject({ id: "w1", handle: "new@co.test" });
+  });
+  it("Zelle cleared — switched off in the list; a check typed with none in the list — added, switched on", () => {
+    const out = save((c) => { c.payment.zelle = ""; c.payment.checkPayableTo = "New LLC"; });
+    expect(out.zelle).toBeNull();
+    expect(out.check_payable_to).toBe("New LLC");
+    expect(out.methods).toEqual([
+      { id: "w1", kind: "zelle", on: false, handle: "pay@co.test" }, { id: "w2", kind: "venmo", on: true, handle: "@co" },
+      { id: "check-1", kind: "check", on: true, handle: "New LLC" },
+    ]);
+  });
+});
+
+describe("only what the server takes (one refused way would drop the whole company.save)", () => {
+  it("ids: empty, longer than 40 and repeated are left out", () => {
+    const out = payWaysToDb({ ways: [
+      { id: "", kind: "venmo", handle: "@a", on: true }, { id: "x".repeat(41), kind: "venmo", handle: "@b", on: true },
+      { id: "w1", kind: "venmo", handle: "@c", on: true }, { id: "w1", kind: "paypal", handle: "p@d", on: true } ] });
+    expect((out.methods as { id: string }[]).map((m) => m.id)).toEqual(["w1"]);
+  });
+  it("line and paragraph separators become a space; an emoji is never cut in half", () => {
+    const out = payWaysToDb({ ways: [{ id: "w1", kind: "other", label: "Bin\u2028ance", handle: "a\u2029b", on: true },
+      { id: "w2", kind: "other", label: "x".repeat(39) + "😀😀", on: true }] });
+    const m = out.methods as { label: string; handle: string | null }[];
+    expect(m[0]).toMatchObject({ label: "Bin ance", handle: "a b" });
+    expect(Array.from(m[1].label)).toHaveLength(40);
+    expect(m[1].label.endsWith("😀")).toBe(true);
+    expect(cleanMethodLabel("other", "a\u2028b")).toBe("a b");
+  });
+});
+
+describe("the deposit door and the reading of a payment", () => {
+  it("estimate.deposit: p_method_label only with a name", async () => {
+    const dep = { k: "estimate.deposit" as const, id: "e1", jobId: "j1", invoiceId: "i1", paymentId: "p1", customerId: "c1", propertyId: "pr1", title: "T", totalCents: 1000, depositCents: 100 };
+    await applyOp({ ...dep, method: "other", methodLabel: "Binance" }, "co", "u");
+    await applyOp({ ...dep, paymentId: "p2", method: "cash" }, "co", "u");
+    const d = rpcCalls.filter((x) => x.fn === "record_estimate_deposit").map((x) => x.args);
+    expect(d[0]).toEqual({ p_estimate_id: "e1", p_payment_id: "p1", p_method: "other", p_method_label: "Binance" });
+    expect(d[1]).toEqual({ p_estimate_id: "e1", p_payment_id: "p2", p_method: "cash" });
+  });
+  it("a payment row: Venmo as Venmo, «Other» with its name; an older server without the column — no name", () => {
+    const row = { id: "p1", invoice_id: "i1", customer_id: "c1", amount_cents: 1000, refunded_cents: 0, status: "succeeded", received_at: "2026-12-20T20:00:00Z" };
+    const { payments } = paymentsFromRows([{ ...row, method: "other", method_label: " Binance " }, { ...row, id: "p2", method: "venmo" }, { ...row, id: "p3", method: "financing" }]);
+    expect(payments.map((p) => [p.method, p.methodLabel])).toEqual([["other", "Binance"], ["venmo", undefined], ["other", undefined]]);
   });
 });
