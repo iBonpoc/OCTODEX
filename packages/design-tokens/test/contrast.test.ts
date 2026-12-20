@@ -177,7 +177,7 @@ describe.each(names)("%s tape measure (#3319: the number under the centre red an
 
 describe("print contrast on paper (documents for the client: text ≥ 4.5:1)", () => {
   const paper = parse(print.paper);
-  it.each([["ink", print.ink], ["mut", print.mut], ["okText", print.okText]])("%s on paper", (_n, c) => {
+  it.each([["ink", print.ink], ["mut", print.mut], ["okText", print.okText], ["doc.mut (#4852 v7)", print.doc.mut], ["doc.bad (#4852 v7)", print.doc.bad]])("%s on paper", (_n, c) => {
     expect(ratio(parse(c), paper)).toBeGreaterThanOrEqual(4.5);
   });
 });
