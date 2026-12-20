@@ -5118,6 +5118,8 @@ select tst.ok((select status from public.memberships where user_id = 'a5000000-0
 -- #3395 (spec 52 §15.9 п.4): Tom signed in with Apple — his token must outlive delete_account (step 2a revokes, then drops it)
 :as_super
 insert into app.apple_tokens (user_id, client_id, refresh_token) values ('a5000000-0000-4000-8000-000000000001', 'com.example.app', 'rt-tom');
+-- #4929 (20261220120000): the language the app wrote is gone with the rest of the profile
+update public.users set locale = 'ru' where id = 'a5000000-0000-4000-8000-000000000001';
 -- delete Tom
 :as_tom50
 select tst.fresh(2);
@@ -5127,6 +5129,7 @@ select tst.ok((select count(*) = 1 from app.apple_tokens where user_id = 'a50000
               'T50 #3395 delete_account leaves the Apple token for step 2a (no cascade, no erase)');
 select tst.ok((select every(status = 'deleted' and deleted_at is not null and title is null and not share_location) from public.memberships where user_id = 'a5000000-0000-4000-8000-000000000001'), 'his membership is deleted');
 select tst.ok((select full_name = 'Deleted user' and email = 'deleted+a5000000-0000-4000-8000-000000000001@deleted.invalid' and phone is null and deleted_at is not null from public.users where id = 'a5000000-0000-4000-8000-000000000001'), 'the profile is anonymised');
+select tst.ok((select locale = 'en' from public.users where id = 'a5000000-0000-4000-8000-000000000001'), 'T4929 the erased profile keeps no language (locale back to en)');
 select tst.ok((select count(*) from public.member_prefs where user_id = 'a5000000-0000-4000-8000-000000000001') = 0, 'his settings are gone');
 select tst.ok((select every(revoked_at is not null) from public.member_signatures where user_id = 'a5000000-0000-4000-8000-000000000001'), 'his signature is revoked (kept on signed documents)');
 select tst.ok((select count(*) from public.notes where body = 'Tom private 50') = 0, 'his private note is gone');
@@ -25103,6 +25106,21 @@ select tst.ok(not exists (select 1 from public.users where id = 'a0000000-0000-0
 select tst.ok(not has_column_privilege('anon', 'public.users', 'locale', 'SELECT'), 'T4901 anon does not read users.locale');
 rollback;
 \echo 'T4901 member locale'
+
+-- ---------------------------------------------------------------- T4930 (20261220120000): the sign-up takes only en / es / ru as the language
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4930000-0000-4000-8000-000000000001', 'fr4930@a.test', '{"full_name":"Fr Test","locale":"fr"}'),
+  ('a4930000-0000-4000-8000-000000000002', 'ru4930@a.test', '{"full_name":"Ru Test","locale":"ru"}'),
+  ('a4930000-0000-4000-8000-000000000003', 'none4930@a.test', '{"full_name":"No Locale"}'),
+  ('a4930000-0000-4000-8000-000000000004', 'empty4930@a.test', '{"full_name":"Empty","locale":""}');
+select tst.ok((select locale = 'en' from public.users where id = 'a4930000-0000-4000-8000-000000000001'), 'T4930 locale fr: the sign-up passes, the language is en');
+select tst.ok((select locale = 'ru' from public.users where id = 'a4930000-0000-4000-8000-000000000002'), 'T4930 locale ru: kept');
+select tst.ok((select locale = 'en' from public.users where id = 'a4930000-0000-4000-8000-000000000003'), 'T4930 no locale: en');
+select tst.ok((select locale = 'en' from public.users where id = 'a4930000-0000-4000-8000-000000000004'), 'T4930 an empty locale: en');
+rollback;
+\echo 'T4929 / T4930 the profile language: erased with the account, checked at sign-up ok'
 
 -- ---------------------------------------------------------------- T4846 (20261220100000): the client's link only for the sales person's own deal
 -- security-check on PR #4844: send_estimate / estimate_link gave the salesman the live token of ANOTHER person's estimate — by it

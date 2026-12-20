@@ -5,6 +5,7 @@
  * and the engine's parts in, rows out (the screen words them). Numbers are the drawing's own: gutter №n is the n-th
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
+import { outletOf } from "../draw/outletPick";
 import { partNos } from "../canvas/partNo";
 import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
@@ -48,6 +49,8 @@ export interface SpecDs {
   bent?: true;
   /** plain / corrugated; unset — plain */
   dsStyle?: string;
+  /** #535: the outlet's size when it is not the pipe's own (a round 2-3/8 under a 2×3) — the crew cuts that hole */
+  outlet?: string;
   material?: string;
   color?: string;
   /** what is at its foot: extension, splash block… ("none" — nothing) */
@@ -132,6 +135,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       offsets: (s.offsets ?? defaultOffsetsFor({ shape: s.shape === "round" ? "round" : "rect" }, rules)).filter((o) => Number.isFinite(o.qty) && o.qty > 0).map((o) => ({ lengthIn: o.lengthIn, qty: o.qty })),
       ...(bendOf(s) === "field" ? { bent: true as const } : {}),
       ...(s.dsStyle ? { dsStyle: String(s.dsStyle) } : {}),
+      ...(outletOf(s) ? { outlet: outletOf(s)!.size } : {}),
       ...(s.material ? { material: String(s.material) } : {}),
       ...(s.color ? { color: String(s.color) } : {}),
       bottom: String(s.bottom?.kind ?? "none"),
@@ -152,7 +156,8 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     id: s.id,
     run: nOf.get(s.runId) ?? 0,
     story: storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story),
-    size: String(s.size),
+    // #535 (crm-review): the outlet the engine orders — the chosen one, else the pipe's size
+    size: String(outletOf(s)?.size ?? s.size),
     ...(s.outletScreen ? { screen: true as const } : {}),
     ...splashOf(s),
   }));
@@ -190,6 +195,8 @@ export interface DsKindTotal {
   offsets: { lengthIn: number; qty: number }[];
   /** bent on site: a kind of its own (the same pipe with ready elbows is another row) */
   bent?: true;
+  /** #535: its outlet's size when not the pipe's own — a kind of its own (the crew cuts another hole) */
+  outlet?: string;
   /** what is at the feet, by kind and length (#4218: «Extension 4′ × 2 · Extension 6′ × 1») */
   bottoms: { kind: string; lengthIn?: number; qty: number }[];
 }
@@ -223,8 +230,8 @@ export function dsTotals(ds: readonly SpecDs[]): DsKindTotal[] {
     else list.push({ ...x });
   };
   for (const d of ds) {
-    const key = [d.shape, d.size, d.dsStyle ?? "", d.material ?? "", d.color ?? "", d.bent ? "bent" : ""].join("|");
-    const g = out.get(key) ?? { key, ns: [], shape: d.shape, size: d.size, ...(d.dsStyle ? { dsStyle: d.dsStyle } : {}), ...(d.bent ? { bent: true as const } : {}), ...(d.material ? { material: d.material } : {}), ...(d.color ? { color: d.color } : {}), lengthIn: 0, elbows: [], offsets: [], bottoms: [] };
+    const key = [d.shape, d.size, d.dsStyle ?? "", d.material ?? "", d.color ?? "", d.bent ? "bent" : "", d.outlet ?? ""].join("|");
+    const g = out.get(key) ?? { key, ns: [], shape: d.shape, size: d.size, ...(d.dsStyle ? { dsStyle: d.dsStyle } : {}), ...(d.outlet ? { outlet: d.outlet } : {}), ...(d.bent ? { bent: true as const } : {}), ...(d.material ? { material: d.material } : {}), ...(d.color ? { color: d.color } : {}), lengthIn: 0, elbows: [], offsets: [], bottoms: [] };
     out.set(key, g);
     g.ns.push(d.n);
     g.lengthIn += d.lengthIn;

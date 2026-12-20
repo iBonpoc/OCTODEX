@@ -31,7 +31,7 @@ import {
   MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type ManualWinReason,
 } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
-import { canSeeClientMoney, canServe, notServed } from "@/features/clients";
+import { canSeeClientMoney, canServe, leadOfProspect, notServed } from "@/features/clients";
 import { estView } from "@/features/boards";
 import { canMakeEstimateAt, canSeeEstimate, leadEstimatePropertyId } from "@/features/access";
 import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
@@ -46,7 +46,7 @@ import { ReplySheet, useTick } from "@/features/sheets";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ModulePlaces } from "@/modules/ModulePlaces";
 import { moduleLeadStep } from "@/modules/registry";
-import { canSeeClientLink } from "@/features/estimateSign";
+import { canSeeClientLink, canSeeClientLinkOf } from "@/features/estimateSign";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, TextField } from "@/ui/controls";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -96,6 +96,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(null);
+  // #4841: the lead's client is a hidden «prospect» (its card is this one): no «Open client» — nothing to open
+  const own = db.customers.find((c) => c.id === l.customerId);
+  const hiddenClient = !!own && !!leadOfProspect(db, own);
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   // a form starts fresh at each opening — a counter that grows at the opening, not a key that flips at the close (#1163)
   const openCall = useOpening(sheet === "call");
@@ -194,7 +197,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // #4473: the estimate's own steps — the module's («Сделать / Обновить смету» from its thing) for whom may make one here, then the
   // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
   const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
-  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft").sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
+  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft" && canSeeClientLinkOf(db, role, e)).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
   // #4810 part 2: ONE source of the bar's step — `leadMainWithStep` (features/card/mainAction): the turn's ladder of 16.12 + the template's table
   const todayVisit = visitTodayOf(visits, { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
   const wonJob = l.status === "won" ? db.jobs.find((j) => !!j.estimateId && estimates.some((e) => e.id === j.estimateId)) : undefined;
@@ -264,7 +267,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         // the call, then its outcome (CallResultSheet); «SMS» stays beside it
         return { ...base, testID: "lead-next-callback", label, onPress: call };
       case "open_client":
-        return { ...base, testID: "lead-next-client", label, onPress: () => router.push(`/client/${l.customerId}`) };
+        return { ...base, testID: "lead-next-client", label, onPress: () => (hiddenClient ? setSheet("next") : router.push(`/client/${l.customerId}`)) };
       case "next":
         return { ...base, testID: "lead-next-next", label, onPress: () => setSheet("next") };
       case "low_or_wait":
