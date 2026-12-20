@@ -100,6 +100,7 @@ import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchase
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
+import { opOnForeignDeal } from "@/data/salesForeign";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
 import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
@@ -1660,6 +1661,9 @@ export function StoreProvider({
   /** Apply locally; in cloud mode record the op; return undo. */
   const mutate = useCallback(
     (label: string, fn: (d: DB) => DB, op?: Op): GuardedUndo => {
+      // #4986: another person's deal of a salesman is not his to change — not applied, not queued (the server refuses it,
+      // a «0 rows» write would vanish from the queue without a word)
+      if (op && opOnForeignDeal(dbRef.current, op)) return NO_UNDO;
       const prev = dbRef.current;
       const next = fn(prev);
       // the director's review of #1244 Б3: the store shows normalizeDB(next) — a record the action writes that the render

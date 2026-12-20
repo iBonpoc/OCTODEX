@@ -178,6 +178,9 @@ export const JOB_STATUSES = ["unscheduled", "scheduled", "in_progress", "done"] 
 export type JobStatus = (typeof JOB_STATUSES)[number];
 export interface Job {
   id: ID;
+  /** #4986: another person's deal of this salesman — the server gave it without money (amountCents, tax are not real:
+   *  show «—», never $0); he does not change it (opOnForeignDeal) */
+  moneyHidden?: boolean;
   propertyId: ID;
   title: string;
   status: JobStatus;
@@ -738,6 +741,9 @@ export interface EstimateBase {
 
 export interface Estimate {
   id: ID;
+  /** #4986: another person's deal of this salesman — without money (totalCents, deposit, lines' sums are not real: show
+   *  «—», never $0); he does not change, send or sign it (opOnForeignDeal) */
+  moneyHidden?: boolean;
   /** #795 (cloud only): the version this phone last read or saved — a save carries it, the server refuses one made from an older
    *  version (row_version_conflict) instead of writing over it. None: made on this phone and never read back (no check) */
   serverVersion?: EstimateBase;
