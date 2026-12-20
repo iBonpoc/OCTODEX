@@ -15,6 +15,8 @@ const g = require("../e2e/layoutGuard.cjs") as {
   summarize: (f: unknown[]) => { route: string; total: number; kinds: Record<string, number>; specs: string[] }[];
   loadWhitelist: (f?: string) => { kind: string; testId: string; reason: string; task: number }[];
   mode: (e: Record<string, string | undefined>) => string;
+  strictKinds: (e: Record<string, string | undefined>) => string[];
+  after: (page: unknown, label: string, env: Record<string, string | undefined>) => Promise<F[]>;
 };
 const text = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const box = (x: number, y: number, w: number, h: number, extra: M = {}) => ({ x, y, w, h, text: "b", testId: "", field: false, fixed: false, contains: [], ...extra });
@@ -97,5 +99,42 @@ describe("layout guard (#4803 stage 1)", () => {
     expect(text("../e2e/h.cjs")).toContain("await layoutGuard.after(page, name)");
     expect(text("../e2e/run.cjs")).toContain("layoutGuard.report({ out: OUT, summaryFile: process.env.GITHUB_STEP_SUMMARY })");
     expect(text("../../../.github/workflows/checks.yml")).toContain("E2E_LAYOUT: ${{ github.event_name == 'pull_request' && 'off' || 'report' }}");
+  });
+});
+
+describe("layout guard: the ghosts of the night of 20.12 (#4803) and the strict kinds", () => {
+  const field = (extra: M = {}) => ({ ...clean, interactive: [box(16, 20, 300, 88, { field: true, tag: "INPUT", testId: "f", ...extra })] });
+  it("a textarea is not measured against the one-line field; an input of the same height is", () => {
+    expect(g.verdict(field({ tag: "TEXTAREA" }))).toEqual([]);
+    expect(g.verdict(field()).map((f) => f.kind)).toEqual(["field"]);
+  });
+  it("the guard's browser side hides what an ancestor's overflow hides, and counts the tab bar and the sidebar as fixed (spec 4803-layout-guard-hidden runs it for real)", () => {
+    const src = text("../e2e/layoutGuard.cjs");
+    expect(src).toContain("const clipFrac = (el) =>");
+    expect(src).toContain("clipFrac(el) >= 0.9");
+    expect(src).toContain('[data-testid="tab-bar"],[data-testid="side-nav"]');
+  });
+  it("E2E_LAYOUT_STRICT names the kinds that fail the run even in report mode; unknown names are ignored", () => {
+    expect(g.strictKinds({})).toEqual([]);
+    expect(g.strictKinds({ E2E_LAYOUT_STRICT: "hscroll, underbar,field,nope" })).toEqual(["hscroll", "underbar", "field"]);
+  });
+  const rawWith = (m: M) => ({ evaluate: async () => ({ ...clean, ...m }), url: () => "http://x/estimate/e1" });
+  it("report mode: a strict kind throws from after(), another kind only reports", async () => {
+    const env = { E2E_LAYOUT: "report", E2E_LAYOUT_STRICT: "hscroll,underbar,field" };
+    await expect(g.after(rawWith({ scrollW: 500 }), "t", env)).rejects.toThrow(/layout: hscroll/);
+    const r = await g.after(rawWith({ ellipsis: [{ text: "x…", testId: "not-in-whitelist" }] }), "t", env);
+    expect(r.map((f) => f.kind)).toEqual(["ellipsis"]);
+  });
+  it("off mode (a PR) throws nothing, whatever E2E_LAYOUT_STRICT says", async () => {
+    expect(await g.after(rawWith({ scrollW: 500 }), "t", { E2E_LAYOUT: "off", E2E_LAYOUT_STRICT: "hscroll" })).toEqual([]);
+  });
+  it("the whitelist's hit entries (the lead's verdict of 20.12: tertiary links and the help icon) are valid and name their task", () => {
+    const w = g.loadWhitelist();
+    const hits = w.filter((e) => e.kind === "hit").map((e) => e.testId).sort();
+    expect(hits).toEqual(["crew-plan", "demo-badge", "draw-help", "home-attention-all", "lead-edit-request", "lead-task-new", "screen-head-big"]);
+    for (const e of w) expect(Number.isInteger(e.task)).toBe(true);
+  });
+  it("checks.yml: the strict kinds on the nightly, main and by hand — not on a PR", () => {
+    expect(text("../../../.github/workflows/checks.yml")).toContain("E2E_LAYOUT_STRICT: ${{ github.event_name == 'pull_request' && '' || 'hscroll,underbar,field' }}");
   });
 });
