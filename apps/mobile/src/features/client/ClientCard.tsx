@@ -24,6 +24,8 @@ import { callPlaceForClient } from "@/features/comms/comms";
 import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { mainLabel } from "@/features/card/barStep";
+import { invoiceSigns } from "@/features/listSigns";
+import { remindersOf } from "@/features/invoiceRemind";
 import { clientMain } from "@/features/card/mainAction";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { NotifySheet } from "@/features/VisitForm";
@@ -155,7 +157,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
             return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
           case "send":
-            return { testID, label: t("cc.next.send"), reason: t("cc.why.send", { n: docNo(step.estimate) }), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: t("cc.why.send", { n: docNo(step.estimate) }), onPress: () => router.push(step.href as Href) };
           case "estimate":
             return { testID, label: word, reason: r.estimates.length ? undefined : t("cc.why.estimate"), onPress: () => router.push(step.href as Href) };
           case "restore":
@@ -165,7 +167,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
               ? { testID, label: word, reason: t("proto.client.tripWhy"), onPress: () => enRoute.run(tripVisit, { customerId: c.id, tel }) }
               : { testID, label: t("proto.job.openVisit"), onPress: () => router.push(`/visit/${step.visitId}` as Href) };
           case "remind":
-            return { testID, label: t("proto.client.remindEstimate"), reason: t("proto.client.remindWhy", { n: docNo(step.estimate) }), onPress: () => router.push(`/estimate/${step.estimate.id}`) };
+            return { testID, label: word, reason: t("proto.client.remindWhy", { n: docNo(step.estimate) }), onPress: () => router.push(`/estimate/${step.estimate.id}`) };
           case "tellTime":
             return { testID, label: word, reason: t("proto.client.tellTimeWhy"), onPress: () => setNotifyId(step.visit.id) };
         }
@@ -263,11 +265,22 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
+  const paySign = step?.kind === "pay" ? invoiceSigns(step.invoice)[0] : undefined;
+  const payReminder = step?.kind === "pay" ? remindersOf(db, step.invoice.id)[0] : undefined;
+  const payHint =
+    step?.kind === "pay" && paySign
+      ? {
+          strong: t(paySign.key as never, paySign.params as never),
+          ...(payReminder ? { text: t("card.hint.lastReminder", { n: Math.max(0, Math.floor((Date.now() - new Date(payReminder.at).getTime()) / 86_400_000)) }) } : {}),
+          tone: paySign.tone as "warn" | "bad",
+        }
+      : undefined;
   const cardBar = barOn ? (
     <CardBar
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
-      hint={mainStep?.reason ? { text: mainStep.reason, tone: step?.kind === "pay" ? "warn" : "info" } : undefined}
+      // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
+      hint={payHint ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",
@@ -280,7 +293,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         onFixPhone: () => (office ? router.push(`/client/edit?id=${c.id}`) : toast.show(t("w2b.client.noPhone"))),
         onFixAddress: () => (canServe(db, c.id) ? setNewProp(newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
       })}
-      main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID } : undefined}
+      main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID, outline: mainStep.outline } : undefined}
     />
   ) : undefined;
   const statusWord = status === "active" ? t("w2b.client.active") : t(chip.l);

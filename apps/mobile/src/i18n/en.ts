@@ -6872,7 +6872,7 @@ export const en: Dict = {
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Book visit",
   "card.main.call_back": "Call back",
-  "card.main.tell_time": "Tell the time",
+  "card.main.tell_time": "Text the time",
   "lead.call.missed.one": "Missed call — call back",
   "lead.call.missed.few": "{n} missed calls — call back",
   "lead.call.missed.many": "{n} missed calls — call back",
