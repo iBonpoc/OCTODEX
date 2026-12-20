@@ -13,7 +13,7 @@ import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from "re
 import { component, drawing as dt, font, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { haptics } from "@/ui/haptics";
-import { glideAt, pullIn, settleAt, fitsIn, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
+import { clampIn, glideAt, pullIn, settleAt, fitsIn, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useSheetHold } from "@/ui/overlays";
 
@@ -288,10 +288,12 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
     }
     // the whole lengths at the unit's ends (ft+in, `sides`): where they do not touch the red length under the centre (#3916)
     const fs = m.bold ? font.size.title : font.size.heading;
-    const clear = !centreStr || (sides && m.text ? sideClear(x - cx, textWidth(centreStr, centreFs), textWidth(m.text, fs), space[2]) : false);
-    if (m.text && !on && clear) {
+    // at the edge the label moves inside to stand whole (#4909 п.10: «25′ 7″» was cut to «2»); `clear` is asked of where it stands
+    const tx = m.text ? clampIn(x, textWidth(m.text, fs), w) : null;
+    const clear = tx !== null && (!centreStr || (sides && m.text ? sideClear(tx - cx, textWidth(centreStr, centreFs), textWidth(m.text, fs), space[2]) : false));
+    if (m.text && !on && clear && tx !== null) {
       drawn.push(
-        <SvgText key={`t${k}`} x={x} y={footY} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={close ? c.mut : c.ink} textAnchor="middle">
+        <SvgText key={`t${k}`} x={tx} y={footY} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={close ? c.mut : c.ink} textAnchor="middle">
           {m.text}
         </SvgText>,
       );
