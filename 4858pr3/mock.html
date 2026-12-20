@@ -1,0 +1,133 @@
+<!doctype html>
+<html data-theme="dark"><head><meta charset="utf-8">
+<link rel="stylesheet" href="tokens.css">
+<style>
+body{margin:0;background:var(--page);font-family:-apple-system,"Inter",system-ui,sans-serif;color:var(--ink)}
+.f{width:390px;padding:16px;box-sizing:border-box;background:var(--page);display:flex;flex-direction:column;gap:12px;margin-bottom:40px}
+.stamp{font:11px monospace;color:var(--mut);border-top:1px dashed var(--bd-field);padding-top:6px}
+h1{font-size:28px;font-weight:700;margin:4px 0 8px}
+h2{font-size:17px;font-weight:600;margin:12px 0 0}
+.mut{color:var(--mut)} .cap{font-size:13px;color:var(--mut);line-height:1.35}
+.field{border:1px solid var(--bd-field);border-radius:var(--radius-field);min-height:44px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:16px}
+.grp{background:var(--surf);border-radius:var(--radius-card);overflow:hidden}
+.grp .h{padding:10px 16px 4px;font-size:13px;color:var(--mut)}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 16px;border-top:1px solid var(--bd)}
+.row:first-of-type{border-top:0}
+.ic{width:28px;height:28px;border-radius:8px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--mut)}
+.t{flex:1;min-width:0}.t b{font-weight:600;font-size:16px;display:block}.t span{font-size:13px;color:var(--mut)}
+.more{width:40px;height:40px;border-radius:var(--radius-button);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:20px}
+.off{opacity:.55}
+.chip{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--surf2);color:var(--mut)}
+.btn{min-height:44px;border-radius:var(--radius-button);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px}
+.sec{background:var(--surf2);color:var(--ink)} .pri{background:var(--acc);color:var(--on-acc)}
+.menu{background:var(--ov-solid);border-radius:14px;width:240px;margin-left:auto;box-shadow:var(--sh);overflow:hidden}
+.menu div{min-height:44px;display:flex;align-items:center;padding:0 16px;border-top:1px solid var(--bd);font-size:16px;justify-content:space-between}
+.menu div:first-child{border-top:0}.menu .bad{color:#FF817A}
+.sheet{background:var(--bg);border-radius:20px 20px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px}
+.amt{font-size:22px;font-weight:700}
+.note{font:11px monospace;color:var(--acc-text)}
+.doc{background:#fff;color:#111;padding:18px;border-radius:2px;font-size:10.5px;line-height:1.4}
+.doc .bt{font-weight:600;font-size:12px;margin-bottom:6px}
+.doc dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0}.doc dt{color:#555}.doc dd{margin:0}
+.doc .pay{display:grid;grid-template-columns:110px 1fr;gap:14px;border-top:.75pt solid #ddd;padding-top:10px}
+.qr{width:72px;height:72px;background:repeating-linear-gradient(45deg,#111 0 3px,#fff 3px 6px)}
+.card{background:var(--surf);border-radius:var(--radius-card);padding:16px;display:flex;flex-direction:column;gap:8px}
+.kv{display:flex;justify-content:space-between;gap:12px;min-height:36px;align-items:center;border-top:1px solid var(--bd)}
+.kv:first-of-type{border-top:0}
+</style></head><body>
+
+<!-- A1 settings list -->
+<div class="f" id="a1">
+  <div class="note">набросок · как будет · Настройки → Сметы и оплата</div>
+  <h2>Как вам платить</h2>
+  <div class="field"><span>Срок оплаты счетов</span><span class="mut">При получении ⌄</span></div>
+  <div class="grp">
+    <div class="h">Способы оплаты · 4</div>
+    <div class="row"><div class="ic">Z</div><div class="t"><b>Zelle</b><span>office@example.com</span></div><div class="more">⋯</div></div>
+    <div class="row"><div class="ic">V</div><div class="t"><b>Venmo</b><span>@gorix-demo</span></div><div class="more">⋯</div></div>
+    <div class="row"><div class="ic">✎</div><div class="t"><b>Чек</b><span>на GoRix Demo Home Services</span></div><div class="more">⋯</div></div>
+    <div class="row off"><div class="ic">…</div><div class="t"><b>Binance</b><span>ID 4821 7730 · выключен</span></div><div class="more">⋯</div></div>
+  </div>
+  <div class="cap">Клиент видит включённые, в этом порядке: в счёте (PDF), в SMS и письме, на странице оплаты. Онлайн-оплата картой — отдельно, в «Онлайн-оплата».</div>
+  <div class="btn sec">＋ Добавить способ</div>
+  <div class="btn pri">✓ Сохранить</div>
+  <div class="stamp">mock 4858 · 390 · dark</div>
+</div>
+
+<!-- A2 row menu -->
+<div class="f" id="a2">
+  <div class="note">набросок · «⋯» у строки (Venmo)</div>
+  <div class="grp"><div class="h">Способы оплаты · 4</div>
+    <div class="row"><div class="ic">Z</div><div class="t"><b>Zelle</b><span>office@example.com</span></div><div class="more">⋯</div></div>
+    <div class="row"><div class="ic">V</div><div class="t"><b>Venmo</b><span>@gorix-demo</span></div><div class="more" style="background:var(--surf2)">⋯</div></div>
+  </div>
+  <div class="menu"><div>Изменить <span class="mut">✎</span></div><div>Выше <span class="mut">↑</span></div><div>Ниже <span class="mut">↓</span></div><div>Выключить <span class="mut">⊘</span></div><div class="bad">Удалить <span>🗑</span></div></div>
+  <div class="cap">Удалить — тост «Вернуть» 5 с (правило 5). Нажатие на строку — тоже «Изменить».</div>
+  <div class="stamp">mock 4858 · 390 · dark</div>
+</div>
+
+<!-- A3 add/edit sheet -->
+<div class="f" id="a3">
+  <div class="note">набросок · «＋ Добавить способ» — шторка</div>
+  <div class="sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:22px">Способ оплаты</b><span class="more">✕</span></div>
+    <div class="field"><span>Способ</span><span class="mut">Другое ⌄</span></div>
+    <div class="field mut">Название (Binance, Wise…)</div>
+    <div class="field mut">Реквизит: ID, имя, ссылка текстом</div>
+    <div class="cap">Venmo — «@имя», Cash App — «$cashtag», PayPal — почта или имя PayPal, Zelle — почта или телефон, Чек — «на кого выписывать».</div>
+    <div class="btn pri">✓ Добавить</div>
+  </div>
+  <div class="stamp">mock 4858 · 390 · dark</div>
+</div>
+
+<!-- B paysheet -->
+<div class="f" id="b1">
+  <div class="note">набросок · как будет · «Принять оплату»</div>
+  <div class="sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:22px">Принять оплату</b><span class="more">✕</span></div>
+    <div class="mut" style="font-size:14px">INV-0102 · Robert Chen</div>
+    <div class="field amt">$ 960</div>
+    <div class="cap">Весь остаток · Половина — как сейчас</div>
+    <div class="field"><span>Способ</span><span>Venmo ⌄</span></div>
+    <div class="field mut">№ перевода (необязательно)</div>
+    <div class="btn pri">✓ Записать · $960.00</div>
+  </div>
+  <div class="stamp">mock 4858 · 390 · dark</div>
+</div>
+<div class="f" id="b2">
+  <div class="note">набросок · меню «Способ ⌄» (SelectField, DS А2)</div>
+  <div class="field"><span>Способ</span><span>Venmo ⌄</span></div>
+  <div class="menu" style="margin-left:0;width:100%">
+    <div>Tap to Pay <span class="mut">▣</span></div><div>Наличные</div><div>Чек</div><div>Zelle</div><div>✓ Venmo</div><div>Binance</div><div>Другое…</div>
+  </div>
+  <div class="cap">Сверху всегда Tap to Pay, наличные, чек; ниже — способы компании в её порядке (включённые); «Другое…» — с полем названия. Было: сегмент из 4 (DS А1 — не больше 3 и не для значения формы).</div>
+  <div class="stamp">mock 4858 · 390 · dark</div>
+</div>
+
+<!-- C pdf -->
+<div class="f" id="c1">
+  <div class="note">набросок · как будет · PDF счёта, блок «How to pay»</div>
+  <div class="doc"><div class="bt">How to pay</div>
+    <div class="pay"><div><div class="qr"></div><b>Scan to pay online</b><br><u>gorix.app/p/…</u></div>
+      <dl><dt>Zelle</dt><dd><u>office@example.com</u></dd><dt>Venmo</dt><dd>@gorix-demo</dd><dt>Check</dt><dd>Payable to GoRix Demo Home Services</dd><dt>Binance</dt><dd>ID 4821 7730</dd></dl></div>
+  </div>
+  <div class="cap">Вёрстка v7 та же (`howToPay`, `dl.ways`) — меняются только строки: все включённые в порядке компании. SMS/письмо: «Pay by Zelle office@…, Venmo @gorix-demo, check payable to …».</div>
+  <div class="stamp">mock 4858 · 390 · dark</div>
+</div>
+
+<!-- D portal -->
+<div class="f" id="d1" style="background:#F4F5F7;color:#111">
+  <div class="note" style="color:#7A6418">набросок · как будет · /p/ (клиент, светлая бумага) под счетами</div>
+  <div class="card" style="background:#fff;color:#111">
+    <b style="font-size:17px">How to pay</b>
+    <div class="kv"><span>Pay online</span><span>button above (card / bank)</span></div>
+    <div class="kv"><span style="color:#555">Zelle</span><span>office@example.com</span></div>
+    <div class="kv"><span style="color:#555">Venmo</span><span>@gorix-demo</span></div>
+    <div class="kv"><span style="color:#555">Check</span><span>Payable to GoRix Demo Home Services</span></div>
+    <div class="kv"><span style="color:#555">Binance</span><span>ID 4821 7730</span></div>
+    <div style="font-size:13px;color:#555">Please include invoice INV-0102 in the note.</div>
+  </div>
+  <div class="cap" style="color:#555">Только у подписанной сметы и есть, что платить; реквизит — текстом, выделяется и копируется; ссылок из реквизита не делаем (security-check). Язык — клиента.</div>
+  <div class="stamp">mock 4858 · 390</div>
+</div>
+</body></html>
