@@ -271,6 +271,9 @@ describe("unit:changeOrderCreditNotePdf — #4918 how the difference is paid (th
     expect(changeOrderPayWay(db, wait, "2026-12-20")).toMatchObject({ kind: "final", number: "INV-0010", pending: true, minus: false });
     expect(text(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" }))).toContain("If approved, the difference is paid: with the final invoice INV-0010");
     expect(text(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "ru" }))).toContain("Если согласуете, разница оплачивается: в финальном счёте INV-0010");
+    // what is left counts this change order too: «if you approve», never a plain «Left to pay» (crm review #4918 PR Б)
+    expect(text(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" }))).toMatch(/Left to pay, if approved \$[\d,]+\.\d\d/);
+    expect(text(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" }))).not.toContain("if approved $");
     // the number never breaks at its hyphen on the paper («INV-» / «0010»)
     expect(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" })).toContain('<span class="nw">INV-0010</span>');
   });
