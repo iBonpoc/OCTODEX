@@ -4099,7 +4099,7 @@ begin
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
                         'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)',
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
-                        'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()',
+                        'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
                         'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
@@ -25167,6 +25167,121 @@ select tst.fails($q$select public.estimate_link('0e484600-0000-4000-8000-0000000
 reset role;
 rollback;
 \echo 'T4846 the client link of an estimate: sales only on their own deal ok'
+
+-- ---------------------------------------------------------------- T4932 (20261220130000): a lead goes to an existing client on the server
+-- (#4841 PR-3): app.lead_existing_client names the matches; public.link_lead_to_client links in one transaction, by meaning-rights.
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name, status, merged_into_customer_id) values
+  ('c4932000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4932 One', 'active', null),
+  ('c4932000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T4932 Two', 'active', null),
+  ('c4932000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T4932 Three', 'active', null),
+  ('c4932000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T4932 Archived', 'archived', null),
+  ('c4932000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'T4932 B One', 'active', null);
+-- a merged card made past the trigger (a card is merged only by merge_customers)
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name, status, merged_into_customer_id) values
+  ('c4932000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T4932 Merged', 'active', 'c4932000-0000-4000-8000-000000000001');
+set session_replication_role = origin;
+insert into public.contacts (company_id, customer_id, name, phone, is_primary) values
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000001', 'T4932 One', '+1 (323) 555-4001', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000002', 'T4932 Two', '+13235554002', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000003', 'T4932 Three', '323-555-4002', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000004', 'T4932 Archived', '+13235554003', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000005', 'T4932 Merged', '+13235554004', true),
+  ('cb000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-0000000000b1', 'T4932 B One', '+13235554005', true);
+insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values
+  ('d4932000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000001', '1 Link St', 'Pasadena', 1),
+  ('d4932000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000002', '2 Link St', 'Pasadena', 1),
+  ('d4932000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000004', '4 Link St', 'Pasadena', 1);
+insert into public.leads (id, company_id, source_id, contact_name, phone, assigned_to) values
+  ('1e493200-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead one', '(323) 555-4001', null),
+  ('1e493200-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead many', '+13235554002', null),
+  ('1e493200-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead archived', '+13235554003', null),
+  ('1e493200-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead merged', '+13235554004', null),
+  ('1e493200-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead nobody', '+13235554999', null),
+  ('1e493200-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead of sales', '+13235554001', 'a0000000-0000-0000-0000-000000000005'),
+  ('1e493200-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead of another', '+13235554001', 'a0000000-0000-0000-0000-000000000002'),
+  ('1e493200-0000-4000-8000-000000000008', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead of B number', '+13235554005', null);
+-- the matches: by any phone format; two clients with one phone → both; archived is found (the app decides); merged and another company's are not
+select tst.ok((select array_agg(x order by x) from app.lead_existing_client('1e493200-0000-4000-8000-000000000001') x) = array['c4932000-0000-4000-8000-000000000001']::uuid[],
+  'T4932 one match by the phone in another format');
+select tst.ok((select count(*) from app.lead_existing_client('1e493200-0000-4000-8000-000000000002')) = 2, 'T4932 two clients with the phone: both named');
+select tst.ok((select array_agg(x) from app.lead_existing_client('1e493200-0000-4000-8000-000000000003') x) = array['c4932000-0000-4000-8000-000000000004']::uuid[], 'T4932 an archived client is named');
+select tst.ok((select array_agg(x) from app.lead_existing_client('1e493200-0000-4000-8000-000000000004') x) = array['c4932000-0000-4000-8000-000000000001']::uuid[],
+  'T4932 a merged card is not a client: its person (the number moved with the merge) is the kept card');
+select tst.ok((select count(*) from app.lead_existing_client('1e493200-0000-4000-8000-000000000005')) = 0, 'T4932 no match');
+select tst.ok((select count(*) from app.lead_existing_client('1e493200-0000-4000-8000-000000000008')) = 0, 'T4932 another company''s client is never a match');
+-- who may call
+:as_tech_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%lead not found or not allowed%', 'T4932 a tech links nothing');
+:as_owner_b
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%lead not found or not allowed%', 'T4932 another company: the same refusal');
+:as_super
+set role anon;
+select tst.fails($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$, 'T4932 anon has no EXECUTE');
+reset role;
+:as_sales_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%lead not found or not allowed%', 'T4932 a salesman: not another''s lead');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000006', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
+  'T4932 a salesman links his own lead (a match, not by hand)');
+:as_office_a
+-- the office: a match is linked, with its property; a replay is the same answer
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'repeat') = 'false', 'T4932 the office links a match');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'repeat') = 'true', 'T4932 a replay is the same answer');
+:as_super
+select tst.ok((select customer_id = 'c4932000-0000-4000-8000-000000000001' and property_id = 'd4932000-0000-4000-8000-000000000001' from public.leads where id = '1e493200-0000-4000-8000-000000000001'), 'T4932 the lead has the client and the property');
+:as_office_a
+-- refusals: another client already; not a match (not by hand) but by hand it goes; another client's property; a client of another company; archived / merged
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-000000000002', null, true)$q$,
+  '%the lead has a client already%', 'T4932 a lead that has another client is not moved');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000005', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%client_not_a_match%', 'T4932 a client the lead''s phone does not name is not attached by a «match»');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000005', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001', null, true) ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
+  'T4932 by hand («Это он») the person''s choice goes');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%property not found%', 'T4932 a property of another client is refused');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000008', 'c4932000-0000-4000-8000-0000000000b1', 'd4932000-0000-4000-8000-000000000001', null, true)$q$,
+  '%client not found%', 'T4932 a client of another company is not found');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000003', 'c4932000-0000-4000-8000-000000000004', 'd4932000-0000-4000-8000-000000000004')$q$,
+  '%client_not_linkable%', 'T4932 an archived client: not by itself');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000003', 'c4932000-0000-4000-8000-000000000004', 'd4932000-0000-4000-8000-000000000004', null, true) ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000004',
+  'T4932 an archived client: by hand it goes');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000004', 'c4932000-0000-4000-8000-000000000005', 'd4932000-0000-4000-8000-000000000001', null, true)$q$,
+  '%customer_merged%', 'T4932 a merged card is refused (its own card)');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', null)$q$,
+  '%a property is required%', 'T4932 no property: refused');
+-- a new property: made once, a replay finds it (never a second one); the state is upper-cased, 1 storey
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-0000000000f1',
+    '{"address":"7 New Rd","city":"Glendale","state":"ca","zip":"91201"}'::jsonb) ->> 'property_id') = 'd4932000-0000-4000-8000-0000000000f1', 'T4932 a new property is made for the client');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-0000000000f1',
+    '{"address":"7 New Rd","city":"Glendale","state":"ca","zip":"91201"}'::jsonb) ->> 'repeat') = 'true', 'T4932 the replay is the same answer');
+:as_super
+select tst.ok((select count(*) = 1 and bool_and(address_line1 = '7 New Rd' and address_state = 'CA' and stories = 1 and customer_id = 'c4932000-0000-4000-8000-000000000002')
+                 from public.properties where id = 'd4932000-0000-4000-8000-0000000000f1'), 'T4932 exactly one new property, the client''s');
+-- more rights and keys: the director; the app function is not callable by the API; a deleted property; a long and multi-line new address
+select tst.ok(not has_function_privilege('authenticated', 'app.lead_existing_client(uuid)', 'EXECUTE'), 'T4932 lead_existing_client is for the server functions only');
+:as_owner_a
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000008', 'c4932000-0000-4000-8000-000000000003', 'd4932000-0000-4000-8000-0000000000f2',
+    jsonb_build_object('address', E'1 Long\nRd ' || repeat('x', 400), 'city', 'Glendale', 'state', 'ca', 'zip', '91201'), true) ->> 'repeat') = 'false', 'T4932 the director links by hand with a new address');
+:as_super
+select tst.ok((select address_line1 !~ E'[\\n\\r]' and length(address_line1) <= 200 from public.properties where id = 'd4932000-0000-4000-8000-0000000000f2'), 'T4932 the new address: one line, cut to 200');
+update public.properties set deleted_at = now() where id = 'd4932000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001', null, true)$q$,
+  '%property not found%', 'T4932 a deleted property is refused');
+-- a foreign id answers as a missing one even with a new address (no oracle for other companies' ids)
+:as_super
+insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values
+  ('d4932000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-0000000000b1', '1 B St', 'Pasadena', 1);
+:as_office_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-0000000000b1', '{"address":"x","city":"y"}'::jsonb, true)$q$,
+  '%property not found%', 'T4932 another company''s property id with a new address: the same refusal');
+rollback;
+\echo 'T4932 link_lead_to_client: one transaction, rights by meaning, matches only ok'
 
 -- ---------------------------------------------------------------- T4858 (20261220140000): the company's ways to be paid
 -- Venmo / Cash App / PayPal are methods of a payment; «Other» keeps its own name (method_label, only with other, immutable);

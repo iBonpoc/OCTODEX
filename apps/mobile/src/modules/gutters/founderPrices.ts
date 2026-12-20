@@ -61,6 +61,10 @@ export const FOUNDER_COSTS: readonly CostRow[] = [
   ea({ part: "end_cap", profile: "k", size: "5" }, 114),
   ea({ part: "end_cap", profile: "k", size: "6" }, 275),
   ea({ part: "end_cap", profile: "half_round", size: "6" }, 516),
+  // #535 (founder 20.12: «Straight face cap — это та же заглушка, что и fascia end cap»): the list's «5″ StraightFace End Cap» / «6″ Straight
+  // Face End Caps» — the Fascia gutter's end caps (not the K ones: other rows, other prices)
+  ea({ part: "end_cap", profile: "fascia", size: "5" }, 378),
+  ea({ part: "end_cap", profile: "fascia", size: "6" }, 483),
   // ready corners: box (outside / inside), bay; strip miters
   ea({ part: "miter", profile: "k", size: "5", corner: "bay" }, 618),
   ea({ part: "miter", profile: "k", size: "5" }, 796),
@@ -74,6 +78,10 @@ export const FOUNDER_COSTS: readonly CostRow[] = [
   ea({ part: "outlet", shape: "rect", size: "2x3" }, 212),
   ea({ part: "outlet", shape: "rect", size: "3x4" }, 330),
   ea({ part: "outlet", profile: "half_round", shape: "round", size: "3" }, 1127),
+  // #535: the round outlets on choice under any pipe (spec 33-gutters-parts П18.16) — «2 3/8″ round outlets $1.89», «2 ¾″ round outlets
+  // $1.89» each (the box price «from 50 pc $1.18» is not taken — #4938)
+  ea({ part: "outlet", shape: "round", size: "2-3/8" }, 189),
+  ea({ part: "outlet", shape: "round", size: "2-3/4" }, 189),
   // wedges, leader heads, a concrete splash block
   ea({ part: "wedge", size: "5" }, 120),
   ea({ part: "wedge", size: "6" }, 140),
