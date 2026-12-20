@@ -15,7 +15,6 @@ import { SelectField } from "@/ui/selectField";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Menu, Sheet } from "@/ui/overlays";
 import { useConfirm } from "@/ui/confirmDialog";
-import { T } from "@/ui/primitives";
 import {
   PAY_HANDLE_MAX,
   PAY_KIND_LABEL,
@@ -23,6 +22,7 @@ import {
   PAY_WAY_KINDS,
   PAY_WAYS_MAX,
   movePayWay,
+  firstFreeKind,
   newPayWayId,
   payWayName,
   payWayReady,
@@ -51,6 +51,9 @@ export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; on
   const menuFor = useRef<string | null>(null);
   const rows = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   const isNew = !!edit && !ways.some((w) => w.id === edit.id);
+  // crm-review: a typed handle or name is not lost by «✕» or a swipe without a question (the sheet asks)
+  const was = edit ? ways.find((w) => w.id === edit.id) : undefined;
+  const typed = !!edit && ((edit.handle ?? "") !== (was?.handle ?? "") || (edit.label ?? "") !== (was?.label ?? "") || (!!was && edit.kind !== was.kind));
   const handleOf = (w: PayWay) => (w.kind === "check" && w.handle ? t("pw.checkTo", { name: w.handle }) : w.handle ?? "");
 
   const act = (id: string, k: Act) => {
@@ -78,13 +81,14 @@ export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; on
   return (
     <View style={{ gap: space[3] }} testID="pw-editor">
       {dialog}
+      {/* design-review: the state first, the handle after — a long handle is cut, never «выключен» */}
       {ways.length ? (
-        <ListGroup title={t("pw.title")} count={ways.length} testID="pw-list">
+        <ListGroup title={t("pw.title")} testID="pw-list">
           {ways.map((w, i) => (
             <View key={w.id} ref={(r) => { rows.current[w.id] = r; }} collapsable={false} testID={`pw-row-${w.id}`}>
               <GroupRow
                 title={payWayName(w, t)}
-                subtitle={[handleOf(w), w.on ? "" : t("pw.off")].filter(Boolean).join(" · ")}
+                subtitle={[w.on ? "" : t("pw.off"), handleOf(w)].filter(Boolean).join(" · ")}
                 lead={{ icon: w.kind === "check" ? "invoice" : w.kind === "other" ? "money" : "wallet" }}
                 onPress={readOnly ? undefined : () => setEdit(w)}
                 actions={
@@ -108,20 +112,17 @@ export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; on
           ))}
         </ListGroup>
       ) : (
-        <View testID="pw-empty">
-          <T v="caption" tone="mut">
-            {t("pw.empty")}
-          </T>
-        </View>
+        // none: a row in the same frame (DS «строкой», rule 33 — the way to fix it is the button right under it)
+        <ListGroup title={t("pw.title")} testID="pw-empty">
+          <GroupRow title={t("pw.emptyTitle")} subtitle={t("pw.empty")} subtitleLines={2} lead={{ icon: "wallet" }} />
+        </ListGroup>
       )}
-      {ways.length ? (
-        <T v="caption" tone="mut">
-          {t("pw.hint")}
-        </T>
-      ) : null}
       {readOnly || ways.length >= PAY_WAYS_MAX ? null : (
         <View testID="pw-add">
-          <Button label={t("pw.add")} icon="plus" variant="secondary" full onPress={() => setEdit({ id: newPayWayId(ways, "zelle"), kind: "zelle", on: true })} />
+          <Button label={t("pw.add")} icon="plus" variant="secondary" full onPress={() => {
+            const kind = firstFreeKind(ways);
+            setEdit({ id: newPayWayId(ways, kind), kind, on: true });
+          }} />
         </View>
       )}
 
@@ -147,7 +148,7 @@ export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; on
         onClose={() => setMoreAt(null)}
       />
 
-      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={isNew ? t("pw.addTitle") : t("pw.editTitle")}>
+      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={isNew ? t("pw.addTitle") : t("pw.editTitle")} dirty={typed} onSave={() => (edit && payWayReady(edit) ? (onChange(savePayWay(ways, edit)), setEdit(null)) : undefined)}>
         {edit ? (
           <View style={{ gap: space[3] }} testID="pw-sheet">
             <SelectField<PayWayKind>
@@ -167,7 +168,7 @@ export function PayWaysEditor({ ways, onChange, readOnly }: { ways: PayWay[]; on
             </View>
             <View testID="pw-save">
               <Button
-                label={isNew ? t("pw.addDone") : t("ue.save")}
+                label={t("pw.done")}
                 icon="check"
                 full
                 disabled={!payWayReady(edit)}

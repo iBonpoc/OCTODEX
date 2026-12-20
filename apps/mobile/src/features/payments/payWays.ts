@@ -85,5 +85,11 @@ export function movePayWay(ways: PayWay[], id: string, by: -1 | 1): PayWay[] {
   return next;
 }
 
+/** the company can be paid some way: a switched-on way that is ready (a handle; «Other» — its name) — the setup's «documents» step */
+export const hasPayWay = (p: Payment | undefined): boolean => payWaysNow(p).some((w) => w.on && payWayReady(w));
+
+/** «＋ Добавить способ» starts with a way the list does not have yet (Zelle, then Venmo…); all there — «Other» */
+export const firstFreeKind = (ways: PayWay[]): PayWayKind => PAY_WAY_KINDS.find((k) => k !== "other" && !ways.some((w) => w.kind === k)) ?? "other";
+
 export const togglePayWay = (ways: PayWay[], id: string): PayWay[] => ways.map((w) => (w.id === id ? { ...w, on: !w.on } : w));
 export const removePayWay = (ways: PayWay[], id: string): PayWay[] => ways.filter((w) => w.id !== id);

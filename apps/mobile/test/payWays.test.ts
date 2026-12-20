@@ -1,8 +1,9 @@
 /** unit:payWays — #4858 PR3б-1: the company's ways to be paid in the settings (features/payments/payWays.ts). */
 import { describe, expect, it } from "vitest";
-import { movePayWay, newPayWayId, payWayName, payWayReady, payWaysNow, removePayWay, savePayWay, togglePayWay, withPayWays, PAY_WAYS_MAX } from "../src/features/payments/payWays";
+import { firstFreeKind, hasPayWay, movePayWay, newPayWayId, payWayName, payWayReady, payWaysNow, removePayWay, savePayWay, togglePayWay, withPayWays, PAY_WAYS_MAX } from "../src/features/payments/payWays";
 import { payWaysToDb, payWaysFrom } from "../src/cloud/companyMap";
-import type { PayWay } from "../src/data/types";
+import type { Company, PayWay } from "../src/data/types";
+import { stepDone } from "../src/features/companySetup";
 import { tFor } from "../src/i18n/translate";
 
 const t = tFor("ru");
@@ -54,5 +55,24 @@ describe("unit:payWays — #4858 PR3б-1", () => {
   });
   it("С7. Название: бренд как есть, «Чек» словом, «Другое» — своё имя", () => {
     expect([z, v, c, b].map((w) => payWayName(w, t))).toEqual(["Zelle", "Venmo", "Чек", "Binance"]);
+  });
+  it("С8. ДАНО в списке Zelle выключен, а старый телефон записал в старое поле другой Zelle. ТОГДА список получает новый включённый zelle-2, прежний не тронут", () => {
+    const ways = [{ ...z, on: false }, v];
+    const row = payWaysToDb({ ...withPayWays({}, ways), zelle: "old@phone.com" }) as { methods?: unknown };
+    expect(payWaysFrom(row.methods).ways).toEqual([{ ...z, on: false }, v, { id: "zelle-2", kind: "zelle", handle: "old@phone.com", on: true }]);
+  });
+  it("С9. Готовность шага «Документы»: один Venmo в списке — готово; всё выключено — нет; без списка — по старым полям (code-review)", () => {
+    const co = (payment: Company["payment"]) => ({ payment, estimate: { validDays: 7 } }) as unknown as Company;
+    expect(hasPayWay(withPayWays({}, [v]))).toBe(true);
+    expect(hasPayWay(withPayWays({}, [{ ...v, on: false }]))).toBe(false);
+    expect(hasPayWay({ zelle: "office@example.com" })).toBe(true);
+    expect(hasPayWay({})).toBe(false);
+    expect(stepDone(co(withPayWays({}, [v])), "documents")).toBe(true);
+    expect(stepDone(co(withPayWays({}, [{ ...z, on: false }])), "documents")).toBe(false);
+  });
+  it("С10. «＋ Добавить способ» — первый способ, которого ещё нет; все есть — «Другое»", () => {
+    expect(firstFreeKind([])).toBe("zelle");
+    expect(firstFreeKind([z, c])).toBe("venmo");
+    expect(firstFreeKind([z, v, c, { ...v, id: "c", kind: "cash_app" }, { ...v, id: "p", kind: "paypal" }])).toBe("other");
   });
 });

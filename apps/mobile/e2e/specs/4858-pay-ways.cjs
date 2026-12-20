@@ -4,9 +4,9 @@
  *     Zelle, Чек — по порядку, включены.
  * С2. КОГДА «＋ Добавить способ» → Venmo «@gorix-demo» → «Добавить». ТОГДА третья строка Venmo.
  * С3. КОГДА «Другое»: без названия «Добавить» недоступна; «Binance», «ID 4821» → «Добавить». ТОГДА четвёртая строка Binance.
- * С4. КОГДА «⋯» у Venmo → «Выше». ТОГДА Venmo вторым. КОГДА «⋯» у Zelle → «Выключить». ТОГДА Zelle «выключен».
- * С5. КОГДА «⋯» у Binance → «Удалить» → «Отмена». ТОГДА строка на месте (вопрос до удаления, rule 5).
- * С6. КОГДА «Сохранить». ТОГДА у компании список в этом порядке, Zelle выключен; старые поля — зеркало: Zelle пусто (выключен),
+ * С4. КОГДА «⋯» у Venmo → «Выше». ТОГДА Venmo вторым. КОГДА «⋯» у Zelle → «Выключить». ТОГДА у Zelle первым словом «Выключен».
+ * С5. КОГДА «⋯» у Binance → «Удалить» → «Отмена». ТОГДА строка на месте (вопрос до удаления, rule 5); → «Удалить» → «Удалить». ТОГДА строк три.
+ * С6. КОГДА «Сохранить». ТОГДА у компании список Zelle (выключен) · Venmo · чек; старые поля — зеркало: Zelle пусто (выключен),
  *     чек «GoRix Demo»; после перезагрузки список тот же.
  * Seeded from a page without the app (h.seed, CHECKS §9 №12). Finds things by testID; waits on what it checks.
  */
@@ -72,7 +72,7 @@ exports.run = async (h) => {
   await more(2, "pw-menu-up");
   await p.waitForFunction(() => /^Venmo/.test(document.querySelector('[data-testid="pw-way-1"]')?.textContent ?? ""), null, { timeout: 3000 });
   await more(0, "pw-menu-toggle");
-  await p.waitForFunction(() => /выключен/.test(document.querySelector('[data-testid="pw-way-0"]')?.textContent ?? ""), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Выключен/.test(document.querySelector('[data-testid="pw-way-0"]')?.textContent ?? ""), null, { timeout: 3000 });
   rows = await titles();
   h.expect(/^Zelle/.test(rows[0]) && /^Venmo/.test(rows[1]) && /^Чек/.test(rows[2]) && /^Binance/.test(rows[3]), `С4: the order after «Выше» (${JSON.stringify(rows)})`);
 
@@ -82,19 +82,24 @@ exports.run = async (h) => {
   await p.getByTestId("pw-remove-ask").locator("visible=true").waitFor({ state: "detached", timeout: 3000 });
   h.expect((await titles()).length === 4, "С5: «Отмена» keeps the way");
   await h.shot("pay-ways");
+  await more(3, "pw-menu-remove");
+  await tid("pw-remove-go").click();
+  await p.getByTestId("pw-remove-ask").locator("visible=true").waitFor({ state: "detached", timeout: 3000 });
+  await p.waitForFunction(() => !document.querySelector('[data-testid="pw-way-3"]'), null, { timeout: 3000 });
+  rows = await titles();
+  h.expect(rows.length === 3 && !rows.some((r) => /Binance/.test(r)), `С5: «Удалить» removes it (${JSON.stringify(rows)})`);
 
   // С6: saved — the list and its mirror
   await tid("co-save").getByRole("button").first().click();
   await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.payment?.ways, DB_KEY, { timeout: 5000 });
   const pay = await company();
   h.expect(
-    JSON.stringify(pay.ways.map((w) => [w.kind, w.on])) === JSON.stringify([["zelle", false], ["venmo", true], ["check", true], ["other", true]]),
+    JSON.stringify(pay.ways.map((w) => [w.kind, w.on])) === JSON.stringify([["zelle", false], ["venmo", true], ["check", true]]),
     `С6: the saved list in its order (${JSON.stringify(pay.ways)})`,
   );
-  h.expect(pay.ways[3].label === "Binance" && pay.ways[3].handle === "ID 4821", "С6: «Other» keeps its name and handle");
   h.expect(!pay.zelle && pay.checkPayableTo === "GoRix Demo" && pay.invoiceDueDays === 15, `С6: the old fields mirror the list (${JSON.stringify({ zelle: pay.zelle, check: pay.checkPayableTo })})`);
   await h.go("/company/documents");
   await tid("pw-list").waitFor({ timeout: 8000 });
   rows = await titles();
-  h.expect(rows.length === 4 && /^Venmo/.test(rows[1]) && /выключен/.test(rows[0]), `С6: after a reload — the same list (${JSON.stringify(rows)})`);
+  h.expect(rows.length === 3 && /^Venmo/.test(rows[1]) && /Выключен/.test(rows[0]), `С6: after a reload — the same list (${JSON.stringify(rows)})`);
 };
