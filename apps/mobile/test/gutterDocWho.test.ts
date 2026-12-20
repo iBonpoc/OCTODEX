@@ -53,4 +53,11 @@ describe("unit:gutterDocWho — whose and where on a Gutters document", () => {
     expect(joinAddress("2207 Ocean Park Blvd, Apt 4", "Santa Monica, CA 90405")).toBe("2207 Ocean Park Blvd, Apt 4, Santa Monica, CA 90405");
     expect(joinAddress(undefined, " ")).toBeUndefined();
   });
+  it("#4867: real places stay whole — «Washington, DC», «New York, NY», «Mexico St» in «Mexico, MO»; stray commas and an empty street are cleaned", () => {
+    expect(joinAddress("1 Main St", "Washington, DC")).toBe("1 Main St, Washington, DC");
+    expect(joinAddress("5 Fifth Ave", "New York, NY")).toBe("5 Fifth Ave, New York, NY");
+    expect(joinAddress("12 Mexico St", "Mexico, MO")).toBe("12 Mexico St, Mexico, MO");
+    expect(joinAddress("a,, b", "c")).toBe("a, b, c");
+    expect(joinAddress("", "Fresno, CA 93722")).toBe("Fresno, CA 93722");
+  });
 });

@@ -17,7 +17,7 @@ export interface DocWho {
 
 /**
  * The one-line address from its parts (#4867: «…, CA 91367, CA 91367»): a street that already carries the town / state / ZIP, or a town line that
- * repeats a piece of it, said the piece twice. Pieces (between commas) are compared without case and spacing; the first one stays, in its place.
+ * repeats a piece of it, said the piece twice. Pieces (between commas) are compared without case and spacing; the first one stays, in its place. Whole pieces only: «Northridge CA 91367» (no comma) and «Northridge, CA 91367» are not the same piece.
  */
 export function joinAddress(...xs: (string | undefined)[]): string | undefined {
   const seen = new Set<string>();
