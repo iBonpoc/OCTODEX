@@ -25658,4 +25658,92 @@ select tst.ok(has_column_privilege('authenticated', 'public.purchase_orders', 't
 rollback;
 \echo 'T4985 the tax of a purchase order ok'
 
+-- ---------------------------------------------------------------- T4994 (20261220220000): the budget of another's lead — not to sales
+-- The budget a client named lives in public.lead_budgets: owner / admin / office read all; anyone else — only of a lead that is
+-- his (assigned to / made by him). `leads.budget_cents` stays empty for everyone; every build keeps writing it (trigger t45).
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4994000-0000-4000-8000-000000000001', 'sales4994@a.test', '{"full_name":"T4994 Sales"}'),
+  ('a4994000-0000-4000-8000-000000000002', 'tech4994@a.test',  '{"full_name":"T4994 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000001', 'sales', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000002', 'tech',  'active');
+\set as_sales4994 'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_tech4994  'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000002''; set role authenticated;'
+-- the office makes a lead with a budget (another's for sales) and one for the tech; sales makes his own
+:as_office_a
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead', '+13235554994', 90000);
+insert into public.leads (id, company_id, contact_name, phone, assigned_to, budget_cents) values
+  ('24994000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T4994 tech''s lead', '+13235554996', 'a4994000-0000-4000-8000-000000000002', 30000);
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T4994 sales'' lead', '+13235554995', 70000);
+-- the new lead's satellite row waits for the lead (deferred FK): checked here, not only at a commit this test never does
+set constraints all immediate;
+set constraints all deferred;
+-- red before #4994: sales read the budget of the office's lead straight from leads
+select tst.ok((select budget_cents is null from public.leads where id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 sales reads no budget of another''s lead in leads');
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'$q$) = 0,
+  'T4994 … nor in lead_budgets');
+select tst.ok((select budget_cents = 70000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'),
+  'T4994 sales reads the budget of his own lead');
+select tst.ok(tst.cnt($q$select 1 from public.leads where id::text like '24994000-%' and budget_cents is not null$q$) = 0,
+  'T4994 leads.budget_cents stays empty');
+-- the request form saves another's lead with an empty budget (it shows none): the budget is kept, the other fields saved
+update public.leads set service_requested = 'Gutter cleaning', budget_cents = null where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select service_requested = 'Gutter cleaning' from public.leads where id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 sales saves another''s lead (the rest of the form)');
+-- … nor can he set it
+update public.leads set budget_cents = 1 where id = '24994000-0000-4000-8000-000000000001';
+-- the satellite is not his to write
+select tst.fails($q$insert into public.lead_budgets (lead_id, company_id, budget_cents) values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 1)$q$,
+  'T4994 sales does not write lead_budgets');
+select tst.fails($q$update public.lead_budgets set budget_cents = 1 where lead_id = '24994000-0000-4000-8000-000000000002'$q$,
+  'T4994 … nor change his own there (only through the lead)');
+select tst.fails($q$delete from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'$q$,
+  'T4994 … nor delete it');
+:as_super
+select tst.ok((select budget_cents = 90000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 sales neither clears nor sets the budget of another''s lead');
+-- sales changes and clears the budget of his own lead
+:as_sales4994
+update public.leads set budget_cents = 75000 where id = '24994000-0000-4000-8000-000000000002';
+select tst.ok((select budget_cents = 75000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'),
+  'T4994 sales changes the budget of his own lead');
+update public.leads set budget_cents = null where id = '24994000-0000-4000-8000-000000000002';
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'$q$) = 0,
+  'T4994 … and clears it');
+-- the office reads every budget and changes another's; a save without the budget leaves it
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 2, 'T4994 the office reads every budget');
+update public.leads set budget_cents = 95000 where id = '24994000-0000-4000-8000-000000000001';
+update public.leads set contact_name = 'T4994 office''s lead (renamed)' where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select budget_cents = 95000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 the office changes a budget; a save without it keeps it');
+:as_owner_a
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 2, 'T4994 the owner reads every budget');
+-- the tech: the budget of his lead, not of another's
+:as_tech4994
+select tst.ok((select budget_cents = 30000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000003'),
+  'T4994 the tech reads the budget of his lead');
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'$q$) = 0,
+  'T4994 … not of another''s');
+-- another company: nothing
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 0, 'T4994 company B reads no budget of A''s');
+:as_super
+select tst.ok(not has_table_privilege('anon', 'public.lead_budgets', 'SELECT')
+          and not has_table_privilege('authenticated', 'public.lead_budgets', 'INSERT')
+          and not has_table_privilege('authenticated', 'public.lead_budgets', 'UPDATE')
+          and not has_table_privilege('authenticated', 'public.lead_budgets', 'DELETE')
+          and has_table_privilege('authenticated', 'public.lead_budgets', 'SELECT')
+          and not has_function_privilege('authenticated', 'app.tg_lead_budget()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.can_see_lead_budget(uuid, uuid)', 'EXECUTE'),
+  'T4994 the app only reads lead_budgets; anon nothing; the trigger function is not callable');
+rollback;
+\echo 'T4994 the budget of another''s lead ok'
+
 \echo 'ALL TESTS PASSED'
