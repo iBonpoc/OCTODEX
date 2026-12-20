@@ -17,11 +17,13 @@ export function opOnForeignDeal(db: DB, op: Op): boolean {
   const lineJob = (id: unknown) => (db.jobLines ?? []).find((l) => l.id === id)?.jobId;
   const valueOf = (id: unknown) => (db.customFieldValues ?? []).find((v) => v.id === id)?.entityId;
   const visitJob = (id: unknown) => db.visits.find((v) => v.id === id)?.jobId;
+  const invoiceJob = (id: unknown) => db.invoices.find((i) => i.id === id)?.jobId;
   const k = o.k;
   if (k.startsWith("estimate.")) return est(o.id) || est(o.estimateId);
   if (k.startsWith("job.") || k.startsWith("co.") || k.startsWith("invoice.") || k === "visit.pay" || k === "expense.add") {
-    return (k.startsWith("job.") && job(o.id)) || job(o.jobId);
+    return (k.startsWith("job.") && job(o.id)) || job(o.jobId) || (k.startsWith("invoice.") && (job(invoiceJob(o.id)) || job(invoiceJob(o.invoiceId))));
   }
+  if (k === "payment.record") return job(invoiceJob(o.invoiceId));
   if (k === "jobLine.save") return job((o.line as { jobId?: unknown } | undefined)?.jobId);
   if (k === "jobLine.remove" || k === "jobLine.restore") return job(lineJob(o.id));
   if (k === "customFieldValue.save") return job((o.value as { entityId?: unknown } | undefined)?.entityId);

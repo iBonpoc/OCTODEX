@@ -654,11 +654,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
 
   const versionOf = new Map(versions.map((v) => [s(v.id), v]));
   const marginOf = new Map(versionCosts.map((r) => [s(r.version_id), (r.margin_pct as string | null) ?? null]));
-  // #4986: the salesman's deal as the server's app.sales_deal_estimate — he made the estimate, or it is of a lead he leads;
-  // any other estimate came to him without money (the readers)
-  const myLeads = new Set(leads.filter((l) => l.assigned_to === userId).map((l) => s(l.id)));
-  // (marked only when the server answered with its readers: before the migration the tables still give him the money)
-  const foreignEstimate = (e: Row) => readersOn && e.created_by !== userId && !(e.lead_id && myLeads.has(s(e.lead_id)));
+  // #4986: another's estimate = one the server gave him through the readers (its versions or approvals), as jobs are marked
+  // from the reader set — never by a rule of the phone (a lead in the trash still makes it his on the server)
+  const foreignEstimateIds = new Set([...fVersions!, ...fApprovals!].map((r) => s(r.estimate_id)));
+  const foreignEstimate = (e: Row) => readersOn && foreignEstimateIds.has(s(e.id));
   const mappedEstimates: Estimate[] = estimates.map((e) => {
     const ver = versionOf.get(s(e.current_version_id));
     const totals = (ver?.totals ?? {}) as { total?: number; deposit?: number; marginPct?: string | null };

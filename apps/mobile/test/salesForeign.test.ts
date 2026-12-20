@@ -76,6 +76,20 @@ describe("repo: a salesman's view of other people's deals", () => {
     expect(est("e-lead").moneyHidden).toBeUndefined();                  // of his lead — his deal (sales_deal_estimate)
     expect(db.activities.some((a) => a.id === "a-other")).toBe(true);
   });
+  it("an estimate of his lead the office put in the trash: still his (the server's rule does not look at the trash) — not marked", async () => {
+    rows.leads = [];   // the lead is in the trash: live() does not read it
+    rows.estimate_versions = [...rows.estimate_versions!, { id: "v-lead", estimate_id: "e-lead", totals: { total: 5000 }, row_version: 1 }];
+    rows.estimates = rows.estimates!.map((e) => (e.id === "e-lead" ? { ...e, current_version_id: "v-lead" } : e));
+    const db = await loadCompanyDB("co-1", ME);
+    const e = db.estimates.find((x) => x.id === "e-lead")!;
+    expect(e.moneyHidden).toBeUndefined();
+    expect(e.totalCents).toBe(5000);
+  });
+  it("a tech never calls the readers either", async () => {
+    rows.memberships = [{ user_id: ME, role: "tech", status: "active", users: { full_name: "Ted Tech" } }];
+    await loadCompanyDB("co-1", ME);
+    expect(called.filter((f) => f.startsWith("sales_foreign_"))).toEqual([]);
+  });
   it("the office never calls the readers (they give it nothing anyway)", async () => {
     rows.memberships = [{ user_id: ME, role: "office", status: "active", users: { full_name: "Olga Office" } }];
     const db = await loadCompanyDB("co-1", ME);
@@ -110,6 +124,7 @@ describe("opOnForeignDeal: a change of another's deal is not made", () => {
     jobLines: [{ id: "jl-other", jobId: "j-other" }],
     customFieldValues: [{ id: "cv-other", entityId: "j-other", fieldId: "f", value: "x" }],
     visits: [{ id: "v-other", jobId: "j-other" }],
+    invoices: [{ id: "i-other", jobId: "j-other" }, { id: "i-mine", jobId: "j-mine" }],
   } as unknown as DB;
   const op = (o: Record<string, unknown>) => o as unknown as Op;
   it.each([
@@ -130,6 +145,9 @@ describe("opOnForeignDeal: a change of another's deal is not made", () => {
     [{ k: "visit.pay", visitId: "v-other", jobId: "j-other" }],
     [{ k: "invoice.void", id: "i-2", jobId: "j-other", reason: "x" }],
     [{ k: "expense.add", id: "x-1", jobId: "j-other" }],
+    [{ k: "payment.record", id: "p-1", invoiceId: "i-other" }],
+    [{ k: "invoice.pay", invoiceId: "i-other" }],
+    [{ k: "invoice.remind", invoiceId: "i-other" }],
   ])("refused: %o", (o) => expect(opOnForeignDeal(db, op(o))).toBe(true));
   it.each([
     [{ k: "estimate.save", id: "e-mine" }],
@@ -137,6 +155,7 @@ describe("opOnForeignDeal: a change of another's deal is not made", () => {
     [{ k: "job.create", id: "j-new" }],
     [{ k: "co.save", id: "j-other", jobId: "j-mine" }],   // a change order's own id is not a job's
     [{ k: "expense.add", id: "x-2", jobId: null }],
+    [{ k: "payment.record", id: "p-2", invoiceId: "i-mine" }],
     [{ k: "visit.inspection", jobId: "j-other" }],   // sales book an inspection on any job (T394) — not money
     [{ k: "activity.call", subjectId: "j-other" }],
   ])("allowed: %o", (o) => expect(opOnForeignDeal(db, op(o))).toBe(false));
