@@ -52,7 +52,7 @@ import type { CatalogItem } from "@/data/types";
 import { linesFromParts, measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
-import { findPriced, makeItems, missingItems, partName, priceFromOtherDegree } from "../prices";
+import { findPriced, laborRows, makeItems, matchKey, missingItems, partName, priceFromOtherDegree } from "../prices";
 import { rowsOfParts } from "../priceRows";
 import { madeSummary, madeText, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "../prices/makeMissing";
 import { QuickPriceSheet, type QuickSeries } from "@/features/QuickPriceSheet";
@@ -352,9 +352,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // the drawing's checks (#3459)
   // #4373: the parts of THIS drawing that have no item in the price list at all — «Создать» makes them (sample or founder's price, rule 9)
   // right here, one «Вернуть»; what is left without a price (a sample $0) goes on to «Цены». Who changes prices, module on, only.
+  // #4791 (crm-review): the drawing's LABOUR too (install by storey…) — made here as the price list makes it (`laborRows`), so one press leaves
+  // nothing that must be priced elsewhere
+  const laborHere = useMemo(() => { const own = new Set(parts.filter((x) => x.kind === "labor").map((x) => matchKey(x))); return laborRows().filter((r) => own.has(r.key)); }, [parts]);
   const missingHere = useMemo(
-    () => (priceBanner?.tone === "warn" && parts.length ? missingItems(store.db.company?.id ?? "demo", rowsOfParts(parts), store.db.catalog, (p) => partName(t, p, fmt), supplierForParts(settings, store.db.catalog)) : []),
-    [priceBanner, parts, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (priceBanner?.tone === "warn" && parts.length ? missingItems(store.db.company?.id ?? "demo", [...laborHere, ...rowsOfParts(parts)], store.db.catalog, (p) => partName(t, p, fmt), supplierForParts(settings, store.db.catalog)) : []),
+    [priceBanner, parts, laborHere, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const madeHere = useRef(false);
   const afterMake = useRef(false);
@@ -379,7 +382,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const undo = makeItems(store, items);
     setArmed(false);
     // #4364: how many, which prices, and where they are now (the founder 13.12: «непонятно, что произошло»)
-    toast.show(madeText(t, madeSummary(items), "prices", store.online), withAfter(undo, () => { madeHere.current = false; }));
+    toast.show(madeText(t, madeSummary(items), "prices", store.online), withAfter(undo, () => { madeHere.current = false; afterMake.current = false; }));
     afterMake.current = true; // #4791: the prices are set right here, one by one — the series opens once the new items are in the list
   };
   useEffect(() => {
@@ -396,8 +399,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     if (!canPrice || !parts.length) return [];
     const kept = samplesKept(settings);
     const cat = store.db.catalog;
-    return sampleItems(rowsOfParts(parts), (p) => (priceFromOtherDegree(cat, p) ? undefined : findPriced(cat, p).it)).filter((it) => !kept.has(it.id));
-  }, [canPrice, parts, settings, store.db.catalog]);
+    return sampleItems([...laborHere, ...rowsOfParts(parts)], (p) => (priceFromOtherDegree(cat, p) ? undefined : findPriced(cat, p).it)).filter((it) => !kept.has(it.id));
+  }, [canPrice, parts, laborHere, settings, store.db.catalog]);
   // #4791: what the series sets — the items of THIS drawing whose estimate line has no price (a $0 sample, a broken price), then the samples;
   // once each, in the estimate's order
   const toPrice = useMemo(() => {
@@ -442,12 +445,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // #4791 (founder 19.12: «Назначить цены много раз дублируется и ведут в одно место»; decision of shift 59): ONE banner about prices (DS Б9) and
   // ONE button — «Поставить цены (N)»: the items this drawing has none of are made (supplier's price or a sample, rule 9) and the price sheet
   // opens one by one over THIS drawing's items only (`QuickPriceSheet` series, #4766) — never the whole price list. Only samples left (all
-  // priced) — «Проверить цены (N)», the same series, «Всё верно» keeps them. The technician — info, no button: the office sets prices
+  // priced) — the same words and series (design-review: one action, one word), «Всё верно» keeps them; the drawing's labour is made too. The technician — info, no button: the office sets prices
   useEffect(() => {
-    if (!afterMake.current || !toPrice.length) return;
+    // once the made items are in the list (nothing missing any more): the series of what is left to price, or nothing — the flag never waits
+    if (!afterMake.current || missingHere.length) return;
     afterMake.current = false;
-    setSample();
-  }, [toPrice]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (toPrice.length) setSample();
+  }, [toPrice, missingHere]); // eslint-disable-line react-hooks/exhaustive-deps
   const noPriceN = preview?.noPrice ?? 0;
   const priceTop = asking || hints.length ? null
     : priceBanner?.tone === "info" ? <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: noPriceN })} hint={t("mod.gutters.view.noPriceTech")} />
@@ -456,12 +460,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         tone="warn"
         testID={priceBanner ? "view-noprice" : "view-samples"}
         title={priceBanner ? t("mod.gutters.view.noPriceTitle", { n: noPriceN }) : tn("mod.gutters.pr.samples", samples.length)}
-        hint={priceBanner ? t(missingHere.length && canPrice ? "mod.gutters.pr.makeNHint" : "mod.gutters.view.setPricesHint") : tn("mod.gutters.pr.samplesHint", samples.length)}
+        // the hint says where the prices are set: made here / here one by one / in the price list (the labour has no item to set here)
+        hint={priceBanner ? t(missingHere.length && canPrice ? "mod.gutters.pr.makeNHint" : toPrice.length ? "mod.gutters.view.setPricesHint" : "mod.gutters.view.noPriceHint") : tn("mod.gutters.pr.samplesHint", samples.length)}
         action={!canPrice || !armed ? undefined
           : missingHere.length ? { label: t("mod.gutters.view.setPricesN", { n: noPriceN }), onPress: makeHere }
-          : toPrice.length ? { label: t(priceBanner ? "mod.gutters.view.setPricesN" : "mod.gutters.view.checkPricesN", { n: priceBanner ? noPriceN : samples.length }), onPress: setSample }
+          : toPrice.length ? { label: t("mod.gutters.view.setPricesN", { n: priceBanner ? noPriceN : toPrice.length }), onPress: setSample }
           // nothing of this drawing's ITEMS to set here — the labour (install) has no item to price one by one: the price list, where its rates are
-          : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }}
+          : { label: t("mod.gutters.view.setPricesN", { n: noPriceN }), onPress: () => router.push("/module/gutters/prices" as Href) }}
         dismiss={!priceBanner && canPrice && armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
       />
     ) : null;

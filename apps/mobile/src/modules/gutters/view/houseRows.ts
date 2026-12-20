@@ -99,7 +99,8 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
     cards.push({
       key: "ends",
       title: t(k("houseEnds")),
-      qty: t(k("houseN"), { n: ends.reduce((a, x) => a + x.n, 0) }),
+      // what is under the name says each kind (crm-review: «2 шт» of an End Cap and an Outlet together says little)
+      qty: ends.map((x) => `${x.label} ${x.n}`).join(" · "),
       facts: ends.map((x) => ({ label: x.label, value: t(k("houseN"), { n: x.n }) })),
     });
   }

@@ -3898,7 +3898,6 @@ export const en: Dict = {
   "mod.gutters.view.estNonePrice": "No price: {n} — set prices in «Now».",
   "mod.gutters.view.estNoneMake": "Make the estimate — the button is in «Now».",
   "mod.gutters.view.setPricesN": "Set prices ({n})",
-  "mod.gutters.view.checkPricesN": "Check prices ({n})",
   "mod.gutters.view.setPricesHint": "The estimate can’t be sent until they have a price. Set them here, one by one.",
   "mod.gutters.view.houseRun": "Gutter {n}",
   "mod.gutters.view.houseDs": "Downspout {n}",

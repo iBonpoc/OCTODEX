@@ -3898,7 +3898,6 @@ export const ru = {
   "mod.gutters.view.estNonePrice": "Без цены: {n} — поставьте цены в «Сейчас».",
   "mod.gutters.view.estNoneMake": "Сделайте смету — кнопка в «Сейчас».",
   "mod.gutters.view.setPricesN": "Поставить цены ({n})",
-  "mod.gutters.view.checkPricesN": "Проверить цены ({n})",
   "mod.gutters.view.setPricesHint": "Смету нельзя отправить, пока у них нет цены. Поставьте их здесь, по очереди.",
   "mod.gutters.view.houseRun": "Gutter {n}",
   "mod.gutters.view.houseDs": "Downspout {n}",

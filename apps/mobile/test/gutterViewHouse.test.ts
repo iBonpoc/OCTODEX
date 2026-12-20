@@ -64,7 +64,7 @@ describe("#4800: «Что на доме» — участки, концы и сл
     const ends = cards.at(-1)!;
     const n = (part: string) => spec.parts.filter((x) => x.attrs.part === part).reduce((a, x) => a + Number(x.qty), 0);
     expect(n("end_cap")).toBeGreaterThan(0);
-    expect(ends).toMatchObject({ title: "Концы и сливы", qty: `${n("end_cap") + n("outlet")} шт` });
+    expect(ends).toMatchObject({ title: "Концы и сливы", qty: [`End Cap ${n("end_cap")}`, ...(n("outlet") ? [`Outlet ${n("outlet")}`] : [])].join(" · ") });
     expect(ends.facts).toEqual([
       { label: "End Cap", value: `${n("end_cap")} шт` },
       { label: "Outlet", value: `${n("outlet")} шт` },
