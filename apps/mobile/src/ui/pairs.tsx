@@ -1,9 +1,10 @@
 import { Children, isValidElement, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import { Platform, View } from "react-native";
-import { component, space } from "@octo/design-tokens";
+import { component, radius, space } from "@octo/design-tokens";
 import { Button, IconButton } from "./controls";
+import { useTheme } from "@/theme/ThemeProvider";
 import { Menu, type MenuItem } from "./overlays";
-import type { IconKey } from "./primitives";
+import { Icon, Press, T, type IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
 import { buttonPairLayout, fieldRowLayout, pairOrder, pairShell, pairLabels } from "./pairLayout";
 import { RowView } from "./surfaces";
@@ -176,23 +177,36 @@ export function FieldRow({ children, testID }: { children: ReactNode; testID?: s
 }
 
 /**
- * Three or four quiet buttons of one place in ONE row (#4892, founder 20.12 on #4833 «Б»: the estimate's «＋ Позиция · Каталог ·
- * ＋ Раздел · Шаблон»): each as wide as its word needs, the spare room shared out equally, `space[2]` apart. A phone is too narrow for a «＋» and a word in a quarter (≈ 83 on 390): below
- * `component.buttonRow.iconsFrom` the words stand alone (side padding `space[1]`, so «Позиция» reads whole), from it each button has its icon. Variants are the caller's (quiet: `secondary`).
+ * Three or four quiet ways of one place in ONE row of tiles (#4892, founder 20.12 on #4833 «Б», look by the lead 20.12: «значок над
+ * словом»): the icon 22 on top, the word 12/600 under it, `surf2` (no yellow, no tint), `radius.button`, the visible height
+ * `component.buttonRow.h`, the touch zone ≥ 44 (`Press`); the same on 390 / 820 / 1280 — the icon fits because it stands above the word.
+ * A bigger system text (≥ `twoRowsFromScale`) on a narrow row: two rows of two, never «…» (DS §4.3). Not a `Button`: no label beside an icon.
  */
 export function ButtonRow({ items, testID }: { items: { props: ButtonProps; id?: string }[]; testID?: string }) {
+  const { c } = useTheme();
   const [w, setW] = useState(0);
   const scale = useFontScale();
-  const icons = w >= component.buttonRow.iconsFrom;
-  // a bigger system text (≥ 1.15) on a phone: the words do not fit a quarter — two rows of two (never «…», DS §4.3)
-  const rows = !icons && scale >= component.buttonRow.twoRowsFromScale && items.length > 2 ? [items.slice(0, 2), items.slice(2)] : [items];
+  const rows = w > 0 && w < component.buttonRow.narrow && scale >= component.buttonRow.twoRowsFromScale && items.length > 2 ? [items.slice(0, 2), items.slice(2)] : [items];
   return (
     <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: space[2], alignSelf: "stretch" }}>
       {rows.map((row, r) => (
         <View key={r} style={{ flexDirection: "row", gap: space[2] }}>
           {row.map((it, i) => (
-            <View key={it.id ?? i} testID={it.id} style={rows.length > 1 ? { flex: 1, minWidth: 0 } : { flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-              <Button {...it.props} {...(icons ? null : { icon: undefined, style: { paddingHorizontal: rows.length > 1 ? space[3] : space[1] } })} full />
+            // the id stands on the cell and the tile is its button inside — as every `Button` in a `ButtonPair` (tests find a button inside its place)
+            <View key={it.id ?? i} testID={it.id} style={{ flex: 1, minWidth: 0 }}>
+            <Press
+              onPress={it.props.onPress}
+              disabled={it.props.disabled}
+              visibleHeight={component.buttonRow.h}
+              accessibilityRole="button"
+              accessibilityLabel={it.props.accessibilityLabel ?? it.props.label}
+              style={{ minHeight: component.buttonRow.h, borderRadius: radius.button, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center", gap: space[1], paddingHorizontal: space[1], paddingVertical: space[2] }}
+            >
+              {it.props.icon ? <Icon name={it.props.icon} s={component.button.glyph} color={c.ink} /> : null}
+              <T v="micro" w="semibold" center numberOfLines={2} style={{ color: c.ink }}>
+                {it.props.label}
+              </T>
+            </Press>
             </View>
           ))}
         </View>

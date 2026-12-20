@@ -418,8 +418,8 @@ export const component = {
   totalFold: { down: 24, up: 8 },
   /** round buttons (DS §12.12): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
   roundButton: { header: 40, card: 32, quick: 44 },
-  /** #4892: a row of 3–4 quiet buttons (`ButtonRow`) shows the «＋» icons from this width; narrower — the words alone (≈ 83 each on 390); from `twoRowsFromScale` of the system text — two rows of two */
-  buttonRow: { iconsFrom: 480, twoRowsFromScale: 1.15 },
+  /** #4892: `ButtonRow` — a row of 3–4 tiles (icon 22 over the word 12/600): the visible height; on a narrow row (< `narrow`) with a bigger system text (≥ `twoRowsFromScale`) — two rows of two */
+  buttonRow: { h: 58, narrow: 480, twoRowsFromScale: 1.15 },
   /** the phone's tab bar (DS §12.12): 56 (`size.tabbarH`) + the bottom zone; the icon `icon` 22 over the word 12; the top `fade` 18 fades into `tab` */
   /** `badge` 18 — the red count on «Лиды» (founder 21.11, #2363 q78); its number `badgeText` 12 = `font.minSize` (GoRix этап 3: было 11, ниже минимума) */
   tabBar: { icon: 26, fade: 18, badge: 18, badgeText: 12 },

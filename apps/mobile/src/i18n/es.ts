@@ -3067,7 +3067,7 @@ export const es: Dict = {
   "ds.btn.primary": "Principal",
   "ds.btn.primaryNote": "Uno por pantalla: la acción principal, amarillo",
   "ds.btn.pairLong": "Texto largo: botones en columna",
-  "ds.btn.row": "Cuatro botones discretos en una fila (presupuesto, #4892): palabras en el móvil, iconos desde 480",
+  "ds.btn.row": "Cuatro mosaicos en una fila (presupuesto, #4892): el icono sobre la palabra",
   "ds.btn.rowNew": "Partida",
   "ds.btn.secondary": "Secundario",
   "ds.btn.secondaryNote": "Junto al principal: celda surf2, sin borde",
