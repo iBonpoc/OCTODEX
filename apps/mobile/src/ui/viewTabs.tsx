@@ -4,7 +4,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useReducedMotion } from "react-native-reanimated";
 import { component, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { fillStyle, selectedInk } from "./fill";
+import { fillStyle } from "./fill";
 import { Icon, Press, T } from "./primitives";
 import { fadedEdges, nudgeDistance, stepStates, tailRoom, wholeOffset } from "./viewTabsLogic";
 
@@ -174,15 +174,16 @@ function Tabs<K extends string>({
                     flexDirection: "row",
                     alignItems: "center",
                     gap: space[1],
-                    backgroundColor: sel ? c.ink : hover === it.key ? c.surf2 : c.surf,
+                    backgroundColor: hover === it.key ? c.surf2 : c.surf,
+                    ...(sel ? fillStyle(c) : null),
                   }}
                 >
-                  <T v="caption" w="semibold" style={{ color: sel ? c.bg : c.mut }} numberOfLines={1}>
+                  <T v="caption" w="semibold" style={{ color: sel ? c.ink : c.mut }} numberOfLines={1}>
                     {it.label}
                   </T>
                   {it.count ? (
                     <View testID={testID ? `${testID}-${it.key}-count` : undefined}>
-                      <T v="caption" w="semibold" tabular style={{ color: sel ? c.surf3 : c.dash }}>
+                      <T v="caption" w="semibold" tabular style={{ color: sel ? c.ink : c.dash }}>
                         {String(it.count)}
                       </T>
                     </View>
@@ -201,7 +202,7 @@ function Tabs<K extends string>({
                   ...(sel ? fillStyle(c) : hover === it.key ? { backgroundColor: c.track } : null),
                 }}
               >
-                <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? selectedInk(c) : c.mut }} numberOfLines={1}>
+                <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? c.ink : c.mut }} numberOfLines={1}>
                   {it.label}
                 </T>
                 {it.count ? (

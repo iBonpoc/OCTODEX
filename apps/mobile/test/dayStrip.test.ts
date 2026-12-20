@@ -29,8 +29,8 @@ describe("DayStrip (BUILD-SPEC §1, поток В)", () => {
   });
   // DS §12.12 «Пилюли дней» (21.11): the picked day is the accent's tone with an accent frame, not a fill — the Plan's one fill is «День»
   it("the picked pill is the accent's tone with an accent frame and accText words; today's number accText; the others surf, no frame", () => {
-    expect(pillLook(true, false)).toEqual({ fill: "acc", edge: "accEdge", num: "onAcc", head: "onAcc", bold: true });
-    expect(pillLook(true, true).num).toBe("onAcc");
+    expect(pillLook(true, false)).toEqual({ fill: "surf", edge: "acc", num: "ink", head: "ink", bold: true });
+    expect(pillLook(true, true).num).toBe("ink");
     expect(pillLook(false, true)).toEqual({ fill: "surf", edge: "transparent", num: "accText", head: "mut", bold: true });
     expect(pillLook(false, false)).toEqual({ fill: "surf", edge: "transparent", num: "ink", head: "mut", bold: false });
   });
@@ -39,7 +39,7 @@ describe("DayStrip (BUILD-SPEC §1, поток В)", () => {
     expect(pillDot({ n: 0, unassigned: 0 } as never, true)).toBe("none");
     expect(pillDot({ n: 2, unassigned: 1 } as never, false)).toBe("warn");
     expect(pillDot({ n: 2, unassigned: 0 } as never, false)).toBe("mut");
-    expect(pillDot({ n: 2, unassigned: 1 } as never, true)).toBe("onAcc");
+    expect(pillDot({ n: 2, unassigned: 1 } as never, true)).toBe("accText");
   });
   it("the pill takes its sizes from the tokens (46 × 64, dot 4) and PlanParts only re-exports the strip", () => {
     const ui = readFileSync(join(__dirname, "..", "src", "ui", "dayStrip.tsx"), "utf8");

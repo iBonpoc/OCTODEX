@@ -113,7 +113,7 @@ export function PctUsdField({
                   ...(on ? fillStyleFlat(c) : { backgroundColor: "transparent" }),
                 }}
               >
-                <T v="button" w={on ? "semibold" : "regular"} style={{ color: on ? c.onAcc : c.mut }}>
+                <T v="button" w={on ? "semibold" : "regular"} style={{ color: on ? c.ink : c.mut }}>
                   {u.sign}
                 </T>
               </Press>

@@ -64,8 +64,7 @@ export function DayCell({ day, load, selected, dim, head, pill: asPill, onPress 
             minHeight: pill.h,
             borderRadius: radius.button,
             backgroundColor: c[look.fill],
-            borderWidth: component.checkbox.border,
-            borderColor: look.edge === "accEdge" ? c.accEdge : "transparent",
+            ...(selected ? fillStyle(c) : { borderWidth: component.checkbox.border, borderColor: "transparent" }),
             alignItems: "center" as const,
             justifyContent: "center" as const,
             gap: spaceHalf.hair,
@@ -73,10 +72,9 @@ export function DayCell({ day, load, selected, dim, head, pill: asPill, onPress 
         : {
             minHeight: component.rowCompact + space[4],
             borderRadius: component.checkbox.radius,
-            // chosen day: the solid accent «Выбранное» (DS, #4890), no check
+            // chosen day: «Заливка» + a check (DS «Выделение выбранного»), not an ink frame
             ...(selected ? fillStyle(c) : { backgroundColor: c.in }),
-            borderWidth: component.hairline,
-            borderColor: selected ? c.accEdge : c.bd,
+            ...(selected ? null : { borderWidth: component.hairline, borderColor: c.bd }),
             opacity: dim ? component.dimOpacity : 1,
             alignItems: "center" as const,
             justifyContent: "center" as const,
@@ -97,11 +95,11 @@ export function DayCell({ day, load, selected, dim, head, pill: asPill, onPress 
       ) : (
         <>
           {head ? (
-            <T v="micro" tone={selected ? undefined : "mut"} style={selected ? { color: c.onAcc } : undefined} numberOfLines={1}>
+            <T v="micro" tone="mut" numberOfLines={1}>
               {head}
             </T>
           ) : null}
-          <T v="caption" w={today || selected ? "bold" : "regular"} tabular style={selected ? { color: c.onAcc } : undefined}>
+          <T v="caption" w={today ? "bold" : "regular"} tabular>
             {Number(day.slice(8))}
           </T>
           {n ? <StatusChip status={un ? "warn" : "info"} label={String(n)} soft /> : null}

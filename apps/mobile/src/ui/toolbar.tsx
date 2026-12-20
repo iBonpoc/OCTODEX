@@ -92,7 +92,7 @@ export function ToolButton({
         {body ? (
           <T v="caption" center w="semibold">{body}</T>
         ) : icon ? (
-          <Icon name={icon} s={sizes.iconMd} color={selected ? c.onAcc : selected === false || dim ? c.mut : c.ink} />
+          <Icon name={icon} s={sizes.iconMd} color={selected ? c.ink : selected === false || dim ? c.mut : c.ink} />
         ) : null}
       </View>
       {tip ? (

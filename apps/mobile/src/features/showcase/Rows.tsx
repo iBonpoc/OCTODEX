@@ -73,16 +73,16 @@ function FillSample() {
                   on ? fillStyle(c) : null,
                 ]}
               >
-                <T v="body" w={on ? "semibold" : "medium"} tone={on ? undefined : "mut"} style={on ? { color: c.onAcc } : undefined}>
+                <T v="body" w={on ? "semibold" : "medium"} tone={on ? "ink" : "mut"}>
                   {it.label}
                 </T>
               </Press>
             );
           })}
         </RowView>
-        {/* a chosen card or day: the same solid accent (#4890), no check */}
+        {/* a chosen card or day: the same frame, no check (#4890) */}
         <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
-          <T v="body" w="semibold" style={{ color: c.onAcc }}>{t("ds.rows.fillCard")}</T>
+          <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
         </View>
         <RowView>
           <Icon name="eyeOff" s={size.iconMd} />

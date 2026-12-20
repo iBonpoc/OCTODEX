@@ -21,14 +21,14 @@ export function stripOffset(i: number, w: number): number {
   return Math.max(0, Math.floor(i / 7) * 7 * (pill.w + pill.gap));
 }
 
-/** what a pill looks like (DS §12.12 «Пилюли дней»): the picked one is the accent's TONE with a 1.5 accent frame and its words in
- *  `accText` — not a fill (the Plan's one yellow fill is the segment «День»); today has its number in `accText` */
-export function pillLook(selected: boolean, today: boolean): { fill: "acc" | "surf"; edge: "accEdge" | "transparent"; num: "onAcc" | "accText" | "ink"; head: "onAcc" | "mut"; bold: boolean } {
-  return { fill: selected ? "acc" : "surf", edge: selected ? "accEdge" : "transparent", num: selected ? "onAcc" : today ? "accText" : "ink", head: selected ? "onAcc" : "mut", bold: selected || today };
+/** what a pill looks like (DS §12.12 «Пилюли дней»): the picked one is framed (#4890 «Е»: `selectedFrame`, no tone), its words `ink`;
+ *  today has its number in `accText` */
+export function pillLook(selected: boolean, today: boolean): { fill: "surf"; edge: "acc" | "transparent"; num: "accText" | "ink"; head: "ink" | "mut"; bold: boolean } {
+  return { fill: "surf", edge: selected ? "acc" : "transparent", num: selected ? "ink" : today ? "accText" : "ink", head: selected ? "ink" : "mut", bold: selected || today };
 }
 
 /** the dot under a pill's number: nothing in the day — none; a visit with nobody on it — warn; else muted (on the picked one — accText) */
-export function pillDot(load: DayLoad | undefined, selected: boolean): "none" | "onAcc" | "warn" | "mut" {
+export function pillDot(load: DayLoad | undefined, selected: boolean): "none" | "accText" | "warn" | "mut" {
   if (!load?.n) return "none";
-  return selected ? "onAcc" : load.unassigned ? "warn" : "mut";
+  return selected ? "accText" : load.unassigned ? "warn" : "mut";
 }

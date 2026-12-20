@@ -38,14 +38,13 @@ export function FracKeys({ onKey, value, testID }: { onKey: (k: FracKey) => void
               // a key, not a chip: a rounded rectangle; not chosen — no fill, the `bd` hairline; chosen — «Заливка» with the field
               // frame `bdField` (the fill alone is ≈ 1.4:1 to a dark card: the frame tells it apart)
               borderRadius: radius.button,
-              borderWidth: component.hairline,
-              borderColor: on ? c.accEdge : c.bd,
+              ...(on ? null : { borderWidth: component.hairline, borderColor: c.bd }),
               alignItems: "center",
               justifyContent: "center",
               ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
             }}
           >
-            <T v="button" w={on ? "semibold" : "regular"} numberOfLines={1} style={{ color: on ? c.onAcc : c.ink }}>
+            <T v="button" w={on ? "semibold" : "regular"} numberOfLines={1} style={{ color: c.ink }}>
               {k}
             </T>
           </Press>

@@ -13,7 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { component, spaceHalf, font, motion, radius, space, statusGlyph, type StatusName, size as sizes } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
-import { fillStyle, selectedEdge, selectedInk } from "./fill";
+import { fillStyle, selectedFrame } from "./fill";
 import { accEdgeFrame } from "./accEdge";
 import { useI18nOrNull } from "@/i18n";
 import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "./buttonBusy";
@@ -507,10 +507,10 @@ export function Segmented<K extends string>({
   const { h, pad } = component.segmented;
   // on a card's `track` the neutral chosen is the card's own `surf` framed by `bdField` (≥ 3:1, WCAG 1.4.11) — `surf3` on `track`
   // read about 1:1 in the dark (design review of #2454)
-  const chosenBg = c.acc;
+  const chosenBg = "transparent"; // #4890 «Е»: the chosen is framed, not filled
   // DS §12.12: a segment across the width shares it equally (a form's radio keeps its labels' widths, they give way instead)
   const same = equal || (full && !scroll && !radio);
-  const chosenFg = c.onAcc;
+  const chosenFg = c.ink;
   const bar = (
     <View
       accessibilityRole={radio ? "radiogroup" : "tablist"}
@@ -529,8 +529,8 @@ export function Segmented<K extends string>({
     >
       {ready ? (
         <Animated.View
-          // the chosen: the yellow with `accent` (the screen's one fill), else the chosen cell `surf3`
-          style={[{ position: "absolute", top: pad, bottom: pad, borderRadius: radius.segment, backgroundColor: chosenBg, ...(onCard ? { borderWidth: component.hairline, borderColor: c.accEdge } : null) }, pill]}
+          // the chosen: a framed cell, no fill (#4890 «Е»); `accent` is a no-op now
+          style={[{ position: "absolute", top: pad, bottom: pad, borderRadius: radius.segment, backgroundColor: chosenBg, ...selectedFrame(c) }, pill]}
         />
       ) : null}
       {items.map((it) => {
@@ -1231,11 +1231,10 @@ function ChipsRow<K extends string>({ items, value, onChange, nowrap }: { items:
               justifyContent: "center",
               // chosen: «Заливка» (DS «Выделение выбранного»); the unchosen keeps a hairline, no fill; yellow is the main action's alone (rule 2)
               ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
-              borderWidth: component.hairline,
-              borderColor: sel ? selectedEdge(c) : c.bd,
+              ...(sel ? null : { borderWidth: component.hairline, borderColor: c.bd }),
             }}
           >
-            <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? selectedInk(c) : c.mut }}>
+            <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? c.ink : c.mut }}>
               {it.label}
             </T>
           </Press>
@@ -1286,12 +1285,11 @@ export function MultiChips<K extends string>({
               flexDirection: "row",
               alignItems: "center",
               gap: space[1],
-              borderWidth: component.hairline,
-              borderColor: sel ? selectedEdge(c) : c.bd,
+              ...(sel ? null : { borderWidth: component.hairline, borderColor: c.bd }),
             }}
           >
-            {sel ? <Icon name="check" s={sizes.iconSm} color={selectedInk(c)} /> : null}
-            <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? selectedInk(c) : c.mut }}>
+            {sel ? <Icon name="check" s={sizes.iconSm} color={c.ink} /> : null}
+            <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? c.ink : c.mut }}>
               {it.label}
             </T>
           </Press>

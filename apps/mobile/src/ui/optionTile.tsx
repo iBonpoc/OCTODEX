@@ -9,7 +9,7 @@ import { rovingKeyDown } from "./rovingKeys";
 
 /**
  * One tile (DS §9 А2б): an icon over a word, `optionTile.h` 76 tall, not wider than `optionTile.maxW`. A choice tile chosen —
- * «Заливка» + 600 + `CheckMark` in the corner; not chosen — `ink` 400 (not `mut`: it would read as switched off), no fill, the field frame. The action tile (`role` button) never carries a mark.
+ * the frame «Выбранное» (`selectedFrame`, #4890) + 600, no mark; not chosen — `ink` 400 (not `mut`: it would read as switched off), no fill, the field frame. The action tile (`role` button) never carries a mark.
  */
 function Tile({
   label,
@@ -52,7 +52,7 @@ function Tile({
         minHeight: component.optionTile.h,
         borderRadius: nestInner,
         borderWidth: component.hairline,
-        borderColor: on ? c.accEdge : c.bdField,
+        borderColor: c.bdField,
         alignItems: "center",
         justifyContent: "center",
         gap: space[1],
@@ -62,10 +62,10 @@ function Tile({
         ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
       }}
     >
-      <Icon name={icon} s={size.iconMd} color={on ? c.onAcc : c.ink} />
+      <Icon name={icon} s={size.iconMd} color={c.ink} />
       {/* a row of 4–5 (a trade module's window): `micro`, so the longest word of the supplier's chart («Corrugated») reads whole in the
           side panel's 360 too (#3051) */}
-      <T v={dense ? "micro" : "caption"} w={on ? "semibold" : "regular"} style={{ color: on ? c.onAcc : c.ink }} center numberOfLines={2}>
+      <T v={dense ? "micro" : "caption"} w={on ? "semibold" : "regular"} style={{ color: c.ink }} center numberOfLines={2}>
         {label}
       </T>
     </Press>
