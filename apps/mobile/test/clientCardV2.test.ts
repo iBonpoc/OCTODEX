@@ -144,7 +144,7 @@ describe("the one main step", () => {
     expect(clientMainStep({ role: "director", state: "active", step: clientNextStep(base), now })).toMatchObject({ kind: "remind", estimate: { id: "e1" } });
   });
   it("the tech — «В путь» to his visit, nothing about money", () => {
-    expect(clientMainStep({ role: "tech", state: "active", step: null, now: null, techVisitId: "v1" })).toEqual({ kind: "trip", visitId: "v1" });
+    expect(clientMainStep({ role: "tech", state: "active", step: null, now: null, techVisitId: "v1" })).toEqual({ kind: "trip", visitId: "v1", go: true });
     expect(clientMainStep({ role: "tech", state: "active", step: null, now: null })).toBeNull();
   });
 });
