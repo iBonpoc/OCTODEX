@@ -58,6 +58,12 @@ export function useAttentionVerbs() {
         const phone = v ? visitContext(db, v).customer?.phone?.replace(/[^\d+]/g, "") : undefined;
         return phone ? { label: t("visit.call"), onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => undefined) } : undefined;
       }
+      // #4989 п.3: «депозит не оплачен — свяжитесь» — a call to the estimate's client (no phone — the row opens the estimate)
+      case "deposit": {
+        const e = db.estimates.find((x) => x.id === it.refId);
+        const phone = e ? db.customers.find((x) => x.id === e.customerId)?.phone?.replace(/[^\d+]/g, "") : undefined;
+        return phone ? { label: t("visit.call"), onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => undefined) } : undefined;
+      }
       // «Просмотрено» (docs/specs/08 §8): the card goes, the items stay «not done» in the visit's history; «Отменить» 5 s
       case "visitMissed":
         return { label: t("chk2b.reviewed"), onPress: () => toast.show(online ? t("chk2b.reviewedToast") : t("offline.queued"), reviewVisitMissed(it.refId)) };
@@ -88,6 +94,7 @@ const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
   schedule: "calendar",
   visitNoShow: "calendar",
   late: "phone",
+  deposit: "phone",
   visitMissed: "check",
   photoFailed: "refresh",
 };

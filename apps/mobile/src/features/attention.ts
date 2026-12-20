@@ -33,6 +33,8 @@ export const PHOTO_FAILED_SCORE = 990;
 export type AttentionKind = "lead" | "overdue" | "unassigned" | "estimate" | "late" | "schedule" | "leadIdle" | "leadNoStep" | "leadBack"
   /* E2b-2 (docs/specs/07 «E2b — экраны подписи» §3, §7, §8) */
   | "estimateSign" | "estimateExpired" | "estimateDeclined"
+  /* #4989 п.3 (founder 20.12): an estimate asking a deposit, sent (signed on the spot — signed), the deposit unpaid by the end of that day */
+  | "deposit"
   /* wave 3c (S10, S15): the last visit is over — is the job done? (docs/specs/17-job.md §4) */
   | "jobDone"
   /* #2048: the job is done and part of its contract is not invoiced — the money must not be lost (S11 job → invoice) */
@@ -89,6 +91,7 @@ export function attentionHref(it: AttentionItem): string {
     case "taskOrphan": return `${SUBJECT_PATH[it.subject ?? "lead"]}/${it.refId}`;
     case "overdue": return `/invoice/${it.refId}`;
     case "estimate":
+    case "deposit":
     case "estimateSign":
     case "estimateExpired":
     case "estimateDeclined": return `/estimate/${it.refId}`;
@@ -363,6 +366,17 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       if (office)
         out.push({ id: `exp-${e.id}`, kind: "estimateExpired", refId: e.id, name: who, label: "att.expired", params: { name: who }, chip: "att.expiredChip", status: "neutral", amountCents: e.totalCents, score: 500 });
       continue;
+    }
+    // #4989 п.3 (founder 20.12: «отправил estimate с просьбой депозита — на следующий день должно гореть красным, что мне нужно с ним
+    // связаться»): sent (signed on the spot without sending — from the signing), the deposit not paid by the end of that day of the company
+    // → red from the next day; one line for the estimate (no «Без ответа N дн» next to it); those who see the invoices (office3)
+    if (office3 && (e.status === "sent" || e.status === "approved") && (e.depositCents ?? 0) > 0 && !e.depositPaidAt) {
+      const from = e.sentAt ?? e.approvedAt;
+      if (from && dayKeyIn(from, tz) < today) {
+        if (e.leadId) pairedLeads.add(e.leadId);
+        out.push({ id: `dep-${e.id}`, kind: "deposit", refId: e.id, name: who, label: "att.deposit", params: { name: who }, chip: "att.depositChip", status: "bad", amountCents: e.depositCents, score: 810 });
+        continue;
+      }
     }
     if (!office3 || e.status !== "sent" || !e.sentAt) continue;
     // #2802 (спека 68 В8, С8/С9): the company's own days (`remindDays` warn, `lostOrWaitDays` bad) — as the estimate's «Напомнить»

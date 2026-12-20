@@ -608,6 +608,9 @@ export const en: Dict = {
   "att.awaitingSignChip": "Sign",
   "att.expired": "{name}: the estimate expired",
   "att.expiredChip": "Expired",
+  // #4989 п.3
+  "att.deposit": "{name}: deposit not paid — contact them",
+  "att.depositChip": "Deposit not paid",
   "att.declined": "{name}: declined by the company ({text}) — change it or close the lead",
   "att.declinedChip": "Declined",
   "est.pdf.validUntil": "Valid until",
