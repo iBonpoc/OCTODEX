@@ -40,7 +40,7 @@ import { cardHint, estimateMain } from "@/features/card/mainAction";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
-import { canCountersign, canManageLinkAs, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
+import { canCountersign, canManageLinkAs, canSeeClientLinkOf, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
@@ -58,7 +58,7 @@ import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
-import { clientListAddress } from "@/features/clientListAddress";
+import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
@@ -100,7 +100,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const [method, setMethod] = useState<PaymentMethod>("card");
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
   // opens the sheet only for them
-  const maySend = canServe(db, e.customerId) && canSeeClientLink(store.role);
+  const maySend = canServe(db, e.customerId) && canSeeClientLinkOf(db, store.role, e);
   const [sendOpen, setSendOpen] = useState(!!openSend && maySend);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
@@ -146,7 +146,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     ...(canEdit ? [{ key: "edit" as const, label: t("ue.edit"), icon: "pencil" as const, testID: "est-act-edit" }] : []),
     ...(universal ? [{ key: "pdf" as const, label: t("ue.pdf"), icon: "invoice" as const, testID: "est-act-pdf" }] : []),
     // the client's page only for the office side (spec 35 §4д п.10)
-    ...(universal && e.token && canSeeClientLink(store.role) ? [{ key: "client" as const, label: t("ue.openClient"), icon: "user" as const, testID: "est-act-client" }] : []),
+    ...(universal && e.token && canSeeClientLinkOf(db, store.role, e) ? [{ key: "client" as const, label: t("ue.openClient"), icon: "user" as const, testID: "est-act-client" }] : []),
     // E3 (spec 07 §11): any status; the director and the office (the server refuses others — never queued)
     ...(universal && e.doc && canEditEstimateTemplates(store.role) && !store.db.estimateTemplatesMissing ? [{ key: "template" as const, label: t("est.view.saveTemplate"), icon: "copy" as const, testID: "est-act-template" }] : []),
     // undone by the toast's «Отменить» (rule 5): no dialog (Б4 — a dialog only for what cannot be undone)
@@ -449,7 +449,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name and the address; ☎ · SMS · маршрут; the tap opens the client
   const mail = mailtoHref(customer?.email);
   const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
-  const addr = customer ? clientListAddress(customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
+  // #4684: the contact row and «Маршрут» lead to the estimate's own property (a drawing's estimate — where it was drawn), else the client's
+  const addr = customer ? estimateAddress(property, customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
   const contact = customer ? (
     <ContactRow
       testID="est-contact"

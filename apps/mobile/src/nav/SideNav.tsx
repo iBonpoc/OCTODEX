@@ -9,6 +9,7 @@ import { openCompanies, useCanSwitch } from "@/features/CompanySwitcher";
 import { useI18n } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "@/ui/controls";
+import { selectedFrame } from "@/ui/fill";
 import { BrandMark } from "@/ui/brand";
 import { router } from "expo-router";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
@@ -183,9 +184,7 @@ function Item({
         paddingVertical: open ? 0 : space[1],
         paddingHorizontal: open ? space[2] : 0,
         borderRadius: open ? radius.pill : radius.inner,
-        backgroundColor: selected ? c.surf2 : undefined,
-        borderWidth: component.hairline,
-        borderColor: selected ? c.ink : c.page,
+        ...(selected ? selectedFrame(c) : { borderWidth: component.hairline, borderColor: c.page }),
       }}
     >
       <View

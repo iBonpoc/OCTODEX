@@ -7,6 +7,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Empty, Screen } from "@/ui/surfaces";
 import { MessageSheet, type MessagePreset } from "./MessageSheet";
 import { messageThreads, ownerName } from "./messages";
+import { useHelp } from "@/features/help/useHelp";
 
 /**
  * «Сообщения» (docs/specs/20 «6-3»; 13 §2.1.1): one card per person (or per lead / client when the person is not known),
@@ -14,12 +15,13 @@ import { messageThreads, ownerName } from "./messages";
  */
 export function MessagesScreen() {
   const { t, time, day } = useI18n();
+  const help = useHelp("messages");
   const { db, role } = useStore();
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   const threads = messageThreads(db, role, t("acct.deletedName"));
   const write = () => setWriting({});
   return (
-    <Screen fab="messages" fabOn={{ message: write }} title={t("nav.messages")} subtitle={t("nav.messages.hint")} help={t("help.messages")}>
+    <Screen fab="messages" fabOn={{ message: write }} title={t("nav.messages")} subtitle={t("nav.messages.hint")} help={help}>
       {threads.length === 0 ? (
         <Empty icon="sms" title={t("nav.messages.empty")} hint={t("nav.messages.emptyHint")} action={<Button testID="messages-empty-new" label={t("w6.msg.new")} icon="sms" variant="secondary" onPress={write} />} />
       ) : (

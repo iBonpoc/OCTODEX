@@ -16,6 +16,7 @@ import { openContact } from "@/ui/listCard";
 import type { IconKey } from "@/ui/primitives";
 import { CALL_OUTCOME, CALL_OUTCOMES, commsLog, matchComms, type CommsKind } from "./comms";
 import { CallSheet, type CallPreset } from "./CallSheet";
+import { useHelp } from "@/features/help/useHelp";
 
 const icon: Record<string, IconKey> = { call: "phone", sms: "sms", email: "mail" };
 type CallFilter = "all" | CallOutcome;
@@ -31,6 +32,7 @@ export function CommsScreen({ kind }: { kind: CommsKind }) {
   const { t, time, day, duration } = useI18n();
   const { db, role } = useStore();
   const calls = kind === "calls";
+  const help = useHelp(calls ? "calls" : "messages");
   const [kept, setFilter] = usePersistentState<CallFilter>(`${filterStoreKey("calls")}.status`, "all");
   const filter: CallFilter = kept === "all" || CALL_OUTCOMES.includes(kept) ? kept : "all";
   const [q, setQ] = useState("");
@@ -47,7 +49,7 @@ export function CommsScreen({ kind }: { kind: CommsKind }) {
       fabOn={calls ? { call: record } : undefined}
       title={t(calls ? "nav.calls" : "nav.messages")}
       subtitle={t(calls ? "nav.calls.hint" : "nav.messages.hint")}
-      help={t(calls ? "help.calls" : "help.messages")}
+      help={help}
     >
       {calls && all.length ? (
         <FilterBar<CallFilter>

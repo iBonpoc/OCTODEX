@@ -31,7 +31,8 @@ export type CreditAnswer = { ok: true; pending?: boolean } | { ok: false; error:
 
 const NEXT = "next";
 /** each way of paying its own picture in one list (rule 32) */
-const METHOD_ICON: Record<PaymentMethod, IconKey> = { card: "payment", cash: "money", check: "doc", zelle: "send", ach: "sync" };
+/** #4858: a way without its own picture yet (Venmo / Cash App / PayPal / Other) — the «dollar» below (PR3 gives them theirs) */
+const METHOD_ICON: Partial<Record<PaymentMethod, IconKey>> = { card: "payment", cash: "money", check: "doc", zelle: "send", ach: "sync" };
 
 export function CreditNoteSheet({
   visible,

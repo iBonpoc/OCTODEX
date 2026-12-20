@@ -92,6 +92,7 @@
   --motion-dur-base: 220ms;
   --motion-dur-slow: 350ms;
   --motion-long-press-ms: 500ms;
+  --motion-tip-delay-ms: 500ms;
   --motion-double-tap-ms: 300ms;
   --motion-blink-steps: 4;
   --motion-blink-step-ms: 125ms;
@@ -215,6 +216,7 @@
   --component-tip-radius: 8px;
   --component-tip-max: 220;
   --component-tip-gap: 6px;
+  --component-tip-touch-ignore-ms: 800;
   --component-fab: 52px;
   --component-dock-btn: 40;
   --component-tape-tick: 16;
@@ -365,6 +367,9 @@
   --component-round-button-header: 40;
   --component-round-button-card: 32;
   --component-round-button-quick: 44;
+  --component-button-row-h: 58px;
+  --component-button-row-narrow: 480;
+  --component-button-row-two-rows-from-scale: 1.15;
   --component-tab-bar-icon: 26px;
   --component-tab-bar-fade: 18px;
   --component-tab-bar-badge: 18px;

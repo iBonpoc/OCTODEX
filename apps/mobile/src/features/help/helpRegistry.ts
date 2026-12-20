@@ -1,0 +1,147 @@
+/**
+ * #890 («?» везде, DS Б7, решение основателя 11.11.2026 §8.8 п.4): ОДИН реестр «?» экранов. Экран получает свой «?» так:
+ * `<Screen help={useHelp("jobs")} …>`; текст — i18n-ключ (RU/EN/ES), необязательная ссылка «Изменить в настройках» — маршрут. Сторож
+ * `test/helpRegistry.test.ts`: каждый файл-маршрут `src/app` есть в SCREEN_HELP (со «?», «не нужна, потому что…» или в `HELP_LEGACY`) либо
+ * в HELP_TODO — списке экранов без «?», который ТОЛЬКО СОКРАЩАЕТСЯ (как LISTCARD_LEFT): появился «?» — строка уходит из списка; новый экран
+ * без «?» и без записи — красный. Каждый ключ реестра переведён на три языка, каждая ссылка ведёт на существующий маршрут.
+ * Секции (заголовки групп) — отдельным шагом (#890 PR-3).
+ */
+import type { Href } from "expo-router";
+import type { DictKey } from "@/i18n/ru";
+
+export interface HelpEntry {
+  /** ключ i18n с текстом «?» (что это · для чего · что делать, DS Б7) */
+  body: DictKey;
+  /** необязательно: «Изменить в настройках» / «Открыть …» — куда ведёт кнопка в «?» */
+  to?: { href: Href; label: DictKey };
+}
+
+/** реестр «?»: id → текст и ссылка. Тексты — те же ключи, что были у экранов (смены текстов этим шагом нет) */
+export const HELP = {
+  jobs: { body: "jobs.help" },
+  team: { body: "team.help" },
+  money: { body: "help.money" },
+  catalog: { body: "cat.help" },
+  purchaseOrders: { body: "po.help" },
+  suppliers: { body: "sup.help" },
+  reports: { body: "rpt.help" },
+  company: { body: "co.help" },
+  companyPayments: { body: "opay.help" },
+  estimateSignature: { body: "est.sig.help" },
+  triage: { body: "help.triage" },
+  calls: { body: "help.calls" },
+  messages: { body: "help.messages" },
+} as const satisfies Record<string, HelpEntry>;
+
+export type HelpId = keyof typeof HELP;
+
+/** то, что принимает `Screen help` */
+export type ScreenHelp = string | { body: string; to: { href: Href; label?: string } };
+
+/** запись реестра на языке `t` (чистая: её гоняет сторож; `reg` — подмена реестра в тестах) */
+export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record<string, HelpEntry> = HELP): ScreenHelp {
+  const e: HelpEntry = reg[id];
+  return e.to ? { body: t(e.body), to: { href: e.to.href, label: t(e.to.label) } } : t(e.body);
+}
+
+/** Маршрут (файл в src/app) → его «?». `ids` — записи реестра, `at` — файлы, где стоит `useHelp(...)` (по умолчанию сам файл маршрута). */
+export type ScreenHelpRule =
+  | { ids: readonly HelpId[]; at?: readonly string[] }
+  /** «?» есть, но написан вручную (`help={…}` не из реестра): список HELP_LEGACY только сокращается — переводить на реестр */
+  | { legacy: string; at?: readonly string[] }
+  /** «?» не нужна — ПРИЧИНА обязательна (только служебные экраны: перенаправления, возврат из входа) */
+  | { notNeeded: string };
+
+export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
+  "jobs.tsx": { ids: ["jobs"] },
+  "team.tsx": { ids: ["team"] },
+  "money.tsx": { ids: ["money"] },
+  "catalog/index.tsx": { ids: ["catalog"] },
+  "purchase-orders/index.tsx": { ids: ["purchaseOrders"] },
+  "suppliers/index.tsx": { ids: ["suppliers"] },
+  "reports/index.tsx": { ids: ["reports"] },
+  "company/index.tsx": { ids: ["company"] },
+  "company/payments.tsx": { ids: ["companyPayments"] },
+  "estimate/signature.tsx": { ids: ["estimateSignature"] },
+  "(tabs)/triage.tsx": { ids: ["triage"] },
+  "(tabs)/messages.tsx": { ids: ["messages"], at: ["src/features/comms/MessagesScreen.tsx"] },
+  "calls.tsx": { ids: ["calls", "messages"], at: ["src/features/comms/CommsScreen.tsx"] },
+  "module/[key]/[screen].tsx": { notNeeded: "дверь в экраны модулей: «?» каждого экрана ставит сам модуль (ядро о модулях не знает, правило «ничего нишевого в ядре»)" },
+  "company/[section].tsx": { legacy: "шаг мастера «Документы» со ссылкой на каталог — help= вручную (#4358)" },
+  "(tabs)/inbox.tsx": { notNeeded: "только перенаправляет на «Лиды», «Сметы» или «Счета», своего экрана нет" },
+  "(tabs)/index.tsx": { notNeeded: "только перенаправляет на домашнюю вкладку роли" },
+  "finance.tsx": { notNeeded: "только перенаправляет на «Счета»" },
+  "auth/callback.tsx": { notNeeded: "служебный возврат из входа: ожидание и перенаправление, объяснять нечего" },
+};
+
+/** Файлы вне src/app со «?» вручную (`help={…}` не из реестра). Только сокращается: перевёл на `useHelp` — строку убрать. */
+export const HELP_LEGACY: readonly string[] = [
+  "src/app/company/[section].tsx",
+];
+
+/**
+ * Экраны БЕЗ «?» сейчас (20.12.2026: 59 из 78). Список только сокращается (как LISTCARD_LEFT): появился «?» — переведи экран в SCREEN_HELP и
+ * убери строку; новые строки сюда не добавлять (новый экран — сразу со «?» или с «не нужна» и причиной). Первая волна (решение смены 64):
+ * главный путь — вкладки, лид, смета, счёт, оплата, работа, выезд — и настройки компании.
+ */
+export const HELP_TODO: readonly string[] = [
+  "(tabs)/clients.tsx",
+  "(tabs)/leads.tsx",
+  "(tabs)/more.tsx",
+  "(tabs)/plan.tsx",
+  "(tabs)/today.tsx",
+  "(tabs)/visits.tsx",
+  "auth/company.tsx",
+  "auth/invite.tsx",
+  "auth/sign-in.tsx",
+  "auth/terms.tsx",
+  "auth/trade.tsx",
+  "catalog/[id].tsx",
+  "change-order/[id].tsx",
+  "client/[id].tsx",
+  "client/edit.tsx",
+  "client/files/[id].tsx",
+  "client/import.tsx",
+  "client/imports.tsx",
+  "company/checklist/[id].tsx",
+  "company/checklists.tsx",
+  "company/intake.tsx",
+  "company/leads.tsx",
+  "company/modules.tsx",
+  "company/modules/[key].tsx",
+  "company/schedule.tsx",
+  "credit-note/[id].tsx",
+  "estimate/[id].tsx",
+  "estimate/new.tsx",
+  "estimate/templates.tsx",
+  "estimates.tsx",
+  "expense/new.tsx",
+  "f/[token].tsx",
+  "figures/[metric].tsx",
+  "help.tsx",
+  "invoice/[id].tsx",
+  "invoice/index.tsx",
+  "job/[id].tsx",
+  "job/new.tsx",
+  "job/schedule.tsx",
+  "lead/[id].tsx",
+  "lead/new.tsx",
+  "legal/[doc].tsx",
+  "messages/[key].tsx",
+  "notifications.tsx",
+  "p/[token].tsx",
+  "payments/index.tsx",
+  "property/[id].tsx",
+  "purchase-order/[id].tsx",
+  "receipt/[id].tsx",
+  "reports/[id].tsx",
+  "search.tsx",
+  "settings/delete-account.tsx",
+  "settings/design-system/[section].tsx",
+  "settings/design-system/index.tsx",
+  "settings/index.tsx",
+  "settings/profile.tsx",
+  "suppliers/[id].tsx",
+  "tasks.tsx",
+  "visit/[id].tsx",
+];

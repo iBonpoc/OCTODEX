@@ -5,6 +5,7 @@ import { canSeeReports, categoryReport, collectedReport, NO_CATEGORY, owedReport
 import type { IconKey } from "@/ui/primitives";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Empty, Screen } from "@/ui/surfaces";
+import { useHelp } from "@/features/help/useHelp";
 
 const TITLE = REPORT_TITLE;
 const ICON: Record<ReportId, IconKey> = { owed: "invoice", collected: "wallet", sales: "chart", sources: "megaphone", categories: "toolbox" };
@@ -13,6 +14,7 @@ const ICON: Record<ReportId, IconKey> = { owed: "invoice", collected: "wallet", 
 export default function Reports() {
   const { db, role } = useStore();
   const { t, tn, moneyWhole } = useI18n();
+  const help = useHelp("reports");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
   if (!canSeeReports(role))
     return (
@@ -60,7 +62,7 @@ export default function Reports() {
   );
   return (
     // «за этот месяц» once, under the title — not «Месяц ·» in four rows of five (layout review 27.11, Д-строка-5)
-    <Screen title={t("rpt.title")} subtitle={t("rpt.monthLine")} back={back} help={t("rpt.help")} hintKey="reports">
+    <Screen title={t("rpt.title")} subtitle={t("rpt.monthLine")} back={back} help={help} hintKey="reports">
       <GroupedList testID="rpt-list">
         {/* founder #3018: «каждой строке свою» — каталог и отчёты тоже */}
         <ListGroup separate>{REPORTS.map(row)}</ListGroup>

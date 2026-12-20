@@ -2,6 +2,7 @@
  * Client card logic (docs/specs/04-clients-and-properties.md §4, §7): status label, tags, money, search, history,
  * who sees what. Pure — tested in test/clients.test.ts.
  */
+import { joinAddress } from "@/features/addressLine";
 import type { StatusName } from "@octo/design-tokens";
 import { clientMoney } from "@octo/estimating-engine";
 import { peopleOf } from "@/data/people";
@@ -19,6 +20,17 @@ export const clientStatusChip: Record<CustomerStatus, { s: StatusName; l: DictKe
   archived: { s: "neutral", l: "client.st.archived" },
   do_not_service: { s: "bad", l: "client.st.doNotService" },
 };
+/**
+ * #4841: a «prospect» that has a lead is only that lead — not a client: no row in the lists, the search or the client pick; its address
+ * /client/<id> opens the lead. (A prospect with no lead — an old record — stays a client.)
+ */
+export const leadOfProspect = (db: Pick<DB, "leads">, c: Customer) => {
+  if (c.status !== "prospect") return undefined;
+  const mine = db.leads.filter((l) => l.customerId === c.id);
+  // the open lead first, else the latest
+  return [...mine].reverse().find((l) => l.status !== "won" && l.status !== "lost" && l.status !== "declined") ?? mine[mine.length - 1];
+};
+
 export const statusOf = (c: Customer): CustomerStatus => c.status ?? "active";
 
 /**
@@ -207,7 +219,7 @@ export function clientHistory(db: DB, customerId: ID, role: Role): HistoryItem[]
     : undefined;
   for (const p of added) {
     if (p === together) continue;
-    out.push({ id: `added-p-${p.id}`, at: p.createdAt!, kind: "docs", icon: "home2", title: "client.h.placeAdded", detail: [p.address, p.city].filter(Boolean).join(", "), href: `/property/${p.id}`, by: p.createdBy });
+    out.push({ id: `added-p-${p.id}`, at: p.createdAt!, kind: "docs", icon: "home2", title: "client.h.placeAdded", detail: joinAddress(p.address, p.city) ?? "", href: `/property/${p.id}`, by: p.createdBy });
   }
   return out.filter((x) => !!x.at).sort((a, b) => b.at.localeCompare(a.at));
 }
