@@ -57,7 +57,7 @@ describe("unit:contractPdfFonts — the estimate's PDF is a contract (#1324)", (
           expect(html).toMatch(/h2 \{ font-weight: 700; \}/);
           // #3358 (founder 02.12: «про законы Калифорнии, отказы 3 дня… мы ничего не пишем»): no right to cancel on the paper
           expect(html).not.toContain('class="notice"');
-          for (const l of ["en", "es", "ru"] as const) expect(html).not.toContain(tFor(l)("est.rescission").slice(0, 20));
+          for (const l of ["en", "es", "ru"] as const) expect(html).not.toContain(({ en: "Right to cancel", es: "Derecho a cancelar", ru: "Право отказа" } as const)[l]);
           // the signatures — one block never split across pages; signed: «approved» stands before them
           expect(html).toMatch(/\.sigs \{[^}]*break-inside: avoid/);
           if (signed) expect(html.indexOf('<p class="ok">')).toBeLessThan(html.indexOf('<div class="sigs">'));

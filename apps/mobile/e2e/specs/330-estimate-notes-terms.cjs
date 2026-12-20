@@ -57,16 +57,8 @@ exports.run = async (h) => {
   h.expect(/Términos y condiciones/.test(await tid("estimate-terms").innerText()), "under its heading in Spanish");
   h.expect((await tid("estimate-notes").innerText()).includes(NOTE) && /Notas/.test(await tid("estimate-notes").innerText()), "Notes under their heading");
   h.expect(await before("estimate-terms", "portal-sign"), "Terms stand above the signature");
-  // #1324: the right to cancel — large and bold, right before the signature pad (as the 12 pt bold notice in the PDF)
-  h.expect(await before("sign-rescission", "signature-pad"), "the right to cancel stands right before the signature pad (#1324)");
-  h.expect(/Derecho a cancelar/.test(await tid("sign-rescission").innerText()), "…in the client's language");
-  // bold is its own font family (font.families.bold), not font-weight; larger than the body text next to it
-  const st = await p.evaluate(() => {
-    const el = [...document.querySelectorAll('[data-testid="sign-rescission"] *')].find((e) => e.textContent.trim());
-    const cs = getComputedStyle(el);
-    return { family: cs.fontFamily, size: parseFloat(cs.fontSize) };
-  });
-  h.expect(/700Bold/.test(st.family) && st.size >= 15, `…bold and large (${st.family}, ${st.size}px)`);
+  // #3358 (founder 02.12): no right-to-cancel notice above the signature — the app writes nothing about the law
+  h.expect((await p.getByTestId("sign-rescission").count()) === 0, "no right-to-cancel block before the signature pad (#3358)");
 
   // the estimate's own Terms: as text; the company's default changes after — the estimate keeps its own
   await seed(OWN, "Otro texto (prueba).");
@@ -80,7 +72,7 @@ exports.run = async (h) => {
   h.expect(pdf.includes("Pay in 30 days &lt;b&gt;net&lt;/b&gt; (test).") && !pdf.includes("<b>net</b>"), "the PDF escapes the Terms");
   h.expect(pdf.indexOf("Términos y condiciones") < pdf.indexOf('class="sigs"'), "the PDF: Terms before the signatures");
   // #1324: a contract — no text below 10 pt; #3358 (DS §19.2а): the PDF prints no right to cancel, the Terms come right before the signatures
-  h.expect(!/class="notice"/.test(pdf) && !/Derecho a cancelar/.test(pdf), "the PDF: no right to cancel (#3358)");
+  h.expect(!/class="notice"/.test(pdf) && !/Derecho a cancelar/.test(pdf), "the PDF: no right to cancel (#3358)"); // i18n-old: ok
   h.expect(/<p class="note">[^<]*<\/p>\s*(<p class="ok">[^<]*<\/p>\s*)?<div class="sigs">/.test(pdf), "the PDF: the Terms stand right before the signatures");
   h.expect(/\.mut \{[^}]*font-size: (1\d|[2-9]\d)(\.\d+)?pt/.test(pdf), "the PDF: the small text ≥ 10 pt (#1324)");
 

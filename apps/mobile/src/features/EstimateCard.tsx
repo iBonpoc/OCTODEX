@@ -1112,7 +1112,6 @@ function LegacyBody({ e }: { e: Estimate }) {
             <T v="caption" tone="mut">
               {t("est.esign")}
             </T>
-            <StatusNote tone="warn">{t("est.rescission")}</StatusNote>
             <View testID="est-sign-on-site">
               <StackBackGestureOff />
               <SignaturePad
