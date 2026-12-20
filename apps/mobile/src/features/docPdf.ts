@@ -25,7 +25,7 @@ import { docCards, docTable, docTotals, type DocRow, type DocTotal } from "@/fea
 import { getZone, zonedFormat } from "@/features/zone";
 import { isOverdue } from "@/data/selectors";
 import { payQrSvg } from "@/features/docQr";
-import { block, esc, facts, goLine, howToPay, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, stateLine, sumsList, telLink, withBold, type SheetRow } from "@/features/docSheet";
+import { block, esc, facts, goLine, howToPay, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, stateLine, sumsList, telLink, withBold, companyPhone, type SheetRow } from "@/features/docSheet";
 
 /** What a document function needs to know: the client's language and the company's print style. Never a translator. */
 export interface DocOpts {
@@ -210,7 +210,7 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
           ? { cells: [esc(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")), money(p.cents)] }
           : { cells: [esc(`${t("inv.parts.co", { n: p.seq ?? "" })}${p.number ? ` · ${p.number}` : ""}`), signed(p.cents)] },
       );
-    rows.push({ kind: "sub", cells: [esc(`${t("inv.parts.total")}: ${job!.title}`), money(st.contract)] });
+    rows.push({ kind: "tot", cells: [esc(`${t("inv.parts.total")}: ${job!.title}`), money(st.contract)] });
   } else if (job && st && isContractKind(inv.kind) && inv.kind !== "deposit") rows.push({ cells: [esc(`${t("inv.contract")}: ${job.title}`), money(st.contract)] });
   if (inv.kind === "final" || inv.kind === undefined)
     for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
@@ -237,7 +237,11 @@ function partiesOf(db: DB, customerId: string | undefined, jobId: string | undef
 }
 
 /** the invoice's payments, oldest first — the receipt marks its own row */
-function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: string): string {
+function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: string, inv?: Pick<Invoice, "paidCents" | "creditedCents">): string {
+  // the rows add up to what closes the invoice: the recorded payments, the credit memos' credit (#3867 — not money received)
+  // and what the invoice counts as paid beyond them (marked paid by hand) — never a total the rows above do not give
+  const credited = inv?.creditedCents ?? 0;
+  const other = inv ? inv.paidCents - credited - sumCents(pays.map((p) => p.amountCents)) : 0;
   const rows: SheetRow[] = [...pays]
     .sort((a, b) => a.at.localeCompare(b.at))
     .map((p) => ({
@@ -248,6 +252,8 @@ function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: strin
         docMoney(p.amountCents),
       ],
     }));
+  if (other > 0) rows.push({ cells: ["", esc(t("doc.otherPayments")), docMoney(other)] });
+  if (credited > 0) rows.push({ kind: "out", cells: ["", esc(t("doc.credited")), docMoney(credited)] });
   return sheetTable({ cols: ["dt", "", "a"], head: [t("doc.date"), t("doc.method"), t("doc.amount")], rows, num: 1 });
 }
 
@@ -266,17 +272,23 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   const owes = invoiceOwes(inv);
   const paidUp = inv.paidCents >= inv.totalCents;
   const last = pays[pays.length - 1];
+  // #3867: a credit memo's credit closes an invoice but is not money received — «paid» counts money only, the credit is its own fact
+  const credited = inv.creditedCents ?? 0;
+  const paidMoney = inv.paidCents - credited;
+  const closedAt = inv.paidAt ?? last?.at;
   const key = paidUp
     ? keyBlock({
         label: t("doc.amountPaid"),
-        fig: money(inv.paidCents),
-        lines: stateLine("ok", last ? t("doc.paidInFullOn", { date: day(last.at) }) : t("inv.paidInFull")) + facts([[t("doc.balanceDue"), money(owes)]]),
+        fig: money(paidMoney),
+        lines:
+          stateLine("ok", closedAt ? t("doc.paidInFullOn", { date: day(closedAt) }) : t("inv.paidInFull")) +
+          facts([...(credited ? ([[t("doc.credited"), money(credited)]] as [string, string][]) : []), [t("doc.balanceDue"), money(owes)]]),
       })
     : keyBlock({
         label: t("doc.amountDue"),
         fig: money(owes),
         lines:
-          (isOverdue(inv.dueDate, opts.now) ? stateLine("bad", t("doc.overdueSince", { date: day(inv.dueDate) })) : `<div>${withBold((date) => t("doc.dueBy", { date }), day(inv.dueDate))}</div>`) +
+          (isOverdue(inv.dueDate, opts.now) ? stateLine("bad", t("doc.overdueSince", { date: day(inv.dueDate) })) : `<div class="due">${withBold((date) => t("doc.dueBy", { date }), day(inv.dueDate))}</div>`) +
           goLine(t("doc.payOnline"), opts.payUrl),
       });
   // #3852 Ф3: «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent
@@ -286,17 +298,26 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   const rows = invoiceRows(db, inv, t);
   rows.push({ kind: "tot", cells: [esc(t("doc.invoiceTotal")), money(inv.totalCents)] });
   const work = block(t("doc.work"), changed + sheetTable({ cols: ["", "a"], head: [t("doc.item"), t("doc.amount")], rows, num: 1 }), "flow");
-  const payments = pays.length
-    ? block(
-        t("doc.payments"),
-        paymentsTable(pays, t) + sumsList([{ label: t("doc.paidToDate"), value: money(inv.paidCents) }, { label: t("doc.balanceDue"), value: money(owes), grand: true }]),
-      )
-    : "";
+  const payments =
+    pays.length || paidMoney > 0 || credited > 0
+      ? block(
+          t("doc.payments"),
+          paymentsTable(pays, t, undefined, inv) +
+            sumsList([
+              { label: t("doc.paidToDate"), value: money(paidMoney) },
+              ...(credited ? [{ label: t("doc.credited"), value: money(credited) }] : []),
+              { label: t("doc.balanceDue"), value: money(owes), grand: true },
+            ]),
+        )
+      : "";
   const p = db.company?.payment;
   const ways: [string, string][] = [
     ...(p?.zelle ? ([["Zelle", p.zelle.includes("@") ? mailLink(p.zelle) : telLink(p.zelle) || esc(p.zelle)]] as [string, string][]) : []),
     ...(p?.checkPayableTo ? ([[t("doc.check"), esc(t("doc.checkTo", { name: p.checkPayableTo }))]] as [string, string][]) : []),
   ];
+  const ask = [telLink(companyPhone(company)), mailLink(company.email)].filter(Boolean).join(" · ");
+  // v7 paid invoice: the thanks and whom to ask in place of «How to pay»; an open invoice keeps its page for paying (one A4 sheet)
+  const notes = paidUp ? block(t("doc.notes"), `<div class="txt">${esc(t("doc.invThanks"))}${ask ? `\n${esc(t("doc.questions"))} ${ask}` : ""}</div>`) : "";
   const how = paidUp ? "" : howToPay({ title: t("doc.howToPay"), qr: payQrSvg(opts.payUrl), payUrl: opts.payUrl, qrTitle: t("doc.qrTitle"), qrHint: t("doc.qrHint"), ways });
   return sheetPage({
     lang: opts.lang,
@@ -305,7 +326,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
     dateLine: t("doc.issued", { date: day(inv.sentAt ?? inv.dueDate) }),
     company,
     pageLabel: pageLabel(t),
-    blocks: [key, partiesOf(db, inv.customerId, inv.jobId, t("doc.billTo"), t), work, payments, how, pagesHtml(modulePages(db, job, opts.lang, inv.kind))],
+    blocks: [key, partiesOf(db, inv.customerId, inv.jobId, t("doc.billTo"), t), work, payments, how, notes, pagesHtml(modulePages(db, job, opts.lang, inv.kind))],
   });
 }
 
@@ -393,15 +414,16 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
   const history = inv
     ? block(
         inv.number ? t("doc.history", { n: inv.number }) : t("doc.payments"),
-        paymentsTable(pays, t, p.id) +
+        paymentsTable(pays, t, p.id, inv) +
           sumsList([
             { label: t("doc.invoiceTotal"), value: money(inv.totalCents) },
-            { label: t("doc.paidToDate"), value: money(inv.paidCents) },
+            { label: t("doc.paidToDate"), value: money(inv.paidCents - (inv.creditedCents ?? 0)) },
+            ...(inv.creditedCents ? [{ label: t("doc.credited"), value: money(inv.creditedCents) }] : []),
             { label: t("doc.balanceRemaining"), value: money(balance), grand: true },
           ]),
       )
     : "";
-  const ask = [telLink(company.phone), mailLink(company.email)].filter(Boolean).join(" · ");
+  const ask = [telLink(companyPhone(company)), mailLink(company.email)].filter(Boolean).join(" · ");
   const note = block(t("doc.notes"), `<div class="txt">${esc(t("doc.rcptNote"))}${ask ? `\n${esc(t("doc.questions"))} ${ask}` : ""}</div>`);
   return sheetPage({
     lang: opts.lang,

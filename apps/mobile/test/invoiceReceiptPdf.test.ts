@@ -65,7 +65,7 @@ describe("unit:invoiceReceiptPdf", () => {
     expect(h).toContain(`<section class="key">`);
     expect(h).toContain("Amount due");
     expect(h).toContain("Due by <b>12/15/2026</b>");
-    expect(h).toContain(`<div class="go">Pay online: <a href="${PAY}">example.test/p/7KQ2M</a></div>`);
+    expect(h).toContain(`<div class="go">View and pay: <a href="${PAY}">example.test/p/7KQ2M</a></div>`);
     for (const title of ["Bill to", "Job", "Work", "Payments", "How to pay"]) expect(h).toContain(`<h2>${title}</h2>`);
     expect(h).toContain(`<tr class="tot"><td>Invoice total</td>`);
     // no buttons in any document (DS §19.2б п.3)
@@ -77,13 +77,13 @@ describe("unit:invoiceReceiptPdf", () => {
     const late = invoiceHtml(db, fin, co, { lang: "en", payUrl: PAY, now: AFTER_DUE });
     expect(late).toContain(`<div class="state bad">`);
     expect(late).toContain("Overdue since 12/15/2026");
-    expect(late).toContain("Pay online:");
+    expect(late).toContain("View and pay:");
     fin.paidCents = fin.totalCents;
     const paid = invoiceHtml(db, fin, co, { lang: "en", payUrl: PAY, now: AFTER_DUE });
     expect(paid).toContain(`<div class="state ok">`);
     expect(paid).toContain("Paid in full on 12/05/2026");
     expect(paid).not.toContain("<h2>How to pay</h2>");
-    expect(paid).not.toContain("Pay online:");
+    expect(paid).not.toContain("View and pay:");
     expect(paid).not.toContain("Overdue");
   });
   it("QR — только при ссылке оплаты и только она; без ссылки — Zelle и чек строками, QR нет", () => {
@@ -96,7 +96,7 @@ describe("unit:invoiceReceiptPdf", () => {
     expect(withLink).toContain("Payable to Acme &lt;Inc&gt;");
     const noLink = invoiceHtml(db, fin, co, { lang: "en", now: BEFORE_DUE });
     expect(noLink).not.toContain(`class="qr"`);
-    expect(noLink).not.toContain("Pay online");
+    expect(noLink).not.toContain("View and pay");
     expect(noLink).toContain("<h2>How to pay</h2>");
     db.company!.payment = {} as NonNullable<DB["company"]>["payment"];
     // nothing to pay with — no empty «How to pay»
@@ -129,5 +129,38 @@ describe("unit:invoiceReceiptPdf", () => {
     // oldest first: the earlier payment's row stands above this receipt's
     expect(r.indexOf("RCP-0006")).toBeLessThan(r.indexOf(`<tr class="me">`));
     expect(r).toContain("Thank you for your payment.");
+  });
+  it("ревью #4852: строки оплат сходятся с «Paid to date» — оплачено сверх записанных платежей отдельной строкой", () => {
+    const { db, fin } = world();
+    fin.paidCents = fin.totalCents; // marked paid by hand: one recorded payment of $500, the invoice counts $1,530 paid
+    const h = invoiceHtml(db, fin, companyForPortal(db, "Acme"), { lang: "en", now: AFTER_DUE });
+    const table = h.slice(h.indexOf("<h2>Payments</h2>"), h.indexOf('<div class="sums">', h.indexOf("<h2>Payments</h2>")));
+    const rows = (table.match(/\$[\d,]+\.\d\d/g) ?? []).map((m) => Number(m.replace(/[$,]/g, "")));
+    expect(rows).toEqual([500, 1030]);
+    expect(table).toContain("Other payments");
+    expect(h).toMatch(/<dt>Paid to date<\/dt><dd>\$1,530\.00<\/dd>/);
+  });
+  it("ревью #4852: один телефон компании — в шапке и в «Questions» тот же, имени человека в шапке нет", () => {
+    const { db } = world();
+    const co = { ...companyForPortal(db, "Acme"), phone: undefined, contacts: [{ name: "Alex Petrov", title: "Owner", phone: "(626) 555-0100" }] };
+    const r = receiptHtml(db, db.payments[0]!, co, { lang: "en" });
+    expect((r.match(/href="tel:\+16265550100"/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    const head = r.slice(r.indexOf('<header class="top">'), r.indexOf("</header>"));
+    expect(head).not.toContain("Alex Petrov");
+  });
+  it("ревью #4852: зачёт кредит-нотой — своей строкой, не оплата; «Paid to date» — только деньги", () => {
+    const { db, fin } = world();
+    fin.paidCents = 70_000; // $500 by check + $200 credited by a credit memo
+    fin.creditedCents = 20_000;
+    const h = invoiceHtml(db, fin, companyForPortal(db, "Acme"), { lang: "en", now: BEFORE_DUE });
+    expect(h).toMatch(/<dt>Paid to date<\/dt><dd>\$500\.00<\/dd>/);
+    expect(h).toMatch(/<dt>Credited \(credit memo\)<\/dt><dd>\$200\.00<\/dd>/);
+    expect(h).not.toContain("Other payments");
+    expect(h).toContain("Amount due");
+    // closed by the credit alone: «paid» is the money only
+    fin.paidCents = fin.totalCents;
+    fin.creditedCents = fin.totalCents - 50_000;
+    const paid = invoiceHtml(db, fin, companyForPortal(db, "Acme"), { lang: "en", now: BEFORE_DUE });
+    expect(paid).toMatch(/Amount paid<\/div><div class="fig">\$500\.00</);
   });
 });

@@ -40,6 +40,7 @@ describe("unit:docSheet — links (DS §19.2б п.4)", () => {
   it("действие онлайн — строка текстом, подчёркнута только она; кнопок нет", () => {
     expect(goLine("Pay online", "https://gorix.app/p/7KQ2M")).toBe(`<div class="go">Pay online: <a href="https://gorix.app/p/7KQ2M">gorix.app/p/7KQ2M</a></div>`);
     expect(goLine("Pay online", undefined)).toBe("");
+    expect(goLine("Pay online", "javascript:alert(1)")).toBe("");
     expect(page()).toMatch(/\.go a \{[^}]*text-decoration: underline/);
     expect(page()).not.toMatch(/<button/);
   });

@@ -54,7 +54,7 @@ export function webLink(site?: string): string {
 }
 /** the online action: «Pay online: gorix.app/p/7KQ2M» — the shown text without the scheme */
 export function goLine(label: string, url?: string): string {
-  if (!url) return "";
+  if (!url || !/^https:\/\/[^\s"<>]+$/i.test(url)) return "";
   return `<div class="go">${esc(label)}: <a href="${esc(url)}">${esc(url.replace(/^https?:\/\//i, ""))}</a></div>`;
 }
 
@@ -130,6 +130,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .key .act { text-align: center; }
 .key .act .fig { font-size: ${pt(D.fontPt.heading)}; }
 .facts { display: flex; gap: ${mm(D.headGapMm)}; margin-top: ${mm(D.keyFactsGapMm)}; }
+.due { margin-top: ${mm(D.keyFactsGapMm)}; }
 .go { margin-top: ${mm(D.headingGapMm)}; }
 .go a { font-weight: 600; text-decoration: underline; text-decoration-thickness: ${pt(D.linkPt)}; text-underline-offset: ${mm(D.linkOffsetMm)}; }
 .state { font-weight: 600; margin-top: ${mm(D.keyFactsGapMm)}; }
@@ -210,7 +211,7 @@ export function sumsList(rows: { label: string; value: string; grand?: boolean }
 }
 /** 6 · how to pay: the QR of the pay link on the left (only when there is a link), every other way as a row on the right */
 export function howToPay({ title, qr, payUrl, qrTitle, qrHint, ways }: { title: string; qr?: string; payUrl?: string; qrTitle: string; qrHint: string; ways: [string, string][] }): string {
-  const left = qr && payUrl
+  const left = qr && payUrl && /^https:\/\//i.test(payUrl)
     ? `<div><a href="${esc(payUrl)}">${qr}</a><div class="b">${esc(qrTitle)}</div><a href="${esc(payUrl)}">${esc(payUrl.replace(/^https?:\/\//i, ""))}</a><div class="s">${esc(qrHint)}</div></div>`
     : "";
   if (!left && !ways.length) return "";
@@ -235,13 +236,14 @@ export interface SheetInput {
   family?: SheetFamily;
 }
 
+/** the company's one phone on a document: its own, else the first contact's — the header and «Questions» show the same number */
+export const companyPhone = (c: Pick<PortalData["company"], "phone" | "contacts">): string | undefined => c.phone || c.contacts.find((x) => x.phone)?.phone;
+
 /** 1 · the header: logo and company (address · phone, email · site · licence — each a link), the document's name, number, date */
 function header(c: PortalData["company"], kind: string, number: string | undefined, dateLine: string): string {
   const logo = c.logo && c.logo.startsWith("data:image/") ? `<img class="logo" src="${esc(c.logo)}" alt="">` : "";
-  const phones = c.contacts.length
-    ? c.contacts.filter((x) => x.phone).map((x) => [esc([x.name, x.title].filter(Boolean).join(", ")), telLink(x.phone)].filter(Boolean).join(" "))
-    : [telLink(c.phone)];
-  const first = [mapLink([c.address]), ...phones].filter(Boolean);
+  // DS §19.2б п.2: address · phone · email · licence — the company's one phone, no person's name
+  const first = [mapLink([c.address]), telLink(companyPhone(c))].filter(Boolean);
   const second = [mailLink(c.email), webLink(c.website), ...c.licenses.map((l) => esc(licenseLine(l)))].filter(Boolean);
   const lines = [first, second].filter((l) => l.length).map((l) => l.join(" &nbsp;·&nbsp; ")).join("<br>");
   return `<header class="top">
