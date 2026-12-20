@@ -102,9 +102,31 @@ describe("#4852 PR4 (DS §19.2б): the purchase order, v7 — the work family", 
     const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en" });
     expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th>Pack</th><th>Received</th></tr></thead>`);
     expect(html).toContain(`<tr><td class="n"><b>2</b> box</td><td>Hanger (test)</td><td>H-50</td><td></td><td><span class="box"></span></td></tr>`);
-    expect(html).toContain(`<span class="s">Check pack size</span>`);
+    expect(html).toContain(`<span class="s">Confirm pack size</span>`);
     expect(html).toContain("Received by, print name and sign");
     expect(html).toContain("Short, damaged or wrong items");
     expect(html).not.toMatch(/<button|role="button"/);
+  });
+});
+
+describe("#4852 PR4 review: the purchase order's grid", () => {
+  it("one grid: Qty + Item end where the right half starts (A4 less the margins, split by the gap) — SKU on the line of «Job · Deliver to»", () => {
+    const d = db();
+    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en" });
+    const half = (print.page.wMm - 2 * print.doc.page.sideMm + print.doc.colGapMm) / 2;
+    expect(html).toContain(`table.po col.it { width: ${half - print.doc.colMm.qty}mm; }`);
+    expect(html).toContain(`<colgroup><col class="q"><col class="it"><col class="sku"><col><col class="rc"></colgroup>`);
+  });
+  it("with prices: Price and Amount are number columns as Qty, the Received box stays last", () => {
+    const d = db();
+    const html = poHtml(d, order({ printPrices: true }), companyForPortal(d, "Test Co"), { lang: "en" });
+    expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th>Pack</th><th class="n">Price</th><th class="n">Amount</th><th>Received</th></tr></thead>`);
+    expect(html).toContain(`<td class="n">$18.50</td><td class="n">$37.00</td><td><span class="box"></span></td>`);
+  });
+  it("an empty supplier name falls back to the supplier's own, never an empty «Vendor»", () => {
+    const d = db();
+    const sup = (d.suppliers ?? []).find((x) => x.id === "sup-hd");
+    const html = poHtml(d, order({ supplierName: "" }), companyForPortal(d, "Test Co"), { lang: "en" });
+    expect(html).toContain(`<h2>Vendor</h2>${sup?.name ?? "—"}`);
   });
 });

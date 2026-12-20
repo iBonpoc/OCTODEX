@@ -16,6 +16,7 @@ import { memberName } from "@/features/team";
 import type { PortalData } from "@/cloud/portal";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { docDay, docPageLabel, docTime, type DocOpts } from "./docPdf";
+import { getZone, zonedFormat } from "./zone";
 import { block, esc, keyBlock, mapLink, parties, sheetPage, sheetTable, telLink } from "./docSheet";
 
 /** a ticked box's mark */
@@ -110,11 +111,12 @@ export function workOrderHtml(w: WorkOrder, company: PortalData["company"], opts
   const t = tFor(opts.lang);
   const window = w.when && !w.when.allDay ? `${docTime(w.when.start)}–${docTime(end(w.when.start, w.when.minutes))}` : "";
   const crew = w.crew.length ? `${esc(t("wo.crew"))}: <b>${esc(w.crew.join(", "))}</b>` : "";
-  const key = w.when
-    ? keyBlock({ label: t("doc.wo.when"), fig: docDay(w.when.start), lines: [window ? `<div class="due">${esc(window)}</div>` : "", crew ? `<div class="due">${crew}</div>` : ""].join("") })
-    : keyBlock({ label: t("wo.job"), fig: w.title, lines: crew ? `<div class="due">${crew}</div>` : "" });
+  // the day with its weekday, as the purchase order's (design and CRM review), in the paper's language on the company's day
+  const day = (iso: string) => `${zonedFormat(getZone(), { weekday: "short" }, opts.lang).format(new Date(iso))}, ${docDay(iso)}`;
+  // the job's name is a line of the key block — never the big figure (a long name would leave the sheet; code review)
+  const lines = [`<div class="due"><b>${esc(w.title)}</b></div>`, window ? `<div class="due">${esc(window)}</div>` : "", crew ? `<div class="due">${crew}</div>` : ""].join("");
+  const key = keyBlock({ label: t("doc.wo.when"), fig: w.when ? day(w.when.start) : t("doc.wo.notScheduled"), lines });
   const place = [
-    `${esc(w.title)}`,
     w.address ? mapLink([w.address]) : esc(t("wo.none")),
     w.access ? esc(w.access) : "",
     w.gate ? `${esc(t("wo.gate"))}: <b>${esc(w.gate)}</b>` : "",
@@ -130,15 +132,18 @@ export function workOrderHtml(w: WorkOrder, company: PortalData["company"], opts
       cols: ["c", "", "q"],
       head: ["", t("wo.item"), t("wo.qty")],
       num: 1,
+      cls: "flush",
       rows: ls.map((l) => ({ cells: [box(), `${esc(l.name)}${l.description ? `<div class="d">${esc(l.description)}</div>` : ""}`, esc([l.qty, l.unit].filter(Boolean).join(" "))] })),
     });
   const work = w.lines.filter((l) => !l.material);
   const mats = w.lines.filter((l) => l.material);
   const checklist = w.checklist.length
-    ? block(t("wo.checklist"), sheetTable({ cols: ["c", ""], head: ["", t("wo.item")], num: 0, rows: w.checklist.map((i) => ({ cells: [box(i.done), esc(i.label)] })) }))
+    ? block(t("wo.checklist"), sheetTable({ cols: ["c", ""], head: ["", ""], num: 0, cls: "flush", rows: w.checklist.map((i) => ({ cells: [box(i.done), esc(i.label)] })) }))
     : "";
   const notes = w.notes.length ? block(t("wo.notes"), `<div class="txt">${esc(w.notes.join("\n\n"))}</div>`) : "";
-  const sig = (label: string) => `<div class="sig"><div class="ln"></div><div class="ln"></div><div class="s">${esc(label)}</div><div class="s">${esc(t("wo.signDate"))}</div></div>`;
+  // CRM review: a name to read under every signature — «print name and sign»
+  const sig = (label: string) =>
+    `<div class="sig"><div class="ln"></div><div class="ln"></div><div class="s">${esc(label)}<br>${esc(t("doc.wo.printSign"))}</div><div class="s">${esc(t("wo.signDate"))}</div></div>`;
   const signatures = block(t("doc.wo.signoff"), `<div class="sigs">${sig(t("wo.signCrew"))}${sig(t("wo.signClient"))}</div>`);
   // #4384: the last section stays with the signatures — they never stand alone on a page
   const last = notes || checklist;
@@ -155,7 +160,7 @@ export function workOrderHtml(w: WorkOrder, company: PortalData["company"], opts
     family: "work",
     blocks: [
       key,
-      parties([[t("wo.address"), place], [t("wo.contact"), people || esc(t("wo.none"))]]),
+      parties([[t("wo.address"), place || esc(t("wo.none"))], [t("wo.contact"), people || esc(t("wo.none"))]]),
       block(t("wo.lines"), work.length ? table(work) : `<p class="s">${esc(t("wo.none"))}</p>`, "flow"),
       mats.length ? block(t("wo.materials"), table(mats), "flow") : "",
       notes ? checklist : "",

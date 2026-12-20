@@ -96,6 +96,8 @@ export function sheetCss({ tint, family = "client", small = D.fontPt.small, page
   // a CSS string: quotes and backslashes escaped, «<» as \3C (a company name never closes the <style>), one line
   const str = (v: string) => `"${v.replace(/[\\"]/g, "\\$&").replace(/</g, "\\3C ").replace(/[\r\n]+/g, " ")}"`;
   const [before, middle, after] = pageLabel;
+  // where the right half of the page starts: the content width (A4 less the side margins) split by the column gap
+  const half = (P.page.wMm - 2 * pg.sideMm + D.colGapMm) / 2;
   return `${DOC_FONTS_MARK}
 @page { size: ${P.page.wMm}mm ${P.page.hMm}mm; margin: ${mm(pg.topMm)} ${mm(pg.sideMm)} ${mm(pg.bottomMm)};
   @bottom-left { content: ${str(footText)}; vertical-align: top; font: 400 ${pt(small)}/1 ${DOC_FONT_STACK}; color: ${mut}; }
@@ -184,9 +186,12 @@ table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .pick { margin-top: ${mm(D.headingGapMm)}; }
 /* the purchase order — one grid (DS §19.2б п.6): no side padding, so Item / SKU start on the lines of the blocks above; the
    gap is on the right of each cell, the «Received» box column as wide as its word */
-table.po th, table.po td { padding-left: 0; padding-right: ${mm(D.cellPadHMm)}; }
-table.po th:last-child, table.po td:last-child { padding-right: 0; }
+table.flush th, table.flush td { padding-left: 0; padding-right: ${mm(D.cellPadHMm)}; }
+table.flush th:last-child, table.flush td:last-child { padding-right: 0; }
+table.flush td.n:first-child { white-space: normal; }
 table.po col.rc { width: ${mm(C.received + D.cellPadHMm * 2)}; }
+/* Qty and Item together end where the right half of the page starts — the SKU column stands on the line of the right-hand block above */
+table.po col.it { width: ${mm(half - C.qty)}; }
 /* the work family: lines to write on by hand (the purchase order's «Received») */
 .recv { display: grid; grid-template-columns: 1fr 1fr; column-gap: ${mm(D.colGapMm)}; row-gap: ${mm(D.blockTopMm)}; }
 .recv .ln { height: ${mm(D.sigLineMm)}; border-bottom: ${pt(D.rulePt)} solid ${ink}; }
@@ -247,7 +252,9 @@ export function sheetTable({ cols, head, rows, num, numCols, cls }: { cols: stri
       return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map(td).join("")}</tr>`;
     })
     .join("");
-  return `<table class="t${cls ? ` ${cls}` : ""}"><colgroup>${cols.map((c) => (c ? `<col class="${c}">` : "<col>")).join("")}</colgroup><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+  // a table whose header says nothing (a checklist: a box and a line) has none
+  const thead = head.some(Boolean) ? `<thead><tr>${th}</tr></thead>` : "";
+  return `<table class="t${cls ? ` ${cls}` : ""}"><colgroup>${cols.map((c) => (c ? `<col class="${c}">` : "<col>")).join("")}</colgroup>${thead}<tbody>${tr}</tbody></table>`;
 }
 /** 5 · totals on the right: label and figure; the last `grand` — bigger, a line above */
 export function sumsList(rows: { label: string; value: string; grand?: boolean }[], left = ""): string {

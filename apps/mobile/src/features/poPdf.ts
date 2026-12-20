@@ -30,17 +30,17 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
     ? keyBlock({ label: pickup ? t("doc.po.pickupBy") : t("doc.po.deliverBy"), fig: dayWithWeekday(o.neededOn) })
     : keyBlock({ label: t("doc.po.ordered"), fig: docDay(o.sentAt ?? new Date().toISOString()) });
   const vendor = [
-    `${esc(o.supplierName ?? sup?.name ?? "—")}${sup?.accountNumber ? ` <span class="s">${esc(t("po.pdf.account"))} ${esc(sup.accountNumber)}</span>` : ""}`,
-    mapLink([o.supplierAddress ?? sup?.address]),
-    [telLink(o.supplierPhone ?? sup?.phone), mailLink(o.supplierEmail ?? sup?.email)].filter(Boolean).join(" &nbsp;·&nbsp; "),
+    `${esc(o.supplierName || sup?.name || "—")}${sup?.accountNumber ? ` <span class="s">${esc(t("po.pdf.account"))} ${esc(sup.accountNumber)}</span>` : ""}`,
+    mapLink([o.supplierAddress || sup?.address]),
+    [telLink(o.supplierPhone || sup?.phone), mailLink(o.supplierEmail || sup?.email)].filter(Boolean).join(" &nbsp;·&nbsp; "),
   ].filter(Boolean).join("<br>");
   // never an empty column: the supplier must see whether the order is picked up or delivered, and where
-  const jobNo = job?.number ? `<span class="s">${esc(job.number)}</span>` : "";
+  const jobNo = job?.number ? esc(job.number) : "";
   const where = pickup
     ? [t("po.pdf.pickup"), [esc(company.name || "—"), jobNo].filter(Boolean).join("<br>")]
     : [t("doc.po.jobDeliver"), [jobNo, o.deliverTo ? mapLink([o.deliverTo]) : "—"].filter(Boolean).join("<br>")];
   const head = [t("po.pdf.qty"), t("po.pdf.item"), t("po.pdf.sku"), t("doc.po.pack"), ...(prices ? [t("po.pdf.price"), t("po.pdf.amount")] : []), t("doc.po.received")];
-  const cols = ["q", "", "sku", "", ...(prices ? ["p", "a"] : []), "rc"];
+  const cols = ["q", "it", "sku", "", ...(prices ? ["p", "a"] : []), "rc"];
   const rows: SheetRow[] = o.lines.map((l) => ({
     cells: [
       `<b>${esc(l.qty)}</b> ${esc(l.unit)}`,
@@ -54,10 +54,10 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
   const total = prices ? orderCostCents(o.lines.map((l) => ({ qty: l.qty, costCents: l.costCents! }))) : undefined;
   const items = block(
     t("doc.po.items", { n: o.lines.length }),
-    sheetTable({ cols, head, rows, num: 0, numCols: prices ? [0, 4, 5] : [0], cls: "po" }) + (total !== undefined ? sumsList([{ label: t("po.pdf.total"), value: docMoney(total), grand: true }]) : ""),
+    sheetTable({ cols, head, rows, num: 0, numCols: prices ? [0, 4, 5] : [0], cls: "flush po" }) + (total !== undefined ? sumsList([{ label: t("po.pdf.total"), value: docMoney(total), grand: true }]) : ""),
     "flow",
   );
-  const note = o.note?.trim() ? block(t("po.pdf.note"), `<div class="txt">${esc(o.note)}</div>`) : "";
+  const note = o.note?.trim() ? block(t("doc.notes"), `<div class="txt">${esc(o.note)}</div>`) : "";
   const received = block(
     t("doc.po.received"),
     `<div class="recv"><div><div class="ln"></div><div class="s">${esc(t("doc.po.recvBy"))}</div></div><div><div class="ln"></div><div class="s">${esc(t("doc.po.recvWhen"))}</div></div><div class="full"><div class="ln"></div><div class="s">${esc(t("doc.po.short"))}</div></div></div>`,
