@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Fab } from "@/nav/Fab";
 import { ActionBar, CardBar } from "@/ui/actionBar";
-import { ButtonPair } from "@/ui/pairs";
+import { ButtonPair, ButtonRow } from "@/ui/pairs";
 import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { Toolbar, ToolButton } from "@/ui/toolbar";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
@@ -81,6 +81,10 @@ export function ButtonsSection() {
             <PlateStat icon="xsK" text="86′" />
             <PlateSep />
             <PlateStat icon="downspout" text="30′" />
+          </SummaryPlate>
+          <T v="caption" tone="mut">{t("ds.cv.plateNoDs")}</T>
+          <SummaryPlate label="86′" onPress={press} then={{ children: <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={size.iconSm} color={c.ink} /><Icon name="downspout" s={size.iconSm} color={c.ink} /></View>, onPress: press, label: t("ds.cv.putDs") }} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
+            <PlateStat icon="xsK" text="86′" />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press}>
@@ -183,6 +187,19 @@ export function ButtonsSection() {
       <Card>
         <ButtonPair testID="showcase-btn-pair" main={{ label: t("ds.btn.primary"), icon: "check", onPress: press }} second={{ label: t("ds.btn.secondary"), variant: "secondary", onPress: press }} />
         <ButtonPair testID="showcase-btn-pair-long" main={{ label: t("ds.btn.pairLong"), onPress: press }} second={{ label: t("ds.btn.ghost"), variant: "ghost", onPress: press }} />
+      </Card>
+      {/* ButtonRow (#4892): four quiet ways to add in ONE row — the words alone on a phone, with icons from 480 */}
+      <Card>
+        <T v="caption" tone="mut">{t("ds.btn.row")}</T>
+        <ButtonRow
+          testID="showcase-btn-row"
+          items={[
+            { id: "showcase-btn-row-new", props: { label: t("ds.btn.rowNew"), icon: "plus", variant: "secondary", onPress: press } },
+            { props: { label: t("cat.title"), icon: "catalog", variant: "secondary", onPress: press } },
+            { props: { label: t("est2.add.section"), icon: "sections", variant: "secondary", onPress: press } },
+            { props: { label: t("px3.est.template"), icon: "template", variant: "secondary", onPress: press } },
+          ]}
+        />
       </Card>
       {/* §7.5 (#3064, founder 27.11): no column of buttons — the wrong example on purpose (a listed exception of the guard), then the right one */}
       <Card>

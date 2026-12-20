@@ -11,7 +11,7 @@ import { UnsavedAskSheet } from "@/ui/unsavedAskSheet";
 import { useNavInsets } from "@/ui/surfaces";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { QueueLine } from "@/ui/queueLine";
-import { appStackRoutes, formsAbove, litSection, showsTabBar, stepsToForm, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
+import { appStackRoutes, formsAbove, litSection, moduleTabUnder, showsTabBar, stepsToForm, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
 import { setNavState } from "./go";
 import { emitTabReselect, reselectAction } from "./tabReselect";
 import { useTabBarHidden } from "./tabBarHide";
@@ -76,7 +76,8 @@ export function TabBar() {
   };
   return (
     <>
-      <NavPill current={sec} onGo={go} onGoHref={goHref} onAgain={again} path={pathname} />
+      {/* #4679: a card opened from a module's tab lights that tab (by the source), not «Главная» under the stack */}
+      <NavPill current={sec} modUnder={moduleTabUnder(root, moduleTabs(store.db.company, store.role))} onGo={go} onGoHref={goHref} onAgain={again} path={pathname} />
       {/* #4661 PR-3: the one question about unsaved work (DS Б1); the form lies under this card — it is saved only there: «Вернуться к форме» */}
       <UnsavedAskSheet
         visible={!!ask}
@@ -100,12 +101,15 @@ export function TabBar() {
 
 function NavPill({
   current: sectionNow,
+  modUnder,
   onGo,
   onGoHref,
   onAgain,
   path,
 }: {
   current: SectionId | undefined;
+  /** #4679: the module's tab the card was opened from */
+  modUnder?: string;
   onGo: (id: SectionId) => void;
   onGoHref: (href: Href) => void;
   /** the lit tab pressed again (DS §7.3, З35) */
@@ -135,7 +139,7 @@ function NavPill({
   // «Лиды без ответа»; the tab says it with its icon AND word, VoiceOver hears «Лиды, 2 без ответа»
   const leadsN = useMemo(() => buildAttention(db, role).filter((x) => x.kind === "lead").length, [db, role]);
   const modNow = mods.find((m) => path === m.href || path.startsWith(`${m.href}/`));
-  const current: string | undefined = modNow ? modNow.tabId : sectionNow;
+  const current: string | undefined = modNow ? modNow.tabId : (modUnder ?? sectionNow);
 
   // 820/1280: the side menu instead; phone: hidden while typing
   if (wide || kb > 0) return null;
