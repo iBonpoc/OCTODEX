@@ -68,7 +68,7 @@ describe("unit:contractPdfFonts — the estimate's PDF is a contract (#1324)", (
         });
 });
 
-describe("unit:contractPdfFonts — other documents keep their style (#1324)", () => {
+describe("unit:contractPdfFonts — the purchase order on the one v7 scale (#4852 PR4)", () => {
   const d = makeSeed();
   const company = companyForPortal(d, "Co (test)");
   const po: PurchaseOrder = {
@@ -76,16 +76,14 @@ describe("unit:contractPdfFonts — other documents keep their style (#1324)", (
     createdAt: "2026-11-08T12:00:00Z", sentAt: "2026-11-08T12:00:00Z", supplierName: "Home Depot",
     lines: [{ id: "l1", position: 0, name: "Hanger (test)", qty: "2", unit: "box", receivedQty: "0", checkPack: false }],
   };
-  for (const style of STYLES)
-    it(`${style}: the purchase order — the style's own sizes, no contract notice (v7 in #4852 PR4)`, () => {
-      const docs = [poHtml(d, po, company, { lang: "en", style })];
-      for (const html of docs) {
-        expect(ptRules(html).find(([sel]) => sel === "body")?.[1]).toBe(print.styles[style].fontPt.body);
-        expect(ptRules(html).find(([sel]) => sel === ".mut")?.[1]).toBe(print.styles[style].fontPt.small);
-        expect(html).not.toContain(".notice {");
-        expect(html).not.toContain("h2 { font-weight: 700; }");
-      }
-    });
+  it("every old style gives the same sizes — body 10.5, small 9; no contract notice", () => {
+    for (const style of STYLES) {
+      const html = poHtml(d, po, company, { lang: "en", style });
+      expect(ptRules(html).find(([sel]) => sel === "body")?.[1]).toBe(print.doc.fontPt.body);
+      expect(ptRules(html).find(([sel]) => sel === ".s")?.[1]).toBe(print.doc.fontPt.small);
+      expect(html).not.toContain(".notice {");
+    }
+  });
 });
 
 describe("unit:contractPdfFonts — the invoice and the receipt on the one v7 scale (#4852 PR2, DS §19.2б п.1)", () => {
