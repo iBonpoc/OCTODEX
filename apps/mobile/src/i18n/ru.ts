@@ -4284,6 +4284,8 @@ export const ru = {
   "mod.gutters.attr.h.conductor": "Leader head",
   "mod.gutters.attr.diverter": "Отвод в бочку",
   "mod.gutters.attr.outletScreen": "Сетка на выпуске",
+  "mod.gutters.attr.outletPipe": "Как у downspout · {size}",
+  "mod.gutters.attr.outletRound": "Round {size}",
   "mod.gutters.attr.cornerMethod": "Как делать угол",
   "mod.gutters.attr.ck.out": "Outside",
   "mod.gutters.attr.ck.in": "Inside",
