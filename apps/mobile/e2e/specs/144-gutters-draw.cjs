@@ -15,7 +15,7 @@
  * Finds things by testID; waits on what it checks.
  */
 // the demo company's data on the phone: the module's slice DB.moduleData.gutters (spec 33 П21)
-const { skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo, DS_MARK } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 // #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
@@ -100,7 +100,7 @@ exports.run = async (h) => {
 
   // a downspout on the first run — the next step is offered under the $ (П20.9)
   h.expect((await tid("draw-next").count()) === 0, "off: no «what next» — no estimate comes of it");
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await tid("draw-hint").waitFor({ timeout: 3000 });
   h.expect(/Установите downspout — нажмите на gutter/.test(await tid("draw-hint").innerText()), "the downspout tool says where to tap");
   await h.shot("hint");
@@ -115,7 +115,7 @@ exports.run = async (h) => {
   // pick the first run; «Этаж» moves it to storey 2 (#4156, founder 10.12; it replaces #1608) — its colour changes, the toast says it,
   // «Вернуть» puts it back on storey 1
   // a tap with «Желоб» picks (#687: no «Выбрать»)
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await p.mouse.click(x0 + (x1 - x0) * 0.2, y);
   await waitFor(async () => /Gutter/.test(await tid("draw-selected").innerText().catch(() => "")), "picked the run");
   const strokes = () => svg().locator("line:not([id^=halo])").evaluateAll((ls) => ls.map((l) => l.getAttribute("stroke")).join());

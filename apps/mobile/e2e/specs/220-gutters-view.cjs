@@ -13,7 +13,7 @@
  * - a technician opens the same review: the drawing and «Что на доме», no money — no total, no estimate action; «Цены ставит офис».
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, backToCanvas, canEditDrawing, enableGutters, openDrawing, DS_MARK } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, backToCanvas, canEditDrawing, enableGutters, openDrawing, DS_MARK, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await runsCount()) === 1, "one run");
   await stroke([x1 + 4, y + 3], [x1 + 4, y + b.height * 0.2]);
   await waitFor(async () => (await runsCount()) === 2, "two runs — a corner");
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click((x0 + x1) / 2, y + 3);
   await closeDsMenu(p);
   await waitFor(async () => (await p.getByTestId("draw-svg").first().locator(DS_MARK).count()) >= 1, "a downspout");

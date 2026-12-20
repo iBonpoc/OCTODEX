@@ -1682,7 +1682,9 @@ function DrawCanvas() {
   useEffect(() => () => { if (freshTimer.current) clearTimeout(freshTimer.current); }, []);
   const toolPress = (tl: Tool) => {
     const now = Date.now();
-    if (isDoubleTap(toolTap.current, now, tl, motion.doubleTapMs)) {
+    // #4793 (founder 19.12): a press on the tool that is ALREADY chosen opens the window of the new ones (the row «Как рисовать новые» left «⋯»); a quick
+    // double press on another one picks it and opens it, as before
+    if (cur.current.tool === tl || isDoubleTap(toolTap.current, now, tl, motion.doubleTapMs)) {
       toolTap.current = null;
       openNew(tl);
       return;
@@ -1713,7 +1715,7 @@ function DrawCanvas() {
   // «⋯» (founder 09.11, #692 #690; spec 33 П24 Б5, Б6): link to another, unlink back to the drafts, delete the measurement
   const whoRef = useRef<React.ComponentRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  type WhoKey = "newdef" | "props" | "layers" | "plan" | "client" | "delete";
+  type WhoKey = "layers" | "plan" | "client" | "delete";
   // #4677 (founder 18.12, #4669: «С чертежа сразу смета»): the header's main button is the estimate's step — «Сделать смету» /
   // «Обновить смету» / «Открыть смету» (signed: its card); «Готово» (to the measurement's review) goes to «⋯». Who makes no estimate
   // (a tech, no money), a drawing with no lead or client («Сделать заявкой» is the review's), nothing drawn — «Готово» as before
@@ -1730,9 +1732,7 @@ function DrawCanvas() {
   const whoItems: { key: WhoKey; label: string; icon: IconKey; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
-    // #4750 (founder 19.12, #4787): five flat rows; «Просмотр замера» is not here — the plate, «Готово», the list and the lead's card open it — Свойства · Слои · Чертёж по фото · Клиент… · Удалить замер. «Просмотр замера» is the plate's,
-    // «Весь рисунок» the button under the compass; «Свойства» is the picked one's window, else the properties of the new ones (#2987)
-    ...(canSave ? [{ key: sel && !wide ? ("props" as const) : ("newdef" as const), label: t("mod.gutters.attr.props"), icon: "sliders" as const, testID: "draw-who-props" }] : []),
+    // #4750 (founder 19.12, #4787, #4793): four flat rows — Слои · Чертёж по фото · Клиент… · Удалить замер. «Просмотр замера» is the plate's (also «Готово», the list and the lead's card), «Весь рисунок» the button under the compass; the picked one's window opens by a press on it, the new ones' — by a press on the tool that is already chosen (no «Свойства» row)
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
     { key: "layers", label: t("mod.gutters.draw.layersItem"), icon: "layers" },
     // «Чертёж по фото» (#3557, DS §19а): the photo of a plan under the drawing — only of a measurement the server can hold a photo of; with a plan
@@ -1743,8 +1743,6 @@ function DrawCanvas() {
     ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
   const onWho = (k: WhoKey) => {
-    if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
-    if (k === "newdef") return openNew(cur.current.tool);
     if (k === "layers") return setMoreSheet(k);
     if (k === "plan") return planU ? setMoreSheet("layers") : hasCameraSource ? setPlanSource(true) : void (m && startPlanPhoto(m.id, "library"));
     if (!m) return;

@@ -155,9 +155,9 @@ const savedOnce = (p, timeout = 8000) => p.waitForFunction(() => { const g = (JS
 // opens them; wider, the panel is beside the canvas already. The tool is «Желоб» first (with «Водосток» a tap on a gutter puts a downspout).
 async function openProps(p, { force = false } = {}) {
   if (!force && (p.viewportSize()?.width ?? 0) > 390) return; // wider: the panel is beside the canvas already (a phone on its side asks with force)
-  // the spec may have tapped «Желоб» just before: two taps on a tool open «Для новых желобов» (#1563 PR B) — this one is a first tap again
+  // the spec may have tapped «Желоб» just before — the tool is picked here only when it is not (a press on the chosen one opens «Для новых желобов», #4793)
   await pastDoubleTap(p);
-  await p.getByTestId("draw-tool-line").locator("visible=true").getByRole("button").click();
+  await pickTool(p, "line"); // #4793: a press on the CHOSEN tool would open «Для новых желобов»
   const at = await p.evaluate(() => {
     const dots = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
     const clear = (q) => dots.every((d) => Math.hypot(d[0] - q[0], d[1] - q[1]) > 24); // never a downspout's mark: that would open ITS menu
@@ -599,7 +599,17 @@ async function setPick(p, field, key) {
 /** what a settings field (SelectField) shows */
 const setShown = async (p, field) => (await p.getByTestId(`${field}-button`).locator("visible=true").innerText()).replace(/\s+/g, " ").trim();
 
+/**
+ * #4793 (founder 19.12): a press on the tool that is ALREADY chosen opens the window of the new ones — so a spec that only wants the tool picked presses it
+ * when it is not (`aria-pressed`) and leaves a chosen one alone.
+ */
+async function pickTool(p, tool) {
+  const b = p.getByTestId(`draw-tool-${tool}`).locator("visible=true").getByRole("button");
+  if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+}
+
 module.exports = {
+  pickTool,
   headMain,
   openSetPage, setPick, setShown,
   DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

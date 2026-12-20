@@ -5,7 +5,7 @@
  * - a second gutter on storey 2: the picked one says «· эт 2», and the first, picked again, «· эт 1».
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, canvasAt, sheetGone, enableGutters } = require("../gutters.cjs");
+const { skipLength, canvasAt, sheetGone, enableGutters, pickTool } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -52,7 +52,7 @@ exports.run = async (h) => {
   await h.shot("two");
 
   // the first one picked again: «эт 1»
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await canvasAt(p, b.x + b.width * 0.35, y1);
   await p.mouse.click(b.x + b.width * 0.35, y1);
   await summaryIs(/^Gutter №\u00a0\d+ · .+ · эт 1$/, "two storeys: the first gutter says «эт 1»");

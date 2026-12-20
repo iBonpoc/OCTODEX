@@ -4102,7 +4102,6 @@ export const en: Dict = {
   "mod.gutters.draw.selRunOne": "Gutter #{no} · {len}",
   "mod.gutters.draw.selDsKindOne": "Downspout #{no} · {kind} · {size}",
   "mod.gutters.draw.selDs": "Downspout · st {n}",
-  "mod.gutters.attr.props": "Details",
   "mod.gutters.attr.close": "Close",
   "mod.gutters.attr.save": "Save",
   "mod.gutters.attr.length": "Length",

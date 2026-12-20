@@ -9,7 +9,7 @@
  * - the toolbar dropped at the top → it stands at the top.
  * Finds things by testID / id; waits on what it checks.
  */
-const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -85,7 +85,7 @@ exports.run = async (h) => {
   await winSave(p); // the corner's window: «Сохранить» (DS §7.3, #3071)
 
   // a downspout; its fittings word → its menu; «Водосток» on it → its menu, no second one
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click((x0 + x1) / 2, y0 + 2);
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await pickDsKind(p, "rectRibbed"); // a corrugated one has a fittings word by default (3 × A); a plain one none (#1776)
@@ -115,7 +115,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "«Вперёд»: back");
 
   // the first gutter picked (its unit is no longer a per-line choice: one format for the company, e2e 257)
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await p.mouse.click(x0 + (x1 - x0) * 0.2, y0);
   if (!wide) await openProps(p);
   await tid("attr-panel").waitFor({ timeout: 5000 });

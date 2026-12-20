@@ -4102,7 +4102,6 @@ export const ru = {
   "mod.gutters.draw.selRunOne": "Gutter №\u00a0{no} · {len}",
   "mod.gutters.draw.selDsKindOne": "Downspout №\u00a0{no} · {kind} · {size}",
   "mod.gutters.draw.selDs": "Downspout · эт {n}",
-  "mod.gutters.attr.props": "Свойства",
   "mod.gutters.attr.close": "Закрыть",
   "mod.gutters.attr.save": "Сохранить",
   "mod.gutters.attr.length": "Длина",
