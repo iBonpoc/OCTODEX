@@ -89,7 +89,7 @@ export default function ViewScreen() {
   // #2995 (the open cards' one frame, ObjectScreen): a found measurement is an object screen of its own; «not found» stays a plain screen
   if (m) return <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} crew={params.crew === "1"} onGone={back} route={{ back }} />;
   return (
-    <Screen title={t("mod.gutters.view.title")} subtitle={lead?.name ?? addr?.address} back={back} help={t("mod.gutters.view.help")}>
+    <Screen title={t("mod.gutters.view.title")} subtitle={lead?.name ?? addr?.address} back={back} help={{ body: t("mod.gutters.view.help"), to: { href: "/module/gutters/prices" as Href, label: t("mod.gutters.view.helpTo") } }}>
       <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} onGone={back} />
     </Screen>
   );
@@ -622,6 +622,17 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           </View>
         ) : null}
 
+        {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
+            whole, to look at only: no gestures, nothing to tap. #4925 (review): above «Что на доме» — the drawing first, then what is on it (DS §8.14) */}
+        {drawing.runs.length ? (
+          <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
+            {/* the sheet is built for the width it gets (measured once open) */}
+            <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+              {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
+            </View>
+          </Collapsible>
+        ) : null}
+
         {/* #4331 (founder 13.12, #4308: «Подробно — не понимаю», «по лицевой / по стене не нужны»): what is on the house — a few rows,
             one length each; the cut (along the wall / the face, the corners) is the crew's, in their sheet; the full list of materials —
             in the documents (the estimate, the order; founder: «полный список материалов должен быть в смете, в инвойсе, в заказе») */}
@@ -631,7 +642,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             {/* #4500 (founder 16.12: «такими же карточками… в замере»; DS §8.3а): each kind its own card (rule 12), opens in place — each
                 piece of it; one open at a time */}
             <ListGroup separate>
-              {house.map((r) => (
+              {house.map((r) =>
+                // #4925: a row that says all under its name (the corners by kind, the ends and adapters) does not open — no chevron
+                !r.facts.length ? (
+                  <GroupRow key={r.key} testID={`view-house-${r.key}`} title={r.title} subtitle={r.qty} subtitleLines={2} value={r.figure} />
+                ) : (
                 <FoldRow
                   key={r.key}
                   testID={`view-house-${r.key}`}
@@ -646,20 +661,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
                     <FoldFact key={i} label={f.label} value={f.value} numeric testID={`view-house-${r.key}-${i}`} />
                   ))}
                 </FoldRow>
-              ))}
+                ),
+              )}
             </ListGroup>
           </View>
-        ) : null}
-
-        {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
-            whole, to look at only: no gestures, nothing to tap */}
-        {drawing.runs.length ? (
-          <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
-            {/* the sheet is built for the width it gets (measured once open) */}
-            <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
-              {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
-            </View>
-          </Collapsible>
         ) : null}
 
         {/* the estimates of this measurement (#707): compact cards */}

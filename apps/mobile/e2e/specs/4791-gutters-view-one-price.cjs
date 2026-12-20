@@ -4,7 +4,7 @@
  *    в карточке суммы кнопки нет (`view-total-prices`).
  * С2 (#4791) КОГДА «Поставить цены (N)» ТОГДА позиции этого замера созданы (тост «Создано …») и сразу открыто окно цены по очереди (`qp-series`)
  *    здесь же — не общий прайс.
- * С3 (#4800) «Что на доме»: желоб — «1 участок» (не «шт»); последняя карточка — «Концы и сливы» с End Cap.
+ * С3 (#4800, #4925) «Что на доме»: желоб — «1 участок» (не «шт»); последняя карточка — «Концы, сливы и переходники»: End Cap N видно сразу.
  * С4 (#4795) черновик без клиента и адреса: «Черновик» в шапке один раз; вкладка «Сметы» без сметы — «Сметы ещё нет» и почему, без своей кнопки.
  * By testID (rule 19). Finds things by testID; waits on what it checks.
  */
@@ -49,12 +49,11 @@ exports.run = async (h) => {
   await tid("view-house").waitFor({ timeout: 8000 });
   h.expect(/1 участок/.test(await tid("view-house-gutter-0").innerText()), "С3: the gutter card says «1 участок», not «шт»");
   const keys = await p.locator('[data-testid^="view-house-"]').locator("visible=true").evaluateAll((es) => es.map((e) => e.getAttribute("data-testid")).filter((id) => /^view-house-[a-z]+(-\d+)?$/.test(id)));
-  h.expect(keys.at(-1) === "view-house-ends", `С3: «Концы и сливы» is the last card (${keys.join(", ")})`);
-  h.expect(/Концы и сливы/.test(await tid("view-house-ends").innerText()), "С3: the card «Концы и сливы»");
-  await tid("view-house-ends").click(); // open: each kind with its count
-  await tid("view-house-ends-0").waitFor({ timeout: 5000 });
-  h.expect(/End Cap/.test(await tid("view-house-ends-0").innerText()) && /\d+ шт/.test(await tid("view-house-ends-0").innerText()), `С3: «End Cap · N шт» (${await tid("view-house-ends-0").innerText()})`);
-  await tid("view-house-ends").click();
+  h.expect(keys.at(-1) === "view-house-ends", `С3: «Концы, сливы и переходники» is the last card (${keys.join(", ")})`);
+  // #4925 (founder 20.12): each kind under the name at once — the row does not open
+  const ends = (await tid("view-house-ends").innerText()).replace(/\u00a0/g, " ");
+  h.expect(/Концы, сливы и переходники/.test(ends) && /End Cap \d+/.test(ends), `С3: «Концы, сливы и переходники · End Cap N» (${ends})`);
+  h.expect((await tid("view-house-ends").getByRole("button").count()) === 0 && (await p.getByTestId("view-house-ends-open").count()) === 0, "С3: the ends row does not open (#4925)");
 
   // С1: one banner, one button; the total's card has none
   await tid("view-noprice").waitFor({ timeout: 8000 });

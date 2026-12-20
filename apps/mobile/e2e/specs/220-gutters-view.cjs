@@ -70,7 +70,10 @@ exports.run = async (h) => {
   // #4373: while the banner offers «Создать позиции (N)» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
   h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Поставить цены \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373, #4791: the banner sets the prices («Поставить цены (N)»); no «Назначить цены» next to it");
   const fold = tid("view-drawing-fold").first();
-  h.expect((await tid("view-total").first().boundingBox()).y < (await fold.boundingBox()).y, "#4331 the total comes before the drawing");
+  // #4331: the total comes first — on a phone above the drawing; from 820 (two columns, #4925: the drawing tops the right one) to its left
+  const totalBox = await tid("view-total").first().boundingBox();
+  const foldBox = await fold.boundingBox();
+  h.expect(h.layout.width < 820 ? totalBox.y < foldBox.y : totalBox.x < foldBox.x, "#4331 the total comes before the drawing");
   const foldText = (await fold.innerText()).replace(/\u00a0/g, " ");
   h.expect(/^Чертёж/.test(foldText.trim()), `#4331 the drawing folded to one line (${foldText})`);
   h.expect((await tid("view-svg").count()) === 0, "#4331 the drawing is folded at first");

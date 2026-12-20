@@ -43,6 +43,14 @@ exports.run = async (h) => {
   for (const id of ["view-house-gutter-0", "view-house-gutter-1", "view-house-ds-0", "view-house-corners"]) await tid(id).first().waitFor({ timeout: 5000 });
   h.expect(/5″ K-Style/.test(await text("view-house-gutter-0")) && /2 участка/.test(await text("view-house-gutter-0")), `the 5″ card (${await text("view-house-gutter-0")})`);
   h.expect((await p.getByTestId("view-house-gutter-0-0").locator("visible=true").count()) === 0, "shut at first: no pieces seen");
+  // #4925 (founder 20.12: «углы внутренние, наружные»): the corners by kind at once, the count on the right, nothing to open
+  const corners = (await text("view-house-corners")).replace(/\u00a0/g, " ");
+  h.expect(/Наружные 1/.test(corners) && /1 шт/.test(corners), `the corners by kind, shut (${corners})`);
+  h.expect((await tid("view-house-corners").first().getByRole("button").count()) === 0, "the corners row does not open");
+  // #4925 (review, DS §8.14): «Чертёж ⌄» stands above «Что на доме»
+  const fold = await tid("view-drawing-fold").first().boundingBox();
+  const house = await tid("view-house").first().boundingBox();
+  h.expect(!!fold && !!house && fold.y < house.y, "the drawing's fold is above «Что на доме»");
   await tid("view-house").first().scrollIntoViewIfNeeded();
   await h.shot("shut");
 

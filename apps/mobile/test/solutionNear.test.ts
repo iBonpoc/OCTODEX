@@ -98,7 +98,6 @@ const HELP_NO_LINK: Record<string, number> = {
   "modules/gutters/list/MeasurementsScreen.tsx": 1,
   "modules/gutters/prices/PricesScreen.tsx": 1,
   "modules/gutters/settings/SettingsScreen.tsx": 1,
-  "modules/gutters/view/ViewScreen.tsx": 1,
 };
 
 describe("the way out next to the trouble (DS §13.2, rule 33, #4341)", () => {

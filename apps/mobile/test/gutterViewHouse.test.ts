@@ -33,8 +33,8 @@ describe("#4500: «Что на доме» — карточки", () => {
     expect(cards[0]!.title).toMatch(/^5″ K-Style/);
     expect(cards[1]!.title).toMatch(/^6″ K-Style/);
     expect(cards[2]).toMatchObject({ qty: "2 шт" });
-    expect(cards[3]).toMatchObject({ title: "Углы", qty: "1 шт" });
-    expect(cards[3]!.figure).toBeUndefined(); // the count once (design-review): no bare «1» where the lengths stand
+    // #4925 (founder 20.12): the corners by kind at once, under the name; the count on the right; nothing to open
+    expect(cards[3]).toMatchObject({ title: "Углы", qty: "Наружные 1", figure: "1 шт", facts: [] });
   });
   it("раскрытая: каждый участок с длиной, этаж — только выше первого; downspout с низом; углы по видам", () => {
     expect(cards[0]!.facts.map((f) => f.label)).toEqual(["Gutter 1", "Gutter 2"]);
@@ -42,7 +42,6 @@ describe("#4500: «Что на доме» — карточки", () => {
     expect(cards[1]!.facts[0]!.value).toMatch(/этаж 2/);
     expect(cards[2]!.facts.map((f) => f.label)).toEqual(["Downspout 1", "Downspout 2"]);
     expect(cards[2]!.facts[0]!.value).toMatch(/Extension 4′/);
-    expect(cards[3]!.facts).toEqual([{ label: "Наружные", value: "1 шт" }]);
   });
   it("пустой чертёж — карточек нет", () => {
     expect(houseCards(t as never, tn as never, measureSpec({ runs: [], downspouts: [] }, []), "ftin")).toEqual([]);
@@ -59,18 +58,47 @@ describe("#4800: «Что на доме» — участки, концы и сл
     expect(tn("mod.gutters.view.housePieces", 21)).toBe("21 участок");
     expect(cards.find((c) => c.key === "gutter-1")).toMatchObject({ qty: "1 участок" });
   });
-  it("карточка «Концы и сливы» — последней: End Cap и Outlet, счёт движка", () => {
+  it("карточка «Концы, сливы и переходники» — последней: End Cap и Outlet, счёт движка; не раскрывается", () => {
     expect(cards.map((c) => c.key)).toEqual(["gutter-0", "gutter-1", "ds-0", "corners", "ends"]);
     const ends = cards.at(-1)!;
     const n = (part: string) => spec.parts.filter((x) => x.attrs.part === part).reduce((a, x) => a + Number(x.qty), 0);
     expect(n("end_cap")).toBeGreaterThan(0);
-    expect(ends).toMatchObject({ title: "Концы и сливы", qty: [`End Cap ${n("end_cap")}`, ...(n("outlet") ? [`Outlet ${n("outlet")}`] : [])].join(" · ") });
-    expect(ends.facts).toEqual([
-      { label: "End Cap", value: `${n("end_cap")} шт` },
-      { label: "Outlet", value: `${n("outlet")} шт` },
-    ]);
+    expect(ends).toMatchObject({ title: "Концы, сливы и переходники", qty: [`End Cap ${n("end_cap")}`, ...(n("outlet") ? [`Outlet ${n("outlet")}`] : [])].join(" · "), facts: [] });
   });
   it("без деталей движка карточки концов нет (пустых карточек нет)", () => {
     expect(houseCards(t as never, tn as never, measureSpec(D, []), "ftin").some((c) => c.key === "ends")).toBe(false);
+  });
+});
+
+describe("#4925: «Что на доме» — вариант A основателя", () => {
+  it("углы: наружные и внутренние — видны сразу, по видам", () => {
+    const U: Drawing = {
+      runs: [
+        { id: "a", a: [0, 0], b: [240, 0], attrs: { ...DEFAULT_RUN_ATTRS } },
+        { id: "b", a: [240, 0], b: [240, 240], attrs: { ...DEFAULT_RUN_ATTRS } },
+        { id: "c", a: [240, 240], b: [480, 240], attrs: { ...DEFAULT_RUN_ATTRS } },
+      ],
+      downspouts: [],
+    };
+    const corners = houseCards(t as never, tn as never, measureSpec(U, []), "ftin").find((c) => c.key === "corners")!;
+    const spec = measureSpec(U, []);
+    const outN = spec.corners.filter((c) => c.kind === "out").length;
+    const inN = spec.corners.filter((c) => c.kind === "in").length;
+    expect(outN + inN).toBe(2);
+    expect(corners.qty).toBe([outN ? `Наружные ${outN}` : "", inN ? `Внутренние ${inN}` : ""].filter(Boolean).join(" · "));
+    expect(corners.figure).toBe("2 шт");
+  });
+  it("переходники (Reducer) — в карточке концов, счёт движка", () => {
+    const R: Drawing = { ...D, downspouts: [{ ...D.downspouts[0]!, reducers: [{ to: "2x3", qty: 2 }] } as never, D.downspouts[1]!] };
+    const spec = measureSpec(R, computeGutterParts(toMeasurement(R)).parts);
+    const n = spec.parts.filter((x) => x.attrs.part === "reducer").reduce((a, x) => a + Number(x.qty), 0);
+    expect(n).toBe(2);
+    expect(houseCards(t as never, tn as never, spec, "ftin").at(-1)!.qty).toMatch(/· Reducer 2$/);
+  });
+  it("downspouts гладкий и ребристый одного размера — отдельными карточками", () => {
+    const S: Drawing = { ...D, downspouts: [{ ...D.downspouts[0]!, dsStyle: "plain" } as never, { ...D.downspouts[1]!, dsStyle: "corrugated" } as never] };
+    const cards = houseCards(t as never, tn as never, measureSpec(S, []), "ftin").filter((c) => c.key.startsWith("ds-"));
+    expect(cards).toHaveLength(2);
+    expect(cards[0]!.title).not.toBe(cards[1]!.title);
   });
 });
