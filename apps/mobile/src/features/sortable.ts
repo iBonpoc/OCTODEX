@@ -11,8 +11,9 @@ export const rowKey = (r: ViewRow): string =>
 
 /** what a row can be carried as: a line, a section, a subsection (the «без раздела» heading is not carried) */
 export function dragKind(r: ViewRow): "line" | "section" | "subsection" | null {
-  // a line the module (the measurement) leads is not moved by hand — not by the handle, not by a hold, as in «⋯» (no lift, no buzz)
-  if (r.type === "line") return r.line.source ? null : "line";
+  // #4839 (founder 19.12, #4832): a line the module (the measurement) writes is carried too — by the handle and by a hold — but only inside its own
+  // section: the drawing leads the section, `moveLine` refuses another place (the module's section takes nobody in, and gives nobody away)
+  if (r.type === "line") return "line";
   if (r.type === "section") return r.depth === 0 ? "section" : "subsection";
   return null;
 }

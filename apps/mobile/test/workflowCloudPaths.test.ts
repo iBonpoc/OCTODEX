@@ -1,4 +1,5 @@
-/** #802 (audit D-02): the cloud scenarios start on a PR that changes the code which talks to the server — not only src/cloud. */
+/** #802 (audit D-02): the cloud scenarios start on a PR that changes the code which talks to the server — not only src/cloud.
+ *  #4871 (queue stop 20.12): src/data/** and src/features/** were taken off (~60 runs a day); the nightly covers them. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -8,7 +9,11 @@ const prPaths = (yml.match(/pull_request:\n\s+paths:\n((?:\s+(?:- '.*'|#.*)\n)+)
 
 describe("cloud.yml: which PRs start the cloud scenarios", () => {
   it("reads the path list", () => expect(prPaths.length).toBeGreaterThan(4));
-  it.each(["supabase/**", "apps/mobile/src/cloud/**", "apps/mobile/src/data/**", "apps/mobile/src/features/**", "apps/mobile/e2e/cloud/**", ".github/workflows/cloud.yml"])("%s starts it", (p) => {
+  it.each(["apps/mobile/src/data/**", "apps/mobile/src/features/**"])("%s does not start it (the nightly does, #4871)", (p) => {
+    expect(prPaths).not.toContain(p);
+    expect(yml).toMatch(/schedule:\s*\n\s*- cron:/);
+  });
+  it.each(["supabase/**", "apps/mobile/src/cloud/**", "apps/mobile/e2e/cloud/**", ".github/workflows/cloud.yml"])("%s starts it", (p) => {
     expect(prPaths).toContain(p);
   });
 });

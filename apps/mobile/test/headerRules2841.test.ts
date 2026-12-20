@@ -44,7 +44,8 @@ describe("#2841 titles", () => {
     expect(inv).toMatch(/title: who \|\| t\("inv\.title"\),/);
     expect(inv).toMatch(/record: who \? recordLine\(t\("rec\.kind\.invoice"\), number\)/);
     const est = read("src/features/EstimateCard.tsx");
-    expect(est).toMatch(/title: e\.title \|\| t\("est\.detail"\),/);
+    // #4822 п.5: the work with the SHORT address (the stored title is shown cut after the street)
+    expect(est).toMatch(/title: estimateHeadTitle\(e\.title, property\) \|\| t\("est\.detail"\),/);
     expect(est).toMatch(/record: e\.number \? recordLine\(t\("rec\.kind\.estimate"\), e\.number\)/);
   });
   it("вариант B for every document (#3975): the receipt and the credit note — the client big; the extra work — its reason", () => {

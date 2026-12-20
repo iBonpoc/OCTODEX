@@ -51,6 +51,8 @@ export interface ObjectHeaderProps {
   actions?: IconRowItem[];
   /** the panel under the header: «Контакты · N», «Адреса · N», «Сведения» (Collapsible / ListRow of the screen) */
   details?: ReactNode;
+  /** #4822 п.Б (the estimate): the panel opens from the screen's row of actions («Связано») — no «⌄» beside the big title */
+  toggleInRow?: boolean;
   /** controlled: open + onToggle; else the header keeps its own state */
   open?: boolean;
   defaultOpen?: boolean;

@@ -47,14 +47,12 @@ exports.run = async (h) => {
   // the check: «нет цены» stops the send
   await h.go(`/estimate/${EID}`);
   // on site: the client cannot sign it either (review C5 №2) — v2: the section «Подпись на месте» of the estimate
-  await tid("estimate-screen-sections-sign").first().click();
   await tid("sign-check-blocked").waitFor({ timeout: 8000 });
   h.expect((await tid("sign-check-noPrice").count()) === 1, "on-site signing is stopped by «нет цены»");
   // the check lists every kind (the same check as the send's) and names the line; the quantity-0 line is not listed
   for (const k of ["noPrice", "testPrice", "gone"]) h.expect((await tid(`sign-check-${k}`).count()) === 1, `the ${k} group is listed`);
   h.expect(/Downspout 3x4/.test(await tid("sign-check-noPrice").innerText()), "the «нет цены» line by name");
   h.expect(!/Leaf guard/.test(await tid("sign-check").innerText()), "the quantity-0 line is not listed");
-  await tid("estimate-screen-sections-doc").first().click();
   // #4134 (variant В): «нет цены» — «Отправить клиенту» stands greyed in place, one banner under the summary says why and leads to
   // the editor (the quantity-0 line is not counted: N = 1)
   await tid("est-noprice").first().waitFor({ timeout: 8000 });

@@ -32,6 +32,9 @@ const HELPER_RE = /^apps\/mobile\/e2e\/[\w.-]+\.cjs$/;
 const UI_RE = /^apps\/mobile\/src\/ui\/([\w.-]+)\.tsx?$/;
 /** more specs than this reached by a shared component — the full matrix (#3807) */
 const UI_WIDE = 60;
+/** the main path for the smoke job of a push to main (#4871): estimate builder, invoice + payments, lead → estimate */
+const SMOKE_SPECS = ["01-estimate-builder.cjs", "03-invoices-partial.cjs", "4321-lead-estimate-client-on-save.cjs"];
+
 /** the look only (#4711; #4838 fast lane: + the texts ru/en/es.ts, not i18n's code): tokens, the DS, shared components, the showcase, the strings */
 const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/|apps\/mobile\/src\/i18n\/(?:ru|en|es)\.ts$)/;
 
@@ -157,12 +160,11 @@ function uiReach({ changedUi, sources, specs }) {
 function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE, paths = null, i18nRead = [] }) {
   const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2], specs: [], draft: false, message: `full e2e matrix: ${why}` });
   if (event === "push" && fast) {
-    // fast mode (#3220): the push's own specs at all 6 views; the full matrix comes at night
-    if (changedSpecs == null) return full("the push's diff could not be read");
-    if (helper) return full("an e2e helper changed (it reaches every spec)");
-    const pushed = specsFrom(changedSpecs.map((s) => (s.includes("/") ? s : `apps/mobile/e2e/specs/${s}`)));
-    if (!pushed.length) return { mode: "none", views: [], parts: [], specs: [], draft: false, message: "fast mode (#3220): the push changed no spec — no e2e; the full matrix runs nightly" };
-    return { mode: "changed", views: ["all"], parts: [1], specs: pushed, draft: false, message: `fast mode (#3220): only the push's specs at all 6 views: ${pushed.join(" ")}` };
+    // fast mode (#3220), queue stop 20.12 (#4871, lead's decision on the founder's «почему так долго»): a push to main runs ONE smoke job —
+    // the main path (estimate builder, invoice and payments, lead → estimate) at 390 light, ≤ 5 min. The specs a commit changed already ran on its
+    // PR at all 6 views; the full matrix is the nightly's (a red night = revert the culprit, CHECKS §9 №200). Before the launch (FAST_MODE =
+    // false) a push runs the full matrix again. A helper change or an unreadable diff no longer widens a push to 12 jobs.
+    return { mode: "changed", views: ["smoke"], parts: [1], specs: SMOKE_SPECS, draft: false, message: `fast mode (#3220, #4871): a push to main runs the smoke specs at 390 light only: ${SMOKE_SPECS.join(" ")}; the full matrix runs nightly` };
   }
   if (event !== "pull_request") return full(`«${event}»`);
   if ((labels || []).includes(MERGE_LABEL)) return full(`label «${MERGE_LABEL}»`);
@@ -182,7 +184,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")}${ui} (full matrix after the label «${MERGE_LABEL}»)` };
 }
 
-module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, UNIT_TEST_RE, viewOnly, i18nTextsRead, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
+module.exports = { SMOKE_SPECS, MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, UNIT_TEST_RE, viewOnly, i18nTextsRead, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
