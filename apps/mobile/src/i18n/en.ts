@@ -6121,6 +6121,7 @@ export const en: Dict = {
   "proto.client.tile.toBill": "Left to bill",
   "proto.client.trip": "On my way",
   "proto.client.tripWhy": "We mark the trip and open an SMS to the client",
+  "proto.client.tripWhyNoTel": "We mark the trip (the client has no phone — no SMS)",
   "proto.client.visitBy": "Visit {when} · {who}",
   "proto.client.visitOf": "visit {n} of {m}",
   "proto.client.yesterday": "Yesterday",

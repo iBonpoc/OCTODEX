@@ -164,7 +164,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
             return { testID, outline: true, label: word, reason: t("proto.client.restoreWhy"), onPress: () => toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "active")) };
           case "trip":
             return step.go
-              ? { testID, label: word, reason: t("proto.client.tripWhy"), onPress: () => enRoute.run(tripVisit, { customerId: c.id, tel }) }
+              ? { testID, label: word, reason: tel ? t("proto.client.tripWhy") : t("proto.client.tripWhyNoTel"), onPress: () => enRoute.run(tripVisit, { customerId: c.id, tel }) }
               : { testID, label: t("proto.job.openVisit"), onPress: () => router.push(`/visit/${step.visitId}` as Href) };
           case "remind":
             return { testID, label: word, reason: t("proto.client.remindWhy", { n: docNo(step.estimate) }), onPress: () => router.push(`/estimate/${step.estimate.id}`) };
@@ -280,7 +280,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
       // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
-      hint={payHint ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
+      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",

@@ -17,9 +17,9 @@ exports.run = async (h) => {
   const job = db.jobs.find((j) => j.id === "j1");
   const cid = job.customerId;
 
-  // С2 first (it needs the tech): the demo job's visit today, scheduled, mine
+  // С1 (it needs the tech): the demo job's visit today, scheduled, mine
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-  raw.db.visits = raw.db.visits.map((v) => (v.jobId === "j1" ? { ...v, step: "scheduled", closed: false, techId: raw.db.me, assigneeIds: [raw.db.me], start: new Date(Date.now() + 3600e3).toISOString() } : v));
+  raw.db.visits = raw.db.visits.map((v) => (v.jobId === "j1" ? { ...v, step: "scheduled", closed: false, techId: raw.db.me, assigneeIds: [raw.db.me] } : v));
   await h.seed(KEY, raw);
   await h.seed("octo.role.v1", "tech");
   await h.go(`/client/${cid}`);

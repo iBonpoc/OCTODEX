@@ -6121,6 +6121,7 @@ export const ru = {
   "proto.client.tile.toBill": "Ещё выставить",
   "proto.client.trip": "В путь",
   "proto.client.tripWhy": "Отметим выезд и откроем SMS клиенту",
+  "proto.client.tripWhyNoTel": "Отметим выезд (у клиента нет телефона — SMS не откроется)",
   "proto.client.visitBy": "Выезд {when} · {who}",
   "proto.client.visitOf": "выезд {n} из {m}",
   "proto.client.yesterday": "Вчера",
