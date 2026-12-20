@@ -244,6 +244,15 @@ exports.run = async (h) => {
     const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", ""));
     return want.every((id, i) => ids.indexOf(id) >= 0 && (i === 0 || ids.indexOf(id) > ids.indexOf(want[i - 1])));
   }, [m1, o0.lines[1].id, m3], { timeout: 4000 }).catch(async () => h.expect(false, `«Вернуть» gives the order back (${(await mods()).join(" ")} want ${[m1, o0.lines[1].id, m3].join(" ")})`));
+  // the gesture is a button too (#4839, code-review): «⋯ → Переместить» is on the module's line — «Выше» swaps it with the neighbour of its section;
+  // «в раздел…» (another section) says it stays
+  const m2 = o0.lines[1].id;
+  await tid(`est-line-${m2}`).click();
+  await line.menu(h, m2);
+  await tid(`est-act-move-${m2}`).click();
+  await h.sheet().getByText("Выше", { exact: true }).first().click();
+  await p.waitForFunction(([a, b]) => { const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", "")); return ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b); }, [m2, m1], { timeout: 4000 })
+    .catch(() => h.expect(false, "«Выше» on a module's line: it stands above its neighbour"));
   // …but not out of its section: let go among the person's lines — refused, nothing moves
   const before3 = (await order()).join(" ");
   await drag(`l:${m1}`, async () => { const b = await tid(`est-line-${other}`).boundingBox(); return b.y + b.height + 8; });

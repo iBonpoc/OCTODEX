@@ -290,6 +290,8 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     // to the END of its estimate section (after the module's last line); while they stand in the module's own order, a new part takes its
     // group's place, as before: before the first module line of a later group; else after the module's last line; else at the end (review №10)
     const modLines = out.filter(mine);
+    // assumption (#4839, code-review): the order is «touched» when two neighbouring module lines stand against the groups' order — a hand move that
+    // keeps the groups' order (swapping two lines of one group) is not seen, and a new part then takes its group's place — still inside its group
     const byHand = modLines.some((l, i) => i > 0 && sectionAt(l.source.section) < sectionAt(modLines[i - 1]!.source.section));
     const later = byHand ? -1 : out.findIndex((l) => mine(l) && sectionAt(l.source.section) > at);
     let pos = later;

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { computeCustomOption, computeGutterParts, dec, DEFAULT_TAX, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
+import { shiftLine } from "../src/features/sectionLayout";
 import { billQty, goneLines, handChanges, linesFromParts, noPriceLines, resyncLines, sectionAt, SECTION_ORDER, testPriceLines, type LineSource, type ModuleLine } from "../src/modules/gutters/estimate";
 import { findPriced, laborRows, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
 const findIn = (c: CatalogItem[], p: PartQty) => !!findPriced(c, p).it;
@@ -271,6 +272,20 @@ describe("порядок строк из замера, расставленны�
     const without = all.filter((_, i) => i !== hole);
     const synced = resyncLines(without, all);
     expect(synced.map(key)).toEqual(all.map(key));
+  });
+  it("ручной порядок + новая позиция из САМОЙ РАННЕЙ группы — в конец раздела, не на место группы (красный до правки: было первой)", () => {
+    const all = linesFromParts(parts, list(), name, uid);
+    const early = all[0]!; // the earliest group: the module's own order puts it first
+    const byHand = all.slice(1).reverse(); // the person turned the rest upside down
+    const synced = resyncLines(byHand, all);
+    expect(synced.map(key)).toEqual([...byHand.map(key), key(early)]);
+  });
+  it("ручной порядок: shiftLine переставляет строку замера и человека у соседа без раздела (старая смета, sectionId не задан)", () => {
+    const mine = { id: "m", name: "m", group: "material" as const, quantity: "1", unit: "ea", unitPriceCents: 1, source: { module: "gutters", key: "k" } as never };
+    const own = { id: "o", name: "o", group: "material" as const, quantity: "1", unit: "ea", unitPriceCents: 1 };
+    const o = { id: "x", name: "Good", lines: [mine, own] } as never;
+    expect((shiftLine(o, "m", 1) as { lines: { id: string }[] }).lines.map((l) => l.id)).toEqual(["o", "m"]);
+    expect((shiftLine(o, "o", -1) as { lines: { id: string }[] }).lines.map((l) => l.id)).toEqual(["o", "m"]);
   });
 });
 

@@ -175,8 +175,15 @@ exports.run = async (h) => {
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
   const o3 = raw.db.estimates.find((e) => e.id === eid).doc.options[0];
   const at = o3.lines.map((l, i) => (ofM(l, mid) ? i : -1)).filter((i) => i >= 0);
-  const turned = at.map((i) => o3.lines[i]).reverse();
-  at.forEach((i, k) => { o3.lines[i] = turned[k]; });
+  // the gutter line (the earliest group) is taken out of the estimate AND out of what the section remembers: the next update brings it back as a NEW part
+  const early = at.map((i) => o3.lines[i]).find((l) => l.source.section === "gutter");
+  h.expect(!!early, "the estimate has a line of the earliest group (the gutter)");
+  o3.lines = o3.lines.filter((l) => l.id !== early.id);
+  const mod3 = (o3.sections || []).find((x) => x.kind === "module");
+  if (mod3 && Array.isArray(mod3.keys)) mod3.keys = mod3.keys.filter((k) => k !== early.source.key);
+  const at2 = o3.lines.map((l, i) => (ofM(l, mid) ? i : -1)).filter((i) => i >= 0);
+  const turned = at2.map((i) => o3.lines[i]).reverse();
+  at2.forEach((i, k) => { o3.lines[i] = turned[k]; });
   const idsTurned = turned.map((l) => l.id);
   await h.seed("octo.db.v5", raw);
   const q3 = Number((await lineOf(eid, g.id))?.quantity);
@@ -188,7 +195,9 @@ exports.run = async (h) => {
   await tid("module-gutters-stale-update").getByRole("button").click();
   await tid("view-estimate-ask-action").getByRole("button").click();
   await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  await waitFor(async () => Number((await lineOf(eid, g.id))?.quantity) > q3, "the gutter line took the new quantity again");
-  const after = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid)).map((l) => l.id);
+  await waitFor(async () => (await estimatesOf(mid))[0].doc.options[0].lines.some((l) => ofM(l, mid) && l.source.key === early.source.key), "the gutter part came back as a new line");
+  const afterLines = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
+  const after = afterLines.map((l) => l.id);
+  h.expect(afterLines[afterLines.length - 1].source.key === early.source.key, "the new part of the earliest group stands LAST of the measurement's lines (a hand order: the end of the section)");
   h.expect(after.filter((id) => idsTurned.includes(id)).join(" ") === idsTurned.filter((id) => after.includes(id)).join(" "), "the update kept the hand order of the lines (turned upside down)");
 };
