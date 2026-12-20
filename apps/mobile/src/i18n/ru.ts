@@ -6124,7 +6124,8 @@ export const ru = {
   "proto.client.tile.source": "Откуда",
   "proto.client.tile.toBill": "Ещё выставить",
   "proto.client.trip": "В путь",
-  "proto.client.tripWhy": "Отметим, что вы выехали",
+  "proto.client.tripWhy": "Отметим выезд и откроем SMS клиенту",
+  "proto.client.tripWhyNoTel": "Отметим выезд (у клиента нет телефона — SMS не откроется)",
   "proto.client.visitBy": "Выезд {when} · {who}",
   "proto.client.visitOf": "выезд {n} из {m}",
   "proto.client.yesterday": "Вчера",
@@ -6877,6 +6878,7 @@ export const ru = {
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Записать на замер",
   "card.main.call_back": "Перезвонить",
+  "card.main.tell_time": "Сообщить время",
   "lead.call.missed.one": "Пропущенный звонок — перезвоните",
   "lead.call.missed.few": "{n} пропущенных звонка — перезвоните",
   "lead.call.missed.many": "{n} пропущенных звонков — перезвоните",

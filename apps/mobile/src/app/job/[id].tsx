@@ -40,7 +40,7 @@ import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
 import { lateMinutes } from "@/features/visitStatus";
 import { haptics } from "@/ui/haptics";
-import { useConsentQuestion } from "@/features/LocationParts";
+import { useEnRoute } from "@/features/card/useEnRoute";
 import { useToast, useToastShown } from "@/ui/overlays";
 import { useWorkOrder } from "@/features/useWorkOrder";
 import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
@@ -172,7 +172,7 @@ export default function JobScreen() {
   // A hook: it stands HERE, above the early returns (a cancelled job returns early — the hooks must be the same on every render)
   const consentToday = visitTodayOf(db.visits.filter((v) => v.jobId === id), { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
   const consentNext = nextOpenVisit(db, id);
-  const consent = useConsentQuestion(consentToday?.onVisit && consentToday.step === "scheduled" ? db.visits.find((v) => v.id === consentToday.id) : consentNext);
+  const enRoute = useEnRoute(consentToday?.onVisit && consentToday.step === "scheduled" ? db.visits.find((v) => v.id === consentToday.id) : consentNext);
   const j = findJob(db, id);
   if (!j)
     return (
@@ -318,14 +318,8 @@ export default function JobScreen() {
   const todayV = todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined;
   // #4812 review: «В пути» does the step — as the visit's own screen: the consent question, the step is set (the toast carries «Вернуть»),
   // then the phone's SMS with the time of THIS visit; with no phone the step is still set and the toast says the SMS did not go
-  const enRouteFor = (v: Visit | undefined) =>
-    consent.ask(() => {
-      if (!v) return;
-      haptics.medium();
-      const undo = store.advanceVisit(v.id);
-      toast.show(store.online ? (tel ? t("proto.visit.enRouteDone") : t("job4812.enRouteNoPhone")) : t("offline.queued"), undo);
-      if (tel) Linking.openURL(smsWithBody(tel, enRouteSms(db, c?.id, time(v.start)))).catch(() => {});
-    });
+  // the one handler of «Выезжаю» for every card (features/card/useEnRoute): the question, the visit's step, the SMS to the client
+  const enRouteFor = (v: Visit | undefined) => enRoute.run(v, { customerId: c?.id, tel });
   const todayWhen = todayV ? `${day(todayV.start)} ${visitWhen(todayV, time, t("plan5.allDay"), false)}` : nextWhen;
   const label = (a: MainAction0) => mainLabel(t as never, a, moneyWhole);
   const step: Step | null = (() => {
@@ -334,7 +328,7 @@ export default function JobScreen() {
       case "schedule":
         return canSchedule ? { main: { label: label(main0), onPress: schedule, reason: t("job3.noVisit"), testID: "job-next-schedule" } } : null;
       case "collect":
-        return payTo ? { main: { label: label(main0), onPress: () => router.push(payTo as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${moneyWhole(payCents)}` : undefined, testID: "job-next-pay" } } : null;
+        return payTo ? { main: { label: label(main0), onPress: () => router.push(`${payTo}${payTo.includes("?") ? "&" : "?"}pay=1` as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${moneyWhole(payCents)}` : undefined, testID: "job-next-pay" } } : null;
       case "create_invoice":
         return { main: { label: label(main0), onPress: invoiceRest, reason: t("job6.why.rest"), testID: "job-next-rest" } };
       case "mark_done":
@@ -417,7 +411,7 @@ export default function JobScreen() {
     else if (k === "enRoute") enRouteFor(next);
     else if (k === "workOrder") void workOrder();
     else if (k === "invoiceRest") invoiceRest();
-    else if (k === "pay" && payTo) router.push(payTo as never);
+    else if (k === "pay" && payTo) router.push(`${payTo}${payTo.includes("?") ? "&" : "?"}pay=1` as never);
     else if (k === "complete") complete();
     else if (k === "cancel") {
       if (cancelBlocked) toast.show(t(`job.cancel.why.${cancelBlocked}` as DictKey));
@@ -891,7 +885,7 @@ export default function JobScreen() {
   return (
     <>
       {dialog}
-      {consent.sheet}
+      {enRoute.sheet}
       <ObjectScreen<Section>
         testID="job-screen"
         back={back}

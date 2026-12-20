@@ -28,7 +28,7 @@ export function cardSide(p: {
       ? { icon: "text", label: p.t("card.bar.text"), onPress: p.onText, accessibilityLabel: p.t("card.bar.textWho", { name: p.name }), testID: `${p.id}-sms` }
       : { icon: "text", label: p.t("card.bar.text"), onPress: p.onFixPhone, accessibilityLabel: p.t("card.bar.addPhone"), testID: `${p.id}-sms` },
     addr
-      ? { icon: "directions", label: p.t("card.bar.route"), onPress: p.onRoute, accessibilityLabel: p.t("card.bar.routeTo", { address: p.address! }), testID: `${p.id}-map` }
-      : { icon: "directions", label: p.t("card.bar.route"), onPress: p.onFixAddress, accessibilityLabel: p.t("card.bar.addAddress"), testID: `${p.id}-map` },
+      ? { icon: "route", label: p.t("card.bar.route"), onPress: p.onRoute, accessibilityLabel: p.t("card.bar.routeTo", { address: p.address! }), testID: `${p.id}-map` }
+      : { icon: "route", label: p.t("card.bar.route"), onPress: p.onFixAddress, accessibilityLabel: p.t("card.bar.addAddress"), testID: `${p.id}-map` },
   ];
 }

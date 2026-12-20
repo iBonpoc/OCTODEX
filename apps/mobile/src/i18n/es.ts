@@ -6124,7 +6124,8 @@ export const es: Dict = {
   "proto.client.tile.source": "Origen",
   "proto.client.tile.toBill": "Por facturar",
   "proto.client.trip": "En camino",
-  "proto.client.tripWhy": "Marcaremos que salió",
+  "proto.client.tripWhy": "Marcamos el viaje y abrimos un SMS al cliente",
+  "proto.client.tripWhyNoTel": "Marcamos el viaje (el cliente no tiene teléfono — sin SMS)",
   "proto.client.visitBy": "Visita {when} · {who}",
   "proto.client.visitOf": "visita {n} de {m}",
   "proto.client.yesterday": "Ayer",
@@ -6876,6 +6877,7 @@ export const es: Dict = {
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
   "card.main.book_visit": "Agendar visita",
   "card.main.call_back": "Devolver llamada",
+  "card.main.tell_time": "Avisar la hora",
   "lead.call.missed.one": "Llamada perdida — devuélvala",
   "lead.call.missed.few": "{n} llamadas perdidas — devuélvalas",
   "lead.call.missed.many": "{n} llamadas perdidas — devuélvalas",
