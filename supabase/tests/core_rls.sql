@@ -18043,9 +18043,9 @@ set session_replication_role = replica;
 update public.jobs set created_by = 'a0000000-0000-0000-0000-000000000005' where id = 'e4140000-0000-4000-8000-000000000001';
 set session_replication_role = default;
 :as_sales_a
-select tst.fails($q$insert into public.job_line_items (company_id, job_id, position, name, quantity, unit_price_cents) values
-  ('ca000000-0000-0000-0000-000000000000', 'e4140000-0000-4000-8000-000000000001', 2, 'T416 sales', 1, 990000)$q$,
-  'T416 sales do not add a line to a job');  -- #4986: on his own job a BEFORE trigger refuses first (42501), RLS after
+select tst.fails_like($q$insert into public.job_line_items (id, company_id, job_id, position, name, quantity, unit_price_cents) values
+  ('e4160000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'e4140000-0000-4000-8000-000000000001', 2, 'T416 sales', 1, 990000)$q$,
+  '%row-level security%', 'T416 sales do not add a line to a job');
 select tst.fails_like($q$update public.job_line_items set unit_price_cents = 990000 where id = 'e4141000-0000-4000-8000-000000000001'$q$,
   '%row-level security%', 'T416 sales do not change a line price');
 select tst.fails_like($q$update public.job_line_items set deleted_at = now() where id = 'e4141000-0000-4000-8000-000000000001'$q$,
@@ -25754,7 +25754,7 @@ insert into public.estimate_approvals (id, company_id, estimate_id, version_id, 
 insert into public.jobs (id, company_id, number, customer_id, property_id, estimate_id, status, title, contract_total_cents, co_total_cents, created_by) values
   ('e4986000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T4986-J1', 'c4986000-0000-4000-8000-000000000001', 'd4986000-0000-4000-8000-000000000001', 'e4986000-0000-4000-8000-0000000000e1', 'scheduled', 'his job', 111100, 0, 'a4986000-0000-4000-8000-000000000002'),
   ('e4986000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'T4986-J2', 'c4986000-0000-4000-8000-000000000001', 'd4986000-0000-4000-8000-000000000001', 'e4986000-0000-4000-8000-0000000000e2', 'scheduled', 'another''s job', 222200, 3300, 'a4986000-0000-4000-8000-000000000002'),
-  ('e4986000-0000-4000-8000-0000000000f3', 'ca000000-0000-0000-0000-000000000000', 'T4986-J3', 'c4986000-0000-4000-8000-000000000001', 'd4986000-0000-4000-8000-000000000001', null, 'scheduled', 'his job without an estimate', 33300, 0, 'a4986000-0000-4000-8000-000000000001');
+  ('e4986000-0000-4000-8000-0000000000f3', 'ca000000-0000-0000-0000-000000000000', 'T4986-J3', 'c4986000-0000-4000-8000-000000000001', 'd4986000-0000-4000-8000-000000000001', null, 'draft', 'his job without an estimate', 33300, 0, 'a4986000-0000-4000-8000-000000000001');
 insert into public.job_line_items (id, company_id, job_id, name, quantity, unit_price_cents) values
   ('e4986000-0000-4000-8000-000000000ff2', 'ca000000-0000-0000-0000-000000000000', 'e4986000-0000-4000-8000-0000000000f2', 'Downspout (another''s)', 3, 4500);
 insert into public.tags (id, company_id, name) values ('e4986000-0000-4000-8000-0000000000aa', 'ca000000-0000-0000-0000-000000000000', 'T4986 tag');
@@ -25836,6 +25836,15 @@ select tst.fails($q$insert into public.estimate_line_items (company_id, option_i
 select tst.blocked($q$update public.jobs set title = 'x' where id = 'e4986000-0000-4000-8000-0000000000f2'$q$, 'T4986 …nor edits another''s job');
 with x as (update public.jobs set title = 'his job (renamed)' where id = 'e4986000-0000-4000-8000-0000000000f3' returning 1)
 select tst.ok((select count(*) from x) = 1, 'T4986 his own job (made by him, no estimate) — edited as before');
+-- his own job is still kept by the job guards (another's he does not even reach — T172, T388, T46, T410 there)
+select tst.fails_like($q$update public.jobs set status = 'cancelled' where id = 'e4986000-0000-4000-8000-0000000000f3'$q$, 'job:noRight%',
+  'T4986 his own job: sales do not cancel it directly (job:noRight)');
+select tst.fails_like($q$update public.jobs set status = 'scheduled' where id = 'e4986000-0000-4000-8000-0000000000f3'$q$, '%only the office schedules a job%',
+  'T4986 …nor schedule it');
+select tst.fails($q$update public.jobs set status = 'completed' where id = 'e4986000-0000-4000-8000-0000000000f3'$q$,
+  'T4986 …nor close it directly');
+select tst.fails_like($q$update public.jobs set contract_total_cents = 1 where id = 'e4986000-0000-4000-8000-0000000000f3'$q$, '%permission denied%',
+  'T4986 …nor set its total');
 with x as (update public.estimates set title = 'his (renamed)' where id = 'e4986000-0000-4000-8000-0000000000e1' returning 1)
 select tst.ok((select count(*) from x) = 1, 'T4986 his own estimate — edited as before');
 select tst.blocked($q$update public.estimates set created_by = 'a4986000-0000-4000-8000-000000000001' where id = 'e4986000-0000-4000-8000-0000000000e2'$q$,
@@ -25852,6 +25861,24 @@ select tst.ok(not has_function_privilege('anon', 'public.sales_foreign_jobs(uuid
           and not has_function_privilege('anon', 'public.sales_foreign_estimate_versions(uuid)', 'EXECUTE')
           and has_function_privilege('authenticated', 'public.sales_foreign_activities(uuid)', 'EXECUTE'),
   'T4986 the readers: authenticated only, never anon');
+-- the tech: the readers give him nothing (he reads his own jobs from the tables, as before)
+:as_tech_a
+select tst.ok((select count(*) = 0 from public.sales_foreign_jobs('ca000000-0000-0000-0000-000000000000'))
+          and (select count(*) = 0 from public.sales_foreign_estimate_versions('ca000000-0000-0000-0000-000000000000')),
+  'T4986 the tech: the readers are empty');
+-- a lead's journal is not touched here (#4994): seen as before, once
+:as_super
+insert into public.leads (id, company_id, contact_name, phone) values ('e4986000-0000-4000-8000-0000000000ee', 'ca000000-0000-0000-0000-000000000000', 'T4986 lead', '+13235554986');
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e4986000-0000-4000-8000-0000000000a6', 'ca000000-0000-0000-0000-000000000000', 'lead', 'e4986000-0000-4000-8000-0000000000ee', 'edited', '{"budget_cents": 500000, "summary": "roof"}');
+:as_sales4986
+select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'e4986000-0000-4000-8000-0000000000a6'$q$) = 1
+          and (select count(*) = 0 from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000') r where r ->> 'id' = 'e4986000-0000-4000-8000-0000000000a6'),
+  'T4986 a lead''s journal: as before, once (no copy from the reader)');
+:as_super
+select tst.ok(app.meta_without_money('{"amount_cents": 1, "taxCents": 2, "tax_rate": 3, "subtotal": 4, "summary": "s", "generated": "g", "showed": true, "feedback": "f", "number": "CO-1"}')
+   = '{"summary": "s", "generated": "g", "showed": true, "feedback": "f", "number": "CO-1"}',
+  'T4986 meta_without_money: the sums out, words that only contain «sum», «rate», «owe», «fee» stay');
 -- the office and the tech: unchanged (all money in the tables; the readers give them nothing)
 :as_office4986
 select tst.ok((select contract_total_cents = 222200 from public.jobs where id = 'e4986000-0000-4000-8000-0000000000f2')

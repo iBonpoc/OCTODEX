@@ -59,13 +59,16 @@ grant execute on function app.sales_foreign_job(uuid) to authenticated;
 
 -- a journal entry's meta without any sum: every top-level key that names money (amount_cents, tax_cents, total, subtotal,
 -- contract_total_cents, applied/credit/remaining/refunded/cost_cents, price, balance, deposit, discount, margin, markup,
--- bps/ppm/rate, fee, sum…; a wider net is harmless — only a salesman's foreign rows lose those keys). The server writes
+-- bps/ppm/rate, fee, sum… — the short words as whole parts of a key (tax_cents, taxCents; not «summary», «generated»).
+-- Only a salesman's foreign rows lose those keys. The server writes
 -- sums as flat top-level keys today; a new nested sum must be added here (T4986 checks the known ones).
 create or replace function app.meta_without_money(p_meta jsonb)
 returns jsonb language sql immutable set search_path = '' as $$
   select case when jsonb_typeof(p_meta) = 'object'
               then coalesce((select jsonb_object_agg(k, v) from jsonb_each(p_meta) as x(k, v)
-                              where k !~* '(cents|total|amount|tax|price|cost|balance|deposit|discount|margin|markup|paid|owe|bps|ppm|rate|fee|credit|sum)'), '{}'::jsonb)
+                              where k !~* '(cents|total|amount|price|cost|balance|deposit|discount|margin|markup)'
+                                and k !~* '(^|_)(tax|paid|owed?|bps|ppm|rate|fees?|credit|sum)(_|$)'
+                                and k !~ '(Tax|Paid|Owe|Bps|Ppm|Rate|Fee|Credit|Sum)'), '{}'::jsonb)
               else p_meta end;
 $$;
 revoke all on function app.meta_without_money(jsonb) from public, anon;
@@ -82,8 +85,8 @@ returns boolean language sql stable security definer set search_path = '' as $$
            when 'invoice' then not app.sales_deal_invoice(p_id)
            when 'change_order' then not exists (select 1 from public.change_orders c where c.id = p_id and c.company_id = p_company_id
                                                                                        and app.sales_deal_job(c.job_id))
-           when 'lead' then not exists (select 1 from public.leads l where l.id = p_id and l.company_id = p_company_id
-                                                                    and l.assigned_to = (select auth.uid()))
+           -- a lead's money (its budget) is #4994; sales see every lead (app.can_see_lead) — not hidden here
+           when 'lead' then false
            else true
          end;
 $$;
@@ -144,7 +147,8 @@ alter policy jobs_select on public.jobs
          or (app.has_role(company_id, array['tech']) and deleted_at is null and app.is_job_assignee(id)));
 alter policy activities_select on public.activities
   using ((app.is_staff(company_id)
-          and not (meta is distinct from app.meta_without_money(meta) and app.sales_foreign_subject(company_id, subject_type, subject_id)))
+          and not (app.has_role(company_id, array['sales']) and meta is distinct from app.meta_without_money(meta)
+                   and app.sales_foreign_subject(company_id, subject_type, subject_id)))
          or (subject_type = 'lead' and app.can_see_lead(subject_id)
              and exists (select 1 from public.leads l where l.id = subject_id and l.company_id = activities.company_id))
          or (subject_type in ('job', 'customer') and app.tech_sees_activity_subject(company_id, subject_type, subject_id)));
