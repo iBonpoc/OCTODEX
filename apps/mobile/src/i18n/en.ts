@@ -1153,7 +1153,7 @@ export const en: Dict = {
   "co.invoiceDue15": "Net 15",
   "co.invoiceDue30": "Net 30",
   "co.help.newEstimates": "Here — what every new estimate gets; estimates already sent do not change.\n\nValid (days) — how many days the client can sign the estimate at this price. Example: sent on the 1st, 15 days — it can be signed by the link through the 16th; from the 17th it is «Expired» and in «Needs action»: contact the client.\n\nDeposit — the part of the total the client pays on signing; empty — no deposit.",
-  "co.help.payment": "Here — when clients must pay invoices.\n\nAn invoice is due the day it is sent. Example: sent on the 1st and not paid by the end of the day — from the 2nd it is «Overdue» in red and in «Needs action»: contact the client.\n\nInvoice due — the term only for a new change order invoice (the extra for the changes): «Due on receipt» — the day it is sent, «Net 15» — sent on the 1st, due on the 16th. Other invoices are always due on receipt.",
+  "co.help.payment": "Here — when clients must pay invoices.\n\nInvoice due: «Due on receipt» — the day it is sent. Example: sent on the 1st and not paid by the end of the day — from the 2nd it is «Overdue» in red and in «Needs action»: contact the client. «Net 15» — sent on the 1st, due on the 16th.",
   "co.help.markup": "Markup",
   "co.help.payWays": "Here — other ways to pay you besides online payment: Zelle, Venmo, check and more.\n\nAdd a method and its details (number, email, «payable to…»); the order — «⋯ → Up / Down». A method turned off stays in the list for later.",
   "co.help.toInvoices": "Open invoices",

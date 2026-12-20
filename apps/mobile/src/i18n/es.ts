@@ -1153,7 +1153,7 @@ export const es: Dict = {
   "co.invoiceDue15": "En 15 días",
   "co.invoiceDue30": "En 30 días",
   "co.help.newEstimates": "Aquí — lo que recibe cada presupuesto nuevo; los ya enviados no cambian.\n\nVálido (días) — cuántos días el cliente puede firmar el presupuesto a este precio. Ejemplo: enviado el día 1, 15 días — se firma por el enlace hasta el 16; desde el 17 está «Vencido» y en «Requiere acción»: contacte al cliente.\n\nDepósito — la parte del total que el cliente paga al firmar; vacío — sin depósito.",
-  "co.help.payment": "Aquí — cuándo los clientes deben pagar las facturas.\n\nUna factura vence el día del envío. Ejemplo: enviada el día 1 y sin pago al final del día — desde el 2 está «Vencido» en rojo y en «Requiere acción»: contacte al cliente.\n\nPagar la factura — el plazo solo para una factura nueva de una orden de cambio (el extra por los cambios): «Al recibirla» — el día del envío, «En 15 días» — enviada el día 1, vence el 16. Las demás facturas vencen siempre al recibirlas.",
+  "co.help.payment": "Aquí — cuándo los clientes deben pagar las facturas.\n\nPagar la factura: «Al recibirla» — el día del envío. Ejemplo: enviada el día 1 y sin pago al final del día — desde el 2 está «Vencido» en rojo y en «Requiere acción»: contacte al cliente. «En 15 días» — enviada el día 1, vence el 16.",
   "co.help.markup": "Margen",
   "co.help.payWays": "Aquí — otras formas de pagarle además del pago en línea: Zelle, Venmo, cheque y más.\n\nAgregue un método y sus datos (número, correo, «a nombre de…»); el orden — «⋯ → Arriba / Abajo». Un método desactivado queda en la lista para después.",
   "co.help.toInvoices": "Abrir facturas",
