@@ -101,6 +101,17 @@ exports.run = async (h) => {
   // #3028: on its own screen the documents are a section of their own («Сметы»); two columns are the 1280 panel's (below)
   h.expect((await tid("view-drawing-fold").count()) === 1, "the drawing on «Обзор», folded (#4331)");
   await h.shot("card");
+  // #4865 (founder 19.12): the document rows open as a WHOLE row — a «›» at the end, no «Открыть» button inside
+  await showSection(p, "view-doc-client");
+  await tid("view-docs").scrollIntoViewIfNeeded();
+  await h.shot("docs");
+  for (const id of ["view-doc-client", "view-doc-shop-order"]) {
+    if (!(await tid(id).count())) continue;
+    h.expect((await tid(id).getByRole("button", { name: "Открыть" }).count()) === 0, `${id}: no «Открыть» button`);
+    const rowBox = await tid(id).getByRole("button").first().boundingBox();
+    const whole = await tid(id).boundingBox();
+    h.expect(rowBox && whole && rowBox.width >= whole.width - 2, `${id}: the press covers the whole row (${rowBox?.width} of ${whole?.width})`);
+  }
   // the estimate's row: the estimate
   await showSection(p, "view-doc-estimate"); // #3028: on «Сметы»
   await pressWhenStill(tid("view-doc-estimate").getByRole("button"));
