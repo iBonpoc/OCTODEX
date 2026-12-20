@@ -4,7 +4,7 @@
  "e2e/cloud/cloud.cjs": 1,
  "e2e/cloud/signIn.cjs": 2,
  "e2e/cloud/specs/102-cloud-sign-in.cjs": 4,
- "e2e/cloud/specs/103-cloud-lead-to-payment.cjs": 10,
+ "e2e/cloud/specs/103-cloud-lead-to-payment.cjs": 9,
  "e2e/cloud/specs/104-cloud-offline-queue.cjs": 2,
  "e2e/cloud/specs/114-cloud-outbox-server-error.cjs": 8,
  "e2e/cloud/specs/118-cloud-outbox-rejected.cjs": 8,
