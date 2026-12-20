@@ -608,7 +608,8 @@ export const ru = {
   "att.expired": "{name}: срок сметы истёк",
   "att.expiredChip": "Истекла",
   // #4989 п.3
-  "att.deposit": "{name}: депозит не оплачен — свяжитесь",
+  "att.deposit": "{name}: подписал, депозит не оплачен — свяжитесь",
+  "att.depositSent": "{name}: смета с депозитом без ответа — свяжитесь",
   "att.depositChip": "Депозит не оплачен",
   "att.declined": "{name}: смета отклонена компанией ({text}) — изменить или закрыть лид",
   "att.declinedChip": "Отклонена",

@@ -609,7 +609,8 @@ export const en: Dict = {
   "att.expired": "{name}: the estimate expired",
   "att.expiredChip": "Expired",
   // #4989 п.3
-  "att.deposit": "{name}: deposit not paid — contact them",
+  "att.deposit": "{name}: signed, deposit not paid — contact them",
+  "att.depositSent": "{name}: estimate with a deposit, no reply — contact them",
   "att.depositChip": "Deposit not paid",
   "att.declined": "{name}: declined by the company ({text}) — change it or close the lead",
   "att.declinedChip": "Declined",

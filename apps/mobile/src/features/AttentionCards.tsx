@@ -280,7 +280,8 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
           const phone = visit ? client?.phone : (who?.phone ?? lead?.phone);
           const tel = telHref(phone);
           const sms = visit && cleanPhone(phone) ? smsWithBody(cleanPhone(phone)!, lateSms(db, client?.id)) : "";
-          const v = it.kind === "late" ? undefined : verb(it);
+          // #4989 п.3: the deposit's «Позвонить» is the row's own phone (the estimate's client) — not a second button beside it (rule 34)
+          const v = it.kind === "late" || it.kind === "deposit" ? undefined : verb(it);
           const actions: IconAction[] = [
             ...(tel ? [{ icon: "phone" as IconKey, a11y: `${t("visit.call")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `triage-call-${it.id}` }] : []),
             ...(sms ? [{ icon: "sms" as IconKey, a11y: `${t("contact.sms")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(sms).catch(() => undefined), testID: `triage-sms-${it.id}` }] : []),

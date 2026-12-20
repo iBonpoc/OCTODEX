@@ -370,11 +370,13 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     // #4989 п.3 (founder 20.12: «отправил estimate с просьбой депозита — на следующий день должно гореть красным, что мне нужно с ним
     // связаться»): sent (signed on the spot without sending — from the signing), the deposit not paid by the end of that day of the company
     // → red from the next day; one line for the estimate (no «Без ответа N дн» next to it); those who see the invoices (office3)
-    if (office3 && (e.status === "sent" || e.status === "approved") && (e.depositCents ?? 0) > 0 && !e.depositPaidAt) {
-      const from = e.sentAt ?? e.approvedAt;
+    // (code- and crm-review 20.12) a job made from it — the money lives in the job and its invoices (the estimate's deposit card is gone
+    // there): no line; signed — counted from the signing (the client has that day to pay), unsigned — «без ответа», signed — «не оплачен»
+    if (office3 && (e.status === "sent" || e.status === "approved") && (e.depositCents ?? 0) > 0 && !e.depositPaidAt && !db.jobs.some((j) => j.estimateId === e.id)) {
+      const from = e.status === "approved" ? (e.approvedAt ?? e.sentAt) : e.sentAt;
       if (from && dayKeyIn(from, tz) < today) {
         if (e.leadId) pairedLeads.add(e.leadId);
-        out.push({ id: `dep-${e.id}`, kind: "deposit", refId: e.id, name: who, label: "att.deposit", params: { name: who }, chip: "att.depositChip", status: "bad", amountCents: e.depositCents, score: 810 });
+        out.push({ id: `dep-${e.id}`, kind: "deposit", refId: e.id, name: who, label: e.status === "sent" ? "att.depositSent" : "att.deposit", params: { name: who }, chip: "att.depositChip", status: "bad", amountCents: e.depositCents, score: 810 });
         continue;
       }
     }

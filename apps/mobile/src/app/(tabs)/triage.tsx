@@ -123,6 +123,12 @@ export default function Triage() {
         const href = v ? telHref(visitContext(db, v).customer?.phone) : null;
         return href ? <Button label={t("visit.call")} icon="phone" onPress={() => Linking.openURL(href)} /> : null;
       }
+      // #4989 п.3 (code review): «депозит не оплачен — свяжитесь» — the same call as its row (one action — one place, rule 34)
+      case "deposit": {
+        const e = db.estimates.find((x) => x.id === it.refId);
+        const href = e ? telHref(db.customers.find((x) => x.id === e.customerId)?.phone) : null;
+        return href ? <Button label={t("visit.call")} icon="phone" onPress={() => Linking.openURL(href)} /> : null;
+      }
       default:
         return <Button label={t("triage.remind")} icon="bell" onPress={() => snooze(it, t("toast.reminded", { name: it.name }))} />;
     }

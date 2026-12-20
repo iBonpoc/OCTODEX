@@ -7,7 +7,13 @@ const DB_KEY = "octo.db.v5";
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/triage");
-  await h.expectText(/депозит не оплачен — свяжитесь/i, "the next day: the deposit's line is in «Требует действия»");
+  await h.expectText(/смета с депозитом без ответа — свяжитесь/i, "the next day: the deposit's line is in «Требует действия» (unsigned — «без ответа»)");
+  // «Позвонить» is the row's phone (the estimate's client), one place — no second verb button, never «Напомнить»
+  const call = p.getByTestId(/^triage-call-dep-/).locator("visible=true").first();
+  await call.waitFor({ timeout: 5000 });
+  h.expect(/Позвонить/.test((await call.getAttribute("aria-label")) ?? ""), "the deposit's line: «Позвонить»");
+  h.expect((await p.getByTestId(/^triage-verb-dep-/).count()) === 0, "no second «Позвонить» button beside the phone");
+  await call.scrollIntoViewIfNeeded();
   await h.shot("deposit");
   // the same estimate sent today — not yet (the client has the day to pay)
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
@@ -17,5 +23,5 @@ exports.run = async (h) => {
   await h.seed(DB_KEY, raw);
   await h.go("/triage");
   await p.getByTestId(/^triage-top-/).locator("visible=true").first().waitFor({ timeout: 8000 });
-  h.expect(!/депозит не оплачен/i.test(await p.locator("body").innerText()), "the day it is sent: no deposit line yet");
+  h.expect(!/с депозитом без ответа/i.test(await p.locator("body").innerText()), "the day it is sent: no deposit line yet");
 };

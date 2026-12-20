@@ -24,7 +24,7 @@ describe("unit:attentionDeposit — #4989 п.3", () => {
   it("the next day of the company — red, «депозит не оплачен», the deposit's sum, one line for the estimate", () => {
     const its = dep(dbWith(sent), "director", at("2026-12-21T08:01:00Z")); // 00:01 LA on the 21st
     expect(its.map((x) => x.kind)).toEqual(["deposit"]);
-    expect(its[0]).toMatchObject({ status: "bad", chip: "att.depositChip", label: "att.deposit", amountCents: 50000 });
+    expect(its[0]).toMatchObject({ status: "bad", chip: "att.depositChip", label: "att.depositSent", amountCents: 50000 });
   });
   it("by the company's midnight, not UTC: sent 23:59 LA → red from 00:01 LA", () => {
     const db = dbWith({ sentAt: "2026-12-21T07:59:00Z" }); // 23:59 LA on the 20th
@@ -51,4 +51,22 @@ describe("unit:attentionDeposit — #4989 п.3", () => {
     const its = dep(dbWith({ sentAt: "2026-12-01T20:00:00Z" }), "director", at("2026-12-21T20:00:00Z"));
     expect(its.map((x) => x.kind)).toEqual(["deposit"]);
   });
+  // code- and crm-review 20.12
+  it("unsigned (sent) and signed (approved) say different words: the client has not agreed yet / signed, the deposit not paid", () => {
+    const later = at("2026-12-22T20:00:00Z");
+    expect(dep(dbWith(sent), "director", later)[0]?.label).toBe("att.depositSent");
+    expect(dep(dbWith({ status: "approved", sentAt: "2026-12-20T20:00:00Z", approvedAt: "2026-12-20T21:00:00Z" }), "director", later)[0]?.label).toBe("att.deposit");
+  });
+  it("signed online days after the send — the client has that day to pay (counted from the signing)", () => {
+    const db = dbWith({ status: "approved", sentAt: "2026-12-10T20:00:00Z", approvedAt: "2026-12-21T18:00:00Z" });
+    expect(dep(db, "director", at("2026-12-21T22:00:00Z")).some((x) => x.kind === "deposit")).toBe(false);
+    expect(dep(db, "director", at("2026-12-22T09:00:00Z")).some((x) => x.kind === "deposit")).toBe(true);
+  });
+  it("a job made from the estimate — the money lives there now (its invoices, the deposit's too): no deposit line, no dead end, no second red line", () => {
+    const later = at("2026-12-22T20:00:00Z");
+    const a = dbWith({ status: "approved", approvedAt: "2026-12-20T20:00:00Z" });
+    a.jobs = [{ ...a.jobs[0]!, id: "j-dep", estimateId: "e-dep" }, ...a.jobs];
+    expect(dep(a, "director", later).some((x) => x.kind === "deposit")).toBe(false);
+  });
 });
+
