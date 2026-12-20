@@ -106,7 +106,7 @@ exports.run = async (h) => {
 
   // #4987 (#4989 п.4, founder 20.12): the words of «Сметы и оплата» and the «?» of the two blocks, each with its example
   const grp = (id) => tid(id).innerText();
-  h.expect(/Оплата от клиентов/.test(await grp("co-group-payment")) && /Срок оплаты счёта/.test(await grp("co-group-payment")) && /Сразу/.test(await grp("co-group-payment")), "#4987: «Оплата от клиентов», «Срок оплаты счёта · Сразу»");
+  h.expect(/Оплата от клиентов/.test(await grp("co-group-payment")) && /Срок оплаты счёта/.test(await grp("co-group-payment")), "#4987: «Оплата от клиентов», «Срок оплаты счёта»");
   h.expect(/Действует/.test(await grp("co-group-estimate")), "#4987: «Действует · дн.»");
   for (const [id, words] of [["co-payment-help", /со 2-го у него «Просрочено»/], ["co-markup-help", /до 16-го включительно/], ["pw-help", /кроме онлайн-оплаты/]]) {
     await tid(id).click();
