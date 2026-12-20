@@ -1,7 +1,7 @@
 /** unit:attentionDeposit — #4989 п.3 (слово основателя 20.12): смета с просьбой депозита отправлена, депозит не оплачен к концу дня →
  *  со следующего дня компании красным в «Требует действия»: «{клиент}: депозит не оплачен — свяжитесь» (этап 0 — руководитель, «да»). */
 import { describe, expect, it } from "vitest";
-import { buildAttention } from "../src/features/attention";
+import { attentionHref, buildAttention } from "../src/features/attention";
 import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate } from "../src/data/types";
 
@@ -62,11 +62,36 @@ describe("unit:attentionDeposit — #4989 п.3", () => {
     expect(dep(db, "director", at("2026-12-21T22:00:00Z")).some((x) => x.kind === "deposit")).toBe(false);
     expect(dep(db, "director", at("2026-12-22T09:00:00Z")).some((x) => x.kind === "deposit")).toBe(true);
   });
-  it("a job made from the estimate — the money lives there now (its invoices, the deposit's too): no deposit line, no dead end, no second red line", () => {
-    const later = at("2026-12-22T20:00:00Z");
-    const a = dbWith({ status: "approved", approvedAt: "2026-12-20T20:00:00Z" });
+  // review of #5010 by shift 66: the signing makes the job and its deposit invoice at once — the line lives by that invoice
+  const signedWithJob = (inv: { paidCents?: number; none?: boolean } = {}) => {
+    const a = dbWith({ status: "approved", sentAt: "2026-12-18T20:00:00Z", approvedAt: "2026-12-20T20:00:00Z" });
     a.jobs = [{ ...a.jobs[0]!, id: "j-dep", estimateId: "e-dep" }, ...a.jobs];
-    expect(dep(a, "director", later).some((x) => x.kind === "deposit")).toBe(false);
+    if (!inv.none)
+      a.invoices = [{ id: "i-dep", customerId: a.estimates[0]!.customerId, jobId: "j-dep", kind: "deposit", totalCents: 50000, paidCents: inv.paidCents ?? 0, dueDate: "2026-12-20" }, ...a.invoices];
+    return a;
+  };
+  it("signed (job + unpaid deposit invoice, as the signing makes them) — red from the next day, opens the invoice, the sum it owes", () => {
+    expect(dep(signedWithJob(), "director", at("2026-12-21T02:00:00Z")).some((x) => x.kind === "deposit")).toBe(false); // the signing day
+    const its = dep(signedWithJob({ paidCents: 20000 }), "director", at("2026-12-21T09:00:00Z"));
+    expect(its.map((x) => x.kind)).toEqual(["deposit"]);
+    expect(its[0]).toMatchObject({ label: "att.deposit", amountCents: 30000, href: "/invoice/i-dep" });
+    expect(attentionHref(its[0]!)).toBe("/invoice/i-dep");
+  });
+  it("signed: the deposit invoice is not «просрочен» next to it — one line, not two", () => {
+    const all = buildAttention(signedWithJob(), "director", at("2026-12-23T20:00:00Z"));
+    expect(all.filter((x) => x.refId === "i-dep" || x.refId === "e-dep").map((x) => x.kind)).toEqual(["deposit"]);
+  });
+  it("signed: the deposit invoice paid, or no deposit invoice on the job — no line", () => {
+    const later = at("2026-12-22T20:00:00Z");
+    expect(dep(signedWithJob({ paidCents: 50000 }), "director", later).some((x) => x.kind === "deposit")).toBe(false);
+    expect(dep(signedWithJob({ none: true }), "director", later).some((x) => x.kind === "deposit")).toBe(false);
+  });
+  it("sent again after an edit (sentAt empty, lastSentAt kept) — the line and «Без ответа» count from lastSentAt", () => {
+    expect(dep(dbWith({ sentAt: undefined, lastSentAt: "2026-12-20T20:00:00Z" }), "director", at("2026-12-21T09:00:00Z")).map((x) => x.kind)).toEqual(["deposit"]);
+    const noDep = dbWith({ sentAt: undefined, lastSentAt: "2026-12-01T20:00:00Z", depositCents: 0 });
+    expect(dep(noDep, "director", at("2026-12-21T20:00:00Z")).map((x) => x.kind)).toEqual(["estimate"]);
+  });
+  it("sent again today — no line until the next day (the client has that day again)", () => {
+    expect(dep(dbWith({ sentAt: "2026-12-21T18:00:00Z" }), "director", at("2026-12-21T22:00:00Z")).some((x) => x.kind === "deposit")).toBe(false);
   });
 });
-
