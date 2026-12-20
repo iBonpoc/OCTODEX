@@ -79,16 +79,17 @@ exports.run = async (h) => {
   h.expect(/Drain без длины/.test(await banner.innerText()), "the review says the finding");
   await h.shot("view");
 
-  // #4191: a Flex extension with no length is one piece in the estimate — no «без длины» hint (the price item of the empty demo list stays)
+  // #4191: a Flex extension with no length is one piece in the estimate — no «без длины» hint
   const st3 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   st3.db.moduleData.gutters.elements = st3.db.moduleData.gutters.elements.map((e) => (e.id === D1 ? { ...e, attrs: { ...e.attrs, bottom: { kind: "flex" } } } : e));
   await h.seed(KEY, st3);
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: /Проверить \d+/ }).waitFor({ timeout: 8000 });
-  await tid("draw-checks").click();
-  await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
-  await tid("draw-check-prices").first().waitFor({ timeout: 5000 });
+  // nothing to check (#4790: the canvas says nothing of prices): no «Проверить» on the plate; the sheet, opened by its address, says it is all right
+  await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
+  await h.go(`/module/gutters/draw?m=${M}&checks=1`);
+  await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
+  await tid("draw-check-none").waitFor({ timeout: 5000 });
   h.expect((await p.locator('[data-testid^="draw-check-ds_bottom_no_len:"]').count()) === 0, "#4191: a flex extension with no length — no hint");
   h.expect(!/без длины/.test(await tid("draw-checks-sheet").innerText()), "#4191: no «без длины» words");
   await h.shot("flex");
