@@ -712,6 +712,13 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
   const signable = !issues && canCountersign(store.db, store.db.me) && canSignDraftOnSite(store.role, e.status);
   return (
     <>
+      {/* #4822 п.Б (руководитель смены 61): the document is the client's — in THEIR language (rule 7); the caption says it in the app's
+          language, so the change of language reads as meant: the head, the row and the bar around it stay the app's */}
+      <View testID="est-sheet-head">
+        <T v="caption" w="semibold" tone="mut">
+          {t("est.sheet.title", { lang: t(`est.sheet.lang.${clientLang}` as DictKey) })}
+        </T>
+      </View>
       <I18nOverride lang={clientLang}>
         <View testID="sign-client-doc" style={{ gap: space[3] }}>
           <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} />

@@ -33,6 +33,8 @@ exports.run = async (h) => {
   await h.go(`/estimate/${EID}`);
   // DS (#2350): signing on site is the estimate's section «Подпись на месте»
   await tid("sign-client-doc").waitFor({ timeout: 8000 });
+  // #4822 п.Б: the document is the client's — the caption over it says so in the app's language
+  h.expect(/Документ клиенту · испанский/.test(await tid("est-sheet-head").first().innerText()), "the caption names the client's language");
   await tid("est-client-line-l-shown").waitFor({ timeout: 3000 });
   h.expect((await tid("est-client-line-l-hidden").count()) === 0, "a line hidden from the client at $0.00 is not shown on site");
   h.expect((await tid("est-client-line-l-zero").count()) === 0, "a quantity-0 line is not shown on site");

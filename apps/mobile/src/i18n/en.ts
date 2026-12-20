@@ -536,6 +536,11 @@ export const en: Dict = {
   "est.sentToast": "Estimate sent: {name}",
   "est.sendNote": "Until the client link is on, the client signs on your phone.",
   "est.signOnSite": "Client signs on site",
+  // #4822 part B: the estimate document on screen is in the client's language — the caption says so
+  "est.sheet.title": "Client's document · {lang}",
+  "est.sheet.lang.en": "English",
+  "est.sheet.lang.es": "Spanish",
+  "est.sheet.lang.ru": "Russian",
   "est.esign": "The client agrees to sign electronically and receive a copy by email (E-SIGN). The contractor countersigns next.",
   "est.rescission": "Right to cancel: 3 business days (age 65+: 5, emergency work: 7). Saturday counts as a business day.",
   // #1304 (docs/specs/40): what the client reads — headings on /p/, in the PDF, at signing on site (client language)
