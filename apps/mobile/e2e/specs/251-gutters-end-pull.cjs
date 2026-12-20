@@ -6,7 +6,7 @@
  * - «Желоб»: along the gutter = a pull (above), across it = a new gutter from the end (decided on the first move).
  * Finds things by testID / id; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -81,14 +81,14 @@ exports.run = async (h) => {
   const L1 = len(g1);
   await p.waitForTimeout(300);
   // the downspout tool: the same, pulled in at the left end
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await pull(await capAt(0), 40);
   await waitFor(async () => len(await geom()) < L1 - 1, "the left end pulled in: shorter");
   // «Назад»: the length before the last pull
   await tid("draw-undo").getByRole("button").click();
   await waitFor(async () => Math.abs(len(await geom()) - L1) < 1.5, "«Назад» puts the length back");
   // «Желоб» again: a long press on the right end and a pull ACROSS the gutter is a new gutter from the end, as before
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await p.waitForTimeout(300);
   // the picked gutter's handle with «Желоб», NO hold: along = a pull, across = a new gutter
   const c0 = await capAt(0), c1 = await capAt(1);

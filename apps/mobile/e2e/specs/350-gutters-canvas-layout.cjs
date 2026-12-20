@@ -8,7 +8,7 @@
  *   the header (#4129, B′; was a small mark in the header row).
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { savedOnce, skipLength, closeDsMenu, enableGutters } = require("../gutters.cjs");
+const { savedOnce, skipLength, closeDsMenu, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -74,11 +74,11 @@ exports.run = async (h) => {
 
   // a downspout: the chip is the totals — gutters · downspouts · pipes (whole 10-ft sticks)
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8); // nothing picked
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.4);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "downspout" && !e.deletedAt), KEY, { timeout: 8000 });
   await closeDsMenu(p); // a downspout put opens its menu by itself
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8);
   await p.waitForFunction(() => { const el = [...document.querySelectorAll('[data-testid="draw-summary"]')].find((e) => e.getBoundingClientRect().height > 0); return !!el && /′.*·.*\d+′/.test(el.textContent || ""); }, null, { timeout: 8000 });
   const total = (await tid("draw-summary").innerText()).replace(/\s+/g, " ");

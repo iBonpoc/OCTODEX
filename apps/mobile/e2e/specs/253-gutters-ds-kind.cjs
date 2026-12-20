@@ -8,7 +8,7 @@
  * - «Назад» takes the last pick back.
  * No fixed pauses: it waits on what it checks.
  */
-const { skipLength, pickAttr, attrKeys, attrChosen, attrClose, winSave, tilesEven, pairFits, openAttrMore, enableGutters, dsMore, kindFor, DS_MARK } = require("../gutters.cjs");
+const { skipLength, pickAttr, attrKeys, attrChosen, attrClose, winSave, tilesEven, pairFits, openAttrMore, enableGutters, dsMore, kindFor, DS_MARK, pickTool } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -52,7 +52,7 @@ exports.run = async (h) => {
   };
   const bar = () => tid("draw-selected").innerText();
   // a downspout on the gutter, its menu
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   const surf = await p.getByTestId("draw-surface").boundingBox();
   await p.mouse.click(surf.x + surf.width * 0.24, surf.y + surf.height * 0.42 + 3);
   await p.getByTestId("draw-svg").first().locator(DS_MARK).first().waitFor({ timeout: 5000 }); // the downspout mark

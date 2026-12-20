@@ -9,7 +9,7 @@
  * - the grip: while dragged it says where to let go.
  * Finds things by testID / id; waits on what it checks.
  */
-const { openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore, kindFor } = require("../gutters.cjs");
+const { openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore, kindFor, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -64,7 +64,7 @@ exports.run = async (h) => {
   h.expect((await svg().locator('[id^="cap:"]').count()) === 4, "a cap at each of the four ends");
 
   // a downspout on the 2nd storey gutter: its menu opens by itself
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(x0 + 2, (y0 + y1) / 2);
   await panel().waitFor({ timeout: 5000 });
   await dsMore(p); // spec 72 §4 (#3300): set down — the height only; «Ещё свойства ›» unfolds the rest
@@ -124,7 +124,7 @@ exports.run = async (h) => {
   await closePanel();
 
   // the gutter turns black → the downspout follows
-  await tid("draw-tool-line").getByRole("button").click(); // a tap picks with any tool but «Водосток» (#687)
+  await pickTool(p, "line"); // a tap picks with any tool but «Водосток» (#687)
   await p.mouse.click(x0 + 1, y1 - (y1 - y0) * 0.15);
   if (!wide) await openProps(p);
   await panel().waitFor({ timeout: 5000 });
