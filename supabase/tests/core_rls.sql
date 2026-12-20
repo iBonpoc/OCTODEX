@@ -25961,4 +25961,61 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
 rollback;
 \echo 'T4986 sales: another''s deal without money ok'
 
+-- ---------------------------------------------------------------- T5008 (20261220210000): a sum nested in a journal entry
+-- #5008 Ж2: app.meta_without_money walks the whole meta — a money key at any depth (an object inside, an array of lines)
+-- is taken out; an entry with a nested sum on another's deal is not a salesman's in the table, the reader gives it without it.
+begin;
+:as_super
+select tst.ok(app.meta_without_money('{"number": "CO-1", "invoice": {"total_cents": 9900, "title": "Final"}, "lines": [{"name": "Gutter", "unit_price_cents": 1200}, {"name": "Elbow", "qty": 2}]}')
+   = '{"number": "CO-1", "invoice": {"title": "Final"}, "lines": [{"name": "Gutter"}, {"name": "Elbow", "qty": 2}]}',
+  'T5008 nested sums out (an object, an array of lines); the words and the order stay');
+select tst.ok(app.meta_without_money('"plain"') = '"plain"' and app.meta_without_money('[1, {"taxCents": 3}]') = '[1, {}]'
+          and app.meta_without_money(null) is null, 'T5008 not an object: a scalar as it is, an array cleaned, null stays null');
+insert into auth.users (id, email, raw_user_meta_data) values ('a5008000-0000-4000-8000-000000000001', 'sales5008@a.test', '{"full_name":"T5008 Sales"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a5008000-0000-4000-8000-000000000001', 'sales', 'active');
+\set as_sales5008 'reset role; set request.jwt.claim.sub = ''a5008000-0000-4000-8000-000000000001''; set role authenticated;'
+set session_replication_role = replica;
+insert into public.estimates (id, company_id, number, customer_id, property_id, status, created_by) values
+  ('e5008000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 'T5008-1', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'sent', 'a0000000-0000-0000-0000-000000000001');
+insert into public.jobs (id, company_id, number, customer_id, property_id, estimate_id, status, title, created_by) values
+  ('e5008000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T5008-J1', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'e5008000-0000-4000-8000-0000000000e1', 'scheduled', 'the office''s job', 'a0000000-0000-0000-0000-000000000001');
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   '{"number": "CO-1", "invoice": {"total_cents": 9900}}');
+set session_replication_role = default;
+:as_sales5008
+select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'e5008000-0000-4000-8000-0000000000a1'$q$) = 0,
+  'T5008 an entry with a nested sum on another''s job: not in the table for a salesman');
+select tst.ok((select r -> 'meta' = '{"number": "CO-1", "invoice": {}}'::jsonb
+                 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' = 'e5008000-0000-4000-8000-0000000000a1'),
+  'T5008 …the reader gives it without the nested sum');
+:as_office_a
+select tst.ok((select meta -> 'invoice' ->> 'total_cents' = '9900' from public.activities where id = 'e5008000-0000-4000-8000-0000000000a1'),
+  'T5008 the office: the entry with its sum, as before');
+:as_super
+select tst.ok(not has_function_privilege('anon', 'app.meta_without_money(jsonb)', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.meta_without_money(jsonb, int)', 'EXECUTE'), 'T5008 anon does not run it');
+-- a meta 1000 levels deep and one with 20 000 keys (any staff member may write a journal entry): a salesman's read of the
+-- journal does not fail and is quick — below 32 levels the rest is dropped; one pass per level
+set session_replication_role = replica;
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a2', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (repeat('{"a": ', 1000) || '{"total_cents": 1}' || repeat('}', 1000))::jsonb),
+  ('e5008000-0000-4000-8000-0000000000a3', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (select jsonb_object_agg('k' || g, g) || '{"amount_cents": 5}' from generate_series(1, 20000) g));
+set session_replication_role = default;
+:as_sales5008
+select tst.ok(tst.cnt($q$select 1 from public.activities where id in ('e5008000-0000-4000-8000-0000000000a2', 'e5008000-0000-4000-8000-0000000000a3')$q$) = 0
+          and (select count(*) = 2 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' in ('e5008000-0000-4000-8000-0000000000a2', 'e5008000-0000-4000-8000-0000000000a3')),
+  'T5008 a meta 1000 deep and one of 20 000 keys: a salesman''s read does not fail (the table hides them, the reader gives them clean)');
+:as_super
+select tst.ok(jsonb_path_query_first(app.meta_without_money((repeat('{"a": ', 40) || '{"x": 1}' || repeat('}', 40))::jsonb), '$.a.a.a') is not null
+          and app.meta_without_money((repeat('{"a": ', 40) || '{"x": 1}' || repeat('}', 40))::jsonb)::text not like '%"x"%',
+  'T5008 below 32 levels the rest is dropped (treated as money)');
+rollback;
+\echo 'T5008 a sum nested in a journal entry ok'
+
 \echo 'ALL TESTS PASSED'
