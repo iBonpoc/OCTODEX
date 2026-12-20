@@ -36,6 +36,9 @@ exports.run = async (h) => {
   const want = h.layout.width >= 1280 ? "Привязать к лиду или клиенту" : "Привязать";
   h.expect(fit.text === want, `the name button says «${want}» (${fit.text})`);
   h.expect(!fit.cut, `the word is whole, not cut with «…» (${fit.text} ${fit.sw}/${fit.cw})`);
+  // #4792: «Привязать» is 40 high on every width (it was 36 from 820)
+  const toLead = await tid("draw-to-lead").first().boundingBox();
+  h.expect(Math.round(toLead.height) >= 40, `«Привязать» is ≥ 40 high on every width (${Math.round(toLead.height)})`);
   // #1752 (founder 16.11: «фотоаппарат не в единой системе», «Готово другого размера»): the header's buttons are one height
   // (rule 3, founder 21.11 #2350: visible 40 on a phone — `component.button.phone`, the plates follow it; was 36),
   // the camera a plate as «⋯», not a bare icon
