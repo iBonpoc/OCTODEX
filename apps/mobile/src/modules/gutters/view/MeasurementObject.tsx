@@ -21,7 +21,6 @@ import type { MeasurementRow } from "../canvas/model";
 import { otherEstimates } from "../estimateLink";
 import { measurementState } from "../measurements";
 import { useMeasurementActions } from "./CardHead";
-import { joinAddress } from "@/features/addressLine"; // #4921: the address as one line, each piece once
 
 export function MeasurementObject<S extends string>({ m, drawn, back, onGone, onEdit, onCrewDocs, now, extra, sections, section, onSection, children }: {
   m: MeasurementRow;
@@ -46,7 +45,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
   const lead = m.leadId ? db.leads.find((l) => l.id === m.leadId) : undefined;
   const prop = m.propertyId ? db.properties.find((p) => p.id === m.propertyId) : undefined;
   const client = prop ? db.customers.find((c) => c.id === prop.customerId) : undefined;
-  const where = prop ? (joinAddress(prop.address, prop.city) ?? "") : lead?.address || undefined;
+  const where = prop ? [prop.address, prop.city].filter(Boolean).join(", ") : lead?.address || undefined;
   const title = client?.name ?? lead?.name ?? where ?? t("mod.gutters.list.draft");
   // #3028 (design-reviewer): the header says what the screen is — «Замер · лид», «Замер · клиент», a draft «Замер»
   const kindWord = client ? t("mod.gutters.card.kindMClient") : lead ? t("mod.gutters.card.kindMLead") : t("mod.gutters.card.kindM");
