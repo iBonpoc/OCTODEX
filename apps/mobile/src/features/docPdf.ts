@@ -1,22 +1,20 @@
 /**
- * Documents for the client as printable HTML (→ PDF via saveEstimatePdf): one page layout for the estimate,
- * the invoice and the receipt — the same company header and footer, in one of the three print styles.
+ * Documents for the client as printable HTML (→ PDF via saveEstimatePdf): the invoice, the receipt, the change order and the
+ * credit note — each on the one v7 page of `docSheet.ts` (`sheetPage`, DS §19.2б; the old `docPage` / `docCss` left with #4914).
  *
  * Rule 7 (founder 05.11.2026): what goes to a client is in the CLIENT's language. These functions take the
  * client's language (`lang`), never the app's translator — passing `t` is a type error (test/estimatePdf.test.ts).
- * Money in $, dates US numeric (11/05/2026) in every language. Colours and sizes only from the `print` tokens;
- * the brand colour is the company's own setting and is used only if it is a plain hex colour.
+ * Money in $, dates US numeric (11/05/2026) in every language. Colours and sizes only from the `print` tokens.
  */
-import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
 import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
-import { print as P, type PrintStyle, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
-import { licenseLine, type PortalData } from "@/cloud/portal";
+import type { PrintStyleName } from "@octo/design-tokens";
+import type { PortalData } from "@/cloud/portal";
 import type { ChangeOrder, CreditNote, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
@@ -27,9 +25,10 @@ import { isOverdue } from "@/data/selectors";
 import { payQrSvg } from "@/features/docQr";
 import { block, esc, facts, goLine, howToPay, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, stateLine, sumsList, telLink, withBold, companyPhone, type SheetRow } from "@/features/docSheet";
 
-/** What a document function needs to know: the client's language and the company's print style. Never a translator. */
+/** What a document function needs to know: the client's language (and the pay link, the moment). Never a translator. */
 export interface DocOpts {
   lang: DocLang;
+  /** ignored since v7 (one look, DS §19.2б); kept for the callers and tests that still pass it — to drop with `print.styles` */
   style?: PrintStyleName;
   /** #4852: the client page where the invoice is paid (`clientLink(invoicePageToken(…))`) — «Pay online: …» and the QR; none — neither */
   payUrl?: string;
@@ -54,131 +53,6 @@ export const docDay = (iso: string, timeZone?: string) => {
 export const docTime = (iso: string, timeZone?: string) => zoned({ hour: "numeric", minute: "2-digit" }, timeZone).format(new Date(iso));
 /** a formatter in the given zone, else the company's (an unknown zone falls back to Los Angeles, zone.ts) */
 const zoned = (o: Intl.DateTimeFormatOptions, timeZone?: string): Intl.DateTimeFormat => zonedFormat(timeZone || getZone(), o);
-/** the brand colour is typed by the company: only a plain hex colour reaches the CSS */
-const safeColor = (c?: string) => (c && /^#[0-9a-f]{3,8}$/i.test(c) ? c : undefined);
-
-export interface DocPageInput {
-  /** "Estimate EST-0012" */
-  title: string;
-  /** right side under the title: "Date: 11/05/2026" … */
-  meta: string[];
-  /** repeated at the bottom of every printed page */
-  footer: string;
-  company: PortalData["company"];
-  body: string;
-  opts: DocOpts;
-  /** #1324 (docs/specs/41): the document is a contract (an estimate — CA home improvement): no text below print.contract.minPt,
-   *  section headings at least headingPt bold, `.notice` (a statutory phrase) noticePt bold */
-  contract?: boolean;
-}
-
-/** The document's sizes after the contract floor (#1324) — the style's own above it. */
-type DocFont = PrintStyle["fontPt"];
-
-/**
- * #4319: the one stylesheet of every document — every size from `print` (the style's fonts, row padding, rules, band, logo; the
- * blocks' gaps `print.block`). The blocks themselves — `docBlocks.ts`. The page number is drawn in the page's margin where the
- * print engine knows page margin boxes (Chromium: the web and Android); iOS WebKit (expo-print) ignores the rule and prints no
- * number — no workaround (director 13.12.2026).
- */
-export function docCss(s: PrintStyle, fs: DocFont, contract?: boolean): string {
-  const B = P.block;
-  const flip = s.logoSide === "right";
-  return `@page { size: ${P.page.wMm}mm ${P.page.hMm}mm; margin: ${P.pagePadMm}mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: ${fs.small}pt; color: ${P.mut}; } }
-body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${P.ink}; background: ${P.paper}; font-size: ${fs.body}pt; margin: 0; }
-h1 { font-size: ${fs.title}pt; margin: 0 0 ${B.titleGapPt}pt; }
-h2 { font-size: ${fs.heading}pt; margin: ${s.sectionGapPt}pt 0 ${B.headingGapPt}pt; break-after: avoid; page-break-after: avoid; }
-.mut { color: ${P.mut}; font-size: ${fs.small}pt; }
-.head { display: flex; flex-direction: ${flip ? "row-reverse" : "row"}; justify-content: space-between; gap: ${B.headGapPt}pt; padding-bottom: ${B.headPadPt}pt;${
-    s.headRulePx ? ` border-bottom: ${s.headRulePx}px solid ${P.rule};` : ""
-  } }
-.who { display: flex; flex-direction: ${flip ? "row-reverse" : "row"}; gap: ${B.logoGapPt}pt; align-items: flex-start; }
-.what { text-align: ${flip ? "left" : "right"}; }
-.logo { width: ${s.logoPt}pt; height: ${s.logoPt}pt; object-fit: contain; }
-.band { height: ${s.brandBandPt}pt; margin-bottom: ${B.bandGapPt}pt; }
-.cards { display: flex; gap: ${B.cardGapPt}pt; margin: ${s.sectionGapPt}pt 0; break-inside: avoid; page-break-inside: avoid; }
-.card { flex: 1; min-width: 0; box-sizing: border-box; border: ${B.ruleW}px solid ${P.rule}; border-radius: ${B.cardRadiusPt}pt; padding: ${B.cardPadPt}pt; }
-.card .lbl { color: ${P.mut}; font-size: ${fs.small}pt; margin-bottom: ${B.titleGapPt}pt; }
-table { width: 100%; border-collapse: collapse; }
-td, th { padding: ${s.rowPadPt}pt 0; border-bottom: ${B.ruleW}px solid ${P.rule}; text-align: left; vertical-align: top; }
-th { color: ${P.mut}; font-weight: 500; font-size: ${fs.small}pt; }
-thead { display: table-header-group; }
-tr { break-inside: avoid; page-break-inside: avoid; }
-.box { width: ${B.boxPt}pt; }
-.r { text-align: right; white-space: nowrap; padding-left: ${B.cellGapPt}pt; }
-.grp td { font-weight: 600; padding-top: ${s.rowPadPt * B.groupRows}pt; }
-.opt td { color: ${P.mut}; }
-.d1 td:first-child { padding-left: ${s.rowPadPt * B.indentRows}pt; }
-.subt td { font-weight: 600; }
-.sums { width: ${B.sumsW}%; margin-left: auto; margin-top: ${B.sumsTopPt}pt; break-inside: avoid; page-break-inside: avoid; }
-.sums td { border: 0; padding: ${B.sumsPadPt}pt 0; }
-.tot td { font-weight: 700; font-size: ${fs.heading}pt; }
-.sums .tot td { border-top: ${B.ruleW}px solid ${P.rule}; padding-top: ${B.totPadPt}pt; }
-.note { margin-top: ${B.noteTopPt}pt; white-space: pre-wrap; }
-${contract ? `h2 { font-weight: 700; }
-.notice { font-size: ${P.contract.noticePt}pt; font-weight: 700; color: ${P.ink}; margin-top: ${s.sectionGapPt}pt; }
-.signoff { break-inside: avoid; page-break-inside: avoid; }` : ""}
-.ok { color: ${P.okText}; font-weight: 600; }
-.changed { font-weight: 600; }
-.sigs { display: flex; gap: ${B.sigGapPt}pt; margin-top: ${s.sectionGapPt}pt; break-inside: avoid; page-break-inside: avoid; }
-.sig { flex: 1; }
-.sig .line { border-bottom: ${B.ruleW}px solid ${P.ink}; height: ${B.sigLinePt}pt; display: flex; align-items: flex-end; }
-.sig .line svg { height: 100%; width: auto; }
-.sig .dateline { border-bottom: ${B.ruleW}px solid ${P.ink}; height: ${B.sigDatePt}pt; display: flex; align-items: flex-end; margin-top: ${B.titleGapPt}pt; }
-.keep { break-inside: avoid; page-break-inside: avoid; }
-.tick { display: inline-block; box-sizing: border-box; width: ${B.tickPt}pt; height: ${B.tickPt}pt; border: ${B.ruleW}px solid ${P.ink}; vertical-align: middle; }
-.tick svg { display: block; width: 100%; height: 100%; }
-.record td { font-size: ${fs.small}pt; }
-.big td { font-size: ${fs.heading}pt; }
-.big td .mut { font-size: ${fs.small}pt; }
-.foot { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; color: ${P.mut}; font-size: ${fs.small}pt; }
-/* #4352: the page's own frame — a table whose footer row repeats on every page (Chromium and WebKit), an empty room as tall
-   as the fixed footer line, so the last row of a page never lies under «kind · number · company» */
-.frame { width: 100%; }
-.frame > tbody > tr, .frame > tfoot > tr { break-inside: auto; page-break-inside: auto; }
-.frame > tbody > tr > td, .frame > tfoot > tr > td { padding: 0; border: 0; }
-.frame > tfoot { display: table-footer-group; }
-.room { height: ${B.footReservePt}pt; }`;
-}
-
-/** One page shell for every client document: header (logo, company, licenses), body, repeated footer. */
-export function docPage({ title, meta, footer, company: c, body, opts, contract }: DocPageInput): string {
-  const s = P.styles[opts.style ?? "classic"];
-  // the document's own sizes, raised to the contract floor when it is one (the style keeps its look above the floor)
-  const fs = contract
-    ? {
-        title: Math.max(s.fontPt.title, P.contract.minPt),
-        heading: Math.max(s.fontPt.heading, P.contract.headingPt),
-        body: Math.max(s.fontPt.body, P.contract.minPt),
-        small: Math.max(s.fontPt.small, P.contract.minPt),
-      }
-    : s.fontPt;
-  const brand = safeColor(c.color);
-  const lines = [
-    c.address,
-    ...c.contacts.map((x) => [[x.name, x.title].filter(Boolean).join(", "), x.phone].filter(Boolean).join(" · ")),
-    c.contacts.length ? undefined : c.phone,
-    c.email,
-    c.website,
-    ...c.licenses.map(licenseLine),
-  ].filter(Boolean) as string[];
-  const logo = c.logo && c.logo.startsWith("data:image/") ? `<img class="logo" src="${esc(c.logo)}" alt="">` : "";
-  const who = `<div class="who">${logo}<div><h1>${esc(c.name || APP_NAME)}</h1>${lines.map((l) => `<div class="mut">${esc(l)}</div>`).join("")}</div></div>`;
-  const what = `<div class="what"><h1>${esc(title)}</h1>${meta.map((m) => `<div class="mut">${esc(m)}</div>`).join("")}</div>`;
-  return `<!doctype html><html lang="${opts.lang}"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<style>
-${docCss(s, fs, contract)}
-</style></head><body>
-<table class="frame"><tfoot><tr><td><div class="room"></div></td></tr></tfoot><tbody><tr><td>
-<div class="page">
-<div class="head">${who}${what}</div>
-${s.brandBandPt && brand ? `<div class="band" style="background: ${brand}"></div>` : ""}
-${body}
-</div>
-</td></tr></tbody></table>
-<div class="foot">${esc(footer)}</div>
-</body></html>`;
-}
 
 /** #4338: the pages the active modules add at the end of an invoice (the core knows no module: it asks each one) */
 export function modulePages(db: DB, job: ReturnType<typeof findJob>, lang: DocLang, invoiceKind?: string): unknown[] {
