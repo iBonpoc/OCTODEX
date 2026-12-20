@@ -11,7 +11,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, kindFor, DS_MARK, pickTool } = require("../gutters.cjs");
+const { openProps, stands, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, kindFor, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -186,6 +186,8 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?25′ 6″/.test(t)), "after a reload: the taped length"); // i18n-old: ok — «taped» is the data value, not a label
   // the reload fits the drawing anew: tap the run where it is drawn now («Желоб» tool: a tap picks)
+  // #4906: under load the fit is still moving the line — its point is taken once it stands (a click on where it was missed it)
+  await stands(svg().locator("line:not([id^=halo])").first());
   const at = await svg().locator("line:not([id^=halo])").first().evaluate((l) => {
     // #2988: the sheet reaches `pad` past the canvas and its viewBox starts at −pad — the line's own screen matrix, not the sheet's corner
     const n = (k) => Number(l.getAttribute(k));

@@ -62,3 +62,30 @@ export function needsResend(changes: readonly InvoiceChange[], owesCents: number
   const told = lastToldAt ? Date.parse(lastToldAt) : 0;
   return changes.some((c) => Date.parse(c.approvedAt) > told);
 }
+
+export type ChangeOrderTotal = { before: ContractPart[]; cents: number; total: number; latest: boolean };
+
+/**
+ * #4918 (CA B&P §7159: a change order states the change in price): the job's sum around ONE change order — the parts before it
+ * (the estimate and the approved change orders before it, by their order), this one, and the new sum through it. Approved —
+ * the later approved ones are not counted (the paper is as of its approval); waiting or a draft — every approved part and this
+ * one («if you approve»); declined — none (it changes nothing). Money through the engine: `total` = Σ before + this, to the cent.
+ */
+export function changeOrderTotal(d: Pick<DB, "jobs" | "estimates" | "changeOrders">, co: ChangeOrder): ChangeOrderTotal | null {
+  if (co.status === "declined") return null;
+  const parts = contractParts(d, co.jobId);
+  if (!parts.length) return null;
+  const others = parts.filter((p) => !(p.kind === "co" && p.id === co.id));
+  // approved: only the change orders before this one (by number, else by the approval's time) — read from THIS change order,
+  // not from the store's copy (a stale «sent» copy must not count the later ones); waiting / a draft — every approved one
+  const earlier = (p: ContractPart) =>
+    p.kind === "base" || (p.seq !== undefined && co.seq !== undefined ? p.seq < co.seq : (p.approvedAt ?? "") < (co.approvedAt ?? ""));
+  const before = co.status === "approved" ? others.filter(earlier) : others;
+  return {
+    before,
+    cents: co.amountCents,
+    total: sumCents([...before.map((p) => p.cents), co.amountCents]),
+    // nothing approved after it: its new total is the job's sum today (the payments of today can stand beside it)
+    latest: before.length === others.length,
+  };
+}

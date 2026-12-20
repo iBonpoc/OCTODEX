@@ -2,7 +2,6 @@ import { useNestedRadius } from "./nestedRadius";
 import { Platform, View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { CheckMark } from "./checkMark";
 import { fillStyle } from "./fill";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
@@ -10,7 +9,7 @@ import { rovingKeyDown } from "./rovingKeys";
 
 /**
  * One tile (DS §9 А2б): an icon over a word, `optionTile.h` 76 tall, not wider than `optionTile.maxW`. A choice tile chosen —
- * «Заливка» + 600 + `CheckMark` in the corner; not chosen — `ink` 400 (not `mut`: it would read as switched off), no fill, the field frame. The action tile (`role` button) never carries a mark.
+ * the frame «Выбранное» (`selectedFrame`, #4890) + 600, no mark; not chosen — `ink` 400 (not `mut`: it would read as switched off), no fill, the field frame. The action tile (`role` button) never carries a mark.
  */
 function Tile({
   label,
@@ -58,8 +57,9 @@ function Tile({
         justifyContent: "center",
         gap: space[1],
         // 4 at the sides: a row of four on 390 reads «Corrugated» whole (#3051)
-        paddingHorizontal: space[1],
-        paddingVertical: space[2],
+        // the chosen frame is wider than the hairline (#4890): the padding gives the difference back, so every tile of a row stays as tall as before
+        paddingHorizontal: on ? space[1] - (component.selectedBorder - component.hairline) : space[1],
+        paddingVertical: on ? space[2] - (component.selectedBorder - component.hairline) : space[2],
         ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
       }}
     >
@@ -69,7 +69,6 @@ function Tile({
       <T v={dense ? "micro" : "caption"} w={on ? "semibold" : "regular"} style={{ color: c.ink }} center numberOfLines={2}>
         {label}
       </T>
-      {on ? <CheckMark placement="corner" testID={testID ? `${testID}-check` : undefined} /> : null}
     </Press>
   );
 }

@@ -494,7 +494,7 @@ describe("#4319 PR-3: the estimate on the document blocks", () => {
       expect(h).toContain(`<section class="block two"><div><h2>${esc(word(lang, "doc.preparedFor"))}</h2>`);
       expect(h).toContain(`<h2>${esc(word(lang, "doc.job"))}</h2>`);
       expect(h).toContain(`>${esc(word(lang, "est.pdf.item"))}<`);
-      expect(h).not.toContain(esc(word(lang, "est.rescission")));
+      expect(h).not.toContain(({ en: "Right to cancel", es: "Derecho a cancelar", ru: "Право отказа" } as const)[lang as "en" | "es" | "ru"]);
       expect(h).not.toContain(`class="notice"`);
       expect(h).toContain(`<div class="sigs">`);
     }

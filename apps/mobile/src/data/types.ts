@@ -35,6 +35,9 @@ export interface Member {
   title?: string;
   /** CA home improvement salesperson registration number */
   hisNumber?: string;
+  /** #4901: the person's own language — the language of their app (public.users.locale, written by them only); the crew's papers
+   *  (the work order) are printed in it (rule 7). Unknown (demo people, an invitation) — absent; the server's default is en */
+  language?: import("@/i18n/translate").DocLang;
   /** E2b-2: the company owner (the only one who gives or takes the right to sign); absent in demo data → a director counts */
   isOwner?: boolean;
   /** wave 7б-2: shares their location during visits (server: memberships.share_location); unknown → not said */
@@ -412,8 +415,22 @@ export interface Photo {
   inCloud?: boolean;
 }
 
-/** ach — a bank payment online (Stripe, step 20; docs/specs/35); people record only card / cash / check / zelle by hand */
-export type PaymentMethod = "card" | "cash" | "check" | "zelle" | "ach";
+/** ach — a bank payment online (Stripe, step 20; docs/specs/35); people record card / cash / check / zelle by hand, and
+ *  (#4858) Venmo / Cash App / PayPal / «Other» with the company's own name of it (Payment.methodLabel) */
+export type PaymentMethod = "card" | "cash" | "check" | "zelle" | "venmo" | "cash_app" | "paypal" | "ach" | "other";
+
+/** #4858: a way the company takes money by hand — its kind, the handle the client pays to (Zelle phone or email, @venmo,
+ *  $cashtag, PayPal email or link, «checks payable to»), «Other» with its own name; on — shown to the client. Server:
+ *  companies.payment_settings.methods (app.pay_ways_ok: ≤ 12, id ≤ 40, handle ≤ 120, label 1–40 only for other). */
+export type PayWayKind = "zelle" | "venmo" | "cash_app" | "paypal" | "check" | "other";
+export interface PayWay {
+  id: string;
+  kind: PayWayKind;
+  handle?: string;
+  /** only for «other»: its name («Binance») */
+  label?: string;
+  on: boolean;
+}
 
 export interface Visit {
   id: ID;
@@ -1051,7 +1068,14 @@ export interface Company {
   };
   /** invoiceDueDays (#3866, spec 82 §6, §14.3): «Срок оплаты счетов» — days from the invoice to its due date: 0 «при получении»
    *  (absent — 0), 15, 30; server: companies.payment_settings.invoice_due_days. A change order's new invoice is due by it. */
-  payment: { zelle?: string; checkPayableTo?: string; invoiceDueDays?: number };
+  payment: {
+    zelle?: string;
+    checkPayableTo?: string;
+    invoiceDueDays?: number;
+    /** #4858: the company's ways in its order; absent — never saved (the old zelle / checkPayableTo are the ways). When
+     *  present, zelle / checkPayableTo are written as its mirror for older phones (rule 16) */
+    ways?: PayWay[];
+  };
   licenses: CompanyLicense[];
   contacts: CompanyContact[];
   /** onboarding steps the owner chose to skip */
@@ -1193,6 +1217,8 @@ export interface Payment {
   customerId: ID;
   amountCents: number;
   method: PaymentMethod;
+  /** #4858: the name of an «Other» way («Binance»), payments.method_label — only with method other */
+  methodLabel?: string;
   at: string;
   receiptNumber?: string;
   /** check number, Zelle confirmation… */

@@ -67,7 +67,7 @@ const NO_ACTION: Record<string, number> = {
   "app/purchase-order/[id].tsx": 1,
   "app/team.tsx": 1,
   "app/visit/[id].tsx": 1,
-  "features/EstimateCard.tsx": 4,
+  "features/EstimateCard.tsx": 3,
   "features/PhotoStrip.tsx": 3,
   "features/PlanParts.tsx": 1,
   "features/QuickPriceSheet.tsx": 2,

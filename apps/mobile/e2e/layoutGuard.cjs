@@ -9,9 +9,11 @@
  *   underbar    after scrolling to the end, the last content sits under a fixed bottom bar (tab bar, action bar)
  *   hit         a pressable whose VISIBLE size is under the smallest button (32): the touch zone 44 of a 40 button is a hitSlop the DOM does not show
  *   field       an input whose height is not the token's (phone 44 / wide 40)
+ *   (an element hidden by an ancestor's overflow — a folded card head, a sidebar scrolled inside its rail — is not measured; the tab bar and
+ *    the sidebar are «fixed»; a textarea is not checked against the one-line field; the sidebar's labels are not «edge»: night of 20.12, #4803)
  *   edge        text closer to the screen's side than the rhythm's side padding (16)
  * Modes (E2E_LAYOUT): off (default; also on a PR) | report (the nightly: prints a summary by ROUTE, writes e2e/out/layout-report.json,
- * never fails) | strict (a finding throws from h.go). The numbers are the tokens' (size.hitMin, component.field, rhythm.screen):
+ * never fails; E2E_LAYOUT_STRICT=<kinds> makes those kinds throw from h.go even here) | strict (a finding throws from h.go). The numbers are the tokens' (size.hitMin, component.field, rhythm.screen):
  * test/layoutGuard.test.ts compares TOKENS below with packages/design-tokens (the .cjs cannot import the TS), like mirror.test.ts.
  */
 const fs = require("node:fs");
@@ -22,6 +24,9 @@ const KINDS = ["hscroll", "ellipsis", "overlap", "underbar", "hit", "field", "ed
 const TOL = 1;
 
 const mode = (env = process.env) => (["report", "strict"].includes(env.E2E_LAYOUT) ? env.E2E_LAYOUT : "off");
+
+/** #4803 (night of 20.12, lead's decision): in `report` mode these kinds still FAIL the run (E2E_LAYOUT_STRICT=hscroll,underbar,field): they were 0 or ghosts only */
+const strictKinds = (env = process.env) => String(env.E2E_LAYOUT_STRICT || "").split(",").map((k) => k.trim()).filter((k) => KINDS.includes(k));
 
 /** the whitelist: every entry has a kind, a testId, a reason and a task number — an entry without them is an error */
 function loadWhitelist(file = path.join(__dirname, "layoutWhitelist.json")) {
@@ -64,6 +69,7 @@ function verdict(m, whitelist = []) {
     }
   }
   for (const a of it) {
+    if (a.tag === "TEXTAREA") continue; // a multi-line field: its height is its rows, not the one-line field token (#4803, night of 20.12)
     if (a.field) {
       const want = m.vw <= TOKENS.phoneMax ? TOKENS.fieldPhone : TOKENS.fieldWide;
       if (Math.abs(a.h - want) > TOL) add("field", a.testId, a.text, `height ${Math.round(a.h)} ≠ token ${want}`);
@@ -84,13 +90,32 @@ async function collect() {
     const cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none" && cs.opacity !== "0" && !el.closest('[aria-hidden="true"],[inert]');
   };
+  // #4803 (night of 20.12: 64% of the findings were ghosts): the part of the element that an ancestor's overflow lets through. A folded card head
+  // (height 0, overflow hidden), a sidebar list scrolled out of its rail — their elements have a rect but nobody sees them. A fixed element is
+  // not clipped by its ancestors.
+  const clipFrac = (el) => {
+    const r = el.getBoundingClientRect();
+    const area = r.width * r.height;
+    if (!area) return 0;
+    if (getComputedStyle(el).position === "fixed") return 1;
+    let x1 = r.left, y1 = r.top, x2 = r.right, y2 = r.bottom;
+    for (let n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      const ox = cs.overflowX !== "visible", oy = cs.overflowY !== "visible";
+      if (!ox && !oy) continue;
+      const q = n.getBoundingClientRect();
+      if (ox) { x1 = Math.max(x1, q.left); x2 = Math.min(x2, q.right); }
+      if (oy) { y1 = Math.max(y1, q.top); y2 = Math.min(y2, q.bottom); }
+    }
+    return (Math.max(0, x2 - x1) * Math.max(0, y2 - y1)) / area;
+  };
   const tid = (el) => (el.closest("[data-testid]") || {}).dataset?.testid || "";
   const lab = (el) => (el.getAttribute("aria-label") || el.innerText || el.getAttribute("placeholder") || "").trim().replace(/\s+/g, " ");
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const inView = (r) => r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
   const out = { vw, vh, scrollW: document.documentElement.scrollWidth, ellipsis: [], interactive: [], texts: [] };
-  const leaf = [...document.querySelectorAll("body *")].filter((el) => el.children.length === 0 && el.textContent.trim() && vis(el));
+  const leaf = [...document.querySelectorAll("body *")].filter((el) => el.children.length === 0 && el.textContent.trim() && vis(el) && clipFrac(el) >= 0.5);
   for (const el of leaf) {
     const cs = getComputedStyle(el);
     const clamp = cs.webkitLineClamp && cs.webkitLineClamp !== "none";
@@ -100,12 +125,12 @@ async function collect() {
     for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
       if (/(auto|scroll)/.test(getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth + 1) { sideScroller = true; break; }
     }
-    if (inView(r) && !sideScroller && !el.closest('[data-testid="tab-bar"]')) out.texts.push({ x: r.left, r: r.right, text: el.textContent.trim(), testId: tid(el) });
+    if (inView(r) && !sideScroller && !el.closest('[data-testid="tab-bar"],[data-testid="side-nav"]')) out.texts.push({ x: r.left, r: r.right, text: el.textContent.trim(), testId: tid(el) });
   }
-  const els = [...document.querySelectorAll('button, a[href], [role="button"], [role="link"], [role="tab"], [role="switch"], input:not([type="hidden"]), textarea, select')].filter((el) => vis(el) && inView(el.getBoundingClientRect()));
+  const els = [...document.querySelectorAll('button, a[href], [role="button"], [role="link"], [role="tab"], [role="switch"], input:not([type="hidden"]), textarea, select')].filter((el) => vis(el) && inView(el.getBoundingClientRect()) && clipFrac(el) >= 0.9);
   out.interactive = els.map((el) => {
     const r = el.getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, h: r.height, text: lab(el), testId: tid(el), field: /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName), fixed: (() => { for (let n = el; n && n !== document.body; n = n.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(n).position)) return true; return false; })(), contains: els.map((o, k) => (o !== el && el.contains(o) ? k : -1)).filter((k) => k >= 0) };
+    return { x: r.x, y: r.y, w: r.width, h: r.height, text: lab(el), testId: tid(el), field: /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName), tag: el.tagName, fixed: !!el.closest('[data-testid="tab-bar"],[data-testid="side-nav"]') || (() => { for (let n = el; n && n !== document.body; n = n.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(n).position)) return true; return false; })(), contains: els.map((o, k) => (o !== el && el.contains(o) ? k : -1)).filter((k) => k >= 0) };
   });
   // the end of the longest scroll area against a fixed bottom bar
   const bars = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && vis(el)).map((el) => ({ el, r: el.getBoundingClientRect() })).filter((b) => b.r.bottom >= vh - 1 && b.r.height < vh / 3 && b.r.width > vw / 2);
@@ -139,7 +164,9 @@ async function after(page, label, env = process.env) {
   } catch (e) {
     FOUND.push({ route: "(guard)", label, kind: "error", testId: "", text: "", detail: String(e.message || e).slice(0, 120) });
   }
-  if (m === "strict" && findings.length) throw new Error(`layout: ${findings.map((f) => `${f.kind} ${f.testId || f.text} (${f.detail})`).join("; ")}`);
+  const sk = strictKinds(env);
+  const failing = m === "strict" ? findings : findings.filter((f) => sk.includes(f.kind));
+  if (failing.length) throw new Error(`layout: ${failing.map((f) => `${f.kind} ${f.testId || f.text} (${f.detail})`).join("; ")}`);
   return findings;
 }
 
@@ -173,4 +200,4 @@ function report({ out, summaryFile, log = console.log } = {}, found = FOUND) {
   return s;
 }
 
-module.exports = { TOKENS, KINDS, mode, loadWhitelist, routeOf, verdict, collect, after, summarize, lines, report, FOUND };
+module.exports = { TOKENS, KINDS, mode, strictKinds, loadWhitelist, routeOf, verdict, collect, after, summarize, lines, report, FOUND };

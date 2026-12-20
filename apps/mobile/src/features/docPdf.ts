@@ -1,35 +1,34 @@
 /**
- * Documents for the client as printable HTML (→ PDF via saveEstimatePdf): one page layout for the estimate,
- * the invoice and the receipt — the same company header and footer, in one of the three print styles.
+ * Documents for the client as printable HTML (→ PDF via saveEstimatePdf): the invoice, the receipt, the change order and the
+ * credit note — each on the one v7 page of `docSheet.ts` (`sheetPage`, DS §19.2б; the old `docPage` / `docCss` left with #4914).
  *
  * Rule 7 (founder 05.11.2026): what goes to a client is in the CLIENT's language. These functions take the
  * client's language (`lang`), never the app's translator — passing `t` is a type error (test/estimatePdf.test.ts).
- * Money in $, dates US numeric (11/05/2026) in every language. Colours and sizes only from the `print` tokens;
- * the brand colour is the company's own setting and is used only if it is a plain hex colour.
+ * Money in $, dates US numeric (11/05/2026) in every language. Colours and sizes only from the `print` tokens.
  */
-import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
-import { print as P, type PrintStyle, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
-import { licenseLine, type PortalData } from "@/cloud/portal";
+import type { PrintStyleName } from "@octo/design-tokens";
+import type { PortalData } from "@/cloud/portal";
 import type { ChangeOrder, CreditNote, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { allModules } from "@/modules/registry";
 import { pagesHtml } from "@/features/docPages";
-import { docCards, docTable, docTotals, type DocRow, type DocTotal } from "@/features/docBlocks";
 import { getZone, zonedFormat } from "@/features/zone";
 import { isOverdue } from "@/data/selectors";
 import { payQrSvg } from "@/features/docQr";
 import { block, esc, facts, goLine, howToPay, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, stateLine, sumsList, telLink, withBold, companyPhone, type SheetRow } from "@/features/docSheet";
 
-/** What a document function needs to know: the client's language and the company's print style. Never a translator. */
+/** What a document function needs to know: the client's language (and the pay link, the moment). Never a translator. */
 export interface DocOpts {
   lang: DocLang;
+  /** ignored since v7 (one look, DS §19.2б); kept for the callers and tests that still pass it — to drop with `print.styles` */
   style?: PrintStyleName;
   /** #4852: the client page where the invoice is paid (`clientLink(invoicePageToken(…))`) — «Pay online: …» and the QR; none — neither */
   payUrl?: string;
@@ -54,131 +53,6 @@ export const docDay = (iso: string, timeZone?: string) => {
 export const docTime = (iso: string, timeZone?: string) => zoned({ hour: "numeric", minute: "2-digit" }, timeZone).format(new Date(iso));
 /** a formatter in the given zone, else the company's (an unknown zone falls back to Los Angeles, zone.ts) */
 const zoned = (o: Intl.DateTimeFormatOptions, timeZone?: string): Intl.DateTimeFormat => zonedFormat(timeZone || getZone(), o);
-/** the brand colour is typed by the company: only a plain hex colour reaches the CSS */
-const safeColor = (c?: string) => (c && /^#[0-9a-f]{3,8}$/i.test(c) ? c : undefined);
-
-export interface DocPageInput {
-  /** "Estimate EST-0012" */
-  title: string;
-  /** right side under the title: "Date: 11/05/2026" … */
-  meta: string[];
-  /** repeated at the bottom of every printed page */
-  footer: string;
-  company: PortalData["company"];
-  body: string;
-  opts: DocOpts;
-  /** #1324 (docs/specs/41): the document is a contract (an estimate — CA home improvement): no text below print.contract.minPt,
-   *  section headings at least headingPt bold, `.notice` (a statutory phrase) noticePt bold */
-  contract?: boolean;
-}
-
-/** The document's sizes after the contract floor (#1324) — the style's own above it. */
-type DocFont = PrintStyle["fontPt"];
-
-/**
- * #4319: the one stylesheet of every document — every size from `print` (the style's fonts, row padding, rules, band, logo; the
- * blocks' gaps `print.block`). The blocks themselves — `docBlocks.ts`. The page number is drawn in the page's margin where the
- * print engine knows page margin boxes (Chromium: the web and Android); iOS WebKit (expo-print) ignores the rule and prints no
- * number — no workaround (director 13.12.2026).
- */
-export function docCss(s: PrintStyle, fs: DocFont, contract?: boolean): string {
-  const B = P.block;
-  const flip = s.logoSide === "right";
-  return `@page { size: ${P.page.wMm}mm ${P.page.hMm}mm; margin: ${P.pagePadMm}mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: ${fs.small}pt; color: ${P.mut}; } }
-body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${P.ink}; background: ${P.paper}; font-size: ${fs.body}pt; margin: 0; }
-h1 { font-size: ${fs.title}pt; margin: 0 0 ${B.titleGapPt}pt; }
-h2 { font-size: ${fs.heading}pt; margin: ${s.sectionGapPt}pt 0 ${B.headingGapPt}pt; break-after: avoid; page-break-after: avoid; }
-.mut { color: ${P.mut}; font-size: ${fs.small}pt; }
-.head { display: flex; flex-direction: ${flip ? "row-reverse" : "row"}; justify-content: space-between; gap: ${B.headGapPt}pt; padding-bottom: ${B.headPadPt}pt;${
-    s.headRulePx ? ` border-bottom: ${s.headRulePx}px solid ${P.rule};` : ""
-  } }
-.who { display: flex; flex-direction: ${flip ? "row-reverse" : "row"}; gap: ${B.logoGapPt}pt; align-items: flex-start; }
-.what { text-align: ${flip ? "left" : "right"}; }
-.logo { width: ${s.logoPt}pt; height: ${s.logoPt}pt; object-fit: contain; }
-.band { height: ${s.brandBandPt}pt; margin-bottom: ${B.bandGapPt}pt; }
-.cards { display: flex; gap: ${B.cardGapPt}pt; margin: ${s.sectionGapPt}pt 0; break-inside: avoid; page-break-inside: avoid; }
-.card { flex: 1; min-width: 0; box-sizing: border-box; border: ${B.ruleW}px solid ${P.rule}; border-radius: ${B.cardRadiusPt}pt; padding: ${B.cardPadPt}pt; }
-.card .lbl { color: ${P.mut}; font-size: ${fs.small}pt; margin-bottom: ${B.titleGapPt}pt; }
-table { width: 100%; border-collapse: collapse; }
-td, th { padding: ${s.rowPadPt}pt 0; border-bottom: ${B.ruleW}px solid ${P.rule}; text-align: left; vertical-align: top; }
-th { color: ${P.mut}; font-weight: 500; font-size: ${fs.small}pt; }
-thead { display: table-header-group; }
-tr { break-inside: avoid; page-break-inside: avoid; }
-.box { width: ${B.boxPt}pt; }
-.r { text-align: right; white-space: nowrap; padding-left: ${B.cellGapPt}pt; }
-.grp td { font-weight: 600; padding-top: ${s.rowPadPt * B.groupRows}pt; }
-.opt td { color: ${P.mut}; }
-.d1 td:first-child { padding-left: ${s.rowPadPt * B.indentRows}pt; }
-.subt td { font-weight: 600; }
-.sums { width: ${B.sumsW}%; margin-left: auto; margin-top: ${B.sumsTopPt}pt; break-inside: avoid; page-break-inside: avoid; }
-.sums td { border: 0; padding: ${B.sumsPadPt}pt 0; }
-.tot td { font-weight: 700; font-size: ${fs.heading}pt; }
-.sums .tot td { border-top: ${B.ruleW}px solid ${P.rule}; padding-top: ${B.totPadPt}pt; }
-.note { margin-top: ${B.noteTopPt}pt; white-space: pre-wrap; }
-${contract ? `h2 { font-weight: 700; }
-.notice { font-size: ${P.contract.noticePt}pt; font-weight: 700; color: ${P.ink}; margin-top: ${s.sectionGapPt}pt; }
-.signoff { break-inside: avoid; page-break-inside: avoid; }` : ""}
-.ok { color: ${P.okText}; font-weight: 600; }
-.changed { font-weight: 600; }
-.sigs { display: flex; gap: ${B.sigGapPt}pt; margin-top: ${s.sectionGapPt}pt; break-inside: avoid; page-break-inside: avoid; }
-.sig { flex: 1; }
-.sig .line { border-bottom: ${B.ruleW}px solid ${P.ink}; height: ${B.sigLinePt}pt; display: flex; align-items: flex-end; }
-.sig .line svg { height: 100%; width: auto; }
-.sig .dateline { border-bottom: ${B.ruleW}px solid ${P.ink}; height: ${B.sigDatePt}pt; display: flex; align-items: flex-end; margin-top: ${B.titleGapPt}pt; }
-.keep { break-inside: avoid; page-break-inside: avoid; }
-.tick { display: inline-block; box-sizing: border-box; width: ${B.tickPt}pt; height: ${B.tickPt}pt; border: ${B.ruleW}px solid ${P.ink}; vertical-align: middle; }
-.tick svg { display: block; width: 100%; height: 100%; }
-.record td { font-size: ${fs.small}pt; }
-.big td { font-size: ${fs.heading}pt; }
-.big td .mut { font-size: ${fs.small}pt; }
-.foot { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; color: ${P.mut}; font-size: ${fs.small}pt; }
-/* #4352: the page's own frame — a table whose footer row repeats on every page (Chromium and WebKit), an empty room as tall
-   as the fixed footer line, so the last row of a page never lies under «kind · number · company» */
-.frame { width: 100%; }
-.frame > tbody > tr, .frame > tfoot > tr { break-inside: auto; page-break-inside: auto; }
-.frame > tbody > tr > td, .frame > tfoot > tr > td { padding: 0; border: 0; }
-.frame > tfoot { display: table-footer-group; }
-.room { height: ${B.footReservePt}pt; }`;
-}
-
-/** One page shell for every client document: header (logo, company, licenses), body, repeated footer. */
-export function docPage({ title, meta, footer, company: c, body, opts, contract }: DocPageInput): string {
-  const s = P.styles[opts.style ?? "classic"];
-  // the document's own sizes, raised to the contract floor when it is one (the style keeps its look above the floor)
-  const fs = contract
-    ? {
-        title: Math.max(s.fontPt.title, P.contract.minPt),
-        heading: Math.max(s.fontPt.heading, P.contract.headingPt),
-        body: Math.max(s.fontPt.body, P.contract.minPt),
-        small: Math.max(s.fontPt.small, P.contract.minPt),
-      }
-    : s.fontPt;
-  const brand = safeColor(c.color);
-  const lines = [
-    c.address,
-    ...c.contacts.map((x) => [[x.name, x.title].filter(Boolean).join(", "), x.phone].filter(Boolean).join(" · ")),
-    c.contacts.length ? undefined : c.phone,
-    c.email,
-    c.website,
-    ...c.licenses.map(licenseLine),
-  ].filter(Boolean) as string[];
-  const logo = c.logo && c.logo.startsWith("data:image/") ? `<img class="logo" src="${esc(c.logo)}" alt="">` : "";
-  const who = `<div class="who">${logo}<div><h1>${esc(c.name || APP_NAME)}</h1>${lines.map((l) => `<div class="mut">${esc(l)}</div>`).join("")}</div></div>`;
-  const what = `<div class="what"><h1>${esc(title)}</h1>${meta.map((m) => `<div class="mut">${esc(m)}</div>`).join("")}</div>`;
-  return `<!doctype html><html lang="${opts.lang}"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<style>
-${docCss(s, fs, contract)}
-</style></head><body>
-<table class="frame"><tfoot><tr><td><div class="room"></div></td></tr></tfoot><tbody><tr><td>
-<div class="page">
-<div class="head">${who}${what}</div>
-${s.brandBandPt && brand ? `<div class="band" style="background: ${brand}"></div>` : ""}
-${body}
-</div>
-</td></tr></tbody></table>
-<div class="foot">${esc(footer)}</div>
-</body></html>`;
-}
 
 /** #4338: the pages the active modules add at the end of an invoice (the core knows no module: it asks each one) */
 export function modulePages(db: DB, job: ReturnType<typeof findJob>, lang: DocLang, invoiceKind?: string): unknown[] {
@@ -341,7 +215,6 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const money = docMoney;
   const job = findJob(db, co.jobId);
   const cust = db.customers.find((c) => c.id === job?.customerId);
-  const prop = db.properties.find((p) => p.id === job?.propertyId);
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const lines = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
@@ -351,47 +224,80 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
     co.status === "approved"
       ? [
           coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
-          co.approvedAt ? docDay(co.approvedAt) : null,
         ]
           .filter(Boolean)
           .join(" · ")
       : "";
-  // #4319 PR-6: the document's blocks (DS §19.2а) — the client, the address, the job as cards; the lines as a table; the tax and the total
-  // under it; how the client agreed. Sums as before.
-  const rows: DocRow[] = lines.map((l) => ({
-    cells: [lineTitleInline(coNameOf(l.name)), [l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" "), signed(l.unitPriceCents), signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))],
+  // #4852 PR5 (DS §19.2б): v7 — the key block «Extra work amount» with how the client agreed (a mark and a word), the client and
+  // the job, the reason, the lines, the tax and the total. Sums as before.
+  const state =
+    co.status === "approved"
+      ? stateLine("ok", how)
+      : co.status === "declined"
+        ? stateLine("bad", t("chg.how.declined"))
+        : co.status === "sent"
+          ? `<div class="due">${esc(t("chg.how.waiting"))}</div>`
+          : "";
+  const key = keyBlock({
+    label: co.amountCents < 0 ? t("doc.co.reduction") : t("doc.co.amount"),
+    fig: signed(co.amountCents),
+    lines: state + (est?.number ? `<div class="s">${esc(t(co.status === "approved" ? "doc.co.ofEstimate" : "doc.co.forEstimate", { n: est.number }))}</div>` : ""),
+  });
+  const rows: SheetRow[] = lines.map((l) => ({
+    cells: [
+      esc(lineTitleInline(coNameOf(l.name))),
+      esc([l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" ")),
+      signed(l.unitPriceCents),
+      signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents))),
+    ],
   }));
-  // the last three columns are numbers
-  const numbers = 3;
-  const sums: DocTotal[] = [
+  const totals = sumsList([
     ...(co.taxCents
       ? [
           { label: t("job5.lines.subtotal"), value: signed(sumCents([co.amountCents, -co.taxCents])) },
           { label: t("chg.tax"), value: signed(co.taxCents) },
         ]
       : []),
-    { label: t("chg.total"), value: signed(co.amountCents), kind: "tot" },
-  ];
-  const body = [
-    docCards([
-      { label: t("est.pdf.customer"), lines: [cust?.name, cust?.phone, cust?.email] },
-      { label: t("est.pdf.address"), lines: [prop?.address, prop?.city] },
-      { label: t("est.pdf.job"), lines: [job?.title] },
-    ]),
-    reason ? `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>` : "",
-    docTable({ head: [t("chg.pdf.item"), t("chg.pdf.qty"), t("chg.pdf.price"), t("chg.total")], rows, right: numbers }),
-    docTotals(sums),
-    how ? `<p class="ok">✓ ${esc(how)}</p>` : "",
-  ].join("\n");
-  const title = [t("chg.row", { n: co.seq ?? 1 }), est?.number ? t("chg.pdf.toEstimate", { n: est.number }) : null].filter(Boolean).join(" ");
-  return docPage({
-    title,
-    meta: [co.number ?? "", co.approvedAt ? `${t("inv.date")}: ${docDay(co.approvedAt)}` : ""].filter(Boolean),
-    footer: [title, company.name].filter(Boolean).join(" · "),
+    { label: t("chg.total"), value: signed(co.amountCents), grand: true },
+  ]);
+  const work = block(t("doc.work"), sheetTable({ cols: ["", "q", "p", "a"], head: [t("doc.item"), t("chg.pdf.qty"), t("doc.unitPrice"), t("doc.amount")], rows, num: 3 }) + totals, "flow");
+  return sheetPage({
+    lang: opts.lang,
+    kind: t("chg.row", { n: co.seq ?? 1 }),
+    number: co.number,
+    // the header's date is when the client said yes or no (the key block says how, without repeating the date)
+    dateLine:
+      co.status === "approved" && co.approvedAt
+        ? t("doc.co.approvedOn", { date: docDay(co.approvedAt) })
+        : co.status === "declined" && co.declinedAt
+          ? t("doc.co.declinedOn", { date: docDay(co.declinedAt) })
+          : "",
     company,
-    body,
-    opts,
+    pageLabel: docPageLabel(t),
+    blocks: [key, partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t), reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work, jobTotalBlock(db, co, t)],
   });
+}
+
+/** #4918 (CA B&P §7159): «What the job total is made of» on the change order — the estimate, the approved change orders before
+ *  this one, this one, the new job total; then what is paid and what is left to pay of it (the payment schedule's change). The
+ *  word «договор» is not written (spec 82 §0а). Declined — none. Waiting — «if you approve». */
+function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): string {
+  const v = changeOrderJobTotal(db, co, t);
+  if (!v) return "";
+  const money = docMoney;
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
+  const pay = v.pay
+    ? (v.pay.paidCents > 0 ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
+      // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
+      (v.pay.creditDueCents > 0
+        ? `<div class="b">${esc(t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>`
+        : `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>`)
+    : "";
+  // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
+  const NUM = "\u0000";
+  const how = v.way ? `<div class="s">${esc(payWayText(v.way, t, NUM)).replace(NUM, `<span class="nw">${esc(v.way.number ?? "")}</span>`)}</div>` : "";
+  return block(t("inv.parts.title"), sumsList(rows, pay + how));
 }
 
 /** #4852 PR2 (DS §19.2б): the receipt, v7 — the key block «Payment received» with the balance left on the invoice, who paid and
@@ -482,29 +388,42 @@ export function receiptMessage(p: Payment, company: PortalData["company"], lang:
  */
 export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["company"], opts: DocOpts): string {
   const t = tFor(opts.lang);
-  const cust = db.customers.find((c) => c.id === n.customerId);
   const co = (db.changeOrders ?? []).find((c) => c.id === n.changeOrderId);
-  const job = db.jobs.find((j) => j.id === n.jobId);
   const apps = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id);
   const inv = (id: string) => db.invoices.find((i) => i.id === id);
   const left = Math.max(0, n.amountCents - n.refundedCents - n.appliedCents);
-  // #4319 PR-6: the client and the change order it came from as cards; the credit, its tax, what became of it — the totals
-  const sums: DocTotal[] = [
-    { label: t("cn.doc.amount"), value: `−${docMoney(n.amountCents)}`, kind: "tot" },
-    ...(n.taxCents ? [{ label: t("cn.doc.tax"), value: docMoney(n.taxCents) }] : []),
-    ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
-    ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
-    ...(left ? [{ label: n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"), value: docMoney(left) }] : []),
-  ];
-  const body = [
-    docCards([
-      { label: t("cn.doc.to"), lines: [cust?.name, cust?.phone, cust?.email] },
-      { label: t("cn.doc.for"), lines: co ? [t("chg.row", { n: co.seq ?? 1 }), co.number, job?.title] : [] },
-    ]),
-    docTotals(sums),
-  ].join("\n");
-  const title = `${t("cn.title")} ${n.number}`.trim();
-  return docPage({ title, meta: [`${t("cn.doc.date")}: ${docDay(n.createdAt)}`], footer: [title, company.name].filter(Boolean).join(" · "), company, body, opts });
+  // #4852 PR5 (DS §19.2б): v7 — the key block «Credit amount» (the change order it came from, its tax), the client and the job,
+  // what became of the credit: refunded, applied to which invoices, what is left and where it goes. Sums as before.
+  const from = co ? [t("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ") : "";
+  const key = keyBlock({
+    label: t("cn.doc.amount"),
+    fig: `−${docMoney(n.amountCents)}`,
+    lines:
+      (from ? `<div class="s">${esc(t("doc.cn.fromCo", { co: from }))}</div>` : "") +
+      (n.taxCents ? `<div class="s">${esc(t("doc.cn.inclTax", { amount: docMoney(n.taxCents) }))}</div>` : ""),
+  });
+  const use = block(
+    t("doc.cn.use"),
+    sumsList(
+      [
+        // the sum starts from the credit: credit − refunded − applied = remaining, read down the column
+        { label: t("cn.doc.amount"), value: docMoney(n.amountCents) },
+        ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
+        ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
+        { label: t("doc.cn.left"), value: docMoney(left), grand: true },
+      ],
+      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"))}</div>` : "",
+    ),
+  );
+  return sheetPage({
+    lang: opts.lang,
+    kind: t("cn.title"),
+    number: n.number,
+    dateLine: t("doc.cn.issuedOn", { date: docDay(n.createdAt) }),
+    company,
+    pageLabel: docPageLabel(t),
+    blocks: [key, partiesOf(db, n.customerId, n.jobId, t("cn.doc.to"), t), use],
+  });
 }
 
 /** SMS / email text of a credit memo — in the CLIENT's language (rule 7) */

@@ -51,6 +51,7 @@ import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
 import { deleteTarget, hasCap, type PickedEnd } from "../canvas/endPick";
 import { NewDrawingAsk } from "./NewDrawingAsk";
+import { outletOf } from "./outletPick"; // #535: the outlet the engine counts (the chosen one, else the pipe's)
 import { asksNew } from "./newAsk";
 import { adopt, dsFor, likeElement, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, type NewDefaults } from "../canvas/toolDefaults";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -58,7 +59,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
-import { commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
+import { commitAuto, putForHint, refillChain, shortChains } from "../canvas/autoDs";
 import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
@@ -1103,7 +1104,7 @@ function DrawCanvas() {
       ? t(many ? "mod.gutters.draw.selRun" : "mod.gutters.draw.selRunOne", { no: nos.run.get(sel.id) ?? 1, len: fmtLen(runLengthIn(sel), ch.lenFormat), n: storyOf(sel.attrs.story) })
       : sel.outletOnly
       // #4160: an outlet only — «Outlet № 1 · 2×3», its own count; no kind (the pipe's kind is not there)
-      ? t(many ? "mod.gutters.outlet.sel" : "mod.gutters.outlet.selOne", { no: nos.outlet.get(sel.id) ?? 1, size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })
+      ? t(many ? "mod.gutters.outlet.sel" : "mod.gutters.outlet.selOne", { no: nos.outlet.get(sel.id) ?? 1, size: dsSizeText(outletOf(sel)?.size ?? sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })
       : sel.chain
       // #495 а PR-2: a rain chain has no size — «Downspout № 1 · Rain Chain»
       ? t(many ? "mod.gutters.chain.sel" : "mod.gutters.chain.selOne", { no: nos.ds.get(sel.id) ?? 1, kind: t("mod.gutters.attr.kind.chain").replace("\n", " "), n: storyOf(sel.story ?? drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })
@@ -1994,14 +1995,28 @@ function DrawCanvas() {
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
   const checksN = hints.length;
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
-  const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.code === "ds_load" && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
+  // #4874 (rule 33: the fix next to the finding): «Нет downspout — воде некуда уйти» too — its row on «Проверка чертежа» picks the chain's gutter
+  // and shows the place, the plate under it «Поставить downspout» puts them as the company's rule wants (the same `loadChain`, one «Назад»)
+  const loadable = useMemo(() => (selected && canSave ? hints.find((h) => (h.code === "ds_load" || h.code === "no_ds") && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
   const loadNow = () => {
     if (!loadable) return;
     const r = readRules(settings);
     const before = cur.current.drawing;
-    const next = loadChain(before, loadable.runIds, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() });
-    if (next !== before) commit(next, before, true);
+    const next = putForHint(before, loadable, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() });
+    const had = new Set(before.downspouts.map((x) => x.id));
+    const put = next.downspouts.filter((x) => !had.has(x.id)).map((x) => x.id);
+    // nothing to put (code-review #4874): no step of «Назад», no toast that says «0»
+    if (next === before || !put.length) return;
+    commit(next, before, true);
+    // #4874 (rule 5, the leader of shift 63): «Вернуть» for 5 s — the drawing as before when nothing changed since (the chain's marks and the
+    // automatic ones it moved too); else the downspouts put here come off, the rest as it is now; already gone — nothing (no empty «Назад»)
+    toast.show(t("mod.gutters.check.dsPutDone", { n: put.length }), localUndo(() => {
+      const now = cur.current.drawing;
+      if (now === next) return commit(before, now, true);
+      if (!now.downspouts.some((x) => put.includes(x.id))) return;
+      commit({ ...now, downspouts: now.downspouts.filter((x) => !put.includes(x.id)) }, now, true);
+    }));
   };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
   // #4793 (director 20.12, review п.(а)): the plate of what is picked opens its window — an End Cap its actions, a gutter or a downspout its
@@ -2013,7 +2028,9 @@ function DrawCanvas() {
     setDsBrief(null);
     setSheet(true);
   };
-  const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
+  /** the plate: the figures of the drawing, or what is picked — also on a phone on its side (#4819: the only way to the review there) */
+  const showPlate = !!summary && !gripping;
+  const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.openViewA11y", { g: summary.gutterFt }) : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
   // #4238: not while the length window of a gutter just drawn is open (or going on to the gutter's whole window, «Ещё свойства ›») — under
@@ -2141,7 +2158,7 @@ function DrawCanvas() {
                 {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412).
                     #4095: the founder's words «Привязать к лиду или клиенту» where they fit — the computer (1280); at 820 the side panel leaves
                     the header too narrow (it was cut «…к лиду или кл…»), there and on the phone «Привязать»; read aloud whole everywhere */}
-                <Button label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} accessibilityLabel={t("mod.gutters.draw.toLeadFull")} variant="secondary" size="phone" shrink style={{ paddingHorizontal: space[3] }} onPress={() => setLinkSheet(true)} />
+                <Button label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} accessibilityLabel={t("mod.gutters.draw.toLeadFull")} variant="outline" size="phone" shrink style={{ paddingHorizontal: space[3] }} onPress={() => setLinkSheet(true)} />
               </View>
             ) : (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
@@ -2321,32 +2338,28 @@ function DrawCanvas() {
         ) : null}
         {/* the summary chip (#1274, founder 12.11: «строки выбора нет — маленькая полупрозрачная плашка-сводка в нижнем углу», over the drawing, no row of its own):
             what is picked, else «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
-        {(summary && !gripping && (!flat || summary.kind === "selected")) || showChecks ? (
+        {showPlate || showChecks ? (
           <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
             {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool; a picked corner — its window), on «Проверить N» — the checks */}
             <SummaryPlate
-              testID={summary && !gripping && (!flat || summary.kind === "selected") ? "draw-summary" : undefined}
-              onPress={summary && !gripping && (!flat || summary.kind === "selected") && canSave && (summary.kind === "selected" ? !!pickedC || plateOpensSel : summary.kind === "nextDs" || inStore) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "selected") openSelWindow(); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) void done(); } : undefined}
+              testID={showPlate ? "draw-summary" : undefined}
+              // the figures open the review (`done()`: the drawing is written first), a picked corner — its window; #4819: also with no downspout yet
+              // (the «＋ downspout» cell next to the figures is the tool's own zone) and on a phone on its side
+              // #4793: on a phone the plate of a picked gutter / downspout / End Cap opens ITS window; on 820/1280 its column is open — no button
+              onPress={showPlate && canSave && (summary.kind === "selected" ? !!pickedC || plateOpensSel : inStore) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "selected") openSelWindow(); else if (inStore) void done(); } : undefined}
               label={summaryA11y}
+              then={showPlate && summary.kind === "nextDs" ? { children: <View testID="draw-next" style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={sizes.iconSm} color={c.ink} /><Icon name={dsIcon} s={sizes.iconSm} color={c.ink} /></View>, onPress: () => pick("ds"), label: t("mod.gutters.check.ds_loadPut"), testID: "draw-next-press" } : undefined}
               alert={showChecks ? { text: t("mod.gutters.check.row", { n: checksN }), onPress: () => setChecksOpen(true), testID: "draw-checks" } : undefined}
             >
-              {summary && !gripping && (!flat || summary.kind === "selected") ? (
+              {showPlate ? (
                 summary.kind === "selected" ? (
                   <View testID="draw-selected" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
                     {summary.dsIcon ? <View testID="draw-selected-kind"><Icon name={summary.dsIcon} s={sizes.iconSm} color={c.ink} /></View> : null}
                     <T v="caption" w="semibold" numberOfLines={1}>{summary.text}</T>
                   </View>
                 ) : summary.kind === "nextDs" ? (
-                  <View testID="draw-next" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                    <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
-                    <PlateSep />
-                    {/* «＋ downspout» where the downspout's figure will stand: the plus and the downspout's own icon, no words (they do not fit beside «Проверить N» at 390) */}
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-                      <Icon name="plus" s={sizes.iconSm} color={c.ink} />
-                      <Icon name={dsIcon} s={sizes.iconSm} color={c.ink} />
-                    </View>
-                  </View>
+                  <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
                 ) : (
                   <>
                     <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
@@ -2474,6 +2487,7 @@ function DrawCanvas() {
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} linked={linked} /> : null}
       <ChecksSheet
         visible={checksOpen}
+        canPut={!flat}
         hints={hints}
         kept={keptHints}
         drawing={drawing}

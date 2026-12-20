@@ -75,17 +75,10 @@ exports.run = async (h) => {
   const first = await p.locator('[data-testid^="client-row-"]').locator("visible=true").first().boundingBox();
   h.expect(h.layout.width !== 390 || first.y < 844 * 0.4, `390: the first row starts in the top 40 % of the screen (${first.y})`);
 
-  // status from the row: prospect → archive in one move, then «Отменить».
+  // status from the row: active → archive in one move, then «Отменить» (#4841: a «prospect» is no longer on this list — it is a lead)
   const target = db.customers.filter((c) => (c.status ?? "active") === "active" && cents(c).owed === 0).sort((a, b) => a.name.localeCompare(b.name))[0];
-  await p.evaluate((id) => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.customers = raw.db.customers.map((c) => (c.id === id ? { ...c, status: "prospect" } : c));
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  }, target.id);
   await h.go("/clients");
-  await listChip(p, "clients", /^Потенциальные \d+$/).click();
   await row(target.id).waitFor();
-  h.expect(/Потенциальный/.test(await said(target.id)), "the prospect's status — its icon, said in words");
   // a long press opens the row's actions (the same as the swipe and VoiceOver's actions)
   const box = await row(target.id).boundingBox();
   await p.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
@@ -96,5 +89,5 @@ exports.run = async (h) => {
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === id)?.status === "archived", target.id, { timeout: 5000 });
   await h.shot("archived");
   await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().click();
-  await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === id)?.status === "prospect", target.id, { timeout: 5000 });
+  await p.waitForFunction((id) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === id)?.status ?? "active") === "active", target.id, { timeout: 5000 });
 };

@@ -154,6 +154,13 @@ export interface MeasuredDownspout {
   funnel?: boolean;
   outletScreen?: boolean;
   /**
+   * #535 (founder 20.12: «эти аутлеты нужно делать на выбор… круглый даунспот — круглые аутлеты; квадратный — или квадратные, или
+   * круглые»; spec 33-gutters-parts П18.16): the outlet cut in the gutter when it is not the pipe's own shape and size — a round 2⅜″ /
+   * 2¾″ under a rectangular pipe. Unset — the pipe's (every old drawing: the same key and price). A round pipe never takes a rectangular
+   * one (ignored). The outlet's screen follows the outlet. The «D» end outlet is its own part — never this
+   */
+  outlet?: { shape: DsShape; size: string };
+  /**
    * #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?… через аутлет вода перетекает в нижний гаттерс»): only the outlet
    * is cut in the gutter, no downspout under it — the water drops into a lower gutter. Counted: the outlet (or the end outlet), its joint
    * kit, its screen, the old downspout's tear-off, and the work of cutting it («Outlet cut»); nothing of a pipe. Unset — a downspout as
@@ -1043,13 +1050,18 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   const strips = new Map<string, { attrs: Record<string, string>; inches: Dec; straps: number; perStrapIn: number }>();
   for (const ds of input.downspouts) {
     const run = runs.get(ds.runId);
+    // #535: the outlet's own shape and size (the pipe's when none is chosen, or a rectangular one asked of a round pipe)
+    // (a «D» end outlet is its own part by the pipe — its screen follows it, never the choice: code-review)
+    const own = ds.outlet && ds.outlet.size && !ds.endOutlet && !(ds.shape === "round" && ds.outlet.shape !== "round") ? ds.outlet : undefined;
+    const oShape = own?.shape ?? ds.shape;
+    const oSize = own?.size ?? ds.size;
     if (!run) { advice.push({ code: "downspout_without_run", downspoutId: ds.id }); continue; }
     dsPerRun.set(run.id, (dsPerRun.get(run.id) ?? 0) + 1); // an outlet only drains the gutter too (#4160): no «run_without_downspout»
     const outlet = () => {
       if (ds.endOutlet && endOutlets.get(`${run.id}:${ds.endOutlet === "start" ? 0 : 1}`) === ds.id) {
         acc.add({ key: `endoutlet.${stockKey(run)}.${ds.shape}.${ds.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...stockAttrs(run), part: "end_outlet", gutterSize: run.size, shape: ds.shape, size: ds.size } }, 1, { rule: "outlet_per_ds", params: { downspouts: 1 } });
       } else {
-        acc.add({ key: `outlet.${stockKey(run)}.${ds.shape}.${ds.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...stockAttrs(run), part: "outlet", gutterSize: run.size, shape: ds.shape, size: ds.size } }, 1, { rule: "outlet_per_ds", params: { downspouts: 1 } });
+        acc.add({ key: `outlet.${stockKey(run)}.${oShape}.${oSize}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...stockAttrs(run), part: "outlet", gutterSize: run.size, shape: oShape, size: oSize } }, 1, { rule: "outlet_per_ds", params: { downspouts: 1 } });
       }
       joint("outlet", run);
     };
@@ -1057,7 +1069,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     // reducers, heads, diverter, bottom, downspout labor, and none of their advice (the tear-off of an old one is counted below)
     if (ds.outletOnly) {
       outlet();
-      if (ds.outletScreen) acc.add({ key: `outletscreen.${ds.shape}.${ds.size}`, section: "guards", unit: "ea", use: "both", kind: "material", attrs: { part: "outlet_screen", shape: ds.shape, size: ds.size } }, 1);
+      if (ds.outletScreen) acc.add({ key: `outletscreen.${oShape}.${oSize}`, section: "guards", unit: "ea", use: "both", kind: "material", attrs: { part: "outlet_screen", shape: oShape, size: oSize } }, 1);
       acc.add({ key: "labor.outlet_cut", section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "outlet_cut" } }, 1);
       // #4197 PR-2b: a splash guard on the gutter below, where the outlet's water falls (the same part as an inside corner's)
       const below = outletSplashRun(ds, runs); // gone ones are not in `runs`
@@ -1138,7 +1150,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     if ((LEADER_HEADS as readonly string[]).includes(head ?? "")) acc.add({ key: `leaderhead.${head}.${dsKey}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...dsAttrs, part: "leader_head", head: head! } }, 1);
     if (ds.diverter) acc.add({ key: `diverter.${dsKey}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...dsAttrs, part: "diverter" } }, 1);
     if (ds.eaveBox) acc.add({ key: `eavebox.${ds.eaveBox}.${dsKey}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...dsAttrs, part: "eave_box", eaveBox: ds.eaveBox } }, 1);
-    if (ds.outletScreen) acc.add({ key: `outletscreen.${ds.shape}.${ds.size}`, section: "guards", unit: "ea", use: "both", kind: "material", attrs: { part: "outlet_screen", shape: ds.shape, size: ds.size } }, 1);
+    if (ds.outletScreen) acc.add({ key: `outletscreen.${oShape}.${oSize}`, section: "guards", unit: "ea", use: "both", kind: "material", attrs: { part: "outlet_screen", shape: oShape, size: oSize } }, 1);
 
     const b = ds.bottom;
     const bc = b.color ? `.${b.color}` : "";

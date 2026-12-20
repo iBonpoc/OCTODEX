@@ -9,6 +9,8 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { NO_UNDO } from "@/data/undo";
+import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
@@ -29,7 +31,7 @@ import {
   MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type ManualWinReason,
 } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
-import { canSeeClientMoney, canServe, notServed } from "@/features/clients";
+import { canSeeClientMoney, canServe, leadOfProspect, notServed } from "@/features/clients";
 import { estView } from "@/features/boards";
 import { canMakeEstimateAt, canSeeEstimate, leadEstimatePropertyId } from "@/features/access";
 import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
@@ -44,7 +46,7 @@ import { ReplySheet, useTick } from "@/features/sheets";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ModulePlaces } from "@/modules/ModulePlaces";
 import { moduleLeadStep } from "@/modules/registry";
-import { canSeeClientLink } from "@/features/estimateSign";
+import { canSeeClientLink, canSeeClientLinkOf } from "@/features/estimateSign";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, TextField } from "@/ui/controls";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -94,6 +96,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(null);
+  // #4841: the lead's client is a hidden «prospect» (its card is this one): no «Open client» — nothing to open
+  const own = db.customers.find((c) => c.id === l.customerId);
+  const hiddenClient = !!own && !!leadOfProspect(db, own);
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   // a form starts fresh at each opening — a counter that grows at the opening, not a key that flips at the close (#1163)
   const openCall = useOpening(sheet === "call");
@@ -112,7 +117,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const src = sourceOf(db, l.sourceId);
   const tel = cleanPhone(l.phone);
   const mail = mailtoHref(l.email);
-  const addr = [l.address, l.city, l.state, l.zip].filter(Boolean).join(", ");
+  const place = leadPlace(l);
+  const addr = place.full;
   const who = { role, mode: store.mode, me: db.me };
   // a tech: only the estimates the server shows him (canSeeEstimate, #1138); a new one only where he works (estimates_insert)
   const estimates = db.estimates.filter((e) => (e.leadId === l.id || (l.customerId && e.customerId === l.customerId)) && canSeeEstimate(db, who, e.id));
@@ -167,7 +173,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       testID="lead-fold"
       people={people}
       name={l.name}
-      places={addr ? [{ id: "addr", title: l.address || l.city || addr, sub: [l.address ? l.city : undefined, [l.state, l.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined, addr }] : []}
+      places={addr ? [{ id: "addr", title: place.title || addr, sub: place.sub, addr }] : []}
       related={{ of: { type: "lead", id: l.id }, hide: ["lead"] }}
       onContact={onFoldContact}
       onMail={(url) => touch("email", url)}
@@ -191,7 +197,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // #4473: the estimate's own steps — the module's («Сделать / Обновить смету» from its thing) for whom may make one here, then the
   // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
   const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
-  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft").sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
+  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft" && canSeeClientLinkOf(db, role, e)).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
   // #4810 part 2: ONE source of the bar's step — `leadMainWithStep` (features/card/mainAction): the turn's ladder of 16.12 + the template's table
   const todayVisit = visitTodayOf(visits, { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
   const wonJob = l.status === "won" ? db.jobs.find((j) => !!j.estimateId && estimates.some((e) => e.id === j.estimateId)) : undefined;
@@ -261,7 +267,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         // the call, then its outcome (CallResultSheet); «SMS» stays beside it
         return { ...base, testID: "lead-next-callback", label, onPress: call };
       case "open_client":
-        return { ...base, testID: "lead-next-client", label, onPress: () => router.push(`/client/${l.customerId}`) };
+        return { ...base, testID: "lead-next-client", label, onPress: () => (hiddenClient ? setSheet("next") : router.push(`/client/${l.customerId}`)) };
       case "next":
         return { ...base, testID: "lead-next-next", label, onPress: () => setSheet("next") };
       case "low_or_wait":
@@ -530,8 +536,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
 
 /** clients / leads found by the same phone or email — first in the overview, when there are any (object-cards «Лид») */
 function LeadDups({ l }: { l: Lead }) {
-  const { db, role } = useStore();
+  const store = useStore();
+  const { db, role } = store;
   const { t, day } = useI18n();
+  const toast = useToast();
+  // #4841 «Это он»: a lead with no client of its own goes to the existing one (with «Вернуть»; the people of the lead are not moved)
+  const thisIsHim = (c: { id: string; name: string }) =>
+    !l.customerId && role !== "tech" ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `lead-link-${c.id}`, onPress: () => { const undo = store.linkLeadToClient(l.id, c.id); if (undo !== NO_UNDO) toast.show(t("lead.linkedToast", { name: c.name }), undo); } } : undefined;
   // a tech sees only the duplicate leads he may see (canSeeLead, review #442) — one rule, unit-tested
   const dups = leadDuplicatesFor(db, role, l);
   // «do not service» (04 §4, §12): the client of this lead, or a client with the same phone / email
@@ -549,6 +560,7 @@ function LeadDups({ l }: { l: Lead }) {
           title={t("lead.noService", { name: c.name })}
           subtitle={c.statusReason ? t("client.reason", { r: c.statusReason }) : t("lead.noServiceHint")}
           status={{ status: "bad", label: t("client.st.doNotService") }}
+          verb={thisIsHim(c)}
           onPress={() => router.push(`/client/${c.id}`)}
         />
       ))}
@@ -560,6 +572,7 @@ function LeadDups({ l }: { l: Lead }) {
           title={t("lead.alreadyClient", { name: c.name })}
           subtitle={t("lead.alreadyClientHint")}
           status={{ status: "warn", label: t("proto.leads.dupSign") }}
+          verb={thisIsHim(c)}
           onPress={() => router.push(`/client/${c.id}`)}
         />
       ))}

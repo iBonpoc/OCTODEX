@@ -75,7 +75,7 @@ export function CornerSketch({ d, f, cut, w, angleDeg, fmt = "ftin" }: { d: Draw
     const tw = labelWidth(text, FS, space[2]);
     return (
       <G key={key} transform={`rotate(${deg} ${x} ${y})`}>
-        <Rect x={x - tw / 2} y={y - th / 2} width={tw} height={th} rx={Math.min(radius.chip, th / 2)} ry={Math.min(radius.chip, th / 2)} fill={c.ov} stroke={c.bd} strokeWidth={1} />
+        <Rect x={x - tw / 2} y={y - th / 2} width={tw} height={th} rx={Math.min(radius.badge, th / 2)} ry={Math.min(radius.badge, th / 2)} fill={c.ov} stroke={c.bd} strokeWidth={1} />
         <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={strong ? font.families.semibold : font.families.medium} fill={strong ? c.ink : c.mut} textAnchor="middle">{text}</SvgText>
       </G>
     );

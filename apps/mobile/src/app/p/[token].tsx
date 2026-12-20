@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { joinAddress } from "@/features/addressLine";
 import { useEffect, useRef, useState } from "react";
 import { Image, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -240,7 +241,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
         </T>
         <T v="heading">{data.customer.name}</T>
         <T v="body" tone="mut">
-          {[data.property.address, data.property.city].filter(Boolean).join(", ")}
+          {joinAddress(data.property.address, data.property.city)}
         </T>
         {data.title ? <T v="body">{data.title}</T> : null}
       </Card>

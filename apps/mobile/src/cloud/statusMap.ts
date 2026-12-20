@@ -109,10 +109,12 @@ export const paymentStatusShown: Record<string, boolean> = {
 };
 export const paymentShown = (status: string): boolean => paymentStatusShown[status] === true;
 
-/** payments.method → the app's method. tap_to_pay is a card; a method this version does not know shows as a card (as before) */
+const PAYMENT_METHODS: readonly PaymentMethod[] = ["card", "cash", "check", "zelle", "venmo", "cash_app", "paypal", "ach", "other"];
+/** payments.method → the app's method. tap_to_pay is a card; financing and a method this version does not know — «Other»
+ *  (#4858: before, a card — a Venmo payment read as «Card») */
 export function paymentMethodFromDb(method: string): PaymentMethod {
-  if (method === "card" || method === "cash" || method === "check" || method === "zelle" || method === "ach") return method;
-  return "card";
+  if ((PAYMENT_METHODS as readonly string[]).includes(method)) return method as PaymentMethod;
+  return method === "tap_to_pay" ? "card" : "other";
 }
 
 /** spec 82 §15 (#3867): public.credit_notes.status → the app's (the same two; docs/15-story-map.md §5 CreditNote) */
