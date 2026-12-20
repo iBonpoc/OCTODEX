@@ -10,6 +10,7 @@
  *   never invoices or payments.
  * Custom fields «search by this field» — with wave 7 (custom_fields).
  */
+import { joinAddress } from "@/features/addressLine";
 import type { DB, Person, Role } from "@/data/types";
 import type { Mode } from "@/data/store";
 import { canSeeEstimate } from "@/features/access";
@@ -93,7 +94,7 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
   const propOf = (pid: string) => db.properties.find((p) => p.id === pid);
   const addrOf = (pid: string) => {
     const p = propOf(pid);
-    return p ? [p.address, p.city].filter(Boolean).join(", ") : undefined;
+    return p ? joinAddress(p.address, p.city) : undefined;
   };
 
   for (const c of clients) {
@@ -109,7 +110,7 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
   for (const p of db.properties) {
     if (!clientIds.has(p.customerId) || !text) continue;
     if (!has(`${p.address} ${p.unit ?? ""} ${p.city} ${p.label ?? ""}`, needle)) continue;
-    out.properties.push({ group: "properties", id: p.id, title: [p.address, p.city].filter(Boolean).join(", "), subtitle: nameOf(p.customerId), href: `/property/${p.id}`, why: { kind: "address" } });
+    out.properties.push({ group: "properties", id: p.id, title: joinAddress(p.address, p.city) ?? "", subtitle: nameOf(p.customerId), href: `/property/${p.id}`, why: { kind: "address" } });
   }
 
   // the technician: only the leads he made himself («лид от соседа», 13 §2.3)

@@ -10,6 +10,7 @@ import { openCompanies, useCanSwitch } from "@/features/CompanySwitcher";
 import { useI18n, type DictKey } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { ALL_ORIENTATIONS, Glass } from "@/ui/overlays";
+import { selectedFrame } from "@/ui/fill";
 import { Avatar } from "@/ui/controls";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { activeSection } from "./hierarchy";
@@ -221,9 +222,7 @@ function MenuRow({ icon, label, onPress, selected, accent, testID }: { icon: Ico
         minHeight: size.hitMin,
         paddingHorizontal: space[3],
         borderRadius: radius.pill,
-        backgroundColor: selected ? c.surf2 : undefined,
-        borderWidth: component.hairline,
-        borderColor: selected ? c.ink : "transparent",
+        ...(selected ? selectedFrame(c) : { borderWidth: component.hairline, borderColor: "transparent" }),
       }}
     >
       <View
