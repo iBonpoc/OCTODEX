@@ -92,6 +92,7 @@
   --motion-dur-base: 220ms;
   --motion-dur-slow: 350ms;
   --motion-long-press-ms: 500ms;
+  --motion-tip-delay-ms: 500ms;
   --motion-double-tap-ms: 300ms;
   --motion-blink-steps: 4;
   --motion-blink-step-ms: 125ms;

@@ -726,7 +726,7 @@
 | `Icon` | значок 24-сетки, линия 1,75 | да | ✅ `primitives.tsx:69` | — |
 | `Press` | любая нажимаемая область, масштаб, зона 44 | да | ✅ `primitives.tsx:85` | наведение, фокус (Н-61); `durPress` ✅ (Н-01) |
 | `Button` | главная / вторичная / третичная / опасная | да | ✅ `controls.tsx:33` | ✅ `waits` / `loading` (§7.4, #4661 PR-3) |
-| `IconButton` | кнопка-значок 40, в карточке 32 (`roundButton`) | да | ✅ `controls.tsx:92` | `Tooltip` на вебе (Н-51) |
+| `IconButton` | кнопка-значок 40, в карточке 32 (`roundButton`) | да | ✅ `controls.tsx:92` | `useTooltip` на вебе (Н-51; пока у `ToolButton`) |
 | `ButtonRow` | ряд кнопок с зазором 12 | нет | ⬜ | Н-48 |
 | `StatusChip` | значок + слово статуса | да | ✅ `controls.tsx:131` | — |
 | `StatusNote` | строка текста в цвете статуса: значок тона + слова (§3.1 п.2) | да | ✅ `statusNote.tsx` | — |
@@ -764,7 +764,7 @@
 | `ClosedCompanyNotice` | шторка «компании нет» один раз | нет | ✅ `nav/ClosedCompanyNotice.tsx` | — |
 | `ConfirmDialog` + `useConfirm` | диалог подтверждения | да | ✅ `ui/confirmDialog.tsx` (раскладка — `ui/confirmLayout.ts`, тест `confirmDialog.test.ts`; витрина «Окна → Диалог подтверждения»; #2381) | Н-41 |
 | `Banner` | баннер на странице | да | ✅ `ui/banner.tsx` (вид); ⬜ порядок срочности | Н-62 |
-| `Tooltip` | подпись при наведении | да | ⬜ (C-02) | Н-51 |
+| `Tooltip` | подпись при наведении | да | ✅ `ui/tooltip.tsx` (`useTooltip`, #4864; правила — `tooltipRules.ts`) | Н-51 закрыт: у `ToolButton` холста; следующие — `SummaryPlate`, значки шапки |
 | `Popover` | выбор у элемента от 820 | нет | ⬜ | Н-52 |
 | `Spinner`, `Skeleton` | ожидание | частично | ⬜ (`ActivityIndicator` нигде, скелетона нет) | Н-49 |
 | `PickerSheet` | длинный выбор с поиском | да («список выбора с поиском») | ⬜ (собран 10 раз по месту) | Н-42 |

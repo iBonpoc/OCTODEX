@@ -204,6 +204,7 @@
 | `motion.durBase` | 220 |
 | `motion.durSlow` | 350 |
 | `motion.longPressMs` | 500 |
+| `motion.tipDelayMs` | 500 |
 | `motion.doubleTapMs` | 300 |
 | `motion.blinkSteps` | 4 |
 | `motion.blinkStepMs` | 125 |

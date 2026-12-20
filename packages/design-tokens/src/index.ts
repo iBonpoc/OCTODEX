@@ -121,6 +121,8 @@ export const motion = {
   durSlow: 350,
   /** a press held this long is a long press (iOS 0.5 s): the canvas takes an end or a corner by it (founder 12.11, #818) */
   longPressMs: 500,
+  /** #4864 (DS Б6): the hover tip waits this long under a mouse before it shows (a keyboard focus shows it at once) */
+  tipDelayMs: 500,
   /** a second tap on the same object within this is a double tap (app-only like longPressMs; = the toast's arm time): the canvas opens properties by it (spec 33, #1273) */
   doubleTapMs: 300,
   /** a downspout just put blinks this many beats (off, on, …) and only then its sheet opens (founder 16.11, #1763: «вначале
