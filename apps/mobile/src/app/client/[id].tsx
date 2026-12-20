@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
-import { statusOf, visibleClients } from "@/features/clients";
+import { leadOfProspect, visibleClients } from "@/features/clients";
 import { mergedTarget } from "@/features/clientDuplicates";
 import { ClientObject } from "@/features/client/ClientCard";
 import { clientSectionOf, type ClientSectionKey } from "@/features/client/nextStep";
@@ -39,7 +39,7 @@ export default function ClientScreen() {
       </Screen>
     );
   // #4841: a «prospect» is a person who is only a lead — their card is the lead's, not a client's
-  const ofLead = statusOf(c) === "prospect" ? [...db.leads].reverse().find((l) => l.customerId === c.id) : undefined;
+  const ofLead = leadOfProspect(db, c);
   if (ofLead) return <Redirect href={`/lead/${ofLead.id}`} />;
   const section = clientSectionOf(tab ?? s);
   // the choice goes to `?tab=` (an old `?s=` is read and dropped): «назад» leaves the client, not the section

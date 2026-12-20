@@ -20,6 +20,13 @@ export const clientStatusChip: Record<CustomerStatus, { s: StatusName; l: DictKe
   archived: { s: "neutral", l: "client.st.archived" },
   do_not_service: { s: "bad", l: "client.st.doNotService" },
 };
+/**
+ * #4841: a «prospect» that has a lead is only that lead — not a client: no row in the lists, the search or the client pick; its address
+ * /client/<id> opens the lead. (A prospect with no lead — an old record — stays a client.)
+ */
+export const leadOfProspect = (db: Pick<DB, "leads">, c: Customer) =>
+  c.status === "prospect" ? [...db.leads].reverse().find((l) => l.customerId === c.id) : undefined;
+
 export const statusOf = (c: Customer): CustomerStatus => c.status ?? "active";
 
 /**
