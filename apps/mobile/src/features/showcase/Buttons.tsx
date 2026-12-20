@@ -192,7 +192,7 @@ export function ButtonsSection() {
           items={[
             { id: "showcase-btn-row-new", props: { label: t("ds.btn.rowNew"), icon: "plus", variant: "secondary", onPress: press } },
             { props: { label: t("cat.title"), icon: "catalog", variant: "secondary", onPress: press } },
-            { props: { label: t("est2.add.section"), icon: "plus", variant: "secondary", onPress: press } },
+            { props: { label: t("est2.add.section"), icon: "sections", variant: "secondary", onPress: press } },
             { props: { label: t("px3.est.template"), icon: "template", variant: "secondary", onPress: press } },
           ]}
         />

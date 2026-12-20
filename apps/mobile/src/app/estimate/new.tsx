@@ -1287,7 +1287,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       items={[
         { id: "est-add-new", props: { label: t("est.row.addShort"), icon: "plus", variant: "secondary", accessibilityLabel: opts.newLabel ?? t("px3.est.newLine"), onPress: opts.newLine } },
         { id: "est-add-catalog", props: { label: t("cat.title"), icon: "catalog", variant: "secondary", accessibilityLabel: opts.catalogLabel ?? t("px3.est.fromCatalog"), onPress: opts.catalog } },
-        { id: "est-add-section", props: { label: t("est2.add.section"), icon: "plus", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") } },
+        { id: "est-add-section", props: { label: t("est2.add.section"), icon: "sections", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") } },
         ...(tplEdit ? [] : [{ id: "est-from-template", props: { label: t("px3.est.template"), icon: "template" as const, variant: "secondary" as const, accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates } }]),
       ]}
     />
