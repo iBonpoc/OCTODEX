@@ -96,7 +96,7 @@ import { companyToday, setZone } from "@/features/zone";
 import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
-import { keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
+import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
 import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
@@ -1721,8 +1721,7 @@ export function StoreProvider({
           foldedInto.current.set(replaced.id, oid);
           const folded = coalesced(replaced!, item);
           // #5001 (review of shift 66 №5): the folded item holds the records of both — so does its entry for this run
-          if (folded.touched) runTouched.current.set(oid, folded.touched);
-          else runTouched.current.delete(oid);
+          foldRun(runTouched.current, replaced!.id, oid, folded.touched);
           outboxRef.current = outboxRef.current.map((x, i) => (i === at ? folded : x));
         } else outboxRef.current = [...outboxRef.current, item];
         setOutbox(outboxRef.current);

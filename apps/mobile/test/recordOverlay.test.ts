@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DB } from "../src/data/types";
 import type { OwnedItem, Touched } from "../src/data/outboxOwner";
-import { keepQueuedRecords, mergeTouched, readGateCodes, touchedBy } from "../src/data/recordOverlay";
+import { foldRun, keepQueuedRecords, mergeTouched, readGateCodes, touchedBy } from "../src/data/recordOverlay";
 import { coalesced } from "../src/data/outboxCoalesce";
 
 /** #4984 + #5001 (К1): the core records my waiting ops changed are shown as the phone has them over a read — all of an op's together. */
@@ -199,5 +199,23 @@ describe("condition 3: folded items hold the records of both", () => {
     const out = coalesced(q("a", op(1), { catalog: k(1) }), q("b", op(2), { catalog: k(2) }));
     expect(out.touched).toEqual({ catalog: k(1, 2) });
     expect(coalesced(q("a", op(1), undefined), q("b", op(2), { catalog: k(2) })).touched).toBeUndefined();
+  });
+});
+
+describe("shift 66 №5: A folded into B, B refused — the records of A go to the read too", () => {
+  it("the run's record of the folded op holds the union; refused (dropped) — every record of both is the read's", () => {
+    const run = new Map<string, Touched>([["A", { catalog: k(1) }]]);
+    const tB: Touched = { catalog: k(2) };
+    run.set("B", tB); // as mutate writes the new item first
+    const folded = coalesced(q("A", { k: "catalog.groupPrice" }, { catalog: k(1) }), q("B", { k: "catalog.groupPrice" }, tB));
+    foldRun(run, "A", "B", folded.touched);
+    expect([...run]).toEqual([["B", { catalog: k(1, 2) }]]);
+    // B refused: it left the queue; the next read takes its records from the run (store.tsx takeDropped)
+    const phone = db({ catalog: [row(1, "A's price"), row(2, "B's price")] });
+    const read = db({ catalog: [row(1, "server"), row(2, "server")] });
+    expect(vs(keepQueuedRecords(read, phone, [], me, [...run.values()]), "catalog")).toEqual(["server", "server"]);
+    // folded into an unknown one — nothing kept for it
+    foldRun(run, "B", "C", undefined);
+    expect(run.size).toBe(0);
   });
 });

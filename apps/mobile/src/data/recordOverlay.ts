@@ -67,6 +67,17 @@ export function touchedBy(prev: DB, next: DB): Touched | undefined {
   return out;
 }
 
+/**
+ * #5001 (review of shift 66 №5): the run's record of my ops (store.tsx `runTouched`) when `replaced` is folded into the new item `oid`:
+ * the folded item holds the records of BOTH (`folded` — outboxCoalesce.coalesced(...).touched; unknown — none kept), the replaced one is
+ * no op of its own any more. So the folded op refused — every record of both goes to the read (not only the newer one's).
+ */
+export function foldRun(run: Map<string, Touched>, replacedId: string, oid: string, folded: Touched | undefined): void {
+  run.delete(replacedId);
+  if (folded) run.set(oid, folded);
+  else run.delete(oid);
+}
+
 /** two items folded into one (outboxCoalesce): every record of both, the newer's word last */
 export function mergeTouched(older: Touched | undefined, newer: Touched | undefined): Touched | undefined {
   if (!older || !newer) return undefined; // one of them unknown: the whole is unknown (nothing laid over while it waits)
