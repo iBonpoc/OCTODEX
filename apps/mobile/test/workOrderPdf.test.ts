@@ -3,6 +3,7 @@
  * no cost, no margin, no totals), the gate code only by `canSeeGateCode`, the client's phone only to a role that sees the job,
  * the team's notes (pinned first), never another person's private note.
  */
+import { print } from "@octo/design-tokens";
 import { describe, expect, it, vi } from "vitest";
 
 // docPdf pulls the portal (and through it the phone's modules): stubbed, as test/invoicePdfParts.test.ts
@@ -100,8 +101,8 @@ describe("workOrderData / workOrderHtml (#4260)", () => {
     const d = seed();
     d.visits = d.visits.map((v) => (v.id === "v1" ? { ...v, checklist: [{ id: "c1", label: "Photos before", done: true }, { id: "c2", label: "Test for leaks", done: false }] } : v));
     const html = workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, company, { lang: "en" });
-    // #4295: ticked by pen — as large as the work (#4319: a box column of the document's table)
-    expect(html).toMatch(/<table class="big"><tbody><tr><td class="box"><span class="tick"><svg[^>]*><path[^>]*><\/svg><\/span><\/td><td>Photos before<\/td><\/tr><tr><td class="box"><span class="tick"><\/span><\/td><td>Test for leaks/);
+    // #4295: ticked by pen — a drawn box before each item (#4852 PR4: v7, the done one with its mark)
+    expect(html).toMatch(/<h2>Checklist<\/h2><table class="t flush"><colgroup><col class="c"><col><\/colgroup><tbody><tr><td><span class="box"><svg[^>]*><path[^>]*><\/svg><\/span><\/td><td>Photos before<\/td><\/tr><tr><td><span class="box"><\/span><\/td><td>Test for leaks/s);
   });
 });
 
@@ -152,15 +153,17 @@ describe("«Наряд» of one visit (#4295)", () => {
     expect(html).not.toContain("(555) 111-2222");
     expect(html).toMatch(/class="sigs".*Crew — work completed.*Client — work accepted/s);
     expect(workOrderHtml(w, owner, { lang: "ru" })).toContain("Клиент — работа принята");
-    expect(html).toContain(`<div class="card"><div class="lbl">Contact</div>`);
-    expect(html).toContain("Office: (555) 777-0000"); // the office's line on the first block, not only in the head
+    expect(html).toContain(`<h2>Contact</h2>`);
+    expect(html).toContain(`Office: <a href="tel:+15557770000">(555) 777-0000</a>`); // the office's line on the first blocks, not only in the head
     // no office phone on file — the head as before
     d.company = { ...d.company!, phone: "" };
     expect(workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, owner, { lang: "en" })).toContain("(555) 111-2222");
   });
-  it("the lines are the larger text of the paper (class big)", () => {
+  it("#4852 PR4: the work family — black on white, the same text size as every v7 document (the crew reads 10.5 pt, not a smaller one)", () => {
     const d = seed();
-    expect(workOrderHtml(workOrderData(d, "j2", who(d, "director"))!, company, { lang: "en" })).toContain('<table class="big">');
+    const html = workOrderHtml(workOrderData(d, "j2", who(d, "director"))!, company, { lang: "en" });
+    expect(html).toContain(`font-size: ${print.doc.fontPt.body}pt;`);
+    expect(html).toContain(".logo { filter: grayscale(100%); }");
   });
   it("#4319: the document blocks — job / address / contact cards, work and materials apart, a box on every line, no money", () => {
     const w = {
@@ -172,13 +175,15 @@ describe("«Наряд» of one visit (#4295)", () => {
       ],
     };
     const html = workOrderHtml(w, company, { lang: "en" });
-    expect(html).toContain(`<div class="lbl">Job</div><div>Gutters</div>`);
-    expect(html).toContain(`<div>Gate code: 1234</div>`); // the gate code on the first block
-    expect(html).toMatch(/<h2>Work to do<\/h2>\s*<table class="big"><thead><tr><th><\/th><th>Item<\/th><th class="r">Qty<\/th><\/tr><\/thead><tbody><tr><td class="box"><span class="tick"><\/span><\/td><td>Install gutter<br><span class="mut">front side<\/span><\/td><td class="r">40 ft<\/td>/);
-    expect(html).toMatch(/<h2>Materials<\/h2><table class="big">.*5&quot; K aluminum/s);
+    // review PR4: the job's name in the key block; «Address» is the place only
+    expect(html).toContain(`<div class="due"><b>Gutters</b></div>`);
+    expect(html).toMatch(/<h2>Address<\/h2><a href="https:\/\/www\.google\.com\/maps/);
+    expect(html).toContain(`Gate code: <b>1234</b>`); // the gate code on the first blocks
+    expect(html).toMatch(/<h2>Work to do<\/h2><table class="t flush">.*<thead><tr><th><\/th><th>Item<\/th><th class="n">Qty<\/th><\/tr><\/thead><tbody><tr><td><span class="box"><\/span><\/td><td>Install gutter<div class="d">front side<\/div><\/td><td class="n">40 ft<\/td>/s);
+    expect(html).toMatch(/<h2>Materials<\/h2><table class="t flush">.*5&quot; K aluminum/s);
     expect(html.indexOf("Install gutter")).toBeLessThan(html.indexOf("<h2>Materials</h2>"));
     expect(html).not.toMatch(/\$\d/);
-    expect(html).toContain(`<p class="note">Park on the street</p>`);
+    expect(html).toContain(`<h2>Notes</h2><div class="txt">Park on the street</div>`);
   });
   it("#4319: a material is told by the catalog item's kind (a job's line) and by the estimate line's group", () => {
     const d = seed();
@@ -195,16 +200,21 @@ describe("«Наряд» of one visit (#4295)", () => {
     };
     const html = workOrderHtml(w, company, { lang: "en" });
     expect(html).not.toMatch(/[☐☑]/);
-    expect(html).toContain('<span class="tick">');
-    expect(html).toContain('<div class="dateline"><span class="mut">Date:</span></div>');
-    expect(html.match(/class="dateline"/g)).toHaveLength(2); // the crew's and the client's, each its own line
-    // the last section (the notes) and the signatures are in one keep-together block
-    expect(html).toMatch(/<div class="keep"><h2>Notes<\/h2><p class="note">Park on the street<\/p>\s*<div class="sigs">/);
+    expect(html).toContain('<span class="box">');
+    // review PR4: a name to read under each signature
+    expect(html.match(/print name and sign/g)).toHaveLength(2);
+    // the crew's and the client's signature, each with its own date line
+    expect(html.match(/<div class="sig">/g)).toHaveLength(2);
+    // the last section (the notes) and the signatures are in one keep-together end
+    expect(html).toMatch(/<div class="end"><section class="block"><h2>Notes<\/h2><div class="txt">Park on the street<\/div><\/section><section class="block"><h2>Sign-off<\/h2><div class="sigs">/);
     // without notes the checklist goes with the signatures
-    expect(workOrderHtml({ ...w, notes: [] }, company, { lang: "en" })).toMatch(/<div class="keep"><div class="keep"><h2>Checklist<\/h2>.*<div class="sigs">/s);
-    // with notes the checklist is its own keep block (a heading and one item are never left alone on a page)
-    expect(html).toMatch(/<div class="keep"><h2>Checklist<\/h2>\s*<table class="big">.*<\/table><\/div>/s);
-    expect(html).toContain("555\u20110142"); // a non-breaking hyphen: «555-/0142» is not torn
+    expect(workOrderHtml({ ...w, notes: [] }, company, { lang: "en" })).toMatch(/<div class="end"><section class="block"><h2>Checklist<\/h2>.*<div class="sigs">/s);
+    // with notes the checklist is its own block that never splits (a heading and one item are never left alone on a page)
+    expect(html).toMatch(/<section class="block"><h2>Checklist<\/h2><table class="t flush">.*<\/table><\/section>/s);
+    expect(html).toMatch(/\.block \{[^}]*break-inside: avoid/);
+    // the client's phone is a link that never breaks («555-/0142» is not torn)
+    expect(html).toContain(`<a href="tel:5550142">555-0142</a>`);
+    expect(html).toContain('a[href^="tel:"] { white-space: nowrap; }');
   });
   it("#4384: an estimate line of the «material» group is a thing to bring, not work", () => {
     const d = seed();
@@ -217,5 +227,33 @@ describe("«Наряд» of one visit (#4295)", () => {
     const lines = workOrderData(d, "j1", who(d, "director"))!.lines;
     expect(lines.find((l) => l.name === "Hangers")?.material).toBe(true);
     expect(lines.find((l) => l.name === "Install")?.material).toBeUndefined();
+  });
+});
+
+describe("#4852 PR4 (DS §19.2б п.5): a work document has no colour — black on white, the light-grey key block only", () => {
+  const colours = (html: string) => new Set(html.match(/#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b|rgba?\([^)]*\)/g) ?? []);
+  const allowed = [print.doc.work.ink, print.doc.work.tint, print.doc.work.fill, print.paper];
+  it("the work order with the company's brand colour: none of it on the paper", () => {
+    const d = seed();
+    const html = workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, { ...company, color: "#1F4E79" } as unknown as Company, { lang: "en" });
+    for (const c of colours(html)) expect(allowed, c).toContain(c.toUpperCase() === c ? c : c.toUpperCase());
+    expect(html).not.toContain("#1F4E79");
+  });
+});
+
+describe("#4852 PR4 review: the work order's key block", () => {
+  const base = { title: "Gutter replacement, front and back, 2-story house with the porch", address: "1 Main St", gateLater: false, notes: [], crew: ["Ryan"], checklist: [], lines: [] };
+  it("a visit with its window: the weekday and the date, the job's name and the window as lines — the long name never the 22 pt figure", () => {
+    const html = workOrderHtml({ ...base, when: { start: "2026-12-22T16:00:00Z", minutes: 120, allDay: false } }, company, { lang: "en" });
+    expect(html).toMatch(/When<\/div><div class="fig">Tue, 12\/22\/2026<\/div>/);
+    expect(html).toContain(`<div class="due"><b>${base.title}</b></div>`);
+    expect(html).toContain("8:00 AM–10:00 AM");
+  });
+  it("all day — no window; not scheduled — «Not scheduled», the name still a line", () => {
+    const all = workOrderHtml({ ...base, when: { start: "2026-12-22T08:00:00Z", minutes: 1440, allDay: true } }, company, { lang: "en" });
+    expect(all).not.toMatch(/AM–|PM–/);
+    const none = workOrderHtml(base, company, { lang: "en" });
+    expect(none).toMatch(/When<\/div><div class="fig">Not scheduled<\/div>/);
+    expect(none).not.toContain(`<div class="fig">${base.title}`);
   });
 });
