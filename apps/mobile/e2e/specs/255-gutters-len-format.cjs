@@ -8,6 +8,7 @@
  * Finds things by testID and by the order of the chips (rule 19); waits on what it checks.
  */
 const { openSetPage, skipLength, openView, docsFor, enableGutters, openDrawing } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -22,32 +23,15 @@ exports.run = async (h) => {
     await p.mouse.up();
     await skipLength(p);
   };
-  /** the next frame printed: its HTML (the print dialog is not opened) */
+  /** the document opened in the document view (#4821): its HTML; nothing printed, the view closed again */
   const printed = async (id) => {
     await docsFor(p, id); // #2989: the crew's documents are in «⋯ → Документы бригады»
-    await p.evaluate(() => {
-      window.__pdf = null;
-      for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-      if (window.__printHooked) return;
-      window.__printHooked = true;
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => {
-        const r = add(el);
-        if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
-        return r;
-      };
-    });
+    await watchPrint(p);
     await tid(id).getByRole("button").click();
-    await p.waitForFunction(
-      () => {
-        const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg"));
-        if (f) window.__pdf = f.contentDocument.documentElement.outerHTML;
-        return !!window.__pdf;
-      },
-      null,
-      { timeout: 10000 },
-    );
-    return p.evaluate(() => window.__pdf);
+    const html = await openedDoc(p, "<svg", 10000);
+    h.expect((await printCount(p)) === 0, `${id}: nothing printed by itself`);
+    await closeDoc(p);
+    return html;
   };
   const sheetText = () => tid("view-svg").innerText();
 

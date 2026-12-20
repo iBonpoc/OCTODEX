@@ -9,6 +9,7 @@
  *   writes their own terms); at signing (/p/) the right to cancel is large and bold, right before the signature pad.
  */
 const TOKEN = "demo0handyman0estimate0000000001";
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const DB_KEY = "octo.db.v5";
 const ES = "Garantía: 1 año de mano de obra (prueba).";
 const EN = "Warranty: 1 year on labor (test).";
@@ -24,15 +25,14 @@ exports.run = async (h) => {
       const ey = [...document.querySelectorAll(`[data-testid="${y}"]`)].find((e) => e.offsetParent !== null);
       return !!ex && !!ey && !!(ex.compareDocumentPosition(ey) & Node.DOCUMENT_POSITION_FOLLOWING);
     }, [a, b]);
+  /** the PDF's HTML from the document view (#4821: nothing prints by itself); the view is closed again */
   const pdfHtml = async (clickTestId) => {
-    await p.evaluate(() => {
-      window.__pdf = null;
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => { const r = add(el); if (el.tagName === "IFRAME") el.contentWindow.print = () => { window.__pdf = el.contentDocument.documentElement.outerHTML; }; return r; };
-    });
+    await watchPrint(p);
     await tid(clickTestId).getByRole("button").click();
-    await p.waitForFunction(() => !!window.__pdf, null, { timeout: 5000 });
-    return p.evaluate(() => window.__pdf);
+    const html = await openedDoc(p);
+    h.expect((await printCount(p)) === 0, "the PDF: nothing printed by itself");
+    await closeDoc(p);
+    return html;
   };
   const seed = async (own, esDefault = ES) => {
     await h.go("/today");

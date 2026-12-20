@@ -77,7 +77,7 @@ type DocFont = PrintStyle["fontPt"];
 export function docCss(s: PrintStyle, fs: DocFont, contract?: boolean): string {
   const B = P.block;
   const flip = s.logoSide === "right";
-  return `@page { margin: ${P.pagePadMm}mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: ${fs.small}pt; color: ${P.mut}; } }
+  return `@page { size: ${P.page.wMm}mm ${P.page.hMm}mm; margin: ${P.pagePadMm}mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: ${fs.small}pt; color: ${P.mut}; } }
 body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${P.ink}; background: ${P.paper}; font-size: ${fs.body}pt; margin: 0; }
 h1 { font-size: ${fs.title}pt; margin: 0 0 ${B.titleGapPt}pt; }
 h2 { font-size: ${fs.heading}pt; margin: ${s.sectionGapPt}pt 0 ${B.headingGapPt}pt; break-after: avoid; page-break-after: avoid; }

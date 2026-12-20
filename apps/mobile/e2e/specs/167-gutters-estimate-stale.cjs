@@ -14,6 +14,7 @@ const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
 const line = require("../estimateLine.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters } = require("../gutters.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -116,17 +117,11 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   await estAct(p, "pdf");
   await tid("pdf-check-module").waitFor({ timeout: 8000 });
-  await p.evaluate(() => {
-    window.__pdf = null;
-    const add = document.body.appendChild.bind(document.body);
-    document.body.appendChild = (el) => {
-      const r = add(el);
-      if (el.tagName === "IFRAME") el.contentWindow.print = () => { window.__pdf = el.contentDocument.documentElement.outerHTML; };
-      return r;
-    };
-  });
+  await watchPrint(p);
   await tid("pdf-check-force").getByRole("button").click();
-  await p.waitForFunction(() => !!window.__pdf, null, { timeout: 5000 });
+  await openedDoc(p);
+  h.expect((await printCount(p)) === 0, "«Всё равно скачать PDF» shows the document, nothing printed");
+  await closeDoc(p);
 
   // «Обновить из замера» → the review's «Перенести изменения в смету»: the same estimate, the quantity grows, the word is gone
   await h.go(`/estimate/${eid}`);

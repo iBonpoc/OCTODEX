@@ -3,13 +3,14 @@
  * быть в смете, в эстимейте, в инвойсе»). Every view; by testID (rule 19). Test data.
  * - a measurement → «Готово» → the estimate made by itself carries the appendix as a page «Materials» (the client's language: en): groups, rows
  *   «name · details · qty», no dollar, no order-only part;
- * - the estimate PDF prints it after the lines;
+ * - the estimate PDF carries it after the lines (the web: the document view, #4821);
  * - the job's invoice PDF prints it at the end (the module's pages, the core asks for them);
  * - the settings: «in the invoice» on by default, «in the estimate» OFF (#4495, founder #4496 «А»: one list — the lines carry the details);
  *   the company that turns it on gets the page; «in the invoice» off — the invoice PDF has no appendix.
  */
 const { openSetPage, autoEstimateOf, skipLength, openView, enableGutters, freeLead } = require("../gutters.cjs");
 const { estAct } = require("../estimateMenu.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const KEY = "octo.db.v5";
 
 
@@ -34,17 +35,13 @@ exports.run = async (h) => {
     await p.mouse.up();
     await skipLength(p);
   };
-  // the web prints from a hidden frame: read the new frame that has `needle`
-  const hook = () =>
-    p.evaluate(() => {
-      for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
-      const add = document.body.appendChild.bind(document.body);
-      document.body.appendChild = (el) => { const r = add(el); if (el.tagName === "IFRAME") el.contentWindow.print = () => {}; return r; };
-    });
-  const printed = (needle) =>
-    p.waitForFunction((n) => [...document.querySelectorAll("iframe:not([data-seen])")].some((x) => x.contentDocument?.body?.innerHTML.includes(n)), needle, { timeout: 8000 });
-  const frameHtml = (needle) =>
-    p.evaluate((n) => [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes(n)).contentDocument.documentElement.outerHTML, needle);
+  // the web shows the document in the document view (#4821): its HTML with `needle`; nothing printed; the view closed again
+  const docHtml = async (needle) => {
+    const html = await openedDoc(p, needle);
+    h.expect((await printCount(p)) === 0, "the PDF: nothing printed by itself");
+    await closeDoc(p);
+    return html;
+  };
 
   await h.go("/today");
   await h.seed("octo.role.v1", "director");
@@ -83,11 +80,12 @@ exports.run = async (h) => {
     e.id !== eid ? e : { ...e, doc: { ...e.doc, options: e.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, unitPriceCents: l.unitPriceCents || 100, source: l.source ? { ...l.source, noPrice: false } : l.source })) })) } });
   await h.seed(KEY, raw1);
   await h.go(`/estimate/${eid}`);
-  await hook();
+  await watchPrint(p);
   await estAct(p, "pdf");
+  // a module's word may ask first (the check before the PDF, C5): then «Всё равно»; else the PDF opens at once
+  await p.waitForFunction(() => !!document.querySelector('[data-testid="doc-view"]') || !!document.querySelector('[data-testid="pdf-check-force"]'), null, { timeout: 8000 });
   if (await p.getByTestId("pdf-check-force").locator("visible=true").count()) await tid("pdf-check-force").getByRole("button").click();
-  await printed("Materials");
-  const estPdf = await frameHtml("Materials");
+  const estPdf = await docHtml("Materials");
   h.expect(/class="attach"/.test(estPdf) && /<tr class="grp">/.test(estPdf), "the estimate PDF: the appendix page with its group rows");
 
   // the job's invoice PDF: the job's estimate carries the measurement (the module's pages, asked by the core)
@@ -103,10 +101,9 @@ exports.run = async (h) => {
   const invoicePdf = async () => {
     await h.go(`/invoice/${inv}`);
     await tid("invoice-screen-more").waitFor({ timeout: 8000 });
-    await hook();
+    await watchPrint(p);
     await tid("invoice-pdf").click(); // #4093 п.б: the summary's round «PDF»
-    await p.waitForFunction(() => [...document.querySelectorAll("iframe:not([data-seen])")].some((x) => x.contentDocument?.body?.innerHTML.includes("Invoice")), null, { timeout: 8000 });
-    return p.evaluate(() => [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("Invoice")).contentDocument.documentElement.outerHTML);
+    return docHtml("Invoice");
   };
   const on = await invoicePdf();
   h.expect(/Materials/.test(on) && on.indexOf("Materials") > on.indexOf("Balance due"), "the invoice PDF: the appendix at the end");
