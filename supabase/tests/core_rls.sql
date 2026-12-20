@@ -25182,6 +25182,25 @@ select tst.fails(format($q$insert into public.payments (id, company_id, invoice_
 reset role; select tst.co_as('858', '11'); set role authenticated;
 select tst.fails_like(format($q$update public.payments set method_label = 'Crypto' where id = %L$q$, tst.co_id('858', 'e2')),
   '%immutable%', 'T4858 the owner does not rename a recorded payment''s way');
+select tst.fails(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, method_label, amount_cents, status, idempotency_key) values (%L, %L, %L, %L, 'other', '   ', 1000, 'succeeded', 't4858-f4')$q$,
+  tst.co_id('858', 'f4'), tst.co_id('858', '01'), :'t4858_fin', tst.co_id('858', '21')), 'T4858 a name of only spaces is refused');
+-- a refund of a Venmo payment keeps its method (refund_record copies it)
+select public.refund_record(tst.co_id('858', 'e1'), 1000, 'goodwill', null, 't4858-refund') is not null as t4858_refund;
+select tst.ok((select method from public.refunds where payment_id = tst.co_id('858', 'e1')) = 'venmo', 'T4858 the refund of a Venmo payment is a Venmo refund');
+:as_owner_b
+with x as (update public.payments set method_label = 'Crypto' where id = tst.co_id('858', 'e2') returning 1)
+select tst.ok((select count(*) from x) = 0, 'T4858 another company does not touch a payment''s name');
+-- the deposit door takes the new ways too (the office, a deposit invoice of the signed estimate's job)
+reset role;
+select tst.co_inv('858', 'deposit', 3000) as t4858_dep \gset
+reset role; select tst.co_as('858', '12'); set role authenticated;
+select tst.ok((public.record_estimate_deposit(tst.co_id('858', '51'), tst.co_id('858', 'c1'), 'other', 'Binance') ->> 'invoice_id')::uuid = :'t4858_dep',
+  'T4858 the office takes the deposit by «Other» with its name');
+select tst.ok(tst.co_err(format($q$select public.record_estimate_deposit(%L, %L, 'bitcoin')$q$, tst.co_id('858', '51'), tst.co_id('858', 'c2'))) like '22023%',
+  'T4858 … an unknown method is refused there too');
+reset role;
+select tst.ok((select (method, method_label) = ('other', 'Binance') from public.payments where id = tst.co_id('858', 'c1')), 'T4858 the deposit is stored as «Binance»');
+reset role; select tst.co_as('858', '11'); set role authenticated;
 -- the list: the owner saves a good one; a bad shape is refused
 with x as (update public.companies set payment_settings = coalesce(payment_settings, '{}') || jsonb_build_object('methods', jsonb_build_array(
     jsonb_build_object('id', 'w1', 'kind', 'zelle', 'handle', '(626) 555-0100', 'on', true),
@@ -25197,6 +25216,10 @@ select tst.fails(format($q$update public.companies set payment_settings = '{"met
 select tst.fails(format($q$update public.companies set payment_settings = '{"methods": [{"id": "a", "kind": "zelle", "label": "Z", "on": true}]}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 a name only for «Other»');
 select tst.fails(format($q$update public.companies set payment_settings = jsonb_build_object('methods', (select jsonb_agg(jsonb_build_object('id', 'w' || g, 'kind', 'zelle', 'on', true)) from generate_series(1, 13) g)) where id = %L$q$, tst.co_id('858', '01')), 'T4858 at most 12 ways');
 select tst.fails(format($q$update public.companies set payment_settings = '{"methods": {"id": "a"}}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 the list is an array');
+select tst.fails(format($q$update public.companies set payment_settings = jsonb_build_object('methods', jsonb_build_array(jsonb_build_object('id', 'a', 'kind', 'zelle', 'handle', 'pay' || chr(8238) || 'moc.liam', 'on', true))) where id = %L$q$, tst.co_id('858', '01')),
+  'T4858 an invisible direction character in a handle is refused (the client would read it reversed)');
+select tst.fails(format($q$update public.companies set payment_settings = jsonb_build_object('methods', jsonb_build_array(jsonb_build_object('id', 'a', 'kind', 'other', 'label', 'Binance' || repeat(' ', 100), 'on', true))) where id = %L$q$, tst.co_id('858', '01')),
+  'T4858 a name ≤ 40 with its spaces');
 -- another company does not write it
 :as_owner_b
 with x as (update public.companies set payment_settings = '{"methods": []}' where id = tst.co_id('858', '01') returning 1)
@@ -25232,6 +25255,27 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((select coalesce(jsonb_typeof(r -> 'pay_ways'), 'null') = 'null' from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
   'T4858 an estimate not signed: no ways on the page');
 reset role;
+-- signed again, then the office revokes the link: the page no longer answers with the ways
+-- a cancelled job: its page shows no invoices — and no ways
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('858', '51');
+update public.jobs set status = 'cancelled' where id = tst.co_id('858', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select coalesce(jsonb_typeof(r -> 'pay_ways'), 'null') = 'null' from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
+  'T4858 a cancelled job: no ways on the page');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'scheduled' where id = tst.co_id('858', '31');
+set session_replication_role = origin;
+-- (the office cannot revoke a signed estimate's link — revoke_estimate_link refuses; the mark is put as a revoked one has it)
+set session_replication_role = replica;
+update public.estimates set status = 'approved', link_revoked_at = now() where id = tst.co_id('858', '51');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r is null or coalesce(jsonb_typeof(r -> 'pay_ways'), 'null') = 'null' from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
+  'T4858 a revoked link: no ways');
+reset role;
 -- rights: the new signatures — authenticated, not anon; the old ones are gone (one function per name)
 select tst.ok(has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
           and not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
@@ -25240,7 +25284,8 @@ select tst.ok(has_function_privilege('authenticated', 'public.record_visit_payme
           and (select count(*) from pg_proc where proname in ('record_visit_payment', 'record_estimate_deposit') and pronamespace = 'public'::regnamespace) = 2,
   'T4858 rights of the two doors; one function per name');
 select tst.ok(not has_function_privilege('anon', 'app.pay_ways_ok(jsonb)', 'EXECUTE') and not has_function_privilege('authenticated', 'app.pay_ways_public(jsonb)', 'EXECUTE')
-          and not has_function_privilege('authenticated', 'app.pay_method_label(text,text)', 'EXECUTE'),
+          and not has_function_privilege('authenticated', 'app.pay_method_label(text,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.pay_text(text,integer)', 'EXECUTE') and not has_function_privilege('authenticated', 'app.pay_text(text,integer)', 'EXECUTE'),
   'T4858 the helpers are closed');
 select tst.ok((select pg_get_constraintdef(oid) like '%venmo%' from pg_constraint where conname = 'refunds_method_check' and conrelid = 'public.refunds'::regclass),
   'T4858 a refund of a Venmo payment keeps its method');

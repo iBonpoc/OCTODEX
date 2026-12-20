@@ -10,7 +10,9 @@
 --   checked (app.pay_ways_ok in a CHECK). The old keys zelle / check_payable_to stay (rule 16: old apps read them; the
 --   new app writes them too, as a mirror — step 2 drops them after 1.0).
 -- * public.portal_estimate = 20261117970000 + 'pay_ways': the switched-on ways of the company (kind, label, handle) for a
---   signed estimate only (its page shows the invoices); a company without the list — from the old keys.
+--   signed estimate only (its page shows the invoices; not for a cancelled job); a company without the list — from the
+--   old keys (the same Zelle / «checks payable to» the invoice PDF and SMS already give the client). Text the client sees
+--   has no control or invisible direction characters (U+200B–200F, 202A–202E, 2066–2069, FEFF) — security-check of PR1.
 -- rule 16: everything added; the two functions re-created under the same names.
 
 -- ---- 1. Methods -----------------------------------------------------------------------------------------------------
@@ -23,13 +25,14 @@ alter table public.refunds drop constraint refunds_method_check,
 
 alter table public.payments add column method_label text
   constraint payments_method_label_check
-  check (method_label is null or (method = 'other' and char_length(method_label) between 1 and 40 and method_label !~ '[[:cntrl:]]'));
+  check (method_label is null or (method = 'other' and char_length(method_label) <= 40 and char_length(btrim(method_label)) >= 1
+                                   and method_label !~ '[[:cntrl:]\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]'));
 
 -- the name of an «Other» way as the doors store it: trimmed, one line, ≤ 40; nothing for any other method
 create function app.pay_method_label(p_method text, p_label text)
 returns text language sql immutable set search_path = '' as $$
   select case when p_method = 'other'
-              then nullif(left(btrim(regexp_replace(coalesce(p_label, ''), '[[:cntrl:]]+', ' ', 'g')), 40), '') end;
+              then nullif(btrim(left(btrim(regexp_replace(coalesce(p_label, ''), '[[:cntrl:]\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+', ' ', 'g')), 40)), '') end;
 $$;
 revoke all on function app.pay_method_label(text, text) from public, anon, authenticated;
 
@@ -60,10 +63,11 @@ returns boolean language sql immutable set search_path = '' as $$
                    and coalesce(jsonb_typeof(w -> 'on'), '') = 'boolean'
                    and (coalesce(jsonb_typeof(w -> 'handle'), 'null') = 'null'
                         or (jsonb_typeof(w -> 'handle') = 'string' and char_length(w ->> 'handle') <= 120
-                            and (w ->> 'handle') !~ '[[:cntrl:]]'))
+                            and (w ->> 'handle') !~ '[[:cntrl:]\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]'))
                    and case when w ->> 'kind' = 'other'
                             then coalesce(jsonb_typeof(w -> 'label'), '') = 'string'
-                                 and char_length(btrim(w ->> 'label')) between 1 and 40 and (w ->> 'label') !~ '[[:cntrl:]]'
+                                 and char_length(w ->> 'label') <= 40 and char_length(btrim(w ->> 'label')) >= 1
+                                 and (w ->> 'label') !~ '[[:cntrl:]\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]'
                             else coalesce(jsonb_typeof(w -> 'label'), 'null') = 'null' end))
      and (select count(distinct w ->> 'id') from jsonb_array_elements(p) w) = jsonb_array_length(p);
 $$;
@@ -75,13 +79,20 @@ alter table public.companies add constraint companies_pay_ways_check
   check (payment_settings is null or jsonb_typeof(payment_settings) <> 'object' or not (payment_settings ? 'methods')
          or app.pay_ways_ok(payment_settings -> 'methods'));
 
+-- a text the client sees: no control or invisible direction characters, one line, trimmed, cut; empty → null
+create function app.pay_text(p text, n int)
+returns text language sql immutable set search_path = '' as $$
+  select nullif(btrim(left(btrim(regexp_replace(coalesce(p, ''), '[[:cntrl:]\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+', ' ', 'g')), n)), '');
+$$;
+revoke all on function app.pay_text(text, int) from public, anon, authenticated;
+
 -- what the client sees: the switched-on ways, in order — kind, label (Other), handle; never the id. A company without the
 -- list (before the new app saved it) — from the old keys: Zelle, then the check.
 create function app.pay_ways_public(s jsonb)
 returns jsonb language sql immutable set search_path = '' as $$
   select case
     when jsonb_typeof(s) = 'object' and jsonb_typeof(s -> 'methods') = 'array' then
-      coalesce((select jsonb_agg(jsonb_build_object('kind', w ->> 'kind', 'label', w ->> 'label', 'handle', nullif(btrim(w ->> 'handle'), ''))
+      coalesce((select jsonb_agg(jsonb_build_object('kind', w ->> 'kind', 'label', app.pay_text(w ->> 'label', 40), 'handle', app.pay_text(w ->> 'handle', 120))
                                  order by o)
                   from jsonb_array_elements(s -> 'methods') with ordinality x(w, o)
                  where w -> 'on' = 'true'::jsonb
@@ -89,9 +100,9 @@ returns jsonb language sql immutable set search_path = '' as $$
     when jsonb_typeof(s) = 'object' then
       (select coalesce(jsonb_agg(x.w order by x.o), '[]'::jsonb)
          from (values (1, case when nullif(btrim(s ->> 'zelle'), '') is not null
-                               then jsonb_build_object('kind', 'zelle', 'label', null, 'handle', btrim(s ->> 'zelle')) end),
+                               then jsonb_build_object('kind', 'zelle', 'label', null, 'handle', app.pay_text(s ->> 'zelle', 120)) end),
                       (2, case when nullif(btrim(s ->> 'check_payable_to'), '') is not null
-                               then jsonb_build_object('kind', 'check', 'label', null, 'handle', btrim(s ->> 'check_payable_to')) end)) x(o, w)
+                               then jsonb_build_object('kind', 'check', 'label', null, 'handle', app.pay_text(s ->> 'check_payable_to', 120)) end)) x(o, w)
         where x.w is not null)
     else '[]'::jsonb end;
 $$;
@@ -383,7 +394,9 @@ begin
                                 where j.estimate_id = v_id and j.deleted_at is null and j.status <> 'cancelled'
                                   and c.status = 'approved' and c.deleted_at is null), '[]'::jsonb),
     -- #4858: how the client may pay the invoices of a signed estimate — the company's switched-on ways (no ids)
+    -- (a cancelled job's page shows no invoices — and no ways, as contract_total)
     'pay_ways', case when r ->> 'status' in ('approved', 'awaiting_countersign')
+                          and not exists (select 1 from public.jobs j where j.estimate_id = v_id and j.deleted_at is null and j.status = 'cancelled')
                      then (select app.pay_ways_public(co.payment_settings) from public.companies co where co.id = v_company)
                 end);
 end;
