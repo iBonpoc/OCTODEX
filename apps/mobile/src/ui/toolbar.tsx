@@ -4,12 +4,13 @@
  * long press), visible `dockBtn` 40 in a zone of 44, a square of radius `iconButton` (one shape, #4694). The chosen tool is the ONE
  * inverted cell (`ink` fill, the icon in `bg`); the storey's `ring` is its colour on the edge, never «selected»; off — `dimOpacity`.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { View, type ViewProps } from "react-native";
 import { component, drawing, motion, radius, size as sizes, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "@/ui/fill";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
+import { useTooltip } from "@/ui/tooltip";
 
 export function Toolbar({ children, row = true, held, style, ...rest }: ViewProps & { children: ReactNode; row?: boolean; /** the grip is held (the toolbar is being carried): the edge is `ink`, `drawing.ringW` thick */ held?: boolean }) {
   const { c } = useTheme();
@@ -60,24 +61,18 @@ export function ToolButton({
 }) {
   const { c } = useTheme();
   const s = component.dockBtn;
-  const [tip, setTip] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const showTip = () => {
-    setTip(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setTip(false), motion.longPressMs * 3);
-  };
+  // the one tip of the app (#4864): the mouse after `tipDelayMs`, the keyboard focus, the long press on a touch screen
+  const tip = useTooltip(label, { below, size: s });
   return (
     <Press
       testID={testID}
       onPress={disabled ? () => {} : onPress}
-      onLongPress={showTip}
+      onLongPress={tip.longPress}
       delayLongPress={motion.longPressMs}
       accessibilityRole="button"
       accessibilityLabel={a11y ?? label}
       accessibilityState={{ selected: !!selected, disabled: !!disabled }}
-      {...({ title: label, ...(selected !== undefined ? { "aria-pressed": !!selected } : {}) } as object)}
+      {...({ ...tip.events, ...(selected !== undefined ? { "aria-pressed": !!selected } : {}) } as object)}
       visibleHeight={s}
       containerStyle={grow ? { flex: 1 } : undefined}
       style={{ alignItems: "center", minWidth: sizes.hitMin }}
@@ -95,14 +90,7 @@ export function ToolButton({
           <Icon name={icon} s={sizes.iconMd} color={selected ? c.ink : selected === false || dim ? c.mut : c.ink} />
         ) : null}
       </View>
-      {tip ? (
-        <View
-          pointerEvents="none"
-          style={{ position: "absolute", [below ? "top" : "bottom"]: s + space[1], alignSelf: "center", paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.tip, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
-        >
-          <T v="caption" w="semibold">{label}</T>
-        </View>
-      ) : null}
+      {tip.bubble}
     </Press>
   );
 }

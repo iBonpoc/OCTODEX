@@ -25636,6 +25636,76 @@ select tst.ok(not has_function_privilege('authenticated', 'app.tg_lead_member_gu
 rollback;
 \echo 'T4568 the lead''s reply times are the server''s ok'
 
+-- ---------------------------------------------------------------- T4985 (20261220170000): the tax of a purchase order
+-- purchase_orders.tax_rate_ppm (#4985, founder 20.12): 10.25 % by default, the office changes it in a draft and in a sent
+-- order and a partially received one (any time the order is open), 0…1 000 000 ppm; a received or cancelled order keeps it (t26); the tech reads it
+-- (not a secret: his order has no prices), writes nothing; sales reads no order.
+begin;
+:as_super
+insert into public.suppliers (id, company_id, name) values ('54985000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'T4985 Supply (test)');
+:as_office_a
+insert into public.purchase_orders (id, company_id, supplier_id, job_id) values
+  ('54985000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '54985000-0000-4000-8000-0000000000a1', 'e1a00000-0000-0000-0000-000000000001'),
+  ('54985000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '54985000-0000-4000-8000-0000000000a1', null);
+select tst.ok((select tax_rate_ppm = 102500 from public.purchase_orders where id = '54985000-0000-4000-8000-000000000001'),
+  'T4985 a new order (an older phone sends no rate) is 10.25 %');
+insert into public.purchase_orders (id, company_id, tax_rate_ppm) values ('54985000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 91250);
+select tst.ok((select tax_rate_ppm = 91250 from public.purchase_orders where id = '54985000-0000-4000-8000-000000000003'),
+  'T4985 the office makes an order with its own rate (9.125 %)');
+update public.purchase_orders set tax_rate_ppm = 95000 where id = '54985000-0000-4000-8000-000000000001';
+select tst.ok((select tax_rate_ppm = 95000 from public.purchase_orders where id = '54985000-0000-4000-8000-000000000001'), 'T4985 the office changes the rate of a draft');
+update public.purchase_orders set status = 'sent', revision = 1, sent_at = now() where id = '54985000-0000-4000-8000-000000000001';
+update public.purchase_orders set tax_rate_ppm = 0 where id = '54985000-0000-4000-8000-000000000001';
+select tst.ok((select tax_rate_ppm = 0 and status = 'sent' from public.purchase_orders where id = '54985000-0000-4000-8000-000000000001'),
+  'T4985 …and of a sent order (0 % too)');
+select tst.fails_like($q$update public.purchase_orders set tax_rate_ppm = 1000001 where id = '54985000-0000-4000-8000-000000000001'$q$,
+  '%purchase_orders_tax_rate_ppm_check%', 'T4985 more than 100 % is refused');
+select tst.fails_like($q$update public.purchase_orders set tax_rate_ppm = -1 where id = '54985000-0000-4000-8000-000000000001'$q$,
+  '%purchase_orders_tax_rate_ppm_check%', 'T4985 a negative rate is refused');
+select tst.fails_like($q$update public.purchase_orders set tax_rate_ppm = null where id = '54985000-0000-4000-8000-000000000001'$q$,
+  '%null value in column "tax_rate_ppm"%', 'T4985 no order is without a rate');
+-- a cancelled order keeps its rate (t26: a closed order does not change)
+update public.purchase_orders set status = 'cancelled' where id = '54985000-0000-4000-8000-000000000002';
+update public.purchase_orders set tax_rate_ppm = 50000 where id = '54985000-0000-4000-8000-000000000002';
+select tst.ok((select tax_rate_ppm = 102500 and status = 'cancelled' from public.purchase_orders where id = '54985000-0000-4000-8000-000000000002'),
+  'T4985 a cancelled order keeps its rate');
+-- a partially received order is open: the rate changes; a received one keeps it (both statuses only through po_receive;
+-- here set directly, as po_receive does)
+update public.purchase_orders set status = 'sent', revision = 1, sent_at = now() where id = '54985000-0000-4000-8000-000000000003';
+:as_super
+update public.purchase_orders set status = 'partially_received' where id = '54985000-0000-4000-8000-000000000003';
+:as_office_a
+update public.purchase_orders set tax_rate_ppm = 91250 where id = '54985000-0000-4000-8000-000000000003';
+select tst.ok((select tax_rate_ppm = 91250 and status = 'partially_received' from public.purchase_orders where id = '54985000-0000-4000-8000-000000000003'),
+  'T4985 the office changes the rate of a partially received order (still open)');
+:as_super
+update public.purchase_orders set status = 'received', received_at = now() where id = '54985000-0000-4000-8000-000000000003';
+:as_office_a
+update public.purchase_orders set tax_rate_ppm = 50000 where id = '54985000-0000-4000-8000-000000000003';
+select tst.ok((select tax_rate_ppm = 91250 and status = 'received' from public.purchase_orders where id = '54985000-0000-4000-8000-000000000003'),
+  'T4985 a received order keeps its rate');
+-- the owner writes it as the office does
+:as_owner_a
+update public.purchase_orders set tax_rate_ppm = 72500 where id = '54985000-0000-4000-8000-000000000001';
+select tst.ok((select tax_rate_ppm = 72500 from public.purchase_orders where id = '54985000-0000-4000-8000-000000000001'), 'T4985 the owner changes the rate');
+-- the tech of the job reads the rate of his order, writes nothing
+:as_tech_a
+select tst.ok((select tax_rate_ppm = 72500 from public.purchase_orders where id = '54985000-0000-4000-8000-000000000001'), 'T4985 the tech reads the rate of his job''s order');
+select tst.blocked($q$update public.purchase_orders set tax_rate_ppm = 50000 where id = '54985000-0000-4000-8000-000000000001'$q$, 'T4985 the tech does not change it');
+:as_sales_a
+select tst.ok(tst.cnt($q$select 1 from public.purchase_orders where id::text like '54985000-%'$q$) = 0, 'T4985 sales reads no order (nor its rate)');
+:as_owner_b
+select tst.blocked($q$update public.purchase_orders set tax_rate_ppm = 50000 where id = '54985000-0000-4000-8000-000000000003'$q$, 'T4985 company B changes no rate of A''s');
+:as_super
+select tst.ok(has_column_privilege('authenticated', 'public.purchase_orders', 'tax_rate_ppm', 'INSERT')
+          and has_column_privilege('authenticated', 'public.purchase_orders', 'tax_rate_ppm', 'UPDATE')
+          and not has_column_privilege('anon', 'public.purchase_orders', 'tax_rate_ppm', 'SELECT')
+          and not has_column_privilege('anon', 'public.purchase_orders', 'tax_rate_ppm', 'INSERT')
+          and not has_column_privilege('anon', 'public.purchase_orders', 'tax_rate_ppm', 'UPDATE'),
+  'T4985 the app may write the rate; anon neither reads nor writes it');
+rollback;
+\echo 'T4985 the tax of a purchase order ok'
+
 -- ---------------------------------------------------------------- T4986 (20261220180000): sales — another's deal without money
 -- #4986 (founder 20.12, #2116/#2121 «давай так, как ты советуешь»): a salesman sees other people's estimates and jobs WITHOUT
 -- money (the record, client, status, scope and line names, visits stay); his own deal (an estimate he made or of a lead he

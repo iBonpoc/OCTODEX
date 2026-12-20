@@ -15,6 +15,7 @@ import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import type { IconKey } from "@/ui/primitives";
 import { catalogItemEconomics } from "@/features/estimateDoc";
 import { supplierName } from "@/features/suppliers";
+import { useHelp } from "@/features/help/useHelp";
 
 const KINDS: (CatalogKind | "all")[] = ["all", "service", "labor", "material", "kit"];
 const KIND_ICON: Record<CatalogKind, IconKey> = { service: "toolbox", labor: "clock", material: "box", kit: "checklist" };
@@ -23,6 +24,7 @@ const KIND_ICON: Record<CatalogKind, IconKey> = { service: "toolbox", labor: "cl
 export default function Catalog() {
   const { db, role, mode } = useStore();
   const { t, money } = useI18n();
+  const help = useHelp("catalog");
   const [q, setQ] = useState("");
   // spec 31 §6 п.7: the kind is kept on this device for this list; the search is not
   const [keptKind, setKind] = usePersistentState<CatalogKind | "all">(`${filterStoreKey("catalog")}.kind`, "all");
@@ -80,7 +82,7 @@ export default function Catalog() {
     <Screen
       title={t("cat.title")}
       back={back}
-      help={t("cat.help")}
+      help={help}
       hintKey="catalog"
       headerIcons={canEdit ? [{ icon: "plus", a11y: t("cat.new"), testID: "cat-new", onPress: () => router.push(`/catalog/new${kind !== "all" ? `?kind=${kind}` : ""}`) }] : undefined}
     >

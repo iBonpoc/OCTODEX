@@ -95,6 +95,10 @@ const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
 /** one person of «Требует действия» as it stands on the Overview: who, the worst reason, the debt; the verb */
 export interface AttentionLine {
   key: string;
+  /** the worst reason's kind (#4894: the Home's «Сейчас» takes the urgent ones first) */
+  kind: AttentionItem["kind"];
+  /** the worst reason's record (a late visit: the visit) — #4894: my own late visit is not the office's urgent card */
+  refId: string;
   name: string;
   /** the worst reason in words (icon + word: the row's StatusPill) */
   reason: string;
@@ -124,6 +128,8 @@ export function useAttentionNow(items: AttentionItem[]) {
     const more = p.items.length > 1 ? ` · ${t("card.reasons", { n: p.items.length })}` : "";
     return {
       key: p.key,
+      kind: worst.kind,
+      refId: worst.refId,
       name,
       // the chip's short words («Ждёт ответа 22 мин»), not the sentence that names the person again (П7)
       reason: `${t(worst.chip, waitParams(worst.params, t))}${more}`,
