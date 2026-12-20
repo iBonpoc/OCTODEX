@@ -47,14 +47,14 @@ exports.run = async (h) => {
   await tid("est-client-line-l1").scrollIntoViewIfNeeded();
   await h.shot("p");
   let pdf = await pdfHtml(() => tid("portal-pdf").getByRole("button").click());
-  h.expect(/<td class="r">40′ 5″<\/td>/.test(pdf) && /<td class="r">19′ 2″<\/td>/.test(pdf), "the client's PDF: «40′ 5″», «19′ 2″»");
-  h.expect(!/40\.4167/.test(pdf) && /<td class="r">3 ea<\/td>/.test(pdf), "the client's PDF: no decimal feet; «3 ea» as before");
+  h.expect(/<td class="n">40′ 5″<\/td>/.test(pdf) && /<td class="n">19′ 2″<\/td>/.test(pdf), "the client's PDF: «40′ 5″», «19′ 2″»");
+  h.expect(!/40\.4167/.test(pdf) && /<td class="n">3 ea<\/td>/.test(pdf), "the client's PDF: no decimal feet; «3 ea» as before");
   // the price column says what $12 is for (design review of #1748): «$12/ft» beside «40′ 5″», «$5» beside «3 ea»
-  h.expect(/<td class="r">\$12(\.00)?\/ft<\/td>/.test(pdf) && /<td class="r">\$5(\.00)?<\/td>/.test(pdf), "the client's PDF: the price of a foot line is «$12.00/ft», of «ea» — «$5.00»");
+  h.expect(/<td class="n">\$12(\.00)?\/ft<\/td>/.test(pdf) && /<td class="n">\$5(\.00)?<\/td>/.test(pdf), "the client's PDF: the price of a foot line is «$12.00/ft», of «ea» — «$5.00»");
 
   // the company's PDF of the same estimate
   await h.go("/estimate/e6");
   await estMore(p);
   pdf = await pdfHtml(() => estAct(p, "pdf"));
-  h.expect(/<td class="r">40′ 5″<\/td>/.test(pdf) && !/40\.4167/.test(pdf), "the company's PDF: «40′ 5″»");
+  h.expect(/<td class="n">40′ 5″<\/td>/.test(pdf) && !/40\.4167/.test(pdf), "the company's PDF: «40′ 5″»");
 };
