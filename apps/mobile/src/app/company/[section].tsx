@@ -27,6 +27,8 @@ import { useLeaveGuard } from "@/ui/templates";
 import { seeCosts } from "@/features/access";
 import { companyMarkupBps, markupCandidates } from "@/data/companyMarkup";
 import { MarkupInput, MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
+import { PayWaysEditor } from "@/features/payments/PayWaysEditor";
+import { payWaysNow, withPayWays } from "@/features/payments/payWays";
 
 const ENTITY: EntityType[] = ["llc", "corporation", "sole_proprietor", "partnership", "other"];
 // license kinds are examples, not a rule of any state (#2065): «other» first, a California one is just one of them
@@ -325,8 +327,8 @@ export default function CompanySection() {
                 { key: "30", label: t("co.invoiceDue30") },
               ]}
             />
-            <TextField type="email" float label={t("co.zelle")} value={draft.payment.zelle ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, zelle: v } })} />
-            <TextField type="company" float label={t("co.checkTo")} value={draft.payment.checkPayableTo ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, checkPayableTo: v } })} />
+            {/* #4858 PR3б-1: the ways to be paid as a list (was two fields, Zelle and «Чек на…»); the old fields stay its mirror */}
+            <PayWaysEditor readOnly={ro} ways={payWaysNow(draft.payment)} onChange={(ways) => set({ payment: withPayWays(draft.payment, ways) })} />
           </FieldGroup>
         </>
       ) : null}
