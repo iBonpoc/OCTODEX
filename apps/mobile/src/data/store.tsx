@@ -10,7 +10,7 @@ import { clientPropertyFor, existingClientFor } from "@/features/leads";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
-import { autoApplyOrder } from "@octo/estimating-engine";
+import { autoApplyOrder, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -3225,16 +3225,18 @@ export function StoreProvider({
         if (!split) return null;
         const id = uid();
         const now = new Date().toISOString();
+        // #4995: due by the company's «Срок оплаты счетов» (0 «при получении» — today), as a change order's invoice
+        const due = changeOrderInvoiceDue(companyToday(Date.parse(now)), d0.company?.payment.invoiceDueDays ?? 0);
         return mutate(
           "invoice.issue",
           (d) => ({
             ...d,
             invoices: [
               ...d.invoices,
-              { id, customerId, jobId, kind, title, totalCents: amountCents, ...split, paidCents: 0, dueDate: now, sentAt: now, number: modeRef.current === "demo" ? nextInvoiceNumber(d) : undefined },
+              { id, customerId, jobId, kind, title, totalCents: amountCents, ...split, paidCents: 0, dueDate: due, sentAt: now, number: modeRef.current === "demo" ? nextInvoiceNumber(d) : undefined },
             ],
           }),
-          { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: companyToday(Date.parse(now)) },
+          { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: due },
         );
       },
       sendEstimate: (id, tk) => {
