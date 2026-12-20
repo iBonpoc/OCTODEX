@@ -62,11 +62,11 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
   const chosen = pick ? options.filter((o) => o.id === pick.optionId) : options;
   const cols = unit ? ["", "q", "p", "a"] : ["", "q", "a"];
   const head = unit ? [t("est.pdf.item"), t("ue.qty"), t("doc.unitPrice"), t("doc.amount")] : [t("est.pdf.item"), t("ue.qty"), t("doc.amount")];
-  const totals: { total: number; deposit: number }[] = [];
+  const totals: { name: string; total: number; deposit: number }[] = [];
   const works = chosen.map((o0) => {
     const o = pick ? withAddons(o0, pick.addonIds) : o0;
     const tot = optionTotals(doc!, o);
-    totals.push({ total: tot.total, deposit: tot.deposit });
+    totals.push({ name: o.name, total: tot.total, deposit: tot.deposit });
     const act = activeLines(o.lines);
     // #4319 PR-3: an add-on the client has not taken says so in words — «optional, not in the total» — and its sum is «+ $X»
     const row = (i: number, depth: 0 | 1): SheetRow => {
@@ -102,16 +102,19 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
             what: taxed.map((g) => t(`est.pdf.taxGroup.${g}` as DictKey)).join(` ${t("est.pdf.and")} `),
             base: money(sumCents([tot.taxableSub, -tot.taxableDisc])),
           });
-    const sums = sumsList([
-      { label: t("ue.subtotal"), value: money(tot.subtotal) },
-      ...(tot.discount ? [{ label: t("ue.discount"), value: `−${money(tot.discount)}` }] : []),
-      ...(tot.tax ? [{ label: taxLabel, value: money(tot.tax) }] : []),
-      { label: t("ue.total"), value: money(tot.total), grand: true },
-      ...(tot.deposit ? [{ label: t("est.pdf.depositDue"), value: money(tot.deposit) }] : []),
-    ]);
+    // v7: «Totals» — the subtotal only when a discount or a tax stands between it and the total; the deposit is in the key block
+    const sums = `<section class="block">${sumsList(
+      [
+        ...(tot.discount || tot.tax ? [{ label: t("ue.subtotal"), value: money(tot.subtotal) }] : []),
+        ...(tot.discount ? [{ label: t("ue.discount"), value: `−${money(tot.discount)}` }] : []),
+        ...(tot.tax ? [{ label: taxLabel, value: money(tot.tax) }] : []),
+        { label: t("ue.total"), value: money(tot.total), grand: true },
+      ],
+      `<h2>${esc(t("doc.totals"))}</h2>`,
+    )}</section>`;
     // the option's name only when there is a choice between options (one option: its name says nothing — design review)
     const title = options.length > 1 && chosen.length > 1 ? `${o.name}${o.recommended ? ` · ${t("ue.recommended")}` : ""}` : chosen.length === 1 && options.length > 1 ? o.name : t("doc.work");
-    return block(title, sheetTable({ cols, head, rows, num: cols.length - 1 }) + sums, "flow");
+    return block(title, sheetTable({ cols, head, rows, num: cols.length - 1 }), "flow") + sums;
   });
   const a = p.approval;
   const company = p.company.name || APP_NAME;
@@ -119,18 +122,25 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
   const lo = Math.min(...totals.map((x) => x.total));
   const hi = Math.max(...totals.map((x) => x.total));
   const one = totals.length === 1 ? totals[0]! : undefined;
-  const fig = one ? money(one.total) : totals.length ? `${money(lo)} – ${money(hi)}` : money(0);
+  // a signed option no longer in the document (deleted after signing): the signed total, never «0 options»
+  const fig = one ? money(one.total) : totals.length ? `${money(lo)} – ${money(hi)}` : money(a?.totalCents ?? 0);
+  // the deposit — the engine's (`optionTotals`), one number on the paper; signed: due, or paid (a mark and a word)
+  const depositLine = one?.deposit
+    ? p.depositPaid
+      ? stateLine("ok", t("doc.depositPaid"))
+      : `<div class="due">${withBold((amount) => t("doc.depositOnSigning", { amount }), money(one.deposit))}</div>`
+    : "";
   const keyLines = a
-    ? stateLine("ok", t("doc.signedBy", { date: day(a.signedAt), name: a.signerName })) +
-      (a.depositCents ? facts([[t("est.pdf.depositDue"), money(a.depositCents)]]) : "")
+    ? stateLine("ok", t("doc.signedBy", { date: day(a.signedAt), name: a.signerName })) + depositLine
     : [
         p.validUntil ? withBold((date) => t("doc.validUntil", { date }), day(p.validUntil)) : "",
         one?.deposit ? withBold((amount) => t("doc.depositOnSigning", { amount }), money(one.deposit)) : "",
       ]
         .filter(Boolean)
         .join(" &nbsp;·&nbsp; ")
-        .replace(/^(.+)$/, `<div class="due">$1</div>`) + goLine(t("doc.reviewSign"), opts.signUrl);
-  const key = keyBlock({ label: one ? t("doc.estTotal") : t("doc.optionsN", { n: totals.length }), fig, lines: keyLines });
+        .replace(/^(.+)$/, `<div class="due">$1</div>`) +
+      goLine(t("doc.reviewSign"), opts.signUrl).replace("</a></div>", `</a>${one ? ` &nbsp;·&nbsp; ${esc(t("doc.orSignBelow"))}` : ""}</div>`);
+  const key = keyBlock({ label: one || !totals.length ? t("doc.estTotal") : t("doc.optionsN", { n: totals.length }), fig, lines: keyLines });
   // #2215 (founder 02.12): the signature as drawn — the same ink as the field
   const sigSvg = (path: string) => signatureSvg(fitSignature(path), P.ink, SIG_BOX, { w: 200, h: 80 });
   // E2b-2: the employee signs in their own name «for the company», with the title and the HIS number when given
@@ -143,9 +153,10 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
     esc(t("doc.clientSig", { name: a?.signerName ?? p.customer.name })),
     t("portal.date"),
   )}${sig(
-    cs?.signature ? sigSvg(cs.signature) : "",
+    // signed by the company without a drawn signature (in their name): the name stands in the line, never an empty line
+    cs ? (cs.signature ? sigSvg(cs.signature) : `<span class="b">${esc(cs.signerName)}</span>`) : "",
     cs ? day(cs.signedAt) : "",
-    [cs ? [cs.signerName, cs.signerTitle].filter(Boolean).join(", ") : "", t("est.pdf.forCompany", { company }), cs?.his ? t("est.pdf.his", { n: cs.his }) : ""]
+    [cs ? [cs.signerName, cs.signerTitle].filter(Boolean).join(", ") : "", t("doc.forCompany", { company }), cs?.his ? t("est.pdf.his", { n: cs.his }) : ""]
       .filter(Boolean)
       .map(esc)
       .join("<br>"),
@@ -171,7 +182,12 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
   const note = typeof doc?.note === "string" && doc.note.trim() ? block(t("est.doc.notes"), `<div class="txt">${esc(doc.note)}</div>`) : "";
   // #1304 / #4876: «Terms» — the company's own text only, before the signatures, in the document's own font
   const terms = p.terms.trim() ? block(t("est.doc.terms"), `<div class="txt">${esc(p.terms)}</div>`) : "";
-  const approval = block(t("doc.approval"), (total ? `<p>${withBold((amount) => t("doc.accept", { amount }), total)}</p>` : "") + signatures);
+  // several options and no choice yet (CRM review): on paper the client ticks the one they accept — the line names what is signed
+  const ticks =
+    !total && totals.length > 1
+      ? `<p>${esc(t("doc.acceptOne"))}</p>${totals.map((x) => `<div class="pick"><span class="box"></span>${esc(x.name)} — <b>${money(x.total)}</b></div>`).join("")}`
+      : "";
+  const approval = block(t("doc.approval"), (total ? `<p>${withBold((amount) => t("doc.accept", { amount }), total)}</p>` : ticks) + signatures);
   // #1324: the end — notes, terms, the signatures, the record — stays together, never split from the signatures
   const end = `<div class="end">${note}${terms}${approval}${record}</div>`;
   const place = mapLink([p.property.address, p.property.city]);
@@ -180,7 +196,7 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
     kind: t("portal.estimate"),
     number: p.number,
     // «Valid until» only while it matters — in the key block; the date issued here
-    dateLine: t("doc.issued", { date: day(p.sentAt ?? new Date().toISOString()) }),
+    dateLine: t("doc.issuedEst", { date: day(p.sentAt ?? new Date().toISOString()) }),
     company: p.company,
     pageLabel: docPageLabel(t),
     small: Math.max(P.doc.fontPt.small, P.contract.minPt),
@@ -195,6 +211,12 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
       pagesHtml(doc?.pages),
     ],
   });
+}
+
+/** #4852 (code review): «Review and sign online» only while the client can sign there — sent or viewed, not past «valid until»
+ *  (a calendar day of the company); a draft's link is not published, a declined / expired / signed one leads nowhere to sign */
+export function canSignOnline(e: { status: string; validUntil?: string }, today: string): boolean {
+  return (e.status === "sent" || e.status === "viewed") && !(e.validUntil && e.validUntil < today);
 }
 
 /** «EST-0012 Smith» — the estimate number and the client's last name; no characters a file system refuses. */

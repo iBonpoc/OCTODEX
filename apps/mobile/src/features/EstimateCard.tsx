@@ -21,7 +21,8 @@ import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { clientDoc, issueCount, isUniversal, mainOption, marginView, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
 import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, toTemplateDoc } from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
-import { estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
+import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
+import { companyToday } from "@/features/zone";
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
@@ -123,7 +124,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     setPdfOpen(false);
     const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
     // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
-    const signUrl = e.token && !e.linkRevokedAt && e.status !== "draft" ? clientLink(e.token) : undefined;
+    const signUrl = e.token && !e.linkRevokedAt && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
     saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
   };
 

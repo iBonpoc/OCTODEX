@@ -83,7 +83,7 @@ export function tintOf(hex: string, a: number = D.tintAlpha): string {
 export type SheetFamily = "client" | "work";
 
 /** the one stylesheet of the v7 documents; `small` — an estimate keeps `contract.minPt` (PR3) */
-export function sheetCss({ tint, family = "client", small = D.fontPt.small, pageLabel }: { tint: string; family?: SheetFamily; small?: number; pageLabel: [string, string, string] }): string {
+export function sheetCss({ tint, family = "client", small = D.fontPt.small, pageLabel, footText = "" }: { tint: string; family?: SheetFamily; small?: number; pageLabel: [string, string, string]; footText?: string }): string {
   const work = family === "work";
   const ink = work ? D.work.ink : P.ink;
   const mut = work ? D.work.ink : D.mut;
@@ -93,10 +93,12 @@ export function sheetCss({ tint, family = "client", small = D.fontPt.small, page
   const bad = work ? D.work.ink : D.bad;
   const pg = D.page;
   const C = D.colMm;
-  const str = (s: string) => JSON.stringify(s);
+  // a CSS string: quotes and backslashes escaped, «<» as \3C (a company name never closes the <style>), one line
+  const str = (v: string) => `"${v.replace(/[\\"]/g, "\\$&").replace(/</g, "\\3C ").replace(/[\r\n]+/g, " ")}"`;
   const [before, middle, after] = pageLabel;
   return `${DOC_FONTS_MARK}
 @page { size: ${P.page.wMm}mm ${P.page.hMm}mm; margin: ${mm(pg.topMm)} ${mm(pg.sideMm)} ${mm(pg.bottomMm)};
+  @bottom-left { content: ${str(footText)}; vertical-align: top; font: 400 ${pt(small)}/1 ${DOC_FONT_STACK}; color: ${mut}; }
   @bottom-right { content: ${str(before)} counter(page) ${str(middle)} counter(pages) ${str(after)}; vertical-align: top; font: 400 ${pt(small)}/1 ${DOC_FONT_STACK}; color: ${mut}; } }
 * { box-sizing: border-box; }
 html { background: ${P.paper}; }
@@ -114,6 +116,9 @@ h1, h2 { margin: 0; font-weight: 600; }
 .frame > tfoot { display: table-footer-group; }
 .room { height: ${P.block.footReservePt}pt; }
 .foot { position: fixed; bottom: 0; left: 0; right: 0; font-size: ${pt(small)}; color: ${mut}; }
+/* DS §19.2б п.7: «company · kind number» and «Page N of M» on one line. Chromium (the web, Android) draws both in the page's
+   margin — the fixed line is hidden there; iOS WebKit (expo-print) draws no margin boxes and keeps the fixed line */
+@supports (-webkit-app-region: drag) { @media print { .foot { display: none; } .room { height: 0; } } }
 .top { display: grid; grid-template-columns: 1fr auto; column-gap: ${mm(D.headGapMm)}; align-items: start; padding-bottom: ${mm(D.headPadMm)}; border-bottom: ${work ? `${pt(D.work.headRulePt)} solid ${ink}` : `${pt(D.rulePt)} solid ${line}`}; }
 .who { display: flex; gap: ${mm(D.logoGapMm)}; align-items: flex-start; min-width: 0; }
 .logo { width: ${mm(D.logoMm)}; height: ${mm(D.logoMm)}; object-fit: contain; flex: none; }
@@ -147,6 +152,7 @@ table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .t tbody:last-child tr:last-child td { border-bottom: 0; }
 .t tr { break-inside: avoid; page-break-inside: avoid; }
 .t .sub td, .t .tot td { font-weight: 600; }
+.t .grp { break-after: avoid; page-break-after: avoid; }
 .t .grp td { font-weight: 600; padding-top: ${mm(D.headingGapMm)}; border-bottom: ${pt(D.strongRulePt)} solid ${ink}; }
 .t .d1 td:first-child { padding-left: ${mm(D.cellPadHMm * 2)}; }
 .t .d { font-size: ${pt(small)}; color: ${mut}; margin-top: ${mm(D.linkOffsetMm)}; }
@@ -169,11 +175,13 @@ table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ways dt:last-of-type, .ways dd:last-of-type { border-bottom: 0; }
 .txt { white-space: pre-line; overflow-wrap: anywhere; }
 .end { break-inside: avoid; page-break-inside: avoid; }
-.sigs { display: grid; grid-template-columns: 1fr 1fr; column-gap: ${mm(D.colGapMm)}; margin-top: ${mm(D.headingGapMm)}; break-inside: avoid; page-break-inside: avoid; }
+.sigs { display: grid; grid-template-columns: 1fr 1fr; column-gap: ${mm(D.colGapMm)}; align-items: start; margin-top: ${mm(D.headingGapMm)}; break-inside: avoid; page-break-inside: avoid; }
 .sig { display: grid; grid-template-columns: 1fr ${mm(D.sigDateMm)}; column-gap: ${mm(D.logoGapMm)}; align-items: start; }
 .sig .ln { height: ${mm(D.sigLineMm)}; border-bottom: ${pt(D.rulePt)} solid ${ink}; display: flex; align-items: flex-end; }
 .sig .ln svg { height: 100%; width: auto; }
 .sig .s { margin-top: ${mm(D.linkOffsetMm)}; }
+.pick { margin-top: ${mm(D.headingGapMm)}; }
+.box { display: inline-block; box-sizing: border-box; width: ${mm(D.boxMm)}; height: ${mm(D.boxMm)}; border: ${pt(D.rulePt)} solid ${ink}; vertical-align: middle; margin-right: ${mm(D.headingGapMm)}; }
 .changed { font-weight: 600; margin-bottom: ${mm(D.headingGapMm)}; }
 /* a module's pages at the end (docPages.ts pagesHtml: its drawing and its tables) — the same table look as the sheet's */
 .attach h2 { font-size: ${pt(D.fontPt.heading)}; margin-bottom: ${mm(D.headingGapMm)}; }
@@ -222,7 +230,7 @@ export function sheetTable({ cols, head, rows, num }: { cols: string[]; head: st
     .map((r) => {
       // a row with fewer cells (a group's name, a subtotal) — its first cell spans the columns it leaves out
       const span = cols.length - r.cells.length + 1;
-      const td = (c: string, i: number) => `<td${i === 0 && span > 1 ? ` colspan="${span}"` : ""}${isNum(i, r.cells.length) && !(r.kind === "grp") ? ` class="n"` : ""}>${c}</td>`;
+      const td = (c: string, i: number) => `<td${i === 0 && span > 1 ? ` colspan="${span}"` : ""}${isNum(i, r.cells.length) && r.kind !== "grp" && !(r.kind === "tot" && i === 0) ? ` class="n"` : ""}>${c}</td>`;
       return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map(td).join("")}</tr>`;
     })
     .join("");
@@ -287,7 +295,7 @@ export function sheetPage(x: SheetInput): string {
   const foot = [x.company.name || APP_NAME, title].filter(Boolean).join("  ·  ");
   return `<!doctype html><html lang="${esc(x.lang)}"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
-${sheetCss({ tint, family: x.family, pageLabel: x.pageLabel, small: x.small })}
+${sheetCss({ tint, family: x.family, pageLabel: x.pageLabel, small: x.small, footText: foot })}
 </style></head><body class="sheet">
 <table class="frame"><tfoot><tr><td><div class="room"></div></td></tr></tfoot><tbody><tr><td>
 ${header(x.company, x.kind, x.number, x.dateLine)}
