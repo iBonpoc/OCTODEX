@@ -36,7 +36,7 @@ const COLS: Record<keyof LeadPatch, string> = {
   serviceCategoryId: "service_category_id",
 };
 
-export function leadCols(p: LeadPatch, full?: Pick<Lead, "address" | "city" | "state" | "zip">): Record<string, unknown> {
+export function leadCols(p: LeadPatch, full?: Pick<Lead, "address" | "city" | "state" | "zip"> & Partial<Pick<Lead, "budgetCents">>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(p) as [keyof LeadPatch, unknown][]) {
     if (!(k in COLS)) continue;
@@ -48,5 +48,13 @@ export function leadCols(p: LeadPatch, full?: Pick<Lead, "address" | "city" | "s
     out.address_text = joinAddress(a.address, a.city, [a.state, a.zip].filter(Boolean).join(" ")) ?? null;
   }
   if (out.contact_name === null) delete out.contact_name; // name is required
+  // #4994: the server keeps the budget apart (lead_budgets); there null = «leave it» (an older build's form sends null on
+  // every save, as it no longer sees the budget) and 0 = «no budget» — so an emptied budget goes as 0. The request form
+  // sends the budget on every save: only a CHANGE of it goes (a budget not loaded yet must not be wiped by a 0)
+  if ("budgetCents" in p) {
+    const v = typeof p.budgetCents === "number" && p.budgetCents > 0 ? p.budgetCents : 0;
+    if (full && v === (full.budgetCents && full.budgetCents > 0 ? full.budgetCents : 0)) delete out.budget_cents;
+    else out.budget_cents = v;
+  }
   return out;
 }

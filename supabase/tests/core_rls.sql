@@ -25660,15 +25660,19 @@ rollback;
 
 -- ---------------------------------------------------------------- T4994 (20261220220000): the budget of another's lead — not to sales
 -- The budget a client named lives in public.lead_budgets: owner / admin / office read all; anyone else — only of a lead that is
--- his (assigned to / made by him). `leads.budget_cents` stays empty for everyone; every build keeps writing it (trigger t45).
+-- his (assigned to him, or to nobody and made by him). `leads.budget_cents` stays empty for everyone; every build keeps
+-- writing it (trigger t45): a number — the budget, 0 — no budget, null — leave it.
 begin;
 :as_super
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a4994000-0000-4000-8000-000000000001', 'sales4994@a.test', '{"full_name":"T4994 Sales"}'),
   ('a4994000-0000-4000-8000-000000000002', 'tech4994@a.test',  '{"full_name":"T4994 Tech"}');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4994000-0000-4000-8000-000000000003', 'sub4994@a.test',   '{"full_name":"T4994 Sub"}');
 insert into public.memberships (company_id, user_id, role, status) values
   ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000001', 'sales', 'active'),
-  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000002', 'tech',  'active');
+  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000002', 'tech',  'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000003', 'subcontractor', 'active');
 \set as_sales4994 'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000001''; set role authenticated;'
 \set as_tech4994  'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000002''; set role authenticated;'
 -- the office makes a lead with a budget (another's for sales) and one for the tech; sales makes his own
@@ -25698,6 +25702,10 @@ select tst.ok((select service_requested = 'Gutter cleaning' from public.leads wh
   'T4994 sales saves another''s lead (the rest of the form)');
 -- … nor can he set it
 update public.leads set budget_cents = 1 where id = '24994000-0000-4000-8000-000000000001';
+-- … nor clear it with a 0 (what the new app sends for an emptied budget); a negative one is refused
+update public.leads set budget_cents = 0 where id = '24994000-0000-4000-8000-000000000001';
+select tst.fails_like($q$update public.leads set budget_cents = -1 where id = '24994000-0000-4000-8000-000000000002'$q$,
+  '%a budget is not negative%', 'T4994 a negative budget is refused');
 -- the satellite is not his to write
 select tst.fails($q$insert into public.lead_budgets (lead_id, company_id, budget_cents) values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 1)$q$,
   'T4994 sales does not write lead_budgets');
@@ -25713,9 +25721,9 @@ select tst.ok((select budget_cents = 90000 from public.lead_budgets where lead_i
 update public.leads set budget_cents = 75000 where id = '24994000-0000-4000-8000-000000000002';
 select tst.ok((select budget_cents = 75000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'),
   'T4994 sales changes the budget of his own lead');
-update public.leads set budget_cents = null where id = '24994000-0000-4000-8000-000000000002';
+update public.leads set budget_cents = 0 where id = '24994000-0000-4000-8000-000000000002';
 select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'$q$) = 0,
-  'T4994 … and clears it');
+  'T4994 … and clears it (0 = no budget)');
 -- the office reads every budget and changes another's; a save without the budget leaves it
 :as_office_a
 select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 2, 'T4994 the office reads every budget');
@@ -25734,6 +25742,92 @@ select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '2499
 -- another company: nothing
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 0, 'T4994 company B reads no budget of A''s');
+-- an older build of the office saves the request form: it sees no budget any more and sends null — the budget stays
+:as_office_a
+update public.leads set service_requested = 'Roof repair', budget_cents = null where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select budget_cents = 95000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 null from an older build''s form (the office) keeps the budget');
+-- an upsert merging the lead (DO UPDATE): EXCLUDED has no budget by then — kept, for the office and for sales
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead (renamed)', '+13235554994', 1)
+  on conflict (id) do update set budget_cents = excluded.budget_cents, contact_name = excluded.contact_name;
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead (renamed)', '+13235554994', 2)
+  on conflict (id) do update set budget_cents = excluded.budget_cents;
+:as_super
+select tst.ok((select budget_cents = 95000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 an upsert with DO UPDATE (the office, sales) does not change the budget');
+-- the server (no user) writes it; a new lead with 0 has none
+update public.leads set budget_cents = 96000 where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select budget_cents = 96000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 the server (no user) writes a budget');
+update public.leads set budget_cents = 95000 where id = '24994000-0000-4000-8000-000000000001';
+:as_office_a
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'T4994 no budget', '+13235554992', 0);
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000006'$q$) = 0
+          and (select budget_cents is null from public.leads where id = '24994000-0000-4000-8000-000000000006'),
+  'T4994 a new lead with 0 has no budget row (and the column stays empty)');
+-- reviews of #4994: an INSERT with the id of a lead already there (BEFORE INSERT fires before ON CONFLICT) writes no budget —
+-- sales with another's lead id (the app's upsert ignoreDuplicates), company B with A's id; no error tells B the id exists
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 x', '+13235554999', 5)
+  on conflict (id) do nothing;
+:as_owner_b
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'cb000000-0000-0000-0000-000000000000', 'T4994 y', '+13235554998', 6)
+  on conflict (id) do nothing;
+set constraints all immediate;
+set constraints all deferred;
+:as_office_a
+-- … nor does a replay of the office's own «add» (offline queue) put back the budget of before
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead', '+13235554994', 90000)
+  on conflict (id) do nothing;
+:as_super
+select tst.ok((select budget_cents = 95000 and company_id = 'ca000000-0000-0000-0000-000000000000' from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 an insert with the id of a lead already there (sales, company B, a replay) writes no budget');
+-- sales makes a lead that goes to the company's default person (the owner): the budget he typed is kept for the office;
+-- the lead is not his, so he does not read it back
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, assigned_to, budget_cents) values
+  ('24994000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'T4994 to the owner', '+13235554991', 'a0000000-0000-0000-0000-000000000001', 45000);
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000007'$q$) = 0,
+  'T4994 sales makes a lead assigned to the owner: he does not read its budget');
+:as_office_a
+select tst.ok((select budget_cents = 45000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000007'),
+  'T4994 … but the budget he typed is kept (the office reads it)');
+-- a lead sales made and the office passed to another is no longer his (the rule of a salesman's deal)
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T4994 passed on', '+13235554997', 40000);
+:as_office_a
+update public.leads set assigned_to = 'a4994000-0000-4000-8000-000000000002' where id = '24994000-0000-4000-8000-000000000004';
+:as_sales4994
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000004'$q$) = 0,
+  'T4994 sales does not see the budget of the lead he made once it is passed to another');
+update public.leads set budget_cents = 1 where id = '24994000-0000-4000-8000-000000000004';
+:as_tech4994
+select tst.ok((select budget_cents = 40000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000004'),
+  'T4994 … nor changes it; the one it is passed to sees it');
+-- passed on and given a budget in one save: the right is the lead's as it was (OLD) — the office may, the new owner's is his
+:as_office_a
+update public.leads set assigned_to = 'a4994000-0000-4000-8000-000000000001', budget_cents = 41000 where id = '24994000-0000-4000-8000-000000000004';
+:as_sales4994
+select tst.ok((select budget_cents = 41000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000004'),
+  'T4994 passed back to sales with a new budget in one save (by the office): he sees it');
+-- a subcontractor: no budget, even of a lead he made
+:as_super
+set session_replication_role = replica;
+insert into public.leads (id, company_id, contact_name, phone, created_by) values
+  ('24994000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T4994 sub''s', '+13235554993', 'a4994000-0000-4000-8000-000000000003');
+insert into public.lead_budgets (lead_id, company_id, budget_cents) values ('24994000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 20000);
+set session_replication_role = default;
+\set as_sub4994 'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000003''; set role authenticated;'
+:as_sub4994
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 0, 'T4994 a subcontractor reads no budget');
 :as_super
 select tst.ok(not has_table_privilege('anon', 'public.lead_budgets', 'SELECT')
           and not has_table_privilege('authenticated', 'public.lead_budgets', 'INSERT')
