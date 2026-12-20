@@ -979,10 +979,13 @@ export function StoreProvider({
   /** «Доп. работы»: a save of this change order still waits in this phone's queue (spec 82 §4.4: then no row_version is sent) */
   const ownSaveWaits = (coId: string) => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck && o.op.k === "co.save" && o.op.id === coId);
   // #808 (spec 85): a module's changes parked until the module is usable again hold neither the read nor anything else
-  /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back) */
-  const droppedTouched = () => {
+  /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back, sent by another tab) —
+   *  once: the read that lays them over makes the phone's copy clean, so they are forgotten then (second review №1) */
+  const takeDropped = () => {
     const inQueue = new Set(outboxRef.current.map((x) => x.id));
-    return [...runTouched.current].filter(([id]) => !inQueue.has(id)).map(([, t]) => t);
+    const gone = [...runTouched.current].filter(([id]) => !inQueue.has(id));
+    for (const [id] of gone) runTouched.current.delete(id);
+    return gone.map(([, t]) => t);
   };
   const pendingLive = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).some((o) => !o.stuck);
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
@@ -1080,7 +1083,7 @@ export function StoreProvider({
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
         // #4984 / #5001: the core records my waiting ops changed — the phone's copy, all of an op's records together (a stuck edit does
         // not vanish, a removal does not come back, a payment keeps its invoice); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
-        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, droppedTouched()), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
+        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, takeDropped()), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
@@ -1764,6 +1767,9 @@ export function StoreProvider({
               const back = replaced && !undoneOps.current.has(replaced.id) ? replaced : null;
               if (replaced) foldedInto.current.delete(replaced.id);
               outboxRef.current = back ? outboxRef.current.map((x) => (x.id === oid ? back : x)) : outboxRef.current.filter((x) => x.id !== oid);
+              // #5001 (second review №3): the one back in its place holds its records again; this one is not a dropped one
+              if (oid) runTouched.current.delete(oid);
+              if (back?.touched) runTouched.current.set(back.id, back.touched);
             }
             setOutbox(outboxRef.current);
           },

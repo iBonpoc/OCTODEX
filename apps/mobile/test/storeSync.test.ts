@@ -1263,7 +1263,14 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     await settle();
     server.loads.at(-1)!.resolve(server0 as never);
     await settle();
-    expect(f(r).db.customers.find((x) => x.id === c.id)?.name).toBe(server0.customers.find((x) => x.id === c.id)?.name);
+    const serverName = server0.customers.find((x) => x.id === c.id)?.name;
+    expect(f(r).db.customers.find((x) => x.id === c.id)?.name).toBe(serverName);
+    // second review №1: once — that read made the phone's copy clean; the stuck edit of the client is laid over again after it
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve({ ...server0, customers: server0.customers.map((x) => (x.id === c.id ? { ...x, name: "Changed by another person" } : x)) } as never);
+    await settle();
+    expect(f(r).db.customers.find((x) => x.id === c.id)?.name).toBe(serverName);
   });
   it("an op that can still go holds the reload, as before", async () => {
     seedOutbox(ev("X", 1, { stuck: true, fails: 3, failSince: AGO }), ev("Y", 2));

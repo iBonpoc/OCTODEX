@@ -129,12 +129,19 @@ export function readGateCodes(kept: DB, read: DB, outbox: readonly OwnedItem[], 
  */
 const PARTS: readonly { sum: string; parts: string; fk: string }[] = [
   { sum: "invoices", parts: "payments", fk: "invoiceId" },
+  // second review №4: a credit applied to the invoice is part of what it owes too
+  { sum: "invoices", parts: "creditApplications", fk: "invoiceId" },
   { sum: "jobs", parts: "jobLines", fk: "jobId" },
+  // the job's sum counts its approved change orders (jobLines.ts recount: approvedChangeOrdersCents)
+  { sum: "jobs", parts: "changeOrders", fk: "jobId" },
 ];
 
 /**
- * `dropped` — the records of my ops refused or dropped in this run (store.tsx): the phone's copy of them may carry the refused
- * change (a client's edit refused, another edit of the client stuck) — the read's, never the phone's (review of #4998 п.2).
+ * `dropped` — the records of my ops gone from the queue unsent since the last read laid over (refused, dropped, taken back;
+ * store.tsx, once — the read after it makes the phone's copy clean): the phone's copy of them may carry the refused change (a
+ * client's edit refused, another edit of the client stuck — review of #4998 п.2). A waiting op that shares a record with them is
+ * not laid over at all — all its records the read's, never half of them (second review №2) — and so is any op sharing a record
+ * with that one, in turn.
  */
 export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null, dropped: readonly Touched[] = []): DB {
   const mine = mineOf(outbox, who).filter((it) => !OWN_LAYER.has(it.op.k) && !NO_RECORD.has(it.op.k));
@@ -142,15 +149,29 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
   // over while it waits (as before #4984)
   if (mine.some((it) => !it.touched)) return next;
   const own = ownGates(mine);
+  const key = (list: string, id: string) => `${list}\u0000${id.toLowerCase()}`;
+  const keysOf = (t: Touched) => Object.entries(t).flatMap(([list, acts]) => Object.keys(acts).map((id) => key(list, id)));
+  // the records the read decides: those of the dropped ops, and of every waiting op sharing one with them (to a fixed point)
+  const theirs = new Set(dropped.flatMap(keysOf));
+  let held = mine;
+  for (let grew = theirs.size > 0; grew; ) {
+    grew = false;
+    const still: OwnedItem[] = [];
+    for (const it of held) {
+      const ks = keysOf(it.touched!);
+      if (ks.some((x) => theirs.has(x))) { for (const x of ks) theirs.add(x); grew = true; }
+      else still.push(it);
+    }
+    held = still;
+  }
   const last = new Map<string, Map<string, "keep" | "gone">>();
-  for (const it of mine)
+  for (const it of held)
     for (const [list, acts] of Object.entries(it.touched!)) {
       const m = last.get(list) ?? new Map<string, "keep" | "gone">();
       for (const [id, act] of Object.entries(acts)) m.set(id.toLowerCase(), act);
       last.set(list, m);
     }
-  for (const t of dropped) for (const [list, acts] of Object.entries(t)) for (const id of Object.keys(acts)) last.get(list)?.delete(id.toLowerCase());
-  if (![...last.values()].some((m) => m.size)) return next;
+  if (!last.size) return next;
   const n = next as unknown as Rec;
   const p = prev as unknown as Rec;
   // a held sum: all its parts with it (the phone's — kept; one only in the read — hidden while my op waits)
