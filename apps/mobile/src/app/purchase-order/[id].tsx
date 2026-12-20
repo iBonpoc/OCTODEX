@@ -5,9 +5,9 @@
  */
 import { seeCosts } from "@/features/access";
 import { APP_NAME } from "@/config/product";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { space, component } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { PurchaseOrder, PurchaseOrderLine } from "@/data/types";
@@ -15,12 +15,12 @@ import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { CatalogPicker } from "@/features/estimatePickers";
 import { SupplierPicker } from "@/features/SupplierParts";
-import { canEditOrders, canReceive, isoDate, linesEditable, orderTotalCents, packCost, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
+import { canEditOrders, canReceive, fillCostsFromCatalog, isoDate, linesEditable, linesWithoutCost, orderTotalCents, packCost, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
 import { poHtml } from "@/features/poPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { companyForPortal } from "@/cloud/portal";
 import { QtyField } from "@/features/fields";
-import { Button, ChoiceChips, IconButton, StatusChip, TextField, Toggle } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, RowView, Screen } from "@/ui/surfaces";
@@ -28,6 +28,8 @@ import { useLeaveGuard } from "@/ui/templates";
 import { NotFound } from "@/ui/emptyStates";
 import { localUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
+import { Banner } from "@/ui/banner";
+import { ToggleRow } from "@/ui/toggleRow";
 import { ButtonPair } from "@/ui/pairs";
 
 export default function PurchaseOrderScreen() {
@@ -55,6 +57,22 @@ export default function PurchaseOrderScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stored, touched]);
+  // #4900 (DS §13.2): «Указать цену» opened the catalog item — back here, the lines with no cost take the item's cost (never a
+  // cost a line already has); the form then has an edit to save with «Сохранить»
+  const costAsked = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      // the flag goes only once a cost came in: a focus before the catalog's save reached the store takes it on the next run
+      if (!costAsked.current) return;
+      const lines = o?.lines;
+      if (!lines || fillCostsFromCatalog(lines, db.catalog) === lines) return;
+      costAsked.current = false;
+      setTouched(true);
+      setO((x) => (x ? { ...x, lines: fillCostsFromCatalog(x.lines, db.catalog) } : x));
+      toast.show(t("po.noCost.taken"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [o?.lines, db.catalog]),
+  );
   const [pickSup, setPickSup] = useState(false);
   const [pickItem, setPickItem] = useState(false);
   const [askCancel, setAskCancel] = useState(false);
@@ -92,6 +110,35 @@ export default function PurchaseOrderScreen() {
   const setLine = (lid: string, p: Partial<PurchaseOrderLine>) => set({ lines: o.lines.map((l) => (l.id === lid ? { ...l, ...p } : l)) });
   const dateBad = !!dateText.trim() && !isoDate(dateText);
   const total = costs ? orderTotalCents(o) : undefined;
+  // #4900 (rule 33): «печатать цены» with a line with no cost prints none (poPdf: never half the prices) — say so, and the way out:
+  // the cost already in the catalog — take it; the item with no cost — open it; the item gone — remove the line («Вернуть»)
+  const noCost = edit && costs && o.printPrices ? linesWithoutCost(o.lines) : [];
+  // the one way out, best first (crm-review): the catalog already has a price — take it for every such line at once; else the
+  // first line whose item has none — set it there; else (the item gone from the catalog) — remove that line
+  const itemOf = (l: PurchaseOrderLine) => (l.catalogItemId ? db.catalog.find((c) => c.id === l.catalogItemId) : undefined);
+  const takeable = noCost.find((l) => { const it = itemOf(l); return !!it && packCost(it) !== undefined; });
+  const firstNoCost = takeable ?? noCost.find((l) => !!itemOf(l)) ?? noCost[0];
+  const noCostItem = firstNoCost ? itemOf(firstNoCost) : undefined;
+  const removeLine = (l: PurchaseOrderLine) => {
+    const before = o.lines;
+    set({ lines: o.lines.filter((x) => x.id !== l.id) });
+    // «Вернуть» 5 s (rule 5): the line back where it was
+    toast.show(t("po.lineRemoved", { name: l.name }), localUndo(() => set({ lines: before })));
+  };
+  const noCostAction = !firstNoCost
+    ? undefined
+    : takeable
+      ? { label: t("po.noCost.take"), icon: "catalog" as const, onPress: () => set({ lines: fillCostsFromCatalog(o.lines, db.catalog) }) }
+      : noCostItem
+        ? {
+            label: t("po.noCost.set"),
+            icon: "chevronRight" as const,
+            onPress: () => {
+              costAsked.current = true;
+              router.push(`/catalog/${noCostItem.id}`);
+            },
+          }
+        : { label: t("po.noCost.remove"), icon: "trash" as const, onPress: () => removeLine(firstNoCost) };
   const title = found.number ? t("po.number", { number: found.number }) : isNew ? t("po.new") : t("po.noNumber");
 
   const save = () => {
@@ -177,7 +224,19 @@ export default function PurchaseOrderScreen() {
             <TextField type="date" value={dateText} onChangeText={(v) => { setDateText(v); set({ neededOn: isoDate(v) }); }} placeholder={t("po.neededOn")} />
             {dateBad ? <StatusNote tone="bad">{t("po.neededOn")}</StatusNote> : null}
             <TextField type="note" value={o.note ?? ""} onChangeText={(v) => set({ note: v })} placeholder={t("po.note")} multiline />
-            {costs ? <Toggle on={o.printPrices} onChange={(v) => set({ printPrices: v })} label={t("po.printPrices")} /> : null}
+            {costs ? (
+              <ToggleRow testID="po-print-prices" label={t("po.printPrices")} value={o.printPrices} onChange={(v) => set({ printPrices: v })}>
+                {firstNoCost && noCostAction ? (
+                  <Banner
+                    tone="warn"
+                    testID="po-no-cost"
+                    title={t("po.noCost.title", { n: noCost.length })}
+                    hint={t(takeable ? "po.noCost.hintTake" : noCostItem ? "po.noCost.hint" : "po.noCost.hintGone", { name: firstNoCost.name })}
+                    action={noCostAction}
+                  />
+                ) : null}
+              </ToggleRow>
+            ) : null}
           </>
         ) : (
           <View testID="po-where">
@@ -201,6 +260,11 @@ export default function PurchaseOrderScreen() {
                 <T v="caption" tone="mut">
                   {[l.supplierSku, l.note, l.checkPack ? t("po.checkPack") : "", costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit}` : ""].filter(Boolean).join(" · ")}
                 </T>
+                {noCost.includes(l) ? (
+                  <View testID={`po-line-${i}-no-cost`} style={{ alignSelf: "flex-start" }}>
+                    <StatusChip status="warn" label={t("po.noCost.line")} />
+                  </View>
+                ) : null}
               </View>
               {edit ? (
                 <>
@@ -211,12 +275,7 @@ export default function PurchaseOrderScreen() {
                   <IconButton
                     icon="trash"
                     label={t("po.removeLine")}
-                    onPress={() => {
-                      const before = o.lines;
-                      set({ lines: o.lines.filter((x) => x.id !== l.id) });
-                      // «Отменить» 5 s (rule 5): the line back where it was
-                      toast.show(t("po.lineRemoved", { name: l.name }), localUndo(() => set({ lines: before })));
-                    }}
+                    onPress={() => removeLine(l)}
                   />
                 </>
               ) : (
