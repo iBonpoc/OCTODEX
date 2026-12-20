@@ -26,9 +26,10 @@ vi.mock("@/cloud/client", () => ({
   },
 }));
 
-import { gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, putSaved, rebuildOp, replayGutters, setNewDefaults, type GutterData } from "../src/modules/gutters/data";
+import { duplicateMeasurement, gutterData, guttersOps, K, loadGutters, measurementFromRow, measurementToDb, ownFields, putSaved, rebuildOp, replayGutters, setNewDefaults, type GutterData } from "../src/modules/gutters/data";
 import { newDefaultsFit, newDefaultsFromJson, type NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
 import type { RunAttrs } from "../src/modules/gutters/canvas/attrs";
+import { MODULE_CHOICES, newDsAttrs } from "../src/modules/gutters/settings";
 import type { DB } from "../src/data/types";
 import { markUndo } from "../src/data/undo";
 
@@ -56,9 +57,21 @@ describe("newDefaultsFromJson — what is read is used, or nothing", () => {
     expect(newDefaultsFromJson({ ds: { shape: "rect" } })).toEqual({ ds: { shape: "rect" } });
     for (const bad of [null, 1, "x", [], {}, { run: "k" }, { run: [] }, { other: {} }]) expect(newDefaultsFromJson(bad)).toBeUndefined();
   });
-  it("the column's size: 4 KB", () => {
+  it("the size the phone queues: below the column's 4 KB (security-check №3)", () => {
     expect(newDefaultsFit(ND)).toBe(true);
-    expect(newDefaultsFit({ run: { note: "x".repeat(5000) } as unknown as RunAttrs })).toBe(false);
+    expect(newDefaultsFit({ run: { note: "x".repeat(3600) } as unknown as RunAttrs })).toBe(false);
+  });
+  it("security-check №2: only plain values (a word, a number, yes / no); a downspout's own (outlet only, a chain…) never comes", () => {
+    expect(newDefaultsFromJson({ run: { profile: "k", size: { x: 1 }, list: [1], n: Number.NaN, story: 1, hidden: true } })).toEqual({ run: { profile: "k", story: 1, hidden: true } });
+    // a field the company's new one has as a group keeps a group (and only a group)
+    const like = newDsAttrs(MODULE_CHOICES) as unknown as Record<string, unknown>;
+    const group = Object.keys(like).find((k) => like[k] && typeof like[k] === "object" && !Array.isArray(like[k]));
+    if (group) {
+      expect(newDefaultsFromJson({ ds: { shape: "round", [group]: like[group] } })?.ds).toHaveProperty(group);
+      expect(newDefaultsFromJson({ ds: { shape: "round", [group]: "x" } })?.ds).not.toHaveProperty(group);
+    }
+    expect(newDefaultsFromJson({ ds: { shape: "round", outletOnly: true, chain: true, auto: true } })).toEqual({ ds: { shape: "round" } });
+    expect(newDefaultsFromJson({ run: { size: { x: 1 } } })).toBeUndefined();
   });
 });
 
@@ -105,6 +118,20 @@ describe("setNewDefaults — its own op", () => {
     expect(rebuildOp({ kind: K.mNewDefaults, payload: { id: "m1", newDefaults: null } }, st.db)).toEqual({ id: "m1", newDefaults: ND });
     expect(rebuildOp({ kind: K.mNewDefaults, payload: { id: "m1", newDefaults: ND } }, fakeStore().db)).toEqual({ id: "m1", newDefaults: null });
     expect(rebuildOp({ kind: K.mNewDefaults, payload: { id: "m9", newDefaults: ND } }, st.db)).toBeNull();
+  });
+});
+
+describe("code review №3: «Дублировать» — the copy draws its new ones as the original", () => {
+  it("the copy's row, then its own «Для новых …» op; none on the original — no op", () => {
+    const st = fakeStore({ ...M, newDefaults: ND });
+    let n = 0;
+    const r = duplicateMeasurement(st as never, "m1", () => `c${++n}`)!;
+    expect(st.ops.map((o) => o.kind)).toEqual([K.mSave, K.mNewDefaults]);
+    expect(st.ops[1]).toEqual({ kind: K.mNewDefaults, payload: { id: r.id, newDefaults: ND }, coalesceKey: `newDefaults:${r.id}` });
+    expect(gutterData(st.db).measurements.find((x) => x.id === r.id)?.newDefaults).toEqual(ND);
+    const plain = fakeStore();
+    duplicateMeasurement(plain as never, "m1", () => `c${++n}`);
+    expect(plain.ops.map((o) => o.kind)).toEqual([K.mSave]);
   });
 });
 

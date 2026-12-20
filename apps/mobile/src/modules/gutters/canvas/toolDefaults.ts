@@ -9,7 +9,7 @@
  * itself goes in a later PR (rule 16, step 2).
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { newDsAttrs, newRunAttrs, type Choices } from "../settings";
+import { MODULE_CHOICES, newDsAttrs, newRunAttrs, type Choices } from "../settings";
 import { changeDs, changeRun, type DsAttrs, type RunAttrs } from "./attrs";
 
 /** what one drawing sets for its new objects; a kind not set — the company's defaults */
@@ -101,15 +101,37 @@ export function adoptKept(local: NewDefaults, kept: NewDefaults | undefined, pho
 
 /** the size the server keeps (the column's check, migration 20261220200000): a bigger one is never queued */
 export const NEW_DEFAULTS_MAX_BYTES = 4096;
+/** the phone's own limit, below the server's (security-check №3: the server measures jsonb's text — with spaces — a little longer) */
+const PHONE_MAX_BYTES = 3500;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-/** what the measurement keeps, as read (the server's column, an op's payload, the phone's old key): only `run` / `ds` objects — nothing set → undefined */
+/** what one downspout IS (never passed to the next ones, `likeElement`) — not taken from a stored choice either */
+const OWN_DS = new Set(["outletOnly", "auto", "checkOk", "splashGuard", "chain", "outlet"]);
+/** a value's shape: a word / number / yes-no, a list, or a group */
+const shape = (x: unknown) => (Array.isArray(x) ? "list" : x === null ? "null" : typeof x === "number" ? (Number.isFinite(x) ? "number" : "bad") : typeof x);
+const SCALAR = new Set(["string", "number", "boolean"]);
+/**
+ * security-check №2: the words of a stored choice — a field the company's new gutter / downspout has keeps only its shape there (a size
+ * is a word, the elbows a group…); a field it has not — a plain value only. Anything else is left out, so a broken or foreign entry never
+ * reaches every new gutter of the company (and never breaks the drawing: a group where a word is expected)
+ */
+function plain(o: Record<string, unknown>, like: Record<string, unknown>, drop?: ReadonlySet<string>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(o).filter(([k, x]) => !drop?.has(k) && (k in like ? shape(x) === shape(like[k]) || (SCALAR.has(shape(x)) && like[k] === undefined) : SCALAR.has(shape(x)))));
+}
+let likeRun: Record<string, unknown> | null = null;
+let likeDs: Record<string, unknown> | null = null;
+/** what the measurement keeps, as read (the server's column, an op's payload, the phone's old key): only `run` / `ds` objects of plain
+ *  values — nothing set → undefined */
 export function newDefaultsFromJson(v: unknown): NewDefaults | undefined {
   if (!isObj(v)) return undefined;
-  const nd: NewDefaults = { ...(isObj(v.run) ? { run: v.run as unknown as RunAttrs } : {}), ...(isObj(v.ds) ? { ds: v.ds as unknown as DsAttrs } : {}) };
+  likeRun ??= newRunAttrs(MODULE_CHOICES, 1) as unknown as Record<string, unknown>;
+  likeDs ??= newDsAttrs(MODULE_CHOICES) as unknown as Record<string, unknown>;
+  const run = isObj(v.run) ? plain(v.run, likeRun) : null;
+  const ds = isObj(v.ds) ? plain(v.ds, likeDs, OWN_DS) : null;
+  const nd: NewDefaults = { ...(run && Object.keys(run).length ? { run: run as unknown as RunAttrs } : {}), ...(ds && Object.keys(ds).length ? { ds: ds as unknown as DsAttrs } : {}) };
   return hasAny(nd) ? nd : undefined;
 }
-/** within the column's size (utf-8 bytes of its JSON) */
-export const newDefaultsFit = (nd: NewDefaults): boolean => new TextEncoder().encode(JSON.stringify(nd)).length <= NEW_DEFAULTS_MAX_BYTES;
+/** within the size the phone queues (utf-8 bytes of its JSON; below the column's) */
+export const newDefaultsFit = (nd: NewDefaults): boolean => new TextEncoder().encode(JSON.stringify(nd)).length <= PHONE_MAX_BYTES;
 
 /** #4996: the phone's old key (before the measurement kept it) — read once, moved, removed */
 export const NEW_DEFAULTS_KEY = "octo.mod.gutters.newDefaults.v1";

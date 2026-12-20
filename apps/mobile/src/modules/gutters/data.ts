@@ -342,6 +342,8 @@ export function duplicateMeasurement(store: ModuleStore, ref: string, newId: () 
   const row: MeasurementRow = { ...c.m, updatedAt: at };
   if (!put(store.moduleOp(KEY, { kind: K.mSave, payload: { m: ownFields(c.m) }, apply: (d) => withGutterData(d, putMeasurement(row)), coalesceKey: c.m.id, made: [c.m.id] }))) return null;
   for (const e of c.elements) put(store.moduleOp(KEY, { kind: K.eSave, payload: { e: e as ElementRow & Record<string, unknown> }, apply: (d) => withGutterData(d, putElement(e)), coalesceKey: e.id, made: [e.id] }));
+  // #4996: the copy draws its new ones as the original does — «Для новых …» goes with it (its own op, after the row)
+  if (v.m.newDefaults) put(setNewDefaults(store, c.m.id, v.m.newDefaults));
   return { id: c.m.id, undo: undoAll(store, undos) };
 }
 

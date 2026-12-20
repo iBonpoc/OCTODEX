@@ -1652,20 +1652,25 @@ function DrawCanvas() {
    */
   const keptNd = mId ? gutterData(store.db).measurements.find((x) => x.id === mId)?.newDefaults : undefined;
   const keptKey = JSON.stringify(keptNd ?? null);
+  /** the measurement's choice as the store has it NOW (code review №1: a read may bring another device's while the phone's entry is read) */
+  const keptNow = useRef(keptNd);
+  keptNow.current = keptNd;
   const known = !!mId && gutterData(store.db).measurements.some((x) => x.id === mId);
   /** the measurement whose choice the screen holds now (adopted): writes go only after that */
   const adopted = useRef<string | null>(null);
   useEffect(() => {
     if (!mId || !known || adopted.current === mId) return;
     let on = true;
-    const kept = newDefaultsFromJson(JSON.parse(keptKey));
     void readDefaults(mId).then((old) => {
       if (!on) return;
+      const kept = newDefaultsFromJson(keptNow.current);
       const r = adoptKept(cur.current.newDef, kept, newDefaultsFromJson(old));
       adopted.current = mId;
       setNewDef(r.nd);
-      if (r.write) setNewDefaults(store, mId, r.nd);
-      if (old !== undefined) void storeDefaults(mId, {}); // the measurement keeps it now: the phone's entry goes
+      const queued = r.write ? setNewDefaults(store, mId, r.nd) !== null : false;
+      // the phone's entry goes once the measurement keeps a choice (its own, or this one queued) — not when nothing went (the module off:
+      // code review №2, the choice would be lost)
+      if (r.dropPhone && (kept || queued || !r.write)) void storeDefaults(mId, {});
     });
     return () => {
       on = false;

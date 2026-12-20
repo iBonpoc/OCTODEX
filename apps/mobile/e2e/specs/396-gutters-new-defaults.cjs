@@ -169,11 +169,25 @@ exports.run = async (h) => {
   h.expect(dsNew.attrs.size === "3x4", `the new downspout: 3×4 (${dsNew.attrs.size})`);
   h.expect((await dsOf()).find((x) => x.id === dsBefore.id).attrs.size === dsBefore.attrs.size && dsBefore.attrs.size !== "3x4", `the downspout put before: still ${dsBefore.attrs.size}`);
   await plateOpens("Downspout"); // the downspout just put is the picked one
-  // #4996: kept WITH THE MEASUREMENT (every phone, tablet, the office) — the measurement's row has it, and the phone's old key
-  // (before #4996) is not where it lives: wiped before the reload, the drawing's setting is still there
+  // #4996: kept WITH THE MEASUREMENT (every phone, tablet, the office) — the measurement's row has it
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || []).some((m) => m.newDefaults?.run?.color === "brown" && m.newDefaults?.ds?.size === "3x4"), KEY, { timeout: 8000 });
   h.expect(true, "#4996: the measurement keeps «Для новых» (brown gutters, 3×4 downspouts)");
-  await p.evaluate(() => localStorage.removeItem("octo.mod.gutters.newDefaults.v1"));
+  // a phone of an older build kept it in its own key: the measurement without it, the key with it — opened, it is moved into the
+  // measurement once and the key's entry goes (code review №4: the move itself checked)
+  const OLD = "octo.mod.gutters.newDefaults.v1";
+  const mid = await p.evaluate(([k, old]) => {
+    const v = JSON.parse(localStorage.getItem(k) || "null");
+    const m = v.db.moduleData.gutters.measurements.find((x) => x.newDefaults);
+    localStorage.setItem(old, JSON.stringify({ [m.id]: m.newDefaults }));
+    delete m.newDefaults;
+    localStorage.setItem(k, JSON.stringify(v));
+    return m.id;
+  }, [KEY, OLD]);
+  await p.reload();
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await p.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || []).find((m) => m.id === id)?.newDefaults?.run?.color === "brown", [KEY, mid], { timeout: 8000 });
+  await p.waitForFunction(([old, id]) => !(JSON.parse(localStorage.getItem(old) || "{}") || {})[id], [OLD, mid], { timeout: 8000 });
+  h.expect(true, "#4996: the older phone's entry is moved into the measurement and removed from the phone");
   // after a reload (the same measurement): still brown for new ones (kept with the measurement)
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });

@@ -25686,6 +25686,16 @@ select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{
                       '%new_defaults_check%', 'T783 ds not an object — refused');
 select tst.fails_like($q$update public.gutter_measurements set new_defaults = jsonb_build_object('run', jsonb_build_object('note', repeat('x', 5000))) where id = '9e783000-0000-4000-8000-000000000001'$q$,
                       '%new_defaults_check%', 'T783 over 4 KB — refused');
+:as_super
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T783 tech''s', 'a0000000-0000-0000-0000-000000000003');
+-- security-check №1: a tech of A — not the office's measurement (no lead, no address of his, not his): neither reads nor writes it;
+-- his own measurement — writes it (the row's rules, gutter_sees)
+:as_tech_a
+select tst.ok(tst.cnt($q$select new_defaults from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'$q$) = 0, 'T783 a tech does not read «Для новых» of a measurement not his');
+select tst.blocked($q$update public.gutter_measurements set new_defaults = '{"ds":{"shape":"round"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$, 'T783 a tech does not write it on a measurement not his');
+update public.gutter_measurements set new_defaults = '{"ds":{"shape":"round","size":"3"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000002';
+select tst.ok((select new_defaults -> 'ds' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000002') = '3', 'T783 a tech writes it on his own measurement');
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'$q$) = 0, 'T783 company B does not read A''s measurement');
 select tst.blocked($q$update public.gutter_measurements set new_defaults = null where id = '9e783000-0000-4000-8000-000000000001'$q$, 'T783 company B changes nothing of A''s');
