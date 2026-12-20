@@ -8,7 +8,7 @@
  * - the office reads the rules, cannot change them.
  * Finds things by testID; waits on what it checks.
  */
-const { openSetPage, setPick, openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters, canvasAt, doubleTap, dsMore, DS_MARK } = require("../gutters.cjs");
+const { openSetPage, setPick, openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters, canvasAt, doubleTap, dsMore, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -116,7 +116,7 @@ exports.run = async (h) => {
   await winSave(p); // the corner's window keeps it by «Сохранить» (DS §7.3)
 
   // a downspout: the rare fields
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(b.x + b.width * 0.25, y + 3);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout");
   await openAttrs();
@@ -142,7 +142,7 @@ exports.run = async (h) => {
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "after a reload: the downspout");
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   // #3809: after a reload the canvas still fits itself to the drawing (and on 820/1280 the column beside it lays out) — the mark's
   // place read at once was where it no longer was, the tap missed. Its place is read once it stands still (two frames alike) and the
   // canvas is under it

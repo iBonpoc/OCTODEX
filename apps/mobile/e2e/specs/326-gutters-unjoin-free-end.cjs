@@ -5,7 +5,7 @@
  * Since #4096 (spec 33 П35, правка 10.12) a joint of three has no «Разъединить» of one pair: its window has «Отсоединить
  * gutter» — a row per gutter (`corner-detach-<id>`), one end off the joint per press (the spec followed it: fix of #4096).
  */
-const { doubleTap, skipLength, canvasAt, enableGutters } = require("../gutters.cjs");
+const { doubleTap, skipLength, canvasAt, enableGutters, pickTool } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -82,7 +82,7 @@ exports.run = async (h) => {
   const x = { id: off, end: same(cur[xi].a, before[xi].a) ? 1 : 0 };
   const capAt = (id, end) => svg().locator(`[id="cap:${id}:${end}"]`).evaluate((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   // 1) pull the freed cap along its own gutter (towards the far end): the mark goes, the end moves
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   const xAt = await capAt(x.id, x.end), xFar = await capAt(x.id, 1 - x.end);
   const dx = xFar[0] - xAt[0], dy = xFar[1] - xAt[1], dl = Math.hypot(dx, dy);
   await stroke(xAt, [xAt[0] + (dx / dl) * 30, xAt[1] + (dy / dl) * 30]);
