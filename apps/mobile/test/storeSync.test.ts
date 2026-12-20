@@ -1078,6 +1078,8 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     assignVisit: (visitId: string, userIds: string[]) => unknown;
     setCompanyMaterialMarkup: (bps: number) => unknown;
     readNotices: () => void;
+    updateCustomer: (id: string, patch: { firstName?: string; name?: string }) => unknown;
+    setCustomerTags: (id: string, tagIds: string[]) => unknown;
   };
   const f = (r: Root<P>) => valueOf(r) as unknown as Full;
   /** #5001: the op of a real action fails «not now» three times over 10 minutes — stuck (the clock moved, not waited) */
@@ -1223,6 +1225,45 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     await settle();
     const item = (stored() as unknown as { op: { k: string }; touched?: object }[]).find((x) => x.op.k === "notice.read")!;
     expect(item.touched).toEqual({ notices: { [U(41)]: "keep" } });
+  });
+  it("#5001 (shift 66, Б): a stuck payment holds ALL the invoice's payments — another person's new one waits with it (the paid sum and the payments agree)", async () => {
+    const r = await start();
+    const inv = f(r).db.invoices.find((i) => i.totalCents > (i.paidCents ?? 0))!;
+    const before = { invoices: f(r).db.invoices, payments: f(r).db.payments };
+    f(r).recordPayment(inv.id, 100, "cash");
+    await settle();
+    await stuckNow(r);
+    void v(r).refresh();
+    await settle();
+    // the server has another person's payment of that invoice, not mine
+    const theirs = { id: U(51), invoiceId: inv.id, customerId: inv.customerId, amountCents: 500, method: "check", at: AGO };
+    server.loads.at(-1)!.resolve({ ...makeSeed(), invoices: before.invoices.map((i) => (i.id === inv.id ? { ...i, paidCents: (i.paidCents ?? 0) + 500 } : i)), payments: [theirs, ...before.payments] } as never);
+    await settle();
+    const d = f(r).db;
+    const paidSum = d.payments.filter((p) => p.invoiceId === inv.id).reduce((a, p) => a + p.amountCents, 0);
+    expect(d.payments.map((p) => p.id)).not.toContain(U(51));
+    expect(d.invoices.find((i) => i.id === inv.id)!.paidCents).toBe(paidSum);
+  });
+  it("#5001 (review of #4998 п.2): a client's edit refused, another edit of the client stuck — the client is the server's, not the refused edit", async () => {
+    const r = await start();
+    const { PermanentError } = await vi.importActual<typeof import("../src/cloud/ops")>("../src/cloud/ops");
+    const c = f(r).db.customers[0]!;
+    const server0 = makeSeed();
+    const sent = server.sends.length;
+    f(r).updateCustomer(c.id, { name: "Refused name" });
+    await settle();
+    for (let i = 0; i < 5 && server.sends.length === sent; i++) await pass(r);
+    server.sends.at(-1)!.d.reject(new PermanentError("changed on another phone", 409, "40001", "row_version_conflict"));
+    await settle();
+    f(r).setCustomerTags(c.id, []);
+    await settle();
+    await stuckNow(r);
+    expect(v(r).stuckOps.map((o) => o.kind)).toEqual(["customer.tags"]);
+    void v(r).refresh();
+    await settle();
+    server.loads.at(-1)!.resolve(server0 as never);
+    await settle();
+    expect(f(r).db.customers.find((x) => x.id === c.id)?.name).toBe(server0.customers.find((x) => x.id === c.id)?.name);
   });
   it("an op that can still go holds the reload, as before", async () => {
     seedOutbox(ev("X", 1, { stuck: true, fails: 3, failSince: AGO }), ev("Y", 2));

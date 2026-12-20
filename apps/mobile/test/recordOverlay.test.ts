@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DB } from "../src/data/types";
 import type { OwnedItem, Touched } from "../src/data/outboxOwner";
-import { keepQueuedRecords, mergeTouched, touchedBy } from "../src/data/recordOverlay";
+import { keepQueuedRecords, mergeTouched, readGateCodes, touchedBy } from "../src/data/recordOverlay";
 import { coalesced } from "../src/data/outboxCoalesce";
 
 /** #4984 + #5001 (К1): the core records my waiting ops changed are shown as the phone has them over a read — all of an op's together. */
@@ -105,17 +105,43 @@ describe("a read from the server under my queued ops (their touched records)", (
     const read = db({ customers: [row(1, "server")] });
     expect(keepQueuedRecords(read, db({ customers: [row(1, "phone")] }), [], me)).toBe(read);
   });
-  it("review of #4998: a property's gate code is always the read's — after a restart (none on the phone) and outside the window (none in the read)", () => {
+  describe("review of #4998: a property's gate code is the read's (property_secrets under RLS), never the phone's copy", () => {
     const op = { k: "property.update", id: U(7), city: "x" };
-    // after a restart the phone's copy has no code (memory only): the tech still sees the read's
-    const restarted = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server", gateCode: "1234" }] }), db({ properties: [{ id: U(7), v: "phone" }] }), [q("a", op, { properties: k(7) })], me);
-    expect((restarted as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "phone", gateCode: "1234" }]);
-    // yesterday's copy holds a code the read no longer gives (out of can_see_gate_code's window): not shown
-    const outside = keepQueuedRecords(db({ properties: [{ id: U(7), v: "server" }] }), db({ properties: [{ id: U(7), v: "phone", gateCode: "1234" }] }), [q("a", op, { properties: k(7) })], me);
-    expect((outside as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "phone" }]);
-    // made on the phone, not on the server yet: no code until the read gives one
-    const made = keepQueuedRecords(db({ properties: [] }), db({ properties: [{ id: U(7), v: "new", gateCode: "1" }] }), [q("a", { k: "property.save", property: { id: U(7) } }, { properties: k(7) })], me);
-    expect((made as unknown as { properties: object[] }).properties).toEqual([{ id: U(7), v: "new" }]);
+    const props = (d: DB) => (d as unknown as { properties: object[] }).properties;
+    it("after a restart (the phone's copy has none — memory only): the tech still sees the read's", () => {
+      expect(props(keepQueuedRecords(db({ properties: [{ id: U(7), v: "server", gateCode: "1234" }] }), db({ properties: [{ id: U(7), v: "phone" }] }), [q("a", op, { properties: k(7) })], me))).toEqual([{ id: U(7), v: "phone", gateCode: "1234" }]);
+    });
+    it("yesterday's copy holds a code the read no longer gives (out of can_see_gate_code's window): not shown", () => {
+      expect(props(keepQueuedRecords(db({ properties: [{ id: U(7), v: "server" }] }), db({ properties: [{ id: U(7), v: "phone", gateCode: "1234" }] }), [q("a", op, { properties: k(7) })], me))).toEqual([{ id: U(7), v: "phone" }]);
+    });
+    it("made on the phone, not on the server yet: no code until the read gives one", () => {
+      expect(props(keepQueuedRecords(db({ properties: [] }), db({ properties: [{ id: U(7), v: "new", gateCode: "1" }] }), [q("a", { k: "property.save", property: { id: U(7) } }, { properties: k(7) })], me))).toEqual([{ id: U(7), v: "new" }]);
+    });
+    it("shift 66 п.2: the code I typed still waits (property.gate) — mine stays, also on a new address", () => {
+      const gate = q("b", { k: "property.gate", id: U(7), code: "9999" }, { properties: k(7) });
+      expect(props(keepQueuedRecords(db({ properties: [] }), db({ properties: [{ id: U(7), v: "new", gateCode: "9999" }] }), [q("a", { k: "property.save", property: { id: U(7) } }, { properties: k(7) }), gate], me))).toEqual([{ id: U(7), v: "new", gateCode: "9999" }]);
+    });
+    it("shift 66 п.1: the plan parked (the phone's copy whole) — the codes are the read's, my waiting one mine", () => {
+      const kept = db({ properties: [{ id: U(7), v: "phone", gateCode: "old" }, { id: U(8), v: "phone", gateCode: "typed" }, { id: U(9), v: "phone" }] });
+      const read = db({ properties: [{ id: U(7), v: "server" }, { id: U(8), v: "server", gateCode: "server" }, { id: U(9), v: "server", gateCode: "4321" }] });
+      expect(props(readGateCodes(kept, read, [q("a", { k: "property.gate", id: U(8), code: "typed" }, { properties: k(8) })], me))).toEqual([{ id: U(7), v: "phone" }, { id: U(8), v: "phone", gateCode: "typed" }, { id: U(9), v: "phone", gateCode: "4321" }]);
+    });
+  });
+  it("shift 66 (Б): a held job holds ALL its lines — another person's new line waits with it; another job's line is the read's", () => {
+    const phone = db({ jobs: [row(13, "sum $50")], jobLines: [{ id: U(30), jobId: U(13), v: "mine" }] });
+    const read = db({ jobs: [row(13, "sum $70")], jobLines: [{ id: U(31), jobId: U(13), v: "theirs" }, { id: U(32), jobId: U(14), v: "other job" }] });
+    const out = keepQueuedRecords(read, phone, [q("a", { k: "jobLine.save" }, { jobLines: k(30), jobs: k(13) })], me);
+    expect([vs(out, "jobs"), vs(out, "jobLines")]).toEqual([["sum $50"], ["other job", "mine"]]);
+  });
+  it("shift 66 (Б): a cold phone (the sum not on it) hides nothing", () => {
+    const read = db({ invoices: [row(8, "server")], payments: [{ id: U(9), invoiceId: U(8), v: "theirs" }] });
+    expect(keepQueuedRecords(read, db({}), [q("a", { k: "payment.record" }, { invoices: k(8) })], me)).toBe(read);
+  });
+  it("review of #4998 п.2: a record of a refused op of this run (dropped) is the read's, the others still laid over", () => {
+    const phone = db({ customers: [row(1, "refused edit"), row(2, "phone")] });
+    const read = db({ customers: [row(1, "server"), row(2, "server")] });
+    const out = keepQueuedRecords(read, phone, [q("a", { k: "customer.tags" }, { customers: k(1, 2) })], me, [{ customers: k(1) }]);
+    expect(vs(out, "customers")).toEqual(["server", "phone"]);
   });
   it("laid over a copy already laid over (the phone's copy as the next read) — the same", () => {
     const phone = db({ customers: [row(1, "phone")], tasks: [row(5, "new")] });

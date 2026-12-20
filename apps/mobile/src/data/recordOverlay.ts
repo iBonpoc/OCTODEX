@@ -10,6 +10,9 @@
  * 7894800813; the director's conditions (shift 65): by reference only, ids only in the queue, an item without `touched` (queued by
  * an older build or outside `mutate`) — nothing is laid over (as before #4984).
  *
+ * A held sum holds all its parts (`PARTS`, shift 66): an invoice — all its payments, a job — all its lines; another person's new
+ * part waits with my op (the paid amount equals the payments, rule 8). A record of an op of mine refused / dropped / taken back
+ * in this run is the read's (`dropped`): the phone's copy may carry the refused change.
  * The last op of mine about a record (the queue's order) decides: a removal — out of the read; any other — the phone's copy (made
  * on the phone and not on the server yet — added); not on the phone at all — as read (a phone that has not read the company yet must
  * not lose it). What goes to the server does not change. Refused / dropped / taken back — the op leaves the queue and its records
@@ -81,11 +84,14 @@ const NO_RECORD = new Set(["me.location"]);
  * Fields only the read may say, never the phone's copy (review of #4998 by shift 65): a property's gate code comes from
  * property_secrets under RLS (`can_see_gate_code`, the visit's window) and lives in memory only (store.tsx `splitGateCodes`) —
  * after a restart the phone's copy has none (a tech would lose it), and a copy from yesterday would show it outside the window.
+ * Except a code of mine still waiting (`property.gate`, review of #4998 by shift 66 п.2): the one I typed stays until it goes.
  */
 const READ_ONLY: { [list: string]: readonly string[] } = { properties: ["gateCode"] };
-function withReadOnly(list: string, mine: unknown, read: unknown): unknown {
+function withReadOnly(list: string, mine: unknown, read: unknown, own: ReadonlySet<string>): unknown {
   const fields = READ_ONLY[list];
   if (!fields || !mine || typeof mine !== "object") return mine;
+  const id = idOf(mine);
+  if (id && own.has(id)) return mine;
   const out: Record<string, unknown> = { ...(mine as Record<string, unknown>) };
   for (const f of fields) {
     const v = read && typeof read === "object" ? (read as Record<string, unknown>)[f] : undefined;
@@ -95,12 +101,47 @@ function withReadOnly(list: string, mine: unknown, read: unknown): unknown {
   const same = fields.every((f) => out[f] === (mine as Record<string, unknown>)[f]) && Object.keys(out).length === Object.keys(mine as object).length;
   return same ? mine : out;
 }
+/** the properties whose gate code I typed and it still waits */
+const ownGates = (mine: readonly OwnedItem[]) =>
+  new Set(mine.flatMap((it) => (it.op.k === "property.gate" && typeof it.op.id === "string" ? [it.op.id.toLowerCase()] : [])));
 
-export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null): DB {
+/**
+ * #4998 review by shift 66 п.1: the company plan parked (`keepWhilePlanParked` keeps the phone's copy whole) — the gate codes are
+ * still the read's (but my own waiting one).
+ */
+export function readGateCodes(kept: DB, read: DB, outbox: readonly OwnedItem[], who: Owner | null): DB {
+  const own = ownGates(mineOf(outbox, who));
+  const byId = new Map<string, unknown>();
+  for (const r of read.properties ?? []) { const id = idOf(r); if (id) byId.set(id, r); }
+  let changed = false;
+  const properties = (kept.properties ?? []).map((r) => {
+    const laid = withReadOnly("properties", r, byId.get(idOf(r) ?? ""), own) as typeof r;
+    if (laid !== r) changed = true;
+    return laid;
+  });
+  return changed ? { ...kept, properties } : kept;
+}
+
+/**
+ * A sum and what it is made of (#5001, the director of shift 66: «держать все оплаты счёта и все строки работы вместе»): while
+ * the sum is held as the phone has it, so are ALL its parts — the phone's ones shown, another person's new one hidden until my
+ * op goes — so the invoice's paid amount always equals its payments, the job's sum its lines (rule 8).
+ */
+const PARTS: readonly { sum: string; parts: string; fk: string }[] = [
+  { sum: "invoices", parts: "payments", fk: "invoiceId" },
+  { sum: "jobs", parts: "jobLines", fk: "jobId" },
+];
+
+/**
+ * `dropped` — the records of my ops refused or dropped in this run (store.tsx): the phone's copy of them may carry the refused
+ * change (a client's edit refused, another edit of the client stuck) — the read's, never the phone's (review of #4998 п.2).
+ */
+export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null, dropped: readonly Touched[] = []): DB {
   const mine = mineOf(outbox, who).filter((it) => !OWN_LAYER.has(it.op.k) && !NO_RECORD.has(it.op.k));
   // an item of mine whose records are not known (an older build queued it): its traces are in the phone's rows — nothing is laid
   // over while it waits (as before #4984)
   if (mine.some((it) => !it.touched)) return next;
+  const own = ownGates(mine);
   const last = new Map<string, Map<string, "keep" | "gone">>();
   for (const it of mine)
     for (const [list, acts] of Object.entries(it.touched!)) {
@@ -108,14 +149,36 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
       for (const [id, act] of Object.entries(acts)) m.set(id.toLowerCase(), act);
       last.set(list, m);
     }
-  if (!last.size) return next;
-  let out: DB | null = null;
+  for (const t of dropped) for (const [list, acts] of Object.entries(t)) for (const id of Object.keys(acts)) last.get(list)?.delete(id.toLowerCase());
+  if (![...last.values()].some((m) => m.size)) return next;
   const n = next as unknown as Rec;
   const p = prev as unknown as Rec;
+  // a held sum: all its parts with it (the phone's — kept; one only in the read — hidden while my op waits)
+  for (const { sum, parts, fk } of PARTS) {
+    const held = last.get(sum);
+    const phoneSums = p[sum];
+    if (!held || !Array.isArray(phoneSums)) continue;
+    const sums = new Set<string>();
+    for (const r of phoneSums) { const id = idOf(r); if (id && held.get(id) === "keep") sums.add(id); }
+    if (!sums.size) continue;
+    const fkOf = (r: unknown) => { const v = r && typeof r === "object" ? (r as Rec)[fk] : undefined; return typeof v === "string" ? v.toLowerCase() : undefined; };
+    const m = last.get(parts) ?? new Map<string, "keep" | "gone">();
+    const phoneParts = new Set<string>();
+    for (const r of Array.isArray(p[parts]) ? (p[parts] as unknown[]) : []) {
+      const id = idOf(r); const f = fkOf(r);
+      if (id && f && sums.has(f)) { phoneParts.add(id); if (!m.has(id)) m.set(id, "keep"); }
+    }
+    for (const r of Array.isArray(n[parts]) ? (n[parts] as unknown[]) : []) {
+      const id = idOf(r); const f = fkOf(r);
+      if (id && f && sums.has(f) && !phoneParts.has(id) && !m.has(id)) m.set(id, "gone");
+    }
+    if (m.size) last.set(parts, m);
+  }
+  let out: DB | null = null;
   for (const [list, acts] of last) {
     const read = n[list];
     const phoneList = p[list];
-    if (!Array.isArray(read) || !Array.isArray(phoneList)) continue;
+    if (!acts.size || !Array.isArray(read) || !Array.isArray(phoneList)) continue;
     const phone = new Map<string, unknown>();
     for (const r of phoneList) { const id = idOf(r); if (id && acts.has(id)) phone.set(id, r); }
     const inRead = new Set<string>();
@@ -128,12 +191,12 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
       if (acts.get(id) === "gone") { changed = true; continue; } // the removal still waits: not back with the read
       const mine = phone.get(id);
       if (mine === undefined) { kept.push(r); continue; } // not on the phone at all (it has not read the company yet): as read
-      const laid = withReadOnly(list, mine, r);
+      const laid = withReadOnly(list, mine, r, own);
       if (laid !== r) changed = true;
       kept.push(laid);
     }
     // made on the phone, not on the server yet
-    for (const [id, r] of phone) if (!inRead.has(id) && acts.get(id) !== "gone") { kept.push(withReadOnly(list, r, undefined)); changed = true; }
+    for (const [id, r] of phone) if (!inRead.has(id) && acts.get(id) !== "gone") { kept.push(withReadOnly(list, r, undefined, own)); changed = true; }
     if (changed) out = { ...(out ?? next), [list]: kept } as DB;
   }
   return out ?? next;

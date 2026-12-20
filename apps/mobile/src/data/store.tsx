@@ -86,7 +86,7 @@ import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
+import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -96,7 +96,7 @@ import { companyToday, setZone } from "@/features/zone";
 import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
-import { keepQueuedRecords, touchedBy } from "./recordOverlay";
+import { keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
 import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
@@ -979,6 +979,11 @@ export function StoreProvider({
   /** «Доп. работы»: a save of this change order still waits in this phone's queue (spec 82 §4.4: then no row_version is sent) */
   const ownSaveWaits = (coId: string) => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck && o.op.k === "co.save" && o.op.id === coId);
   // #808 (spec 85): a module's changes parked until the module is usable again hold neither the read nor anything else
+  /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back) */
+  const droppedTouched = () => {
+    const inQueue = new Set(outboxRef.current.map((x) => x.id));
+    return [...runTouched.current].filter(([id]) => !inQueue.has(id)).map(([, t]) => t);
+  };
   const pendingLive = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).some((o) => !o.stuck);
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
   const inFlight = useRef<string | null>(null);
@@ -1010,6 +1015,9 @@ export function StoreProvider({
   const settingsStale = useRef(new Set<string>());
   /** ops dropped on a conflict: their «Отменить» does nothing (review #374 №2) */
   const deadOps = useRef(new Set<string>());
+  /** #5001: the records of my ops queued in this run (touched), until sent — one gone from the queue unsent (refused, dropped,
+   *  taken back) leaves its records to the read (recordOverlay `dropped`) */
+  const runTouched = useRef(new Map<string, Touched>());
   /** #1265: a waiting module op folded into a later one (coalesceKey) — older id → the id that carries it now */
   const foldedInto = useRef(new Map<string, string>());
   /** the ops whose action was taken back (#1265: a later op folded over one of them restores it no more) */
@@ -1072,7 +1080,7 @@ export function StoreProvider({
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
         // #4984 / #5001: the core records my waiting ops changed — the phone's copy, all of an op's records together (a stuck edit does
         // not vanish, a removal does not come back, a payment keeps its invoice); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
-        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? base : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
+        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, droppedTouched()), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
@@ -1299,6 +1307,7 @@ export function StoreProvider({
           opPause.current.delete(item.id);
           answered();
           outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+          runTouched.current.delete(item.id); // sent: its records are the server's now, not a dropped one's
           setOutbox(outboxRef.current);
           // #1431: the cloud refused a photo's file — the photo says so (and why); taken — the mark goes
           if (sent?.photo) {
@@ -1684,9 +1693,11 @@ export function StoreProvider({
         // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
         const touched = touchedBy(prev, next);
         const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}) };
+        if (touched) runTouched.current.set(oid, touched);
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
           replaced = outboxRef.current[at]!;
+          runTouched.current.delete(replaced.id); // folded into this one (its records go on with it), not dropped
           keepTakenBack({ op: replaced.op }, {});
           foldedInto.current.set(replaced.id, oid);
           outboxRef.current = outboxRef.current.map((x, i) => (i === at ? coalesced(replaced!, item) : x));
