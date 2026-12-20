@@ -25115,7 +25115,8 @@ insert into public.properties (id, company_id, customer_id, address_line1, addre
 -- 1: the office's estimate (not the salesman's deal); 2: the salesman's own (created_by = sales_a); both already sent, with a live link
 insert into public.estimates (id, company_id, customer_id, property_id, title, created_by, status) values
   ('0e484600-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 office', 'a0000000-0000-0000-0000-000000000002', 'sent'),
-  ('0e484600-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 own', 'a0000000-0000-0000-0000-000000000005', 'sent');
+  ('0e484600-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 own', 'a0000000-0000-0000-0000-000000000005', 'sent'),
+  ('0e484600-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'c4846000-0000-4000-8000-000000000001', 'd4846000-0000-4000-8000-000000000001', 'T4846 office draft', 'a0000000-0000-0000-0000-000000000002', 'draft');
 select tst.set_token('0e484600-0000-4000-8000-000000000001', 't4846-office-token-aaaaaaaaaaaa');
 select tst.set_token('0e484600-0000-4000-8000-000000000002', 't4846-own-token-bbbbbbbbbbbbbbb');
 :as_sales_a
@@ -25128,6 +25129,13 @@ select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000002') = 't4
 -- the text is the same as for an estimate that does not exist (nothing about whose it is)
 select tst.fails_like($q$select public.estimate_link('0e484600-0000-4000-8000-0000000000ff')$q$, '%only the office or the director manages the client link%',
   'T4846 a missing estimate: the same refusal');
+-- the refusal comes BEFORE any write: another's draft stays a draft, and the phone's own token (p_token) is not stored
+select tst.fails_like($q$select public.send_estimate('0e484600-0000-4000-8000-000000000003', 't4846-sales-own-token-cccccccc')$q$, '%only the office or the director sends an estimate%',
+  'T4846 a salesman sending another''s draft with his own token: refused');
+:as_super
+select tst.ok((select status = 'draft' from public.estimates where id = '0e484600-0000-4000-8000-000000000003')
+          and not exists (select 1 from app.estimate_tokens where estimate_id = '0e484600-0000-4000-8000-000000000003'),
+  'T4846 … nothing was written: still a draft, no link stored');
 :as_office_a
 select tst.ok(public.estimate_link('0e484600-0000-4000-8000-000000000001') = 't4846-office-token-aaaaaaaaaaaa', 'T4846 the office still gets any link (estimate_link)');
 select tst.ok(public.send_estimate('0e484600-0000-4000-8000-000000000001') = 't4846-office-token-aaaaaaaaaaaa', 'T4846 the office still gets any link (send_estimate)');
