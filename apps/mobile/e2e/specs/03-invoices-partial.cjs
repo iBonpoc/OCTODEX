@@ -16,7 +16,9 @@ exports.run = async (h) => {
     // «Принять оплату · $N» — the main step under the header (MainStep, its testID on the button)
     await h.page.getByTestId("invoice-take-payment").locator("visible=true").first().click();
     await h.sheet().locator('input[inputmode="decimal"]').fill(amount);
-    await h.sheet().getByRole("radio", { name: method }).click();
+    // #4858 PR3б-2: «Способ ⌄» is a menu (SelectField), was a segment of four
+    await h.page.getByTestId("pay-method-button").locator("visible=true").last().click();
+    await h.page.getByTestId(`pay-method-${{ Zelle: "zelle", "Чек": "check", "Наличные": "cash" }[method]}`).locator("visible=true").last().click();
     await h.sheet().getByRole("button", { name: /Записать/ }).click();
     // #2212: the receipt at once, in the same sheet — «Готово» closes it
     await h.page.getByTestId("pay-receipt").last().waitFor({ timeout: 5000 });

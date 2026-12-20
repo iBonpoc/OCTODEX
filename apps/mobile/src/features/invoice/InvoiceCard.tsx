@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { paymentWayName } from "@/features/payments/payWays";
 import { openThen } from "@/features/sendOrder";
 import { recordLine } from "@/ui/recordLine";
 import { findJob } from "@/data/jobs";
@@ -9,7 +10,7 @@ import { canOpen } from "@/nav/roles";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Invoice } from "@/data/types";
-import { useI18n, type DictKey } from "@/i18n";
+import { useI18n } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
 import { invoiceChip } from "@/features/ContractStatement";
 import { invoiceHeadFact } from "@/features/invoice/invoiceNext";
@@ -242,7 +243,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       figure={money(paid ? inv.paidCents : balance)}
       note={(paid
         ? // paid: how it came in — the day is the head's (design review #4015 PR 4: «Остаток по работе» under a paid sum read as «still owed»)
-          [lastPayment ? t(`pay.${lastPayment.method}` as DictKey) : undefined]
+          [lastPayment ? paymentWayName(lastPayment, t) : undefined]
         : [
         invoiceTitle(inv, t),
         !paid && inv.paidCents > 0 ? `${t("card.fig.total")} ${money(inv.totalCents)}` : undefined,
@@ -340,7 +341,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
               compact
               testID={`invoice-receipt-${p.id}`}
               lead={{ icon: "dollar" }}
-              title={t(`pay.${p.method}` as DictKey)}
+              title={paymentWayName(p, t)}
               subtitle={[p.receiptNumber ?? t("rcpt.pendingNumber"), day(p.at), p.reference ? (p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference) : undefined].filter(Boolean).join(" · ")}
               value={money(p.amountCents)}
               onPress={() => router.push(`/receipt/${p.id}`)}

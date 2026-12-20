@@ -4,7 +4,7 @@
  * nothing covers the drawing, the blink is all. Reduce motion: no blink, the sheet at once. The blink is read from the drawing itself
  * (the downspout's mark flips its fill), the times on the page's own clock. Every view. Finds things by testID / stored elements.
  */
-const { skipLength, pastDoubleTap, enableGutters } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, enableGutters, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -38,7 +38,7 @@ exports.run = async (h) => {
 
   /** puts a downspout at `x` on the gutter and records, on the page's clock: each change of the drawing's marks, and when the sheet showed */
   const put = async (x) => {
-    await tid("draw-tool-ds").getByRole("button").click();
+    await pickTool(p, "ds");
     await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-tool-ds"] [aria-pressed="true"]')].length > 0, null, { timeout: 3000 });
     await pastDoubleTap(p);
     const at = [a[0] + (b[0] - a[0]) * x, a[1]]; // on the gutter as drawn (the view is not moved in this spec)
@@ -84,7 +84,7 @@ exports.run = async (h) => {
 
   // a tap right after putting one: its sheet does not come over what that tap does
   if (phone) {
-    await tid("draw-tool-ds").getByRole("button").click();
+    await pickTool(p, "ds");
     await pastDoubleTap(p);
     await p.mouse.click(a[0] + (b[0] - a[0]) * 0.7, a[1]);
     await count("downspout", 2);

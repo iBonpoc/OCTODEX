@@ -1,5 +1,5 @@
 /**
- * e2e 512 — #2156 (founder 18.11: меню «⋯» — «Весь рисунок, Свойства, Где панель, Слои, Удалить замер»; «„Где панель“ нужно
+ * e2e 512 — #2156 (founder 18.11: меню «⋯» — «Весь рисунок, Свойства, Где панель, Слои, Удалить замер»; с #4793 «Свойства» из «⋯» ушли; «„Где панель“ нужно
  * убрать. Зачем она там?»). Every view.
  * - «⋯» on the canvas of a saved measurement: «Весь рисунок», «Слои…», «Удалить замер» are there, «Где панель» is not;
  * - the toolbar still moves — by its grip (e2e 171); its kept place still comes back (nothing about the place is lost).
@@ -35,7 +35,7 @@ exports.run = async (h) => {
   const all = names.map((x) => x.trim()).join(" | ");
   h.expect(!/Где панель/.test(all), `no «Где панель» (${all})`); // i18n-old: ok — the removed item must be gone
   h.expect(!/Весь рисунок/.test(all) && /Слои/.test(all) && /Удалить замер/.test(all), `«Весь рисунок» is a button now (#4750); the rest stays: «Слои…», «Удалить замер» (${all})`);
-  // #4750: five flat rows — no «Расставить downspout», no two rows for the link («Клиент…» is one)
-  h.expect(/Свойства/.test(all) && /Клиент…/.test(all) && !/Расставить|Привязать к другому|Отвязать/.test(all), `«Свойства», «Клиент…»; no «Расставить downspout», no relink / unlink rows (${all})`); // i18n-old: ok — the removed item must be gone
+  // #4750, #4793: flat rows — no «Расставить downspout», no two rows for the link («Клиент…» is one), no «Свойства» (the window of the new ones is a press on the chosen tool)
+  h.expect(!/Свойства|Как рисовать новые/.test(all) && /Клиент…/.test(all) && !/Расставить|Привязать к другому|Отвязать/.test(all), `«Свойства», «Клиент…»; no «Расставить downspout», no relink / unlink rows (${all})`); // i18n-old: ok — the removed item must be gone
   await h.shot("menu");
 };

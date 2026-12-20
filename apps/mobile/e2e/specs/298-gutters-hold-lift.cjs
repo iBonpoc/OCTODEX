@@ -4,7 +4,7 @@
  * nothing in the drawing. A quick drag from the same end with «Желоб» is still drawing. Every view. (The tick itself is a phone's:
  * the logic of what is picked is test/gutterLift.test.ts.)
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
@@ -59,7 +59,7 @@ exports.run = async (h) => {
   for (const r of before) h.expect(JSON.stringify(mid.find((x) => x.id === r.id)) === JSON.stringify(r), `gutter ${r.id.slice(0, 4)}: the release of the hold changed nothing (geom and attrs)`);
 
   // a quick drag from the same end with «Желоб» is still drawing: a new gutter from it
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await stroke(aEnd, [aEnd[0], aEnd[1] + 60]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 3, KEY, { timeout: 8000 });
 };

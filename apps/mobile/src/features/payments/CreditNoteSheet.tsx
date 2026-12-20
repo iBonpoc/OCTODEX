@@ -8,6 +8,7 @@
  * when the client has an open invoice, else «Вернуть». Offline — the actions are inactive with words why (rule 6; the doors
  * are the server's only). The server decides; the sheet shows our words for its answer (cn.err.*).
  */
+import { paymentWayName } from "@/features/payments/payWays";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -132,7 +133,7 @@ export function CreditNoteSheet({
 
   const payLabel = (id: string) => {
     const p = sources.find((x) => x.payment.id === id)!.payment;
-    return [t(`pay.${p.method}` as DictKey), p.reference && p.reference !== "stripe-simulated" ? p.reference : undefined, money(p.amountCents), day(p.at)].filter(Boolean).join(" · ");
+    return [paymentWayName(p, t), p.reference && p.reference !== "stripe-simulated" ? p.reference : undefined, money(p.amountCents), day(p.at)].filter(Boolean).join(" · ");
   };
 
   return (

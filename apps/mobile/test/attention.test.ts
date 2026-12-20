@@ -126,7 +126,8 @@ describe("unit:attention — «no reply N days» estimate by role (#2932)", () =
     const db = makeSeed();
     const e0 = db.estimates[0];
     const sentAt = new Date(NOW - 20 * 86400000).toISOString();
-    return { ...db, estimates: [{ ...e0, status: "sent", sentAt, validUntil: undefined, linkRevokedAt: undefined }, ...db.estimates.slice(1)] } as DB;
+    // no deposit asked: an unpaid deposit is its own line (#4989 п.3, attentionDeposit.test.ts), never «Без ответа» next to it
+    return { ...db, estimates: [{ ...e0, status: "sent", sentAt, validUntil: undefined, linkRevokedAt: undefined, depositCents: 0 }, ...db.estimates.slice(1)] } as DB;
   };
   const estOf = (role: Role) => {
     const db = sentDb();

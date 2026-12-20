@@ -5,7 +5,7 @@
  * - Настройки Gutters: no «Вынос крыши» any more (#4463, founder 16.12 — it was read nowhere).
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { openProps, skipLength, sheetGone, enableGutters } = require("../gutters.cjs");
+const { openProps, skipLength, sheetGone, enableGutters, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -32,7 +32,7 @@ exports.run = async (h) => {
   h.expect((await words()).length >= 1, "a length word is on the canvas");
   // a downspout on the run (the downspout tool, a tap on the run): its mark (a square or a disc by its kind, #4157) is found by `mark-<id>`
   const run0 = await svg().locator("line:not([id^=halo])").first().evaluate((l) => { const r = l.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(run0[0], run0[1]);
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length >= 1, null, { timeout: 5000 });
   if (!wide) {
@@ -72,7 +72,7 @@ exports.run = async (h) => {
   await pressEscUntilClosed(p);
   await sheetGone(p);
   h.expect((await p.getByTestId("draw-tool-line").count()) === 1, "the toolbar is there");
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await p.mouse.click(run0[0], run0[1]);
   if (!wide) await openProps(p);
   await tid("attr-panel").waitFor({ timeout: 5000 });
@@ -81,7 +81,7 @@ exports.run = async (h) => {
   // «Водосток» brings the layer back
   if (!wide) await pressEscUntilClosed(p);
   await sheetGone(p).catch(() => {});
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length >= 1, null, { timeout: 5000 });
   h.expect(true, "the downspout tool shows the downspouts again");
 

@@ -10,7 +10,7 @@ import { clientPropertyFor, existingClientFor } from "@/features/leads";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
-import { autoApplyOrder } from "@octo/estimating-engine";
+import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -86,7 +86,7 @@ import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
+import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -96,6 +96,7 @@ import { companyToday, setZone } from "@/features/zone";
 import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
+import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
 import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
@@ -978,6 +979,21 @@ export function StoreProvider({
   /** «Доп. работы»: a save of this change order still waits in this phone's queue (spec 82 §4.4: then no row_version is sent) */
   const ownSaveWaits = (coId: string) => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck && o.op.k === "co.save" && o.op.id === coId);
   // #808 (spec 85): a module's changes parked until the module is usable again hold neither the read nor anything else
+  /** #5001 (review of shift 66 №2): the records of my ops sent after a read began (that read does not have them); the log keeps what a
+   *  read still on its way may need — up to 200 sends */
+  const sentSince = (n: number) => {
+    const out = sentLog.current.filter((x) => x.n > n).map((x) => x.t);
+    if (sentLog.current.length > 200) sentLog.current = sentLog.current.slice(-200);
+    return out;
+  };
+  /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back, sent by another tab) —
+   *  once: the read that lays them over makes the phone's copy clean, so they are forgotten then (second review №1) */
+  const takeDropped = () => {
+    const inQueue = new Set(outboxRef.current.map((x) => x.id));
+    const gone = [...runTouched.current].filter(([id]) => !inQueue.has(id));
+    for (const [id] of gone) runTouched.current.delete(id);
+    return gone.map(([, t]) => t);
+  };
   const pendingLive = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).some((o) => !o.stuck);
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
   const inFlight = useRef<string | null>(null);
@@ -1009,6 +1025,13 @@ export function StoreProvider({
   const settingsStale = useRef(new Set<string>());
   /** ops dropped on a conflict: their «Отменить» does nothing (review #374 №2) */
   const deadOps = useRef(new Set<string>());
+  /** #5001: the records of my ops queued in this run (touched), until sent — one gone from the queue unsent (refused, dropped,
+   *  taken back) leaves its records to the read (recordOverlay `dropped`) */
+  const runTouched = useRef(new Map<string, Touched>());
+  /** #5001 (review of shift 66 №2): my ops sent while a read was on its way — that read was taken before they arrived (a payment would
+   *  vanish from it, and be taken again): their records stay the phone's for it. Numbered; a read takes the ones after its start */
+  const sentLog = useRef<{ n: number; t: Touched }[]>([]);
+  const sentSeq = useRef(0);
   /** #1265: a waiting module op folded into a later one (coalesceKey) — older id → the id that carries it now */
   const foldedInto = useRef(new Map<string, string>());
   /** the ops whose action was taken back (#1265: a later op folded over one of them restores it no more) */
@@ -1037,6 +1060,7 @@ export function StoreProvider({
     if (stale(gen)) return;
     setLoading(true);
     const askedRole = company.role;
+    const sentBefore = sentSeq.current;
     try {
       // #4725: a failed read of the plan keeps the plan the phone knew
       const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId), dbRef.current);
@@ -1069,7 +1093,9 @@ export function StoreProvider({
         // #1431: a photo's file on this phone and why the cloud refused it — only the phone knows them
         // #812 (G-13): my module changes still in the queue (stuck) lie over the read — a stuck edit of a drawing does not vanish
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
-        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(base, outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
+        // #4984 / #5001: the core records my waiting ops changed — the phone's copy, all of an op's records together (a stuck edit does
+        // not vanish, a removal does not come back, a payment keeps its invoice); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
+        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, takeDropped(), sentSince(sentBefore)), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
@@ -1296,6 +1322,11 @@ export function StoreProvider({
           opPause.current.delete(item.id);
           answered();
           outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+          // sent: its records are the server's now, not a dropped one's — but a read already on its way does not have them yet
+          const sentT = runTouched.current.get(item.id) ?? item.touched;
+          runTouched.current.delete(item.id);
+          sentSeq.current += 1;
+          if (sentT) sentLog.current.push({ n: sentSeq.current, t: sentT });
           setOutbox(outboxRef.current);
           // #1431: the cloud refused a photo's file — the photo says so (and why); taken — the mark goes
           if (sent?.photo) {
@@ -1678,13 +1709,20 @@ export function StoreProvider({
         oid = uid();
         // an upsert that cannot tell «new» by itself: what it makes is what was not on the phone before (outboxDeps)
         const made = madeOnQueue(op, prev);
-        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}) };
+        // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
+        const touched = touchedBy(prev, next);
+        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}) };
+        if (touched) runTouched.current.set(oid, touched);
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
           replaced = outboxRef.current[at]!;
+          runTouched.current.delete(replaced.id); // folded into this one (its records go on with it), not dropped
           keepTakenBack({ op: replaced.op }, {});
           foldedInto.current.set(replaced.id, oid);
-          outboxRef.current = outboxRef.current.map((x, i) => (i === at ? coalesced(replaced!, item) : x));
+          const folded = coalesced(replaced!, item);
+          // #5001 (review of shift 66 №5): the folded item holds the records of both — so does its entry for this run
+          foldRun(runTouched.current, replaced!.id, oid, folded.touched);
+          outboxRef.current = outboxRef.current.map((x, i) => (i === at ? folded : x));
         } else outboxRef.current = [...outboxRef.current, item];
         setOutbox(outboxRef.current);
       } else if (!onlineRef.current) {
@@ -1748,6 +1786,9 @@ export function StoreProvider({
               const back = replaced && !undoneOps.current.has(replaced.id) ? replaced : null;
               if (replaced) foldedInto.current.delete(replaced.id);
               outboxRef.current = back ? outboxRef.current.map((x) => (x.id === oid ? back : x)) : outboxRef.current.filter((x) => x.id !== oid);
+              // #5001 (second review №3): the one back in its place holds its records again; this one is not a dropped one
+              if (oid) runTouched.current.delete(oid);
+              if (back?.touched) runTouched.current.set(back.id, back.touched);
             }
             setOutbox(outboxRef.current);
           },
@@ -3221,16 +3262,18 @@ export function StoreProvider({
         if (!split) return null;
         const id = uid();
         const now = new Date().toISOString();
+        // #4995: due by the company's «Срок оплаты счетов» (0 «при получении» — today), as a change order's invoice
+        const due = changeOrderInvoiceDue(companyToday(Date.parse(now)), d0.company?.payment.invoiceDueDays ?? 0);
         return mutate(
           "invoice.issue",
           (d) => ({
             ...d,
             invoices: [
               ...d.invoices,
-              { id, customerId, jobId, kind, title, totalCents: amountCents, ...split, paidCents: 0, dueDate: now, sentAt: now, number: modeRef.current === "demo" ? nextInvoiceNumber(d) : undefined },
+              { id, customerId, jobId, kind, title, totalCents: amountCents, ...split, paidCents: 0, dueDate: due, sentAt: now, number: modeRef.current === "demo" ? nextInvoiceNumber(d) : undefined },
             ],
           }),
-          { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: companyToday(Date.parse(now)) },
+          { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: due },
         );
       },
       sendEstimate: (id, tk) => {
@@ -3781,7 +3824,7 @@ export function StoreProvider({
             continue;
           }
           const o: PurchaseOrder = {
-            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, createdAt: new Date().toISOString(), jobId,
+            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
             ...(g.supplierId ? { supplierId: g.supplierId } : {}),
             ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
             lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),
@@ -4023,7 +4066,7 @@ export function StoreProvider({
       readNotices: () => {
         const ids = dbRef.current.notices.filter((n) => !n.read).map((n) => n.id);
         if (!ids.length) return;
-        mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => ({ ...n, read: true })) }), { k: "notice.read", ids });
+        mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => (n.read ? n : { ...n, read: true })) }), { k: "notice.read", ids }); // #5001: only the unread ones change (touched)
       },
       signEstimate: (id, path) =>
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
