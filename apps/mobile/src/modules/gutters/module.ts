@@ -6,7 +6,7 @@
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
 import { moduleHref, type ModuleDef } from "../registry";
-import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp } from "./data";
+import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
@@ -119,6 +119,8 @@ const gutters: ModuleDef = {
   // the measurement's tables (spec 33 П19) and its changes (П21): DB.moduleData.gutters
   load: loadGutters,
   ops: guttersOps,
+  // #812: my changes still in the queue over a read from the server (a stuck edit does not vanish)
+  replay: replayGutters,
   // starter checklist templates (docs/specs/08 §2, §11.11; CH3b): the office adds them on «Компания → Чек-листы»; once added, «Перед монтажом» and «Сдача
   // работы» come into every «работа» visit by themselves (#607); «Чистка» not (a cleaning is not part of every job: it would
   // bring its required items into every installation) — the office ties it to a service of its catalog; the office may change any

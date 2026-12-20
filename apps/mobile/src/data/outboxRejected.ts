@@ -211,7 +211,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
  * #787: the device's own writes the person did not make as an edit (where they are, a notice read, a snoozed item, a
  * «client notified» mark, a push switch, a lead's contact time) — a refusal of these is no card: nothing they typed is lost
  */
-export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "visit.notified", "me.pushKind"]);
+export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "visit.notified", "me.pushKind", "me.locale"]);
 /** a lead's contact time is quiet; the call's outcome or a note the person wrote is not (review №4) */
 const quiet = (op: Op): boolean => QUIET_REJECTED.has(op.k) || (op.k === "lead.touch" && !op.outcome && !op.note);
 /** where a subject (a note, a task, a message) lives */
@@ -225,7 +225,7 @@ export function changeHref(op: Op): string {
     case "lead.update": case "lead.people": return `/lead/${op.id}`;
     // a record that was never made on the server cannot open: the place it was made from (review №3)
     case "lead.add": return "/leads";
-    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect":
+    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect": case "lead.link":
     case "lead.reply": case "lead.touch": case "lead.close": case "lead.reopen": case "lead.assign": case "lead.cost": case "lead.contactSave": return `/lead/${op.leadId}`;
     case "job.create": return `/client/${op.customerId}`;
     case "customer.create": return "/clients";

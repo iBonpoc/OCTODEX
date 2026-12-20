@@ -3,6 +3,7 @@
  * Cloud: public.portal_estimate / public.portal_accept (security definer, anon) — no costs ever leave the server.
  * Demo: the same shape built from the data on this device (the contractor shows the page to the client).
  */
+import { addressRest, joinAddress } from "@/features/addressLine";
 import { contractParts } from "@/features/changeOrder/contractParts";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { clientDoc } from "@/features/estimateDoc";
@@ -118,7 +119,7 @@ export function fromRaw(r: Raw): PortalData {
     countersign: r.countersign
       ? { signerName: r.countersign.signer_name, signerTitle: r.countersign.signer_title ?? undefined, his: r.countersign.his ?? undefined, signedAt: r.countersign.signed_at, signature: r.countersign.signature_svg }
       : null,
-    property: { address: p.address ?? "", city: [p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") },
+    property: { address: p.address ?? "", city: addressRest(p.address, p.city, [p.state, p.zip].filter(Boolean).join(" ")) },
     approval: r.approval
       ? {
           optionId: r.approval.option_id, addonIds: r.approval.selection?.addon_ids ?? [], signerName: r.approval.signer_name,
@@ -238,7 +239,7 @@ export function companyForPortal(db: DB, fallbackName: string): PortalData["comp
     phone: contacts[0]?.phone ?? c.phone,
     email: c.email,
     website: c.website,
-    address: a.line1 ? `${a.line1}, ${a.city}, ${a.state} ${a.zip}`.trim() : undefined,
+    address: a.line1 ? joinAddress(a.line1, a.city, [a.state, a.zip].filter(Boolean).join(" ")) : undefined,
     logo: c.brand.logo,
     color: c.brand.color,
     terms: c.estimate.terms,

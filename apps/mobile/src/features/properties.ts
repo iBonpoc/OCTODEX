@@ -7,6 +7,8 @@ import type { DB, Estimate, Job, Person, Property, Role, Visit } from "@/data/ty
 import { peopleOf } from "@/data/people";
 import { visitPropertyId } from "@/data/selectors";
 
+export { addressRest, joinAddress } from "@/features/addressLine";
+
 /** "City, ST zip" */
 export function cityLine(place: { city: string; state?: string; zip?: string }): string {
   return [place.city.trim(), [place.state?.trim(), place.zip?.trim()].filter(Boolean).join(" ")].filter(Boolean).join(", ");

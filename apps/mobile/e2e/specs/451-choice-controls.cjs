@@ -63,10 +63,10 @@ exports.run = async (h) => {
 
   // OptionTile: the choice and the action
   const tile = (k) => `showcase-option-tile-${k}`;
-  await vis(tile("out-check")).waitFor({ timeout: 3000 });
+  await attr(tile("out"), "aria-checked", "true");
   await vis(tile("in")).click();
   await attr(tile("in"), "aria-checked", "true");
-  await vis(tile("in-check")).waitFor({ timeout: 3000 });
+  h.expect((await p.getByTestId(tile("in-check")).count()) === 0, "OptionTile: a chosen tile carries no check (#4890)");
   h.expect((await vis(tile("action")).getAttribute("role")) === "button", "OptionTile: the action is a button");
   h.expect((await p.getByTestId(tile("action-check")).count()) === 0, "OptionTile: the action tile carries no mark");
   const [tOut, tIn, tAct] = [await box(tile("out")), await box(tile("in")), await box(tile("action"))];
@@ -85,7 +85,7 @@ exports.run = async (h) => {
   }
   await vis(tile("action")).click();
   await vis("showcase-option-tile-unlinked").waitFor({ timeout: 3000 });
-  h.expect((await p.getByTestId(tile("in-check")).count()) === 0, "OptionTile: after the action no tile is chosen");
+  await attr(tile("in"), "aria-checked", "false");
 
   // ToggleRow: the whole row flips — a tap on its words
   await attr("showcase-toggle-row", "aria-checked", "false");

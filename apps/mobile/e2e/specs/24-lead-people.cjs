@@ -56,11 +56,13 @@ exports.run = async (h) => {
   const client = db.customers.find((c) => c.id === tom.customerId);
   h.expect(!!client && client.people && client.people.map((x) => x.name).join() === "Tom Becker,Ann Becker", "client has the lead's people");
   h.expect(client.people[0].phones.length === 2, "and both of Tom's phones");
+  // #4935 (hidden prospect): the client does not show until the estimate is signed — /client/<prospect> leads to the lead, whose card shows the
+  // same people (the client's people are checked in the db above). The spec used to wait for the client's «Контакты» panel here.
   await h.go(`/client/${client.id}`);
-  // «Контакты · 2» in the client's header panel (DS): Tom and Ann
-  await p.getByTestId("client-people").first().waitFor({ state: "attached", timeout: 8000 });
-  h.expect(/Контакты · 2[\s\S]*Ann Becker/.test(await p.getByTestId("client-people").first().innerText()), "spouse among the client's contacts");
-  await h.go(`/lead/${tom.id}`);
+  await p.waitForURL(new RegExp(`/lead/${tom.id}`), { timeout: 8000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="lead-contact"]')].some((e) => e.offsetParent !== null && /Ann Becker/.test(e.innerText)), null, { timeout: 8000 });
+  h.expect(/\(626\) 555-0108/.test(await tid("lead-person-main").innerText()) && /\(626\) 555-0199/.test(await contact()), "the lead card shows Tom's two phones");
+  h.expect(/Ann Becker/.test(await contact()), "and Ann");
   h.expect(/Контакты клиента/.test(await tid("lead-person-main").innerText()), "the lead card shows the client's people");
   await h.shot("lead-people");
 };

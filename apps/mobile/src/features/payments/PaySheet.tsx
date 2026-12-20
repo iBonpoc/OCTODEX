@@ -22,7 +22,8 @@ import { StatusNote } from "@/ui/statusNote";
 import { useTheme } from "@/theme/ThemeProvider";
 
 /** the ways of the payment sheet: Tap to Pay first (as Collect Payment of Jobber; prototype — recorded as a card payment) */
-type Way = "tap" | Exclude<PaymentMethod, "card" | "ach">;
+/** #4858: Venmo / Cash App / PayPal / «Other» join the sheet with the company's ways (PR3) — until then these four */
+type Way = "tap" | "cash" | "check" | "zelle";
 const WAYS: Way[] = ["tap", "cash", "check", "zelle"];
 const WAY_LABEL: Record<Exclude<Way, "tap">, DictKey> = { cash: "pay.cash", check: "pay.check", zelle: "pay.zelle" };
 const QUICK_LABEL: Record<QuickKey, DictKey> = { all: "w2m.pay.all", half: "w2m.pay.half", deposit: "w2m.pay.deposit" };

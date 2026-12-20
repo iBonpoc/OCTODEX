@@ -240,6 +240,10 @@ export interface ModuleDef {
   /** #1265: a waiting op of this module written again from the phone's data `d` (an earlier change folded into it by
    *  coalesceKey was taken back): its payload now, or null — cannot (then that «Отменить» is too late) */
   rebuild?: (op: { kind: string; payload: Record<string, unknown> }, d: import("@/data/types").DB) => Record<string, unknown> | null;
+  /** #812 (G-13): a change of mine still in the queue (stuck, waiting) laid over the data just read from the server — the module's own
+   *  data (DB.moduleData[key]) with that change in it, as the phone shows it. A kind it does not lay over — the data as it is. The
+   *  server is not asked: what goes there is the queue's op, unchanged */
+  replay?: (data: unknown, op: { kind: string; payload: Record<string, unknown>; /** when the change was made (the queue's time) */ at?: string }) => unknown;
   titleKey: DictKey;
   /** #3065: the module's own mark on «Компания → Модули» (not the «Настройки» gear); none — the gear */
   icon?: import("@/ui/primitives").IconKey;

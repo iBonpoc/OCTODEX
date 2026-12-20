@@ -15,7 +15,7 @@ import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
 import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
-import { assigneeToSend, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
+import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
 import { expenseCategoryToDb, pages } from "./repo";
 import { classify } from "@/data/outboxRetry";
@@ -86,7 +86,7 @@ export type Op =
   /** at: when the client signed on the phone — visits.signed_at (#866); an op queued by an older build has none — the send time */
   | { k: "visit.sign"; visitId: string; svg: string; at?: string }
   /** dueDate: the company's day when the invoice was made (offline at 11:50 PM it stays that day); older queued ops have none */
-  | { k: "visit.pay"; visitId: string; jobId: string; customerId: string; invoiceId: string; paymentId: string; amountCents: number; method: PaymentMethod; dueDate?: string }
+  | { k: "visit.pay"; visitId: string; jobId: string; customerId: string; invoiceId: string; paymentId: string; amountCents: number; method: PaymentMethod; dueDate?: string; methodLabel?: string }
   | { k: "lead.reply"; leadId: string }
   | {
       k: "lead.book";
@@ -186,7 +186,8 @@ export type Op =
       /** on site: the total the client saw — the server refuses another (#1147; an older app's op has none) */
       totalCents?: number;
     }
-  | { k: "payment.record"; id: string; invoiceId: string; customerId: string; amountCents: number; method: PaymentMethod; reference?: string }
+  /** methodLabel (#4858): the name of an «Other» way — payments.method_label; an older queued op has none */
+  | { k: "payment.record"; id: string; invoiceId: string; customerId: string; amountCents: number; method: PaymentMethod; reference?: string; methodLabel?: string }
   | { k: "invoice.issue"; id: string; jobId: string; customerId: string; kind: "progress" | "final"; title: string; totalCents: number; dueDate?: string }
   /** В1-5 (#1107): void a sent invoice without payments, with the reason (owner / admin; the server checks the same) */
   | { k: "invoice.void"; id: string; jobId: string; reason: string; totalCents: number }
@@ -203,6 +204,14 @@ export type Op =
       k: "lead.prospect";
       leadId: string; customerId: string; contactId: string; propertyId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string;
+    }
+  /** #4841: the lead goes to a client that already exists (found by phone / email, or chosen) — no new client; `newProperty` when that client has no property to work at */
+  | {
+      k: "lead.link";
+      leadId: string; customerId: string; propertyId: string;
+      newProperty?: { address: string; city: string; state?: string; zip?: string };
+      /** «Это он» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
+      byHand?: boolean;
     }
   | {
       k: "lead.convert";
@@ -237,6 +246,8 @@ export type Op =
   | { k: "me.pushKind"; kind: PushGroup; enabled: boolean }
   /** #1606: my own name (public.users.full_name: update of the own row only, column grant + users_update) */
   | { k: "me.name"; name: string }
+  /** #4901: my language (the app's) — public.users.locale of my own row; the crew's papers are printed in it */
+  | { k: "me.locale"; locale: import("@/i18n/translate").DocLang }
   /** spec 33 П15 (C2a): owner / admin switch an add-on module on (the first time — the 7-day trial) or off; its settings
    *  (only while it is active — founder О2; baseRowVersion = the version edited, a newer one is a conflict) */
   | { k: "module.enable"; module: string }
@@ -361,6 +372,8 @@ export type Op =
       invoiceId: string;
       paymentId: string;
       method: PaymentMethod;
+      /** #4858: the name of an «Other» way */
+      methodLabel?: string;
       customerId: string;
       propertyId: string;
       title: string;
@@ -369,7 +382,7 @@ export type Op =
       /** the company's day the deposit invoice was made (see visit.pay) */
       dueDate?: string;
     }
-  | { k: "invoice.pay"; invoiceId: string; paymentId: string; customerId: string; amountCents: number; method: PaymentMethod }
+  | { k: "invoice.pay"; invoiceId: string; paymentId: string; customerId: string; amountCents: number; method: PaymentMethod; methodLabel?: string }
   /** #1538: receiptFileId + receiptUri — the receipt's files row, then its bytes (an older op has neither: as before) */
   | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string };
 
@@ -467,6 +480,24 @@ async function assignPeople(visitId: string, ids: string[]) {
 }
 
 /** the columns of one chk.item.set (only what the op says; the server sets who and keeps the time after the change) */
+
+/** #4858: the name of an «Other» way as the server takes it (payments.method_label: only with other, one line, 1–40, no
+ *  invisible characters) — nothing for any other method or an empty name, so an op never fails the server's check */
+export function cleanMethodLabel(method: PaymentMethod, label: string | undefined): string | undefined {
+  if (method !== "other" || !label) return undefined;
+  return cleanPayText(label, 40) || undefined;
+}
+/** a direct insert: the column only when there is a name (an older server without the column is not asked for it) */
+export const methodLabelToDb = (method: PaymentMethod, label: string | undefined) => {
+  const v = cleanMethodLabel(method, label);
+  return v ? { method_label: v } : {};
+};
+/** a server door (record_visit_payment / record_estimate_deposit): p_method_label only when there is a name */
+export const methodLabelArg = (method: PaymentMethod, label: string | undefined) => {
+  const v = cleanMethodLabel(method, label);
+  return v ? { p_method_label: v } : {};
+};
+
 export function chkItemPatch(op: Extract<Op, { k: "chk.item.set" }>): Record<string, unknown> {
   const row: Record<string, unknown> = {};
   if (op.done !== undefined) {
@@ -869,7 +900,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // already have its final invoice — the server picks the invoice, counts the amount and completes the visit. An old
       // queued visit.pay (it inserted the invoice and the payment itself) goes here too. The job is not moved: «На месте»
       // starts it (visit trigger), the office closes it (complete_job) — S10
-      return run(supabase.rpc("record_visit_payment", { p_visit_id: op.visitId, p_invoice_id: op.invoiceId, p_payment_id: op.paymentId, p_method: op.method, p_due_date: op.dueDate ?? null, p_expected_cents: op.amountCents }));
+      return run(supabase.rpc("record_visit_payment", { p_visit_id: op.visitId, p_invoice_id: op.invoiceId, p_payment_id: op.paymentId, p_method: op.method, p_due_date: op.dueDate ?? null, p_expected_cents: op.amountCents, ...methodLabelArg(op.method, op.methodLabel) }));
     case "lead.reply":
       // older queued op: "I replied" — the activity trigger records the first response
       return run(ins("activities", { company_id: c, subject_type: "lead", subject_id: op.leadId, kind: "reply", direction: "out" }));
@@ -1013,6 +1044,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.rpc("set_location_consent", { p_company_id: c, p_on: op.on }));
     case "me.name":
       return run(supabase.from("users").update({ full_name: cleanName(op.name) }).eq("id", userId));
+    case "me.locale":
+      // only the three languages the base takes (its check); anything else is never sent
+      if (op.locale !== "en" && op.locale !== "es" && op.locale !== "ru") return;
+      return run(supabase.from("users").update({ locale: op.locale }).eq("id", userId));
     case "me.pushKind":
       return run(supabase.rpc("set_push_kind", { p_company_id: c, p_kind: op.kind, p_enabled: op.enabled }));
     case "module.enable":
@@ -1188,6 +1223,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         ins("payments", {
           id: op.id, company_id: c, invoice_id: op.invoiceId, customer_id: op.customerId, method: op.method, amount_cents: op.amountCents,
           status: "succeeded", idempotency_key: op.id, received_by: userId, reference: op.reference ?? null,
+          ...methodLabelToDb(op.method, op.methodLabel),
         }),
       );
     case "invoice.issue":
@@ -1202,6 +1238,22 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("invoices").update({ status: "void", void_reason: op.reason }).eq("id", op.id).eq("status", "sent"));
     case "lead.prospect": {
       await createCustomer(c, op, "prospect");
+      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+    }
+    case "lead.link": {
+      // #4932: one transaction on the server (rights by meaning, the match checked there); a server before that migration (PGRST202) — the two writes as before
+      const n0 = op.newProperty;
+      const linked = await supabase.rpc("link_lead_to_client", {
+        p_lead_id: op.leadId, p_customer_id: op.customerId, p_property_id: op.propertyId,
+        p_new_property: n0 ? { address: n0.address, city: n0.city, state: n0.state ?? null, zip: n0.zip ?? null } : null,
+        p_by_hand: !!op.byHand,
+      });
+      if (linked.error?.code !== "PGRST202") return run(Promise.resolve(linked));
+      if (op.newProperty) {
+        const n = op.newProperty;
+        const place = { ...(n.state?.trim() ? { address_state: n.state.trim().toUpperCase() } : {}), ...(n.zip?.trim() ? { address_zip: n.zip.trim() } : {}) };
+        await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: n.address || n.city || "—", address_city: n.city || "—", ...place, stories: 1 }));
+      }
       return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
     }
     case "lead.convert": {
@@ -1532,12 +1584,13 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // the balance of that invoice as the server knows it; a replay with the same payment id changes nothing. Not signed on
       // the server → P0001, a refusal: the op is dropped, the phone reloads and the estimate shows its deposit as due again
       // (never a silent «received»). The app inserts no job any more.
-      return run(supabase.rpc("record_estimate_deposit", { p_estimate_id: op.id, p_payment_id: op.paymentId, p_method: op.method }));
+      return run(supabase.rpc("record_estimate_deposit", { p_estimate_id: op.id, p_payment_id: op.paymentId, p_method: op.method, ...methodLabelArg(op.method, op.methodLabel) }));
     case "invoice.pay":
       return run(
         ins("payments", {
           id: op.paymentId, company_id: c, invoice_id: op.invoiceId, customer_id: op.customerId, method: op.method,
           amount_cents: op.amountCents, status: "succeeded", idempotency_key: op.paymentId, received_by: userId,
+          ...methodLabelToDb(op.method, op.methodLabel),
         }),
       );
     case "expense.add": {

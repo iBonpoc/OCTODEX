@@ -154,6 +154,55 @@ export const ownFields = (m: MeasurementRow): MeasurementRow => ({ id: m.id, lab
  * row as the phone holds it after the undo: so the op carries every later change folded into it (B, C…) and none of the
  * one taken back (the director's review of #1279 №4).
  */
+/**
+ * #812 (G-13): a change of mine still in the queue laid over the data just read from the server (ModuleDef.replay) — so a stuck
+ * edit of the drawing does not vanish from the screen on a read. The ops carry whole rows: a save is an upsert by id (a measurement
+ * keeps its underlay — the save never carries it; an element keeps its place); a remove takes the row away (a measurement — with
+ * its elements); the underlay — that field. The measurement is touched at the change's time, as on the phone (`updatedAt` — the
+ * newest first, `latestFor`). An element whose measurement is not there (removed meanwhile) is not added. NOT laid over: photos
+ * (the core's db.files — a stuck photo.add is still lost on a read, #4982) and a revision (the server's number).
+ */
+export function replayGutters(data: unknown, op: { kind: string; payload: Record<string, unknown>; at?: string }): unknown {
+  const g = data as GutterData | undefined;
+  if (!g || !Array.isArray(g.measurements) || !Array.isArray(g.elements)) return data;
+  const p = op.payload;
+  const idOf = (x: unknown) => (x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string" ? (x as { id: string }).id : undefined);
+  // the measurement touched at the change's time — never older than what the read has
+  const touch = (m: MeasurementRow): MeasurementRow => (op.at && (!m.updatedAt || m.updatedAt < op.at) ? { ...m, updatedAt: op.at } : m);
+  const touchOf = (ms: MeasurementRow[], id: string) => ms.map((x) => (x.id === id ? touch(x) : x));
+  switch (op.kind) {
+    case K.mSave: {
+      const id = idOf(p.m);
+      if (!id) return data;
+      const old = g.measurements.find((x) => x.id === id);
+      const m = touch({ ...(old ?? {}), ...(p.m as MeasurementRow) } as MeasurementRow);
+      return { ...g, measurements: old ? g.measurements.map((x) => (x.id === id ? m : x)) : [...g.measurements, m] };
+    }
+    case K.eSave: {
+      const id = idOf(p.e);
+      const e = p.e as ElementRow;
+      if (!id || !g.measurements.some((x) => x.id === e.measurementId)) return data;
+      return { ...g, measurements: touchOf(g.measurements, e.measurementId), elements: g.elements.some((x) => x.id === id) ? g.elements.map((x) => (x.id === id ? e : x)) : [...g.elements, e] };
+    }
+    case K.eRemove: {
+      const gone = typeof p.id === "string" ? g.elements.find((x) => x.id === p.id) : undefined;
+      return gone ? { ...g, measurements: touchOf(g.measurements, gone.measurementId), elements: g.elements.filter((x) => x.id !== gone.id) } : data;
+    }
+    case K.mRemove:
+      return typeof p.id === "string" && g.measurements.some((x) => x.id === p.id)
+        ? { ...g, measurements: g.measurements.filter((x) => x.id !== p.id), elements: g.elements.filter((x) => x.measurementId !== p.id) }
+        : data;
+    case K.mUnderlay: {
+      if (typeof p.id !== "string" || !g.measurements.some((x) => x.id === p.id)) return data;
+      const u = p.underlay === null ? null : underlayFromJson(p.underlay);
+      if (u === null && p.underlay !== null) return data; // not an underlay the server would take: as read
+      return { ...g, measurements: g.measurements.map((x) => (x.id !== p.id ? x : u ? { ...x, underlay: u } : (({ underlay: _u, ...rest }) => rest)(x))) };
+    }
+    default:
+      return data;
+  }
+}
+
 export function rebuildOp(op: { kind: string; payload: Record<string, unknown> }, d: DB): Record<string, unknown> | null {
   const g = gutterData(d);
   if (op.kind === K.mSave) {

@@ -293,9 +293,10 @@ export function makeSeed(lang: Lang = "en"): DB {
       { id: "a2", subjectType: "lead", subjectId: "l3", kind: "status", meta: { from: "new", to: "replied" }, at: minutesAgo(80), actorId: "m-alex" },
     ],
     members: [
-      { id: "m-alex", name: "Alex Petrov", initials: "AP", kind: "employee", roles: ["director", "dispatcher", "tech"], isOwner: true },
+      { id: "m-alex", name: "Alex Petrov", initials: "AP", kind: "employee", roles: ["director", "dispatcher", "tech"], isOwner: true, language: lang },
       { id: "m-ivan", name: "Ivan Sokolov", initials: "IS", kind: "employee", roles: ["tech"] },
-      { id: "m-dima", name: "Dmitry Orlov", initials: "DO", kind: "employee", roles: ["tech"] },
+      // #4901: a tech whose app is in Spanish — the crew's papers of his visits are printed in Spanish
+      { id: "m-dima", name: "Dmitry Orlov", initials: "DO", kind: "employee", roles: ["tech"], language: "es" },
       { id: "m-sub", name: "Valley Electric LLC", initials: "VE", kind: "sub", roles: ["tech"] },
     ],
     customers: [

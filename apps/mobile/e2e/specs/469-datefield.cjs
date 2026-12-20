@@ -31,18 +31,18 @@ exports.run = async (h) => {
   if (await p.getByTestId(`showcase-date-day-${yesterday}`).locator("visible=true").count())
     h.expect((await tid(`showcase-date-day-${yesterday}`).getAttribute("aria-disabled")) === "true", `С3 ${yesterday} (before today) is not picked`);
   h.expect((await tid(`showcase-date-day-${today}`).getAttribute("aria-disabled")) !== "true", "С3 today is picked");
-  // С9: the states differ by fill — the chosen day a filled square, today a frame with no fill (not only the weight);
+  // С9: the states differ by the frame's colour — the chosen day a square framed in the accent (#4890 «Е»: no fill), today a frame in the ink with no fill;
   // a square since #4694 (founder 18.12 «одна форма»: `radius.filter`, no circle)
   const look = (k) => p.evaluate((id) => {
     const cell = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent !== null);
     // the shape: the descendant drawn as a rounded square (as wide as high, a corner of its own)
     const dot = [cell, ...cell.querySelectorAll("div")].find((d) => { const r = d.getBoundingClientRect(); return r.width > 20 && Math.abs(r.width - r.height) < 2 && parseFloat(getComputedStyle(d).borderTopLeftRadius) > 0; }) || cell;
     const cs = getComputedStyle(dot);
-    return { state: cell.getAttribute("data-state") || "", bg: cs.backgroundColor, ring: parseFloat(cs.borderTopWidth) || 0, label: cell.getAttribute("aria-label") };
+    return { state: cell.getAttribute("data-state") || "", bg: cs.backgroundColor, ring: parseFloat(cs.borderTopWidth) || 0, edge: cs.borderTopColor, label: cell.getAttribute("aria-label") };
   }, `showcase-date-day-${k}`);
   const sel = await look(tomorrow), now = await look(today);
-  h.expect(/selected/.test(sel.state) && !/rgba\(0, 0, 0, 0\)|transparent/.test(sel.bg), `С9 the chosen day is a filled square (${JSON.stringify(sel)})`);
-  h.expect(/today/.test(now.state) && now.ring > 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(now.bg), `С9 today is a frame with no fill (${JSON.stringify(now)})`);
+  h.expect(/selected/.test(sel.state) && sel.ring >= 2 && sel.edge === "rgb(226, 193, 94)" && /rgba\(0, 0, 0, 0\)|transparent/.test(sel.bg), `С9 the chosen day is a square with the accent frame, no fill (${JSON.stringify(sel)})`);
+  h.expect(/today/.test(now.state) && now.ring > 0 && now.edge !== "rgb(226, 193, 94)" && /rgba\(0, 0, 0, 0\)|transparent/.test(now.bg), `С9 today is an ink frame with no fill (${JSON.stringify(now)})`);
   h.expect(/сегодня/.test(now.label), `С9 the screen reader hears «сегодня» (${now.label})`);
   // С11: on the month of `min` (today) there is no «‹»; the panel is not wider than popoverW (360) — at 1280 too.
   // The calendar opens on the month of the value (tomorrow): on the last day of a month that is the next month — «‹» is there,

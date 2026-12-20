@@ -36,10 +36,11 @@ import { Menu, Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, RowView, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
+import { cardHint, estimateMain } from "@/features/card/mainAction";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
-import { canCountersign, canManageLinkAs, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
+import { canCountersign, canManageLinkAs, canSeeClientLinkOf, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
@@ -57,7 +58,7 @@ import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
-import { clientListAddress } from "@/features/clientListAddress";
+import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
@@ -99,7 +100,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const [method, setMethod] = useState<PaymentMethod>("card");
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
   // opens the sheet only for them
-  const maySend = canServe(db, e.customerId) && canSeeClientLink(store.role);
+  const maySend = canServe(db, e.customerId) && canSeeClientLinkOf(db, store.role, e);
   const [sendOpen, setSendOpen] = useState(!!openSend && maySend);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
@@ -145,7 +146,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     ...(canEdit ? [{ key: "edit" as const, label: t("ue.edit"), icon: "pencil" as const, testID: "est-act-edit" }] : []),
     ...(universal ? [{ key: "pdf" as const, label: t("ue.pdf"), icon: "invoice" as const, testID: "est-act-pdf" }] : []),
     // the client's page only for the office side (spec 35 §4д п.10)
-    ...(universal && e.token && canSeeClientLink(store.role) ? [{ key: "client" as const, label: t("ue.openClient"), icon: "user" as const, testID: "est-act-client" }] : []),
+    ...(universal && e.token && canSeeClientLinkOf(db, store.role, e) ? [{ key: "client" as const, label: t("ue.openClient"), icon: "user" as const, testID: "est-act-client" }] : []),
     // E3 (spec 07 §11): any status; the director and the office (the server refuses others — never queued)
     ...(universal && e.doc && canEditEstimateTemplates(store.role) && !store.db.estimateTemplatesMissing ? [{ key: "template" as const, label: t("est.view.saveTemplate"), icon: "copy" as const, testID: "est-act-template" }] : []),
     // undone by the toast's «Отменить» (rule 5): no dialog (Б4 — a dialog only for what cannot be undone)
@@ -389,16 +390,43 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           : tn("est.head.sentAgo", remind.days);
   const clientSigned = a?.at ? t("est.countersign.clientSigned", { name: a.signerName, date: day(a.at) }) : t("est.countersign.clientSignedNoDate");
 
-  // ONE main step by the state (object-cards «Смета», спека 68 В1 (а), #2997)
-  const step: MainAction | undefined = canSend
+  // #4810 ч.4 (DS §8.9б, rule 34): WHETHER the card has a main step — `estimateMain` decides, by the state and the role (one source for
+  // every card); what the button says and does — the lines below. «Напомнить» keeps its place for anyone who may send (спека 68 В8)
+  const rule = estimateMain({
+    status: e.status,
+    role: store.role,
+    canSend: !!canSend,
+    canCountersign: !!(countersign && signer && mine),
+    firstName: customer?.name.split(/\s+/)[0],
+    jobScheduled: visits.length > 0,
+  });
+  // the one-line hint (`cardHint`): sent, no answer past the company's days → «N дн без ответа · действует до …»; waiting for the company's
+  // signature and this person may not sign → «Ждёт подписи компании»; else the step's own reason (viewed on…, sent on…)
+  const estHint = cardHint({
+    kind: "estimate",
+    // only for who has the «Напомнить» next to it (rule 33: what is wrong → the button that fixes it)
+    noReplyDays: canSend && e.status === "sent" && remind?.overdue ? remind.days : undefined,
+    validUntil: e.validUntil,
+    waitOfficeSign: countersign && !signer,
+  });
+  const hintParts: { strong?: string; text?: string; tone: StatusName } | undefined =
+    estHint?.key === "estimate_no_reply"
+      ? { strong: tn("card.hint.estimate.noReply", estHint.days), ...(estHint.validUntil ? { text: t("card.hint.validUntil", { date: day(estHint.validUntil) }) } : {}), tone: estHint.tone }
+      : estHint?.key === "estimate_wait_office"
+        ? { strong: t("card.hint.waitOfficeSign"), text: clientSigned, tone: estHint.tone }
+        : undefined;
+  const hintLine = hintParts ? [hintParts.strong, hintParts.text].filter(Boolean).join(" · ") : undefined;
+  const sendStep: MainAction | undefined = canSend
     ? e.status === "sent"
       ? // #4019 (DS §12.13.0 «Шаги по типам»): the sent estimate's main step is «Напомнить» — filled
-        { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: sentReason, testID: "est-send" }
+        { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: hintLine ?? sentReason, testID: "est-send" }
       : draftWentOut(e)
         ? // #3160: it went out before and was edited — the client has the older version (the chip: «Изменена после отправки»)
           { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
         : { label: t("ue.send"), onPress: () => setSendOpen(true), reason: t("proto.est.reason.notSeen"), testID: "est-send" }
-    : countersign && signer && mine
+    : undefined;
+  const signStep: MainAction | undefined =
+    countersign && signer && mine
       ? {
           label: t("est.countersign.sign"),
           // the saved signature signs at once («Отменить» on the toast); none yet — the pad at the end of the estimate is the step
@@ -409,17 +437,20 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           reason: clientSigned,
           testID: "est-countersign-main",
         }
-      : toSchedule
-        ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" }
-        : undefined;
+      : undefined;
+  const scheduleStep: MainAction | undefined =
+    toSchedule ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" } : undefined;
+  const step: MainAction | undefined =
+    rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
-  const why = step?.reason ?? (countersign ? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
+  const why = step?.reason ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
 
   const who = customer?.name ?? "";
   // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name and the address; ☎ · SMS · маршрут; the tap opens the client
   const mail = mailtoHref(customer?.email);
   const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
-  const addr = customer ? clientListAddress(customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
+  // #4684: the contact row and «Маршрут» lead to the estimate's own property (a drawing's estimate — where it was drawn), else the client's
+  const addr = customer ? estimateAddress(property, customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
   const contact = customer ? (
     <ContactRow
       testID="est-contact"
@@ -591,7 +622,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       <CardBar
         testID="est-bar"
         // the one fact of what next, with the status tone's icon; the head's lines keep the status and the sum
-        hint={why ? { text: why, tone: st.s } : undefined}
+        hint={hintParts ?? (why ? { text: why, tone: st.s } : undefined)}
         side={cardSide({
           t,
           id: "est-contact",
