@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
-import { visibleClients } from "@/features/clients";
+import { statusOf, visibleClients } from "@/features/clients";
 import { mergedTarget } from "@/features/clientDuplicates";
 import { ClientObject } from "@/features/client/ClientCard";
 import { clientSectionOf, type ClientSectionKey } from "@/features/client/nextStep";
@@ -38,6 +38,9 @@ export default function ClientScreen() {
         <Empty icon="user" title={t("clients.empty")} />
       </Screen>
     );
+  // #4841: a «prospect» is a person who is only a lead — their card is the lead's, not a client's
+  const ofLead = statusOf(c) === "prospect" ? [...db.leads].reverse().find((l) => l.customerId === c.id) : undefined;
+  if (ofLead) return <Redirect href={`/lead/${ofLead.id}`} />;
   const section = clientSectionOf(tab ?? s);
   // the choice goes to `?tab=` (an old `?s=` is read and dropped): «назад» leaves the client, not the section
   const onSection = (k: ClientSectionKey) => router.setParams({ tab: k === "overview" ? undefined : k, s: undefined });

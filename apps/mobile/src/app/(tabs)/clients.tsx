@@ -26,7 +26,7 @@ import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
 
 /** «Все · Должны · Смета у клиента · Новые · Архив» and the company's tags (`tag:<id>`) — one strip that scrolls sideways */
-type Filter = "all" | "owes" | "estimate" | "prospect" | "archived" | `tag:${string}`;
+type Filter = "all" | "owes" | "estimate" | "archived" | `tag:${string}`;
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
@@ -62,12 +62,11 @@ export default function Clients() {
     if (f === "all") return st === "active" || st === "do_not_service";
     if (f === "owes") return st !== "prospect" && owes(c.id);
     if (f === "estimate") return openEst(c.id);
-    if (f === "prospect") return st === "prospect";
     if (f === "archived") return st === "archived";
     return st !== "archived" && (c.tagIds ?? []).includes(f.slice(4));
   };
   const count = (f: Filter) => clients.filter(pass(f)).length;
-  const filters: Filter[] = office ? ["all", "owes", "estimate", "prospect", ...tags.map((x) => `tag:${x.id}` as Filter), "archived"] : ["all"];
+  const filters: Filter[] = office ? ["all", "owes", "estimate", ...tags.map((x) => `tag:${x.id}` as Filter), "archived"] : ["all"];
   const tab: Filter = filters.includes(kept) ? kept : "all";
   const label = (f: Filter) => {
     if (f.startsWith("tag:")) {
@@ -75,7 +74,7 @@ export default function Clients() {
       return tag ? tagLabel(tag, t) : f;
     }
     const n = count(f);
-    const word = t(`clients.f.${f as "all" | "owes" | "estimate" | "prospect" | "archived"}`);
+    const word = t(`clients.f.${f as "all" | "owes" | "estimate" | "archived"}`);
     return f === "archived" || !n ? word : `${word} ${n}`;
   };
   const list = clients

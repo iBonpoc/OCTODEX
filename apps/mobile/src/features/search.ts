@@ -98,6 +98,8 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
   };
 
   for (const c of clients) {
+    // #4841: a person who is only a lead (the hidden «prospect» client) is found as the lead, not as a client
+    if (statusOf(c) === "prospect") continue;
     const w: Why | undefined =
       why(text && has(c.name, needle), "name") ??
       why(numberMatches(c.number, needle), "number") ??
