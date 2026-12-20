@@ -83,4 +83,51 @@ async function objOpenHead(p, head) {
   await open.waitFor({ timeout: 3000 });
 }
 
-module.exports = { objSection, objMore, objMoreHas, objMoreText, objCreate, objOpenHead };
+/**
+ * #4822 (founder 19.12, DS §12.13.0 п.2): the object's head as drawn — the kind line over the name «Смета · EST-0001 · ◷ Отправлена»
+ * (`screen-head-kicker-line`: `screen-head-kicker`, a «·», the status `<head>-status`) and the fact line under the name
+ * (`<screen>-subtitle-text`, absent with no fact). Waits for the status, then reads the visible one:
+ * `{ kicker, status, line, fact, row, sep, above, factUnder, statusUnder, lineH, factH }` — `row`: the status stands on the kicker's row (centres
+ * within 4px); `sep`: a «·» between the kicker and the status, on the same row; `above`: the whole line ends over the name
+ * (`screen-title`); `factUnder`: the fact line starts under the name (true with no fact); `statusUnder`: a status is drawn under the
+ * name too (the old place — must be false).
+ */
+async function objHead(p, screen, head) {
+  await vis(p, `${head}-status`).waitFor({ timeout: 8000 });
+  return p.evaluate(
+    ({ screen, head }) => {
+      const shown = (n) => !!n && n.offsetParent !== null && n.getBoundingClientRect().height > 0;
+      const st = [...document.querySelectorAll(`[data-testid="${head}-status"]`)].filter(shown);
+      const s = st[0];
+      const line = s?.closest('[data-testid="screen-head-kicker-line"]') ?? null;
+      const kick = line?.querySelector('[data-testid="screen-head-kicker"]') ?? null;
+      const big = (line ?? s)?.closest('[data-testid="screen-head-big"]') ?? null;
+      const title = big?.querySelector('[data-testid="screen-title"]') ?? null;
+      const fact = [...document.querySelectorAll(`[data-testid="${screen}-subtitle-text"]`)].find(shown) ?? null;
+      const r = (n) => n?.getBoundingClientRect();
+      const mid = (b) => b.top + b.height / 2;
+      // the «·»: a text leaf of the line, neither the kicker's nor the status's
+      const sepEl = line ? [...line.querySelectorAll("*")].find((n) => n.children.length === 0 && n.textContent.trim() === "·" && !kick?.contains(n) && !s.contains(n)) : null;
+      const sb = r(s), kb = r(kick), tb = r(title), pb = r(sepEl), fb = r(fact);
+      const under = tb ? st.filter((n) => r(n).top >= tb.bottom - 1 && !n.closest('[data-testid="screen-head-kicker-line"]')).length > 0 : false;
+      return {
+        count: st.length,
+        kicker: kick?.innerText.trim() ?? null,
+        status: s?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        line: line?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        fact: fact?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        row: !!(kb && sb && Math.abs(mid(kb) - mid(sb)) <= 4),
+        sep: !!(pb && kb && sb && pb.left >= kb.right - 1 && pb.right <= sb.left + 1 && Math.abs(mid(pb) - mid(sb)) <= 4),
+        above: !!(line && tb && r(line).bottom <= tb.top + 1),
+        factUnder: !fact || !!(tb && fb.top >= tb.bottom - 1),
+        statusUnder: under,
+        lineH: line ? Math.round(r(line).height) : 0,
+        factH: fb ? Math.round(fb.height) : 0,
+        box: sb && { y: Math.round(sb.top), kickerY: kb && Math.round(kb.top), titleY: tb && Math.round(tb.top), factY: fb && Math.round(fb.top) },
+      };
+    },
+    { screen, head },
+  );
+}
+
+module.exports = { objSection, objMore, objMoreHas, objMoreText, objCreate, objOpenHead, objHead };

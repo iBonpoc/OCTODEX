@@ -958,6 +958,7 @@ export function Screen({
         title={title}
         titleRef={titleRef}
         kicker={head?.kind === "root" || head?.kind === "object" ? head.kicker : undefined}
+        kickerStatus={head?.kind === "object" ? head.kickerStatus : undefined}
         titlePress={head?.kind === "root" ? head.titlePress : undefined}
         trailing={head?.kind === "root" ? head.trailing : undefined}
         sub={objHead?.sub}
