@@ -15,12 +15,14 @@ import { usePersistentState } from "@/data/persist";
 import { CardList, Empty, Screen } from "@/ui/surfaces";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { useDevice } from "@/theme/ThemeProvider";
+import { useHelp } from "@/features/help/useHelp";
 
 type Lane = "active" | "archived";
 
 export default function Suppliers() {
   const { db } = useStore();
   const { t } = useI18n();
+  const help = useHelp("suppliers");
   const { device } = useDevice();
   const [q, setQ] = useState("");
   // spec 31 §6 п.7: the lane is kept on this device; the search is not
@@ -60,7 +62,7 @@ export default function Suppliers() {
     <Screen
       title={t("sup.title")}
       back={back}
-      help={t("sup.help")}
+      help={help}
       headerIcons={[{ icon: "plus", a11y: t("sup.new"), testID: "sup-new", onPress: () => router.push("/suppliers/new") }]}
     >
       <FilterBar<Lane>

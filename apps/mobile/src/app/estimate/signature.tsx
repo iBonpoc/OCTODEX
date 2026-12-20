@@ -11,6 +11,7 @@ import { StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, FieldGroup, Screen } from "@/ui/surfaces";
+import { useHelp } from "@/features/help/useHelp";
 
 /**
  * «Моя подпись» (docs/specs/07 «E2b»): the signature an employee puts on contracts for the company in their own name.
@@ -19,6 +20,7 @@ import { Card, FieldGroup, Screen } from "@/ui/surfaces";
 export default function MySignatureScreen() {
   const store = useStore();
   const { t, day } = useI18n();
+  const help = useHelp("estimateSignature");
   const toast = useToast();
   const me = store.db.members.find((m) => m.id === store.db.me);
   const current = mySignature(store.db, store.db.me);
@@ -26,7 +28,7 @@ export default function MySignatureScreen() {
   const [title, setTitle] = useState(current?.title ?? me?.title ?? "");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/settings"));
   return (
-    <Screen title={t("est.sig.title")} back={back} help={t("est.sig.help")}>
+    <Screen title={t("est.sig.title")} back={back} help={help}>
       {current ? (
         <Card status="ok">
           <StatusChip status="ok" label={t("est.sig.saved", { date: day(current.createdAt) })} />

@@ -21,6 +21,7 @@ import { memberLabel } from "@/features/team";
 import { canSeeJob } from "@/features/access";
 import { shortAddress } from "@/features/shortAddress";
 import { dayKeyIn } from "@/features/zone";
+import { useHelp } from "@/features/help/useHelp";
 
 type Filter = JobStatus | "all" | "cancelled";
 /** «пт, 20 нояб.» → «Пт, 20 нояб.»: a day word as a group title */
@@ -39,6 +40,7 @@ const NOBODY = "__nobody";
 export default function Jobs() {
   const { db, role, mode } = useStore();
   const { t, money, day, time, moneyWhole } = useI18n();
+  const help = useHelp("jobs");
   // the tech never sees amounts (spec 06 §7.6)
   const office = role !== "tech";
   const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
@@ -112,7 +114,7 @@ export default function Jobs() {
     );
   };
   return (
-    <Screen title={t("jobs.title")} back={back} help={t("jobs.help")} hintKey="jobs">
+    <Screen title={t("jobs.title")} back={back} help={help} hintKey="jobs">
       {/* spec 31 (variant Б): the search and «Фильтр» in one row, one lane of statuses; «Мастер», «Направление» in the sheet */}
       <FilterBar<Filter>
         search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchJobs") }}

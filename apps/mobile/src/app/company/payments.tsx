@@ -18,11 +18,13 @@ import { Button, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, CardList, Empty, ListRow, Screen } from "@/ui/surfaces";
+import { useHelp } from "@/features/help/useHelp";
 
 export default function CompanyPayments() {
   const store = useStore();
   const auth = useAuth();
   const { t } = useI18n();
+  const help = useHelp("companyPayments");
   const toast = useToast();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company"));
   const cloud = store.mode === "cloud";
@@ -85,7 +87,7 @@ export default function CompanyPayments() {
   };
 
   return (
-    <Screen title={t("opay.title")} back={back} help={t("opay.help")}>
+    <Screen title={t("opay.title")} back={back} help={help}>
       <CardList>
         <Card>
           <View testID={`opay-readiness-${ready}`} style={{ gap: space[2] }}>
