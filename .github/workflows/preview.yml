@@ -10,7 +10,7 @@ name: Preview
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    # #4871 (queue stop 20.12): a PR that changes only docs/ or *.md changes no app — no web copy, no Preview deploy, no Stand «should»
+    # #4881 (queue stop 20.12): a PR that changes only docs/ or *.md changes no app — no web copy, no Preview deploy, no Stand «should»
     paths-ignore:
       - 'docs/**'
       - '**.md'
