@@ -8,6 +8,7 @@ import { uid } from "@/features/estimateDoc";
 import { useMemo, useState } from "react";
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
+import { leadOfProspect } from "@/features/clients";
 import { useStore } from "@/data/store";
 import { LEAD_FUNNEL, LEAD_INTERESTS, type CallOutcome, type Lead, type LeadInterest } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
@@ -162,6 +163,9 @@ export function StatusSheet({
   const { t } = useI18n();
   const toast = useToast();
   const q = useQ();
+  // #4841: a hidden «prospect» client is this lead itself — nothing to open
+  const own = store.db.customers.find((c) => c.id === l.customerId);
+  const isHiddenClient = !!own && !!leadOfProspect(store.db, own);
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.status.title")}>
       {isOpenLead(l) || l.status === "won" ? (
@@ -182,7 +186,7 @@ export function StatusSheet({
         </View>
       ) : isClosedLead(l) ? (
         <Button label={t("lead.reopen")} icon="refresh" full onPress={() => { toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id)); onClose(); }} />
-      ) : l.customerId ? (
+      ) : l.customerId && !isHiddenClient ? (
         <Button label={t("lead.openClient")} icon="user" variant="secondary" full onPress={() => { onClose(); router.push(`/client/${l.customerId}`); }} />
       ) : null}
     </Sheet>

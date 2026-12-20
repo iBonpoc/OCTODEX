@@ -33,6 +33,7 @@ import { CameraAccessHost } from "@/features/cameraAccess";
 import { DocViewerHost } from "@/ui/docViewer";
 import { BootRoot, useBootDone } from "@/features/boot";
 import { ErrorReporter } from "@/features/ErrorReporter";
+import { MyLanguageSync } from "@/features/myLanguageSync";
 
 function Shell() {
   const { c, name } = useTheme();
@@ -44,6 +45,8 @@ function Shell() {
       <ToastProvider>
         <NavMenuProvider>
           <NoticeWatcher />
+          {/* #4901: my app's language → my row of the team (the crew's papers) — nothing on screen */}
+          <MyLanguageSync />
           {/* #1555: the app's own error reports (spec 78) — nothing on screen */}
           <ErrorReporter />
           <SlashToSearch />

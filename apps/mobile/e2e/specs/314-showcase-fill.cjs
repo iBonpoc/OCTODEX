@@ -11,12 +11,11 @@ exports.run = async (h) => {
   h.expect(/Выбрано: Подробно/.test(await vis("showcase-fill-chosen").innerText()), "the press chooses");
   h.expect((await vis("showcase-fill-full").getAttribute("aria-checked")) === "true", "the chosen one is checked");
   h.expect((await vis("showcase-fill-brief").getAttribute("aria-checked")) !== "true", "the other one is not");
-  // the fill is a neutral surface, never the main-action yellow
-  const bg = await vis("showcase-fill-full").evaluate((el) => {
-    const all = [el, ...el.querySelectorAll("*")].map((n) => getComputedStyle(n).backgroundColor).filter((c) => c && c !== "rgba(0, 0, 0, 0)");
-    return all[0] ?? "";
+  // «Выбранное» (#4890, «Е»): the 2-wide accent frame, the background unchanged — never a yellow fill
+  const look = await vis("showcase-fill-full").evaluate((el) => {
+    const st = [el, ...el.querySelectorAll("*")].map((n) => getComputedStyle(n));
+    return { frame: st.find((x) => parseFloat(x.borderTopWidth) >= 2)?.borderTopColor ?? "", fill: st.map((x) => x.backgroundColor).find((c) => c === "rgb(226, 193, 94)") ?? "" };
   });
-  const m = bg.match(/\d+/g)?.map(Number) ?? [];
-  h.expect(m.length >= 3 && !(m[0] > 200 && m[1] > 200 && m[2] < 80), `not the yellow accent (${bg})`);
+  h.expect(look.frame === "rgb(226, 193, 94)" && !look.fill, `the chosen one has the accent frame and no yellow fill (${JSON.stringify(look)})`);
   await h.shot("fill");
 };

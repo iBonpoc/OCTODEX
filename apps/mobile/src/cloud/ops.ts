@@ -204,6 +204,12 @@ export type Op =
       leadId: string; customerId: string; contactId: string; propertyId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string;
     }
+  /** #4841: the lead goes to a client that already exists (found by phone / email, or chosen) — no new client; `newProperty` when that client has no property to work at */
+  | {
+      k: "lead.link";
+      leadId: string; customerId: string; propertyId: string;
+      newProperty?: { address: string; city: string; state?: string; zip?: string };
+    }
   | {
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
@@ -237,6 +243,8 @@ export type Op =
   | { k: "me.pushKind"; kind: PushGroup; enabled: boolean }
   /** #1606: my own name (public.users.full_name: update of the own row only, column grant + users_update) */
   | { k: "me.name"; name: string }
+  /** #4901: my language (the app's) — public.users.locale of my own row; the crew's papers are printed in it */
+  | { k: "me.locale"; locale: import("@/i18n/translate").DocLang }
   /** spec 33 П15 (C2a): owner / admin switch an add-on module on (the first time — the 7-day trial) or off; its settings
    *  (only while it is active — founder О2; baseRowVersion = the version edited, a newer one is a conflict) */
   | { k: "module.enable"; module: string }
@@ -1013,6 +1021,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.rpc("set_location_consent", { p_company_id: c, p_on: op.on }));
     case "me.name":
       return run(supabase.from("users").update({ full_name: cleanName(op.name) }).eq("id", userId));
+    case "me.locale":
+      // only the three languages the base takes (its check); anything else is never sent
+      if (op.locale !== "en" && op.locale !== "es" && op.locale !== "ru") return;
+      return run(supabase.from("users").update({ locale: op.locale }).eq("id", userId));
     case "me.pushKind":
       return run(supabase.rpc("set_push_kind", { p_company_id: c, p_kind: op.kind, p_enabled: op.enabled }));
     case "module.enable":
@@ -1202,6 +1214,14 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("invoices").update({ status: "void", void_reason: op.reason }).eq("id", op.id).eq("status", "sent"));
     case "lead.prospect": {
       await createCustomer(c, op, "prospect");
+      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+    }
+    case "lead.link": {
+      if (op.newProperty) {
+        const n = op.newProperty;
+        const place = { ...(n.state?.trim() ? { address_state: n.state.trim().toUpperCase() } : {}), ...(n.zip?.trim() ? { address_zip: n.zip.trim() } : {}) };
+        await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: n.address || n.city || "—", address_city: n.city || "—", ...place, stories: 1 }));
+      }
       return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
     }
     case "lead.convert": {

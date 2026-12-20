@@ -2,6 +2,7 @@
  * «Задачи» (docs/specs/13-app-structure.md §3.7, docs/specs/20-tasks-calls-messages.md §7): the list of the company's tasks,
  * its filters, progress and what a task is tied to. Pure (no React) — unit-tested in test/tasks.test.ts.
  */
+import { joinAddress } from "@/features/addressLine";
 import type { DB, Role, Task } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { StatusName } from "@octo/design-tokens";
@@ -55,7 +56,7 @@ export function taskSubject(db: Pick<DB, "customers" | "leads" | "jobs" | "prope
     }
     case "property": {
       const p = db.properties.find((x) => x.id === id);
-      return { kind: "property", label: p ? [p.address, p.city].filter(Boolean).join(", ") : "", href: p ? `/property/${id}` : undefined };
+      return { kind: "property", label: p ? (joinAddress(p.address, p.city) ?? "") : "", href: p ? `/property/${id}` : undefined };
     }
     case "estimate": {
       const e = db.estimates.find((x) => x.id === id);

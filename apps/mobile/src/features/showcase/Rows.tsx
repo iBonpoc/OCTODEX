@@ -20,7 +20,6 @@ import { RatePctField } from "@/features/fields";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { haptics } from "@/ui/haptics";
 import { fillStyle } from "@/ui/fill";
-import { SelectedCheck } from "@/ui/selectedCheck";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
@@ -81,10 +80,9 @@ function FillSample() {
             );
           })}
         </RowView>
-        {/* a chosen card or day: the same fill and the check in its corner (the fill alone is quiet: contrast ≈ 1.4) */}
+        {/* a chosen card or day: the same frame, no check (#4890) */}
         <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
           <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
-          <SelectedCheck />
         </View>
         <RowView>
           <Icon name="eyeOff" s={size.iconMd} />

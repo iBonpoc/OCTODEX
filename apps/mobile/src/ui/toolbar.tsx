@@ -80,14 +80,14 @@ export function ToolButton({
       <View
         style={[
           { minWidth: s, height: s, paddingHorizontal: body ? space[2] : 0, borderRadius: radius.iconButton, alignItems: "center", justifyContent: "center" },
-          selected ? [fillStyle(c), { backgroundColor: c.ink }] : ring ? { borderWidth: drawing.ringW, borderColor: ring } : null,
+          selected ? fillStyle(c) : ring ? { borderWidth: drawing.ringW, borderColor: ring } : null,
           disabled ? { opacity: component.dimOpacity } : null,
         ]}
       >
         {body ? (
           <T v="caption" center w="semibold">{body}</T>
         ) : icon ? (
-          <Icon name={icon} s={sizes.iconMd} color={selected ? c.bg : selected === false || dim ? c.mut : c.ink} />
+          <Icon name={icon} s={sizes.iconMd} color={selected ? c.ink : selected === false || dim ? c.mut : c.ink} />
         ) : null}
       </View>
       {tip.bubble}
