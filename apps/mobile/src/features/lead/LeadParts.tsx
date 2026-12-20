@@ -2,6 +2,7 @@
  * Parts of the lead card (app/lead/[id].tsx): overview sections with edit sheets, close / reopen, tasks, history.
  * Every edit is a store mutation with "Undo" (rule 5) and works offline (rule 6).
  */
+import { joinAddress } from "@/features/properties";
 import { useOpening } from "@/ui/heldSheet";
 import { useState } from "react";
 import { Linking, View } from "react-native";
@@ -53,7 +54,7 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
   const { t } = useI18n();
   const dial = useDialThenAsk();
   const src = sourceOf(store.db, l.sourceId);
-  const addr = [l.address, l.city, l.state, l.zip].filter(Boolean).join(", ");
+  const addr = joinAddress(l.address, l.city, [l.state, l.zip].filter(Boolean).join(" ")) ?? "";
   const touch = (kind: "sms" | "email" | "marketplace", url?: string) => {
     if (url) Linking.openURL(url).catch(() => {});
     store.touchLead(l.id, kind);
