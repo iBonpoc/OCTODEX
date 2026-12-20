@@ -1,17 +1,19 @@
 /**
  * #4918 (CA B&P §7159: a change order states its effect on the payment schedule): how the difference of ONE change order is
- * paid — with the final invoice (a minus: taken off it), a separate invoice, or back to the client as credit (a minus beyond
- * the final: what the final can take off it, the rest as credit). Approved — what happened: its credit memo, the invoice it
- * made (`billedInvoiceId`); with neither (the usual «the final grew», or the server's answer not loaded yet after an approval
- * in the cloud) — the same money rule as the approval, counted from the job's sum before it, so the paper never promises the
- * final while the server makes a separate invoice. Waiting / a draft — what an approval now would do (`approveChangeOrderCredit`,
- * spec 82 §14.3 Ф4, §15). Declined, $0, a closed job's waiting one — none. Pure: test/changeOrderCreditNotePdf.test.ts.
+ * paid — with the final invoice (a minus: taken off it), a separate invoice, back to the client as credit (a minus beyond the
+ * final: what the final can take off it, the rest as credit), or a minus taken off what is not billed yet.
+ * Approved — what happened, never re-counted by today's invoices (a final paid later does not turn «with the final» into
+ * «a separate invoice»): its credit memo; the invoice it made (`billedInvoiceId`); else the invoice paper's own rule
+ * (`invoiceChanges`): the final paid in full before the approval — a plus went to a separate invoice (the server's, even while
+ * this phone does not know its number), a minus to what is not billed yet; otherwise — the final. Waiting / a draft — what an
+ * approval now would do (`approveChangeOrderCredit`, spec 82 §14.3 Ф4, Ф5, §15). Declined, $0, a closed job's waiting one —
+ * none. Pure: test/changeOrderCreditNotePdf.test.ts.
  */
 import { approveChangeOrderCredit, sumCents } from "@octo/estimating-engine";
 import type { ChangeOrder, DB } from "@/data/types";
 import { coBillInvoices } from "./changeOrderSheetRule";
 
-export type PayWay = { kind: "final" | "new" | "credit" | "finalCredit"; minus: boolean; pending: boolean; number?: string };
+export type PayWay = { kind: "final" | "new" | "credit" | "finalCredit" | "rest"; minus: boolean; pending: boolean; number?: string };
 
 export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "pendingPayments">, co: ChangeOrder, today?: string): PayWay | null {
   if (co.status === "declined" || co.amountCents === 0) return null;
@@ -28,18 +30,26 @@ export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes
     const cn = (d.creditNotes ?? []).find((n) => n.changeOrderId === co.id);
     if (cn) return way("credit", cn.number);
     if (co.billedInvoiceId) return way("new", numberOf(co.billedInvoiceId));
+    // the final paid in full before the approval never changes (Ф5): a plus — a separate invoice, a minus — the unbilled part
+    const fin = final ? d.invoices.find((i) => i.id === final.id) : undefined;
+    const paidFirst = !!fin?.paidAt && !!co.approvedAt && Date.parse(fin.paidAt) < Date.parse(co.approvedAt);
+    if (paidFirst) return co.amountCents > 0 ? way("new") : way("rest");
+    return way("final", fin?.number);
   }
-  // the rule of the approval (the store reads the same: a payment on its way is not credited, the earlier credit memos count);
-  // an approved one — from the job's sum before it (the job's sum already holds it)
+  // waiting: the rule of the approval now (the store reads the same: a payment on its way is not credited, the earlier credit
+  // memos count)
   const priorCredit = sumCents((d.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map((n) => n.amountCents));
   const withPending = invoices.map((i) => ({
     ...i,
     pendingCents: sumCents((d.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
   }));
-  const from = approved ? sumCents([job.amountCents, -co.amountCents]) : job.amountCents;
-  const r = approveChangeOrderCredit(from, withPending, co.amountCents, priorCredit);
+  const r = approveChangeOrderCredit(job.amountCents, withPending, co.amountCents, priorCredit);
   if (!r.ok) return null;
-  if (r.creditCents > 0) return r.bill.kind === "final" && final ? way("finalCredit", numberOf(final.id)) : way("credit");
+  // the final takes part of a minus only when its total really goes down (a payment on its way may hold all of it)
+  const finalTakes = r.bill.kind === "final" && !!final && r.bill.totalCents < final.totalCents;
+  if (r.creditCents > 0) return finalTakes ? way("finalCredit", numberOf(final!.id)) : way("credit");
   if (r.bill.kind === "new") return way("new");
+  // a minus with the final paid in full: it lowers only what is not billed yet
+  if (co.amountCents < 0 && r.bill.kind === "none" && final) return way("rest");
   return way("final", numberOf(final?.id));
 }

@@ -7060,6 +7060,7 @@ export const en: Dict = {
   "doc.co.howIf": "If approved, the difference is paid: {how}",
   "doc.co.how.minusFinal": "taken off the final invoice",
   "doc.co.how.minusFinalN": "taken off the final invoice {n}",
+  "doc.co.how.rest": "taken off the amount not billed yet",
   "doc.co.how.finalCredit": "taken off the final invoice, the rest as credit to you",
   "doc.co.how.finalCreditN": "taken off the final invoice {n}, the rest as credit to you",
   "doc.cn.issuedOn": "Issued {date}",

@@ -439,8 +439,10 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
   const way = changeOrderPayWay(db, co);
   // a minus taken off the final reads «taken off», never «paid with»; waiting — «if approved», as the total above it
   const wayKey = way ? (way.kind === "final" && way.minus ? "minusFinal" : way.kind) : "";
+  // the document number never breaks at its hyphen («INV-» / «0009»): a mark in its place, then the number unbroken
+  const NUM = "\u0000";
   const how = way
-    ? `<div class="s">${esc(t(way.pending ? "doc.co.howIf" : "doc.co.how", { how: way.number ? t(`doc.co.how.${wayKey}N` as DictKey, { n: way.number }) : t(`doc.co.how.${wayKey}` as DictKey) }))}</div>`
+    ? `<div class="s">${esc(t(way.pending ? "doc.co.howIf" : "doc.co.how", { how: way.number ? t(`doc.co.how.${wayKey}N` as DictKey, { n: NUM }) : t(`doc.co.how.${wayKey}` as DictKey) })).replace(NUM, `<span class="nw">${esc(way.number ?? "")}</span>`)}</div>`
     : "";
   return block(t("inv.parts.title"), sumsList(rows, pay + how));
 }

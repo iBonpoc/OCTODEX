@@ -7060,6 +7060,7 @@ export const es: Dict = {
   "doc.co.howIf": "Si lo aprueba, la diferencia se paga: {how}",
   "doc.co.how.minusFinal": "se descuenta de la factura final",
   "doc.co.how.minusFinalN": "se descuenta de la factura final {n}",
+  "doc.co.how.rest": "se descuenta del monto aún no facturado",
   "doc.co.how.finalCredit": "se descuenta de la factura final; el resto, como crédito a su favor",
   "doc.co.how.finalCreditN": "se descuenta de la factura final {n}; el resto, como crédito a su favor",
   "doc.cn.issuedOn": "Emitida el {date}",
