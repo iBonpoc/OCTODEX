@@ -1,5 +1,5 @@
 /**
- * e2e 4918 (PR В) — the client's page of a change order /p/<link>: «What the job total is made of» (CA B&P §7159), the demo, by
+ * e2e 4961 (#4918 PR В) — the client's page of a change order /p/<link>: «What the job total is made of» (CA B&P §7159), the demo, by
  * testID, every view, in the CLIENT's language (rule 7):
  * - sent (#2 after the approved #1 of j4): the estimate, #1 +$180.00, this one +$90.00, «New job total, if approved» = the job's
  *   sum + $90.00; $200.00 of the final paid: «Paid $200.00», «Left to pay, if approved $…»; «If approved, the difference is
