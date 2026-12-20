@@ -12,7 +12,10 @@ import { SECTIONS } from "./registry";
 import { useConfirm } from "@/ui/confirmDialog";
 import { askCameraAccess } from "@/features/cameraAccess";
 import { showDocument } from "@/ui/docViewStore";
-import { docPage, esc } from "@/features/docPdf";
+import { docPageLabel, esc } from "@/features/docPdf";
+import { block, sheetPage } from "@/features/docSheet";
+import { withDocFonts } from "@/features/docFonts";
+import { tFor } from "@/i18n/translate";
 import { APP_NAME } from "@/config/product";
 
 type Which = null | "fit" | "footer" | "closeSave" | "medium" | "large" | "pages" | "stuck" | "chainA" | "chainB" | "chainC" | "list" | "help";
@@ -39,9 +42,16 @@ function HelpSheetPick() {
   );
 }
 
-/** a document as every document is laid out (docPage) — the view's sample; the words are the showcase's, not a client's */
+/** a document as every document is laid out (v7 `sheetPage`, DS §19.2б, #4914) — the view's sample; the words are the showcase's, not a client's */
 const sampleDoc = (title: string) =>
-  docPage({ title, meta: [], footer: title, company: { name: APP_NAME, licenses: [], contacts: [] }, body: `<p>${esc(title)}</p>`, opts: { lang: "en" } });
+  sheetPage({
+    lang: "en",
+    kind: title,
+    dateLine: "",
+    company: { name: APP_NAME, licenses: [], contacts: [] },
+    pageLabel: docPageLabel(tFor("en")),
+    blocks: [block(title, `<div class="txt">${esc(title)}</div>`)],
+  });
 
 /** Windows (DS §10): the sheet in every height, with the pinned bottom bar and with a page inside. */
 export function WindowsSection() {
@@ -166,7 +176,7 @@ export function WindowsSection() {
         </View>
         {/* #4821 (DS Б11 «Просмотр документа»): a document on the web — the sheet first, «Печать / PDF» only by a press inside */}
         <View testID="showcase-doc-view">
-          <Button label={t("ds.doc.view")} icon="doc" variant="secondary" onPress={() => showDocument({ html: sampleDoc(t("ds.doc.sample")), title: t("ds.doc.sample") })} />
+          <Button label={t("ds.doc.view")} icon="doc" variant="secondary" onPress={() => void withDocFonts(sampleDoc(t("ds.doc.sample"))).then((html) => showDocument({ html, title: t("ds.doc.sample") }))} />
         </View>
       </Card>
       <Card>

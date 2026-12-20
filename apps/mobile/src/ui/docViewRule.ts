@@ -26,7 +26,7 @@ export function sheetScale(roomPx: number, sheetPx: number, actual = false): num
   return Math.min(1, roomPx / sheetPx);
 }
 
-/** The document's own language — `<html lang="…">` that docPage writes (rule 7: a client document is in the client's language); the
+/** The document's own language — `<html lang="…">` that `sheetPage` writes (rule 7: a client document is in the client's language); the
  *  view speaks it too. A page without one (a shop drawing) — null: the app's language. */
 export function docLang(html: string): DocLang | null {
   const m = /<html[^>]*\blang="([a-z]{2})"/i.exec(html);
