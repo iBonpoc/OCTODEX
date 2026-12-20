@@ -14,6 +14,7 @@ import { businessHoursOf, companyTz, scheduleSettingsOf } from "./scheduleSettin
 import { dayKeyIn } from "./zone";
 import { isSnoozed } from "@/features/attentionSnooze";
 import { jobAwaitingClose } from "@/features/jobDone";
+import { jobOfEstimate } from "@/data/jobs";
 import { isContractKind, jobCreditCents } from "@/features/contractKind";
 import { creditLeft } from "@/features/payments/creditNote";
 import { goneId } from "./team";
@@ -34,6 +35,8 @@ export const PHOTO_FAILED_SCORE = 990;
 export type AttentionKind = "lead" | "overdue" | "unassigned" | "estimate" | "late" | "schedule" | "leadIdle" | "leadNoStep" | "leadBack"
   /* E2b-2 (docs/specs/07 «E2b — экраны подписи» §3, §7, §8) */
   | "estimateSign" | "estimateExpired" | "estimateDeclined"
+  /* #4989 п.3 (founder 20.12): an estimate asking a deposit, sent (signed on the spot — signed), the deposit unpaid by the end of that day */
+  | "deposit"
   /* wave 3c (S10, S15): the last visit is over — is the job done? (docs/specs/17-job.md §4) */
   | "jobDone"
   /* #2048: the job is done and part of its contract is not invoiced — the money must not be lost (S11 job → invoice) */
@@ -89,6 +92,7 @@ export function attentionHref(it: AttentionItem): string {
     case "inspectionNoEstimate": return it.href ?? `/lead/${it.refId}`;
     case "taskOrphan": return `${SUBJECT_PATH[it.subject ?? "lead"]}/${it.refId}`;
     case "overdue": return `/invoice/${it.refId}`;
+    case "deposit": return it.href ?? `/estimate/${it.refId}`;
     case "estimate":
     case "estimateSign":
     case "estimateExpired":
@@ -331,18 +335,43 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       });
     }
   }
+  // «valid until» is a calendar day of the company (the server decides by it too)
+  const today = dayKeyIn(now, tz);
+  // #4989 п.3 (founder 20.12: «отправил estimate с просьбой депозита — на следующий день должно гореть красным, что мне нужно с ним
+  // связаться»): one red line per estimate, from the next day of the company, for those who see the invoices (office3).
+  // Sent, unsigned — from the send (`lastSentAt` after an edit, as «Без ответа»). Signed (review of #5010 by shift 66): the signing
+  // (estimateSign / execute_estimate) makes the job and its deposit invoice at once — the line is by that invoice (unpaid, counted
+  // from the signing: the client has that day to pay), it opens the invoice, and the invoice's own «просрочен» goes (one line, not two)
+  const deposits = new Map<string, AttentionItem>();
+  const depositInvoices = new Set<string>();
+  for (const e of office3 ? db.estimates : []) {
+    if ((e.status !== "sent" && e.status !== "approved") || !((e.depositCents ?? 0) > 0)) continue;
+    // a cancelled job counts too (review of 11075ca): its money stays in it, never a line back on the estimate
+    const job = jobOfEstimate(db, e.id);
+    const inv = e.status === "approved" && job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
+    // a job without a deposit invoice (paid or billed another way), a sent estimate with a job — the money lives in the job
+    if (job ? !inv || inv.paidCents >= inv.totalCents : !!e.depositPaidAt) continue;
+    const sent = e.sentAt ?? e.lastSentAt;
+    const from = e.status === "approved" ? (e.approvedAt ?? sent) : sent;
+    if (!from || dayKeyIn(from, tz) >= today) continue;
+    if (e.status === "sent" && e.validUntil && e.validUntil < today && !e.linkRevokedAt) continue; // «Истекла» says it
+    const who = db.customers.find((x) => x.id === e.customerId)?.name ?? "";
+    if (inv) depositInvoices.add(inv.id);
+    deposits.set(e.id, {
+      id: `dep-${e.id}`, kind: "deposit", refId: e.id, name: who, label: e.status === "sent" ? "att.depositSent" : "att.deposit", params: { name: who },
+      chip: "att.depositChip", status: "bad", amountCents: inv ? invoiceOwes(inv) : e.depositCents, score: inv && isOverdue(inv.dueDate, now, tz) ? Math.max(810, 800 + daysOverdue(inv.dueDate, now, tz)) : 810, ...(inv ? { href: `/invoice/${inv.id}` } : {}),
+    });
+  }
   // overdue invoices: those with «Счета» (owner, admin, office, sales — as RLS invoices_select); never the technician,
   // not even for his own jobs: he does not chase the client's money (15-flows §4 q.3 — by default no)
   for (const i of office3 ? db.invoices : []) {
-    if (i.paidCents >= i.totalCents) continue;
+    if (i.paidCents >= i.totalCents || depositInvoices.has(i.id)) continue;
     if (!isOverdue(i.dueDate, now, tz)) continue;
     const d = daysOverdue(i.dueDate, now, tz);
     const c = db.customers.find((x) => x.id === i.customerId);
     out.push({ id: `inv-${i.id}`, kind: "overdue", refId: i.id, name: c?.name ?? "", label: "att.overdue", params: { name: c?.name ?? "" }, chip: "st.overdue", status: "bad", amountCents: invoiceOwes(i), score: 800 + d });
   }
   const office = role === "director" || role === "dispatcher";
-  // «valid until» is a calendar day of the company (the server decides by it too)
-  const today = dayKeyIn(now, tz);
   for (const e of db.estimates) {
     // #4986 PR-3: another person's deal of a salesman — not his to remind, sign or collect (the author and the office have it)
     if (e.moneyHidden) continue;
@@ -367,10 +396,18 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
         out.push({ id: `exp-${e.id}`, kind: "estimateExpired", refId: e.id, name: who, label: "att.expired", params: { name: who }, chip: "att.expiredChip", status: "neutral", amountCents: e.totalCents, score: 500 });
       continue;
     }
-    if (!office3 || e.status !== "sent" || !e.sentAt) continue;
+    const depLine = deposits.get(e.id);
+    if (depLine) {
+      if (e.leadId) pairedLeads.add(e.leadId);
+      out.push(depLine);
+      continue;
+    }
+    // review of #5010: after an edit of a sent estimate (a draft again — not here) and its new send, the moment is `lastSentAt`
+    const sentAt = e.sentAt ?? e.lastSentAt;
+    if (!office3 || e.status !== "sent" || !sentAt) continue;
     // #2802 (спека 68 В8, С8/С9): the company's own days (`remindDays` warn, `lostOrWaitDays` bad) — as the estimate's «Напомнить»
     // and the sign in the lists (listSigns.estimateSigns), counted from the last reminder of THIS estimate, else from the send
-    const sign = estimateSigns(e, now, estimateWaitOf(db, e, st))[0];
+    const sign = estimateSigns({ ...e, sentAt }, now, estimateWaitOf(db, { id: e.id, sentAt }, st))[0];
     if (!sign) continue;
     const d = sign.params?.d ?? 0;
     const c = db.customers.find((x) => x.id === e.customerId);

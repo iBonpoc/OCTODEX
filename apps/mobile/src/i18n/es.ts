@@ -608,6 +608,10 @@ export const es: Dict = {
   "att.awaitingSignChip": "Firmar",
   "att.expired": "{name}: el presupuesto venció",
   "att.expiredChip": "Vencido",
+  // #4989 п.3
+  "att.deposit": "{name}: firmó, depósito sin pagar — contáctelo",
+  "att.depositSent": "{name}: presupuesto con depósito sin respuesta — contáctelo",
+  "att.depositChip": "Depósito sin pagar",
   "att.declined": "{name}: rechazado por la empresa ({text}) — cámbielo o cierre el lead",
   "att.declinedChip": "Rechazado",
   "est.pdf.validUntil": "Válido hasta",

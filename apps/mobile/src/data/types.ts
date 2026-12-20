@@ -903,7 +903,12 @@ export interface PurchaseOrder {
   /** YYYY-MM-DD */
   neededOn?: string;
   note?: string;
+  /** #4985: the order always shows prices — the screen and the PDF stop reading this with the switch (PR-3, «Экраны»);
+   *  the column stays until rule 16 step 2 */
   printPrices: boolean;
+  /** #4985: the order's tax rate in ppm (10.25 % = 102500), the office changes it while the order is open; absent (made by an
+   *  older build, not read yet) = the default — read it through poTaxPpm(o) */
+  taxRatePpm?: number;
   /** the supplier as it was when sent (the tech reads no suppliers) */
   supplierName?: string;
   supplierPhone?: string;
