@@ -6,8 +6,8 @@
 -- Review of the director (security check, 20.12): the policy called a SQL function per NODE of the meta (with
 -- `set search_path` it is not inlined): 200k keys — 2.9 s, an array of 1M numbers — 12 s, 300k objects — 34 s, per row,
 -- for every salesman's read of the journal; and any staff member or tech may write a meta of any size. So:
---   (а) the size of a meta is bounded: 32 KB of text (check, NOT VALID — rows already there are not re-read; every new
---       write is, and any update of such a row; before VALIDATE in a later migration — the live max size checked first);
+--   (а) the size of a meta is bounded: 32 KB of text (check added NOT VALID, then validated: the live table has none
+--       bigger — checked by the director on 20.12 before the merge);
 --   (б) the policy and the reader ask ONE boolean per row — app.meta_has_money: a jsonpath walk inside the database (C),
 --       bounded to the first 32 levels (rows from before the check may be of any depth: an unbounded `$.**` stops
 --       with «stack depth limit exceeded» on a meta 16 000 levels deep); an object or array below 32 levels counts as
@@ -19,14 +19,18 @@
 -- A list of words, so not every money word (profit, revenue, payout, budget, …) nor a look-alike letter in a key is caught:
 -- it covers the keys the server and the app write; a new money key in meta — add it here (and to T5008).
 -- activities_select (20261220180000) and public.sales_foreign_activities ask the boolean instead of comparing the meta with
--- its cleaned copy. Rule 16: function bodies (same signatures), a new function, a policy body, a new NOT VALID check.
+-- its cleaned copy. Rule 16: function bodies (same signatures), a new function, a policy body, a new check (added NOT VALID, then validated).
 -- Rule 18: revoke all from public, anon; execute to authenticated (the policy calls them).
 
 -- ---- (а) the size of a journal entry's meta ------------------------------------------------------------------------------
--- rule16: small (NOT VALID: no scan of the table; only new and changed rows are checked)
+-- rule16: small (added NOT VALID — no scan under a write lock; VALIDATE below scans under SHARE UPDATE EXCLUSIVE: the
+-- phones' writes go on meanwhile; the live table is 5 rows)
 alter table public.activities drop constraint if exists activities_meta_size;
 -- the text size, not pg_column_size: that is the stored (compressed) size — a big meta copied from a stored row would pass
 alter table public.activities add constraint activities_meta_size check (meta is null or octet_length(meta::text) <= 32768) not valid;
+-- the live table checked before this (director, 20.12: 5 rows, max 88 bytes, none over 32 KB): validated here, so no old
+-- row is left unbounded (an update of such a row would fail; its cleaning in the reader would be slow)
+alter table public.activities validate constraint activities_meta_size;
 
 -- ---- the cleaning (the reader's select list only) ------------------------------------------------------------------------
 create or replace function app.meta_without_money(p_meta jsonb, p_depth int)

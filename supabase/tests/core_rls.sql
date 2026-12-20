@@ -25997,6 +25997,8 @@ select tst.ok((select meta -> 'invoice' ->> 'total_cents' = '9900' from public.a
 :as_super
 select tst.ok(not has_function_privilege('anon', 'app.meta_without_money(jsonb)', 'EXECUTE')
           and not has_function_privilege('anon', 'app.meta_without_money(jsonb, int)', 'EXECUTE'), 'T5008 anon does not run it');
+select tst.ok((select convalidated from pg_constraint where conname = 'activities_meta_size' and conrelid = 'public.activities'::regclass),
+  'T5008 the size check is validated (no old row left unbounded)');
 -- director's review (20.12): (а) a meta over 32 KB is refused (any staff member or tech may write a journal entry)
 :as_office_a
 select tst.fails_like($q$insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
@@ -26014,7 +26016,7 @@ insert into public.activities (id, company_id, subject_type, subject_id, kind, m
    (repeat('[', 4000) || repeat(']', 4000))::jsonb);
 set session_replication_role = default;
 select tst.ok((select octet_length(meta::text) <= 32768 from public.activities where id = 'e5008000-0000-4000-8000-0000000000a4'), 'T5008 (4 000 levels are under 32 KB)');
--- (б) rows from before the check (NOT VALID keeps them): huge, no money key — a salesman's read of the journal stays quick
+-- (б) rows from before the check (as if any were left — the check is dropped and added NOT VALID here): huge, no money key — a salesman's read of the journal stays quick
 alter table public.activities drop constraint activities_meta_size;
 set session_replication_role = replica;
 insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
