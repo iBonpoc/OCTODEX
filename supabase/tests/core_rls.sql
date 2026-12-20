@@ -25431,6 +25431,7 @@ rollback;
 -- Its own job only; never a cost or an id; an ended link — no job_total.
 begin;
 select tst.co_fix('918', true, 120000);
+update public.companies set timezone = 'America/Los_Angeles' where id = tst.co_id('918', '01');
 select tst.co_inv('918', 'deposit', 30000, 30000) as t4918_dep \gset
 select tst.co_inv('918', 'final', 90000, 0, 'draft') as t4918_fin \gset
 -- another job of the same company with its own invoice: never on this page
@@ -25449,8 +25450,11 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'change_orders', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its six keys');
+              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its seven keys');
+-- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
+select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
+  'T4918 company_today is the company''s day');
 select tst.ok((:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = (select contract_total_cents from public.jobs where id = tst.co_id('918', '31'))
           and (:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = 120000 + 45000,
   'T4918 the contract = the job''s contract today: $1,200.00 + $450.00');

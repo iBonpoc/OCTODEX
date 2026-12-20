@@ -2,7 +2,7 @@
 -- (/p/ of its token) gets the contract total and the payment schedule — CA B&P Code §7159: a change order of a home
 -- improvement contract states the change of the price and its effect on the payment schedule.
 -- public.portal_change_order = 20261118020000 + one key at the end, job_total:
---   {contract_total_cents, this_seq, change_orders: [{seq, number, cents, approved_at}],
+--   {contract_total_cents, company_today, this_seq, change_orders: [{seq, number, cents, approved_at}],
 --    invoices: [{number, kind, total_cents, paid_cents, credited_cents, due_date, paid_at, sent, pending_cents}],
 --    credit_notes_cents (the job's other change orders), billed_invoice_number}
 -- The token gives its own job only (j = the change order's job). No key for a closed company, an ended link, a deleted
@@ -72,6 +72,8 @@ begin
   -- never a cost, a markup, a note of the office or an id; a draft invoice has no number yet (null).
   v_job := jsonb_build_object(
     'contract_total_cents', j.contract_total_cents,
+    -- the company's day (as the approval counts «overdue»): the page never takes the browser's day
+    'company_today', (now() at time zone coalesce(c.timezone, 'UTC'))::date,
     'this_seq', co.seq,
     'change_orders', coalesce((select jsonb_agg(jsonb_build_object('seq', x.seq, 'number', x.number, 'cents', x.amount_cents,
                                                                     'approved_at', x.approved_at) order by x.seq)
