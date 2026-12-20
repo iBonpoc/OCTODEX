@@ -25,13 +25,12 @@ function world() {
 /** the server's JSON of the raw facts (snake case), as the migration gives it */
 function serverJson(raw: NonNullable<ReturnType<typeof localChangeOrderPortal>>["jobTotal"]) {
   return {
-    change_order_id: raw!.changeOrderId,
-    billed_invoice_id: raw!.billedInvoiceId ?? null,
+    this_seq: raw!.thisSeq ?? null,
     contract_total_cents: raw!.contractTotalCents,
-    job_done: raw!.jobDone,
-    change_orders: raw!.changeOrders.map((c) => ({ id: c.id, seq: c.seq ?? null, number: c.number ?? null, amount_cents: c.amountCents, approved_at: c.approvedAt ?? null })),
-    invoices: raw!.invoices.map((i) => ({ id: i.id, number: i.number ?? null, kind: i.kind, total_cents: i.totalCents, paid_cents: i.paidCents, credited_cents: i.creditedCents, pending_cents: i.pendingCents, due_date: i.dueDate ?? null, sent_at: i.sentAt ?? null, paid_at: i.paidAt ?? null })),
-    credit_notes: raw!.creditNotes.map((n) => ({ change_order_id: n.changeOrderId ?? null, number: n.number, amount_cents: n.amountCents })),
+    change_orders: raw!.changeOrders.map((c) => ({ seq: c.seq ?? null, number: c.number ?? null, cents: c.cents, approved_at: c.approvedAt ?? null })),
+    invoices: raw!.invoices.map((i) => ({ number: i.number ?? null, kind: i.kind, total_cents: i.totalCents, paid_cents: i.paidCents, credited_cents: i.creditedCents, pending_cents: i.pendingCents, due_date: i.dueDate ?? null, paid_at: i.paidAt ?? null, sent: i.sent })),
+    credit_notes_cents: raw!.creditNotesCents,
+    billed_invoice_number: raw!.billedInvoiceNumber ?? null,
   };
 }
 
@@ -62,12 +61,39 @@ describe("unit:portalJobTotal", () => {
     const b = portalJobTotal({ ...cloud, estimateNumber: local.estimateNumber }, en)!;
     expect(b.rows.map((r) => [r.label, r.cents])).toEqual(a.rows.map((r) => [r.label, r.cents]));
     expect(b.pay).toEqual({ paidCents: 15000, leftCents: 105000 - 15000, creditDueCents: 0 });
+    // and the PDF's model on the whole data says the same — rows, payments, how (code review)
+    const pdf = changeOrderJobTotal(db, sent, en)!;
+    expect(b.rows.map((r) => [r.kind, r.label, r.cents])).toEqual(pdf.rows.map((r) => [r.kind, r.label, r.cents]));
+    expect(b.pay).toEqual(pdf.pay);
+    expect(b.way).toEqual(pdf.way);
     expect(b.way).toMatchObject({ kind: "new", pending: true });
+  });
+  it("an approved one with a later one approved after it: its own total as of its approval, no payments of today (as the PDF)", () => {
+    const { db, first, sent } = world();
+    db.changeOrders = [first, { ...sent, status: "approved", approvedAt: "2026-12-10T00:00:00Z", approvalMethod: "manual" }];
+    db.jobs = db.jobs.map((j) => (j.id === "j4" ? { ...j, amountCents: j.amountCents + 9000 } : j));
+    const v = portalJobTotal(localChangeOrderPortal(db, "demo-co-demo-1", "Acme", true)!, en)!;
+    expect(v.pay).toBeUndefined();
+    expect(v.rows.map((r) => [r.kind, r.cents])).toEqual(changeOrderJobTotal(db, first, en)!.rows.map((r) => [r.kind, r.cents]));
+  });
+  it("approved with its own invoice and credit memo: «a separate invoice INV-…» / «as credit (CN-…)» by the server's numbers", () => {
+    const { db, first } = world();
+    const page = localChangeOrderPortal(db, "demo-co-demo-1", "Acme", true)!;
+    const billed = { ...page, jobTotal: { ...page.jobTotal!, billedInvoiceNumber: "INV-0200" } };
+    expect(portalJobTotal(billed, en)!.way).toMatchObject({ kind: "new", number: "INV-0200", pending: false });
+    const credited = { ...page, creditNote: { number: "CN-0007", amountCents: 500, refundedCents: 0, appliedCents: 0, remainingCents: 500, autoCredit: false, appliedTo: [] } };
+    expect(portalJobTotal(credited, en)!.way).toMatchObject({ kind: "credit", number: "CN-0007" });
+    expect(first.status).toBe("approved");
   });
   it("junk or an older server: no block; revoked / declined: none", () => {
     expect(jobTotalFrom(undefined)).toEqual({});
-    expect(jobTotalFrom({ change_order_id: "x", contract_total_cents: "12" })).toEqual({});
-    expect(jobTotalFrom({ change_order_id: "x", contract_total_cents: 1.5 })).toEqual({});
+    expect(jobTotalFrom({ contract_total_cents: "12" })).toEqual({});
+    expect(jobTotalFrom({ contract_total_cents: 1.5 })).toEqual({});
+    expect(jobTotalFrom({ contract_total_cents: 1e20 })).toEqual({});
+    // an invoice with a fraction of a cent is dropped whole (the engine would throw on the client's page)
+    expect(jobTotalFrom({ contract_total_cents: 100, invoices: [{ total_cents: 100, paid_cents: 1.5 }, { total_cents: 50, paid_cents: 0 }] }).jobTotal!.invoices.map((i) => i.totalCents)).toEqual([50]);
+    // junk inside a list is dropped, not read as $0 lines
+    expect(jobTotalFrom({ contract_total_cents: 100, change_orders: [{ seq: 1, cents: "9" }, null], invoices: [{ total_cents: 2.5 }] }).jobTotal).toMatchObject({ changeOrders: [], invoices: [] });
     const { db } = world();
     const page = localChangeOrderPortal(db, "demo-co2", "Acme", true)!;
     expect(portalJobTotal({ ...page, status: "declined" }, en)).toBeNull();

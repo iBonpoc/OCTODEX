@@ -29,7 +29,14 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
   const store = useStore();
   const { t, money, day } = useI18n();
   // #4918 PR В: the job total around this change order — the page is in the client's language (I18nOverride, rule 7)
-  const jobTotal = portalJobTotal(data, t);
+  const jobTotal = (() => {
+    // never let the server's numbers take the client's page down: no block instead (code review)
+    try {
+      return portalJobTotal(data, t);
+    } catch {
+      return null;
+    }
+  })();
   const toast = useToast();
   const [consent, setConsent] = useState(false);
   const [declining, setDeclining] = useState(false);
@@ -180,27 +187,36 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
           <SectionTitle title={t("inv.parts.title")} />
           <Card>
             {jobTotal.rows.map((r, i) => (
-              <View key={r.key} testID={`cop-job-total-${r.kind === "co" ? `co-${r.id}` : r.kind}`} style={{ gap: space[2] }}>
+              <View key={r.key} testID={`cop-job-total-${r.kind === "co" ? `co-${r.number ?? r.key}` : r.kind}`} style={{ gap: space[2] }}>
                 {r.kind === "total" ? <Divider /> : i > 0 ? <Divider /> : null}
                 <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
                   <T v={r.kind === "total" ? "heading" : "body"} style={{ flex: 1 }}>
                     {r.label}
                   </T>
-                  <T v={r.kind === "total" ? "heading" : "body"} tabular>
+                  {/* the job's total as the estimate page's (PortalContractParts): heading + title (design review) */}
+                  <T v={r.kind === "total" ? "title" : "body"} tabular>
                     {r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents)}
                   </T>
                 </RowView>
               </View>
             ))}
-            {jobTotal.pay ? (
-              <View testID="cop-job-pay" style={{ gap: space[1] }}>
+            {/* the payments only once something is paid (else «what is left» is the new total twice); the sum in the
+                column on the right, as every row above (design / crm review) */}
+            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? (
+              <View testID="cop-job-pay" style={{ gap: space[2] }}>
                 <Divider />
-                {jobTotal.pay.paidCents > 0 ? <T v="body">{t("doc.co.paid", { amount: money(jobTotal.pay.paidCents) })}</T> : null}
-                <T v="body" w="semibold">
-                  {jobTotal.pay.creditDueCents > 0
-                    ? t(jobTotal.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(jobTotal.pay.creditDueCents) })
-                    : t(jobTotal.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(jobTotal.pay.leftCents) })}
-                </T>
+                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                  <T v="body" style={{ flex: 1 }}>{t("chg.p.paid")}</T>
+                  <T v="body" tabular>{money(jobTotal.pay.paidCents)}</T>
+                </RowView>
+                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                  <T v="body" w="semibold" style={{ flex: 1 }}>
+                    {jobTotal.pay.creditDueCents > 0 ? t(jobTotal.pending ? "chg.p.creditDueIf" : "chg.p.creditDue") : t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}
+                  </T>
+                  <T v="body" w="semibold" tabular>
+                    {money(jobTotal.pay.creditDueCents > 0 ? jobTotal.pay.creditDueCents : jobTotal.pay.leftCents)}
+                  </T>
+                </RowView>
               </View>
             ) : null}
           </Card>

@@ -1,7 +1,8 @@
 /**
  * #4918 PR В (CA B&P §7159): «What the job total is made of» on the client's page of a change order (/p/) — the page's raw facts
- * of the job (`PortalJobTotalRaw`: the server's `job_total`, or the demo's) laid out as the slice of the data the one model reads,
- * then the same `changeOrderJobTotal` as the PDF and the card, in the client's words. Pure: test/portalJobTotal.test.ts.
+ * of the job (`PortalJobTotalRaw`: the server's `job_total` of portal_change_order, or the demo's) laid out as the slice of the
+ * data the one model reads, then the same `changeOrderJobTotal` as the PDF and the card, in the client's words. The server
+ * gives no ids: change orders are told by their seq, invoices by their place. Pure: test/portalJobTotal.test.ts.
  */
 import type { ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import type { ChangeOrder, DB } from "@/data/types";
@@ -12,43 +13,59 @@ type Tr = (k: DictKey, p?: Record<string, string | number>) => string;
 
 const JOB = "portal-job";
 const EST = "portal-estimate";
+const THIS = "portal-this";
+const coId = (seq: number | undefined, k: number) => (seq === undefined ? `portal-co-${k}` : `portal-co-s${seq}`);
 
 export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | null {
   const raw = d.jobTotal;
   if (!raw || (d.status !== "sent" && d.status !== "approved")) return null;
+  const seq = raw.thisSeq ?? d.seq;
   const approved = raw.changeOrders.map(
-    (c): ChangeOrder => ({ id: c.id, jobId: JOB, seq: c.seq, number: c.number, lines: [], amountCents: c.amountCents, taxCents: 0, status: "approved", ...(c.approvedAt ? { approvedAt: c.approvedAt } : {}) }),
+    (c, k): ChangeOrder => ({ id: c.seq !== undefined && c.seq === seq ? THIS : coId(c.seq, k), jobId: JOB, seq: c.seq, number: c.number, lines: [], amountCents: c.cents, taxCents: 0, status: "approved", ...(c.approvedAt ? { approvedAt: c.approvedAt } : {}) }),
   );
-  const mine = approved.find((c) => c.id === raw.changeOrderId);
+  const mine = approved.find((c) => c.id === THIS);
+  const invoices = raw.invoices.map((i, k) => ({ id: `portal-inv-${k}`, ...i }));
+  // its own invoice (Ф4/Ф5): told by its number; one the list does not hold still says «a separate invoice»
+  const billedId = raw.billedInvoiceNumber ? (invoices.find((i) => i.number === raw.billedInvoiceNumber)?.id ?? "portal-billed") : undefined;
   const co: ChangeOrder = {
-    ...(mine ?? { id: raw.changeOrderId, jobId: JOB, lines: [] }),
-    seq: mine?.seq ?? d.seq,
+    id: THIS,
+    jobId: JOB,
+    lines: [],
+    seq,
     number: mine?.number ?? d.number,
     amountCents: d.amountCents,
     taxCents: d.taxCents,
     status: d.status,
     ...(d.status === "approved" && (mine?.approvedAt ?? d.approvedAt) ? { approvedAt: mine?.approvedAt ?? d.approvedAt } : {}),
-    ...(raw.billedInvoiceId ? { billedInvoiceId: raw.billedInvoiceId } : {}),
+    ...(billedId ? { billedInvoiceId: billedId } : {}),
   };
+  const credit = [
+    // the earlier credit notes of the job — one sum is all the approval rule reads of them
+    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents }] : []),
+    // this change order's own (the page's `creditNote`)
+    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents }] : []),
+  ];
   const db = {
-    jobs: [{ id: JOB, title: "", status: raw.jobDone ? "done" : "scheduled", amountCents: raw.contractTotalCents, ...(d.estimateNumber ? { estimateId: EST } : {}) }],
+    jobs: [{ id: JOB, title: "", status: "scheduled", amountCents: raw.contractTotalCents, ...(d.estimateNumber ? { estimateId: EST } : {}) }],
     estimates: d.estimateNumber ? [{ id: EST, number: d.estimateNumber }] : [],
-    changeOrders: mine ? approved.map((c) => (c.id === co.id ? co : c)) : [...approved, co],
-    invoices: raw.invoices.map((i) => ({
+    changeOrders: mine ? approved.map((c) => (c.id === THIS ? co : c)) : [...approved, co],
+    invoices: invoices.map((i) => ({
       id: i.id,
       jobId: JOB,
       customerId: "",
-      number: i.number,
+      ...(i.number ? { number: i.number } : {}),
       kind: i.kind,
       totalCents: i.totalCents,
       paidCents: i.paidCents,
       creditedCents: i.creditedCents,
       ...(i.dueDate ? { dueDate: i.dueDate } : {}),
-      ...(i.sentAt ? { sentAt: i.sentAt } : {}),
       ...(i.paidAt ? { paidAt: i.paidAt } : {}),
     })),
-    creditNotes: raw.creditNotes.map((n, k) => ({ id: `portal-cn-${k}`, jobId: JOB, customerId: "", changeOrderId: n.changeOrderId, number: n.number, amountCents: n.amountCents, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "" })),
-    pendingPayments: raw.invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
+    creditNotes: credit.map((n) => ({ ...n, customerId: "", taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "" })),
+    pendingPayments: invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
   } as unknown as DB;
-  return changeOrderJobTotal(db, co, t, "client");
+  const v = changeOrderJobTotal(db, co, t, "client");
+  // its own invoice not on the list: the number the server named
+  if (v?.way && v.way.kind === "new" && !v.way.pending && !v.way.number && raw.billedInvoiceNumber) return { ...v, way: { ...v.way, number: raw.billedInvoiceNumber } };
+  return v;
 }
