@@ -38,9 +38,9 @@ export type HelpId = keyof typeof HELP;
 /** то, что принимает `Screen help` */
 export type ScreenHelp = string | { body: string; to: { href: Href; label?: string } };
 
-/** запись реестра на языке `t` (чистая: её гоняет сторож) */
-export function resolveHelp(id: HelpId, t: (key: DictKey) => string): ScreenHelp {
-  const e: HelpEntry = HELP[id];
+/** запись реестра на языке `t` (чистая: её гоняет сторож; `reg` — подмена реестра в тестах) */
+export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record<string, HelpEntry> = HELP): ScreenHelp {
+  const e: HelpEntry = reg[id];
   return e.to ? { body: t(e.body), to: { href: e.to.href, label: t(e.to.label) } } : t(e.body);
 }
 

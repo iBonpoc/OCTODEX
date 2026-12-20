@@ -23,6 +23,18 @@ const HELP_CALL = /useHelp\(([^)]*)\)/g;
 const idsIn = (src: string): string[] => [...src.matchAll(HELP_CALL)].flatMap((m) => [...m[1].matchAll(/"([A-Za-z]+)"/g)].map((x) => x[1]));
 const HELP_MARK = /\bhelp=|useHelp\(/; // «?» экрана — проп `help` у Screen (HelpButton у отдельного значка — не «?» экрана)
 
+/** маршруты без записи: ни в реестре, ни в списке долга (чистая: сторож гоняет её на настоящих данных и на урезанных) */
+export function unaccounted(routes: readonly string[], reg: Record<string, unknown>, todo: readonly string[]): string[] {
+  const inReg = new Set(Object.keys(reg));
+  const inTodo = new Set(todo);
+  return routes.filter((r) => !inReg.has(r) && !inTodo.has(r));
+}
+
+/** ссылки «?», что не ведут на существующий маршрут (чистая) */
+export function brokenLinks(reg: Record<string, { to?: { href: unknown } }>, routes: readonly string[]): string[] {
+  return Object.entries(reg).filter(([, e]) => e.to && !routeExists(String(e.to.href), routes)).map(([id]) => id);
+}
+
 /** адрес → существует ли такой маршрут (по дереву src/app): [id] — любой сегмент, (tabs) — без сегмента, index — корень папки */
 export function routeExists(href: string, routes: readonly string[] = ROUTES): boolean {
   const path = href.split("?")[0].split("#")[0].replace(/^\/+|\/+$/g, "");
@@ -41,7 +53,7 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
   it("каждый файл-маршрут — ровно в одном месте: SCREEN_HELP или HELP_TODO (новый экран без «?» — красный)", () => {
     const inReg = new Set(Object.keys(SCREEN_HELP));
     const todo = new Set(HELP_TODO);
-    const missing = ROUTES.filter((r) => !inReg.has(r) && !todo.has(r));
+    const missing = unaccounted(ROUTES, SCREEN_HELP, HELP_TODO);
     expect(missing, `экран без «?» и без записи: добавь useHelp(...) и строку в SCREEN_HELP (или «не нужна» с причиной): ${missing.join(", ")}`).toEqual([]);
     const both = ROUTES.filter((r) => inReg.has(r) && todo.has(r));
     expect(both, `маршрут и в SCREEN_HELP, и в HELP_TODO — убери из HELP_TODO: ${both.join(", ")}`).toEqual([]);
@@ -56,8 +68,13 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
     expect(has, `у этих экранов «?» уже есть — переведи в SCREEN_HELP и убери из HELP_TODO: ${has.join(", ")}`).toEqual([]);
   });
 
-  it("«не нужна» — только с причиной", () => {
-    for (const [r, rule] of Object.entries(SCREEN_HELP)) if ("notNeeded" in rule) expect(rule.notNeeded.trim().length, r).toBeGreaterThanOrEqual(15);
+  it("«не нужна» — только с причиной, и в файле правда нет «?» (иначе запись устарела)", () => {
+    for (const [r, rule] of Object.entries(SCREEN_HELP)) {
+      if (!("notNeeded" in rule)) continue;
+      expect(rule.notNeeded.trim().length, r).toBeGreaterThanOrEqual(15);
+      const src = read(`src/app/${r}`);
+      expect(/\bhelp=|useHelp\(/.test(src), `${r}: «не нужна», но «?» уже есть — перенеси в ids`).toBe(false);
+    }
   });
 
   it("экран со «?» из реестра: useHelp(...) стоит ровно в его файлах и называет ровно его id", () => {
@@ -67,6 +84,12 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
       const used = new Set(files.flatMap((f) => idsIn(read(f))));
       expect([...used].sort(), r).toEqual([...rule.ids].sort());
       for (const id of rule.ids) expect(id in HELP, `${r}: id «${id}» не в реестре`).toBe(true);
+      // результат useHelp попал в <Screen help={…}>, а рядом нет «?» вручную
+      for (const f of files) {
+        const src = read(f);
+        expect(/help=\{(help|useHelp\([^}]*\))\}/.test(src), `${f}: useHelp вызван, но не передан в help={…}`).toBe(true);
+        expect(/help=\{t\(/.test(src), `${f}: рядом «?» вручную help={t(…)} — оставь один, из реестра`).toBe(false);
+      }
     }
   });
 
@@ -111,12 +134,18 @@ describe("«?» реестр (#890): тексты на трёх языках, с
     expect(resolveHelp("jobs", tr(ru as Record<string, string>) as never)).toBe(ru["jobs.help"]);
     expect(resolveHelp("jobs", tr(es as Record<string, string>) as never)).toBe(es["jobs.help"]);
   });
-  it("красный до правки: реестр без записи экрана ловится (фикстура сторожа)", () => {
-    const fake = ROUTES.filter((r) => r !== "jobs.tsx");
-    const reg = new Set(Object.keys({ ...SCREEN_HELP, "jobs.tsx": undefined }));
-    reg.delete("jobs.tsx");
-    expect(ROUTES.filter((r) => !reg.has(r) && !new Set(HELP_TODO).has(r))).toEqual(["jobs.tsx"]);
-    expect(fake.length).toBe(ROUTES.length - 1);
-    expect(existsSync(join(APP, "jobs.tsx"))).toBe(true);
+  it("красный до правки: сторож ловит экран без записи и битую ссылку (фикстуры на чистых функциях сторожа)", () => {
+    const { "jobs.tsx": _jobs, ...withoutJobs } = SCREEN_HELP;
+    expect(unaccounted(ROUTES, withoutJobs, HELP_TODO)).toEqual(["jobs.tsx"]);
+    expect(unaccounted([...ROUTES, "brand-new.tsx"], SCREEN_HELP, HELP_TODO)).toEqual(["brand-new.tsx"]);
+    expect(unaccounted(ROUTES, SCREEN_HELP, HELP_TODO)).toEqual([]);
+    expect(brokenLinks({ ok: { to: { href: "/catalog" } }, bad: { to: { href: "/no-such-screen" } }, plain: {} }, ROUTES)).toEqual(["bad"]);
+    expect(brokenLinks(HELP as never, ROUTES)).toEqual([]);
+  });
+  it("resolveHelp со ссылкой отдаёт {body, to} на языке (синтетическая запись)", () => {
+    const reg = { x: { body: "jobs.help", to: { href: "/catalog", label: "cmk.help.toCatalog" } } } as never;
+    const out = resolveHelp("x" as never, tr(ru as Record<string, string>) as never, reg) as { body: string; to: { href: string; label: string } };
+    expect(out.body).toBe(ru["jobs.help"]);
+    expect(out.to).toEqual({ href: "/catalog", label: ru["cmk.help.toCatalog" as keyof typeof ru] });
   });
 });
