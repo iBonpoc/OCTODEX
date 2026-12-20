@@ -12,7 +12,8 @@ import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
+import { changeOrderPayWay } from "@/features/changeOrder/payWay";
+import { changeOrderTotal, contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyle, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import { licenseLine, type PortalData } from "@/cloud/portal";
@@ -399,8 +400,51 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
           : "",
     company,
     pageLabel: docPageLabel(t),
-    blocks: [key, partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t), reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work],
+    blocks: [key, partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t), reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work, jobTotalBlock(db, co, t)],
   });
+}
+
+/** #4918 (CA B&P §7159): «What the job total is made of» on the change order — the estimate, the approved change orders before
+ *  this one, this one, the new job total; then what is paid and what is left to pay of it (the payment schedule's change). The
+ *  word «договор» is not written (spec 82 §0а). Declined — none. Waiting — «if you approve». */
+function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): string {
+  const tot = changeOrderTotal(db, co);
+  if (!tot) return "";
+  const money = docMoney;
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const partLabel = (p: (typeof tot.before)[number]) =>
+    p.kind === "base"
+      ? p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")
+      : [p.seq !== undefined ? t("chg.row", { n: p.seq }) : t("doc.co.extraWork"), p.number].filter(Boolean).join(" · ");
+  const pending = co.status !== "approved";
+  const rows = [
+    ...tot.before.map((p) => ({ label: partLabel(p), value: p.kind === "base" ? money(p.cents) : signed(p.cents) })),
+    { label: [co.seq !== undefined ? t("doc.co.thisOne", { n: co.seq }) : t("doc.co.thisOneNoNumber"), co.number].filter(Boolean).join(" · "), value: signed(tot.cents) },
+    // waiting: the new total is not in force yet — the line says so itself (crm / design review)
+    { label: pending ? t("doc.co.newTotalIf") : t("doc.co.newTotal"), value: money(tot.total), grand: true },
+  ];
+  // the payments beside it only when this total is the job's sum today (nothing approved after it): an older change order's
+  // total is as of its approval, today's payments would not match it. Paid — money only: a credit memo applied to an invoice
+  // is not money paid (#3867), and the new total is already lower by that change order (crm review: never take it twice)
+  let pay = "";
+  if (tot.latest) {
+    const moneyInvoices = contractInvoices(db, co.jobId).map((i) => ({ ...i, paidCents: Math.max(0, sumCents([i.paidCents, -(i.creditedCents ?? 0)])) }));
+    const st = contractStatement(tot.total, moneyInvoices);
+    const over = Math.max(0, sumCents([st.paid, -tot.total]));
+    pay =
+      (st.paid > 0 ? `<div>${esc(t("doc.co.paid", { amount: money(st.paid) }))}</div>` : "") +
+      (over > 0 ? `<div class="b">${esc(t("doc.co.creditDue", { amount: money(over) }))}</div>` : `<div class="b">${esc(t("doc.co.left", { amount: money(st.remaining) }))}</div>`);
+  }
+  // how the difference is paid — with the final invoice, a separate one, or as credit (the payment schedule's change, §7159)
+  const way = changeOrderPayWay(db, co);
+  // a minus taken off the final reads «taken off», never «paid with»; waiting — «if approved», as the total above it
+  const wayKey = way ? (way.kind === "final" && way.minus ? "minusFinal" : way.kind) : "";
+  // the document number never breaks at its hyphen («INV-» / «0009»): a mark in its place, then the number unbroken
+  const NUM = "\u0000";
+  const how = way
+    ? `<div class="s">${esc(t(way.pending ? "doc.co.howIf" : "doc.co.how", { how: way.number ? t(`doc.co.how.${wayKey}N` as DictKey, { n: NUM }) : t(`doc.co.how.${wayKey}` as DictKey) })).replace(NUM, `<span class="nw">${esc(way.number ?? "")}</span>`)}</div>`
+    : "";
+  return block(t("inv.parts.title"), sumsList(rows, pay + how));
 }
 
 /** #4852 PR2 (DS §19.2б): the receipt, v7 — the key block «Payment received» with the balance left on the invoice, who paid and
