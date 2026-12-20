@@ -179,6 +179,24 @@ export function packCost(it: Pick<CatalogItem, "costCents" | "packSize">): numbe
   return it.costCents === undefined ? undefined : packCostCents(it.costCents, it.packSize ?? null);
 }
 
+/** #4900: the lines with no cost — the order's prices are not printed while there is one (poPdf: never half the prices) */
+export const linesWithoutCost = <L extends Pick<PurchaseOrderLine, "costCents">>(lines: L[]): L[] => lines.filter((l) => l.costCents === undefined);
+
+/** #4900: a line with no cost takes its catalog item's pack cost once the item has one (the office set it from «Указать цену»);
+ *  a cost the line already has is never touched; the same array when nothing changes (no write, no «Сохранить») */
+export function fillCostsFromCatalog<L extends Pick<PurchaseOrderLine, "costCents" | "catalogItemId">>(lines: L[], catalog: Pick<CatalogItem, "id" | "costCents" | "packSize">[]): L[] {
+  let changed = false;
+  const out = lines.map((l) => {
+    if (l.costCents !== undefined || !l.catalogItemId) return l;
+    const it = catalog.find((c) => c.id === l.catalogItemId);
+    const cost = it ? packCost(it) : undefined;
+    if (cost === undefined) return l;
+    changed = true;
+    return { ...l, costCents: cost };
+  });
+  return changed ? out : lines;
+}
+
 /** the moves the office may make by hand (po_receive makes the receiving ones) */
 export const PO_MOVES: Record<PoStatus, PoStatus[]> = {
   draft: ["sent", "cancelled"],
