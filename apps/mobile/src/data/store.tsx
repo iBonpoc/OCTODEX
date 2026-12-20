@@ -10,7 +10,7 @@ import { clientPropertyFor, existingClientFor } from "@/features/leads";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
-import { autoApplyOrder, changeOrderInvoiceDue } from "@octo/estimating-engine";
+import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -96,6 +96,7 @@ import { companyToday, setZone } from "@/features/zone";
 import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
+import { keepQueuedRecords } from "./recordOverlay";
 import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
@@ -1069,7 +1070,9 @@ export function StoreProvider({
         // #1431: a photo's file on this phone and why the cloud refused it — only the phone knows them
         // #812 (G-13): my module changes still in the queue (stuck) lie over the read — a stuck edit of a drawing does not vanish
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
-        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(base, outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
+        // #4984: my core records whose one-record change still waits — the phone's copy (a stuck edit does not vanish, a removal does not
+        // come back); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
+        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? base : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
@@ -3783,7 +3786,7 @@ export function StoreProvider({
             continue;
           }
           const o: PurchaseOrder = {
-            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, createdAt: new Date().toISOString(), jobId,
+            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
             ...(g.supplierId ? { supplierId: g.supplierId } : {}),
             ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
             lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),

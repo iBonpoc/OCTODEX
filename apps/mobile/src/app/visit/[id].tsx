@@ -1,4 +1,6 @@
 import { ModulePlaces } from "@/modules/ModulePlaces";
+import { PayMethodField } from "@/features/payments/PayMethodField";
+import { paymentWayName, payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/addressLine";
 import { visitDueCents } from "@/features/visitDue";
 import { signedAction } from "@/features/visitSignedAction";
@@ -11,7 +13,7 @@ import { jobProfit, useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
-import type { PaymentMethod, Photo } from "@/data/types";
+import type { Photo } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { CancelNotifySheet, CancelVisitSheet, WhenWho } from "@/features/VisitForm";
 import { NotesBlock } from "@/features/NotesBlock";
@@ -85,7 +87,11 @@ export default function VisitScreen() {
   const { c } = useTheme();
   const toast = useToast();
   const makeWorkOrder = useWorkOrder();
-  const [method, setMethod] = useState<PaymentMethod>("card");
+  // #4858 PR3б-2: «Способ ⌄» — the card, cash, a check, the company's switched-on ways, «Другое…» with its name
+  const [method, setMethod] = useState("card");
+  const [otherName, setOtherName] = useState("");
+  const picks = payPicks(db.company?.payment, t);
+  const pick = pickedMethod(picks, method, otherName);
   // the «Не заполнено» sheet before the next step (docs/specs/08 §4): which step asks, and the signature it holds
   const [ask, setAsk] = useState<null | { step: "work" } | { step: "done" } | { step: "sign"; path: string }>(null);
   const [calling, setCalling] = useState<CallPreset | null>(null);
@@ -114,6 +120,8 @@ export default function VisitScreen() {
   // «Передать офису» (sales on a signed visit with money): one note per tap
   const handedOff = useRef(false);
   const v = db.visits.find((x) => x.id === id);
+  // the visit keeps only the method; the name of an «Other» is on its payment (written at the same moment, the same way and sum)
+  const visitPaidLabel = v?.payment ? db.payments.find((p) => p.at === v.payment!.at && p.method === v.payment!.method && p.amountCents === v.payment!.amountCents)?.methodLabel : undefined;
   // wave 7б-2: the location question comes before the first «On the way» on my own visit (docs/specs/03 §12)
   // «Выезжаю»: the ONE handler of every card (features/card/useEnRoute) — the question, the step, the SMS to the client
   const enRouteHook = useEnRoute(v);
@@ -239,7 +247,8 @@ export default function VisitScreen() {
   const enRoute = () => enRouteHook.run(v, { customerId: customer?.id, tel });
   const pay = () => {
     haptic();
-    const undo = store.payVisit(v.id, method);
+    if (!pick.ready) return;
+    const undo = store.payVisit(v.id, pick.method, pick.methodLabel);
     toast.show(queuedHint() ?? t("toast.paid", { amount: money(visitDueCents(db, v)) }), undo);
   };
   const close = () => {
@@ -247,7 +256,7 @@ export default function VisitScreen() {
     // sent and the screen shows the amount with «Принять» again
     if (visitDueCents(store.db, v) > 0) return toast.show(t("visit.dueChanged"));
     haptic();
-    toast.show(queuedHint() ?? t("toast.step", { step: t("st.done") }), store.payVisit(v.id, method));
+    toast.show(queuedHint() ?? t("toast.step", { step: t("st.done") }), store.payVisit(v.id, pick.ready ? pick.method : "card", pick.ready ? pick.methodLabel : undefined));
   };
   // sales on a signed visit with money (#2018 closeOffice, audit: was a dead end): a note to the office on the job — the office
   // takes the money by the job's invoice; the note can be undone
@@ -283,7 +292,7 @@ export default function VisitScreen() {
                 ? // the pad's own «Подтвердить» signs; the bar says where to look
                   { label: t("proto.visit.sign"), reason: t("proto.visit.signWhy"), onPress: () => {}, disabled: true, testID: "visit-main-sign" }
                 : v.step === "signed" && signed === "pay"
-                  ? { label: t("proto.visit.take", { amount: money(due) }), reason: t("proto.visit.takeWhy"), onPress: pay, testID: "visit-record-payment" }
+                  ? { label: t("proto.visit.take", { amount: money(due) }), reason: pick.ready ? t("proto.visit.takeWhy") : t("pay.pickWhy"), onPress: pay, disabled: !pick.ready, testID: "visit-record-payment" }
                   : v.step === "signed" && signed === "close"
                     ? { label: t("visit.close"), reason: t("proto.visit.closeWhy"), onPress: close, testID: "visit-close" }
                     : v.step === "signed"
@@ -590,18 +599,7 @@ export default function VisitScreen() {
               <GroupRow title={t("visit.amountDue")} value={money(due)} />
             </View>
             <View style={{ padding: space[4] }}>
-              <SelectField<typeof method>
-                testID="visit-method"
-                label={t("visit.method")}
-                value={method}
-                onChange={setMethod}
-                items={[
-                  { key: "card", label: t("visit.payCard") },
-                  { key: "cash", label: t("visit.payCash") },
-                  { key: "check", label: t("visit.payCheck") },
-                  { key: "zelle", label: t("visit.payZelle") },
-                ]}
-              />
+              <PayMethodField picks={picks} value={method} onChange={setMethod} otherName={otherName} onOtherName={setOtherName} label={t("visit.method")} testID="visit-method" />
             </View>
           </ListGroup>
         ) : null}
@@ -640,7 +638,7 @@ export default function VisitScreen() {
             {/* a visit closed with nothing to pay keeps no «$0.00 · Карта» line (#2018) */}
             {v.payment && v.payment.amountCents > 0 ? (
               <T v="body" tabular>
-                {money(v.payment.amountCents)} · {t(`visit.pay${v.payment.method[0].toUpperCase()}${v.payment.method.slice(1)}` as "visit.payCard")}
+                {money(v.payment.amountCents)} · {paymentWayName({ method: v.payment.method, methodLabel: visitPaidLabel }, t)}
               </T>
             ) : null}
           </Card>
