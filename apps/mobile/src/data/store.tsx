@@ -2957,7 +2957,7 @@ export function StoreProvider({
         const { name: _n, phone: _p, city: _c, address: _a, sourceId: _s, message: _m, number: _no, ...rest } = full;
         const undo = mutate("lead.add", (d) => ({ ...d, leads: [full, ...d.leads] }), {
           k: "lead.add", id, name: full.name, phone: full.phone, city: full.city, address: full.address, sourceId: full.sourceId, message: full.message,
-          costCents: full.costCents, cols: leadCols(rest as LeadPatch, full),
+          costCents: full.costCents, cols: leadCols(rest as LeadPatch, full, true),
         });
         return { id, undo };
       },

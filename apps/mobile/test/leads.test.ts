@@ -169,6 +169,12 @@ describe("lead fields → database columns", () => {
     expect(leadCols({ budgetCents: undefined }, { ...l, budgetCents: 50000 })).toEqual({ budget_cents: 0 });
     expect(leadCols({ budgetCents: 70000 }, { ...l, budgetCents: undefined })).toEqual({ budget_cents: 70000 });
   });
+
+  it("#4994 a new lead's budget always goes (its full record is itself)", () => {
+    const l = { address: "1 A St", city: "Glendale", state: "CA", zip: "91203" };
+    expect(leadCols({ budgetCents: 150000 }, { ...l, budgetCents: 150000 }, true)).toEqual({ budget_cents: 150000 });
+    expect(leadCols({ budgetCents: undefined }, { ...l, budgetCents: undefined }, true)).toEqual({ budget_cents: 0 });
+  });
 });
 
 describe("leads: the source a new lead starts with", () => {
