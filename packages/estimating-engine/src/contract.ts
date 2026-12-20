@@ -157,3 +157,12 @@ export function invoiceTaxShare(
   const share = invoiced + amountCents >= contractCents && !before ? left : prop(amountCents);
   return Math.max(0, Math.min(share, left, amountCents));
 }
+
+/** what the live (not void) invoices already bill; the lines of a job never go below it — the database refuses the same (t19_job_total_floor, db T69) */
+export const invoicedCents = (invoices: Pick<InvoiceLike, "totalCents" | "void">[]): number =>
+  invoices.filter((i) => !i.void).reduce((s, i) => s + i.totalCents, 0);
+
+/** true when a new total of the job's lines would be below what is already invoiced — the change is refused */
+export function jobLinesBelowInvoiced(newTotalCents: number, invoices: Pick<InvoiceLike, "totalCents" | "void">[]): boolean {
+  return newTotalCents < invoicedCents(invoices);
+}

@@ -219,7 +219,7 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
 }
 
 /** «Page {n} of {m}» around the two counters of the page margin (CSS `counter(page)`) */
-const pageLabel = (t: ReturnType<typeof tFor>): [string, string, string] => {
+export const docPageLabel = (t: ReturnType<typeof tFor>): [string, string, string] => {
   const [a, rest = ""] = t("doc.page", { n: "\u0001", m: "\u0002" }).split("\u0001");
   const [b, c = ""] = rest.split("\u0002");
   return [a ?? "", b ?? "", c];
@@ -325,7 +325,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
     number: inv.number,
     dateLine: t("doc.issued", { date: day(inv.sentAt ?? inv.dueDate) }),
     company,
-    pageLabel: pageLabel(t),
+    pageLabel: docPageLabel(t),
     blocks: [key, partiesOf(db, inv.customerId, inv.jobId, t("doc.billTo"), t), work, payments, how, notes, pagesHtml(modulePages(db, job, opts.lang, inv.kind))],
   });
 }
@@ -431,7 +431,7 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
     number: p.receiptNumber,
     dateLine: t("doc.paidOn", { date: day(p.at) }),
     company,
-    pageLabel: pageLabel(t),
+    pageLabel: docPageLabel(t),
     blocks: [key, partiesOf(db, p.customerId, inv?.jobId, t("doc.receivedFrom"), t), history, note],
   });
 }

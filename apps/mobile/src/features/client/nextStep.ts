@@ -322,3 +322,12 @@ export function jobChain(job: Job, estimate: Estimate | undefined, invoices: Inv
   out.push({ key: "work", done: job.status === "done" });
   return out;
 }
+
+/** «Выезжаю» on the client card only for a visit of TODAY not started; tomorrow's, or one already on the way, is «Открыть выезд» (#4863 crm Б1) */
+export const tripGo = (v: { step: string }, dayOffset: number): boolean => dayOffset === 0 && v.step === "scheduled";
+
+/** the debt hint over the bar (#4863 design): the news is the sign («Просрочен N дн») in its tone, the last reminder the quiet rest */
+export function payHintOf(sign: { key: string; params?: Record<string, string | number>; tone: string } | undefined, reminderDaysAgo: number | undefined) {
+  if (!sign) return undefined;
+  return { sign, ...(reminderDaysAgo != null ? { reminderDaysAgo: Math.max(0, reminderDaysAgo) } : {}), tone: sign.tone as "warn" | "bad" };
+}

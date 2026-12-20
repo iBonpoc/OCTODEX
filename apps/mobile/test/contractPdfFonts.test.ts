@@ -53,14 +53,18 @@ describe("unit:contractPdfFonts — the estimate's PDF is a contract (#1324)", (
           const html = estimateHtml(estimate(lang, signed), { lang: lang as "en", style });
           const small = ptRules(html).filter(([sel, pt]) => sel !== "h1" && pt < print.contract.minPt);
           expect(small, `${style} ${lang}`).toEqual([]);
-          expect(ptRules(html).find(([sel]) => sel === "h2")?.[1]).toBeGreaterThanOrEqual(print.contract.headingPt);
-          expect(html).toMatch(/h2 \{ font-weight: 700; \}/);
+          // #4852 PR3 (DS §19.2б): the block headings 12 pt semibold — at least the contract's heading size, bold (600 — Inter's
+          // embedded bold face; the document carries 400 and 600 only)
+          expect(ptRules(html).find(([sel]) => sel === ".block h2")?.[1]).toBeGreaterThanOrEqual(print.contract.headingPt);
+          expect(html).toMatch(/h1, h2 \{ margin: 0; font-weight: 600; \}/);
           // #3358 (founder 02.12: «про законы Калифорнии, отказы 3 дня… мы ничего не пишем»): no right to cancel on the paper
           expect(html).not.toContain('class="notice"');
-          for (const l of ["en", "es", "ru"] as const) expect(html).not.toContain(tFor(l)("est.rescission").slice(0, 20));
+          for (const l of ["en", "es", "ru"] as const) expect(html).not.toContain(({ en: "Right to cancel", es: "Derecho a cancelar", ru: "Право отказа" } as const)[l]);
           // the signatures — one block never split across pages; signed: «approved» stands before them
           expect(html).toMatch(/\.sigs \{[^}]*break-inside: avoid/);
-          if (signed) expect(html.indexOf('<p class="ok">')).toBeLessThan(html.indexOf('<div class="sigs">'));
+          // the end never splits: notes, terms, the signatures and the record together
+          expect(html).toMatch(/\.end \{[^}]*break-inside: avoid/);
+          if (signed) expect(html.indexOf('<div class="state ok">')).toBeLessThan(html.indexOf('<div class="sigs">'));
         });
 });
 
