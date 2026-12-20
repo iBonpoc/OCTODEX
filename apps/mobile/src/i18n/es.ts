@@ -4281,6 +4281,8 @@ export const es: Dict = {
   "mod.gutters.attr.h.conductor": "Leader head",
   "mod.gutters.attr.diverter": "Desviador a barril",
   "mod.gutters.attr.outletScreen": "Rejilla en la salida",
+  "mod.gutters.attr.outletPipe": "Igual que el tubo · {size}",
+  "mod.gutters.attr.outletRound": "Redondo {size}",
   "mod.gutters.attr.cornerMethod": "Cómo se hace la esquina",
   "mod.gutters.attr.ck.out": "Outside",
   "mod.gutters.attr.ck.in": "Inside",
