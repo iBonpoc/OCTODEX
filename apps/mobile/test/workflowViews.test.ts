@@ -61,7 +61,7 @@ describe("e2eScope.decide: the full matrix only with «к-влитию» (and al
   });
 });
 
-describe("e2eScope.decide: fast mode until the launch (#3220) — a push to main runs one smoke job (#4871)", () => {
+describe("e2eScope.decide: fast mode until the launch (#3220) — a push to main runs one smoke job (#4881)", () => {
   it("fast mode is on until stage 6 (set FAST_MODE = false to bring the full matrix back on every push)", () => {
     expect(FAST_MODE).toBe(true);
   });
