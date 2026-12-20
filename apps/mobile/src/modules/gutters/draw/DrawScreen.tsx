@@ -1990,7 +1990,9 @@ function DrawCanvas() {
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
   const checksN = hints.length;
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
-  const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.code === "ds_load" && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
+  // #4874 (rule 33: the fix next to the finding): «Нет downspout — воде некуда уйти» too — its row on «Проверка чертежа» picks the chain's gutter
+  // and shows the place, the plate under it «Поставить downspout» puts them as the company's rule wants (the same `loadChain`, one «Назад»)
+  const loadable = useMemo(() => (selected && canSave ? hints.find((h) => (h.code === "ds_load" || h.code === "no_ds") && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
   const loadNow = () => {
     if (!loadable) return;
