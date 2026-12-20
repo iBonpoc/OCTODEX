@@ -6,7 +6,7 @@
  * - the sheet is the same in the client's PDF; the PDF ends with the specification (#4333).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters, openDrawing, DS_MARK } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters, openDrawing, DS_MARK, pickTool } = require("../gutters.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 
 exports.run = async (h) => {
@@ -38,7 +38,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await runsCount()) === 1, "one run");
   await stroke([x1 + 4, y + 3], [x1 + 4, y + b.height * 0.2]);
   await waitFor(async () => (await runsCount()) === 2, "two runs — a corner");
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click((x0 + x1) / 2, y + 3);
   await closeDsMenu(p);
   await waitFor(async () => (await p.getByTestId("draw-svg").first().locator(DS_MARK).count()) >= 1, "a downspout");

@@ -10,7 +10,7 @@
  * back); an outlet only picked as a chain is a chain, no more an outlet.
  * Finds things by testID and the stored drawing; waits on what it checks.
  */
-const { skipLength, winSave, enableGutters, dsMore, kindFor, pickDsKind, openView, backToCanvas, openDsMenu, pressUndo } = require("../gutters.cjs");
+const { skipLength, winSave, enableGutters, dsMore, kindFor, pickDsKind, openView, backToCanvas, openDsMenu, pressUndo, pickTool } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run"), KEY, { timeout: 8000 });
 
   // a downspout on the gutter, then its kind → «Rain Chain»
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(a[0] + (z[0] - a[0]) * 0.5, y);
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
   await dsChain(false);

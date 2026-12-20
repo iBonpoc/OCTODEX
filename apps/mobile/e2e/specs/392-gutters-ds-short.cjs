@@ -4,7 +4,7 @@
  * how many it needs) until it is put back; «Поставить водосток» puts it back (automatic, the same rule) and the warning goes. Every view.
  * Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { skipLength, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // about the automatic downspouts (the runner switches them off for the others)
@@ -37,7 +37,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("draw-ds-short").count()) === 0, "nothing is short: no warning");
 
   // the person takes the downspout off (the tool «Желоб»: one tap picks it, no menu; the bin)
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   const mark = (await svg().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
   await p.mouse.click(mark[0], mark[1]);
   await tid("draw-delete").getByRole("button").click();

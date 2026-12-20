@@ -9,7 +9,7 @@
  *   (docs/specs/33-gutters-canvas-ideas.md П35, founder 12.11: replaces «a long press on an end = a new line» of 08.11; e2e 292, 295).
  * Finds things by id / testID; waits on what it checks.
  */
-const { pickDsKind, pickAttr, skipLength, canvasAt, winSave, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { pickDsKind, pickAttr, skipLength, canvasAt, winSave, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -51,7 +51,7 @@ exports.run = async (h) => {
 
   // a downspout: «D1» inside; a plain one is bent on site by default — its 3 bends over it, «AAA» («Расход v2» §2.1 п.6: the
   // drawing shows what the engine counts)
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(x0 + (x1 - x0) * 0.3, y + 2);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout mark");
   await waitFor(async () => (await texts()).includes("D1"), "«D1» inside the mark");
@@ -106,7 +106,7 @@ exports.run = async (h) => {
   h.expect(Math.abs(mark2.y + mark2.height / 2 - y) < 6, "it stays on the run (not where the finger went)");
 
   // a plain drag from the free right end → a new gutter from it (with «Желоб»; «Выбрать» is gone, #687). Not a long press: that takes the end (П35)
-  await tid("draw-tool-line").getByRole("button").click();
+  await pickTool(p, "line");
   await drag([x1, y], [x1, y + b.height * 0.25]);
   await waitFor(async () => (await live("run")).length === 2, "a drag from an end: a new gutter from it");
   await waitFor(async () => (await svg().locator('[id^="c:"]').count()) === 1, "a corner where it starts");
