@@ -8,7 +8,7 @@
  --seg-h:36px;--seg-pad:3px;--tab-h:30px;--tab-fade-w:var(--space-8);
  --switch-w:42px;--switch-h:24px;--switch-knob:18px;
  --help-visible:18px;--help-icon:11px;
- --tip-fs:var(--fs-caption);--tip-px:8px;--tip-py:4px;--tip-radius:8px;--tip-max:220px;--tip-gap:6px;
+ --tip-fs:var(--fs-caption);--tip-px:8px;--tip-py:4px;--tip-radius:8px;--tip-max:220px;--tip-gap:6px;--tip-touch-ignore-ms:800ms;
  --dock-btn:var(--control-lg);--tape-tick:16px;--modal-w:380px;--panel-w:360px;--palette-w:560px;
   /* GoRix mark and logo (DS §18.2, #1156): «Страницы нет» / «Новая компания», full-screen wait, «О приложении», splash, first-launch intro */
   --brand-mark:48px;--brand-wait:56px;--brand-about:160px;--brand-splash:120px;--brand-intro:200px;
