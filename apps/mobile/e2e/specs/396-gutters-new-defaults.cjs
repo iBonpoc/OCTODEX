@@ -246,7 +246,7 @@ exports.run = async (h) => {
     const at = await p.evaluate((id) => { const r = document.querySelector(`[id="face-${id}"]`)?.getBoundingClientRect(); return r ? [r.x + r.width * 0.6, r.y + r.height / 2] : null; }, likeIt.id);
     await doubleTapUntil(p, at[0], at[1], { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the last gutter's own window");
   }
-  h.expect(/^Только этот gutter/.test((await tid("attr-only-this").first().innerText()).trim()), "one gutter's window: «Только этот gutter»");
+  h.expect(/^Только этот gutter, не весь чертёж/.test((await tid("attr-only-this").first().innerText()).trim()), "one gutter's window: «Только этот gutter, не весь чертёж»");
   await h.shot("only-this");
   await choose("attr-color", "white");
   await winSave(p);
