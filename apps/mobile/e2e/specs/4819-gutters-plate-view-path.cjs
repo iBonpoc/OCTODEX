@@ -25,6 +25,8 @@ exports.run = async (h) => {
   g.elements = [
     ...(g.elements || []).filter((e) => e.measurementId !== M),
     { id: `${M}-r1`, measurementId: M, kind: "run", geom: { a: [0, 0], b: [360, 0] }, attrs: { story: 1 }, confidence: "drawn" },
+    // a finding of the drawing (since #4790 no price item is one): two ends that nearly meet — «Концы почти сходятся» (as e2e 4776)
+    { id: `${M}-r2`, measurementId: M, kind: "run", geom: { a: [366, 8], b: [366, 200] }, attrs: { story: 1 }, confidence: "drawn" },
   ];
   st.db.moduleData.gutters = g;
   await h.seed(KEY, st);
@@ -42,14 +44,15 @@ exports.run = async (h) => {
   h.expect((await tid("draw-next-press").getAttribute("aria-label")) === "Поставить downspout", "the «＋» cell says «Поставить downspout»");
   await h.shot("plate");
   // #4819 (design-review): no downspout on the drawing — «нет downspout» is not a finding at all (`drawingChecks` withholds it, canvas/checks.ts): the «＋» zone is the
-  // decision next to it (rule 33), and «Проверить N» is only what else there is (here the price item)
+  // decision next to it (rule 33), and «Проверить N» is only what else there is (here «Концы почти сходятся»; #4790: no price item)
   const nPlate = (await tid("draw-checks").count()) ? Number(((await tid("draw-checks").innerText()).match(/(\d+)/) || [])[1]) : 0;
   h.expect(nPlate > 0, "the seeded measurement has a finding on the plate («Проверить N»), so the «no downspout» check below really runs");
   await tid("draw-checks").click();
   {
     await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
     h.expect((await p.locator('[data-testid^="draw-check-no_ds:"]').count()) === 0, "no «нет downspout» row while there is no downspout on the drawing");
-    h.expect(nPlate === (await tid("draw-check-price").count()), `the plate's N does not count it (N = ${nPlate}, price items ${await tid("draw-check-price").count()})`);
+    const rows = await p.locator('[data-testid^="draw-check-"]').locator("visible=true").evaluateAll((es) => es.map((e) => e.getAttribute("data-testid")).filter((id) => /^draw-check-[a-z_]+:/.test(id)));
+    h.expect(rows.length === nPlate && rows.some((id) => id.startsWith("draw-check-near_corner:")), `the plate's N does not count it (N = ${nPlate}, rows ${rows.join(", ")})`);
     await pressEscUntilClosed(p, tid("draw-checks-sheet"));
   }
 
