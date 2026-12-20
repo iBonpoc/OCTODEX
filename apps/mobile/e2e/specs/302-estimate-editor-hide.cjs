@@ -82,6 +82,35 @@ exports.run = async (h) => {
   await tid(`est-act-catalog-${id}`).click();
   const estBefore = ((await h.db()).estimates ?? []).length;
   await tid("est-add-new").scrollIntoViewIfNeeded();
+  // #4892: the add row is one line at the end now — scrolled to it mid-list, «Итого» folds into its capsule (#2363 q72); a tap
+  // on the capsule opens the bar with «Готово» again (the user's own way)
+  // CHECKS §9 №11: press only what stands still (two equal boxes in a row) — the fold animates
+  const settled = (id) =>
+    p
+      .waitForFunction(
+        (tid) => {
+          const el = [...document.querySelectorAll(`[data-testid="${tid}"]`)].find((x) => x.offsetParent);
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          const cur = `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}`;
+          const same = window.__settled302 === cur;
+          window.__settled302 = cur;
+          return same;
+        },
+        id,
+        { polling: 100, timeout: 4000 },
+      )
+      .then(() => true, () => false);
+  // a wide view has no capsule (the bar does not fold there); a tap while it is still folding may be lost — tap again (≤ 5)
+  let open = false;
+  for (let i = 0; i < 5 && !open; i++) {
+    if ((await p.getByTestId("ue-save-capsule").locator("visible=true").count()) > 0) {
+      await settled("ue-save-capsule");
+      await tid("ue-save-capsule").click();
+    }
+    open = (await p.getByTestId("ue-save").locator("visible=true").count()) > 0 && (await settled("ue-save"));
+  }
+  h.expect(open, "«Готово» stands in the bar again");
   await tid("ue-save").click();
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).length === n + 1, estBefore, { timeout: 5000 });

@@ -52,7 +52,7 @@ import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList"
 import { visibleClients } from "@/features/clients";
 import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
 import { foldStart, foldStep, type FoldState } from "@/ui/totalFold";
-import { ButtonPair } from "@/ui/pairs";
+import { ButtonPair, ButtonRow } from "@/ui/pairs";
 import { useDayWord } from "@/features/useDayWord";
 import { Icon, Press, T } from "@/ui/primitives";
 import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
@@ -1284,22 +1284,19 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   // founder 23.11 (audit MAP wave 1 п.6, picture n09): the ways to add are four buttons over the lines, two by two — [«＋ Позиция» ·
   // «＋ Раздел»] / [«Каталог» · «Шаблон»] — one press each, no «˅» menu (a hidden way is not found); «＋ Вариант» is in «⋯»
-  const addGrid = signed ? null : (
-    <View testID="est-add-grid" style={{ gap: space[2], alignSelf: "stretch" }}>
-      <ButtonPair
-        main={{ label: t("est.row.addShort"), icon: "plus", variant: "secondary", accessibilityLabel: t("px3.est.newLine"), onPress: () => addNew() }}
-        second={{ label: t("est2.add.section"), icon: "plus", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
-        ids={{ main: "est-add-new", second: "est-add-section" }}
-        equal
-      />
-      <ButtonPair
-        main={{ label: t("cat.title"), icon: "catalog", variant: "secondary", accessibilityLabel: t("px3.est.fromCatalog"), onPress: openCatalog }}
-        second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "secondary", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
-        ids={{ main: "est-add-catalog", second: "est-from-template" }}
-        equal
-      />
-    </View>
+  // #4892 (founder 20.12 on #4833, variant «Б»): all four in ONE row of quiet buttons — «＋ Позиция · Каталог · ＋ Раздел · Шаблон»
+  const addRowFour = (opts: { newLine: () => void; catalog: () => void; newLabel?: string; catalogLabel?: string; grid?: boolean }) => (
+    <ButtonRow
+      testID={opts.grid ? "est-add-grid" : undefined}
+      items={[
+        { id: "est-add-new", props: { label: t("est.row.addShort"), icon: "plus", variant: "secondary", accessibilityLabel: opts.newLabel ?? t("px3.est.newLine"), onPress: opts.newLine } },
+        { id: "est-add-catalog", props: { label: t("cat.title"), icon: "catalog", variant: "secondary", accessibilityLabel: opts.catalogLabel ?? t("px3.est.fromCatalog"), onPress: opts.catalog } },
+        { id: "est-add-section", props: { label: t("est2.add.section"), icon: "sections", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") } },
+        ...(tplEdit ? [] : [{ id: "est-from-template", props: { label: t("px3.est.template"), icon: "template" as const, variant: "secondary" as const, accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates } }]),
+      ]}
+    />
   );
+  const addGrid = signed ? null : addRowFour({ newLine: () => addNew(), catalog: openCatalog, grid: true });
   // #4590 (founder 17.12, #4588 п.1 «Б»; DS §8.2а): the quiet «＋ Позиция · Каталог» at the end of each group adds right there — no
   // scrolling up, no line in «Без раздела». The last one on the list keeps the old ids (est-add-new / est-add-catalog)
   const lastAddKey = (() => {
@@ -1314,6 +1311,19 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // #4590 (crm review): VoiceOver names the group the line goes to — «Новая позиция в «Крыша»»
     const sec = sectionId ? layoutOpt.sections?.find((x) => x.id === sectionId) : undefined;
     const name = sec ? secTitle(sec) : "";
+    // the last group's row carries all four (#4892): the section and the template stand in the same line
+    if (last && !signed) {
+      return (
+        <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: space[3] }}>
+          {addRowFour({
+            newLine: () => addHere(sectionId),
+            catalog: () => catalogHere(sectionId),
+            newLabel: name ? t("e4590.newIn", { name }) : undefined,
+            catalogLabel: name ? t("e4590.catalogIn", { name }) : undefined,
+          })}
+        </View>
+      );
+    }
     return (
       <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0 }}>
         <ButtonPair
@@ -1327,17 +1337,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   // with lines on the list «＋ Раздел · Шаблон» stand under the last group (the four buttons are only in the empty estimate); quiet
   // too — the lead 17.12 on #4604 (rule 2: the accent is the main action's; the rare is not louder than the common «＋ Позиция»)
-  const endPair =
-    signed || option.lines.length === 0 ? null : (
-      <View testID="est-add-end" style={{ marginTop: space[6] }}>
-        <ButtonPair
-          main={{ label: t("est2.add.section"), icon: "plus", variant: "ghost", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
-          second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "ghost", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
-          ids={{ main: "est-add-section", second: "est-from-template" }}
-          equal
-        />
-      </View>
-    );
   /** «⋯» of the editor: rare things — the layout of the list, how the rows read, the client's screen; one meaning — one icon
    *  (Д-значок-3, review 27.11: «Разложить по типам» — `sections`, «Позиции подробно» — `list`, were both `menu`) */
   const moreList = [
@@ -1599,7 +1598,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             />
           </ListFrame>
           {missing === "lines" ? <FieldError text={t("ue.empty")} testID="ue-missing-lines" /> : null}
-          {endPair}
           </View>
         </View>
 

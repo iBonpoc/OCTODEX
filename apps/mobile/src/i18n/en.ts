@@ -3074,6 +3074,8 @@ export const en: Dict = {
   "ds.btn.primary": "Main",
   "ds.btn.primaryNote": "One per screen: the main action, yellow",
   "ds.btn.pairLong": "A long label — the buttons in a column",
+  "ds.btn.row": "Four tiles in one row (estimate, #4892): the icon above the word",
+  "ds.btn.rowNew": "Line item",
   "ds.btn.secondary": "Secondary",
   "ds.btn.secondaryNote": "Next to the main one: a surf2 cell, no border",
   "ds.btn.outline": "Outline",

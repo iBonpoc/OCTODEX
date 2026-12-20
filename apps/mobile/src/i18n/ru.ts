@@ -3073,6 +3073,8 @@ export const ru = {
   "ds.btn.primary": "Главная",
   "ds.btn.primaryNote": "Одна на экран: главное действие, жёлтая",
   "ds.btn.pairLong": "Длинная надпись — кнопки столбцом",
+  "ds.btn.row": "Четыре плитки в одну строку (смета, #4892): значок над словом",
+  "ds.btn.rowNew": "Позиция",
   "ds.btn.secondary": "Вторичная",
   "ds.btn.secondaryNote": "Рядом с главной: ячейка surf2, без рамки",
   "ds.btn.outline": "Обводка",
