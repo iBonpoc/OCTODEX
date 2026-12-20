@@ -144,18 +144,36 @@ describe("a read from the server under my queued ops (their touched records)", (
       const out = keepQueuedRecords(read, phone, [q("a", { k: "customer.tags" }, { customers: k(1, 2) }), q("b", { k: "task.save" }, { tasks: k(5) })], me, [{ customers: k(1) }]);
       expect([vs(out, "customers"), vs(out, "tasks")]).toEqual([["server", "server"], ["phone"]]);
     });
-    it("money: P1 refused, P2 of the same invoice stuck — the invoice and its payments all the read's (paid = payments)", () => {
+    it("shift 66 №4 (money): P1 refused, P2 of the same invoice still waiting — P2 is never released: the invoice and all its payments the phone's (paid = payments; no payment vanishes to be taken again)", () => {
       const phone = db({ invoices: [row(8, "paid P1+P2")], payments: [{ id: U(7), invoiceId: U(8), v: "P1" }, { id: U(9), invoiceId: U(8), v: "P2" }] });
       const read = db({ invoices: [row(8, "unpaid")], payments: [] });
       const out = keepQueuedRecords(read, phone, [q("b", { k: "payment.record" }, { invoices: k(8), payments: k(9) })], me, [{ invoices: k(8), payments: k(7) }]);
-      expect([vs(out, "invoices"), vs(out, "payments")]).toEqual([["unpaid"], []]);
+      expect([vs(out, "invoices"), vs(out, "payments")]).toEqual([["paid P1+P2"], ["P1", "P2"]]);
     });
-    it("in turn: an op sharing a record with a released one is released too", () => {
-      const phone = db({ customers: [row(1, "p")], jobs: [row(13, "p")] });
-      const read = db({ customers: [row(1, "s")], jobs: [row(13, "s")] });
-      const ops = [q("a", {}, { customers: k(1), jobs: k(13) }), q("b", {}, { jobs: k(13) })];
+    it("in turn: an op sharing a record with a released one is released too (not money)", () => {
+      const phone = db({ customers: [row(1, "p")], notes: [row(13, "p")] });
+      const read = db({ customers: [row(1, "s")], notes: [row(13, "s")] });
+      const ops = [q("a", {}, { customers: k(1), notes: k(13) }), q("b", {}, { notes: k(13) })];
       expect(keepQueuedRecords(read, phone, [ops[1]!, ops[0]!], me, [{ customers: k(1) }])).toBe(read);
     });
+    it("a money op shares the dropped record: it stays, and the non-money one sharing only with it is not released", () => {
+      const phone = db({ customers: [row(1, "p")], invoices: [row(8, "p")] });
+      const read = db({ customers: [row(1, "s")], invoices: [row(8, "s")] });
+      const out = keepQueuedRecords(read, phone, [q("a", {}, { customers: k(1), invoices: k(8) })], me, [{ customers: k(1) }]);
+      expect([vs(out, "customers"), vs(out, "invoices")]).toEqual([["p"], ["p"]]);
+    });
+  });
+  it("shift 66 №2: my op sent while the read was on its way (the read was taken before it arrived) — its records held as the phone has them", () => {
+    const phone = db({ invoices: [row(8, "paid")], payments: [{ id: U(9), invoiceId: U(8), v: "mine" }] });
+    const read = db({ invoices: [row(8, "unpaid")], payments: [] });
+    const out = keepQueuedRecords(read, phone, [], me, [], [{ invoices: k(8), payments: k(9) }]);
+    expect([vs(out, "invoices"), vs(out, "payments")]).toEqual([["paid"], ["mine"]]);
+  });
+  it("shift 66 №1: a held credit note holds all its applications", () => {
+    const phone = db({ creditNotes: [row(70, "applied $10")], creditApplications: [{ id: U(71), creditNoteId: U(70), invoiceId: U(99), v: "mine" }] });
+    const read = db({ creditNotes: [row(70, "applied $0")], creditApplications: [{ id: U(72), creditNoteId: U(70), invoiceId: U(98), v: "theirs" }] });
+    const out = keepQueuedRecords(read, phone, [q("a", {}, { creditNotes: k(70), creditApplications: k(71) })], me);
+    expect([vs(out, "creditNotes"), vs(out, "creditApplications")]).toEqual([["applied $10"], ["mine"]]);
   });
   it("second review №4: a held invoice holds its credits too; a held job its change orders", () => {
     const phone = db({ invoices: [row(8, "mine")], creditApplications: [], jobs: [row(13, "mine")], changeOrders: [] });

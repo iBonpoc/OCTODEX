@@ -1272,6 +1272,29 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     await settle();
     expect(f(r).db.customers.find((x) => x.id === c.id)?.name).toBe(serverName);
   });
+  it("#5001 (shift 66 №2): a stuck payment sent while a read is on its way — that read (taken before it arrived) does not take the payment away", async () => {
+    const r = await start();
+    const inv = f(r).db.invoices.find((i) => i.totalCents > (i.paidCents ?? 0))!;
+    const before = { invoices: f(r).db.invoices, payments: f(r).db.payments };
+    f(r).recordPayment(inv.id, 100, "cash");
+    await settle();
+    const paid = f(r).db.payments.find((p) => p.invoiceId === inv.id && !before.payments.includes(p))!;
+    await stuckNow(r);
+    const stuck = v(r).stuckOps[0]!;
+    void v(r).refresh(); // the read goes out — before the payment is on the server
+    await settle();
+    const load = server.loads.at(-1)!;
+    const sent = server.sends.length;
+    v(r).retryOp(stuck.id); // «Повторить сейчас» while the read is on its way: the payment goes and the server takes it
+    for (let i = 0; i < 5 && server.sends.length === sent; i++) await pass(r);
+    server.sends.at(-1)!.d.resolve();
+    await settle();
+    load.resolve({ ...makeSeed(), invoices: before.invoices, payments: before.payments } as never); // the read taken before it
+    await settle();
+    const d = f(r).db;
+    expect(d.payments.map((p) => p.id)).toContain(paid.id);
+    expect(d.invoices.find((i) => i.id === inv.id)!.paidCents).toBe((inv.paidCents ?? 0) + 100);
+  });
   it("an op that can still go holds the reload, as before", async () => {
     seedOutbox(ev("X", 1, { stuck: true, fails: 3, failSince: AGO }), ev("Y", 2));
     const r = await start();

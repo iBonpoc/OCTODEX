@@ -979,6 +979,13 @@ export function StoreProvider({
   /** «Доп. работы»: a save of this change order still waits in this phone's queue (spec 82 §4.4: then no row_version is sent) */
   const ownSaveWaits = (coId: string) => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck && o.op.k === "co.save" && o.op.id === coId);
   // #808 (spec 85): a module's changes parked until the module is usable again hold neither the read nor anything else
+  /** #5001 (review of shift 66 №2): the records of my ops sent after a read began (that read does not have them); the log keeps what a
+   *  read still on its way may need — up to 200 sends */
+  const sentSince = (n: number) => {
+    const out = sentLog.current.filter((x) => x.n > n).map((x) => x.t);
+    if (sentLog.current.length > 200) sentLog.current = sentLog.current.slice(-200);
+    return out;
+  };
   /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back, sent by another tab) —
    *  once: the read that lays them over makes the phone's copy clean, so they are forgotten then (second review №1) */
   const takeDropped = () => {
@@ -1021,6 +1028,10 @@ export function StoreProvider({
   /** #5001: the records of my ops queued in this run (touched), until sent — one gone from the queue unsent (refused, dropped,
    *  taken back) leaves its records to the read (recordOverlay `dropped`) */
   const runTouched = useRef(new Map<string, Touched>());
+  /** #5001 (review of shift 66 №2): my ops sent while a read was on its way — that read was taken before they arrived (a payment would
+   *  vanish from it, and be taken again): their records stay the phone's for it. Numbered; a read takes the ones after its start */
+  const sentLog = useRef<{ n: number; t: Touched }[]>([]);
+  const sentSeq = useRef(0);
   /** #1265: a waiting module op folded into a later one (coalesceKey) — older id → the id that carries it now */
   const foldedInto = useRef(new Map<string, string>());
   /** the ops whose action was taken back (#1265: a later op folded over one of them restores it no more) */
@@ -1049,6 +1060,7 @@ export function StoreProvider({
     if (stale(gen)) return;
     setLoading(true);
     const askedRole = company.role;
+    const sentBefore = sentSeq.current;
     try {
       // #4725: a failed read of the plan keeps the plan the phone knew
       const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId), dbRef.current);
@@ -1083,7 +1095,7 @@ export function StoreProvider({
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
         // #4984 / #5001: the core records my waiting ops changed — the phone's copy, all of an op's records together (a stuck edit does
         // not vanish, a removal does not come back, a payment keeps its invoice); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
-        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, takeDropped()), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
+        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, takeDropped(), sentSince(sentBefore)), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
@@ -1310,7 +1322,11 @@ export function StoreProvider({
           opPause.current.delete(item.id);
           answered();
           outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
-          runTouched.current.delete(item.id); // sent: its records are the server's now, not a dropped one's
+          // sent: its records are the server's now, not a dropped one's — but a read already on its way does not have them yet
+          const sentT = runTouched.current.get(item.id) ?? item.touched;
+          runTouched.current.delete(item.id);
+          sentSeq.current += 1;
+          if (sentT) sentLog.current.push({ n: sentSeq.current, t: sentT });
           setOutbox(outboxRef.current);
           // #1431: the cloud refused a photo's file — the photo says so (and why); taken — the mark goes
           if (sent?.photo) {
@@ -1703,7 +1719,11 @@ export function StoreProvider({
           runTouched.current.delete(replaced.id); // folded into this one (its records go on with it), not dropped
           keepTakenBack({ op: replaced.op }, {});
           foldedInto.current.set(replaced.id, oid);
-          outboxRef.current = outboxRef.current.map((x, i) => (i === at ? coalesced(replaced!, item) : x));
+          const folded = coalesced(replaced!, item);
+          // #5001 (review of shift 66 №5): the folded item holds the records of both — so does its entry for this run
+          if (folded.touched) runTouched.current.set(oid, folded.touched);
+          else runTouched.current.delete(oid);
+          outboxRef.current = outboxRef.current.map((x, i) => (i === at ? folded : x));
         } else outboxRef.current = [...outboxRef.current, item];
         setOutbox(outboxRef.current);
       } else if (!onlineRef.current) {

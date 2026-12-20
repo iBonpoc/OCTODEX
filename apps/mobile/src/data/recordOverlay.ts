@@ -127,10 +127,14 @@ export function readGateCodes(kept: DB, read: DB, outbox: readonly OwnedItem[], 
  * the sum is held as the phone has it, so are ALL its parts — the phone's ones shown, another person's new one hidden until my
  * op goes — so the invoice's paid amount always equals its payments, the job's sum its lines (rule 8).
  */
+/** the lists of money (a sum and its parts): an op that touched one is never released by a dropped one */
+const MONEY_LISTS = new Set(["invoices", "payments", "creditApplications", "creditNotes", "jobs", "jobLines", "changeOrders"]);
 const PARTS: readonly { sum: string; parts: string; fk: string }[] = [
   { sum: "invoices", parts: "payments", fk: "invoiceId" },
   // second review №4: a credit applied to the invoice is part of what it owes too
   { sum: "invoices", parts: "creditApplications", fk: "invoiceId" },
+  // review of shift 66 №1: a credit note's «applied» is its applications
+  { sum: "creditNotes", parts: "creditApplications", fk: "creditNoteId" },
   { sum: "jobs", parts: "jobLines", fk: "jobId" },
   // the job's sum counts its approved change orders (jobLines.ts recount: approvedChangeOrdersCents)
   { sum: "jobs", parts: "changeOrders", fk: "jobId" },
@@ -138,12 +142,13 @@ const PARTS: readonly { sum: string; parts: string; fk: string }[] = [
 
 /**
  * `dropped` — the records of my ops gone from the queue unsent since the last read laid over (refused, dropped, taken back;
- * store.tsx, once — the read after it makes the phone's copy clean): the phone's copy of them may carry the refused change (a
- * client's edit refused, another edit of the client stuck — review of #4998 п.2). A waiting op that shares a record with them is
- * not laid over at all — all its records the read's, never half of them (second review №2) — and so is any op sharing a record
- * with that one, in turn.
+ * store.tsx, once — the read after it makes the phone's copy clean): the phone's copy of them may carry the refused change —
+ * the read's. But a record an op of mine STILL WAITING touched stays the phone's (review of shift 66 №4: a waiting payment
+ * released with a refused one of the same invoice would vanish — and be taken again): the waiting win.
+ * `sent` — the records of my ops sent while this read was on its way (store.tsx `sentSince`): the read was taken before they
+ * arrived — held as the phone has them, as a waiting op's (review of shift 66 №2).
  */
-export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null, dropped: readonly Touched[] = []): DB {
+export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem[], who: Owner | null, dropped: readonly Touched[] = [], sent: readonly Touched[] = []): DB {
   const mine = mineOf(outbox, who).filter((it) => !OWN_LAYER.has(it.op.k) && !NO_RECORD.has(it.op.k));
   // an item of mine whose records are not known (an older build queued it): its traces are in the phone's rows — nothing is laid
   // over while it waits (as before #4984)
@@ -151,22 +156,27 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
   const own = ownGates(mine);
   const key = (list: string, id: string) => `${list}\u0000${id.toLowerCase()}`;
   const keysOf = (t: Touched) => Object.entries(t).flatMap(([list, acts]) => Object.keys(acts).map((id) => key(list, id)));
-  // the records the read decides: those of the dropped ops, and of every waiting op sharing one with them (to a fixed point)
+  // money: an op that touched a sum or one of its parts is never released (review of shift 66 №4 — a waiting payment released with a
+  // refused one of the same invoice would vanish, and be taken again); nor one sent while the read was on its way
+  const pinned = (t: Touched) => Object.keys(t).some((list) => MONEY_LISTS.has(list));
+  // the records the read decides: those of the dropped ops, and of every other waiting op sharing one with them (to a fixed point)
   const theirs = new Set(dropped.flatMap(keysOf));
-  let held = mine;
+  let free = mine.map((it) => it.touched!).filter((t) => !pinned(t));
+  const kept = [...mine.map((it) => it.touched!).filter(pinned), ...sent];
+  for (const t of kept) for (const k of keysOf(t)) theirs.delete(k); // what a pinned / sent op holds stays the phone's
   for (let grew = theirs.size > 0; grew; ) {
     grew = false;
-    const still: OwnedItem[] = [];
-    for (const it of held) {
-      const ks = keysOf(it.touched!);
+    const still: Touched[] = [];
+    for (const t of free) {
+      const ks = keysOf(t);
       if (ks.some((x) => theirs.has(x))) { for (const x of ks) theirs.add(x); grew = true; }
-      else still.push(it);
+      else still.push(t);
     }
-    held = still;
+    free = still;
   }
   const last = new Map<string, Map<string, "keep" | "gone">>();
-  for (const it of held)
-    for (const [list, acts] of Object.entries(it.touched!)) {
+  for (const t of [...kept, ...free])
+    for (const [list, acts] of Object.entries(t)) {
       const m = last.get(list) ?? new Map<string, "keep" | "gone">();
       for (const [id, act] of Object.entries(acts)) m.set(id.toLowerCase(), act);
       last.set(list, m);
