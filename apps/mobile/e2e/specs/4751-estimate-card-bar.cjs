@@ -4,6 +4,7 @@
  *     (`est-contact-call/sms/map`) и жёлтая «Напомнить» (`est-send`); строки клиента (`est-contact`) нет; кнопки «Подписать здесь» нет.
  * С2. ДАНО то же. КОГДА 820 / 1280. ТОГДА панели нет, «Напомнить» — под строкой действий (1280 — в правой колонке), строка клиента на месте.
  * С3. ДАНО смета e6 на 390. КОГДА прокрутка к подписи в конце сметы (#4822 п.Б). ТОГДА панель на месте, строки клиента нет.
+ * С4. КОГДА клиент включает согласие E-SIGN. ТОГДА панели и «Напомнить» нет нигде; выключил — панель с шагом вернулась.
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -30,6 +31,15 @@ exports.run = async (h) => {
     await tid("onsite-sign").scrollIntoViewIfNeeded();
     await tid("sign-client-doc").waitFor({ timeout: 4000 });
     h.expect((await vis("est-bar").count()) === 1 && (await vis("est-contact").count()) === 0, "С3: at the signature the bar stays, no client's row");
+    // С4 (#4822 п.Б, code review): the client turns the consent on — the phone is theirs: no office bar, no office step anywhere
+    const consent = p.getByTestId("sign-consent").locator("visible=true").first();
+    await consent.scrollIntoViewIfNeeded();
+    await consent.click();
+    await vis("est-bar").first().waitFor({ state: "hidden", timeout: 4000 });
+    h.expect((await vis("est-send").count()) === 0, "С4: while the client signs no «Напомнить» anywhere");
+    await consent.click();
+    await vis("est-bar").first().waitFor({ timeout: 4000 });
+    h.expect((await vis("est-send").count()) === 1, "С4: the consent off — the bar and its step are back");
   } else {
     h.expect((await vis("est-bar").count()) === 0, "С2: no bottom bar from 820");
     await tid("est-contact").waitFor({ timeout: 5000 });

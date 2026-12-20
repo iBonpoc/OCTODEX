@@ -52,6 +52,8 @@ import { MainStep } from "@/ui/mainStep";
 import { type IconRowItem } from "@/ui/iconRow";
 import { useDevice } from "@/theme/ThemeProvider";
 import { estimateHeadTitle } from "@/features/estimateHeadTitle";
+import { hasRelatedRows } from "@/features/relatedRows";
+import type { DocLang } from "@/i18n/translate";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
 import { clientListAddress } from "@/features/clientListAddress";
@@ -476,11 +478,13 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       }
     />
   );
+  const relHas = hasRelatedRows(db, { type: "estimate", id: e.id }, store.role, ["estimate", "customer"]) || (!!e.validUntil && (e.status === "draft" || e.status === "sent"));
   // #4822 п.Б (DS §12.2а): the row of actions in one order — «Изменить» first, then «Открыть PDF», «Связано»
   const rowActs: IconRowItem[] = [
     ...(canEdit ? [{ icon: "pencil" as const, label: t("ue.edit"), a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" }] : []),
     ...(universal ? [{ icon: "doc" as const, label: t("ue.pdf"), a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-act-pdf" }] : []),
-    { icon: "link" as const, label: t("card.fact.links"), a11y: t("card.fact.links"), onPress: () => setRelOpen((o) => !o), testID: "est-act-related" },
+    // only when the panel has something (rule 33: never an empty panel); pressed while it is open (design review Ж3)
+    ...(relHas ? [{ icon: "link" as const, label: t("card.fact.links"), a11y: t("card.fact.links"), onPress: () => setRelOpen((o) => !o), expanded: relOpen, testID: "est-act-related" }] : []),
   ];
 
   // #4134 (DS §8 «Строки без цены»): lines without a price — «Без цены» instead of $0.00, the send greyed by its check and one banner
@@ -510,7 +514,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       return (
         <>
           <DeclinedCard e={e} />
-          <EstimateView doc={clientDoc(doc)} optionId={mainOption(doc).id} addonIds={[]} readOnly terms={clientTerms(db, e)} />
+          <ClientDocSheet e={e} optionId={mainOption(doc).id} addonIds={[]} />
         </>
       );
     // signed by the client: the company signs it — this status's one job, so its pad comes FIRST (crm review: never a long scroll to
@@ -519,11 +523,11 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       return (
         <>
           <CountersignCard e={e} onAsk={setAsk} savedInStep={step?.testID === "est-countersign-main"} />
-          <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} />
+          <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />
         </>
       );
     if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} onActive={setSigning} />;
-    return <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} />;
+    return <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />;
   })();
   const factsShown = db.serviceCategories.length > 0 || margin?.kind === "missing";
   // #4134 (variant В): lines without a price — the send stands greyed in place (the banner says why); on a phone it is not the bar's
@@ -532,7 +536,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const shownStep: MainAction | undefined = step && off ? { ...step, disabled: true } : step;
   const body = (
     <>
-      {off && footerOn && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
+      {off && footerOn && !!customer && !signing && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
@@ -627,7 +631,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         subtitle={factsLine}
         statusLine
         actions={rowActs}
-        main={desktop ? undefined : shownStep}
+        main={desktop || signing ? undefined : shownStep}
         // on a phone the client's row is the bar's Call · Text · Route
         contact={footerOn && customer ? undefined : contact}
         cardBar={cardBar}
@@ -681,7 +685,7 @@ function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPla
           <Button label={t("sch.another")} icon="plus" variant="ghost" size="sm" onPress={() => router.push(`/job/schedule?jobId=${jobId}`)} />
         ) : null}
       </Card>
-      <EstimateView doc={clientDoc(doc)} optionId={a.optionId} addonIds={a.addonIds} readOnly terms={clientTerms(db, e)} />
+      <ClientDocSheet e={e} optionId={a.optionId} addonIds={a.addonIds} />
     </>
   );
 }
@@ -689,6 +693,42 @@ function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPla
 /** #1304: the Terms the client reads before signing on site — the same rule as /p/ and the PDF (termsForClient) */
 const clientTerms = (db: DB, e: Estimate) =>
   termsForClient(e.doc, db.company, docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign");
+
+/**
+ * #4822 п.Б (руководитель смены 61, design review Б1): the client's document as ONE sheet — a card from its caption «Документ клиенту ·
+ * английский» (the app's language) to its end (the signature where there is one); inside — the client's language (rule 7). The same
+ * sheet in every status, so the change of language always reads as meant.
+ */
+function ClientSheet({ lang, children }: { lang: DocLang; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <View testID="est-sheet">
+      <Card>
+        <View testID="est-sheet-head">
+          <T v="caption" w="semibold" tone="mut">
+            {t("est.sheet.title", { lang: t(`est.sheet.lang.${lang}` as DictKey) })}
+          </T>
+        </View>
+        {children}
+      </Card>
+    </View>
+  );
+}
+
+/** a signed / declined / countersigned estimate's document — the client's sheet, read only */
+function ClientDocSheet({ e, optionId, addonIds }: { e: Estimate; optionId: string; addonIds: string[] }) {
+  const { db } = useStore();
+  const lang = docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId });
+  return (
+    <ClientSheet lang={lang}>
+      <I18nOverride lang={lang}>
+        <View testID="est-client-doc">
+          <EstimateView doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} readOnly terms={clientTerms(db, e)} />
+        </View>
+      </I18nOverride>
+    </ClientSheet>
+  );
+}
 
 function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void }) {
   const store = useStore();
@@ -712,23 +752,18 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
   const signable = !issues && canCountersign(store.db, store.db.me) && canSignDraftOnSite(store.role, e.status);
   return (
     <>
-      {/* #4822 п.Б (руководитель смены 61): the document is the client's — in THEIR language (rule 7); the caption says it in the app's
-          language, so the change of language reads as meant: the head, the row and the bar around it stay the app's */}
-      <View testID="est-sheet-head">
-        <T v="caption" w="semibold" tone="mut">
-          {t("est.sheet.title", { lang: t(`est.sheet.lang.${clientLang}` as DictKey) })}
-        </T>
-      </View>
-      <I18nOverride lang={clientLang}>
-        <View testID="sign-client-doc" style={{ gap: space[3] }}>
-          <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} />
+      <ClientSheet lang={clientLang}>
+        <I18nOverride lang={clientLang}>
+          <View testID="sign-client-doc" style={{ gap: space[3] }}>
+            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} />
+          </View>
+        </I18nOverride>
+        <Divider />
+        {/* the end of the client's sheet: the signature — its title in the app's language (the master reads it), the block in the client's */}
+        <View testID="onsite-sign">
+          <SectionTitle title={t("est.signOnSite")} />
         </View>
-      </I18nOverride>
-      <View testID="onsite-sign">
-        <SectionTitle title={t("est.signOnSite")} />
-      </View>
-      {issues ? (
-        <Card>
+        {issues ? (
           <SendCheck
             id="sign-check"
             issues={issues.issues}
@@ -738,23 +773,17 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
             onEdit={isEstimateEditable(e.status) ? () => router.push(`/estimate/new?id=${e.id}`) : undefined}
             onForce={() => setForce(true)}
           />
-        </Card>
-      ) : !canCountersign(store.db, store.db.me) ? (
-        <Card>
+        ) : !canCountersign(store.db, store.db.me) ? (
           <T v="body" tone="mut">
             {t("est.countersign.noRightOnSite")}
           </T>
-        </Card>
-      ) : !canSignDraftOnSite(store.role, e.status) ? (
-        <Card>
+        ) : !canSignDraftOnSite(store.role, e.status) ? (
           <View testID="sign-after-send">
             <T v="body" tone="mut">
               {t("est.signOnSite.afterSend")}
             </T>
           </View>
-        </Card>
-      ) : (
-        <Card>
+        ) : (
           <I18nOverride lang={clientLang}>
             <SignBlock
               defaultName={customer?.name ?? ""}
@@ -762,13 +791,12 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
               onSign={(name, svg) => {
                 haptics.success();
                 const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" });
-                onActive?.(false);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
             />
           </I18nOverride>
-        </Card>
-      )}
+        )}
+      </ClientSheet>
     </>
   );
 }
