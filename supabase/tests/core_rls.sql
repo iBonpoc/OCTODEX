@@ -1705,8 +1705,8 @@ end $$;
 do $$ begin
   perform tst.ok(
     (select array_agg(k order by k) from jsonb_object_keys(public.portal_estimate('tok_lang_0123456789abcdef')) k)
-    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders') x),
-    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131), nothing else');
+    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways') x),
+    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858), nothing else');
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
@@ -4099,13 +4099,13 @@ begin
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
                         'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)',
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
-                        'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()',
+                        'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
                         'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
-                        'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text)',
+                        'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text,text)',
                         'portal_plan(text)',  -- #3371 PR-C: the link's page, signed in or not
-                        'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
+                        'record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'refund_record(uuid,bigint,text,text,text)',
                         'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
                         'save_customer_people(uuid,jsonb)', 'save_customer_people(uuid,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
@@ -12845,8 +12845,8 @@ select tst.fails_like($q$select public.record_visit_payment('f1790000-0000-4000-
 :as_tech_a
 select tst.fails_like($q$select public.record_visit_payment('f1790000-0000-4000-8000-000000000002', '01810000-0000-4000-8000-0000000000a3', '21810000-0000-4000-8000-0000000000a3', 'bitcoin', null, 10000)$q$, '%not taken on a visit%', 'T181 an unknown method');
 :as_super
-select tst.ok(not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'EXECUTE')
-          and has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'EXECUTE'), 'T181 rights: authenticated, not anon');
+select tst.ok(not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE'), 'T181 rights: authenticated, not anon');
 -- security-check of PR-B: only an active tech, only on site; the money in hand is the phone's amount
 :as_super
 insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
@@ -25167,6 +25167,378 @@ select tst.fails($q$select public.estimate_link('0e484600-0000-4000-8000-0000000
 reset role;
 rollback;
 \echo 'T4846 the client link of an estimate: sales only on their own deal ok'
+
+-- ---------------------------------------------------------------- T4932 (20261220130000): a lead goes to an existing client on the server
+-- (#4841 PR-3): app.lead_existing_client names the matches; public.link_lead_to_client links in one transaction, by meaning-rights.
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name, status, merged_into_customer_id) values
+  ('c4932000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4932 One', 'active', null),
+  ('c4932000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T4932 Two', 'active', null),
+  ('c4932000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T4932 Three', 'active', null),
+  ('c4932000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T4932 Archived', 'archived', null),
+  ('c4932000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'T4932 B One', 'active', null);
+-- a merged card made past the trigger (a card is merged only by merge_customers)
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name, status, merged_into_customer_id) values
+  ('c4932000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T4932 Merged', 'active', 'c4932000-0000-4000-8000-000000000001');
+set session_replication_role = origin;
+insert into public.contacts (company_id, customer_id, name, phone, is_primary) values
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000001', 'T4932 One', '+1 (323) 555-4001', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000002', 'T4932 Two', '+13235554002', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000003', 'T4932 Three', '323-555-4002', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000004', 'T4932 Archived', '+13235554003', true),
+  ('ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000005', 'T4932 Merged', '+13235554004', true),
+  ('cb000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-0000000000b1', 'T4932 B One', '+13235554005', true);
+insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values
+  ('d4932000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000001', '1 Link St', 'Pasadena', 1),
+  ('d4932000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000002', '2 Link St', 'Pasadena', 1),
+  ('d4932000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-000000000004', '4 Link St', 'Pasadena', 1);
+insert into public.leads (id, company_id, source_id, contact_name, phone, assigned_to) values
+  ('1e493200-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead one', '(323) 555-4001', null),
+  ('1e493200-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead many', '+13235554002', null),
+  ('1e493200-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead archived', '+13235554003', null),
+  ('1e493200-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead merged', '+13235554004', null),
+  ('1e493200-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead nobody', '+13235554999', null),
+  ('1e493200-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead of sales', '+13235554001', 'a0000000-0000-0000-0000-000000000005'),
+  ('1e493200-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead of another', '+13235554001', 'a0000000-0000-0000-0000-000000000002'),
+  ('1e493200-0000-4000-8000-000000000008', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4932 lead of B number', '+13235554005', null);
+-- the matches: by any phone format; two clients with one phone → both; archived is found (the app decides); merged and another company's are not
+select tst.ok((select array_agg(x order by x) from app.lead_existing_client('1e493200-0000-4000-8000-000000000001') x) = array['c4932000-0000-4000-8000-000000000001']::uuid[],
+  'T4932 one match by the phone in another format');
+select tst.ok((select count(*) from app.lead_existing_client('1e493200-0000-4000-8000-000000000002')) = 2, 'T4932 two clients with the phone: both named');
+select tst.ok((select array_agg(x) from app.lead_existing_client('1e493200-0000-4000-8000-000000000003') x) = array['c4932000-0000-4000-8000-000000000004']::uuid[], 'T4932 an archived client is named');
+select tst.ok((select array_agg(x) from app.lead_existing_client('1e493200-0000-4000-8000-000000000004') x) = array['c4932000-0000-4000-8000-000000000001']::uuid[],
+  'T4932 a merged card is not a client: its person (the number moved with the merge) is the kept card');
+select tst.ok((select count(*) from app.lead_existing_client('1e493200-0000-4000-8000-000000000005')) = 0, 'T4932 no match');
+select tst.ok((select count(*) from app.lead_existing_client('1e493200-0000-4000-8000-000000000008')) = 0, 'T4932 another company''s client is never a match');
+-- who may call
+:as_tech_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%lead not found or not allowed%', 'T4932 a tech links nothing');
+:as_owner_b
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%lead not found or not allowed%', 'T4932 another company: the same refusal');
+:as_super
+set role anon;
+select tst.fails($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$, 'T4932 anon has no EXECUTE');
+reset role;
+:as_sales_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%lead not found or not allowed%', 'T4932 a salesman: not another''s lead');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000006', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
+  'T4932 a salesman links his own lead (a match, not by hand)');
+:as_office_a
+-- the office: a match is linked, with its property; a replay is the same answer
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'repeat') = 'false', 'T4932 the office links a match');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'repeat') = 'true', 'T4932 a replay is the same answer');
+:as_super
+select tst.ok((select customer_id = 'c4932000-0000-4000-8000-000000000001' and property_id = 'd4932000-0000-4000-8000-000000000001' from public.leads where id = '1e493200-0000-4000-8000-000000000001'), 'T4932 the lead has the client and the property');
+:as_office_a
+-- refusals: another client already; not a match (not by hand) but by hand it goes; another client's property; a client of another company; archived / merged
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-000000000002', null, true)$q$,
+  '%the lead has a client already%', 'T4932 a lead that has another client is not moved');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000005', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%client_not_a_match%', 'T4932 a client the lead''s phone does not name is not attached by a «match»');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000005', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001', null, true) ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
+  'T4932 by hand («Это он») the person''s choice goes');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-000000000001')$q$,
+  '%property not found%', 'T4932 a property of another client is refused');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000008', 'c4932000-0000-4000-8000-0000000000b1', 'd4932000-0000-4000-8000-000000000001', null, true)$q$,
+  '%client not found%', 'T4932 a client of another company is not found');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000003', 'c4932000-0000-4000-8000-000000000004', 'd4932000-0000-4000-8000-000000000004')$q$,
+  '%client_not_linkable%', 'T4932 an archived client: not by itself');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000003', 'c4932000-0000-4000-8000-000000000004', 'd4932000-0000-4000-8000-000000000004', null, true) ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000004',
+  'T4932 an archived client: by hand it goes');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000004', 'c4932000-0000-4000-8000-000000000005', 'd4932000-0000-4000-8000-000000000001', null, true)$q$,
+  '%customer_merged%', 'T4932 a merged card is refused (its own card)');
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', null)$q$,
+  '%a property is required%', 'T4932 no property: refused');
+-- a new property: made once, a replay finds it (never a second one); the state is upper-cased, 1 storey
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-0000000000f1',
+    '{"address":"7 New Rd","city":"Glendale","state":"ca","zip":"91201"}'::jsonb) ->> 'property_id') = 'd4932000-0000-4000-8000-0000000000f1', 'T4932 a new property is made for the client');
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000002', 'c4932000-0000-4000-8000-000000000002', 'd4932000-0000-4000-8000-0000000000f1',
+    '{"address":"7 New Rd","city":"Glendale","state":"ca","zip":"91201"}'::jsonb) ->> 'repeat') = 'true', 'T4932 the replay is the same answer');
+:as_super
+select tst.ok((select count(*) = 1 and bool_and(address_line1 = '7 New Rd' and address_state = 'CA' and stories = 1 and customer_id = 'c4932000-0000-4000-8000-000000000002')
+                 from public.properties where id = 'd4932000-0000-4000-8000-0000000000f1'), 'T4932 exactly one new property, the client''s');
+-- more rights and keys: the director; the app function is not callable by the API; a deleted property; a long and multi-line new address
+select tst.ok(not has_function_privilege('authenticated', 'app.lead_existing_client(uuid)', 'EXECUTE'), 'T4932 lead_existing_client is for the server functions only');
+:as_owner_a
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000008', 'c4932000-0000-4000-8000-000000000003', 'd4932000-0000-4000-8000-0000000000f2',
+    jsonb_build_object('address', E'1 Long\nRd ' || repeat('x', 400), 'city', 'Glendale', 'state', 'ca', 'zip', '91201'), true) ->> 'repeat') = 'false', 'T4932 the director links by hand with a new address');
+:as_super
+select tst.ok((select address_line1 !~ E'[\\n\\r]' and length(address_line1) <= 200 from public.properties where id = 'd4932000-0000-4000-8000-0000000000f2'), 'T4932 the new address: one line, cut to 200');
+update public.properties set deleted_at = now() where id = 'd4932000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001', null, true)$q$,
+  '%property not found%', 'T4932 a deleted property is refused');
+-- a foreign id answers as a missing one even with a new address (no oracle for other companies' ids)
+:as_super
+insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values
+  ('d4932000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-0000000000b1', '1 B St', 'Pasadena', 1);
+:as_office_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-0000000000b1', '{"address":"x","city":"y"}'::jsonb, true)$q$,
+  '%property not found%', 'T4932 another company''s property id with a new address: the same refusal');
+rollback;
+\echo 'T4932 link_lead_to_client: one transaction, rights by meaning, matches only ok'
+
+-- ---------------------------------------------------------------- T4858 (20261220140000): the company's ways to be paid
+-- Venmo / Cash App / PayPal are methods of a payment; «Other» keeps its own name (method_label, only with other, immutable);
+-- the company's list payment_settings.methods has a checked shape; the client's page of a signed estimate shows only the
+-- switched-on ways, without ids (a company without the list — from the old keys zelle / check_payable_to).
+begin;
+select tst.co_fix('858', true, 120000);
+select tst.co_inv('858', 'final', 120000) as t4858_fin \gset
+reset role; select tst.co_as('858', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('858', '41'), tst.co_id('858', 'b1'), tst.co_id('858', 'e1'), 'venmo', null, 10000) ->> 'invoice_id')::uuid = :'t4858_fin',
+  'T4858 the tech records Venmo on the visit');
+select tst.ok((public.record_visit_payment(tst.co_id('858', '41'), tst.co_id('858', 'b1'), tst.co_id('858', 'e2'), 'other', null, 10000, E' Binance\n ') ->> 'invoice_id')::uuid = :'t4858_fin',
+  'T4858 … and «Other» with its own name');
+select public.record_visit_payment(tst.co_id('858', '41'), tst.co_id('858', 'b1'), tst.co_id('858', 'e3'), 'cash_app', null, 10000, 'ignored') is not null as t4858_ca;
+select tst.ok(tst.co_err(format($q$select public.record_visit_payment(%L, %L, %L, 'bitcoin', null, 10000)$q$, tst.co_id('858', '41'), tst.co_id('858', 'b1'), tst.co_id('858', 'e4'))) like '22023%',
+  'T4858 an unknown method is refused');
+reset role;
+select tst.ok((select array_agg(method || ':' || coalesce(method_label, '-') order by id) from public.payments
+                where id in (tst.co_id('858', 'e1'), tst.co_id('858', 'e2'), tst.co_id('858', 'e3'))) = array['venmo:-', 'other:Binance', 'cash_app:-'],
+  'T4858 stored: venmo, other «Binance» (trimmed, one line), cash_app without a name');
+-- the office writes a payment straight (the app's payment.record): PayPal yes; a name only with «Other», ≤ 40
+reset role; select tst.co_as('858', '12'); set role authenticated;
+with x as (insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+                 values (tst.co_id('858', 'f1'), tst.co_id('858', '01'), :'t4858_fin', tst.co_id('858', '21'), 'paypal', 1000, 'succeeded', 't4858-f1') returning 1)
+select tst.ok((select count(*) from x) = 1,
+  'T4858 the office records PayPal');
+select tst.fails(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, method_label, amount_cents, status, idempotency_key) values (%L, %L, %L, %L, 'cash', 'Binance', 1000, 'succeeded', 't4858-f2')$q$,
+  tst.co_id('858', 'f2'), tst.co_id('858', '01'), :'t4858_fin', tst.co_id('858', '21')), 'T4858 a name only with «Other»');
+select tst.fails(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, method_label, amount_cents, status, idempotency_key) values (%L, %L, %L, %L, 'other', repeat('x', 41), 1000, 'succeeded', 't4858-f3')$q$,
+  tst.co_id('858', 'f3'), tst.co_id('858', '01'), :'t4858_fin', tst.co_id('858', '21')), 'T4858 a name ≤ 40');
+reset role; select tst.co_as('858', '11'); set role authenticated;
+select tst.fails_like(format($q$update public.payments set method_label = 'Crypto' where id = %L$q$, tst.co_id('858', 'e2')),
+  '%immutable%', 'T4858 the owner does not rename a recorded payment''s way');
+select tst.fails(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, method_label, amount_cents, status, idempotency_key) values (%L, %L, %L, %L, 'other', '   ', 1000, 'succeeded', 't4858-f4')$q$,
+  tst.co_id('858', 'f4'), tst.co_id('858', '01'), :'t4858_fin', tst.co_id('858', '21')), 'T4858 a name of only spaces is refused');
+-- a refund of a Venmo payment keeps its method (refund_record copies it)
+select public.refund_record(tst.co_id('858', 'e1'), 1000, 'goodwill', null, 't4858-refund') is not null as t4858_refund;
+select tst.ok((select method from public.refunds where payment_id = tst.co_id('858', 'e1')) = 'venmo', 'T4858 the refund of a Venmo payment is a Venmo refund');
+:as_owner_b
+with x as (update public.payments set method_label = 'Crypto' where id = tst.co_id('858', 'e2') returning 1)
+select tst.ok((select count(*) from x) = 0, 'T4858 another company does not touch a payment''s name');
+-- the deposit door takes the new ways too (the office, a deposit invoice of the signed estimate's job)
+reset role;
+select tst.co_inv('858', 'deposit', 3000) as t4858_dep \gset
+reset role; select tst.co_as('858', '12'); set role authenticated;
+select tst.ok((public.record_estimate_deposit(tst.co_id('858', '51'), tst.co_id('858', 'c1'), 'other', 'Binance') ->> 'invoice_id')::uuid = :'t4858_dep',
+  'T4858 the office takes the deposit by «Other» with its name');
+select tst.ok(tst.co_err(format($q$select public.record_estimate_deposit(%L, %L, 'bitcoin')$q$, tst.co_id('858', '51'), tst.co_id('858', 'c2'))) like '22023%',
+  'T4858 … an unknown method is refused there too');
+reset role;
+select tst.ok((select (method, method_label) = ('other', 'Binance') from public.payments where id = tst.co_id('858', 'c1')), 'T4858 the deposit is stored as «Binance»');
+reset role; select tst.co_as('858', '11'); set role authenticated;
+-- the list: the owner saves a good one; a bad shape is refused
+with x as (update public.companies set payment_settings = coalesce(payment_settings, '{}') || jsonb_build_object('methods', jsonb_build_array(
+    jsonb_build_object('id', 'w1', 'kind', 'zelle', 'handle', '(626) 555-0100', 'on', true),
+    jsonb_build_object('id', 'w2', 'kind', 'venmo', 'handle', '@t858', 'on', false),
+    jsonb_build_object('id', 'w3', 'kind', 'other', 'label', 'Binance', 'handle', 'ID 4858', 'on', true),
+    jsonb_build_object('id', 'w4', 'kind', 'paypal', 'handle', '', 'on', true)))
+  where id = tst.co_id('858', '01') returning 1)
+select tst.ok((select count(*) from x) = 1, 'T4858 the owner saves the list');
+select tst.fails(format($q$update public.companies set payment_settings = '{"methods": [{"id": "a", "kind": "bitcoin", "on": true}]}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 an unknown kind is refused');
+select tst.fails(format($q$update public.companies set payment_settings = '{"methods": [{"id": "a", "kind": "zelle", "on": true, "secret": 1}]}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 an unknown key is refused');
+select tst.fails(format($q$update public.companies set payment_settings = '{"methods": [{"id": "a", "kind": "zelle", "on": true}, {"id": "a", "kind": "venmo", "on": true}]}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 the same id twice is refused');
+select tst.fails(format($q$update public.companies set payment_settings = '{"methods": [{"id": "a", "kind": "other", "on": true}]}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 «Other» without a name is refused');
+select tst.fails(format($q$update public.companies set payment_settings = '{"methods": [{"id": "a", "kind": "zelle", "label": "Z", "on": true}]}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 a name only for «Other»');
+select tst.fails(format($q$update public.companies set payment_settings = jsonb_build_object('methods', (select jsonb_agg(jsonb_build_object('id', 'w' || g, 'kind', 'zelle', 'on', true)) from generate_series(1, 13) g)) where id = %L$q$, tst.co_id('858', '01')), 'T4858 at most 12 ways');
+select tst.fails(format($q$update public.companies set payment_settings = '{"methods": {"id": "a"}}' where id = %L$q$, tst.co_id('858', '01')), 'T4858 the list is an array');
+select tst.fails(format($q$update public.companies set payment_settings = jsonb_build_object('methods', jsonb_build_array(jsonb_build_object('id', 'a', 'kind', 'zelle', 'handle', 'pay' || chr(8238) || 'moc.liam', 'on', true))) where id = %L$q$, tst.co_id('858', '01')),
+  'T4858 an invisible direction character in a handle is refused (the client would read it reversed)');
+select tst.fails(format($q$update public.companies set payment_settings = jsonb_build_object('methods', jsonb_build_array(jsonb_build_object('id', 'a', 'kind', 'other', 'label', 'Binance' || repeat(' ', 100), 'on', true))) where id = %L$q$, tst.co_id('858', '01')),
+  'T4858 a name ≤ 40 with its spaces');
+-- another company does not write it
+:as_owner_b
+with x as (update public.companies set payment_settings = '{"methods": []}' where id = tst.co_id('858', '01') returning 1)
+select tst.ok((select count(*) from x) = 0,
+  'T4858 another company does not write the list');
+-- the service role (server functions, cloud e2e seed) writes companies too: the CHECK's function is open to it (CHECKS §9 №47)
+reset role; set role service_role;
+update public.companies set payment_settings = payment_settings where id = tst.co_id('858', '01');
+reset role;
+select tst.ok(true, 'T4858 the service role writes a company with the list');
+-- the client's page: a signed estimate shows the switched-on ways with a handle (or «Other»), in order, without ids
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('858', '51');
+set session_replication_role = origin;
+select tst.set_token(tst.co_id('858', '51'), 'T4858tokenPayWays0123456789abcdefg');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r -> 'pay_ways' = '[{"kind": "zelle", "label": null, "handle": "(626) 555-0100"}, {"kind": "other", "label": "Binance", "handle": "ID 4858"}]'::jsonb
+                 from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
+  'T4858 the page shows Zelle and «Binance» (Venmo is off, PayPal has no handle), no ids');
+reset role;
+-- a company without the list: from the old keys
+update public.companies set payment_settings = '{"zelle": "pay@t858.test", "check_payable_to": "T858 LLC"}' where id = tst.co_id('858', '01');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r -> 'pay_ways' = '[{"kind": "zelle", "label": null, "handle": "pay@t858.test"}, {"kind": "check", "label": null, "handle": "T858 LLC"}]'::jsonb
+                 from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
+  'T4858 a company without the list: Zelle and the check from the old keys');
+reset role;
+-- not signed yet: the page shows no invoices — and no ways
+set session_replication_role = replica;
+update public.estimates set status = 'sent' where id = tst.co_id('858', '51');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select coalesce(jsonb_typeof(r -> 'pay_ways'), 'null') = 'null' from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
+  'T4858 an estimate not signed: no ways on the page');
+reset role;
+-- signed again, then the office revokes the link: the page no longer answers with the ways
+-- a cancelled job: its page shows no invoices — and no ways
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('858', '51');
+update public.jobs set status = 'cancelled' where id = tst.co_id('858', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select coalesce(jsonb_typeof(r -> 'pay_ways'), 'null') = 'null' from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
+  'T4858 a cancelled job: no ways on the page');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'scheduled' where id = tst.co_id('858', '31');
+set session_replication_role = origin;
+-- (the office cannot revoke a signed estimate's link — revoke_estimate_link refuses; the mark is put as a revoked one has it)
+set session_replication_role = replica;
+update public.estimates set status = 'approved', link_revoked_at = now() where id = tst.co_id('858', '51');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r is null or coalesce(jsonb_typeof(r -> 'pay_ways'), 'null') = 'null' from (select public.portal_estimate('T4858tokenPayWays0123456789abcdefg') r) x),
+  'T4858 a revoked link: no ways');
+reset role;
+-- rights: the new signatures — authenticated, not anon; the old ones are gone (one function per name)
+select tst.ok(has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.record_estimate_deposit(uuid,uuid,text,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'public.record_estimate_deposit(uuid,uuid,text,text)', 'EXECUTE')
+          and (select count(*) from pg_proc where proname in ('record_visit_payment', 'record_estimate_deposit') and pronamespace = 'public'::regnamespace) = 2,
+  'T4858 rights of the two doors; one function per name');
+select tst.ok(not has_function_privilege('anon', 'app.pay_ways_ok(jsonb)', 'EXECUTE') and not has_function_privilege('authenticated', 'app.pay_ways_public(jsonb)', 'EXECUTE')
+          and not has_function_privilege('authenticated', 'app.pay_method_label(text,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.pay_text(text,integer)', 'EXECUTE') and not has_function_privilege('authenticated', 'app.pay_text(text,integer)', 'EXECUTE'),
+  'T4858 the helpers are closed');
+select tst.ok((select pg_get_constraintdef(oid) like '%venmo%' from pg_constraint where conname = 'refunds_method_check' and conrelid = 'public.refunds'::regclass),
+  'T4858 a refund of a Venmo payment keeps its method');
+rollback;
+\echo 'T4858 the company''s ways to be paid ok'
+
+-- ---------------------------------------------------------------- T4918 (20261220150000): the change order's page shows the contract
+-- CA B&P §7159: the change of the price and its effect on the payment schedule — job_total on /p/ of the change order's token:
+-- the job's contract, its approved change orders, the contract's invoices, the credit notes of the earlier change orders.
+-- Its own job only; never a cost or an id; an ended link — no job_total.
+begin;
+select tst.co_fix('918', true, 120000);
+update public.companies set timezone = 'America/Los_Angeles' where id = tst.co_id('918', '01');
+select tst.co_inv('918', 'deposit', 30000, 30000) as t4918_dep \gset
+select tst.co_inv('918', 'final', 90000, 0, 'draft') as t4918_fin \gset
+-- another job of the same company with its own invoice: never on this page
+reset role;
+insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents)
+values (tst.co_id('918', '32'), tst.co_id('918', '01'), 'T918 other job', tst.co_id('918', '21'), tst.co_id('918', '22'), 'scheduled', 77700);
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at)
+values (tst.co_id('918', '91'), tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '32'), 'deposit', 'sent', 77700, 77700, now());
+-- the office: change order 1 (+$450.00, a cost on its line) approved by word; change order 2 (+$100.00) sent to the client
+reset role; select tst.co_as('918', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('918', 'a1'), tst.co_id('918', '31'), tst.co_doc(tst.co_line('a', '1', 45000, false, 31000)), 'More gutters', 45000) is not null as t4918_s1;
+select public.change_order_approve(tst.co_id('918', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('918', 'a1')), tst.co_ver(tst.co_id('918', 'a1'))) is not null as t4918_a1;
+select public.change_order_save(tst.co_id('918', 'a2'), tst.co_id('918', '31'), tst.co_doc(tst.co_line('b', '1', 10000)), 'Downspout', 10000) is not null as t4918_s2;
+select public.send_change_order(tst.co_id('918', 'a2')) ->> 'token' as t4918_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
+reset role;
+select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
+              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its seven keys');
+-- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
+select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
+  'T4918 company_today is the company''s day');
+select tst.ok((:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = (select contract_total_cents from public.jobs where id = tst.co_id('918', '31'))
+          and (:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = 120000 + 45000,
+  'T4918 the contract = the job''s contract today: $1,200.00 + $450.00');
+select tst.ok((:'t4918_jt'::jsonb ->> 'this_seq')::int = 2
+          and jsonb_array_length(:'t4918_jt'::jsonb -> 'change_orders') = 1
+          and (:'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'seq')::int = 1
+          and (:'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'cents')::bigint = 45000
+          and :'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'approved_at' is not null
+          and :'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'number' = (select number from public.change_orders where id = tst.co_id('918', 'a1')),
+  'T4918 the approved change orders (the one sent to sign is this_seq 2, not among them)');
+select tst.ok((select count(*) from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices'))
+              = (select count(*) from public.invoices where job_id = tst.co_id('918', '31') and status <> 'void' and deleted_at is null)
+          and not exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i where (i ->> 'total_cents')::bigint = 77700),
+  'T4918 the invoices of this job only (not the other job''s)');
+select tst.ok(exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i
+                       where i ->> 'kind' = 'deposit' and (i ->> 'sent')::boolean and (i ->> 'paid_cents')::bigint = 30000
+                         and i ->> 'paid_at' is not null and (i ->> 'pending_cents')::bigint = 0 and i ->> 'number' is not null)
+          and exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i
+                       where i ->> 'kind' = 'final' and not (i ->> 'sent')::boolean and i ->> 'number' is null and i ->> 'paid_at' is null),
+  'T4918 a paid deposit has its paid_at; a draft final — no number, not sent');
+select tst.ok(:'t4918_jt'::jsonb::text not like '%cost%' and :'t4918_jt'::jsonb::text not like '%31000%'
+          and :'t4918_jt'::jsonb::text not like '%"id"%' and :'t4918_jt'::jsonb::text not like '%' || tst.co_id('918', '31')::text || '%',
+  'T4918 no cost, no id');
+select tst.ok((:'t4918_jt'::jsonb ->> 'credit_notes_cents')::bigint = 0, 'T4918 no other credit notes: 0');
+-- this change order (sent) has no own invoice yet; change order 1's own invoice has its number on change order 1's page
+select tst.ok(:'t4918_jt'::jsonb -> 'billed_invoice_number' = 'null'::jsonb, 'T4918 not approved yet: no own invoice number');
+-- a credit note of change order 1 (another change order of the job) counts; this change order's own would not (fixture past the triggers)
+set session_replication_role = replica;
+insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents)
+values (tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '31'), tst.co_id('918', 'a1'), 'T4918-CN-1', 5000);
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((public.portal_change_order(:'t4918_tok') -> 'job_total' ->> 'credit_notes_cents')::bigint = 5000,
+  'T4918 another change order''s credit note: $50.00');
+reset role;
+-- this change order's own credit note is not counted (the page has it as credit_note); its own invoice gives its number
+set session_replication_role = replica;
+savepoint t4918_b;
+insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents)
+values (tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '31'), tst.co_id('918', 'a2'), 'T4918-CN-2', 700);
+update public.change_orders set billed_invoice_id = :'t4918_dep' where id = tst.co_id('918', 'a2');
+select tst.ok((select (r -> 'job_total' ->> 'credit_notes_cents')::bigint = 5000
+                      and r -> 'job_total' ->> 'billed_invoice_number' = (select number from public.invoices where id = :'t4918_dep')
+                 from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 its own credit note is not in credit_notes_cents; its own invoice''s number is billed_invoice_number');
+update public.invoices set status = 'void', void_reason = 'T4918' where id = :'t4918_dep';
+select tst.ok((select r -> 'job_total' -> 'billed_invoice_number' = 'null'::jsonb from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 a void own invoice: no number');
+rollback to savepoint t4918_b;
+set session_replication_role = origin;
+-- an ACH on its way on the final: pending
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+values (tst.co_id('918', '01'), :'t4918_fin', tst.co_id('918', '21'), 'ach', 1000, 'pending', 't4918-ach');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(exists (select 1 from jsonb_array_elements(public.portal_change_order(:'t4918_tok') -> 'job_total' -> 'invoices') i
+                       where i ->> 'kind' = 'final' and (i ->> 'pending_cents')::bigint = 1000),
+  'T4918 a payment on its way: pending_cents $10.00');
+reset role;
+-- the early answers stay without job_total: a deleted change order, a cancelled job, a closed company (fixtures past the triggers)
+set session_replication_role = replica;
+savepoint t4918_a;
+update public.change_orders set deleted_at = now() where id = tst.co_id('918', 'a2');
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a deleted change order: no job_total');
+rollback to savepoint t4918_a;
+update public.jobs set status = 'cancelled' where id = tst.co_id('918', '31');
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a cancelled job: no job_total');
+rollback to savepoint t4918_a;
+update public.companies set closed_at = now() where id = tst.co_id('918', '01');
+select tst.ok((select not (r ? 'job_total') and r ->> 'status' = 'closed' from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a closed company: no job_total');
+rollback to savepoint t4918_a;
+set session_replication_role = origin;
+-- the office ends the link: no job_total
+reset role; select tst.co_as('918', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('918', 'a2')) is not null as t4918_rev;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 an ended link: no job_total');
+reset role;
+select tst.ok(has_function_privilege('anon', 'public.portal_change_order(text)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.portal_change_order(text)', 'EXECUTE')
+          and not has_function_privilege('public', 'public.portal_change_order(text)', 'EXECUTE'),
+  'T4918 the grants as before');
+rollback;
+\echo 'T4918 the change order''s page: the contract and the schedule ok'
 
 \echo 'ALL TESTS PASSED'
 

@@ -2,7 +2,7 @@
  * e2e 220 — «Просмотр замера» (основатель 09.11, #698 #699 #700 #707; docs/specs/33-gutters-canvas.md П20.25; #4331 founder 13.12). Every view.
  * - the canvas has no total and no estimate button under the drawing (#700); «Готово» at the top → the review;
  * - the review (#4331): the total first, above the drawing — «Смета по этому чертежу · по вашим ценам»; the demo list has no Gutters items, so
- *   no sum at all (it would mislead): «У позиций нет цены: N», «Сумма появится, когда у всех позиций будет цена.» and «Назначить цены»; no
+ *   no sum at all (it would mislead): «У позиций нет цены: N», «Сумма появится, когда у всех позиций будет цена.» and «Поставить цены»; no
  *   «$», no «Без цены» word; #3459/#4143 the warning under «Сейчас» «Без цены в смете: N» with «Открыть цены», one on the screen;
  * - the drawing folded to one line «Чертёж · gutters: 2 · … · downspouts: 1 · углы: 1»; opened — the sheet whole;
  * - «Что на доме» (#4331): the gutters «2 шт» with one length, the downspout «1 шт», the corners «1»; «Подробно» and its cards
@@ -61,13 +61,13 @@ exports.run = async (h) => {
   await openView(p);
   const m = mid();
   h.expect(!!m, "the review names the measurement");
-  // #4331: the total first — above the folded drawing; no price for the demo's Gutters lines → no sum, the count and «Назначить цены»
+  // #4331: the total first — above the folded drawing; no price for the demo's Gutters lines → no sum, the count and «Поставить цены»
   const totalText = (await tid("view-total").innerText()).replace(/\u00a0/g, " ");
   h.expect(/Смета по этому чертежу · по вашим ценам/.test(totalText), `#4331 the total's caption: no estimate yet, by your prices (${totalText})`);
   h.expect(/Сумма появится, когда у всех позиций будет цена/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
   h.expect(!/\$/.test(totalText) && !/Без цены/.test(totalText), `#4331 no «$» and no «Без цены» word in the total (${totalText})`); // i18n-old: ok — the old word must be gone
   // #4373: while the banner offers «Создать позиции (N)» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
-  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Создать позиции \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373 the banner makes the items; no «Назначить цены» next to it");
+  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Создать позиции \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373 the banner makes the items; no «Поставить цены» next to it");
   const fold = tid("view-drawing-fold").first();
   h.expect((await tid("view-total").first().boundingBox()).y < (await fold.boundingBox()).y, "#4331 the total comes before the drawing");
   const foldText = (await fold.innerText()).replace(/\u00a0/g, " ");

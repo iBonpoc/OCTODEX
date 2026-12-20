@@ -3930,7 +3930,7 @@ export const es: Dict = {
   "mod.gutters.draw.help.lineMouse": "El primer icono de la barra es el gutter: arrastre el ratón por la cuadrícula, suelte e ingrese el largo",
   "mod.gutters.draw.help.zoomMouse": "Ctrl/⌘ + rueda — acercar",
   "mod.gutters.draw.help.zoomPad": "Trackpad: dos dedos — mover, pellizcar — acercar. Ratón: la rueda — mover",
-  "mod.gutters.draw.help.more": "Pase el puntero o mantenga pulsado un icono de la barra para ver su nombre. Estos pasos están en «?» arriba",
+  "mod.gutters.draw.help.more": "Pase el puntero o mantenga un icono para ver su nombre. Estos pasos: en «?» arriba",
   "mod.gutters.draw.help.q": "Cómo dibujar",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
@@ -4446,6 +4446,8 @@ export const es: Dict = {
   "mod.gutters.check.back": "Mostrar otra vez",
   "mod.gutters.check.kept": "Marcado como bien",
   "mod.gutters.check.okDone": "Marcado: está bien",
+  "mod.gutters.check.dsPutDone": "Downspouts puestos: {n}",
+  "mod.gutters.check.putHint": "Toque — mostramos el lugar y ponemos un downspout",
   "mod.gutters.check.viewRow": "Revisión del plano: {n}",
   "mod.gutters.check.show": "Mostrar",
   // #3459 PR2b (spec 79 §5.4), #4189: the group «Смета» (was «Цены») in «Проверка чертежа»
