@@ -11,6 +11,7 @@ import { gutterData } from "./data";
 import { GUTTER_PARTS_VERSION } from "@octo/estimating-engine";
 import { engineChangedFor, estimateOfMeasurement, ofMeasurement } from "./estimateLink";
 import { runLengthIn } from "./geometry";
+import { joinAddress } from "@/features/addressLine"; // #4921: the address as one line, each piece once
 
 /**
  * П25.4: `unlinked` — no lead and no address (a «Черновик»); `noEstimate` — linked, no estimate of it (a declined one does
@@ -80,7 +81,7 @@ export function measurementList(db: ListDB): MeasurementItem[] {
       const lead = m.leadId ? db.leads.find((l) => l.id === m.leadId) : undefined;
       const prop = m.propertyId ? db.properties.find((p) => p.id === m.propertyId) : undefined;
       const client = prop ? db.customers.find((c) => c.id === prop.customerId) : undefined;
-      const address = prop ? [prop.address, prop.city].filter(Boolean).join(", ") : (lead?.address ?? null);
+      const address = prop ? (joinAddress(prop.address, prop.city) ?? "") : (lead?.address ?? null);
       return {
         id: m.id,
         status: m.status,

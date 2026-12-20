@@ -24,6 +24,7 @@ import type { ModuleEstimateStore } from "@/modules/registry";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "./DeleteMeasurementSheet";
 import { measurementState } from "../measurements";
 import { LinkSheet } from "../draw/LinkSheet";
+import { joinAddress } from "@/features/addressLine"; // #4921: the address as one line, each piece once
 
 type Anchor = { x: number; y: number; w: number; h: number };
 type MoreKey = "dup" | "crew" | "delete";
@@ -113,7 +114,7 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
   const client = prop ? db.customers.find((c) => c.id === prop.customerId) : undefined;
   const linked = !!lead || !!prop;
   const who = client?.name ?? (lead ? t("mod.gutters.list.lead", { name: lead.name }) : t("mod.gutters.list.noClient"));
-  const where = prop ? [prop.address, prop.city].filter(Boolean).join(", ") : lead?.address;
+  const where = prop ? (joinAddress(prop.address, prop.city) ?? "") : lead?.address;
   const v = measurementState(db, m, drawn);
   const est = v.estimate ? estimateView(v.estimate) : null;
 
