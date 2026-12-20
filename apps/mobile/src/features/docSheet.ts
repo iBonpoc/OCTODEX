@@ -114,6 +114,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .n, td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .s { font-size: ${pt(small)}; color: ${mut}; }
 .b { font-weight: 600; }
+.nw { white-space: nowrap; }
 .frame { width: 100%; border-collapse: collapse; }
 .frame > tbody > tr > td, .frame > tfoot > tr > td { padding: 0; border: 0; }
 .frame > tbody > tr, .frame > tfoot > tr { break-inside: auto; page-break-inside: auto; }

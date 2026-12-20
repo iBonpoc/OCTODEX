@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { canSeeClientLink } from "@/features/estimateSign";
+import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Platform, View } from "react-native";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
@@ -1061,7 +1061,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
     const stale = !!existing?.doc && !!customer && JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc);
     if (existing && (keptAside || doneAction({ existing: true, dirty, stale, status: existing.status }) === "close")) {
-      if (send && canSeeClientLink(store.role)) return void router.replace(`/estimate/${estimateId}?send=1`);
+      if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
       return void back();
     }
     // #1138: the main button stays active (DS §11 п.3, the director's review of #1169): where the tech may not make one, it says why
@@ -1120,7 +1120,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const saved = store.online ? (linkedNow ? t("ue.savedLinked", { name: customer.name }) : t("ue.saved", { name: customer.name })) : t("offline.queued");
     // the estimate and its new price-list items: all of them go back or none (the director's 4th review Б2)
     toast.show(settled.newItems.length ? `${saved} · ${t("est.row.catalogAdded")}` : saved, store.undoTogether([...(made ? [made.undo] : []), ...(linkedNow ? [linkUndo] : []), ...catalogUndos, undo]));
-    router.replace(`/estimate/${estimateId}${send && canSeeClientLink(store.role) ? "?send=1" : ""}`);
+    router.replace(`/estimate/${estimateId}${send && canSeeClientLinkOf(db, store.role, existing) ? "?send=1" : ""}`);
   };
 
   /** #2381 §11 п.1: opened with the edits of an estimate that got signed meanwhile, saved on another phone or deleted — asked ONCE
@@ -1219,7 +1219,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const totalById = new Map(act.map((l, i) => [l.id, totals.lineTotals[i] ?? 0] as const));
 
   /** sending is the office's (#1113): the tech's bar keeps «Готово» only; the office's — «Готово · Отправить» (#2935) */
-  const canSend = canSeeClientLink(store.role);
+  const canSend = canSeeClientLinkOf(db, store.role, existing);
   // «сохранено 8:19» (DS §12.12 №5): the version's own save mark; another day — the day
   // (an estimate saved before the mark existed: the time it was sent — the type's own fallback)
   const savedIso = existing?.doc?.savedAt ?? existing?.savedAt ?? existing?.sentAt;
