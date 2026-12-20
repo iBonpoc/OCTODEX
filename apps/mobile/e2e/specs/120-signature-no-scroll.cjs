@@ -13,10 +13,14 @@ exports.run = async (h) => {
   const pad = p.getByLabel(/расписывается|signs here/i).last();
   await pad.scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);
-  // the scroll container of the screen (RN-web ScrollView) or the window
+  // the scroll container of the screen (RN-web ScrollView) or the window: its distance from the END of the page. The page may be at its
+  // very end here (a short sign block, #3358) — it then follows a few pixels of new content (the «clear» button appears under the
+  // stroke: 983 → 987 of 1883 → 1887), which is not the finger moving it; the distance from the end does not change by that
   const scrollTop = () => p.evaluate(() => {
     const els = [...document.querySelectorAll("div")].filter((e) => e.scrollHeight > e.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
-    return Math.round(Math.max(window.scrollY, ...els.map((e) => e.scrollTop)));
+    const main = els.sort((x, y) => y.scrollHeight - x.scrollHeight)[0];
+    const doc = document.scrollingElement;
+    return Math.round(main ? main.scrollHeight - main.clientHeight - main.scrollTop : doc ? doc.scrollHeight - doc.clientHeight - doc.scrollTop : 0);
   });
   const ta = await pad.evaluate((e) => getComputedStyle(e).touchAction);
   h.expect(ta === "none", `the field keeps the touch for drawing (touch-action: ${ta})`);
@@ -26,9 +30,10 @@ exports.run = async (h) => {
   const cdp = await p.context().newCDPSession(p);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   const pt = (x, y) => [{ x: Math.round(x), y: Math.round(y), id: 1 }];
-  const x0 = bb.x + 30, y0 = bb.y + bb.height - 20;
+  // the finger goes DOWN the screen: a browser pan would move the page UP — there is always room for it (the page may sit at its very end)
+  const x0 = bb.x + 30, y0 = bb.y + 20;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(x0, y0) });
-  for (let i = 1; i <= 20; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(x0 + i * 10, y0 - i * 5) });
+  for (let i = 1; i <= 20; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(x0 + i * 10, y0 + i * 5) });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await p.waitForTimeout(400);
   const after = await scrollTop();
