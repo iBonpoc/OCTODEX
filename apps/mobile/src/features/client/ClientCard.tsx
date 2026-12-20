@@ -26,6 +26,7 @@ import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { mainLabel } from "@/features/card/barStep";
 import { clientMain } from "@/features/card/mainAction";
 import { useEnRoute } from "@/features/card/useEnRoute";
+import { NotifySheet } from "@/features/VisitForm";
 import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
@@ -137,16 +138,19 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   // «Выезжаю» — the one handler of every card (features/card/useEnRoute): the question, the visit's step, the SMS to the client
   const tripVisit = step?.kind === "trip" ? db.visits.find((v) => v.id === step.visitId) : undefined;
   const enRoute = useEnRoute(tripVisit);
+  // «Сообщить время»: the visit's own sheet (SMS / email to the client, marks the visit as told), not an empty message
+  const [notifyId, setNotifyId] = useState<string | null>(null);
   // ONE source of the step's kind (clientMain: the ladder → the template's action); the words are the template's (card.main.*)
   const act = clientMain(step);
   const mainStep: MainAction | undefined = !step || !act
     ? undefined
     : (() => {
         const testID = stepTestID(step);
-        const word = mainLabel(t as never, act, moneyWhole);
+        // whole dollars, with cents only when there are some (the sum on the button is what is taken)
+        const word = mainLabel(t as never, act, (cents) => (cents % 100 ? money(cents) : moneyWhole(cents)));
         switch (step.kind) {
           case "pay":
-            return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
           case "bill":
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
             return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
@@ -157,11 +161,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           case "restore":
             return { testID, outline: true, label: word, reason: t("proto.client.restoreWhy"), onPress: () => toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "active")) };
           case "trip":
-            return { testID, label: word, reason: t("proto.client.tripWhy"), onPress: () => enRoute.run(tripVisit, { customerId: c.id, tel }) };
+            return step.go
+              ? { testID, label: word, reason: t("proto.client.tripWhy"), onPress: () => enRoute.run(tripVisit, { customerId: c.id, tel }) }
+              : { testID, label: t("proto.job.openVisit"), onPress: () => router.push(`/visit/${step.visitId}` as Href) };
           case "remind":
             return { testID, label: t("proto.client.remindEstimate"), reason: t("proto.client.remindWhy", { n: docNo(step.estimate) }), onPress: () => router.push(`/estimate/${step.estimate.id}`) };
           case "tellTime":
-            return { testID, label: word, reason: t("proto.client.tellTimeWhy"), onPress: () => sms() };
+            return { testID, label: word, reason: t("proto.client.tellTimeWhy"), onPress: () => setNotifyId(step.visit.id) };
         }
       })();
 
@@ -282,6 +288,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   return (
     <>
       {enRoute.sheet}
+      <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
         testID="client-screen"
         back={back}

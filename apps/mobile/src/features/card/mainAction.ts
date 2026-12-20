@@ -302,7 +302,8 @@ export function clientMain(step: ClientMainStep | null): MainAction | null {
     case "restore":
       return { key: "restore" };
     case "trip":
-      return { key: "on_my_way" };
+      // only a visit of TODAY not started is «On my way»; tomorrow's, or one already on the way — open it (as the job's table: no second «on my way»)
+      return step.go ? { key: "on_my_way" } : { key: "arrived" };
     case "remind":
       return { key: "remind" };
     case "tellTime":

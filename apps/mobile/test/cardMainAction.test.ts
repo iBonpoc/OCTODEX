@@ -218,7 +218,9 @@ describe("card template: client main button — the ladder of the client card, o
     expect(keyOf(clientMain({ kind: "send", estimate: est, href: "/estimate/e1" }))).toBe("send");
     expect(keyOf(clientMain({ kind: "estimate", href: "/estimate/new" }))).toBe("new_estimate");
     expect(keyOf(clientMain({ kind: "restore" }))).toBe("restore");
-    expect(keyOf(clientMain({ kind: "trip", visitId: "v1" }))).toBe("on_my_way");
+    expect(keyOf(clientMain({ kind: "trip", visitId: "v1", go: true }))).toBe("on_my_way");
+    // tomorrow's visit, or one already on the way: not «On my way» again (a second press would set «on site» and send the SMS again)
+    expect(keyOf(clientMain({ kind: "trip", visitId: "v1", go: false }))).toBe("arrived");
     expect(keyOf(clientMain({ kind: "remind", estimate: est }))).toBe("remind");
     expect(keyOf(clientMain({ kind: "tellTime", visit: {} as never, job: {} as never }))).toBe("tell_time");
   });

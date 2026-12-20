@@ -6120,7 +6120,7 @@ export const ru = {
   "proto.client.tile.source": "Откуда",
   "proto.client.tile.toBill": "Ещё выставить",
   "proto.client.trip": "В путь",
-  "proto.client.tripWhy": "Отметим, что вы выехали",
+  "proto.client.tripWhy": "Отметим выезд и откроем SMS клиенту",
   "proto.client.visitBy": "Выезд {when} · {who}",
   "proto.client.visitOf": "выезд {n} из {m}",
   "proto.client.yesterday": "Вчера",
