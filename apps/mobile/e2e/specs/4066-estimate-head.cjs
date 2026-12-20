@@ -1,14 +1,12 @@
 /**
- * e2e 4066 — the estimate on the one head (DS §12.13.0, #4015 PR 5), the director, every view, by testID.
- * e6 (EST-0006, universal, sent):
- * - part 3: the client's row `est-contact` (☎ · SMS · маршрут) — no row of icons, no «Клиент ›» link under the name;
- * - part 4: the summary `est-summary` — the total once (not in the line under the name), the pair «Подписать здесь» · «Напомнить»
- *   (#4019: the sent estimate's main is «Напомнить»), the main on the right in a row / on top in a column;
- * - 1280: the summary in the right column `estimate-screen-side` (#4064, spec 4064);
- * - the strip «Смета · Подпись на месте» does not move when the section changes; the summary stays.
+ * e2e 4066 — the estimate's head (#4822 п.Б, макет одобрен основателем 19.12; before it — DS §12.13.0, #4015 PR 5), the director, every
+ * view, by testID. e6 (EST-0006, universal, sent):
+ * - С1: the head is two lines — the status in the kind line, the facts line under the name with the total once («$772.36 · депозит …»);
+ *   no «Итого» card (`est-summary`), no round «PDF»;
+ * - С2: the row of actions «Изменить · Открыть PDF · Связано» right under the head, the client's row (☎ · SMS · маршрут) or the bar;
+ * - С3: the step «Напомнить» — the bar's yellow button (390), under the row of actions (820), the right column under the client's row (1280);
+ * - С4: no tabs: the lines, then the on-site signature at the end.
  */
-const { objSection } = require("../objectScreen.cjs");
-
 exports.run = async (h) => {
   const p = h.page;
   const w = h.layout.width;
@@ -16,46 +14,38 @@ exports.run = async (h) => {
   const visCount = (id) => p.getByTestId(id).locator("visible=true").count();
   await h.go("/estimate/e6");
   await tid("estimate-screen").waitFor({ timeout: 8000 });
-  await tid("est-summary").waitFor({ timeout: 5000 });
-  // 390: the card's bottom bar (#4692) holds the client's circles; 820/1280: the client's row
+  await tid("est-act-related").waitFor({ timeout: 5000 });
   await p.locator('[data-testid="est-contact"], [data-testid="est-bar"]').locator("visible=true").first().waitFor({ timeout: 5000 });
-  h.expect((await visCount("estimate-screen-actions")) === 0 && (await visCount("est-call")) === 0, `${w}: no row of icons under the header`);
-  // the total once: in the summary, not in the line under the name
-  const figure = (await tid("est-summary-figure").innerText()).trim();
-  h.expect(/^\$[\d,]+\.\d\d$/.test(figure), `${w}: the summary says the total (${figure})`);
-  // #4822: no fact — no line under the name at all (390: the bar's hint says it); the status is the kind line's, over the name
-  const sub = (await visCount("estimate-screen-subtitle")) ? (await tid("estimate-screen-subtitle").innerText()).trim() : "";
-  h.expect(!(await tid("estimate-head-status").innerText()).includes(figure), `${w}: the total is not in the status either`);
-  h.expect(!sub.includes(figure), `${w}: the total is not repeated under the name (${sub})`);
-  // the pair: «Напомнить» the main, «Подписать здесь» the second — both in the summary
-  const sum = await tid("est-summary").boundingBox();
+  // С1: the total once — in the facts line under the name, not in the status
+  const facts = (await tid("estimate-screen-subtitle").innerText()).trim();
+  const figure = (facts.match(/\$[\d,]+\.\d\d/) || [""])[0];
+  h.expect(!!figure && facts.startsWith(figure), `${w}: С1 the facts line starts with the total (${facts})`);
+  h.expect(!(await tid("estimate-head-status").innerText()).includes(figure), `${w}: С1 the total is not in the status`);
+  h.expect((await visCount("est-summary")) === 0 && (await visCount("est-pdf")) === 0, `${w}: С1 no «Итого» card, no round «PDF»`);
+  // С2: the row of actions under the head, in its order
+  const xs = [];
+  for (const id of ["est-act-edit", "est-act-pdf", "est-act-related"]) xs.push((await tid(id).boundingBox()).x);
+  h.expect(xs[0] < xs[1] && xs[1] < xs[2], `${w}: С2 Изменить · Открыть PDF · Связано (${xs.join(" / ")})`);
+  const row = await tid("est-act-related").boundingBox();
+  const sub = await tid("estimate-screen-subtitle").boundingBox();
+  h.expect(row.y > sub.y, `${w}: С2 the row of actions is under the facts line`);
+  // С3: the step
   const main = await tid("est-send").boundingBox();
   const barOn = (await visCount("est-bar")) > 0;
-  // 390 (#4692, design review): one step — one place: the bar holds «Напомнить»; «Подписать здесь» is the strip's tab, not a button
-  const second = barOn ? null : await tid("est-sign-here").boundingBox();
-  const inside = (b) => b.y >= sum.y - 1 && b.y + b.height <= sum.y + sum.height + 1;
   if (barOn) {
     const bar = await tid("est-bar").boundingBox();
-    h.expect(main.y >= bar.y - 1 && !inside(main) && (await visCount("est-sign-here")) === 0 && (await visCount("estimate-screen-sections-sign")) === 1, `${w}: «Напомнить» in the bottom bar, «Подписать здесь» is the strip's tab, no button in the summary`);
-  } else h.expect(inside(main) && inside(second), `${w}: both steps stand in the summary`);
-  const inRow = !!second && Math.abs(main.y - second.y) <= 2;
-  if (!barOn) h.expect(inRow ? second.x < main.x : main.y < second.y, `${w}: ${inRow ? "«Подписать здесь» left of «Напомнить»" : "«Напомнить» over «Подписать здесь»"}`);
-  if (w >= 1280) {
+    h.expect(main.y >= bar.y - 1, `${w}: С3 «Напомнить» in the bottom bar`);
+  } else if (w >= 1280) {
     const side = await tid("estimate-screen-side").boundingBox();
-    h.expect(sum.x >= side.x - 1 && sum.x + sum.width <= side.x + side.width + 1, "1280: the summary is in the right column");
-    // #4114 п.1 (DS §12.12 «Десктоп»): the client's row moved to the right column too, over the summary — not on the left
-    const row = await tid("est-contact").boundingBox();
-    h.expect(row && row.x >= side.x - 1 && row.x + row.width <= side.x + side.width + 1 && row.y < sum.y, `1280: the client's row in the right column, over the summary (${JSON.stringify(row)})`);
-    h.expect((await p.getByTestId("est-contact").locator("visible=true").count()) === 1, "1280: the client's row once");
-  } else if (!barOn) {
-    const row = await tid("est-contact").boundingBox();
-    h.expect(row.y < sum.y, `${w}: the client's row, then the summary`);
-  }
+    const client = await tid("est-contact").boundingBox();
+    h.expect(main.x >= side.x - 1 && main.x + main.width <= side.x + side.width + 1 && main.y > client.y, `1280: С3 the step in the right column under the client's row`);
+    h.expect(client.x >= side.x - 1, "1280: the client's row in the right column");
+  } else h.expect(main.y > row.y, `${w}: С3 the step under the row of actions`);
+  h.expect((await visCount("est-sign-here")) === 0, `${w}: С3 no «Подписать здесь» button — the signature is at the end`);
   await h.shot("sent");
-  // the strip stands still between the sections; the summary stays
-  const strip = await tid("estimate-screen-sections").boundingBox();
-  await objSection(p, "estimate-screen", "sign");
-  const strip2 = await tid("estimate-screen-sections").boundingBox();
-  h.expect(Math.abs(strip2.y - strip.y) <= 1, `${w}: the strip does not move (${Math.round(strip.y)} → ${Math.round(strip2.y)})`);
-  h.expect((await visCount("est-summary")) === 1, `${w}: the summary stays on «Подпись на месте»`);
+  // С4: no tabs; the signature after the lines
+  h.expect((await p.getByTestId("estimate-screen-sections").count()) === 0, `${w}: С4 no tabs`);
+  const sign = await tid("onsite-sign").boundingBox();
+  const doc = await tid("sign-client-doc").boundingBox();
+  h.expect(sign.y > doc.y, `${w}: С4 the signature comes after the lines`);
 };

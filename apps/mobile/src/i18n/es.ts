@@ -536,6 +536,11 @@ export const es: Dict = {
   "est.sentToast": "Presupuesto enviado: {name}",
   "est.sendNote": "Mientras el enlace para el cliente no esté activo, el cliente firma en su teléfono.",
   "est.signOnSite": "Firma del cliente en el lugar",
+  // #4822 parte B: el documento del presupuesto en pantalla va en el idioma del cliente
+  "est.sheet.title": "Documento para el cliente · {lang}",
+  "est.sheet.lang.en": "inglés",
+  "est.sheet.lang.es": "español",
+  "est.sheet.lang.ru": "ruso",
   "est.esign": "El cliente acepta firmar electrónicamente y recibir una copia por email (E-SIGN). El contratista firma después.",
   "est.rescission": "Derecho a cancelar: 3 días hábiles (65+: 5, emergencias: 7). El sábado cuenta como día hábil.",
   // #1304 (docs/specs/40): what the client reads — headings on /p/, in the PDF, at signing on site (client language)
