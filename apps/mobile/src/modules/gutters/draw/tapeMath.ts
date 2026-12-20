@@ -40,3 +40,12 @@ export const textWidth = (s: string, fontSize: number): number => s.length * fon
  * not touch: `dx` — from the centre to the label's mark, both widths and the gap between them in px.
  */
 export const sideClear = (dx: number, centreW: number, labelW: number, gap: number): boolean => Math.abs(dx) >= (centreW + labelW) / 2 + gap;
+
+/** #4909 п.5: a division's label stands whole inside the tape or not at all — half of «9/16» cut at the edge reads «9/»; the fade at
+ *  the sides stays (the tape runs into the dark), a label it would cut is simply not drawn */
+export const fitsIn = (x: number, textW: number, w: number): boolean => x - textW / 2 >= 0 && x + textW / 2 <= w;
+
+/** #4909 п.10: a whole length at the tape's edge («25′ 7″», founder 09.11: at every inch; #1562: both ends of the inch shown) is
+ *  moved inside to stand whole — also when its mark is just past the edge (the tape draws marks one step past it): the label says
+ *  where the next inch is */
+export const clampIn = (x: number, textW: number, w: number): number => Math.min(Math.max(x, textW / 2), w - textW / 2);

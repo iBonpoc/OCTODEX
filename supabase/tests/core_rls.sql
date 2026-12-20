@@ -25425,5 +25425,168 @@ select tst.ok((select pg_get_constraintdef(oid) like '%venmo%' from pg_constrain
 rollback;
 \echo 'T4858 the company''s ways to be paid ok'
 
+-- ---------------------------------------------------------------- T4918 (20261220150000): the change order's page shows the contract
+-- CA B&P §7159: the change of the price and its effect on the payment schedule — job_total on /p/ of the change order's token:
+-- the job's contract, its approved change orders, the contract's invoices, the credit notes of the earlier change orders.
+-- Its own job only; never a cost or an id; an ended link — no job_total.
+begin;
+select tst.co_fix('918', true, 120000);
+update public.companies set timezone = 'America/Los_Angeles' where id = tst.co_id('918', '01');
+select tst.co_inv('918', 'deposit', 30000, 30000) as t4918_dep \gset
+select tst.co_inv('918', 'final', 90000, 0, 'draft') as t4918_fin \gset
+-- another job of the same company with its own invoice: never on this page
+reset role;
+insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents)
+values (tst.co_id('918', '32'), tst.co_id('918', '01'), 'T918 other job', tst.co_id('918', '21'), tst.co_id('918', '22'), 'scheduled', 77700);
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at)
+values (tst.co_id('918', '91'), tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '32'), 'deposit', 'sent', 77700, 77700, now());
+-- the office: change order 1 (+$450.00, a cost on its line) approved by word; change order 2 (+$100.00) sent to the client
+reset role; select tst.co_as('918', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('918', 'a1'), tst.co_id('918', '31'), tst.co_doc(tst.co_line('a', '1', 45000, false, 31000)), 'More gutters', 45000) is not null as t4918_s1;
+select public.change_order_approve(tst.co_id('918', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('918', 'a1')), tst.co_ver(tst.co_id('918', 'a1'))) is not null as t4918_a1;
+select public.change_order_save(tst.co_id('918', 'a2'), tst.co_id('918', '31'), tst.co_doc(tst.co_line('b', '1', 10000)), 'Downspout', 10000) is not null as t4918_s2;
+select public.send_change_order(tst.co_id('918', 'a2')) ->> 'token' as t4918_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
+reset role;
+select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
+              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its seven keys');
+-- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
+select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
+  'T4918 company_today is the company''s day');
+select tst.ok((:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = (select contract_total_cents from public.jobs where id = tst.co_id('918', '31'))
+          and (:'t4918_jt'::jsonb ->> 'contract_total_cents')::bigint = 120000 + 45000,
+  'T4918 the contract = the job''s contract today: $1,200.00 + $450.00');
+select tst.ok((:'t4918_jt'::jsonb ->> 'this_seq')::int = 2
+          and jsonb_array_length(:'t4918_jt'::jsonb -> 'change_orders') = 1
+          and (:'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'seq')::int = 1
+          and (:'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'cents')::bigint = 45000
+          and :'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'approved_at' is not null
+          and :'t4918_jt'::jsonb -> 'change_orders' -> 0 ->> 'number' = (select number from public.change_orders where id = tst.co_id('918', 'a1')),
+  'T4918 the approved change orders (the one sent to sign is this_seq 2, not among them)');
+select tst.ok((select count(*) from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices'))
+              = (select count(*) from public.invoices where job_id = tst.co_id('918', '31') and status <> 'void' and deleted_at is null)
+          and not exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i where (i ->> 'total_cents')::bigint = 77700),
+  'T4918 the invoices of this job only (not the other job''s)');
+select tst.ok(exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i
+                       where i ->> 'kind' = 'deposit' and (i ->> 'sent')::boolean and (i ->> 'paid_cents')::bigint = 30000
+                         and i ->> 'paid_at' is not null and (i ->> 'pending_cents')::bigint = 0 and i ->> 'number' is not null)
+          and exists (select 1 from jsonb_array_elements(:'t4918_jt'::jsonb -> 'invoices') i
+                       where i ->> 'kind' = 'final' and not (i ->> 'sent')::boolean and i ->> 'number' is null and i ->> 'paid_at' is null),
+  'T4918 a paid deposit has its paid_at; a draft final — no number, not sent');
+select tst.ok(:'t4918_jt'::jsonb::text not like '%cost%' and :'t4918_jt'::jsonb::text not like '%31000%'
+          and :'t4918_jt'::jsonb::text not like '%"id"%' and :'t4918_jt'::jsonb::text not like '%' || tst.co_id('918', '31')::text || '%',
+  'T4918 no cost, no id');
+select tst.ok((:'t4918_jt'::jsonb ->> 'credit_notes_cents')::bigint = 0, 'T4918 no other credit notes: 0');
+-- this change order (sent) has no own invoice yet; change order 1's own invoice has its number on change order 1's page
+select tst.ok(:'t4918_jt'::jsonb -> 'billed_invoice_number' = 'null'::jsonb, 'T4918 not approved yet: no own invoice number');
+-- a credit note of change order 1 (another change order of the job) counts; this change order's own would not (fixture past the triggers)
+set session_replication_role = replica;
+insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents)
+values (tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '31'), tst.co_id('918', 'a1'), 'T4918-CN-1', 5000);
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((public.portal_change_order(:'t4918_tok') -> 'job_total' ->> 'credit_notes_cents')::bigint = 5000,
+  'T4918 another change order''s credit note: $50.00');
+reset role;
+-- this change order's own credit note is not counted (the page has it as credit_note); its own invoice gives its number
+set session_replication_role = replica;
+savepoint t4918_b;
+insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents)
+values (tst.co_id('918', '01'), tst.co_id('918', '21'), tst.co_id('918', '31'), tst.co_id('918', 'a2'), 'T4918-CN-2', 700);
+update public.change_orders set billed_invoice_id = :'t4918_dep' where id = tst.co_id('918', 'a2');
+select tst.ok((select (r -> 'job_total' ->> 'credit_notes_cents')::bigint = 5000
+                      and r -> 'job_total' ->> 'billed_invoice_number' = (select number from public.invoices where id = :'t4918_dep')
+                 from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 its own credit note is not in credit_notes_cents; its own invoice''s number is billed_invoice_number');
+update public.invoices set status = 'void', void_reason = 'T4918' where id = :'t4918_dep';
+select tst.ok((select r -> 'job_total' -> 'billed_invoice_number' = 'null'::jsonb from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 a void own invoice: no number');
+rollback to savepoint t4918_b;
+set session_replication_role = origin;
+-- an ACH on its way on the final: pending
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+values (tst.co_id('918', '01'), :'t4918_fin', tst.co_id('918', '21'), 'ach', 1000, 'pending', 't4918-ach');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(exists (select 1 from jsonb_array_elements(public.portal_change_order(:'t4918_tok') -> 'job_total' -> 'invoices') i
+                       where i ->> 'kind' = 'final' and (i ->> 'pending_cents')::bigint = 1000),
+  'T4918 a payment on its way: pending_cents $10.00');
+reset role;
+-- the early answers stay without job_total: a deleted change order, a cancelled job, a closed company (fixtures past the triggers)
+set session_replication_role = replica;
+savepoint t4918_a;
+update public.change_orders set deleted_at = now() where id = tst.co_id('918', 'a2');
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a deleted change order: no job_total');
+rollback to savepoint t4918_a;
+update public.jobs set status = 'cancelled' where id = tst.co_id('918', '31');
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a cancelled job: no job_total');
+rollback to savepoint t4918_a;
+update public.companies set closed_at = now() where id = tst.co_id('918', '01');
+select tst.ok((select not (r ? 'job_total') and r ->> 'status' = 'closed' from (select public.portal_change_order(:'t4918_tok') r) x), 'T4918 a closed company: no job_total');
+rollback to savepoint t4918_a;
+set session_replication_role = origin;
+-- the office ends the link: no job_total
+reset role; select tst.co_as('918', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('918', 'a2')) is not null as t4918_rev;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select not (r ? 'job_total') from (select public.portal_change_order(:'t4918_tok') r) x),
+  'T4918 an ended link: no job_total');
+reset role;
+select tst.ok(has_function_privilege('anon', 'public.portal_change_order(text)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.portal_change_order(text)', 'EXECUTE')
+          and not has_function_privilege('public', 'public.portal_change_order(text)', 'EXECUTE'),
+  'T4918 the grants as before');
+rollback;
+\echo 'T4918 the change order''s page: the contract and the schedule ok'
+
+-- ---------------------------------------------------------------- T4568 (20261220160000): «whose turn» times of a lead are the server's
+-- leads.last_inbound_at / last_outbound_at move only by the triggers (t61, t90 — definers); no person writes them directly,
+-- the office included; the triggers still move them for a tech's and the office's events.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4568000-0000-4000-8000-000000000001', 'tech4568@a.test', '{"full_name":"T4568 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4568000-0000-4000-8000-000000000001', 'tech', 'active');
+\set as_tech4568 'reset role; set request.jwt.claim.sub = ''a4568000-0000-4000-8000-000000000001''; set role authenticated;'
+insert into public.leads (id, company_id, source_id, contact_name, phone, assigned_to) values
+  ('24568000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, 'T4568 tech''s lead', '+13235554568', 'a4568000-0000-4000-8000-000000000001');
+-- the tech on his own lead: a direct update of either time — refused; his other edits pass as before
+:as_tech4568
+select tst.fails_like($q$update public.leads set last_inbound_at = now() + interval '1 day' where id = '24568000-0000-4000-8000-000000000001'$q$,
+  '%reply times are written by the server%', 'T4568 a tech does not set last_inbound_at (into the future) himself');
+select tst.fails_like($q$update public.leads set last_outbound_at = now() - interval '30 days' where id = '24568000-0000-4000-8000-000000000001'$q$,
+  '%reply times are written by the server%', 'T4568 … nor last_outbound_at');
+with x as (update public.leads set contact_name = 'T4568 renamed' where id = '24568000-0000-4000-8000-000000000001' returning 1)
+select tst.ok((select count(*) from x) = 1, 'T4568 his other edits of his lead pass');
+select tst.fails_like($q$insert into public.leads (id, company_id, contact_name, phone, assigned_to, last_inbound_at) values ('24568000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T4568 new', '+13235554569', 'a4568000-0000-4000-8000-000000000001', now())$q$,
+  '%reply times are written by the server%', 'T4568 … nor brings a lead with a reply time');
+-- the office too (the app never sends them)
+:as_office_a
+select tst.fails_like($q$update public.leads set last_inbound_at = now() where id = '24568000-0000-4000-8000-000000000001'$q$,
+  '%reply times are written by the server%', 'T4568 the office does not set them directly either');
+-- the triggers still move them: the tech's missed call from the client (t61), the office's answered call (t90)
+:as_tech4568
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, meta, at) values
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '24568000-0000-4000-8000-000000000001', 'call', 'in', '{"outcome":"no_answer"}', now() - interval '5 minutes');
+:as_office_a
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, at) values
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '24568000-0000-4000-8000-000000000001', 'call', 'out', now() - interval '1 minute');
+:as_super
+select tst.ok((select last_inbound_at is not null and last_outbound_at is not null and last_outbound_at > last_inbound_at
+                 from public.leads where id = '24568000-0000-4000-8000-000000000001'),
+  'T4568 the server''s triggers still move both times (a tech''s event and the office''s)');
+-- the service role (the lead-intake function) passes the guard as before
+set role service_role;
+update public.leads set last_inbound_at = now() where id = '24568000-0000-4000-8000-000000000001';
+reset role;
+select tst.ok((select last_inbound_at = now() from public.leads where id = '24568000-0000-4000-8000-000000000001'),
+  'T4568 the service role still writes it (server functions)');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_lead_member_guard()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_lead_member_guard()', 'EXECUTE'), 'T4568 the guard is nobody''s to call');
+rollback;
+\echo 'T4568 the lead''s reply times are the server''s ok'
+
 \echo 'ALL TESTS PASSED'
 

@@ -2015,7 +2015,9 @@ function DrawCanvas() {
     }));
   };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
-  const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
+  /** the plate: the figures of the drawing, or what is picked — also on a phone on its side (#4819: the only way to the review there) */
+  const showPlate = !!summary && !gripping;
+  const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.openViewA11y", { g: summary.gutterFt }) : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
   // #4238: not while the length window of a gutter just drawn is open (or going on to the gutter's whole window, «Ещё свойства ›») — under
@@ -2143,7 +2145,7 @@ function DrawCanvas() {
                 {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412).
                     #4095: the founder's words «Привязать к лиду или клиенту» where they fit — the computer (1280); at 820 the side panel leaves
                     the header too narrow (it was cut «…к лиду или кл…»), there and on the phone «Привязать»; read aloud whole everywhere */}
-                <Button label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} accessibilityLabel={t("mod.gutters.draw.toLeadFull")} variant="secondary" size="phone" shrink style={{ paddingHorizontal: space[3] }} onPress={() => setLinkSheet(true)} />
+                <Button label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} accessibilityLabel={t("mod.gutters.draw.toLeadFull")} variant="outline" size="phone" shrink style={{ paddingHorizontal: space[3] }} onPress={() => setLinkSheet(true)} />
               </View>
             ) : (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
@@ -2323,32 +2325,27 @@ function DrawCanvas() {
         ) : null}
         {/* the summary chip (#1274, founder 12.11: «строки выбора нет — маленькая полупрозрачная плашка-сводка в нижнем углу», over the drawing, no row of its own):
             what is picked, else «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
-        {(summary && !gripping && (!flat || summary.kind === "selected")) || showChecks ? (
+        {showPlate || showChecks ? (
           <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
             {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool; a picked corner — its window), on «Проверить N» — the checks */}
             <SummaryPlate
-              testID={summary && !gripping && (!flat || summary.kind === "selected") ? "draw-summary" : undefined}
-              onPress={summary && !gripping && (!flat || summary.kind === "selected") && canSave && (summary.kind === "nextDs" || inStore || pickedC) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) void done(); } : undefined}
+              testID={showPlate ? "draw-summary" : undefined}
+              // the figures open the review (`done()`: the drawing is written first), a picked corner — its window; #4819: also with no downspout yet
+              // (the «＋ downspout» cell next to the figures is the tool's own zone) and on a phone on its side
+              onPress={showPlate && canSave && (inStore || pickedC) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (inStore) void done(); } : undefined}
               label={summaryA11y}
+              then={showPlate && summary.kind === "nextDs" ? { children: <View testID="draw-next" style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={sizes.iconSm} color={c.ink} /><Icon name={dsIcon} s={sizes.iconSm} color={c.ink} /></View>, onPress: () => pick("ds"), label: t("mod.gutters.check.ds_loadPut"), testID: "draw-next-press" } : undefined}
               alert={showChecks ? { text: t("mod.gutters.check.row", { n: checksN }), onPress: () => setChecksOpen(true), testID: "draw-checks" } : undefined}
             >
-              {summary && !gripping && (!flat || summary.kind === "selected") ? (
+              {showPlate ? (
                 summary.kind === "selected" ? (
                   <View testID="draw-selected" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
                     {summary.dsIcon ? <View testID="draw-selected-kind"><Icon name={summary.dsIcon} s={sizes.iconSm} color={c.ink} /></View> : null}
                     <T v="caption" w="semibold" numberOfLines={1}>{summary.text}</T>
                   </View>
                 ) : summary.kind === "nextDs" ? (
-                  <View testID="draw-next" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                    <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
-                    <PlateSep />
-                    {/* «＋ downspout» where the downspout's figure will stand: the plus and the downspout's own icon, no words (they do not fit beside «Проверить N» at 390) */}
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-                      <Icon name="plus" s={sizes.iconSm} color={c.ink} />
-                      <Icon name={dsIcon} s={sizes.iconSm} color={c.ink} />
-                    </View>
-                  </View>
+                  <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
                 ) : (
                   <>
                     <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />

@@ -3,7 +3,7 @@
  * - in the showcase («Окна»): «?» stands right after its words (its left edge close to the words' right edge, on their line);
  *   inside — what it is, then the way: «Изменить в настройках» opens the company's settings, «Открыть поставщиков» — suppliers;
  * - Gutters «Просмотр замера»: «Детали» and their «?» left the overview with «Подробно» (#4331, founder 13.12) — none is left there; the
- *   way to «Цены и прайс» (#2118) is now the total's «Назначить цены» (the demo has no Gutters prices), it leads to /module/gutters/prices.
+ *   way to «Цены и прайс» (#2118) is now the total's «Поставить цены» (the demo has no Gutters prices), it leads to /module/gutters/prices.
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, openView, pressWhenStill, canvasAt, enableGutters } = require("../gutters.cjs");
@@ -38,7 +38,7 @@ exports.run = async (h) => {
   await tid("showcase-help").waitFor({ timeout: 8000 });
   await follow("showcase-help-object", "/suppliers");
 
-  // Gutters (#4331): no parts' «?» on the overview; «Назначить цены» — to the price list of the module
+  // Gutters (#4331): no parts' «?» on the overview; «Поставить цены» — to the price list of the module
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
@@ -54,7 +54,7 @@ exports.run = async (h) => {
   await skipLength(p);
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
-  // #4373: the banner «Создать позиции» makes the drawing's items first; a part still at $0 afterwards keeps the total's «Назначить цены» — the way on
+  // #4373: the banner «Создать позиции» makes the drawing's items first; a part still at $0 afterwards keeps the total's «Поставить цены» — the way on
   await tid("view-noprice").getByRole("button").first().click();
   await p.waitForFunction(() => ((JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db?.catalog || []).some((x) => x.attributes && x.attributes.part === "gutter"), null, { timeout: 8000 });
   await tid("view-total-prices").waitFor({ timeout: 5000 });
@@ -62,5 +62,5 @@ exports.run = async (h) => {
   await h.shot("help");
   await pressWhenStill(tid("view-total-prices").getByRole("button"));
   await p.waitForURL((u) => u.pathname.startsWith("/module/gutters/prices"), { timeout: 8000 });
-  h.expect(new URL(p.url()).pathname.startsWith("/module/gutters/prices"), `«Назначить цены» leads to the price list (${p.url()})`);
+  h.expect(new URL(p.url()).pathname.startsWith("/module/gutters/prices"), `«Поставить цены» leads to the price list (${p.url()})`);
 };
