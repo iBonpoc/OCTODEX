@@ -19,9 +19,9 @@ exports.run = async (h) => {
   const before = await counter();
   const buttons = plate.getByRole("button");
   const nPlate = await buttons.count();
-  h.expect(nPlate === 3, `the plate samples have 3 presses (figures + «Проверить», figures) — got ${nPlate}`);
+  h.expect(nPlate === 6, `the plate samples have 6 presses (figures + «Проверить»; figures + «＋ downspout» + «Проверить» (#4819); figures) — got ${nPlate}`);
   for (let i = 0; i < nPlate; i++) await buttons.nth(i).click();
-  h.expect((await counter()) === before + 3, "every press of the plate counts");
+  h.expect((await counter()) === before + nPlate, "every press of the plate counts");
   const pb = await vis("showcase-btn-plate-box").boundingBox().catch(() => null);
 
   const tools = vis("showcase-btn-toolbar");
