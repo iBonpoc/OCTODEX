@@ -54,7 +54,7 @@ begin
              or (app.has_role(l.company_id, array['sales']) and l.assigned_to = auth.uid())) then
     raise exception 'lead not found or not allowed' using errcode = '42501';
   end if;
-  select * into c from public.customers where id = p_customer_id and company_id = l.company_id and deleted_at is null;
+  select * into c from public.customers where id = p_customer_id and company_id = l.company_id and deleted_at is null for share;
   if not found then raise exception 'client not found' using errcode = 'P0002'; end if;
   if c.merged_into_customer_id is not null then
     raise exception 'customer_merged' using errcode = '22023', hint = 'customer_merged';
@@ -75,19 +75,19 @@ begin
   end if;
   -- the property: the client's own, or the new one this call makes (one: a replay finds it by its id)
   if p_property_id is null then raise exception 'a property is required' using errcode = '22023'; end if;
-  select * into pr from public.properties where id = p_property_id;
-  if found then
-    if pr.company_id <> l.company_id or pr.customer_id <> c.id or pr.deleted_at is not null then
-      raise exception 'property not found' using errcode = 'P0002';
-    end if;
-  elsif n is not null then
+  -- a new property first (insert ... on conflict do nothing: two calls with one id never meet a raw unique violation), then ONE check of
+  -- the row the id names: the client's own and live — a foreign id answers as a missing one, with or without p_new_property
+  if n is not null then
     insert into public.properties (id, company_id, customer_id, address_line1, address_city, address_state, address_zip, stories)
     values (p_property_id, l.company_id, c.id,
-            left(coalesce(nullif(trim(n ->> 'address'), ''), nullif(trim(n ->> 'city'), ''), '—'), 200),
-            left(coalesce(nullif(trim(n ->> 'city'), ''), '—'), 100),
+            left(coalesce(nullif(trim(regexp_replace(n ->> 'address', '[\r\n\t]+', ' ', 'g')), ''), nullif(trim(regexp_replace(n ->> 'city', '[\r\n\t]+', ' ', 'g')), ''), '—'), 200),
+            left(coalesce(nullif(trim(regexp_replace(n ->> 'city', '[\r\n\t]+', ' ', 'g')), ''), '—'), 100),
             coalesce(upper(left(nullif(trim(n ->> 'state'), ''), 2)), 'CA'),
-            left(nullif(trim(n ->> 'zip'), ''), 20), 1);
-  else
+            left(nullif(trim(regexp_replace(n ->> 'zip', '[\r\n\t]+', ' ', 'g')), ''), 20), 1)
+    on conflict (id) do nothing;
+  end if;
+  select * into pr from public.properties where id = p_property_id;
+  if not found or pr.company_id <> l.company_id or pr.customer_id <> c.id or pr.deleted_at is not null then
     raise exception 'property not found' using errcode = 'P0002';
   end if;
   update public.leads set customer_id = c.id, property_id = p_property_id

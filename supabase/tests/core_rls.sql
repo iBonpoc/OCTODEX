@@ -25150,7 +25150,7 @@ reset role;
 rollback;
 \echo 'T4846 the client link of an estimate: sales only on their own deal ok'
 
--- ---------------------------------------------------------------- T4932 (20261220110000): a lead goes to an existing client on the server
+-- ---------------------------------------------------------------- T4932 (20261220130000): a lead goes to an existing client on the server
 -- (#4841 PR-3): app.lead_existing_client names the matches; public.link_lead_to_client links in one transaction, by meaning-rights.
 begin;
 :as_super
@@ -25244,6 +25244,24 @@ select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000002'
 :as_super
 select tst.ok((select count(*) = 1 and bool_and(address_line1 = '7 New Rd' and address_state = 'CA' and stories = 1 and customer_id = 'c4932000-0000-4000-8000-000000000002')
                  from public.properties where id = 'd4932000-0000-4000-8000-0000000000f1'), 'T4932 exactly one new property, the client''s');
+-- more rights and keys: the director; the app function is not callable by the API; a deleted property; a long and multi-line new address
+select tst.ok(not has_function_privilege('authenticated', 'app.lead_existing_client(uuid)', 'EXECUTE'), 'T4932 lead_existing_client is for the server functions only');
+:as_owner_a
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000008', 'c4932000-0000-4000-8000-000000000003', 'd4932000-0000-4000-8000-0000000000f2',
+    jsonb_build_object('address', E'1 Long\nRd ' || repeat('x', 400), 'city', 'Glendale', 'state', 'ca', 'zip', '91201'), true) ->> 'repeat') = 'false', 'T4932 the director links by hand with a new address');
+:as_super
+select tst.ok((select address_line1 !~ E'[\\n\\r]' and length(address_line1) <= 200 from public.properties where id = 'd4932000-0000-4000-8000-0000000000f2'), 'T4932 the new address: one line, cut to 200');
+update public.properties set deleted_at = now() where id = 'd4932000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001', null, true)$q$,
+  '%property not found%', 'T4932 a deleted property is refused');
+-- a foreign id answers as a missing one even with a new address (no oracle for other companies' ids)
+:as_super
+insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values
+  ('d4932000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'c4932000-0000-4000-8000-0000000000b1', '1 B St', 'Pasadena', 1);
+:as_office_a
+select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-0000000000b1', '{"address":"x","city":"y"}'::jsonb, true)$q$,
+  '%property not found%', 'T4932 another company''s property id with a new address: the same refusal');
 rollback;
 \echo 'T4932 link_lead_to_client: one transaction, rights by meaning, matches only ok'
 
