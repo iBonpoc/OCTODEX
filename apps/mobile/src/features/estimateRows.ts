@@ -245,7 +245,8 @@ export function rowActions(l: Pick<CustomLine, "unitPriceCents" | "clientVisible
   if (o.locked) return { menu: [], swipeLeft: [], swipeRight: [] };
   const hide: RowAct[] = o.noHide ? [] : isHidden(l) ? ["show"] : ["hide"];
   return {
-    menu: ["replace", "duplicate", ...hide, ...(l.source ? [] : (["move"] as RowAct[])), ...(o.catalog ? (["catalog"] as RowAct[]) : []), "delete"],
+    // «Переместить» is for a module's line too (#4839: inside its own section — «выше / ниже»; another section — the toast says it stays): a gesture is a button too
+    menu: ["replace", "duplicate", ...hide, "move", ...(o.catalog ? (["catalog"] as RowAct[]) : []), "delete"],
     // «Заменить» keeps the module's mark (Р2); a module's line is replaced and deleted like any other
     swipeLeft: ["replace", "delete"],
     swipeRight: hide,

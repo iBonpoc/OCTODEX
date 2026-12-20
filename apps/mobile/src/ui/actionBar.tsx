@@ -28,7 +28,7 @@ export function ActionBar({ main, second, summary, testID }: { main: ReactNode; 
   );
 }
 
-/** one of Call · Text · Route on the card's bar: an icon over a short label */
+/** one of Call · Text · Route on the card's bar: an icon alone (the main step needs the room for its words); `label` is the spoken name and the key */
 export interface CardBarSide {
   icon: IconKey;
   label: string;
@@ -47,9 +47,9 @@ export interface CardBarMain {
 /**
  * The bottom bar of an object card (#4692, SPEC «Вёрстка шаблона» 18.12; the app's tab bar is hidden on cards): one quiet line of
  * hint on top — why the main step is what it is (an icon, the news in the status tone 600, the rest `mut`; screens-1/2) — then Call · Text · Route
- * (`component.cardBar.side` wide, `surf2`, icon over a 12 label) and the one yellow main step on the rest of the row
+ * (`component.cardBar.side` square, `surf2`, the icon alone) and the one yellow main step on the rest of the row
  * (`cardBarMainWidth`). No main step (a lost lead, a paid invoice) — the side buttons alone, from the left. All `radius.field`,
- * at least `component.cardBar.h` high (a large system font grows a button, never cuts its words; the main step takes two lines); the bar is `surf` with a hairline on top and the home bar's room under it.
+ * at least `component.cardBar.h` high (a large system font grows a button, never cuts its words; the main step is ONE line — its words are short, test/cardMainLabels.test.ts — and takes two only with a large system font); the bar is `surf` with a hairline on top and the home bar's room under it.
  * The words come from the card (`features/card/mainAction` decides which); nothing here knows an object.
  */
 export function CardBar({ hint, side, main, testID }: {
@@ -107,7 +107,6 @@ export function CardBar({ hint, side, main, testID }: {
             style={{ width: cb.side, minHeight: cb.h, paddingVertical: spaceHalf.hair, borderRadius: radius.field, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center", gap: spaceHalf.hair }}
           >
             <Icon name={b.icon} s={cb.icon} color={c.ink} />
-            <T v="micro" w="medium" numberOfLines={1}>{b.label}</T>
           </Press>
         ))}
         {main ? (

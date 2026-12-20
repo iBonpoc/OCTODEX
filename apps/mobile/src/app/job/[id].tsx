@@ -357,6 +357,14 @@ export default function JobScreen() {
         return null;
     }
   })();
+  // the hint (rule 34: one place): a late / missed visit of today says so in the tone of the problem (the status line under the title does
+  // not repeat it), else the step's reason when the visit line is not there. The bar shows it on a phone, the summary's step on 820 / 1280 (#4810)
+  const jobHint: { text: string; tone: "warn" | "bad" | "info" } | undefined =
+    todayVisit?.problem && todayV
+      ? { text: todayVisit.problem === "late" ? t("v2799.lateFor", { d: duration(lateMinutes(todayV)) }) : t("st.missed"), tone: todayVisit.problem === "late" ? "warn" : "bad" }
+      : !next && step?.main.reason
+        ? { text: step.main.reason, tone: "info" }
+        : undefined;
   const cancelBlocked = jobCancelRefusal(db, j.id, "x", store.role);
   const estimateHref = c ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}` : null;
   const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: canWriteChangeOrder(db, store.role, j.id) }) : [];
@@ -498,9 +506,11 @@ export default function JobScreen() {
           : undefined
       }
       main={step && !footerOn ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
+      reason={!footerOn ? jobHint?.text : undefined}
+      reasonTone={!footerOn && jobHint && jobHint.tone !== "info" ? jobHint.tone : undefined}
       second={step?.second && !footerOn ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
       // #4260: «Наряд» — the job's paper for the crew, no prices (as the estimate's and the invoice's PDF circle); in the app's language
-      square={{ icon: "doc", glyph: "PDF", a11y: t("wo.title"), onPress: () => void workOrder(), testID: "job-pdf" }}
+      square={{ icon: "doc", a11y: t("wo.title"), onPress: () => void workOrder(), testID: "job-pdf" }}
     />
   );
   // DS §12.13.0 part 2: the status and ONE fact of what next — the next visit and who, or why this step; without the sums (the tech)
@@ -861,14 +871,8 @@ export default function JobScreen() {
     <CardBar
       testID="job-bar"
       // the next visit is already the line under the title — never twice (and never cut): the hint says only a reason that line does not
-      hint={
-        // a late / missed visit of today says so in the tone of the problem (the status line under the title does not repeat it)
-        todayVisit?.problem && todayV
-          ? { text: todayVisit.problem === "late" ? t("v2799.lateFor", { d: duration(lateMinutes(todayV)) }) : t("st.missed"), tone: todayVisit.problem === "late" ? "warn" : "bad" }
-          : !next && step?.main.reason
-            ? { text: step.main.reason, tone: "info" }
-            : undefined
-      }
+      // the news in the status tone (the bar's hint: strong), the quiet reason in text
+      hint={jobHint ? (jobHint.tone === "info" ? { text: jobHint.text, tone: "info" } : { strong: jobHint.text, tone: jobHint.tone }) : undefined}
       side={cardSide({
         t,
         id: "job-contact",

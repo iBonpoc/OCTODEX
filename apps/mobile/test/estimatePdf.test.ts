@@ -380,12 +380,12 @@ describe("invoice and receipt: the same header, in the client's language", () =>
       const ih = invoiceHtml(db, inv, company, { lang: client });
       expect(ih).toContain(`lang="${client}"`);
       expect(ih).toContain(word(client, "inv.title"));
-      expect(ih).toContain('<div class="head">');
+      expect(ih).toContain('<header class="top">');
       const pay = db.payments[0];
       if (pay) {
         const rh = receiptHtml(db, pay, company, { lang: client });
         expect(rh).toContain(word(client, "rcpt.title"));
-        expect(rh).toContain('<div class="head">');
+        expect(rh).toContain('<header class="top">');
       }
     });
 });

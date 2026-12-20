@@ -99,7 +99,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   // #1883 C-18: a window that did not open says so (it was silent)
   const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
   const sendEmail = cust?.email ? () => void openEmail(cust.email!, msg().subject, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
-  const pdf = () => saveEstimatePdf(invoiceHtml(db, inv, company, { lang }), `Invoice ${inv.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
+  const pdf = () => saveEstimatePdf(invoiceHtml(db, inv, company, { lang, payUrl: link }), `Invoice ${inv.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
   // #2017: no way to pay filled in — the office is told before it sends; only the director can fill them in
   const noHow = balance > 0 && !paymentHow(db, t) && canOpen(store.role, "/company/documents");
   const howHint = (inSheet: boolean) =>

@@ -73,12 +73,8 @@ describe("unit:contractPdfFonts — other documents keep their style (#1324)", (
     lines: [{ id: "l1", position: 0, name: "Hanger (test)", qty: "2", unit: "box", receivedQty: "0", checkPack: false }],
   };
   for (const style of STYLES)
-    it(`${style}: the invoice, the receipt and the purchase order — the style's own sizes, no contract notice`, () => {
-      const docs = [
-        invoiceHtml(d, d.invoices[0]!, company, { lang: "en", style }),
-        ...(d.payments[0] ? [receiptHtml(d, d.payments[0], company, { lang: "en", style })] : []),
-        poHtml(d, po, company, { lang: "en", style }),
-      ];
+    it(`${style}: the purchase order — the style's own sizes, no contract notice (v7 in #4852 PR4)`, () => {
+      const docs = [poHtml(d, po, company, { lang: "en", style })];
       for (const html of docs) {
         expect(ptRules(html).find(([sel]) => sel === "body")?.[1]).toBe(print.styles[style].fontPt.body);
         expect(ptRules(html).find(([sel]) => sel === ".mut")?.[1]).toBe(print.styles[style].fontPt.small);
@@ -86,4 +82,21 @@ describe("unit:contractPdfFonts — other documents keep their style (#1324)", (
         expect(html).not.toContain("h2 { font-weight: 700; }");
       }
     });
+});
+
+describe("unit:contractPdfFonts — the invoice and the receipt on the one v7 scale (#4852 PR2, DS §19.2б п.1)", () => {
+  const d = makeSeed();
+  const company = companyForPortal(d, "Co (test)");
+  it("every style gives the same sizes: body 10.5, small 9, title 22, heading 12 — the style is gone, no contract notice", () => {
+    for (const style of STYLES) {
+      const docs = [invoiceHtml(d, d.invoices[0]!, company, { lang: "en", style }), ...(d.payments[0] ? [receiptHtml(d, d.payments[0], company, { lang: "en", style })] : [])];
+      for (const html of docs) {
+        expect(ptRules(html).find(([sel]) => sel === "body")?.[1]).toBe(print.doc.fontPt.body);
+        expect(ptRules(html).find(([sel]) => sel === ".s")?.[1]).toBe(print.doc.fontPt.small);
+        expect(ptRules(html).find(([sel]) => sel === ".doc h1")?.[1]).toBe(print.doc.fontPt.title);
+        expect(ptRules(html).find(([sel]) => sel === ".block h2")?.[1]).toBe(print.doc.fontPt.heading);
+        expect(html).not.toContain(".notice {");
+      }
+    }
+  });
 });

@@ -8,6 +8,8 @@
  * С5. ДАНО просмотр сметы. ТОГДА лист — A4 (210 мм) и целое число страниц A4 по высоте; лист уже экрана — весь лист по ширине экрана, «Увеличить»
  *     (`doc-view-mode`) — настоящий размер; помещается (820, 1280) — лист в настоящем размере, кнопки нет; Esc закрывает просмотр.
  * С4. ДАНО просмотр счёта. КОГДА «Печать / PDF». ТОГДА print вызван ровно один раз — только по нажатию.
+ * С6 (#4852 PR2, DS §19.2б). ДАНО просмотр счёта и квитанции. ТОГДА документ v7: шапка, один главный блок, кнопок нет; шрифт Inter
+ *     встроен и загружен в документе.
  * Finds things by testID; waits on what it checks.
  */
 const { estAct } = require("../estimateMenu.cjs");
@@ -15,6 +17,27 @@ const { rcptAct } = require("../receiptMenu.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const DB_KEY = "octo.db.v5";
+
+/** С6: the opened document is v7 (the header, one key block, no buttons) and Inter is in it and loaded */
+async function v7Doc(p) {
+  await p.waitForFunction(
+    () => {
+      const d = document.querySelector('[data-testid="doc-view-frame"]')?.contentDocument;
+      return !!d && !!d.fonts && d.fonts.status === "loaded" && !!d.querySelector("header.top");
+    },
+    null,
+    { timeout: 8000 },
+  );
+  return p.evaluate(() => {
+    const d = document.querySelector('[data-testid="doc-view-frame"]').contentDocument;
+    return {
+      keys: d.querySelectorAll("section.key").length,
+      buttons: d.querySelectorAll("button, [role=button]").length,
+      inter: [...d.fonts].some((f) => f.family.replace(/"/g, "") === "Inter" && f.status === "loaded"),
+      family: getComputedStyle(d.body).fontFamily,
+    };
+  });
+}
 
 exports.run = async (h) => {
   const p = h.page;
@@ -67,6 +90,9 @@ exports.run = async (h) => {
   await vis("invoice-pdf").click();
   const inv = await openedDoc(p);
   h.expect(/INV-|Invoice|Счёт/.test(inv), "С2: the invoice's document is in the view"); // i18n-old: ok — any language of the document
+  const iv = await v7Doc(p);
+  h.expect(iv.keys === 1 && iv.buttons === 0, `С6: the invoice is v7 — one key block, no buttons (${JSON.stringify(iv)})`);
+  h.expect(iv.inter && /^"?Inter/.test(iv.family), `С6: Inter is embedded and loaded in the invoice (${JSON.stringify(iv)})`);
   h.expect((await printCount(p)) === 0, "С2: nothing printed by «Открыть PDF»");
   await h.shot("invoice");
   await p.getByTestId("doc-view-print").locator("visible=true").first().click();
@@ -81,6 +107,10 @@ exports.run = async (h) => {
     await watchPrint(p);
     await act();
     await openedDoc(p);
+    if (route.startsWith("/receipt/")) {
+      const rv = await v7Doc(p);
+      h.expect(rv.keys === 1 && rv.buttons === 0 && rv.inter, `С6: the receipt is v7 with Inter (${JSON.stringify(rv)})`);
+    }
     h.expect((await printCount(p)) === 0, `С3: nothing printed by «PDF» on ${route}`);
     await closeDoc(p);
   }

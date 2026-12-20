@@ -15,7 +15,6 @@ exports.run = async (h) => {
   const est = s.db.estimates.find((e) => (e.status === "draft" || e.status === "sent") && e.customerId && e.doc);
   h.expect(!!est, "the demo has a draft or sent estimate");
   await h.go(`/estimate/${est.id}`);
-  await tid("estimate-screen-sections-sign").first().click();
   const pad = tid("signature-pad").last();
   await pad.waitFor({ timeout: 8000 });
   await pad.scrollIntoViewIfNeeded();
