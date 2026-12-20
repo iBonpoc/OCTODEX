@@ -166,7 +166,7 @@ table.t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ways dt:last-of-type, .ways dd:last-of-type { border-bottom: 0; }
 .txt { white-space: pre-line; overflow-wrap: anywhere; }
 .changed { font-weight: 600; margin-bottom: ${mm(D.headingGapMm)}; }
-/* a module's pages at the end (docPages.ts pagesHtml: the Gutters drawing and its tables) — the same table look as the sheet's */
+/* a module's pages at the end (docPages.ts pagesHtml: its drawing and its tables) — the same table look as the sheet's */
 .attach h2 { font-size: ${pt(D.fontPt.heading)}; margin-bottom: ${mm(D.headingGapMm)}; }
 .attach .note { margin-top: ${mm(D.headingGapMm)}; }
 .attach table { width: 100%; border-collapse: collapse; margin-top: ${mm(D.blockPadMm)}; }
