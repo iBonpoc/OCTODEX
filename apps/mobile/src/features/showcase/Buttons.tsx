@@ -83,7 +83,7 @@ export function ButtonsSection() {
             <PlateStat icon="downspout" text="30′" />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateNoDs")}</T>
-          <SummaryPlate label="86′" onPress={press} then={{ children: <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={size.iconSm} color={c.ink} /><Icon name="downspout" s={size.iconSm} color={c.ink} /></View>, onPress: press, label: "＋ downspout" }} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
+          <SummaryPlate label="86′" onPress={press} then={{ children: <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={size.iconSm} color={c.ink} /><Icon name="downspout" s={size.iconSm} color={c.ink} /></View>, onPress: press, label: t("ds.cv.putDs") }} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
             <PlateStat icon="xsK" text="86′" />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>

@@ -40,13 +40,6 @@ exports.run = async (h) => {
   // the reader hears what each zone does: the figures — the review, the «＋» — the tool (and the web's tooltip on the cell)
   h.expect(/просмотр/i.test((await tid("draw-summary").getAttribute("aria-label")) || ""), "the figures say «открыть просмотр замера»");
   h.expect((await tid("draw-next-press").getAttribute("aria-label")) === "Поставить downspout", "the «＋» cell says «Поставить downspout»");
-  if (h.layout.width >= 820) {
-    await tid("draw-next-press").hover();
-    await tid("draw-next-press-tip").waitFor({ timeout: 3000 }).catch(() => h.expect(false, "the tooltip «Поставить downspout» over the «＋» cell (a mouse hovers it)"));
-    h.expect(/Поставить downspout/.test(await tid("draw-next-press-tip").innerText()), "the tooltip says «Поставить downspout»");
-    await h.shot("tip");
-    await p.mouse.move(2, 2);
-  }
   await h.shot("plate");
   // #4819 (design-review): no downspout on the drawing — «нет downspout» is not a finding at all (`drawingChecks` withholds it, canvas/checks.ts): the «＋» zone is the
   // decision next to it (rule 33), and «Проверить N» is only what else there is (here the price item)

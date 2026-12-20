@@ -4,7 +4,7 @@
  * Ground `ov` with the hairline `bd`, radius `button` (a pressable one — one shape, #4694); the two presses have no divider between them. Rule 2: the colour is the
  * status' only — the alert is `status.warn.text` with the icon and the word.
  */
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { component, radius, size as sizes, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -50,7 +50,6 @@ export function SummaryPlate({
   alert?: { text: string; label?: string; onPress: () => void; testID?: string };
 }) {
   const { c } = useTheme();
-  const [tip, setTip] = useState(false);
   // the height of a button on this width: 40 on a phone, 36 on a tablet / a computer (DS §7.1, rule 3)
   const { wide } = useDevice();
   const h = wide ? component.button.md : component.button.phone;
@@ -82,23 +81,9 @@ export function SummaryPlate({
           visibleHeight={h}
           accessibilityRole="button"
           accessibilityLabel={then.label}
-          // the tooltip (a mouse hovers it, a finger holds it): the zone's words over the cell, as a tool's cell of the toolbar
-          onHoverIn={() => setTip(true)}
-          onHoverOut={() => setTip(false)}
-          onLongPress={() => setTip(true)}
-          onPressOut={() => setTip(false)}
           style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[2] }}
         >
           {then.children}
-          {tip ? (
-            <View
-              testID={then.testID ? `${then.testID}-tip` : undefined}
-              pointerEvents="none"
-              style={{ position: "absolute", bottom: h + space[1], alignSelf: "center", paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.tip, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
-            >
-              <T v="caption" w="semibold" numberOfLines={1}>{then.label}</T>
-            </View>
-          ) : null}
         </Press>
       ) : null}
       {alert ? (

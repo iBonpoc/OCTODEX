@@ -3040,6 +3040,7 @@ export const es: Dict = {
   "ds.cv.title": "Lienzo: placa y barra (§19а)",
   "ds.cv.plate": "Placa de resumen: largo, bajada, «Revisar N»",
   "ds.cv.plateNoDs": "Placa sin bajadas: cifras y «＋ downspout»",
+  "ds.cv.putDs": "Poner un downspout",
   "ds.cv.plateOk": "Placa sin revisiones",
   "ds.cv.tools": "Barra: herramienta elegida, piso (anillo), celda apagada",
   "ds.cv.check": "Revisar {n}",
