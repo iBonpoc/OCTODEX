@@ -251,13 +251,17 @@ export default function ChangeOrderScreen() {
                 {...(r.kind === "co" && r.id ? { chevron: true, onPress: () => router.push(`/change-order/${r.id}`) } : {})}
               />
             ))}
-            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? <GroupRow compact testID="co-job-total-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} /> : null}
-            {jobTotal.pay ? (
-              jobTotal.pay.creditDueCents > 0 ? (
-                <GroupRow compact testID="co-job-total-credit" lead={{ icon: "wallet" }} title={t("chg.tot.creditDue")} value={money(jobTotal.pay.creditDueCents)} />
-              ) : (
-                <GroupRow compact testID="co-job-total-left" lead={{ icon: "wallet" }} title={t("chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
-              )
+            {/* the payments only once something is paid: else «what is left» is the new total twice (design / crm review);
+                waiting — what is left counts this change order too, «if they approve» */}
+            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? (
+              <>
+                <GroupRow compact testID="co-job-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} />
+                {jobTotal.pay.creditDueCents > 0 ? (
+                  <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.creditDueIf" : "chg.tot.creditDue")} value={money(jobTotal.pay.creditDueCents)} />
+                ) : (
+                  <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
+                )}
+              </>
             ) : null}
           </ListGroup>
           {/* the document's number never breaks at its hyphen («INV-» / «0102»): a word joiner after it, as the PDF's .nw */}
@@ -272,7 +276,7 @@ export default function ChangeOrderScreen() {
       {/* not the tech's: the estimate's screen is the office's (crm review п.10) */}
       {est && showMoney ? <SectionTitle title={t("chg.related")} /> : null}
       <ListGroup testID="co-related" inset={16}>
-        {est && showMoney ? <GroupRow compact lead={{ icon: "invoice" }} title={est.number ?? est.title ?? t("cc.kind.estimate")} subtitle={t("chg.baseEstimate")} onPress={() => router.push(`/estimate/${est.id}`)} /> : null}
+        {est && showMoney ? <GroupRow compact lead={{ icon: "estimate" }} title={est.number ?? est.title ?? t("cc.kind.estimate")} subtitle={t("chg.baseEstimate")} onPress={() => router.push(`/estimate/${est.id}`)} /> : null}
       </ListGroup>
       {/* the client holds the phone: the whole sheet in THEIR language (rule 7, #3646) — what, which lines, the total (#3744) */}
       <Sheet visible={signing} onClose={() => setSigning(false)} title={lang("chg.signTitle")}>

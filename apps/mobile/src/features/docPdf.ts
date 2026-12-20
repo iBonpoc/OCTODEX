@@ -415,9 +415,10 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
   const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
   const pay = v.pay
     ? (v.pay.paidCents > 0 ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
+      // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
       (v.pay.creditDueCents > 0
-        ? `<div class="b">${esc(t("doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>`
-        : `<div class="b">${esc(t("doc.co.left", { amount: money(v.pay.leftCents) }))}</div>`)
+        ? `<div class="b">${esc(t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>`
+        : `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>`)
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
   const NUM = "\u0000";

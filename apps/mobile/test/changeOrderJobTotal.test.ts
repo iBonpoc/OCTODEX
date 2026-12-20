@@ -31,7 +31,9 @@ describe("unit:changeOrderJobTotal", () => {
     expect(v.rows.map((r) => r.kind)).toEqual(["base", "this", "total"]);
     expect(v.rows[0]!.cents + v.rows[1]!.cents).toBe(v.rows[2]!.cents);
     expect(v.rows[2]!.cents).toBe(job.amountCents);
-    expect(v.rows[1]).toMatchObject({ name: "Эти доп. работы №1", number: "CO-0001", label: "Эти доп. работы №1 · CO-0001" });
+    expect(v.rows[1]).toMatchObject({ name: "Эти доп. работы №1", label: "Эти доп. работы №1 · CO-0001" });
+    // the card: no number under «this one» — the header says it
+    expect(v.rows[1]!.number).toBeUndefined();
     expect(v.rows[2]!.name).toBe("Новая сумма работы");
     expect(v.pay).toEqual({ paidCents: 0, leftCents: job.amountCents, creditDueCents: 0 });
     expect(v.pending).toBe(false);
@@ -62,5 +64,20 @@ describe("unit:changeOrderJobTotal", () => {
     expect(payWayText(credit, ru, "CN-0002")).toBe("Как оплачивается разница: кредитом в вашу пользу (CN-0002)");
     expect(payWayText({ kind: "final", minus: false, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница оплачивается: в финальном счёте INV-0010");
     expect(payWayText({ kind: "final", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice");
+    expect(payWayText({ kind: "finalCredit", minus: true, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница оплачивается: вычитается из финального счёта INV-0010, остаток — кредитом клиенту");
+    expect(payWayText({ kind: "finalCredit", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice, the rest as credit to the client");
+  });
+  const inv = (o: Partial<DB["invoices"][number]>) => ({ customerId: "c4", jobId: "j4", dueDate: "2099-12-30", paidCents: 0, ...o }) as DB["invoices"][number];
+  it("paid in part: paid — money only (a credit memo applied is not money paid, #3867), left = the new total − paid", () => {
+    const { db, job, draft } = world();
+    db.invoices = [inv({ id: "d", kind: "deposit", number: "INV-0001", totalCents: 50000, paidCents: 50000, creditedCents: 10000 })];
+    const v = changeOrderJobTotal(db, draft, ru, "office")!;
+    expect(v.pay).toEqual({ paidCents: 40000, leftCents: job.amountCents + 9000 - 40000, creditDueCents: 0 });
+  });
+  it("paid more than the new total (a minus after the money came): what is due to the client", () => {
+    const { db, job, draft } = world();
+    db.invoices = [inv({ id: "f", kind: "final", number: "INV-0010", totalCents: job.amountCents, paidCents: job.amountCents })];
+    const v = changeOrderJobTotal(db, { ...draft, amountCents: -20000 }, ru, "office")!;
+    expect(v.pay).toMatchObject({ paidCents: job.amountCents, leftCents: 0, creditDueCents: 20000 });
   });
 });

@@ -1,8 +1,8 @@
 /**
  * e2e 4918 — the card «Доп. работы №N»: «Из чего сумма работы» (#4918 PR Б; CA B&P §7159 — the change in price and its effect
  * on the payment schedule), every view, by testID:
- * - approved (the demo's co-demo-1 of j4): the estimate, this one +$180.00, «Новая сумма работы» = the estimate + this one; the
- *   payments beside it («Осталось оплатить»), «Как оплачивается разница: …» under the group;
+ * - approved (the demo's co-demo-1 of j4): the estimate, this one +$180.00, «Новая сумма работы» = the estimate + this one;
+ *   nothing paid — no «Оплачено / Осталось» (the new total twice); «Как оплачивается разница: …» under the group;
  * - a draft after it (seq 2): the approved one before it opens its own card; «Новая сумма работы, если согласуют», «Если
  *   согласуют, …» — the office's words, never the client's «согласуете»;
  * - the tech: no block (no sums).
@@ -25,7 +25,8 @@ exports.run = async (h) => {
   const total = cents(await valueOf("co-job-total-total"));
   h.expect(base > 0 && total === base + 18000, `the new total = the estimate + this one (${base} + 18000 = ${total})`);
   h.expect(/Новая сумма работы/.test(await tid("co-job-total-total").innerText()) && !/если/.test(await tid("co-job-total-total").innerText()), "approved: «Новая сумма работы», no «если»");
-  h.expect((await p.getByTestId("co-job-total-left").locator("visible=true").count()) + (await p.getByTestId("co-job-total-credit").locator("visible=true").count()) === 1, "the payments beside it: what is left (or due to the client)");
+  // nothing paid yet: no «Оплачено / Осталось» — it would be the new total twice (design / crm review)
+  for (const id of ["co-job-paid", "co-job-left", "co-job-credit"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `nothing paid: no ${id}`);
   h.expect(/^Как оплачивается разница: /.test(await tid("co-job-total-how").innerText()), `how the difference is paid (${await tid("co-job-total-how").innerText()})`);
   await h.shot("approved");
 
@@ -50,6 +51,9 @@ exports.run = async (h) => {
   await tid("co-job-total-co-co-demo-1").click();
   await p.waitForURL(/\/change-order\/co-demo-1/, { timeout: 6000 });
   await tid("co-job-total-this").waitFor({ timeout: 6000 });
+  // its own card: as of its approval — this one +$180.00, the draft after it not counted, no row of an earlier one
+  h.expect((await valueOf("co-job-total-this")) === "+$180.00" && cents(await valueOf("co-job-total-total")) === total, "the earlier one's own card, its own total");
+  h.expect((await p.getByTestId("co-job-total-co-co-demo-1").locator("visible=true").count()) === 0, "no row of itself as an earlier part");
 
   // the tech: no sums — no block
   await h.seed("octo.role.v1", "tech");

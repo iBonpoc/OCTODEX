@@ -54,7 +54,8 @@ export function changeOrderJobTotal(db: DB, co: ChangeOrder, t: Tr, reader: JobT
         ? { key: "base", kind: "base", label: partLabel(p), name: partLabel(p), cents: p.cents }
         : { key: p.id, kind: "co", label: partLabel(p), name: partName(p), ...(p.number ? { number: p.number } : {}), cents: p.cents, id: p.id },
     ),
-    { key: co.id, kind: "this", label: [thisName, co.number].filter(Boolean).join(" · "), name: thisName, ...(co.number ? { number: co.number } : {}), cents: tot.cents, id: co.id },
+    // «this one» — no number under it on the card: the header says it (crm review)
+    { key: co.id, kind: "this", label: [thisName, co.number].filter(Boolean).join(" · "), name: thisName, cents: tot.cents, id: co.id },
     // waiting: the new total is not in force yet — the line says so itself (crm / design review)
     { key: "total", kind: "total", label: totalLabel, name: totalLabel, cents: tot.total },
   ];
