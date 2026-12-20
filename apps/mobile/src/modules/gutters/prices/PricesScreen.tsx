@@ -99,7 +99,7 @@ export default function GutterPricesScreen() {
     // #4364: how many, which prices and where they are now — the banner that asked is gone (DS §13.2)
     toast.show(madeText(t, madeSummary(fresh), "list", store.online), withAfter(undo, () => fresh.forEach((it) => made.current.delete(it.id))));
   };
-  // #4364: the rows priced by a sample — «Назначить цены» opens the first one's price (the next press, the next one); «Всё верно» keeps
+  // #4364: the rows priced by a sample — «Поставить цены» opens the first one's price (the next press, the next one); «Всё верно» keeps
   // them as they are (module settings `samplesOk`; a new sample asks again)
   const samples = useMemo(() => {
     const kept = samplesKept(raw);
