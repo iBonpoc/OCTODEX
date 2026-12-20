@@ -257,3 +257,32 @@ describe("#4852 PR4 review: the work order's key block", () => {
     expect(none).not.toContain(`<div class="fig">${base.title}`);
   });
 });
+
+describe("#4901: the work order in the crew's language (rule 7: to the crew — the worker's language)", () => {
+  it("the first of the visit's crew whose language is known; none known — no language (the maker's then)", () => {
+    const d = seed();
+    d.members = d.members.map((m) => (m.id === "m-ivan" ? { ...m, language: undefined } : m.id === "m-dima" ? { ...m, language: "es" } : m));
+    d.visits = d.visits.map((v) => (v.id === "v7" ? { ...v, techId: null, assigneeIds: ["m-ivan", "m-dima"] } : v));
+    expect(workOrderData(d, "j1", { ...who(d, "director"), visitId: "v7" })!.language).toBe("es");
+    d.visits = d.visits.map((v) => (v.id === "v7" ? { ...v, techId: null, assigneeIds: ["m-ivan"] } : v));
+    expect(workOrderData(d, "j1", { ...who(d, "director"), visitId: "v7" })!.language).toBeUndefined();
+  });
+  it("two with different languages: the visit's lead tech first, then the crew as listed — the same paper every time", () => {
+    const d = seed();
+    d.members = d.members.map((m) => (m.id === "m-ivan" ? { ...m, language: "ru" } : m.id === "m-dima" ? { ...m, language: "es" } : m));
+    d.visits = d.visits.map((v) => (v.id === "v7" ? { ...v, techId: "m-ivan", assigneeIds: ["m-dima", "m-ivan"] } : v));
+    expect(workOrderData(d, "j1", { ...who(d, "director"), visitId: "v7" })!.language).toBe("ru");
+    d.visits = d.visits.map((v) => (v.id === "v7" ? { ...v, techId: null, assigneeIds: ["m-dima", "m-ivan"] } : v));
+    expect(workOrderData(d, "j1", { ...who(d, "director"), visitId: "v7" })!.language).toBe("es");
+  });
+  it("a crew in Spanish — the paper is in Spanish", () => {
+    const d = seed();
+    d.visits = d.visits.map((v) => (v.id === "v7" ? { ...v, techId: "m-dima", assigneeIds: ["m-dima"] } : v));
+    const w = workOrderData(d, "j1", { ...who(d, "director"), visitId: "v7" })!;
+    expect(w.language).toBe("es");
+    const html = workOrderHtml(w, company, { lang: w.language! });
+    expect(html).toContain('lang="es"');
+    expect(html).toContain("Orden de trabajo");
+    expect(html).not.toContain("Work order");
+  });
+});

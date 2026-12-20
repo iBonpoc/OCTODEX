@@ -1,0 +1,92 @@
+/**
+ * #4841: the `lead.link` op (a lead goes to an existing client): no client is made; a property only when the client has none; the lead
+ * gets customer_id / property_id. And `existingClientFor` (spec 04 S3): one / many / none, merged, archived / «do not service».
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const calls: { table: string; op: string; row: Record<string, unknown> }[] = [];
+const chain = (table: string): Record<string, unknown> => {
+  const done = Promise.resolve({ data: null, error: null });
+  const c: Record<string, unknown> = {
+    upsert: (row: Record<string, unknown>) => { calls.push({ table, op: "upsert", row }); return done; },
+    insert: (row: Record<string, unknown>) => { calls.push({ table, op: "insert", row }); return done; },
+    update: (row: Record<string, unknown>) => { calls.push({ table, op: "update", row }); return c; },
+    then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => done.then(r, j),
+  };
+  for (const k of ["select", "eq", "neq", "is", "in", "not", "order", "limit"]) c[k] = () => c;
+  c.maybeSingle = () => done;
+  c.single = () => done;
+  return c;
+};
+vi.mock("../src/cloud/client", () => ({
+  supabase: { from: (t: string) => chain(t), rpc: () => Promise.resolve({ data: null, error: null }) },
+}));
+
+import { applyOp } from "../src/cloud/ops";
+import { existingClientFor, clientPropertyFor } from "../src/features/leads";
+import { makeSeed } from "../src/data/seed";
+
+afterEach(() => {
+  calls.length = 0;
+});
+
+describe("lead.link (the server side of «Это он» and the automatic link)", () => {
+  it("only the lead is updated when the client has a property; no customer, no contact is made", async () => {
+    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1" }, "co-1", "u-1");
+    expect(calls.some((x) => x.table === "customers" || x.table === "contacts" || x.table === "properties")).toBe(false);
+    expect(calls.find((x) => x.table === "leads")).toMatchObject({ op: "update", row: { customer_id: "c-1", property_id: "p-1" } });
+  });
+  it("a property is made for a client without one (the lead's street, city, state, ZIP), then the lead is linked", async () => {
+    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-9", newProperty: { address: "1 Main St", city: "Reno", state: "nv", zip: "89501" } }, "co-1", "u-1");
+    expect(calls.find((x) => x.table === "properties")?.row).toMatchObject({ id: "p-9", customer_id: "c-1", address_line1: "1 Main St", address_city: "Reno", address_state: "NV", address_zip: "89501" });
+    expect(calls.some((x) => x.table === "customers")).toBe(false);
+    expect(calls.find((x) => x.table === "leads")?.row).toMatchObject({ customer_id: "c-1", property_id: "p-9" });
+  });
+});
+
+describe("existingClientFor (spec 04 S3)", () => {
+  const world = () => {
+    const db = makeSeed();
+    const client = db.customers.find((c) => c.phone && !c.mergedIntoId)!;
+    const lead = { ...db.leads.find((l) => !l.customerId)!, phone: client.phone, email: undefined, phone2: undefined, people: undefined, customerId: undefined };
+    return { db, client, lead };
+  };
+  it("one client by the phone and the same name, in any format: linkable; a phone alone (another name) — found, not linkable by itself", () => {
+    const { db, client, lead } = world();
+    const fmt = { ...lead, name: client.name, phone: `+1 ${client.phone.replace(/\D/g, "").slice(-10)}` };
+    expect(existingClientFor(db, { ...fmt, name: "Zed Unrelated" })).toMatchObject({ kind: "one", linkable: false });
+    expect(existingClientFor(db, { ...fmt, name: client.name.toUpperCase() })).toMatchObject({ kind: "one", linkable: true });
+    expect(existingClientFor(db, { ...fmt, name: `${client.name.split(" ")[0]} Someone` })).toMatchObject({ kind: "one", linkable: true });
+    expect(existingClientFor(db, fmt)).toMatchObject({ kind: "one", customer: { id: client.id }, linkable: true });
+  });
+  it("none: a phone nobody has; a lead that already has a client", () => {
+    const { db, lead } = world();
+    expect(existingClientFor(db, { ...lead, phone: "(555) 000-9999" })).toEqual({ kind: "none" });
+    expect(existingClientFor(db, { ...lead, customerId: "c-x" })).toEqual({ kind: "none" });
+  });
+  it("archived or «do not service»: found, but not linkable by itself", () => {
+    const { db, client, lead: lead0 } = world();
+    const lead = { ...lead0, name: client.name };
+    for (const status of ["archived", "do_not_service"] as const) {
+      const d = { ...db, customers: db.customers.map((c) => (c.id === client.id ? { ...c, status } : c)) };
+      expect(existingClientFor(d, lead)).toMatchObject({ kind: "one", linkable: false });
+    }
+  });
+  it("a merged card is not a client; two clients with the phone: many", () => {
+    const { db, client, lead } = world();
+    const other = db.customers.find((c) => c.id !== client.id && !c.mergedIntoId)!;
+    const merged = { ...db, customers: db.customers.map((c) => (c.id === client.id ? { ...c, mergedIntoId: other.id } : c)) };
+    expect(existingClientFor(merged, lead)).toEqual({ kind: "none" });
+    const two = { ...db, customers: db.customers.map((c) => (c.id === other.id ? { ...c, phone: client.phone, people: undefined } : c)) };
+    expect(existingClientFor(two, lead)).toMatchObject({ kind: "many" });
+  });
+  it("the property: the lead's street first, else the client's first, else none", () => {
+    const { db, client } = world();
+    const mine = db.properties.filter((p) => p.customerId === client.id);
+    expect(clientPropertyFor(db, client.id, { address: mine[0]!.address })?.id).toBe(mine[0]!.id);
+    // another street: none (a new property is made — a visit never goes to another address); no street at all: the first
+    expect(clientPropertyFor(db, client.id, { address: "1 Nowhere Rd" })).toBeUndefined();
+    expect(clientPropertyFor(db, client.id, { address: "" })?.id).toBe(mine[0]!.id);
+    expect(clientPropertyFor({ ...db, properties: [] }, client.id, { address: "x" })).toBeUndefined();
+  });
+});
