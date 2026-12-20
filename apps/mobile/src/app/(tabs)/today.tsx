@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { visitUrgency } from "@/features/urgency";
+import { urgentFirst, visitUrgency } from "@/features/urgency";
 import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
@@ -135,7 +135,23 @@ export default function Today() {
   const { current, next } = crewNow(day.filter((x) => isOpenVisit(x) && !(x.step === "scheduled" && Date.parse(visitEnd(x)) <= nowMs)));
   const v: Visit | undefined = next ?? current;
   const enRoute = useEnRoute(v);
+  // #4894: the office's «Сейчас» is the urgent thing first (a lead waiting 15+ min, a late visit); a tech's — their own visit
+  // my own visits: their lateness is my card's frame and «В пути», not an urgent «Позвонить клиенту» (owner-operator)
+  const ownIds = new Set(db.visits.filter((x) => isAssigned(x, db.me)).map((x) => x.id));
+  const urgent = urgentFirst(att.lines, role, ownIds);
   const nextCard = ((): Omit<NowCardProps, "testID"> => {
+    if (urgent?.line.verb) {
+      const x = urgent.line;
+      return {
+        urgent: urgent.urgency,
+        kicker: t("home.now.urgent"),
+        status: { status: x.status, label: x.chip },
+        title: x.name,
+        // the chip already says the reason; the line stays only when there are more reasons (`· 2 причины`)
+        sub: x.reason === x.chip ? undefined : x.reason,
+        main: { label: t("proto.home.verbFor", { verb: x.verb!.label, name: x.name.split(/\s+/)[0] ?? "" }), onPress: x.verb!.onPress, testID: "home-main-verb" },
+      };
+    }
     if (!v) {
       // the day has no more visits: the first of «Требует действия» is the step («Ответить Kevin»)
       const first = att.lines.find((x) => x.verb);
@@ -239,6 +255,29 @@ export default function Today() {
   });
   void crewShown;
   void sum;
+  // #4894 (lead 20.12): the urgent card took «Сейчас», so a person with their OWN next visit still has the day's main step: a quiet
+  // row «Следующий выезд» with «В пути» right under it (the card's one yellow button stays the urgent step)
+  // it is the SAME visit the card would show without urgency (`v`, the one `crewNow` picks), when it is mine and not started;
+  // my own late visit never gets here: it is not urgent for me (`urgentFirst` own), so the card stays it
+  const ownNext = urgent && v?.step === "scheduled" && isAssigned(v, db.me) ? v : undefined;
+  const ownNextRow = ownNext
+    ? (() => {
+        const { customer, job } = visitContext(db, ownNext);
+        return (
+          <ListGroup testID="today-own-next">
+            <GroupRow
+              testID="home-own-next"
+              title={customer?.name ?? db.leads.find((l) => l.id === ownNext.leadId)?.name ?? "—"}
+              subtitle={[t("home.now.nextVisit"), ownNext.allDay ? t("plan5.allDay") : time(ownNext.start), job?.title.split(":")[0]?.trim()].filter(Boolean).join("\u00a0·\u00a0")}
+              subtitleLines={2}
+              wrap
+              verb={{ label: t("proto.visit.enRoute"), onPress: enRoute.go, testID: "home-next-en-route", a11y: `${t("proto.visit.enRoute")} · ${customer?.name ?? ""}` }}
+              onPress={() => router.push(`/visit/${ownNext.id}`)}
+            />
+          </ListGroup>
+        );
+      })()
+    : null;
   // «Сметы ждут · до 6 дн»: the longest wait of a sent estimate
   const estDays = Math.max(0, ...db.estimates.filter((e) => e.status === "sent").map((e) => daysSince(e.sentAt) ?? 0));
 
@@ -253,7 +292,8 @@ export default function Today() {
       next={nextCard}
     >
       {/* v2 макет 1: «Требует действия» is the 2 × 2 tiles (the rows of the queue are «Все ›» — Triage); each opens exactly the records
-          it counts (founder 05.11); a zero tile is not drawn; none is yellow — the Home's one yellow is «В пути» */}
+          it counts (founder 05.11); a zero tile is not drawn; none is yellow — the Home's one yellow is the «Сейчас» step («В пути», or the urgent step — #4894) */}
+      {ownNextRow}
       {refused.length ? (
         <ListGroup testID="today-refused">
           {refused.map((it) => (
