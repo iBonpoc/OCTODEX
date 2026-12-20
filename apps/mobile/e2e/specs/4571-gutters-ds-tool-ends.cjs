@@ -4,7 +4,7 @@
  * there (it picks what stands, the common rule of #1563); a tap on the gutter's own length still puts one (founder 15.11: «как сейчас —
  * оставить»). Every view. Finds things by testID and the stored drawing; waits on what it checks.
  */
-const { skipLength, pastDoubleTap, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind !== "downspout").length >= 2, KEY, { timeout: 8000 });
   const runs = await runCount();
 
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   // the corner: no downspout put on it
   await pastDoubleTap(p);
   await p.mouse.click(B[0], B[1]);

@@ -7,7 +7,7 @@
  * - a draft the previous version kept on the phone (M4b, device-wide, no owner) is forgotten, never moved in.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, savedOnce, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, savedOnce, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const OLD = "octo.mod.gutters.draft.v1";
 
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   // the first measurement: a run and a downspout
   await openCanvas();
   const { b, y } = await drawRun();
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(b.x + b.width * 0.47, y + 3);
   await closeDsMenu(p);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout");

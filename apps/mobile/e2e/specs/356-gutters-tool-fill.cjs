@@ -6,7 +6,7 @@
  *   actions (↶ ↷ 🗑) and the storey have none; picking the other moves the fill.
  * Finds things by testID; waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pickTool } = require("../gutters.cjs");
 const ACC = "rgb(226, 193, 94)"; // design-tokens: acc #E2C15E
 
 exports.run = async (h) => {
@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await h.shot("line");
 
   // pick «Водосток»: the fill moves to it
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.waitForFunction(() => document.querySelector('[data-testid="draw-tool-ds"] [role="button"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 });
   line = await look("draw-tool-line");
   ds = await look("draw-tool-ds");

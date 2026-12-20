@@ -7,7 +7,7 @@
  *   `attr-elbow-rest`, `attr-offset-rest`) and never rewritten.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, pickAttr, pickDsKind, enableGutters, dsMore, openProps, DS_MARK } = require("../gutters.cjs");
+const { skipLength, pickAttr, pickDsKind, enableGutters, dsMore, openProps, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -41,7 +41,7 @@ exports.run = async (h) => {
   await stroke([b.x + b.width * 0.08, y], [b.x + b.width * 0.4, y]);
   await skipLength(p);
   // a downspout on the gutter, its window; the round smooth kind
-  await tid("draw-tool-ds").getByRole("button").click();
+  await pickTool(p, "ds");
   await p.mouse.click(b.x + b.width * 0.24, y + 3);
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await dsMore(p);
@@ -75,7 +75,7 @@ exports.run = async (h) => {
   // the canvas is always there — one tap on the mark shows the downspout in it
   if (h.layout.width > 390) {
     const mark = (await p.getByTestId("draw-svg").first().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
-    await tid("draw-tool-line").getByRole("button").click();
+    await pickTool(p, "line");
     await p.mouse.click(mark[0], mark[1]);
   } else await openProps(p);
   await dsMore(p);
