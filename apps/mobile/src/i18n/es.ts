@@ -3930,7 +3930,7 @@ export const es: Dict = {
   "mod.gutters.draw.help.lineMouse": "El primer icono de la barra es el gutter: arrastre el ratón por la cuadrícula, suelte e ingrese el largo",
   "mod.gutters.draw.help.zoomMouse": "Ctrl/⌘ + rueda — acercar",
   "mod.gutters.draw.help.zoomPad": "Trackpad: dos dedos — mover, pellizcar — acercar. Ratón: la rueda — mover",
-  "mod.gutters.draw.help.more": "Pase el puntero o mantenga pulsado un icono de la barra para ver su nombre. Estos pasos están en «?» arriba",
+  "mod.gutters.draw.help.more": "Pase el puntero o mantenga un icono para ver su nombre. Estos pasos: en «?» arriba",
   "mod.gutters.draw.help.q": "Cómo dibujar",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
