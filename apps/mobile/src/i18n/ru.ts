@@ -3930,7 +3930,7 @@ export const ru = {
   "mod.gutters.draw.help.lineMouse": "Первый значок на панели — gutter: проведите мышью по сетке, отпустите и введите длину",
   "mod.gutters.draw.help.zoomMouse": "Ctrl/⌘ + колесо — приблизить",
   "mod.gutters.draw.help.zoomPad": "Тачпад: два пальца — двигать, щипок — приблизить. Мышь: колесо — двигать",
-  "mod.gutters.draw.help.more": "Наведите или подержите значок на панели — появится подпись. Эти шаги — под «?» вверху",
+  "mod.gutters.draw.help.more": "Наведите или держите значок — появится подпись. Эти шаги — под «?» вверху",
   "mod.gutters.draw.help.q": "Как рисовать",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
@@ -4446,6 +4446,8 @@ export const ru = {
   "mod.gutters.check.back": "Показать снова",
   "mod.gutters.check.kept": "Отмечено верным",
   "mod.gutters.check.okDone": "Отмечено: всё верно",
+  "mod.gutters.check.dsPutDone": "Поставлено downspout: {n}",
+  "mod.gutters.check.putHint": "Нажмите — покажем место и поставим downspout",
   "mod.gutters.check.viewRow": "Проверка чертежа: {n}",
   "mod.gutters.check.show": "Показать",
   // #3459 PR2b (spec 79 §5.4), #4189: the group «Смета» (was «Цены») in «Проверка чертежа»
