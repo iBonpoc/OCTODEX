@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import type { DB } from "../src/data/types";
-import { cashOr, foreignEstimate, foreignJob, noticeForeign, NO_MONEY } from "../src/features/foreignDeal";
+import { cashOr, foreignEstimate, foreignJob, foreignLead, noticeForeign, NO_MONEY } from "../src/features/foreignDeal";
 import { estimateListAmount } from "../src/features/estimateDoc";
 import { estimateMain, jobMain } from "../src/features/card/mainAction";
 import { buildAttention } from "../src/features/attention";
@@ -61,5 +61,13 @@ describe("unit:salesForeignScreens — #4986 PR-3", () => {
     const its = buildAttention(done, "director", Date.now() + 30 * DAY).filter((x) => x.refId === jId);
     expect(its.length).toBeGreaterThan(0);
     for (const it of its) expect(it.amountCents).toBeUndefined();
+  });
+  it("#4994: another salesman's lead (no budget field): his own — assigned to him, or to no one and made by him; the office — never", () => {
+    expect(foreignLead({ assigneeId: "me" }, "me", "sales")).toBe(false);
+    expect(foreignLead({ createdBy: "me" }, "me", "sales")).toBe(false);
+    expect(foreignLead({ assigneeId: "m2", createdBy: "me" }, "me", "sales")).toBe(true);
+    expect(foreignLead({ createdBy: "m2" }, "me", "sales")).toBe(true);
+    expect(foreignLead({}, "me", "sales")).toBe(true);
+    for (const r of ["director", "dispatcher", "tech"] as const) expect(foreignLead({ assigneeId: "m2" }, "me", r)).toBe(false);
   });
 });

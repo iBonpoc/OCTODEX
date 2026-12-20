@@ -4,7 +4,7 @@
  * a screen shows «—», never $0, adds them to no total, builds no PDF of them and offers no change, send or sign
  * (the store refuses those anyway — data/salesForeign.ts). Pure.
  */
-import type { DB, Estimate, Job, Notice } from "@/data/types";
+import type { DB, Estimate, ID, Job, Lead, Notice, Role } from "@/data/types";
 
 /** what stands for a sum this person does not see */
 export const NO_MONEY = "—";
@@ -37,4 +37,13 @@ export function cashOr(hidden: boolean, cents: number | undefined | null, money:
 export function noticeForeign(db: D, n: Pick<Notice, "estimateId" | "jobId" | "invoiceId">): boolean {
   const invoiceJob = n.invoiceId ? db.invoices?.find((i) => i.id === n.invoiceId)?.jobId : undefined;
   return foreignEstimate(db, n.estimateId) || foreignJob(db, n.jobId) || foreignJob(db, invoiceJob);
+}
+
+/**
+ * #4994 (the server — «База №3»): a lead of another salesman — its budget is not given to this salesman and his edit of it is dropped.
+ * His own lead: assigned to him, or assigned to no one and made by him (as his deal). Only the sales role; the office sees every lead.
+ */
+export function foreignLead(l: Pick<Lead, "assigneeId" | "createdBy">, me: ID, role: Role): boolean {
+  if (role !== "sales") return false;
+  return !(l.assigneeId === me || (!l.assigneeId && l.createdBy === me));
 }
