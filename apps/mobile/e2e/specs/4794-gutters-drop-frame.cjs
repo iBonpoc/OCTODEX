@@ -15,7 +15,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-grip").waitFor({ timeout: 8000 });
   // the plate's size at rest: the frame of the carried one must not be bigger than the cells it has
-  for (const [place, to] of [["right", [vp.width - 8, vp.height / 2]], ["left", [8, vp.height / 2]], ["bottom", [vp.width / 2, vp.height - 8]], ["top", [vp.width / 2, 6]]]) {
+  for (const [place, to] of [["right", [vp.width - 8, vp.height / 2]], ["left", [8, vp.height / 2]], ["bottom", [vp.width / 2, vp.height - 8]], ["top", [vp.width / 2, 6]], ["top", [vp.width / 2, 6]]]) {
     const g = await tid("draw-grip").boundingBox();
     const a = [g.x + g.width / 2, g.y + g.height / 2];
     await p.mouse.move(a[0], a[1]);
@@ -24,6 +24,9 @@ exports.run = async (h) => {
     await p.getByTestId(`draw-drop-${place}`).waitFor({ state: "visible", timeout: 5000 }); // the frame of that edge shows while carried
     const frame = await p.getByTestId(`draw-drop-${place}`).boundingBox();
     await h.shot(`frame-${place}`);
+    // the word of the grip does not lie over the frame (design-review: it covered the bottom frame)
+    const hint = await tid("draw-grip-hint").boundingBox();
+    h.expect(hint.y + hint.height <= frame.y || hint.y >= frame.y + frame.height || hint.x + hint.width <= frame.x || hint.x >= frame.x + frame.width, `${place}: the hint is clear of the frame`);
     await p.mouse.up();
     // the plate where it stands now
     const lying = place === "bottom" || place === "top"; // a row; at a side — a column

@@ -45,4 +45,14 @@ describe("unit:gutterDropFrame — the frame of the carried toolbar", () => {
     const r = dropFrame("right", box, a);
     expect(r.left + r.width).toBe(1280 - 320 - G);
   });
+  it("the plate carried over the top edge: under the header's bottom (the header WITHOUT the plate that stood there)", () => {
+    const t = dropFrame("top", box, { ...tablet, headerBottom: 80 });
+    expect([t.top, t.height]).toEqual([80 + space[2], 62]);
+    expect(dropFrame("top", box, phone).width).toBe(390 - 2 * G);
+  });
+  it("the storey cell's width (language) is counted: a narrower word — a narrower column and a shorter row, never below the cell's zone", () => {
+    expect(plateBox(52).col.w).toBe(70);
+    expect(plateBox(52).row.w).toBe(339);
+    expect(plateBox(30).col.w).toBe(62); // 44 + frame
+  });
 });
