@@ -4,7 +4,6 @@
  * its state (computed, never a status of the database: `draft` / `ready` there mean «the estimate was made of this
  * drawing», rule 16). Pure: one place for the list, the filters with their counts, the search and the tests.
  */
-import { joinAddress } from "@/features/addressLine";
 import type { DB, Estimate } from "@/data/types";
 import { fromElements } from "./canvas/model";
 import type { MeasurementRow } from "./canvas/model";
@@ -81,7 +80,7 @@ export function measurementList(db: ListDB): MeasurementItem[] {
       const lead = m.leadId ? db.leads.find((l) => l.id === m.leadId) : undefined;
       const prop = m.propertyId ? db.properties.find((p) => p.id === m.propertyId) : undefined;
       const client = prop ? db.customers.find((c) => c.id === prop.customerId) : undefined;
-      const address = prop ? (joinAddress(prop.address, prop.city) ?? "") : (lead?.address ?? null);
+      const address = prop ? [prop.address, prop.city].filter(Boolean).join(", ") : (lead?.address ?? null);
       return {
         id: m.id,
         status: m.status,
