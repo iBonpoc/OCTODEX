@@ -230,6 +230,17 @@ describe("print tokens mirror print.css (docs/specs/07 §2.2 В, §3.4)", () => 
     expect(s.sectionGapPt).toBe(px(k("section-gap")));
   });
   it("the default style is the base print type (classic)", () => expect(print.styles.classic.fontPt).toEqual(print.fontPt));
+  it("#4852 (v7): every print.doc value mirrors --print-doc-* in print.css", () => {
+    const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+    const walk = (o: Record<string, unknown>, pre: string[]): [string, unknown][] =>
+      Object.entries(o).flatMap(([k, x]) => (x && typeof x === "object" ? walk(x as Record<string, unknown>, [...pre, kebab(k)]) : [[[...pre, kebab(k)].join("-"), x] as [string, unknown]]));
+    const pairs = walk(print.doc as unknown as Record<string, unknown>, []);
+    expect(pairs.length).toBeGreaterThan(40);
+    for (const [name, x] of pairs) {
+      if (typeof x === "number") expect(px(`print-doc-${name}`), name).toBe(x);
+      else expect(norm(String(x)), name).toBe(norm(v(`print-doc-${name}`)));
+    }
+  });
   it("#1324: the contract floor (an estimate's PDF) mirrors print.css", () =>
     expect(print.contract).toEqual({ minPt: px("print-contract-min"), headingPt: px("print-contract-heading"), noticePt: px("print-contract-notice") }));
   it("#4319: the document's blocks mirror print.css (one set for every style)", () => {
