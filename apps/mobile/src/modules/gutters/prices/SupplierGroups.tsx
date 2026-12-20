@@ -117,14 +117,12 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
             <T v="caption" tone="mut">{ownLines(ask.g, ask.s)}</T>
             <ListGroup>
               <GroupRow
-                compact
                 testID="gpr-sup-ask-all"
                 title={ask.same ? t(k("askThem"), { n: ask.own }) : t(k("askAll"))}
                 onPress={() => { chosenAsk.current = { g: ask.g, s: ask.s, all: true }; setAsk(null); }}
               />
               {ask.same ? null : (
                 <GroupRow
-                  compact
                   testID="gpr-sup-ask-rest"
                   title={t(k("askRest"))}
                   subtitle={t(k("askRestHint"), { group: name(ask.g), name: ask.s.name })}
