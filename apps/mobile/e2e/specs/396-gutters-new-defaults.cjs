@@ -193,6 +193,20 @@ exports.run = async (h) => {
   await choose("attr-color", "brown");
   await tid("attr-also-new").click();
   await winSave(p);
+  // #4793 (director 20.12, review п.(а)): the picked gutter's window opens by a press on its plate — the way a screen reader reaches it
+  // («Свойства» left «⋯»); on 820/1280 the column is the window (the plate keeps «Просмотр», not checked here)
+  if (!wide) {
+    await tid("draw-selected").waitFor({ timeout: 5000 });
+    await sheetGone(p);
+    await pastDoubleTap(p);
+    const plate = tid("draw-summary").first();
+    h.expect((await plate.getAttribute("role")) === "button", "the picked gutter's plate is a button");
+    await plate.click();
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
+    h.expect(/^(K-Style|Half Round|Fascia|Box|Euro) \S+″$/.test((await tid("sheet-title").first().innerText()).trim()), "a press on the plate: the picked gutter's own window");
+    await winSave(p); // no edit: closes
+    await sheetGone(p);
+  }
   const had = (await runs()).length;
   // a free height (#4248: the reload fits the drawing with room for its labels — a gutter may lie at 0.7; a stroke started on a line moves it)
   const freeY = await p.evaluate((ys) => {

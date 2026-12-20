@@ -1998,6 +1998,14 @@ function DrawCanvas() {
     if (next !== before) commit(next, before, true);
   };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
+  // #4793 (director 20.12, review п.(а)): on the phone the plate of what is picked opens its window — an End Cap its actions, a gutter or a
+  // downspout its properties — the way to it a screen reader reaches (the canvas is no button, and «Свойства» left «⋯»); wider the column is open
+  const plateOpensSel = !wide && !!sel && !pickedC;
+  const openSelWindow = () => {
+    if (capPicked && pickedEnd) return setEndSheet({ id: pickedEnd.id, end: pickedEnd.end });
+    setDsBrief(null);
+    setSheet(true);
+  };
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
@@ -2312,7 +2320,7 @@ function DrawCanvas() {
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool; a picked corner — its window), on «Проверить N» — the checks */}
             <SummaryPlate
               testID={summary && !gripping && (!flat || summary.kind === "selected") ? "draw-summary" : undefined}
-              onPress={summary && !gripping && (!flat || summary.kind === "selected") && canSave && (summary.kind === "nextDs" || inStore || pickedC) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) void done(); } : undefined}
+              onPress={summary && !gripping && (!flat || summary.kind === "selected") && canSave && (summary.kind === "nextDs" || inStore || pickedC || (summary.kind === "selected" && plateOpensSel)) ? () => { if (pickedC && summary.kind === "selected") setCornerSheet(pickedC.id); else if (summary.kind === "selected" && plateOpensSel) openSelWindow(); else if (summary.kind === "nextDs") pick("ds"); else if (inStore) void done(); } : undefined}
               label={summaryA11y}
               alert={showChecks ? { text: t("mod.gutters.check.row", { n: checksN }), onPress: () => setChecksOpen(true), testID: "draw-checks" } : undefined}
             >

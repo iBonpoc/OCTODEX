@@ -4,7 +4,7 @@
  * only after 30 s (the browser holds them — page.route, no sleeping), «Готово» opens «Просмотр замера» at once and the measurement is
  * in the phone's data. Finds things by testID and the store; waits on what it checks.
  */
-const { skipLength, savedOnce, editDrawing, enableGutters } = require("../gutters.cjs");
+const { skipLength, savedOnce, editDrawing, enableGutters, unpick, pickTool, closeDsMenu, pastDoubleTap } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const DB_KEY = "octo.db.v5";
 // С2 cuts the network itself (setOffline): a fetch the page makes in that moment (its timing is the browser's) is refused and logged
@@ -26,6 +26,18 @@ exports.run = async (h) => {
     await p.mouse.up();
     await skipLength(p);
     await savedOnce(p);
+    // #4793: on the phone the plate of the picked gutter opens its window, and with no downspout the plate is the downspout tool — the review
+    // is the totals' plate: a downspout on the first gutter, then nothing picked (`unpick` in `doneWithin`)
+    if (p.viewportSize().width <= 390 && !((await db())?.moduleData?.gutters?.elements ?? []).some((e) => !e.deletedAt && e.kind === "downspout")) {
+      await pastDoubleTap(p);
+      await pickTool(p, "ds");
+      await pastDoubleTap(p);
+      await p.mouse.click(b.x + b.width * 0.45, y);
+      await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "downspout"), DB_KEY, { timeout: 8000 });
+      await closeDsMenu(p);
+      await pastDoubleTap(p);
+      await pickTool(p, "line");
+    }
   };
   /** «Готово» → «Просмотр замера» within `ms` (measured on the page's clock of the test runner) */
   const doneWithin = async (ms, what) => {
@@ -34,7 +46,7 @@ exports.run = async (h) => {
     const t0 = Date.now();
     // #4677, #4787: the lead's drawing has an estimate step as its main button — no «Готово»; the plate's figures open the review
     if (await tid("draw-done").count()) await tid("draw-done").first().getByRole("button").click();
-    else await tid("draw-summary").first().click();
+    else { await unpick(p); await tid("draw-summary").first().click(); } // #4793: a picked one's plate opens its window
     await tid("view-screen").first().waitFor({ timeout: ms });
     h.expect(Date.now() - t0 <= ms, `${what}: «Готово» opened the review in ${Date.now() - t0} ms`);
   };

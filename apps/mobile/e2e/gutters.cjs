@@ -81,11 +81,38 @@ async function stands(el) {
 // #4677, #4787: with an estimate to make / update / open, the header's main button is the estimate's and there is no «Готово»: the review opens by
 // the plate's figures (`done()`: the drawing is written first, `from=draw`). A drawing with no downspout yet has no such plate (it is the downspout
 // tool, #4819) — the review is then opened by its address, as the list of measurements does
+// #4793 (director 20.12): on the phone the plate of a PICKED gutter / downspout opens its window, not the review — a tap on an empty
+// place of the canvas puts the pick down first (the plate then shows the totals and opens «Просмотр замера»; with no downspout yet it is
+// the downspout tool). Nothing picked, or 820/1280 — nothing done
+async function unpick(p) {
+  if ((p.viewportSize()?.width ?? 0) > 390) return; // 820/1280: the plate of a picked one still opens the review (its column is the window)
+  const picked = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.getClientRects().length > 0));
+  if (!picked) return;
+  const at = await p.evaluate(() => {
+    const s = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0);
+    if (!s) return null;
+    const b = s.getBoundingClientRect();
+    const busy = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"], [data-testid="draw-svg"] [id^="mark-"], [data-testid="draw-svg"] [id^="c:"]')].map((e) => e.getBoundingClientRect());
+    for (let fy = 0.3; fy <= 0.8; fy += 0.05)
+      for (let fx = 0.1; fx <= 0.9; fx += 0.1) {
+        const x = b.x + b.width * fx, y = b.y + b.height * fy;
+        const el = document.elementFromPoint(x, y);
+        if (!el || !el.closest('[data-testid="draw-surface"]')) continue;
+        if (busy.every((r) => x < r.left - 48 || x > r.right + 48 || y < r.top - 48 || y > r.bottom + 48)) return [x, y];
+      }
+    return null;
+  });
+  if (!at) throw new Error("unpick: no empty place on the canvas");
+  await p.mouse.click(at[0], at[1]);
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 3000 });
+}
+
 async function openView(p) {
   const done = p.getByTestId("draw-done").locator("visible=true").first();
   await headMain(p).waitFor({ timeout: 8000 });
   if (await done.count()) await done.getByRole("button").click();
   else {
+    await unpick(p);
     await p.getByTestId("draw-summary").locator("visible=true").first().click();
     const opened = await p.getByTestId("view-screen").locator("visible=true").first().waitFor({ timeout: 2500 }).then(() => true, () => false);
     if (!opened) {
@@ -609,6 +636,7 @@ async function pickTool(p, tool) {
 }
 
 module.exports = {
+  unpick,
   pickTool,
   headMain,
   openSetPage, setPick, setShown,
