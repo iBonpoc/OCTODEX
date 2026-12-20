@@ -14,6 +14,8 @@
  *   measurement.underlay {id, underlay|null} «Чертёж по фото» (#3557, spec 83 §8 №1): the underlay column only, coalesceKey
  *                           `underlay:<id>`; after photo.add — the server's trigger wants the photo's row; its refusal does not take
  *                           the measurement's save with it. measurement.save never carries the underlay (old phones keep it, T492)
+ *   measurement.newDefaults {id, newDefaults|null} «Для новых …» of the drawing (#4996): the new_defaults column only, coalesceKey
+ *                           `newDefaults:<id>`, as the underlay; measurement.save never carries it (old phones keep it)
  *   revision.add      {r}   a snapshot when «Смета» / «Обновить смету» is pressed (M8b, П23.8): insert or nothing (a replay
  *                           adds nothing); the number is the server's (trigger t03, T98) — the phone sends 1
  * The photos live in the core's DB.files (one list of files), the measurement only names them.
@@ -30,9 +32,10 @@ import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
 import { liveUri } from "@/features/photoUri";
 import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
+import { hasAny, newDefaultsFit, newDefaultsFromJson, type NewDefaults } from "./canvas/toolDefaults";
 
 export const KEY = "gutters";
-export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add", mUnderlay: "measurement.underlay" } as const;
+export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add", mUnderlay: "measurement.underlay", mNewDefaults: "measurement.newDefaults" } as const;
 
 export interface GutterData {
   measurements: MeasurementRow[];
@@ -198,6 +201,10 @@ export function replayGutters(data: unknown, op: { kind: string; payload: Record
       if (u === null && p.underlay !== null) return data; // not an underlay the server would take: as read
       return { ...g, measurements: g.measurements.map((x) => (x.id !== p.id ? x : u ? { ...x, underlay: u } : (({ underlay: _u, ...rest }) => rest)(x))) };
     }
+    case K.mNewDefaults: {
+      if (typeof p.id !== "string" || !g.measurements.some((x) => x.id === p.id)) return data;
+      return putNewDefaults(p.id, newDefaultsFromJson(p.newDefaults) ?? null)(g);
+    }
     default:
       return data;
   }
@@ -213,6 +220,10 @@ export function rebuildOp(op: { kind: string; payload: Record<string, unknown> }
   if (op.kind === K.mUnderlay) {
     const m = g.measurements.find((x) => x.id === op.payload.id);
     return m ? { id: m.id, underlay: m.underlay ?? null } : null;
+  }
+  if (op.kind === K.mNewDefaults) {
+    const m = g.measurements.find((x) => x.id === op.payload.id);
+    return m ? { id: m.id, newDefaults: m.newDefaults ?? null } : null;
   }
   if (op.kind === K.eSave) {
     const id = (op.payload.e as { id?: unknown } | undefined)?.id;
@@ -363,6 +374,7 @@ export function measurementFromRow(r: Record<string, unknown>): MeasurementRow |
   const id = str(r.id);
   if (!id) return null;
   const u = underlayFromJson(r.underlay);
+  const nd = newDefaultsFromJson(r.new_defaults);
   return {
     id,
     label: str(r.label),
@@ -371,6 +383,7 @@ export function measurementFromRow(r: Record<string, unknown>): MeasurementRow |
     leadId: str(r.lead_id),
     accuracy: r.accuracy === "tape" ? "tape" : "rough",
     ...(u ? { underlay: u } : {}),
+    ...(nd ? { newDefaults: nd } : {}),
     ...(str(r.updated_at) ? { updatedAt: str(r.updated_at)! } : {}),
   };
 }
@@ -392,7 +405,7 @@ export function elementFromRow(r: Record<string, unknown>): ElementRow | null {
 /** ModuleDef.load: the company's live measurements and their live elements (RLS: what this person sees) */
 export async function loadGutters(read: ModuleRead): Promise<GutterData> {
   const [ms, es] = await Promise.all([
-    read.live("gutter_measurements", "id, property_id, lead_id, label, status, accuracy, underlay, updated_at"),
+    read.live("gutter_measurements", "id, property_id, lead_id, label, status, accuracy, underlay, new_defaults, updated_at"),
     read.live("gutter_measurement_elements", "id, measurement_id, kind, geom, attrs, confidence"),
   ]);
   const measurements = ms.map(measurementFromRow).filter((x): x is MeasurementRow => !!x);
@@ -476,10 +489,33 @@ const putUnderlay = (id: string, u: Underlay | null) => (g: GutterData): GutterD
 };
 /** measurement.save on the phone: its own fields; the underlay is not one of them (its own op) — the row's stays (review of #4709 №1) */
 export const putSaved = (row: MeasurementRow) => (g: GutterData): GutterData => {
-  const keep = g.measurements.find((x) => x.id === row.id)?.underlay;
-  const { underlay: _drop, ...own } = row;
-  return putMeasurement(keep ? { ...own, underlay: keep } : own)(g);
+  const was = g.measurements.find((x) => x.id === row.id);
+  const keep = was?.underlay;
+  const nd = was?.newDefaults; // #4996: nor «Для новых …» (its own op)
+  const { underlay: _drop, newDefaults: _nd, ...own } = row;
+  return putMeasurement({ ...own, ...(keep ? { underlay: keep } : {}), ...(nd ? { newDefaults: nd } : {}) })(g);
 };
+
+/* ---------- «Для новых …» of the drawing (#4996) ---------- */
+/** the row's «Для новых …» as given (null — none) */
+const putNewDefaults = (id: string, nd: NewDefaults | null) => (g: GutterData): GutterData => {
+  const cur = g.measurements.find((x) => x.id === id);
+  if (!cur) return g;
+  const { newDefaults: _old, ...rest } = cur;
+  return putMeasurement(nd ? { ...rest, newDefaults: nd } : rest)(g);
+};
+/**
+ * «Для новых …» set, changed or (nothing set) cleared — its own op, as the underlay: the same again, an unknown measurement or the module
+ * off — null (the screen keeps its choice); over the column's size — null too (never queued: the server would refuse it for good; the
+ * window's choices are a few words, it never is).
+ */
+export function setNewDefaults(store: ModuleStore, ref: string, nd: NewDefaults): GuardedUndo | null {
+  const v = hasAny(nd) ? newDefaultsFromJson(nd) ?? null : null;
+  if (v && !newDefaultsFit(v)) return null;
+  const m = gutterData(store.db).measurements.find((x) => x.id === ref);
+  if (!m || JSON.stringify(m.newDefaults ?? null) === JSON.stringify(v)) return null;
+  return asUndo(store.moduleOp(KEY, { kind: K.mNewDefaults, payload: { id: m.id, newDefaults: v }, apply: (d) => withGutterData(d, putNewDefaults(m.id, v)), coalesceKey: `newDefaults:${m.id}` }));
+}
 
 /* ---------- module.op → the server ---------- */
 export const measurementToDb = (m: MeasurementRow, companyId: string) => ({
@@ -509,6 +545,17 @@ export const guttersOps: ModuleOpHandler = async (op, { companyId, run }) => {
       const res = await supabase.from("gutter_measurements").update({ underlay: u }).eq("id", id).eq("company_id", companyId).select("id");
       await run(Promise.resolve(res));
       if (!Array.isArray(res.data) || !res.data.length) throw new PermanentError("gutters: measurement.underlay — no such measurement for me", 403, "42501");
+      return;
+    }
+    case K.mNewDefaults: {
+      const id = str(p.id);
+      const nd = p.newDefaults === null ? null : newDefaultsFromJson(p.newDefaults) ?? null;
+      if (!id || (nd === null && p.newDefaults !== null)) throw bad("measurement.newDefaults without a measurement or its choice");
+      if (nd && !newDefaultsFit(nd)) throw bad("measurement.newDefaults is over its size");
+      // as the underlay: an update RLS does not let see changes nothing and says nothing — read back, none — refused
+      const res = await supabase.from("gutter_measurements").update({ new_defaults: nd }).eq("id", id).eq("company_id", companyId).select("id");
+      await run(Promise.resolve(res));
+      if (!Array.isArray(res.data) || !res.data.length) throw new PermanentError("gutters: measurement.newDefaults — no such measurement for me", 403, "42501");
       return;
     }
     case K.eSave: {

@@ -3,9 +3,10 @@
  * founder 14.11: «на таб-баре, когда нажимаю два раза на этот [желоб] или на даунспот — свойства»). On the site the person sets «here all is
  * brown 6″» once, and every new gutter of this drawing takes it; what is drawn is not changed. None set — the company's defaults (settings).
  *
- * Kept on THIS phone, per measurement (director №9, option Б: no migration): another phone draws with the company's defaults. One key holds
- * every measurement's; the entries of measurements that are gone are dropped when the drawing screen opens (`prune`) — not at the delete
- * itself, which has «Отменить» for 5 s.
+ * #4996 (К1, director of shift 66): kept WITH THE MEASUREMENT (`gutter_measurements.new_defaults`, its own op `measurement.newDefaults`,
+ * data.ts) — «настройка всего чертежа» (founder 20.12, #4899) on every phone, tablet and the office. Before it was kept on this phone only
+ * (director №9, option Б): that key (`NEW_DEFAULTS_KEY`) is now only read once, moved into the measurement and its entry removed; the key
+ * itself goes in a later PR (rule 16, step 2).
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { newDsAttrs, newRunAttrs, type Choices } from "../settings";
@@ -88,6 +89,29 @@ export function adopt(local: NewDefaults, stored: NewDefaults | undefined): { nd
   return hasAny(local) ? { nd: local, write: true } : { nd: stored ?? {}, write: false };
 }
 
+/**
+ * #4996: the measurement became known — what the screen uses and what to write. The screen's choice (made before) wins and goes to the
+ * measurement; else the measurement's own; none there — the phone's old entry (before #4996) is moved into the measurement. The phone's
+ * entry goes whenever there was one (the measurement keeps it now).
+ */
+export function adoptKept(local: NewDefaults, kept: NewDefaults | undefined, phone: NewDefaults | undefined): { nd: NewDefaults; write: boolean; dropPhone: boolean } {
+  const r = adopt(local, kept ?? phone);
+  return { nd: r.nd, write: r.write || (!kept && hasAny(phone)), dropPhone: phone !== undefined };
+}
+
+/** the size the server keeps (the column's check, migration 20261220200000): a bigger one is never queued */
+export const NEW_DEFAULTS_MAX_BYTES = 4096;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+/** what the measurement keeps, as read (the server's column, an op's payload, the phone's old key): only `run` / `ds` objects — nothing set → undefined */
+export function newDefaultsFromJson(v: unknown): NewDefaults | undefined {
+  if (!isObj(v)) return undefined;
+  const nd: NewDefaults = { ...(isObj(v.run) ? { run: v.run as unknown as RunAttrs } : {}), ...(isObj(v.ds) ? { ds: v.ds as unknown as DsAttrs } : {}) };
+  return hasAny(nd) ? nd : undefined;
+}
+/** within the column's size (utf-8 bytes of its JSON) */
+export const newDefaultsFit = (nd: NewDefaults): boolean => new TextEncoder().encode(JSON.stringify(nd)).length <= NEW_DEFAULTS_MAX_BYTES;
+
+/** #4996: the phone's old key (before the measurement kept it) — read once, moved, removed */
 export const NEW_DEFAULTS_KEY = "octo.mod.gutters.newDefaults.v1";
 
 export async function loadDefaults(): Promise<DefaultsMap> {

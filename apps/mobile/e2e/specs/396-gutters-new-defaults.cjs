@@ -1,7 +1,8 @@
 /**
  * e2e 396 — #1563 PR B (founder 14.11: «на таб-баре, когда нажимаю два раза на этот [желоб] или на даунспот — свойства»; spec
  * 33-gutters-canvas-ui «Двойное нажатие на инструмент»). Two taps on «Желоб» in the toolbar open «Для новых желобов»; a colour picked there is the
- * colour of every NEW gutter of this drawing, the gutter drawn before keeps its own; after a reload it is still there (kept on this phone);
+ * colour of every NEW gutter of this drawing, the gutter drawn before keeps its own; after a reload it is still there (#4996: kept with the
+ * measurement — the phone's old key wiped, it stays);
  * «Как в настройках компании» gives the company's back. The same for «Водосток» (a size). Every view. Finds things by testID; waits on what it checks.
  * #2987 (founder 27.11, one window): «Новые …» is the same window as one gutter's — its title on top, no ✕, «Закрыть / Сохранить» at the bottom;
  * a change is kept only by «Сохранить» («Закрыть» with a change asks, «Не сохранять» drops it); a press on the chosen tool opens it (#4793: no row in «⋯»);
@@ -168,7 +169,12 @@ exports.run = async (h) => {
   h.expect(dsNew.attrs.size === "3x4", `the new downspout: 3×4 (${dsNew.attrs.size})`);
   h.expect((await dsOf()).find((x) => x.id === dsBefore.id).attrs.size === dsBefore.attrs.size && dsBefore.attrs.size !== "3x4", `the downspout put before: still ${dsBefore.attrs.size}`);
   await plateOpens("Downspout"); // the downspout just put is the picked one
-  // after a reload (the same measurement): still brown for new ones (kept on this phone)
+  // #4996: kept WITH THE MEASUREMENT (every phone, tablet, the office) — the measurement's row has it, and the phone's old key
+  // (before #4996) is not where it lives: wiped before the reload, the drawing's setting is still there
+  await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || []).some((m) => m.newDefaults?.run?.color === "brown" && m.newDefaults?.ds?.size === "3x4"), KEY, { timeout: 8000 });
+  h.expect(true, "#4996: the measurement keeps «Для новых» (brown gutters, 3×4 downspouts)");
+  await p.evaluate(() => localStorage.removeItem("octo.mod.gutters.newDefaults.v1"));
+  // after a reload (the same measurement): still brown for new ones (kept with the measurement)
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await openNew("line");

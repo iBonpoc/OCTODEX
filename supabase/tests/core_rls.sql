@@ -25658,4 +25658,47 @@ select tst.ok(has_column_privilege('authenticated', 'public.purchase_orders', 't
 rollback;
 \echo 'T4985 the tax of a purchase order ok'
 
+-- T783 (#4996): «Для новых …» of a Gutters drawing kept with the measurement (gutter_measurements.new_defaults). The office
+-- sets it (whoever writes the measurement — its row rules, unchanged); an OLD phone's measurement.save (a full row without the column) keeps it; null clears it. Refused: not an
+-- object, another key, run / ds not an object, over 4 KB. Company B neither reads nor writes A's. anon has no right to it.
+begin;
+:as_super
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = now() + interval '7 days';
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T783', 'a0000000-0000-0000-0000-000000000001');
+:as_office_a
+update public.gutter_measurements set new_defaults = '{"run":{"profile":"k","size":"6","color":"brown","story":1}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults -> 'run' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001') = '6',
+              'T783 the office sets «Для новых» of a measurement');
+-- an old phone: measurement.save as a full row WITHOUT new_defaults (the upsert updates the columns sent)
+insert into public.gutter_measurements (id, company_id, property_id, lead_id, label, status, deleted_at)
+values ('9e783000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, null, 'T783 renamed', 'draft', null)
+on conflict (id) do update set company_id = excluded.company_id, property_id = excluded.property_id, lead_id = excluded.lead_id,
+  label = excluded.label, status = excluded.status, deleted_at = excluded.deleted_at;
+select tst.ok((select new_defaults is not null and label = 'T783 renamed' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'),
+              'T783 an old phone''s measurement.save without the column keeps it (rule 16)');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '[1]'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      '%new_defaults_check%', 'T783 not an object — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"run":{},"x":{}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      '%new_defaults_check%', 'T783 another key — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"ds":"round"}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      '%new_defaults_check%', 'T783 ds not an object — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = jsonb_build_object('run', jsonb_build_object('note', repeat('x', 5000))) where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      '%new_defaults_check%', 'T783 over 4 KB — refused');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'$q$) = 0, 'T783 company B does not read A''s measurement');
+select tst.blocked($q$update public.gutter_measurements set new_defaults = null where id = '9e783000-0000-4000-8000-000000000001'$q$, 'T783 company B changes nothing of A''s');
+:as_office_a
+update public.gutter_measurements set new_defaults = null where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults is null from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'), 'T783 null clears it');
+:as_super
+select tst.ok(has_column_privilege('authenticated', 'public.gutter_measurements', 'new_defaults', 'SELECT')
+          and has_column_privilege('authenticated', 'public.gutter_measurements', 'new_defaults', 'UPDATE')
+          and not has_column_privilege('anon', 'public.gutter_measurements', 'new_defaults', 'SELECT')
+          and not has_column_privilege('anon', 'public.gutter_measurements', 'new_defaults', 'UPDATE'),
+  'T783 the app reads and writes it; anon neither');
+rollback;
+\echo 'T783 «Для новых» of a Gutters measurement ok (#4996)'
+
 \echo 'ALL TESTS PASSED'
