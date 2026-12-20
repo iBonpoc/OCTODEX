@@ -3,7 +3,7 @@
  * - in the showcase («Окна»): «?» stands right after its words (its left edge close to the words' right edge, on their line);
  *   inside — what it is, then the way: «Изменить в настройках» opens the company's settings, «Открыть поставщиков» — suppliers;
  * - Gutters «Просмотр замера»: «Детали» and their «?» left the overview with «Подробно» (#4331, founder 13.12) — none is left there; the
- *   way to «Цены и прайс» (#2118) is now the total's «Назначить цены» (the demo has no Gutters prices), it leads to /module/gutters/prices.
+ *   way to the prices (#2118) is the banner's «Поставить цены (N)» (the demo has no Gutters prices): the price sheet right on the review (#4791).
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, openView, pressWhenStill, canvasAt, enableGutters } = require("../gutters.cjs");
@@ -54,13 +54,16 @@ exports.run = async (h) => {
   await skipLength(p);
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
-  // #4373: the banner «Создать позиции» makes the drawing's items first; a part still at $0 afterwards keeps the total's «Назначить цены» — the way on
+  // #4373, #4791: the banner «Поставить цены (N)» makes the drawing's items and opens their price sheet one by one RIGHT HERE (no way to the whole
+  // price list from the review any more: one place, one button — «Цены и прайс» is the module's own page)
   await tid("view-noprice").getByRole("button").first().click();
   await p.waitForFunction(() => ((JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db?.catalog || []).some((x) => x.attributes && x.attributes.part === "gutter"), null, { timeout: 8000 });
-  await tid("view-total-prices").waitFor({ timeout: 5000 });
-  for (const id of ["view-details", "view-parts-gutter-help", "view-parts-help"]) h.expect((await p.getByTestId(id).count()) === 0, `#4331 no ${id} on the overview`);
+  // the demo's items come at the supplier's price (no sample): no price sheet — the review stays, the total's card has no button
+  if (await p.getByTestId("qp-sheet").locator("visible=true").first().waitFor({ timeout: 2000 }).then(() => true, () => false)) {
+    await p.keyboard.press("Escape");
+    await p.getByTestId("qp-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  }
+  h.expect(!new URL(p.url()).pathname.startsWith("/module/gutters/prices"), `«Поставить цены» stays on the review (${p.url()})`);
+  for (const id of ["view-details", "view-parts-gutter-help", "view-parts-help", "view-total-prices"]) h.expect((await p.getByTestId(id).count()) === 0, `#4331, #4791 no ${id} on the overview`);
   await h.shot("help");
-  await pressWhenStill(tid("view-total-prices").getByRole("button"));
-  await p.waitForURL((u) => u.pathname.startsWith("/module/gutters/prices"), { timeout: 8000 });
-  h.expect(new URL(p.url()).pathname.startsWith("/module/gutters/prices"), `«Назначить цены» leads to the price list (${p.url()})`);
 };

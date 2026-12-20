@@ -86,7 +86,7 @@ describe("#495 а PR-2: a rain chain (П49)", () => {
     expect(spec.ds.map((x) => x.id)).toEqual(["d2"]);
     expect(spec.chains).toEqual([{ n: 1, id: "d1", story: 2, lengthIn: 240 }]);
     const t = (key: string, p?: Record<string, string | number>) => (key === "mod.gutters.attr.kind.chain" ? "Rain\nChain" : `${key}${p ? JSON.stringify(p) : ""}`);
-    const card = houseCards(t as never, spec, "ftIn" as never).find((c) => c.key === "chains")!;
+    const card = houseCards(t as never, ((b: string, n: number) => `${b}:${n}`) as never, spec, "ftIn" as never).find((c) => c.key === "chains")!;
     expect(card.title).toBe("Rain Chain");
     expect(card.facts).toHaveLength(1);
   });

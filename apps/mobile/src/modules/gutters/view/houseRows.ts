@@ -3,13 +3,19 @@
  * все»; DS §8.3а): a card a kind — gutters by size, profile and colour, downspouts by kind, the corners. Shut — the kind, «N шт», the
  * length on the right; open — each piece of it: «Gutter 1 · 20′ · этаж 2», «Downspout 1 · 12′ · Extension 4′», the corners by kind.
  * No prices: this is the measurement. Pure — the screen and the unit tests read it.
+ * #4800 (founder 19.12: «что на доме — нужно обдумать и решить»; decision of shift 59, founder 20.12: «делаем по предложению»): what was
+ * DRAWN on the house, checked in 5 seconds before the estimate — a gutter is counted in pieces of the wall («3 участка», never «шт»: it is
+ * measured in feet); one more card «Концы и сливы» (End Cap N · Outlet N — they are on the drawing as L/R and D1 and change the estimate),
+ * the engine's own count (`spec.parts`, rule 8). Order: gutters → downspouts → rain chains → corners → ends and outlets; no empty card.
  */
 import type { DictKey } from "@/i18n";
+import type { PluralBase } from "@/i18n/translate";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { partView, sizeText } from "../prices";
 import { dsTotals, type MeasureSpec } from "./spec";
 
 type Tr = (key: DictKey, p?: Record<string, string | number>) => string;
+type Tn = (base: PluralBase, n: number, p?: Record<string, string | number>) => string;
 export interface HouseFact { label: string; value: string }
 export interface HouseCard {
   key: string;
@@ -23,7 +29,7 @@ export interface HouseCard {
 
 const k = (s: string) => `mod.gutters.view.${s}` as DictKey;
 
-export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corners" | "chains">, fmt: LenFormat): HouseCard[] {
+export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" | "corners" | "chains" | "parts">, fmt: LenFormat): HouseCard[] {
   // a word of the dictionary, or the value itself when the company named it its own way (a colour of its own)
   const word = (key: string, raw: string) => {
     const v = t(key as DictKey);
@@ -44,7 +50,7 @@ export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corne
     cards.push({
       key: `gutter-${i}`,
       title: g.title,
-      qty: t(k("houseN"), { n: g.runs.length }),
+      qty: tn("mod.gutters.view.housePieces", g.runs.length),
       figure: len(g.inches),
       facts: g.runs.map((r) => ({ label: t(k("houseRun"), { n: r.n }), value: [len(r.backIn), story(r.story)].filter(Boolean).join(" · ") })),
     }),
@@ -81,6 +87,20 @@ export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corne
       title: t(k("corners")),
       qty: t(k("houseN"), { n: spec.corners.length }),
       facts: (["out", "in", "bay"] as const).filter((x) => by.has(x)).map((x) => ({ label: t(k(`houseCorner.${x}`)), value: t(k("houseN"), { n: by.get(x)! }) })),
+    });
+  }
+  // #4800 п.3: the free ends and the outlets as the estimate counts them (the engine's parts)
+  const count = (part: string) => spec.parts.filter((x) => x.attrs.part === part).reduce((a, x) => a + Number(x.qty), 0);
+  const ends = [
+    { label: t("mod.gutters.pr.p.end_cap"), n: count("end_cap") },
+    { label: t("mod.gutters.pr.p.outlet"), n: count("outlet") },
+  ].filter((x) => x.n > 0);
+  if (ends.length) {
+    cards.push({
+      key: "ends",
+      title: t(k("houseEnds")),
+      qty: t(k("houseN"), { n: ends.reduce((a, x) => a + x.n, 0) }),
+      facts: ends.map((x) => ({ label: x.label, value: t(k("houseN"), { n: x.n }) })),
     });
   }
   return cards;

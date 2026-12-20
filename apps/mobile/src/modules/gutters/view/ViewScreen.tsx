@@ -26,7 +26,7 @@ import { shownHints } from "../canvas/checks";
 import { hintText } from "../draw/ChecksSheet";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, CardList, ListRow, Screen } from "@/ui/surfaces";
+import { Card, CardList, Empty, ListRow, Screen } from "@/ui/surfaces";
 import { NotFound } from "@/ui/emptyStates";
 import { blueprint } from "./blueprint";
 import { DocSheet } from "@/features/DocPagesView";
@@ -48,7 +48,8 @@ import { ButtonPair } from "@/ui/pairs";
 import { NowCard } from "@/ui/nowCard";
 import { MeasurePhotos } from "../draw/Photos";
 import { toMeasurement } from "../geometry";
-import { measurementTotal } from "../estimate";
+import type { CatalogItem } from "@/data/types";
+import { linesFromParts, measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
 import { findPriced, makeItems, missingItems, partName, priceFromOtherDegree } from "../prices";
@@ -298,7 +299,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       : null;
   const clientLang = clientLangOf(store.db, m);
   // #4331: «Что на доме» — gutters by kind (the length along the wall, how many), downspouts by kind, the corners; #4500: a card each
-  const house = houseCards(t, spec, fmt);
+  const house = houseCards(t, tn, spec, fmt);
   /** «Открыть» — look first (#2157), «Отправить» — the file to send at once (a phone) */
   const pdf = (kind: "client" | "crew", how: "open" | "send" = "open") => {
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
@@ -356,6 +357,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     [priceBanner, parts, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const madeHere = useRef(false);
+  const afterMake = useRef(false);
   /** #4364: after «Создать позиции» the banner there («Назначить цены» or the samples') — its buttons `toastArmMs` later: the second tap
    *  of a double one opens no price and leaves not for «Цены» */
   const [armed, setArmed] = useState(true);
@@ -378,18 +380,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     setArmed(false);
     // #4364: how many, which prices, and where they are now (the founder 13.12: «непонятно, что произошло»)
     toast.show(madeText(t, madeSummary(items), "prices", store.online), withAfter(undo, () => { madeHere.current = false; }));
+    afterMake.current = true; // #4791: the prices are set right here, one by one — the series opens once the new items are in the list
   };
   useEffect(() => {
     madeHere.current = false;
   }, [missingHere]);
   const asking = ask && (action.kind === "make" || action.kind === "update");
-  const priceTop = priceBanner && !asking && !hints.length ? (
-    priceBanner.tone === "warn" ? (
-      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t(missingHere.length && moduleActive(store.db.company, KEY) ? "mod.gutters.pr.makeNHint" : "mod.gutters.view.noPriceHint")} action={!moduleActive(store.db.company, KEY) || !armed ? undefined : missingHere.length ? { label: t("mod.gutters.pr.makeN", { n: missingHere.length }), onPress: makeHere } : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
-    ) : (
-      <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
-    )
-  ) : null;
   // #4460 (founder 16.12, #4411: «Пусть поставщик с этим разбирается. Поставщик знает, для какого гаттерса какой нужен койл»): no banner
   // of the coil's blank width — the supplier picks it; one banner at a time (DS Б9): the estimate question → the checks → no price → samples
   // #4364 PR-В (crm review of PR-Б №3): the parts of THIS drawing priced by a sample — the estimate would go on example prices; who
@@ -402,8 +398,21 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const cat = store.db.catalog;
     return sampleItems(rowsOfParts(parts), (p) => (priceFromOtherDegree(cat, p) ? undefined : findPriced(cat, p).it)).filter((it) => !kept.has(it.id));
   }, [canPrice, parts, settings, store.db.catalog]);
+  // #4791: what the series sets — the items of THIS drawing whose estimate line has no price (a $0 sample, a broken price), then the samples;
+  // once each, in the estimate's order
+  const toPrice = useMemo(() => {
+    if (!canPrice || !parts.length) return samples;
+    const cat = store.db.catalog;
+    const out = new Map<string, CatalogItem>();
+    for (const l of linesFromParts(parts, cat, () => "", () => "")) {
+      const it = l.source?.noPrice && l.catalogItemId ? cat.find((x) => x.id === l.catalogItemId) : undefined;
+      if (it && it.kind !== "kit" && !out.has(it.id)) out.set(it.id, it);
+    }
+    for (const it of samples) if (!out.has(it.id)) out.set(it.id, it);
+    return [...out.values()];
+  }, [canPrice, parts, store.db.catalog, samples]);
   const setSample = () => {
-    const it = samples[0];
+    const it = toPrice[0];
     if (!it) return;
     if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
     setQuickAt({ id: it.id, series: true });
@@ -416,7 +425,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   };
   const series: QuickSeries | undefined = quickAt?.series
     ? {
-        items: samples,
+        items: toPrice,
         onKeep: keepIds,
         onNext: (n) => {
           const step = seriesNext(n);
@@ -430,16 +439,38 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(settings), ...samples.map((it) => it.id)])] });
     if (undo) toast.show(store.online ? t("mod.gutters.pr.samplesOkDone") : t("offline.queued"), undo);
   };
-  const samplesTop = !asking && !hints.length && !priceTop && samples.length ? (
-    <Banner
-      tone="warn"
-      testID="view-samples"
-      title={tn("mod.gutters.pr.samples", samples.length)}
-      hint={tn("mod.gutters.pr.samplesHint", samples.length)}
-      action={armed ? { label: t(samples.length === 1 ? "mod.gutters.pr.samplesSetOne" : "mod.gutters.pr.samplesSet"), onPress: setSample } : undefined}
-      dismiss={armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
-    />
-  ) : null;
+  // #4791 (founder 19.12: «Назначить цены много раз дублируется и ведут в одно место»; decision of shift 59): ONE banner about prices (DS Б9) and
+  // ONE button — «Поставить цены (N)»: the items this drawing has none of are made (supplier's price or a sample, rule 9) and the price sheet
+  // opens one by one over THIS drawing's items only (`QuickPriceSheet` series, #4766) — never the whole price list. Only samples left (all
+  // priced) — «Проверить цены (N)», the same series, «Всё верно» keeps them. The technician — info, no button: the office sets prices
+  useEffect(() => {
+    if (!afterMake.current || !toPrice.length) return;
+    afterMake.current = false;
+    setSample();
+  }, [toPrice]); // eslint-disable-line react-hooks/exhaustive-deps
+  const noPriceN = preview?.noPrice ?? 0;
+  const priceTop = asking || hints.length ? null
+    : priceBanner?.tone === "info" ? <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: noPriceN })} hint={t("mod.gutters.view.noPriceTech")} />
+    : priceBanner || samples.length ? (
+      <Banner
+        tone="warn"
+        testID={priceBanner ? "view-noprice" : "view-samples"}
+        title={priceBanner ? t("mod.gutters.view.noPriceTitle", { n: noPriceN }) : tn("mod.gutters.pr.samples", samples.length)}
+        hint={priceBanner ? t(missingHere.length && canPrice ? "mod.gutters.pr.makeNHint" : "mod.gutters.view.setPricesHint") : tn("mod.gutters.pr.samplesHint", samples.length)}
+        action={!canPrice || !armed ? undefined
+          : missingHere.length ? { label: t("mod.gutters.view.setPricesN", { n: noPriceN }), onPress: makeHere }
+          : toPrice.length ? { label: t(priceBanner ? "mod.gutters.view.setPricesN" : "mod.gutters.view.checkPricesN", { n: priceBanner ? noPriceN : samples.length }), onPress: setSample }
+          // nothing of this drawing's ITEMS to set here — the labour (install) has no item to price one by one: the price list, where its rates are
+          : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }}
+        dismiss={!priceBanner && canPrice && armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
+      />
+    ) : null;
+  // #4795: why there is no estimate yet — the first that holds it (no drawing → no client → prices → the step itself)
+  const estNoneWhy = !drawing.runs.length ? t("mod.gutters.view.estNoneDraw")
+    : !money$ ? t("mod.gutters.view.estNoneTech")
+    : action.kind === "needLead" ? t("mod.gutters.view.estNoneLead")
+    : preview?.noPrice && canPrice ? t("mod.gutters.view.estNonePrice", { n: preview.noPrice })
+    : t("mod.gutters.view.estNoneMake");
   const content = (
     <>
       <View testID="view-screen" style={{ gap: space[4] }}>
@@ -465,7 +496,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} hint={hints.length === 1 ? hintText(t, hints[0]!, drawing, fmt).title : undefined} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.check.show"), onPress: showChecks } : undefined} />
         ) : null}
         {/* #4143: the 1280 panel has no «Сейчас» — the price banner leads the body there (on its own screen it is under «Сейчас») */}
-        {!obj ? priceTop ?? samplesTop : null}
+        {!obj ? priceTop : null}
         {/* #4331 (founder 13.12, #4308 А1: «если у позиции нет цены — предупреждение и решение, что с ними делать»): what the estimate
             will be, first — a whole sum by the company's prices; lines without a price — no sum (it would mislead), «Назначить цены» */}
         {money$ && preview ? (
@@ -481,12 +512,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
                 </View>
               )}
             </View>
-            {/* #4373: while the banner above offers «Создать», this is not a second way — one action at a time (DS §13.2) */}
-            {preview.noPrice && store.role !== "tech" && moduleActive(store.db.company, KEY) && !(priceTop && missingHere.length) ? (
-              <View testID="view-total-prices" style={{ alignItems: "flex-start" }}>
-                <Button label={t("mod.gutters.view.sumSetPrices")} variant="secondary" size="sm" onPress={() => router.push("/module/gutters/prices" as Href)} />
-              </View>
-            ) : null}
+            {/* #4791: no button here — the prices are the banner's under «Сейчас» (one place, one button); this card only says why there is no sum */}
           </Card>
         ) : null}
         {!drawing.runs.length ? (
@@ -535,6 +561,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             «Заказ материалов» (the supplier's, always EN; not for those who do not see the money). With an estimate they are its
             attachments: the estimate first, «Прикреплено к смете …». The crew's cut and the shop drawings — «⋯ → Документы бригады»
             until the job's card has them (#2729) */}
+        {/* #4795 (founder 19.12: «Открыл сметы там её нет»): the tab with no estimate says why (DS §13.2, rule 33) — the step itself is «Сейчас»
+            on this same screen, never a second button here (rule 34) */}
+        {obj && section === "estimates" && !estimates.length ? (
+          <View testID="view-estimates-none"><Empty icon="invoice" title={t("mod.gutters.view.estNone")} hint={estNoneWhy} /></View>
+        ) : null}
         {on("estimates") && drawing.runs.length ? (
           <View testID="view-docs">
           <Card style={{ gap: space[1] }}>
@@ -667,7 +698,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
   const nowCard = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
-  const topBanner = priceTop ?? samplesTop;
+  const topBanner = priceTop;
   const now = topBanner ? <>{nowCard}{topBanner}</> : nowCard;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },

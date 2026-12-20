@@ -57,6 +57,8 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
     // #4677 (the leader's answer (б), #4660 «меньше слов»): the job has an estimate, only not from this measurement — no word («No estimate
     // from it» argued with the EST on screen); «Сделать смету» puts the measurement into it (#3027)
     : v.state !== "unlinked" && otherEstimates(db, m).length ? undefined
+    // #4795 (founder 19.12: «Черновик | Замер · ◌ Черновик»): a draft with no lead, client or address is titled «Черновик» already — the word once
+    : v.state === "unlinked" && !client && !lead && !where ? undefined
     : { name: "neutral" as const, label: t(v.state === "unlinked" ? "mod.gutters.list.draft" : "mod.gutters.list.s.noEstimate"), ...(v.state === "unlinked" ? { draft: true } : {}) };
   // what changed since the estimate — in «⌄» (one line of state on top, not a row of chips)
   const flags = [

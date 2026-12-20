@@ -96,7 +96,7 @@ exports.run = async (h) => {
   h.expect((await tid("view-photos").count()) === 1, "the photos");
   await showSection(p, "view-house"); // #4331: the drawing (folded) and «Что на доме» on «Обзор»
   await tid("view-house-gutter-0").waitFor({ timeout: 5000 });
-  h.expect(/2 шт/.test(await text("view-house-gutter-0")) && (await tid("view-house-ds-0").count()) === 1 && (await tid("view-house-corners").count()) === 1, `#4331 «Что на доме»: the gutters, the downspout, the corner (${await text("view-house")})`);
+  h.expect(/2 участка/.test(await text("view-house-gutter-0")) && (await tid("view-house-ds-0").count()) === 1 && (await tid("view-house-corners").count()) === 1, `#4331 «Что на доме»: the gutters, the downspout, the corner (${await text("view-house")})`);
   h.expect((await p.getByTestId("view-details").count()) === 0 && (await p.getByTestId("view-parts").count()) === 0, "#4331 no «Подробно», no parts list on the card");
   // #3028: on its own screen the documents are a section of their own («Сметы»); two columns are the 1280 panel's (below)
   h.expect((await tid("view-drawing-fold").count()) === 1, "the drawing on «Обзор», folded (#4331)");
@@ -151,7 +151,9 @@ exports.run = async (h) => {
   await tid("view-more").getByRole("button").click();
   await menu("Отвязать (в черновики)");
   await waitFor(async () => { const m = (await g()).measurements.find((x) => x.id === "e2e228-free"); return !!m && !m.propertyId && !m.leadId; }, "unlinked");
-  await waitFor(async () => !(await text("screen-title")).includes(client.name) && /Черновик/.test(await text("view-head-status")), "the head: not the client's any more, «Черновик» (#3028: a draft is named by its address)");
+  // #4795: a draft with no address is titled «Черновик» — the chip does not say it twice; with an address the chip says it
+  const said = async (id) => ((await tid(id).count()) ? (await text(id)).trim() : "");
+  await waitFor(async () => { const title = await said("screen-title"), chip = await said("view-head-status"); return !!title && !title.includes(client.name) && (title.split("|").map((x) => x.trim()).filter(Boolean)[0] === "Черновик" ? chip === "" : /Черновик/.test(chip)); }, "the head: not the client's any more, «Черновик» once (#3028: a draft is named by its address; #4795)");
 
   // a draft is deleted; «Отменить» brings it back
   await tid("view-more").getByRole("button").click();

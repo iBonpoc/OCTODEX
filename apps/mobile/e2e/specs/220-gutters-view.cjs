@@ -13,6 +13,7 @@
  * - a technician opens the same review: the drawing and «Что на доме», no money — no total, no estimate action; «Цены ставит офис».
  * Finds things by testID; waits on what it checks.
  */
+const { settle } = require("../settle.cjs");
 const { skipLength, closeDsMenu, openView, backToCanvas, canEditDrawing, enableGutters, openDrawing, DS_MARK } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -67,7 +68,7 @@ exports.run = async (h) => {
   h.expect(/Сумма появится, когда у всех позиций будет цена/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
   h.expect(!/\$/.test(totalText) && !/Без цены/.test(totalText), `#4331 no «$» and no «Без цены» word in the total (${totalText})`); // i18n-old: ok — the old word must be gone
   // #4373: while the banner offers «Создать позиции (N)» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
-  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Создать позиции \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373 the banner makes the items; no «Назначить цены» next to it");
+  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Поставить цены \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373, #4791: the banner sets the prices («Поставить цены (N)»); no «Назначить цены» next to it");
   const fold = tid("view-drawing-fold").first();
   h.expect((await tid("view-total").first().boundingBox()).y < (await fold.boundingBox()).y, "#4331 the total comes before the drawing");
   const foldText = (await fold.innerText()).replace(/\u00a0/g, " ");
@@ -78,7 +79,7 @@ exports.run = async (h) => {
   // #4331: «Что на доме» — one length a row; «Подробно» and its cards are gone (the cut is the crew's PDF)
   await tid("view-house").waitFor({ timeout: 5000 });
   const row = async (id) => (await tid(id).innerText()).replace(/\u00a0/g, " ").replace(/\s+/g, " ");
-  h.expect(/2 шт/.test(await row("view-house-gutter-0")) && /\d+′/.test(await row("view-house-gutter-0")), `the gutters: how many and one length (${await row("view-house-gutter-0")})`);
+  h.expect(/2 участка/.test(await row("view-house-gutter-0")) && /\d+′/.test(await row("view-house-gutter-0")), `the gutters: how many and one length (${await row("view-house-gutter-0")})`);
   h.expect(/1 шт/.test(await row("view-house-ds-0")), `the downspout: «1 шт» (${await row("view-house-ds-0")})`);
   h.expect(/1 шт/.test(await row("view-house-corners")), `the corners: «1 шт» (#4500: the count once) (${await row("view-house-corners")})`);
   for (const id of ["view-details", "view-parts", "view-run-1", "view-ds-1"]) h.expect((await p.getByTestId(id).count()) === 0, `#4331 no ${id} any more`);
@@ -105,6 +106,9 @@ exports.run = async (h) => {
 
   // only to look at: a tap on the drawing changes nothing
   const before = JSON.stringify((await g()).elements.filter((e) => e.measurementId === m));
+  // the drawing's middle in view: under it on 390 may be the tab bar (#4800 put «Концы и сливы» above the drawing — the tap went to «Клиенты»)
+  await tid("view-svg").evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await settle(p);
   const sv = await tid("view-svg").boundingBox();
   await p.mouse.click(sv.x + sv.width / 2, sv.y + sv.height / 2);
   await p.mouse.move(sv.x + sv.width * 0.3, sv.y + sv.height * 0.3);
