@@ -3040,7 +3040,6 @@ export const en: Dict = {
   "ds.cv.title": "Canvas: plate and toolbar (§19а)",
   "ds.cv.plate": "Summary plate: length, drop, “Check N”",
   "ds.cv.plateNoDs": "Plate with no downspout yet: figures and “＋ downspout”",
-  "ds.cv.putDs": "Put a downspout",
   "ds.cv.plateOk": "Plate without checks",
   "ds.cv.tools": "Toolbar: chosen tool, storey (ring), a cell that is off",
   "ds.cv.check": "Check {n}",

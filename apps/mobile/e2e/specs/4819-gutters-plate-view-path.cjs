@@ -37,16 +37,16 @@ exports.run = async (h) => {
   await open();
   await tid("draw-next-press").waitFor({ timeout: 3000 });
   h.expect(/^\d+′/.test((await tid("draw-summary").innerText()).trim()), "no downspout: the plate says the gutters' feet");
-  // the reader hears what each zone does: the figures — the review, the «＋» — the tool (and the web's tooltip on the cell)
+  // the reader hears what each zone does: the figures — the review, the «＋» — the tool
   h.expect(/просмотр/i.test((await tid("draw-summary").getAttribute("aria-label")) || ""), "the figures say «открыть просмотр замера»");
   h.expect((await tid("draw-next-press").getAttribute("aria-label")) === "Поставить downspout", "the «＋» cell says «Поставить downspout»");
   await h.shot("plate");
   // #4819 (design-review): no downspout on the drawing — «нет downspout» is not a finding at all (`drawingChecks` withholds it, canvas/checks.ts): the «＋» zone is the
   // decision next to it (rule 33), and «Проверить N» is only what else there is (here the price item)
   const nPlate = (await tid("draw-checks").count()) ? Number(((await tid("draw-checks").innerText()).match(/(\d+)/) || [])[1]) : 0;
-  if (nPlate) await tid("draw-checks").click();
-  else await p.evaluate(() => {});
-  if (nPlate) {
+  h.expect(nPlate > 0, "the seeded measurement has a finding on the plate («Проверить N»), so the «no downspout» check below really runs");
+  await tid("draw-checks").click();
+  {
     await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
     h.expect((await p.locator('[data-testid^="draw-check-no_ds:"]').count()) === 0, "no «нет downspout» row while there is no downspout on the drawing");
     h.expect(nPlate === (await tid("draw-check-price").count()), `the plate's N does not count it (N = ${nPlate}, price items ${await tid("draw-check-price").count()})`);
