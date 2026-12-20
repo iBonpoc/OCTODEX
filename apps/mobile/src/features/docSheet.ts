@@ -5,7 +5,8 @@
  * email → `mailto:`, address → the maps; on paper they are plain text (only the online action is underlined).
  * Two families: the client one (estimate, invoice, receipt, change order, credit memo) — the brand colour only in the key
  * block's tint; the work one (purchase order, work order) — black on white. The documents move here one by one (#4852 PR2 the
- * invoice and the receipt → PR3 the estimate → PR4 the work family → PR5 change order and credit memo); the rest keep docPage.
+ * invoice and the receipt → PR3 the estimate → PR4 the work family → PR5 change order and credit memo); only a module's drawing
+ * and the showcase keep docPage.
  */
 import { print as P } from "@octo/design-tokens";
 import type { PortalData } from "@/cloud/portal";
