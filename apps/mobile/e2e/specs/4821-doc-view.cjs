@@ -9,7 +9,7 @@
  *     (`doc-view-mode`) — настоящий размер; помещается (820, 1280) — лист в настоящем размере, кнопки нет; Esc закрывает просмотр.
  * С4. ДАНО просмотр счёта. КОГДА «Печать / PDF». ТОГДА print вызван ровно один раз — только по нажатию.
  * С7 (#4887). ДАНО просмотр сметы на 2 листа закрыт. КОГДА открыт короткий счёт. ТОГДА лист счёта — одна страница A4, не высота прежнего листа.
- * С6 (#4852 PR2, DS §19.2б). ДАНО просмотр счёта и квитанции. ТОГДА документ v7: шапка, один главный блок, кнопок нет; шрифт Inter
+ * С6 (#4852 PR2–PR3, DS §19.2б). ДАНО просмотр сметы, счёта и квитанции. ТОГДА документ v7: шапка, один главный блок, кнопок нет; шрифт Inter
  *     встроен и загружен в документе.
  * Finds things by testID; waits on what it checks.
  */
@@ -62,6 +62,8 @@ exports.run = async (h) => {
   await estAct(p, "pdf");
   const est = await openedDoc(p);
   h.expect(/EST-/.test(est), "С1: the estimate's document is in the view");
+  const ev = await v7Doc(p);
+  h.expect(ev.keys === 1 && ev.buttons === 0 && ev.inter, `С6: the estimate is v7 with Inter (${JSON.stringify(ev)})`);
   h.expect((await printCount(p)) === 0, "С1: nothing printed by «PDF»");
   await h.shot("estimate");
   // С5: the sheet is A4 (founder 19.12: «Это должен быть четко А4 лист») in whole pages; «Увеличить» — actual size; Esc closes
