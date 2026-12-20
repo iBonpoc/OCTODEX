@@ -285,20 +285,10 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     if (!isOurs(n) || seen.has(n.source.key)) continue;
     // an own line on the item itself names no colour (picked by hand, or by an old phone): it holds back every colour of it, as before
     if (n.catalogItemId && (ownItems.has(pairOf(n.catalogItemId, n.source.variant)) || ownItems.has(n.catalogItemId))) continue;
-    const at = sectionAt(n.source.section);
-    // #4839 (founder 19.12, #4832): the module's lines may be put in an order by hand — then the order is the person's and a new part goes
-    // to the END of its estimate section (after the module's last line); while they stand in the module's own order, a new part takes its
-    // group's place, as before: before the first module line of a later group; else after the module's last line; else at the end (review №10)
-    const modLines = out.filter(mine);
-    // assumption (#4839, code-review): the order is «touched» when two neighbouring module lines stand against the groups' order — a hand move that
-    // keeps the groups' order (swapping two lines of one group) is not seen, and a new part then takes its group's place — still inside its group
-    const byHand = modLines.some((l, i) => i > 0 && sectionAt(l.source.section) < sectionAt(modLines[i - 1]!.source.section));
-    const later = byHand ? -1 : out.findIndex((l) => mine(l) && sectionAt(l.source.section) > at);
-    let pos = later;
-    if (later < 0) {
-      pos = out.length;
-      for (let i = out.length - 1; i >= 0; i--) if (mine(out[i]!)) { pos = i + 1; break; }
-    }
+    // #4839 (founder 19.12, #4832; review: always, no condition): the person may put the module's lines in an order of their own, so a NEW part of the
+    // measurement goes to the END of its estimate section — after the module's last line (the first lines of an estimate come sorted by the groups)
+    let pos = out.length;
+    for (let i = out.length - 1; i >= 0; i--) if (mine(out[i]!)) { pos = i + 1; break; }
     out.splice(pos, 0, n);
   }
   return out;

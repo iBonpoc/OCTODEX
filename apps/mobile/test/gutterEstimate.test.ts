@@ -187,12 +187,14 @@ describe("«Обновить смету» — правки руками и св�
     const r2 = resyncLines(touched, linesFromParts(noDs, list(1000), name, uid));
     expect(r2.find((l) => l.id === ds[0]!.id)).toMatchObject({ unitPriceCents: 999, source: { gone: true } });
   });
-  it("новая деталь — в свой раздел, после последней строки раздела; цена из прайса", () => {
+  it("новая деталь — в конец раздела замера (после его последней строки; #4839: порядок строк — дело человека); цена из прайса", () => {
     const old = linesFromParts(computeGutterParts({ ...sampleJob({}), downspouts: [] }).parts, list(1000), name, uid);
     const r = resyncLines(old, linesFromParts(parts, list(1000), name, uid));
-    const secs = r.map((l) => SECTION_ORDER.indexOf(ours(l).section as never));
-    expect(secs).toEqual([...secs].sort((a, b) => a - b));
+    // the old lines keep their places and the new ones stand after them
+    expect(r.slice(0, old.length).map((l) => ours(l).key)).toEqual(old.map((l) => ours(l).key));
+    expect(r.length).toBeGreaterThan(old.length);
     expect(r.some((l) => ours(l).section === "downspouts")).toBe(true);
+    expect(r.slice(old.length).every((l) => l.unitPriceCents === 1000)).toBe(true);
   });
   it("цена появилась в прайсе — строка «нет цены» получает её, если руками не ставили; поставили руками — строка выходит из «нет цены»", () => {
     const old = linesFromParts(parts, [], name, uid);
@@ -265,13 +267,12 @@ describe("порядок строк из замера, расставленны�
     // the removed line is gone (nobody changed it), the others keep their hand order, the new one is at the END of the section
     expect(synced.map(key)).toEqual([...byHand.filter((l) => l !== first[0]).map(key), key(extra)]);
   });
-  it("без ручного порядка новая позиция по-прежнему занимает место своей группы (порядок модуля)", () => {
+  it("новая позиция — ВСЕГДА в конец раздела, и без ручного порядка тоже (решение ревью: без условия)", () => {
     const all = linesFromParts(parts, list(), name, uid);
-    // the last line of a group in the middle of the list — the new part comes back before the first line of a later group
-    const hole = all.findIndex((l, i) => i > 1 && i < all.length - 2 && sectionAt(ours(l).section) < sectionAt(ours(all[i + 1]!).section));
+    const hole = all.findIndex((l, i) => i > 1 && i < all.length - 2);
     const without = all.filter((_, i) => i !== hole);
     const synced = resyncLines(without, all);
-    expect(synced.map(key)).toEqual(all.map(key));
+    expect(synced.map(key)).toEqual([...without.map(key), key(all[hole]!)]);
   });
   it("ручной порядок + новая позиция из САМОЙ РАННЕЙ группы — в конец раздела, не на место группы (красный до правки: было первой)", () => {
     const all = linesFromParts(parts, list(), name, uid);

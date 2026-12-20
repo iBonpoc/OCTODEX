@@ -171,7 +171,7 @@ exports.run = async (h) => {
   h.expect(!lines2.some((l) => l.source.key === victim.source.key), `the deleted part is not back (${victim.source.key})`);
 
   // #4839 (founder 19.12, #4832): the order the person put the measurement's lines in stays at the next «Перенести изменения» (the drag itself —
-  // e2e 304): the module's lines turned upside down in the estimate, the drawing changes again, the update — the same order, a new part at the end
+  // e2e 304): the module's last line dragged above the first by the gesture, the drawing changes again, the update — the same order, a new part at the end
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
   const o3 = raw.db.estimates.find((e) => e.id === eid).doc.options[0];
   const at = o3.lines.map((l, i) => (ofM(l, mid) ? i : -1)).filter((i) => i >= 0);
@@ -181,11 +181,18 @@ exports.run = async (h) => {
   o3.lines = o3.lines.filter((l) => l.id !== early.id);
   const mod3 = (o3.sections || []).find((x) => x.kind === "module");
   if (mod3 && Array.isArray(mod3.keys)) mod3.keys = mod3.keys.filter((k) => k !== early.source.key);
-  const at2 = o3.lines.map((l, i) => (ofM(l, mid) ? i : -1)).filter((i) => i >= 0);
-  const turned = at2.map((i) => o3.lines[i]).reverse();
-  at2.forEach((i, k) => { o3.lines[i] = turned[k]; });
-  const idsTurned = turned.map((l) => l.id);
   await h.seed("octo.db.v5", raw);
+  // the order is put by hand, with the GESTURE (the shared drag of e2e 304): the second of the measurement's lines goes above the first, then «Готово» saves
+  await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
+  const mine0 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
+  const firstId = mine0[0].id, lastId = mine0[1].id; // the second one goes above the first (neighbours: both stay in the view at 390)
+  await tid(`est-line-${firstId}`).waitFor({ timeout: 8000 });
+  const drag = require("../estimateDrag.cjs").makeDrag(h, line);
+  await line.toMiddle(h, await line.grip(h, `l:${lastId}`));
+  await drag(`l:${lastId}`, async () => (await tid(`est-line-${firstId}`).boundingBox()).y + 2);
+  await p.waitForFunction(([a, b]) => { const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", "")); return ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b); }, [lastId, firstId], { timeout: 5000 });
+  await line.save(h);
+  const idsTurned = (await waitFor(async () => (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid)).some((l, i, all) => l.id === lastId && i < all.findIndex((x) => x.id === firstId)), "the hand order is saved"), (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid)).map((l) => l.id));
   const q3 = Number((await lineOf(eid, g.id))?.quantity);
   await h.go(`/module/gutters/draw?m=${encodeURIComponent(mid)}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -199,5 +206,5 @@ exports.run = async (h) => {
   const afterLines = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
   const after = afterLines.map((l) => l.id);
   h.expect(afterLines[afterLines.length - 1].source.key === early.source.key, "the new part of the earliest group stands LAST of the measurement's lines (a hand order: the end of the section)");
-  h.expect(after.filter((id) => idsTurned.includes(id)).join(" ") === idsTurned.filter((id) => after.includes(id)).join(" "), "the update kept the hand order of the lines (turned upside down)");
+  h.expect(after.filter((id) => idsTurned.includes(id)).join(" ") === idsTurned.filter((id) => after.includes(id)).join(" "), "the update kept the hand order of the lines (the second one dragged to the top)");
 };

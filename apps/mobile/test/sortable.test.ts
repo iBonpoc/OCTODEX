@@ -132,7 +132,6 @@ describe("module lines are carried inside their own section (#4839, founder 19.1
   });
 });
 
-
 describe("a drop that changes nothing is no move (#1245 Б3)", () => {
   it("the last subsection let go a little above the middle of its section's last line: the same order", () => {
     // A: a1 a2 / A1: x1 — A1 is the last child of A; the place right under a2 resolves to {parentId: A}: the same order
