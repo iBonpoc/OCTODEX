@@ -17,6 +17,7 @@ import { StatusChip, Stepper, TextField } from "@/ui/controls";
 import { Collapsible } from "@/ui/collapsible";
 import type { PickerItem } from "@/ui/pickerSheet";
 import { SelectField } from "@/ui/selectField";
+import { outletKey, outletOptions, outletPatch } from "./outletPick";
 import { ColorField } from "@/ui/colorField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { OptionTiles } from "@/ui/optionTile";
@@ -422,7 +423,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
           <View testID="attr-outlet-splash-on"><T v="caption" tone="mut">{t("mod.gutters.outlet.splashOn", { n: below })}</T></View>
         </View>
       ) : null}
-      <More open0={!!ds.outletScreen} id={ds.id} label={t(k("moreDs"))}>
+      <More open0={!!ds.outletScreen || !!ds.outlet} id={ds.id} label={t(k("moreDs"))}>
+        <OutletPick ds={ds} onAttrs={onAttrs} />
         <ToggleRow testID="attr-outlet-screen" value={!!ds.outletScreen} onChange={(v) => onAttrs({ outletScreen: v || undefined })} label={t(k("outletScreen"))} />
       </More>
     </>
@@ -490,6 +492,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       <More open0={dsMoreSet(ds, run)} id={ds.id} label={t(k("moreDs"))}>
         {forNew || MILL_ONLY.has(ds.material) ? null : <ColorPick a={ds} set={onAttrs} ch={ch} run={run} />}
         <Stock a={ds} set={onAttrs} ch={ch} />
+        {/* #535: the outlet on choice — not for the new ones' defaults (each downspout's own, under its gutter) */}
+        {forNew ? null : <OutletPick ds={ds} onAttrs={onAttrs} />}
         <DsRare key={`rare-${ds.id}`} ds={ds} onAttrs={onAttrs} />
         {/* #4463 (founder 16.12: «стена для даунспот — не надо»): no wall and no wall kit on the drawing — the company's «Стены обычно»
             (settings → Downspout) gives the screws or anchors; an old downspout keeps its stored wall (never wiped) */}
@@ -687,6 +691,13 @@ function Offsets({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: Part
  * it (`attrShown.ts`: the diverter — a square corrugated downspout, the outlet screen — a round one). A row the window
  * opened with stays until it closes. «Ещё» opens by itself when something under it is set (`dsMoreSet`).
  */
+
+/** #535 (spec 33-gutters-parts П18.16): the outlet cut in the gutter — the pipe's own (nothing stored) or a round one of the supplier's list */
+function OutletPick({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void }) {
+  const { t } = useI18n();
+  const items = outletOptions(ds).map((key) => ({ key, label: key ? t(k("outletRound"), { size: dsSize(key.split(":")[1]!) }) : t(k("outletPipe"), { size: dsSize(ds.size) }), top: !key }));
+  return <Choice label={t("mod.gutters.pr.p.outlet")} testID="attr-outlet" items={items} value={outletKey(ds.outlet)} onChange={(key) => onAttrs(outletPatch(ds, key))} />;
+}
 
 function DsRare({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void }) {
   const { t } = useI18n();
