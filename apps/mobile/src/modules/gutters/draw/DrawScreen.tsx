@@ -2121,7 +2121,7 @@ function DrawCanvas() {
               // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
               // name; never an empty pin
               <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
-                <Button label={head.label} accessibilityLabel={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} variant="ghost" shrink style={{ paddingHorizontal: space[2] }} onPress={() => router.push(head.href as never)} />
+                <Button label={head.label} accessibilityLabel={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} variant="ghost" size="phone" shrink style={{ paddingHorizontal: space[2] }} onPress={() => router.push(head.href as never)} />
               </View>
             ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
@@ -2142,12 +2142,8 @@ function DrawCanvas() {
           </View>
           {mPhotos && !wide && !flat && canSave ? (
             <View testID="draw-photos-open">
-              {/* the same round plate as «⋯» (IconButton: dockBtn, surf2, a hairline border; founder 16.11, #1752: «фотоаппарат не в единой
-                  системе»); with photos the count stands in it and the plate grows into a pill */}
-              <Press onPress={() => setPhotoSheet(true)} accessibilityRole="button" accessibilityLabel={photoN ? `${t("mod.gutters.photo.open")} · ${photoN}` : t("mod.gutters.photo.open")} visibleHeight={component.dockBtn} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[1], height: component.dockBtn, minWidth: component.dockBtn, paddingHorizontal: photoN ? space[3] : 0, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd }}>
-                <Icon name="camera" s={sizes.iconMd} color={c.ink} />
-                {photoN ? <T v="caption" w="semibold">{photoN}</T> : null}
-              </Press>
+              {/* #4792 (founder 19.12: «кнопки… овальные»): the shared IconButton, as «⋯» and «‹» — a square of its role; the photos' count is its round corner count */}
+              <IconButton icon="camera" label={photoN ? `${t("mod.gutters.photo.open")} · ${photoN}` : t("mod.gutters.photo.open")} badge={{ n: photoN }} testID="draw-photos-btn" onPress={() => setPhotoSheet(true)} />
             </View>
           ) : null}
           {canSave ? (
