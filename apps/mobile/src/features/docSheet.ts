@@ -194,6 +194,8 @@ table.flush td.n:first-child { white-space: normal; }
 table.po col.rc { width: ${mm(C.received + D.cellPadHMm * 2)}; }
 /* Qty and Item together end where the right half of the page starts — the SKU column stands on the line of the right-hand block above */
 table.po col.it { width: ${mm(half - C.qty)}; }
+/* issue 4985: with prices (always now) the Price and Amount columns take the room — the item column gives it up, the «Pack» word keeps its width */
+table.po.priced col.it { width: auto; }
 /* the work family: lines to write on by hand (the purchase order's «Received») */
 .recv { display: grid; grid-template-columns: 1fr 1fr; column-gap: ${mm(D.colGapMm)}; row-gap: ${mm(D.blockTopMm)}; }
 .recv .ln { height: ${mm(D.sigLineMm)}; border-bottom: ${pt(D.rulePt)} solid ${ink}; }

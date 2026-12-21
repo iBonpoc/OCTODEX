@@ -1,13 +1,15 @@
 /**
  * The purchase order as a printable page (docs/specs/37 §6) → PDF via saveEstimatePdf. The supplier is in the US: the
  * order is in English (spec 36 №19, PRD 11 §7.5) — this function takes the language, never the app's translator. The
- * client's name is not printed: the job's number and the street are enough (PRD 11 §15 №3). Prices only when the
- * office asked for them (print_prices) and only from who sees costs. Money through the engine (orderCostCents).
+ * client's name is not printed: the job's number and the street are enough (PRD 11 §15 №3). #4985 (founder 20.12, #4912): the
+ * prices are always printed (no «print prices» switch) — from who sees costs: a pack's price and the line's sum before tax, a line
+ * without a price says «—» and «N items not priced» under the sums; Subtotal · Tax at the order's rate · Total — `poTotals` (engine).
  */
-import { orderCostCents } from "@octo/estimating-engine";
+import { orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
 import type { PortalData } from "@/cloud/portal";
 import type { DB, PurchaseOrder } from "@/data/types";
 import { tFor, type DocLang } from "@/i18n/translate";
+import { poTaxPpm } from "./purchaseOrderRows";
 import { docDay, docMoney, docPageLabel, type DocOpts } from "./docPdf";
 import { block, esc, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, sumsList, telLink, type SheetRow } from "./docSheet";
 
@@ -20,11 +22,11 @@ const dayWithWeekday = (ymd: string) => `${new Intl.DateTimeFormat("en-US", { we
  * (Qty «12 ea» · Item · SKU · Pack · Received ☐), prices only as before, the note, and «Received» — lines to fill in by hand.
  * In English for a US supplier; no client's name (PRD 11 §15 №3); money through the engine.
  */
-export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"], opts: DocOpts & { lang: DocLang }): string {
+export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"], opts: DocOpts & { lang: DocLang; /** who sees costs — the prices and sums (#4985) */ prices: boolean }): string {
   const t = tFor(opts.lang);
   const job = o.jobId ? db.jobs.find((j) => j.id === o.jobId) : undefined;
   const sup = o.supplierId ? (db.suppliers ?? []).find((s) => s.id === o.supplierId) : undefined;
-  const prices = o.printPrices && o.lines.every((l) => l.costCents !== undefined);
+  const prices = opts.prices;
   const pickup = o.fulfillment === "pickup";
   const key = o.neededOn
     ? keyBlock({ label: pickup ? t("doc.po.pickupBy") : t("doc.po.deliverBy"), fig: dayWithWeekday(o.neededOn) })
@@ -47,14 +49,25 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
       `${esc(l.name)}${l.note ? `<div class="d">${esc(l.note)}</div>` : ""}`,
       esc(l.supplierSku ?? ""),
       l.checkPack ? `<span class="s">${esc(t("doc.po.checkPack"))}</span>` : "",
-      ...(prices ? [docMoney(l.costCents!), docMoney(orderCostCents([{ qty: l.qty, costCents: l.costCents! }]))] : []),
+      ...(prices ? (l.costCents !== undefined ? [docMoney(l.costCents), docMoney(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))] : ["—", "—"]) : []),
       `<span class="box"></span>`,
     ],
   }));
-  const total = prices ? orderCostCents(o.lines.map((l) => ({ qty: l.qty, costCents: l.costCents! }))) : undefined;
+  const rate = poTaxPpm(o);
+  const sums = prices ? poTotals(o.lines, rate) : undefined;
+  const unpriced = sums && sums.unpriced > 0 ? `<div class="s">${esc(t("po.tax.pdfUnpriced", { n: sums.unpriced }))}</div>` : "";
   const items = block(
     t("doc.po.items", { n: o.lines.length }),
-    sheetTable({ cols, head, rows, num: 0, numCols: prices ? [0, 4, 5] : [0], cls: "flush po" }) + (total !== undefined ? sumsList([{ label: t("po.pdf.total"), value: docMoney(total), grand: true }]) : ""),
+    sheetTable({ cols, head, rows, num: 0, numCols: prices ? [0, 4, 5] : [0], cls: prices ? "flush po priced" : "flush po" }) + (sums
+        ? sumsList(
+            [
+              { label: t("po.tax.subtotal"), value: docMoney(sums.subtotalCents) },
+              { label: t("po.tax.line", { rate: ppmToPctText(rate) }), value: docMoney(sums.taxCents) },
+              { label: t("po.tax.total"), value: docMoney(sums.totalCents), grand: true },
+            ],
+            unpriced,
+          )
+        : ""),
     "flow",
   );
   const note = o.note?.trim() ? block(t("doc.notes"), `<div class="txt">${esc(o.note)}</div>`) : "";

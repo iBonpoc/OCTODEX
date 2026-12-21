@@ -17,6 +17,7 @@ import { estimateView } from "@/features/estimateStatus";
 import { StatusChip } from "@/ui/controls";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen } from "@/ui/templates/ObjectScreen";
+import { viewHelp } from "./viewHelp";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import type { MeasurementRow } from "../canvas/model";
 import { otherEstimates } from "../estimateLink";
@@ -58,6 +59,8 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
     // #4677 (the leader's answer (б), #4660 «меньше слов»): the job has an estimate, only not from this measurement — no word («No estimate
     // from it» argued with the EST on screen); «Сделать смету» puts the measurement into it (#3027)
     : v.state !== "unlinked" && otherEstimates(db, m).length ? undefined
+    // #4795 (founder 19.12: «Черновик | Замер · ◌ Черновик»): a draft with no lead, client or address is titled «Черновик» already — the word once
+    : v.state === "unlinked" && !client && !lead && !where ? undefined
     : { name: "neutral" as const, label: t(v.state === "unlinked" ? "mod.gutters.list.draft" : "mod.gutters.list.s.noEstimate"), ...(v.state === "unlinked" ? { draft: true } : {}) };
   // what changed since the estimate — in «⌄» (one line of state on top, not a row of chips)
   const flags = [
@@ -83,6 +86,8 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
       <ObjectScreen<S>
         testID="view"
         back={back}
+        // #4925 (founder #5014; DS Б7): the measurement's «?» in four parts, a tech's without the prices
+        help={viewHelp(t, store.role)}
         header={{
           testID: "view-head",
           title,
