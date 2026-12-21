@@ -20,7 +20,7 @@ import { ViewTabs } from "../viewTabs";
 import { T } from "../primitives";
 import { CreateButton, MoreButton, TemplateFrame } from "./parts";
 import { SECOND_KEY, moreItems, objectColumns, objectContactShown, objectStepPlace, templateLayout } from "./templateRules";
-import type { CreateAction, MainAction, MoreAction } from "./types";
+import type { CreateAction, MainAction, MoreAction, TemplateHelp } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
 import { useDevice } from "@/theme/ThemeProvider";
 
@@ -90,6 +90,8 @@ export interface ObjectScreenProps<S extends string> {
   /** the showcase frame instead of the Screen */
   preview?: boolean;
   testID: string;
+  /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
+  help?: TemplateHelp;
 }
 
 export function ObjectScreen<S extends string>(p: ObjectScreenProps<S>) {
@@ -221,6 +223,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
     <Screen
       footer={bar ?? undefined}
       footerFlush={!!p.cardBar && bar === p.cardBar}
+      help={p.help}
       side={side ?? (room ? { node: null, testID: `${p.testID}-room`, empty: true } : undefined)}
       testID={p.testID}
       title={p.header.title}

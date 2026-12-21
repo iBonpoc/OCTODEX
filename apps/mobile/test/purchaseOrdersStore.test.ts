@@ -52,6 +52,8 @@ vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: ()
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { DEFAULT_PO_TAX_PPM } from "@octo/estimating-engine";
+import { poToRow } from "../src/features/purchaseOrderRows";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Estimate, Job, PurchaseOrder } from "../src/data/types";
@@ -134,6 +136,16 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     expect(orders(r)).toHaveLength(1);
     await tick();
     expect(server.sends.map((s) => s.op.k)).toEqual(["po.save"]);
+  });
+  it("#4985 a new order from a job carries the tax rate (10.25 %) — on the phone and in the row the server gets", async () => {
+    const r = await signedIn();
+    const [id] = valueOf(r).makeJobOrders(JOB).ids;
+    await settle();
+    expect(orders(r).find((o) => o.id === id)?.taxRatePpm).toBe(DEFAULT_PO_TAX_PPM);
+    await tick();
+    const sent = server.sends.find((x) => x.op.k === "po.save")!.op as unknown as { order: PurchaseOrder };
+    expect(sent.order.taxRatePpm).toBe(DEFAULT_PO_TAX_PPM);
+    expect(poToRow(sent.order, "c1").tax_rate_ppm).toBe(102500);
   });
   it("send: the supplier's snapshot, revision 1, sent; a closed or empty order is not sent", async () => {
     const r = await signedIn();

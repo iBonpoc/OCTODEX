@@ -35,6 +35,7 @@ import { StatGrid, StatTile } from "@/ui/statTile";
 import { Card, RowView } from "@/ui/surfaces";
 import { OverviewScreen } from "@/ui/templates";
 import type { Visit } from "@/data/types";
+import { useHelp } from "@/features/help/useHelp";
 
 /** «Получено» (folded under «Подробнее»): the main number of the period, columns by days / weeks, the change against the span before */
 function Received({ period, idx }: { period: Period; idx: ReceivedIndex }) {
@@ -107,6 +108,7 @@ const CREW_MAX = 6;
 export default function Today() {
   useTick();
   const { t, time, day: dayOf, moneyWhole, tn, duration } = useI18n();
+  const help = useHelp("home");
   const { db, role, rejectedOps, mode } = useStore();
   const header = useHomeHeader();
   const [period, setPeriod] = usePersistentState<Period>("octo.todayPeriod.v1", "today");
@@ -283,6 +285,7 @@ export default function Today() {
 
   return (
     <OverviewScreen
+      help={help}
       testID="today"
       title={t("nav.home")}
       greeting={header.greeting}

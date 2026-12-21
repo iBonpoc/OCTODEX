@@ -26,6 +26,6 @@ describe("billRights — the money of a contract is the office's", () => {
   });
   it("the job lines open for editing only by canEditJobMoney", () => {
     const s = src("features/JobLinesBlock.tsx");
-    expect(s).toMatch(/const editable = linesEditable\(job\) && canEditJobMoney\(store\.role\);/);
+    expect(s).toMatch(/const editable = (!foreign && )?linesEditable\(job\) && canEditJobMoney\(store\.role\);/);
   });
 });

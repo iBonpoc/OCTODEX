@@ -58,6 +58,12 @@ export function useAttentionVerbs() {
         const phone = v ? visitContext(db, v).customer?.phone?.replace(/[^\d+]/g, "") : undefined;
         return phone ? { label: t("visit.call"), onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => undefined) } : undefined;
       }
+      // #4989 п.3: «депозит не оплачен — свяжитесь» — a call to the estimate's client (no phone — the row opens the estimate)
+      case "deposit": {
+        const e = db.estimates.find((x) => x.id === it.refId);
+        const phone = e ? db.customers.find((x) => x.id === e.customerId)?.phone?.replace(/[^\d+]/g, "") : undefined;
+        return phone ? { label: t("visit.call"), onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => undefined) } : undefined;
+      }
       // «Просмотрено» (docs/specs/08 §8): the card goes, the items stay «not done» in the visit's history; «Отменить» 5 s
       case "visitMissed":
         return { label: t("chk2b.reviewed"), onPress: () => toast.show(online ? t("chk2b.reviewedToast") : t("offline.queued"), reviewVisitMissed(it.refId)) };
@@ -88,6 +94,7 @@ const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
   schedule: "calendar",
   visitNoShow: "calendar",
   late: "phone",
+  deposit: "phone",
   visitMissed: "check",
   photoFailed: "refresh",
 };
@@ -273,7 +280,8 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
           const phone = visit ? client?.phone : (who?.phone ?? lead?.phone);
           const tel = telHref(phone);
           const sms = visit && cleanPhone(phone) ? smsWithBody(cleanPhone(phone)!, lateSms(db, client?.id)) : "";
-          const v = it.kind === "late" ? undefined : verb(it);
+          // #4989 п.3: the deposit's «Позвонить» is the row's own phone (the estimate's client) — not a second button beside it (rule 34)
+          const v = it.kind === "late" || it.kind === "deposit" ? undefined : verb(it);
           const actions: IconAction[] = [
             ...(tel ? [{ icon: "phone" as IconKey, a11y: `${t("visit.call")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `triage-call-${it.id}` }] : []),
             ...(sms ? [{ icon: "sms" as IconKey, a11y: `${t("contact.sms")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(sms).catch(() => undefined), testID: `triage-sms-${it.id}` }] : []),

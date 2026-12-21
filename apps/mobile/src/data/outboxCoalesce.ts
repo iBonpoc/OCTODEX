@@ -18,6 +18,7 @@ import type { Op } from "@/cloud/ops";
 import { createdOf, refsOf, uuidsOf } from "./outboxDeps";
 import { sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { carriesCosts } from "./priceGroup";
+import { mergeTouched } from "./recordOverlay";
 
 const lower = (xs: Iterable<string>) => new Set([...xs].map((x) => x.toLowerCase()));
 /** every id an op names (made, own, referred to) */
@@ -70,12 +71,19 @@ export function coalesced(older: OwnedItem, newer: OwnedItem): OwnedItem {
   if (older.op.k === "catalog.groupPrice" && newer.op.k === "catalog.groupPrice") {
     const o = older.op;
     // the item of the older (the group's write is checked against that item's row: what the phone saw is about it)
-    return { ...newer, op: { ...newer.op, itemId: o.itemId, expectedPriceCents: o.expectedPriceCents, expectedCostCents: o.expectedCostCents, expectedTaxBps: o.expectedTaxBps, expectedMarkupBps: o.expectedMarkupBps } };
+    return withTouched({ ...newer, op: { ...newer.op, itemId: o.itemId, expectedPriceCents: o.expectedPriceCents, expectedCostCents: o.expectedCostCents, expectedTaxBps: o.expectedTaxBps, expectedMarkupBps: o.expectedMarkupBps } }, older, newer);
   }
   const ids = (o: OwnedItem) => [...(o.made ?? []), ...(o.op.k === "module.op" ? o.op.made ?? [] : [])];
   const made = [...lower([...ids(older), ...ids(newer)])];
   const op = newer.op.k === "module.op" && made.length ? { ...newer.op, made } : newer.op;
   // #808 (spec 85): folded into a change that waits for its module — it waits too (else sent, refused and parked again)
   const park = older.parked ? { parked: true as const, ...(older.parkedFor !== undefined ? { parkedFor: older.parkedFor } : {}) } : {};
-  return { ...newer, op, ...(made.length ? { made } : {}), ...park };
+  return withTouched({ ...newer, op, ...(made.length ? { made } : {}), ...park }, older, newer);
+}
+
+/** #5001: the folded item holds the records of both (recordOverlay); one of them unknown — unknown */
+function withTouched(item: OwnedItem, older: OwnedItem, newer: OwnedItem): OwnedItem {
+  const { touched: _t, ...rest } = item;
+  const touched = mergeTouched(older.touched, newer.touched);
+  return touched ? { ...rest, touched } : rest;
 }
