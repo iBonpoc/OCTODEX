@@ -60,10 +60,15 @@ describe("#4934 п.10: the toast says the price sheet opens next — only when i
     expect(seriesAfterMake(madeSummary([item("a")]), 1)).toBe(true);
   });
   it("the words: short, one line — how many, then the prices one by one; the banner's hint says it beforehand", () => {
-    expect(ru("mod.gutters.view.madeThen", { n: 6 })).toBe("Создано 6 · дальше — цены по очереди");
-    expect(ru("mod.gutters.view.madeThenOffline", { n: 6 })).toBe("Без сети: создано 6 · дальше — цены");
+    expect(ru("mod.gutters.view.madeThen", { n: 6 })).toBe("Создано 6 · ставим цены");
+    expect(ru("mod.gutters.view.madeThenOffline", { n: 6 })).toBe("Без сети · ставим цены");
     expect(ru("mod.gutters.pr.makeNHint")).toMatch(/откроем цены по очереди/);
     expect(ru("mod.gutters.pr.makeNHintAll")).not.toMatch(/по очереди/);
+  });
+  it("one line of the toast in every language (≤ 26 signs with a two-digit count)", () => {
+    for (const lang of ["ru", "en", "es"] as const) {
+      for (const k of ["mod.gutters.view.madeThen", "mod.gutters.view.madeThenOffline"] as const) expect(translate(lang, k, { n: 12 }).length).toBeLessThanOrEqual(26);
+    }
   });
   it("without the network the sheet opens too — said as well (code-review #4934)", () => {
     expect(seriesAfterMake(madeSummary([item("a", true)]), 0)).toBe(true);
