@@ -8,6 +8,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
@@ -239,7 +240,7 @@ export function ClientOverview({ c, f, onSection, withNow }: {
               subtitle={[j.title, t(jobStatusView[j.status].label), jobVisitLine(f.visits, j, t), r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
               subtitleLines={2}
               // rule 31 (founder 13.12: «в обзорах можно не делать центы»): whole dollars on the overview
-              value={office ? moneyWhole(j.amountCents) : undefined}
+              value={office ? cashOr(foreignJob(db, j.id), j.amountCents, moneyWhole) : undefined}
               onPress={() => router.push(`/job/${j.id}`)}
             />
           ))}
@@ -381,7 +382,7 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
           kicker={t("proto.client.now")}
           status={{ status: estView[n.estimate.status].s, label: t(estView[n.estimate.status].l), draft: estView[n.estimate.status].d }}
           title={n.estimate.title || n.estimate.number || t("cc.kind.estimate")}
-          sub={[n.estimate.number, f.office ? moneyWhole(n.estimate.totalCents) : null, n.estimate.sentAt ? day(n.estimate.sentAt) : null].filter(Boolean).join(" · ")}
+          sub={[n.estimate.number, f.office ? cashOr(isForeign(n.estimate), n.estimate.totalCents, moneyWhole) : null, n.estimate.sentAt ? day(n.estimate.sentAt) : null].filter(Boolean).join(" · ")}
           main={main}
           onPress={() => router.push(`/estimate/${n.estimate.id}`)}
         />
@@ -546,8 +547,8 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
       // the sum in the name's own line (#3033), so the visits' line under it is not cut on 390
       valueTop
       // #3072: a job without a price is «Без цены», not «$0.00» (reads as «free»)
-      value={office ? (j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")) : undefined}
-      valueMark={!j.amountCents}
+      value={office ? (foreignJob(db, j.id) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")) : undefined}
+      valueMark={!foreignJob(db, j.id) && !j.amountCents}
       onPress={() => router.push(`/job/${j.id}`)}
     />
   );
@@ -569,8 +570,8 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
               subtitle={[j.title, r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ") || undefined}
               status={{ status: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) }}
               figureRight
-              value={j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")}
-              valueMark={!j.amountCents}
+              value={foreignJob(db, j.id) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")}
+              valueMark={!foreignJob(db, j.id) && !j.amountCents}
               onPress={() => router.push(`/job/${j.id}`)}
             />
           ))}
@@ -613,7 +614,7 @@ export function ClientEstimates({ f }: { f: ClientFacts }) {
               title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
               subtitle={[e.title, e.sentAt ? day(e.sentAt) : null].filter(Boolean).join(" · ") || undefined}
               figureRight
-              value={moneyWhole(e.totalCents)}
+              value={cashOr(isForeign(e), e.totalCents, moneyWhole)}
               status={{ status: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />

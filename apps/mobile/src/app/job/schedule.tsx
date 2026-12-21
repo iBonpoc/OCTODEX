@@ -4,6 +4,7 @@ import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { useStore } from "@/data/store";
+import { jobSumText } from "@/features/foreignDeal";
 import { useI18n } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { NotifySheet, useVisitForm, VisitFormFields } from "@/features/VisitForm";
@@ -71,7 +72,7 @@ export default function ScheduleJob() {
       <Card>
         <T v="heading">{job.title}</T>
         <T v="title" tabular>
-          {money(job.amountCents)}
+          {jobSumText(db, job, money)}
         </T>
         {already.length ? (
           <T v="caption" tone="mut">

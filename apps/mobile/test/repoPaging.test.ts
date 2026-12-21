@@ -141,6 +141,28 @@ describe("loadCompanyDB: a company with more than 1000 rows", () => {
     expect(db.customers.filter((c) => c.tagIds?.length).length).toBe(1200);
   });
 
+  const order = (t: string) => calls.find((c) => c.table === t)?.order.join();
+  it("#4994 a lead's budget comes from lead_budgets; leads.budget_cents only while that table is not there", async () => {
+    rows.leads = [
+      { id: "l1", company_id: CO, contact_name: "Own", status: "new", budget_cents: null },
+      { id: "l2", company_id: CO, contact_name: "Another's", status: "new", budget_cents: null },
+    ];
+    // RLS gave this user only his own lead's budget: the other lead has none
+    rows.lead_budgets = [{ lead_id: "l1", company_id: CO, budget_cents: 70000 }];
+    let db = await loadCompanyDB(CO, "u1");
+    expect(db.leads.find((l) => l.id === "l1")?.budgetCents).toBe(70000);
+    expect(db.leads.find((l) => l.id === "l2")?.budgetCents).toBeUndefined();
+    expect(order("lead_budgets")).toBe("lead_id");
+    // before the migration: no table — the old column, as before
+    rows.leads[1]!.budget_cents = 50000;
+    failFrom = { table: "lead_budgets", page: 0, status: 404, code: "PGRST205", message: "no table" };
+    db = await loadCompanyDB(CO, "u1");
+    expect(db.leads.find((l) => l.id === "l2")?.budgetCents).toBe(50000);
+    // any other failure is not «no table»: the read fails (retried), it does not fall back to the old column
+    failFrom = { table: "lead_budgets", page: 0, status: 503, code: "PGRST002", message: "not now" };
+    await expect(loadCompanyDB(CO, "u1")).rejects.toThrow("not now");
+  });
+
   it("every read of the company is paged (except one-row reads and the 50 latest notices)", async () => {
     await loadCompanyDB(CO, "u1");
     const unpaged = [...new Set(calls.filter((c) => !c.range).map((c) => c.table))].sort();

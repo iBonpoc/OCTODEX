@@ -200,6 +200,13 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
 const activityRowsOf = (companyId: string, cols: string) =>
   pages<Row>(() => supabase.from("activities").select(cols).eq("company_id", companyId).is("deleted_at", null), [{ col: "at", asc: false }, { col: "id", asc: false }], 2000);
 
+/** #4986: add a reader's rows of other people's deals to a table's rows — the table's own row (same key) wins */
+export function mergeForeign(to: Row[], more: Row[], keyOf: (r: Row) => string = (r) => String(r.id)): void {
+  if (!more.length) return;
+  const have = new Set(to.map(keyOf));
+  for (const r of more) if (!have.has(keyOf(r))) to.push(r);
+}
+
 export async function loadCompanyDB(companyId: string, userId: string): Promise<DB> {
   // every read of the company goes page by page (a company can have more than 1000 clients, contacts, …)
   const live = <T,>(table: string, cols = "*", order = byId) =>
@@ -220,7 +227,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       live<Row>("estimate_versions", "id, estimate_id, totals, sent_at, locked_at, calc_inputs, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, template_id, row_version"),
       live<Row>("estimate_options", "id, version_id, name, position, created_at, discount_mode, discount_value"),
       live<Row>("estimate_line_items", "id, option_id, name, quantity, line_total_cents, is_optional, client_visible, position, taxable"),
-      every<Row>("estimate_approvals", "estimate_id, option_id, signer_name, channel, selection, signature_svg, signed_at, party, signer_user_id, signer_title, signer_his, method, decision, version_id"),
+      every<Row>("estimate_approvals", "id, estimate_id, option_id, signer_name, channel, selection, signature_svg, signed_at, party, signer_user_id, signer_title, signer_his, method, decision, version_id"),
       live<Row>("invoices"),
       live<Row>("payments"),
       // wave П-1: customer_id is new — on a database without the migration read the old columns (preview of a PR)
@@ -250,6 +257,35 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
         .catch(orNoTable),
       every<Row>("estimate_version_costs", "version_id, margin_pct", key("version_id")).catch(orNoTable),
     ]);
+  // #4986: a salesman reads other people's deals without money — the rows the tables no longer give him come from the
+  // server's readers (public.sales_foreign_*: (id, doc) without the money keys; nothing for anyone but a salesman). The
+  // table's own row wins (his deal); a reader's row is marked: its record shows «—», never $0, and is not changed.
+  // A server before the migration has no readers (PGRST202): none — the tables gave him everything then.
+  let readersOn = false;
+  const foreign = (fn: string): Promise<Row[] | null> =>
+    pages<Row>(() => supabase.rpc(fn, { p_company_id: companyId }), key("id"))
+      .then((rows) => rows.map((r) => r.doc as Row))
+      .catch((e: unknown) => {
+        if ((e as { code?: string } | null)?.code === "PGRST202") return null;
+        throw e;
+      });
+  const salesman = mems.find((m) => m.user_id === userId)?.role === "sales";
+  const none = Promise.resolve([] as Row[]);
+  // the server has the readers (a salesman and a migrated base): only then is another's estimate «without money» here
+  const [fJobs, fVersions, fOptions, fLines, fApprovals, fJobLines, fJobTags, fValues, fActivities] = await Promise.all(
+    ["sales_foreign_jobs", "sales_foreign_estimate_versions", "sales_foreign_estimate_options", "sales_foreign_estimate_line_items",
+      "sales_foreign_estimate_approvals", "sales_foreign_job_line_items", "sales_foreign_job_tags", "sales_foreign_job_field_values",
+      "sales_foreign_activities"].map((fn) => (salesman ? foreign(fn) : none)),
+  ).then((all) => {
+    readersOn = salesman && all.every((x) => x !== null);
+    return all.map((x) => x ?? []);
+  });
+  const foreignJobIds = new Set(fJobs!.map((r) => s(r.id)));
+  mergeForeign(jobs, fJobs!);
+  mergeForeign(versions, fVersions!);
+  mergeForeign(options, fOptions!);
+  mergeForeign(lines, fLines!);
+  mergeForeign(approvals, fApprovals!);
   // spec 35 §4е (step 2): the client links are not in the estimate row any more — the office side gets them here, a tech
   // gets none. A server before that migration has no such function (PGRST202): the row's public_token, as before; any
   // other failure fails the load (a list without links would make the office's next send add a needless one)
@@ -270,12 +306,14 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const jobTypeRows = await every<Row>("job_types", "id, seed_key, name, position, archived_at").catch(() => [] as Row[]);
   // wave П-2a: tags and own lines of jobs (RLS: what the job's reader sees); empty before the migration
   const jobTagRows = await every<Row>("job_tags", "job_id, tag_id", key("job_id", "tag_id")).catch(() => [] as Row[]);
+  mergeForeign(jobTagRows, fJobTags!, (r) => `${s(r.job_id)}:${s(r.tag_id)}`);
   // wave П-2b: events and days off (RLS: the office all, a tech his own and the company's), own fields; empty before the migration
   const [eventRows, fieldRows, valueRows] = await Promise.all([
     live<Row>("calendar_events", "id, kind, user_id, title, description, starts_at, ends_at, all_day").catch(() => [] as Row[]),
     every<Row>("custom_fields", "id, entity, label, type, options, group_name, searchable, position, archived_at").catch(() => [] as Row[]),
     live<Row>("custom_field_values", "id, field_id, entity_id, value").catch(() => [] as Row[]),
   ]);
+  mergeForeign(valueRows, fValues!);
   // wave 7б-1: my personal settings (RLS: only my own row); no row or no table yet → the defaults
   const prefRows = await pages<Row>(() => supabase.from("member_prefs").select("plan_show_done").eq("company_id", companyId).eq("user_id", userId), key("user_id")).catch(() => [] as Row[]);
   const prefs: MemberPrefs = { planShowDone: prefRows[0]?.plan_show_done === true };
@@ -427,7 +465,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     id: s(r.id), fieldId: s(r.field_id), entityId: s(r.entity_id), value: r.value as CustomFieldValue["value"],
   }));
   const jobLineRows = await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
-  const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
+  mergeForeign(jobLineRows, fJobLines!);
+  const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadBudgets, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
     q<Row>(supabase.from("companies").select("*").eq("id", companyId)),
     // EIN: owner/admin only — others get nothing
     q<Row>(supabase.from("company_secrets").select("ein").eq("company_id", companyId)).catch(() => [] as Row[]),
@@ -436,6 +475,9 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     live<Row>("notes"),
     // lead cost: owner/admin/office only — others get nothing
     live<Row>("lead_costs", "lead_id, cost_cents", key("lead_id")).catch(() => [] as Row[]),
+    // #4994: the client's budget of a lead — RLS gives owner/admin/office all, anyone else only his own leads' (sales see
+    // every lead, not every budget); no table yet (only then) — leads.budget_cents is read as before
+    live<Row>("lead_budgets", "lead_id, budget_cents", key("lead_id")).catch((e) => (orNoTable(e), null)),
     live<Row>("lead_contacts", "id, lead_id, name, role, phone, email").catch(() => [] as Row[]),
     // wave П-2b: the time of a task is new — without the migration the old columns are read
     live<Row>("tasks", "id, subject_type, subject_id, title, due_at, assignee_id, done_at, starts_at, ends_at, all_day, description")
@@ -457,6 +499,11 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     // #2437: the company's markup on materials — only who sees our costs reads it (RLS); none before the migration
     q<Row>(supabase.from("company_cost_settings").select("material_markup_bps").eq("company_id", companyId)).catch(orNoTable),
   ]);
+  // #4986: the journal of other people's deals without the sums (the reader); newest first, as the table's read
+  if (fActivities!.length) {
+    mergeForeign(activityRows, fActivities!);
+    activityRows.sort((a, b) => s(b.at).localeCompare(s(a.at)) || s(b.id).localeCompare(s(a.id)));
+  }
   const people = peopleByCustomer(contacts, phoneRows, emailRows);
   const gateOf = new Map(gateRows.filter((r) => r.gate_code).map((r) => [s(r.property_id), s(r.gate_code)]));
   // L2 part 2: people of leads that have no client yet (migration 20261105120000)
@@ -464,6 +511,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const tagsOfCustomer = new Map<string, string[]>();
   for (const r of customerTagRows) tagsOfCustomer.set(s(r.customer_id), [...(tagsOfCustomer.get(s(r.customer_id)) ?? []), s(r.tag_id)]);
   const costOfLead = new Map(leadCosts.map((r) => [s(r.lead_id), n(r.cost_cents)]));
+  const budgetOfLead = leadBudgets ? new Map(leadBudgets.map((r) => [s(r.lead_id), n(r.budget_cents)])) : null;
   const contactsOfLead = new Map<string, Lead["contacts"]>();
   for (const r of leadContacts) {
     const list = contactsOfLead.get(s(r.lead_id)) ?? [];
@@ -610,6 +658,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
 
   const versionOf = new Map(versions.map((v) => [s(v.id), v]));
   const marginOf = new Map(versionCosts.map((r) => [s(r.version_id), (r.margin_pct as string | null) ?? null]));
+  // #4986: another's estimate = one the server gave him through the readers (its versions or approvals), as jobs are marked
+  // from the reader set — never by a rule of the phone (a lead in the trash still makes it his on the server)
+  const foreignEstimateIds = new Set([...fVersions!, ...fApprovals!].map((r) => s(r.estimate_id)));
+  const foreignEstimate = (e: Row) => readersOn && foreignEstimateIds.has(s(e.id));
   const mappedEstimates: Estimate[] = estimates.map((e) => {
     const ver = versionOf.get(s(e.current_version_id));
     const totals = (ver?.totals ?? {}) as { total?: number; deposit?: number; marginPct?: string | null };
@@ -627,6 +679,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     const depInv = depositJob ? invoices.find((i) => i.job_id === depositJob.id && i.kind === "deposit" && i.status === "sent") : undefined;
     return {
       id: s(e.id),
+      ...(foreignEstimate(e) ? { moneyHidden: true } : {}),
       // #795: the version a save from this phone is checked against (row_version exists since the core migration)
       ...(ver && typeof ver.row_version === "number" ? { serverVersion: { versionId: s(ver.id), rowVersion: ver.row_version } } : {}),
       serviceCategoryId: (e.service_category_id as string | null) ?? undefined,
@@ -724,7 +777,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     service: (l.service_requested as string | null) ?? undefined,
     timeframe: (l.timeframe as Lead["timeframe"] | null) ?? undefined,
     timeframeDate: (l.timeframe_date as string | null) ?? undefined,
-    budgetCents: l.budget_cents == null ? undefined : n(l.budget_cents),
+    budgetCents: budgetOfLead ? budgetOfLead.get(s(l.id)) : l.budget_cents == null ? undefined : n(l.budget_cents),
     costCents: costOfLead.get(s(l.id)),
     people: peopleOfLead.get(s(l.id)),
     assigneeId: (l.assigned_to as string | null) ?? undefined,
@@ -773,6 +826,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     return a ? { contractTaxCents: n((a.selection as { tax: number }).tax) } : {};
   };
   const toJob = (j: Row): Job => ({
+    ...(foreignJobIds.has(s(j.id)) ? { moneyHidden: true } : {}),
     id: s(j.id),
     propertyId: s(j.property_id),
     // the number is its own field (wave П-1); until the screens of wave 3 show «Job JOB-0001» themselves, a job without

@@ -13,11 +13,14 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { telHref } from "./contactLinks";
 import { lateNotices, noticeTime } from "./lateNotice";
 import { companyTz } from "./scheduleSettings";
+import { cashOr, noticeCents, noticeForeign } from "./foreignDeal";
 
 export function useNoticeText() {
   const { t, money, time } = useI18n();
-  const tz = companyTz(useStore().db.company);
-  return (n: Notice) => noticeText(n, { t, money, time: (iso) => noticeTime(n, iso, tz, time) });
+  const { db } = useStore();
+  const tz = companyTz(db.company);
+  // #4986 PR-3: a notice about another person's deal of a salesman — its sum reads «—» (never the $0 it came with)
+  return (n: Notice) => noticeText(n, { t, money: (c) => cashOr(noticeForeign(db, n), c, money), time: (iso) => noticeTime(n, iso, tz, time) });
 }
 
 /** Toast when a new notice arrives (client opened / approved an estimate). Office roles only. */
@@ -91,7 +94,7 @@ export function useNoticeCard() {
           wrap
           lines={[{ text: [n.number, n.invoiceNumber, day(n.at)].filter(Boolean).join(" · ") }]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
-          value={n.totalCents ? moneyWhole(n.totalCents) : undefined}
+          value={noticeCents(db, n, n.totalCents) ? moneyWhole(n.totalCents!) : undefined}
           status={chip[kind]}
           statusBelow
           chevron={!!noticeHref(n)}
@@ -126,7 +129,7 @@ export function useNoticeCard() {
             ...(addr ? [{ text: addr, address: true }] : []),
           ]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
-          value={cents ? moneyWhole(cents) : undefined}
+          value={noticeCents(db, n, cents) ? moneyWhole(cents!) : undefined}
           // read only: the notice tells what the client did, nothing to move by hand
           status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
           statusBelow
