@@ -3,6 +3,7 @@
  * the property, leads, jobs, estimates, invoices, visits, tasks, notes, files, history. One object — one card (rule 12).
  * The contents of the old tabs (docs/specs/04 §7.3, C2b) moved here unchanged.
  */
+import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { visitWhen } from "@/features/schedule";
 import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 import { useState } from "react";
@@ -112,7 +113,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
                 lead={{ kind: "icon", icon: OBJECT_ICON.job }}
                 title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
                 when={j.title || undefined}
-                value={office ? moneyWhole(j.amountCents) : undefined}
+                value={office ? cashOr(foreignJob(db, j.id), j.amountCents, moneyWhole) : undefined}
                 status={{ tone: v.status, label: t(v.label) }}
                 onPress={() => router.push(`/job/${j.id}`)}
               />
@@ -137,7 +138,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
               lead={{ kind: "icon", icon: OBJECT_ICON.estimate }}
               title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
               when={e.title || undefined}
-              value={office ? moneyWhole(e.totalCents) : undefined}
+              value={office ? cashOr(isForeign(e), e.totalCents, moneyWhole) : undefined}
               status={{ tone: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />
