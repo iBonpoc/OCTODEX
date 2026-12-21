@@ -2600,7 +2600,7 @@ export const es: Dict = {
   "proto.visit.closeWhy": "No hay cobro en esta visita",
   "proto.visit.handOff": "Pasar a la oficina",
   "proto.visit.handOffWhy": "La oficina cobra {amount} con la factura del trabajo",
-  "proto.visit.handOffNote": "Visita firmada — la oficina cobra {amount}",
+  "proto.visit.handOffNote": "Visita firmada — la oficina cobra el pago",
   "proto.visit.handOffDone": "Pasado a la oficina",
   "proto.visit.estimateWhy": "Inspección hecha — haga el presupuesto",
   "proto.visit.doneWhy": "Inspección en el sitio — sin firma ni cobro",
@@ -7145,6 +7145,13 @@ export const es: Dict = {
   "doc.invThanks": "Gracias por su preferencia.",
   "ds.doc.view": "Vista del documento",
   "ds.doc.sample": "Documento de ejemplo",
+  // #4986 PR-3: another salesperson's deal (moneyHidden)
+  "foreign.note": "Trato de otro vendedor: los importes están ocultos; pueden cambiarlo su autor y la oficina",
+  "foreign.refused": "Es un trato de otro vendedor — pueden cambiarlo su autor y la oficina",
+  "foreign.hidden": "Importe oculto",
+  "foreign.hiddenShort": "Oculto",
+  "foreign.handOffWhy": "La oficina cobra este trabajo con su factura",
+  "foreign.visitNote": "Trabajo de otro vendedor: la firma del cliente y el pago los toman su autor y la oficina",
   // #890 PR-3 (волна 1): «?» вкладок — где я · для чего · что делать (DS Б7)
   "helpscr.home": "Su jornada: la próxima visita, lo que requiere acción (prospectos sin respuesta, presupuestos, cobros) y dónde trabajan hoy las cuadrillas. Toque una ficha para abrir su lista; «Todo» es la cola de lo que espera su paso. El calendario completo está en Calendario.",
   "helpscr.visits": "Su día: la próxima visita y luego la cola de hoy. Al salir, toque «En camino»; el botón pasa al siguiente paso de la visita. «Ruta» abre el mapa y el teléfono llama al cliente (ambos están en la próxima visita).",

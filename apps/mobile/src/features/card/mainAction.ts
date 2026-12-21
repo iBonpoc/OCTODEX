@@ -208,12 +208,15 @@ export interface EstimateFacts {
   reachable?: boolean;
   /** approved: its job already has a visit */
   jobScheduled?: boolean;
+  /** #4986 PR-3: another person's deal of a salesman (moneyHidden) — no send, sign or deposit: only «open the job» */
+  foreign?: boolean;
 }
 /**
  * draft → Send; sent → Remind (office, and who may send); awaiting_countersign → Sign (who may sign for the company); approved → Collect the
  * required unpaid deposit (anyone — a tech takes payment) else Schedule job (office) / Open job; declined → Revise.
  */
 export function estimateMain(f: EstimateFacts): MainAction | null {
+  if (f.foreign) return f.status === "approved" && f.jobScheduled ? { key: "open_job" } : null;
   switch (f.status) {
     case "draft":
       return f.canSend ? { key: "send" } : null;
@@ -242,6 +245,8 @@ export interface JobFacts {
   payableCents: number;
   /** part of the contract not invoiced yet (no invoice, or the deposit paid and the rest not billed) */
   unbilled: boolean;
+  /** #4986 PR-3: another person's deal of a salesman — no collect, invoice or close of it (the visit's own steps stay) */
+  foreign?: boolean;
 }
 /**
  * unscheduled → Schedule (office); today's visit, for the one on it → On my way → Arrived → Start → Finish visit (after the
@@ -251,6 +256,10 @@ export interface JobFacts {
  */
 export function jobMain(f: JobFacts): MainAction | null {
   if (f.status === "unscheduled") return isOffice(f.role) ? { key: "schedule" } : null;
+  if (f.foreign) {
+    const step = f.status === "done" ? null : visitStep(f.visitToday, f.role, 0);
+    return step && step.key !== "collect" ? step : null;
+  }
   if (f.status === "done") {
     if (f.payableCents > 0) return { key: "collect", cents: f.payableCents };
     return f.unbilled && canBill(f.role) ? { key: "create_invoice" } : null;
