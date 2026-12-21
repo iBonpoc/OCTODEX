@@ -18,6 +18,7 @@ import { jobOfEstimate } from "@/data/jobs";
 import { isContractKind, jobCreditCents } from "@/features/contractKind";
 import { creditLeft } from "@/features/payments/creditNote";
 import { goneId } from "./team";
+import { foreignJob } from "./foreignDeal";
 import type { DictKey } from "@/i18n";
 import { rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
 import { canOpen } from "@/nav/roles";
@@ -200,7 +201,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     if (!v.jobId) continue;
     const job = db.jobs.find((j) => j.id === v.jobId)!;
     const p = db.properties.find((x) => x.id === job.propertyId);
-    out.push(noShowCard(v, db.customers.find((c) => c.id === p?.customerId)?.name ?? "", job.amountCents));
+    out.push(noShowCard(v, db.customers.find((c) => c.id === p?.customerId)?.name ?? "", foreignJob(db, job.id) ? undefined : job.amountCents));
   }
   for (const l of db.leads) {
     if (!canSeeLead(role, db.me, l)) continue;
@@ -344,7 +345,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   const deposits = new Map<string, AttentionItem>();
   const depositInvoices = new Set<string>();
   for (const e of office3 ? db.estimates : []) {
-    if ((e.status !== "sent" && e.status !== "approved") || !((e.depositCents ?? 0) > 0)) continue;
+    if (e.moneyHidden || (e.status !== "sent" && e.status !== "approved") || !((e.depositCents ?? 0) > 0)) continue; // #4986: not his deal
     // a cancelled job counts too (review of 11075ca): its money stays in it, never a line back on the estimate
     const job = jobOfEstimate(db, e.id);
     const inv = e.status === "approved" && job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
@@ -372,6 +373,8 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   }
   const office = role === "director" || role === "dispatcher";
   for (const e of db.estimates) {
+    // #4986 PR-3: another person's deal of a salesman — not his to remind, sign or collect (the author and the office have it)
+    if (e.moneyHidden) continue;
     const c0 = db.customers.find((x) => x.id === e.customerId);
     const who = c0?.name ?? "";
     // the client signed → «sign the contract», only for those who may sign for the company
@@ -449,8 +452,13 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   out.push(...priceRecalcItems(db, role, now, extra.mode));
   // #2097: a reason the office put off («Позже») is not shown — nor counted — until its day; then it is back by itself
   // #4312: the lead's «напомнить» goes whenever its estimate has the card — in any order the items were built
-  return out.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort((a, b) => b.score - a.score);
+  // #4986 PR-3: a job of another person's deal of a salesman keeps its card (a visit, the plan) — without a sum (it is not real there)
+  const shown = out.map((x) => (x.amountCents !== undefined && JOB_KINDS.has(x.kind) && foreignJob(db, x.refId) ? { ...x, amountCents: undefined } : x));
+  return shown.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort((a, b) => b.score - a.score);
 }
+
+/** the kinds whose refId is a job */
+const JOB_KINDS: ReadonlySet<AttentionKind> = new Set(["schedule", "jobDone", "jobNotInvoiced"]);
 
 /** #1807: below an estimate without a reply (700 +) and an inspection without an estimate (680): a price, not a client */
 export const PRICE_RECALC_SCORE = 650;

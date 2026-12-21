@@ -1,3 +1,4 @@
+import { estimateListAmount } from "@/features/estimateDoc";
 import { useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
@@ -34,7 +35,7 @@ export default function FigureScreen() {
   const total =
     f === "received" ? money(items.payments.reduce((s, x) => s + x.amountCents, 0))
     : f === "awaiting" ? money(invoiceList(db, "owed").owedCents)
-    : f === "signed" ? money(items.estimates.reduce((s, e) => s + e.totalCents, 0))
+    : f === "signed" ? money(items.estimates.reduce((s, e) => s + estimateListAmount(e).cents, 0))
     : null;
   const columns = items.leads.length ? LEAD_COLUMNS : items.estimates.length ? EST_COLUMNS : items.payments.length ? PAY_COLUMNS : INV_COLUMNS;
   return (

@@ -9,7 +9,7 @@ const mem = new Map<string, string>();
 let writes = 0;
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async (k: string) => mem.get(k) ?? null, setItem: async (k: string, v: string) => { writes++; mem.set(k, v); } } }));
 import { MODULE_CHOICES as ch, newDsAttrs, newRunAttrs } from "../src/modules/gutters/settings";
-import { adopt, dsFor, likeElement, newDirty, loadDefaults, NEW_DEFAULTS_KEY, patchDs, patchRun, prune, pruneStored, putDefaults, readDefaults, resetKind, runFor, storeDefaults, type NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
+import { adopt, adoptKept, dsFor, likeElement, newDirty, loadDefaults, NEW_DEFAULTS_KEY, patchDs, patchRun, prune, pruneStored, putDefaults, readDefaults, resetKind, runFor, storeDefaults, type NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
 
 describe("new objects of one drawing", () => {
   it("none set: the company's defaults, the story drawn now", () => {
@@ -124,5 +124,23 @@ describe("one window for one and for new ones (#2987, founder 27.11)", () => {
     expect(newDirty(now, now)).toBe(false);
     expect(newDirty(patchRun(ch, now, { color: "brown" }), now)).toBe(true);
     expect(newDirty(resetKind(now, "run"), now)).toBe(true);
+  });
+});
+
+describe("#4996: kept with the measurement — what the screen takes when the measurement is known (adoptKept)", () => {
+  const A: NewDefaults = { run: { ...newRunAttrs(ch, 1), size: "6" } };
+  const B: NewDefaults = { ds: { ...(newDsAttrs(ch) as NonNullable<NewDefaults["ds"]>), shape: "round" } };
+  it("the measurement's own (another phone set it): taken, nothing written; the phone's old entry dropped", () => {
+    expect(adoptKept({}, A, undefined)).toEqual({ nd: A, write: false, dropPhone: false });
+    expect(adoptKept({}, A, B)).toEqual({ nd: A, write: false, dropPhone: true });
+  });
+  it("none in the measurement, the phone's old entry: moved into the measurement once, the entry dropped", () => {
+    expect(adoptKept({}, undefined, B)).toEqual({ nd: B, write: true, dropPhone: true });
+  });
+  it("a choice made on the screen before (a new drawing): it wins and is written", () => {
+    expect(adoptKept(B, A, undefined)).toEqual({ nd: B, write: true, dropPhone: false });
+  });
+  it("nothing anywhere: the company's defaults, nothing written", () => {
+    expect(adoptKept({}, undefined, undefined)).toEqual({ nd: {}, write: false, dropPhone: false });
   });
 });

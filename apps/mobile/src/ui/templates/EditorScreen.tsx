@@ -17,7 +17,7 @@ import { MoreButton, TemplateFrame } from "./parts";
 import { stepLeaves } from "./leaveGuard";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { SECOND_KEY, moreItems, templateLayout } from "./templateRules";
-import type { MainAction, MoreAction } from "./types";
+import type { MainAction, MoreAction, TemplateHelp } from "./types";
 
 export interface EditorScreenProps {
   title: string;
@@ -39,6 +39,8 @@ export interface EditorScreenProps {
   onScrollBegin?: () => void;
   preview?: boolean;
   testID: string;
+  /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
+  help?: TemplateHelp;
 }
 
 export function EditorScreen(p: EditorScreenProps) {
@@ -76,7 +78,7 @@ export function EditorScreen(p: EditorScreenProps) {
           {body}
         </TemplateFrame>
       ) : (
-        <Screen testID={p.testID} title={p.title} head={{ kind: "editor", state: p.state }} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={layout.bottom.includes("main") ? step : undefined}>
+        <Screen testID={p.testID} help={p.help} title={p.title} head={{ kind: "editor", state: p.state }} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={layout.bottom.includes("main") ? step : undefined}>
           {body}
         </Screen>
       )}

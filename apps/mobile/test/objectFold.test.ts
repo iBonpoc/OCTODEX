@@ -36,7 +36,7 @@ describe("«⌄» panel (#4259)", () => {
     expect(seeCosts({ costsVisible: true }, "tech", "demo")).toBe(false);
     expect(seeCosts({ costsVisible: true }, "director", "demo")).toBe(true);
     const src = readFileSync(join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
-    expect(src).toMatch(/const margin = seeCosts\(db, store\.role, store\.mode\) \? marginView\(e\) : null;/);
+    expect(src).toMatch(/const margin = (!foreign && )?seeCosts\(db, store\.role, store\.mode\) \? marginView\(e\) : null;/);
     // #4822 п.7: the margin is a word of the facts line under the title, from the gated `margin` only
     expect(src).toMatch(/margin\?\.kind === "pct" \? t\("est\.margin", \{ p: margin\.pct \}\) : undefined,/);
   });

@@ -17,7 +17,7 @@ import { SummaryLine, type SummaryItem } from "../summaryLine";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { overviewHead } from "./overviewHead";
 import { attentionRows, templateLayout } from "./templateRules";
-import type { CreateAction, IconAction, MoreAction } from "./types";
+import type { CreateAction, IconAction, MoreAction, TemplateHelp } from "./types";
 import { usePullRefresh } from "../pullRefresh";
 
 export interface OverviewScreenProps {
@@ -42,6 +42,8 @@ export interface OverviewScreenProps {
   children?: ReactNode;
   preview?: boolean;
   testID: string;
+  /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
+  help?: TemplateHelp;
 }
 
 export function OverviewScreen(p: OverviewScreenProps) {
@@ -110,6 +112,7 @@ export function OverviewScreen(p: OverviewScreenProps) {
   return (
     <Screen
       testID={p.testID}
+      help={p.help}
       title={head.title}
       onRefresh={onRefresh}
       // DS §12.13 «Шапка» (#2841, #2844): the 30 title is the tab's word («Главная»); the greeting goes into the 13 line after the date
