@@ -302,7 +302,7 @@ export default function PurchaseOrderScreen() {
             </RowView>
             <RowView style={{ justifyContent: "space-between" }}>
               {/* the rate is said once: by the field while the order is edited, in words after (review of #4985 PR-3) */}
-              <T v="body" tone="mut" style={{ flex: 1 }}>{edit ? t("po.tax.rate") : t("po.tax.line", { rate: ppmToPctText(rate) })}</T>
+              <T v="body" tone="mut" style={{ flex: 1 }}>{edit ? t("po.tax.label") : t("po.tax.line", { rate: ppmToPctText(rate) })}</T>
               {edit ? (
                 <View style={{ width: component.modeRow.fieldW }} testID="po-tax-rate">
                   <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} onBad={setRateBad} />

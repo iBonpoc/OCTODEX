@@ -41,20 +41,20 @@ describe("unit:poPdf", () => {
     expect(html).toContain("<dt>Subtotal</dt><dd>$42.00</dd>");
     expect(html).toContain("<dt>Tax 10.25%</dt><dd>$4.31</dd>");
     expect(html).toContain(`<dt class="g">Total</dt><dd class="g">$46.31</dd>`);
-    expect(html).not.toContain("not priced");
+    expect(html).not.toContain("unpriced");
     // the order's own rate (9.125 %) and 0 %
     expect(poHtml(d, order({ taxRatePpm: 91250 }), companyForPortal(d, "Test Co"), { lang: "en", prices: true })).toContain("<dt>Tax 9.125%</dt><dd>$3.83</dd>");
     expect(poHtml(d, order({ taxRatePpm: 0 }), companyForPortal(d, "Test Co"), { lang: "en", prices: true })).toContain(`<dd class="g">$42.00</dd>`);
   });
-  it("#4985: a line without its cost — «—» in its cells, «Not priced: N», the sums of the priced lines", () => {
+  it("#4985: a line without its cost — «—» in its cells, «Total excludes unpriced items: N», the sums of the priced lines", () => {
     const d = db();
     const o = order();
     o.lines[1] = { ...o.lines[1]!, costCents: undefined };
     const html = poHtml(d, o, companyForPortal(d, "Test Co"), { lang: "en", prices: true });
-    // #4985: the priced line keeps its price, the other says «—» and «1 items not priced»; $37.00 + 10.25 % = $3.79 → $40.79
+    // #4985: the priced line keeps its price, the other says «—» and «Total excludes unpriced items: 1»; $37.00 + 10.25 % = $3.79 → $40.79
     expect(html).toContain("$18.50");
     expect(html).toContain(`<td class="n">—</td><td class="n">—</td>`);
-    expect(html).toContain("Not priced: 1");
+    expect(html).toContain("Total excludes unpriced items: 1");
     expect(html).toContain("$3.79");
     expect(html).toContain("$40.79");
   });

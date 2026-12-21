@@ -5685,10 +5685,11 @@ export const ru = {
   "po.lineRemoved": "Убрано: {name}",
   // #4900: «print prices» with lines that have no cost
   // #4985 PR-3: the order's tax
-  "po.tax.subtotal": "Без налога",
+  "po.tax.subtotal": "Подытог",
   "po.tax.line": "Налог {rate} %",
   "po.tax.total": "Итого с налогом",
-  "po.tax.pdfUnpriced": "Без цены: {n} — не в сумме",
+  "po.tax.pdfUnpriced": "Без цены: {n} — не в итоге",
+  "po.tax.label": "Налог",
   "po.tax.rate": "Ставка налога, %",
   "po.noCost.title": "Без цены: {n} — не в итоге заказа",
   "po.noCost.hint": "У «{name}» нет цены. Укажите её в каталоге — заказ её возьмёт.",
