@@ -136,10 +136,10 @@ export function companySigned(
   };
 }
 
-/** "Valid until" for a send today: the company's days, 7 by default (founder 05.11). A calendar day of the COMPANY
+/** "Valid until" for a send today: the company's days, 15 by default (founder 20.12, #4989; was 7 — 05.11). A calendar day of the COMPANY
  *  (its time zone, as the server's app.company timezone — docs/specs/03 П4b), YYYY-MM-DD. */
 export function validUntilFor(company: (Pick<NonNullable<DB["company"]>, "estimate"> & { timezone?: string }) | null, now: Date): string {
-  const days = Math.max(1, company?.estimate.validDays ?? 7);
+  const days = Math.max(1, company?.estimate.validDays ?? 15);
   return addDays(dayKeyIn(now.getTime(), company?.timezone || getZone()), days);
 }
 

@@ -45,6 +45,12 @@ export const HELP = {
   client: { body: "helpscr.client", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   invoice: { body: "helpscr.invoice", to: { href: "/money", label: "helpscr.to.money" } },
   property: { body: "helpscr.property", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  // groups inside a screen (#890 wave 1b: «?» right after the title of a group — `ListGroup help`)
+  leadsAction: { body: "helpscr.leadsAction" },
+  leadsWork: { body: "helpscr.leadsWork" },
+  homeAttention: { body: "helpscr.homeAttention", to: { href: "/triage", label: "helpscr.to.triage" } },
+  homeCrews: { body: "helpscr.homeCrews", to: { href: "/plan", label: "helpscr.to.plan" } },
+  visitsRest: { body: "helpscr.visitsRest", to: { href: "/plan", label: "helpscr.to.plan" } },
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
 } as const satisfies Record<string, HelpEntry>;
 
@@ -85,10 +91,10 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "client/[id].tsx": { ids: ["client"], at: ["src/features/client/ClientCard.tsx"] },
   "invoice/[id].tsx": { ids: ["invoice"], at: ["src/features/invoice/InvoiceCard.tsx", "src/app/invoice/[id].tsx"] },
   "property/[id].tsx": { ids: ["property"] },
-  "(tabs)/leads.tsx": { ids: ["leads"] },
+  "(tabs)/leads.tsx": { ids: ["leads", "leadsAction", "leadsWork"] },
   "(tabs)/clients.tsx": { ids: ["clients"] },
-  "(tabs)/visits.tsx": { ids: ["visits"] },
-  "(tabs)/today.tsx": { ids: ["home"] },
+  "(tabs)/visits.tsx": { ids: ["visits", "visitsRest"] },
+  "(tabs)/today.tsx": { ids: ["home", "homeAttention", "homeCrews"] },
   "(tabs)/messages.tsx": { ids: ["messages"], at: ["src/features/comms/MessagesScreen.tsx"] },
   "calls.tsx": { ids: ["calls", "messages"], at: ["src/features/comms/CommsScreen.tsx"] },
   "module/[key]/[screen].tsx": { notNeeded: "дверь в экраны модулей: «?» каждого экрана ставит сам модуль (ядро о модулях не знает, правило «ничего нишевого в ядре»)" },

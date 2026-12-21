@@ -466,7 +466,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   }));
   const jobLineRows = await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
   mergeForeign(jobLineRows, fJobLines!);
-  const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
+  const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadBudgets, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
     q<Row>(supabase.from("companies").select("*").eq("id", companyId)),
     // EIN: owner/admin only — others get nothing
     q<Row>(supabase.from("company_secrets").select("ein").eq("company_id", companyId)).catch(() => [] as Row[]),
@@ -475,6 +475,9 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     live<Row>("notes"),
     // lead cost: owner/admin/office only — others get nothing
     live<Row>("lead_costs", "lead_id, cost_cents", key("lead_id")).catch(() => [] as Row[]),
+    // #4994: the client's budget of a lead — RLS gives owner/admin/office all, anyone else only his own leads' (sales see
+    // every lead, not every budget); no table yet (only then) — leads.budget_cents is read as before
+    live<Row>("lead_budgets", "lead_id, budget_cents", key("lead_id")).catch((e) => (orNoTable(e), null)),
     live<Row>("lead_contacts", "id, lead_id, name, role, phone, email").catch(() => [] as Row[]),
     // wave П-2b: the time of a task is new — without the migration the old columns are read
     live<Row>("tasks", "id, subject_type, subject_id, title, due_at, assignee_id, done_at, starts_at, ends_at, all_day, description")
@@ -508,6 +511,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const tagsOfCustomer = new Map<string, string[]>();
   for (const r of customerTagRows) tagsOfCustomer.set(s(r.customer_id), [...(tagsOfCustomer.get(s(r.customer_id)) ?? []), s(r.tag_id)]);
   const costOfLead = new Map(leadCosts.map((r) => [s(r.lead_id), n(r.cost_cents)]));
+  const budgetOfLead = leadBudgets ? new Map(leadBudgets.map((r) => [s(r.lead_id), n(r.budget_cents)])) : null;
   const contactsOfLead = new Map<string, Lead["contacts"]>();
   for (const r of leadContacts) {
     const list = contactsOfLead.get(s(r.lead_id)) ?? [];
@@ -773,7 +777,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     service: (l.service_requested as string | null) ?? undefined,
     timeframe: (l.timeframe as Lead["timeframe"] | null) ?? undefined,
     timeframeDate: (l.timeframe_date as string | null) ?? undefined,
-    budgetCents: l.budget_cents == null ? undefined : n(l.budget_cents),
+    budgetCents: budgetOfLead ? budgetOfLead.get(s(l.id)) : l.budget_cents == null ? undefined : n(l.budget_cents),
     costCents: costOfLead.get(s(l.id)),
     people: peopleOfLead.get(s(l.id)),
     assigneeId: (l.assigned_to as string | null) ?? undefined,
