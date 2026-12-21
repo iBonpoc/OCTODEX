@@ -20,6 +20,9 @@ exports.run = async (h) => {
   );
   raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, moneyHidden: true, amountCents: 0 } : j));
   raw.db.jobLines = (raw.db.jobLines ?? []).map((l) => (l.jobId === "j3" ? zero(l) : l));
+  // the visit of that job is under way (the client signs next); lead l3 is another salesman's (#4994)
+  raw.db.visits = raw.db.visits.map((v) => (v.id === "v3" ? { ...v, step: "working" } : v));
+  raw.db.leads = raw.db.leads.map((l) => (l.id === "l3" ? { ...l, assigneeId: "m-alex", createdBy: "m-alex" } : l));
   await h.seed(DB_KEY, raw);
   await h.seed("octo.role.v1", "sales");
 
@@ -42,6 +45,19 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("job-foreign").locator("visible=true").count()) === 1, "the job says why: another salesperson's deal");
   h.expect((await p.getByRole("tab", { name: "Счета", exact: true }).locator("visible=true").count()) === 0, "no «Счета» tab on another person's job (never «К оплате $0»)");
   await h.shot("job");
+
+  // the visit of another person's job: no «Завершить» / signature (the store would refuse it) — the note says who takes it
+  await h.go("/visit/v3");
+  await p.getByTestId("visit-foreign").locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("visit-main-finish").locator("visible=true").count()) === 0, "no «Завершить» on another person's visit");
+  h.expect((await p.getByTestId("visit-signature").locator("visible=true").count()) === 0, "no signature pad there");
+  await h.shot("visit");
+
+  // #4994: another salesman's lead — «Что нужно» has no budget field
+  await h.go("/lead/l3");
+  await p.getByTestId("lead-request-row").locator("visible=true").first().click();
+  await p.getByTestId("lead-when-field-button").locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("lead-budget").locator("visible=true").count()) === 0, "no budget field on another salesman's lead");
 
   // the list: e6 reads «Скрыта» (design review: a word, not a bare «—»); an estimate of his own keeps its sum
   await h.go("/estimates");

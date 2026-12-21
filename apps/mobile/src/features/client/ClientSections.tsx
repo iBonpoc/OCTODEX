@@ -8,7 +8,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
-import { NO_MONEY, cashOr, isForeign } from "@/features/foreignDeal";
+import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
@@ -240,7 +240,7 @@ export function ClientOverview({ c, f, onSection, withNow }: {
               subtitle={[j.title, t(jobStatusView[j.status].label), jobVisitLine(f.visits, j, t), r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
               subtitleLines={2}
               // rule 31 (founder 13.12: «в обзорах можно не делать центы»): whole dollars on the overview
-              value={office ? cashOr(isForeign(j), j.amountCents, moneyWhole) : undefined}
+              value={office ? cashOr(foreignJob(db, j.id), j.amountCents, moneyWhole) : undefined}
               onPress={() => router.push(`/job/${j.id}`)}
             />
           ))}
@@ -547,8 +547,8 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
       // the sum in the name's own line (#3033), so the visits' line under it is not cut on 390
       valueTop
       // #3072: a job without a price is «Без цены», not «$0.00» (reads as «free»)
-      value={office ? (isForeign(j) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")) : undefined}
-      valueMark={!isForeign(j) && !j.amountCents}
+      value={office ? (foreignJob(db, j.id) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")) : undefined}
+      valueMark={!foreignJob(db, j.id) && !j.amountCents}
       onPress={() => router.push(`/job/${j.id}`)}
     />
   );
@@ -570,8 +570,8 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
               subtitle={[j.title, r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ") || undefined}
               status={{ status: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) }}
               figureRight
-              value={isForeign(j) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")}
-              valueMark={!isForeign(j) && !j.amountCents}
+              value={foreignJob(db, j.id) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")}
+              valueMark={!foreignJob(db, j.id) && !j.amountCents}
               onPress={() => router.push(`/job/${j.id}`)}
             />
           ))}

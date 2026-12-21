@@ -7,6 +7,7 @@ import { cashOr, foreignEstimate, foreignJob, foreignLead, noticeForeign, NO_MON
 import { estimateListAmount } from "../src/features/estimateDoc";
 import { estimateMain, jobMain } from "../src/features/card/mainAction";
 import { buildAttention } from "../src/features/attention";
+import { figureItems, periodNumbers } from "../src/features/metrics";
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const DAY = 86_400_000;
@@ -69,5 +70,23 @@ describe("unit:salesForeignScreens — #4986 PR-3", () => {
     expect(foreignLead({ createdBy: "m2" }, "me", "sales")).toBe(true);
     expect(foreignLead({}, "me", "sales")).toBe(true);
     for (const r of ["director", "dispatcher", "tech"] as const) expect(foreignLead({ assigneeId: "m2" }, "me", r)).toBe(false);
+  });
+  it("the figures of the period (Today, figures/*): another person's estimate counts in no number, sum or share (review of #5019)", () => {
+    const db = makeSeed();
+    const now = new Date().toISOString();
+    const own = { ...db.estimates[0]!, id: "e-own", status: "approved" as const, sentAt: now, approvedAt: now, moneyHidden: undefined };
+    const theirs = { ...own, id: "e-theirs", moneyHidden: true, totalCents: 0, approval: undefined };
+    const base = { ...db, estimates: [own] };
+    const both = { ...db, estimates: [own, theirs] };
+    expect(periodNumbers(both, "month")).toEqual(periodNumbers(base, "month"));
+    expect(figureItems(both, "signed", "month").estimates.map((e) => e.id)).toEqual(["e-own"]);
+    expect(figureItems(both, "sent", "month").estimates.map((e) => e.id)).toEqual(["e-own"]);
+  });
+  it("«Требует действия»: another person's estimate with an unpaid deposit — no deposit line", () => {
+    const { db, eId } = foreignDb();
+    const sent = { ...db, estimates: db.estimates.map((x) => (x.id === eId ? { ...x, sentAt: new Date(Date.now() - 3 * DAY).toISOString(), depositCents: 50000, depositPaidAt: undefined, validUntil: undefined } : x)) };
+    expect(buildAttention(sent, "sales", Date.now()).some((x) => x.refId === eId || x.id === `dep-${eId}`)).toBe(false);
+    const mine = { ...sent, estimates: sent.estimates.map((x) => (x.id === eId ? { ...x, moneyHidden: false } : x)) };
+    expect(buildAttention(mine, "sales", Date.now()).some((x) => x.id === `dep-${eId}`)).toBe(true);
   });
 });

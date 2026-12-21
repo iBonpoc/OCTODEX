@@ -305,9 +305,11 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
         <TextField type="date" value={d.timeframeDate} onChangeText={(v) => set({ timeframeDate: v })} placeholder="MM/DD/YYYY" label={t("lead.date")} icon="calendar" />
       ) : null}
       {noBudget ? null : (
-      <Labeled label={t("lead.budget")}>
-        <MoneyField cents={d.budgetCents} onChange={(c) => set({ budgetCents: c })} />
-      </Labeled>
+        <View testID="lead-budget">
+          <Labeled label={t("lead.budget")}>
+            <MoneyField cents={d.budgetCents} onChange={(c) => set({ budgetCents: c })} />
+          </Labeled>
+        </View>
       )}
       <Labeled label={t("lead.clientWrote")}>
         <TextField type="note" value={d.message} onChangeText={(v) => set({ message: v })} placeholder={t("lead.messagePh")} />

@@ -5,7 +5,7 @@
  * (a visit or an invoice with no job) that open in place, and «История» from «⋯». A row opens the job in the same look — «‹» comes back.
  * Only the view: the data are what the client card already reads (useClientFacts); the base does not change.
  */
-import { NO_MONEY, cashOr, isForeign } from "@/features/foreignDeal";
+import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { router, type Href } from "expo-router";
 import { View } from "react-native";
 import { layout, space } from "@octo/design-tokens";
@@ -61,7 +61,7 @@ export function ClientLine({ c, f, panel, onPanel, onRoute }: {
         lead={{ icon: OBJECT_ICON.job }}
         title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
         // the sum in the line, not on the right: a StatusPill and a figure beside a long title squeeze it on 390; the sum first, never under «…»
-        subtitle={[office && isForeign(j) ? NO_MONEY : office && j.amountCents > 0 ? moneyWhole(j.amountCents) : null, j.title, sub].filter(Boolean).join(" · ")}
+        subtitle={[office && foreignJob(db, j.id) ? NO_MONEY : office && j.amountCents > 0 ? moneyWhole(j.amountCents) : null, j.title, sub].filter(Boolean).join(" · ")}
         subtitleLines={2}
         status={isCancelled ? { status: "neutral", label: t("line.cancelled") } : { status: st.status, label: t(st.label) }}
         onPress={() => router.push(`/job/${j.id}` as Href)}

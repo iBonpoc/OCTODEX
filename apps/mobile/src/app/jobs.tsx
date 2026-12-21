@@ -1,4 +1,4 @@
-import { NO_MONEY, isForeign } from "@/features/foreignDeal";
+import { NO_MONEY, foreignJob } from "@/features/foreignDeal";
 import { useState } from "react";
 import { joinAddress } from "@/features/addressLine";
 import { router } from "expo-router";
@@ -97,7 +97,7 @@ export default function Jobs() {
         // line 3 — the sum first, never cut (#2672; the tech never sees it), then when · what · who
         // #3038: the client's rule — the sum (office) in the name's line
         extra={[when, j.title, office ? who : undefined].filter(Boolean).join(" · ") || undefined}
-        value={office && isForeign(j) ? NO_MONEY : office && j.amountCents > 0 ? moneyWhole(j.amountCents) : undefined}
+        value={office && foreignJob(db, j.id) ? NO_MONEY : office && j.amountCents > 0 ? moneyWhole(j.amountCents) : undefined}
         valueTop
         wrap
         lead={{ initials: initialsOf(c?.name) }}

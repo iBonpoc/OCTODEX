@@ -129,7 +129,7 @@ export function useNoticeCard() {
             ...(addr ? [{ text: addr, address: true }] : []),
           ]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
-          value={cents ? moneyWhole(cents) : undefined}
+          value={cents && !noticeForeign(db, n) ? moneyWhole(cents) : undefined}
           // read only: the notice tells what the client did, nothing to move by hand
           status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
           statusBelow
