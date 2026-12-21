@@ -25961,4 +25961,102 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
 rollback;
 \echo 'T4986 sales: another''s deal without money ok'
 
+-- ---------------------------------------------------------------- T5005 (20261220230000): the money of a salesman's job without an estimate
+-- #5005: a job he made without an estimate is his deal (app.sales_deal_job, #4999) — and so are its invoices, payments,
+-- credit notes and change orders (they looked only at jobs with an estimate). Another salesman's such job — none of it.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a5005000-0000-4000-8000-000000000001', 'sales5005@a.test',  '{"full_name":"T5005 Sales"}'),
+  ('a5005000-0000-4000-8000-000000000002', 'sales5005b@a.test', '{"full_name":"T5005 Sales B"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a5005000-0000-4000-8000-000000000001', 'sales', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a5005000-0000-4000-8000-000000000002', 'sales', 'active');
+\set as_sales5005  'reset role; set request.jwt.claim.sub = ''a5005000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_sales5005b 'reset role; set request.jwt.claim.sub = ''a5005000-0000-4000-8000-000000000002''; set role authenticated;'
+-- fixtures past the triggers: a job without an estimate of each salesman (…f1 his, …f2 the other's), an invoice, a payment,
+-- a change order and its credit note on each, and a journal entry with a sum on each job
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name) values ('c5005000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T5005 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d5005000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', '1 T5005 St', 'Pasadena');
+insert into public.jobs (id, company_id, number, customer_id, property_id, estimate_id, status, title, contract_total_cents, co_total_cents, created_by) values
+  ('e5005000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T5005-J1', 'c5005000-0000-4000-8000-000000000001', 'd5005000-0000-4000-8000-000000000001', null, 'scheduled', 'his job, no estimate', 50000, 0, 'a5005000-0000-4000-8000-000000000001'),
+  ('e5005000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'T5005-J2', 'c5005000-0000-4000-8000-000000000001', 'd5005000-0000-4000-8000-000000000001', null, 'scheduled', 'the other''s job, no estimate', 60000, 0, 'a5005000-0000-4000-8000-000000000002'),
+  ('e5005000-0000-4000-8000-0000000000f3', 'ca000000-0000-0000-0000-000000000000', 'T5005-J3', 'c5005000-0000-4000-8000-000000000001', 'd5005000-0000-4000-8000-000000000001', null, 'scheduled', 'the office''s job, no estimate', 70000, 0, 'a0000000-0000-0000-0000-000000000002');
+insert into public.invoices (id, company_id, number, customer_id, job_id, total_cents, status) values
+  ('e5005000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'T5005-I1', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f1', 50000, 'sent'),
+  ('e5005000-0000-4000-8000-0000000000b2', 'ca000000-0000-0000-0000-000000000000', 'T5005-I2', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f2', 60000, 'sent'),
+  ('e5005000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'T5005-I3', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f3', 70000, 'sent');
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values
+  ('e5005000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000b1', 'c5005000-0000-4000-8000-000000000001', 'cash', 10000, 'succeeded', 't5005-1', 'a0000000-0000-0000-0000-000000000001'),
+  ('e5005000-0000-4000-8000-0000000000c2', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000b2', 'c5005000-0000-4000-8000-000000000001', 'cash', 20000, 'succeeded', 't5005-2', 'a0000000-0000-0000-0000-000000000001');
+insert into public.change_orders (id, company_id, job_id, number, seq) values
+  ('e5005000-0000-4000-8000-0000000000d1', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f1', 'T5005-CO-1', 1),
+  ('e5005000-0000-4000-8000-0000000000d2', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f2', 'T5005-CO-2', 1);
+insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents) values
+  ('ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f1', 'e5005000-0000-4000-8000-0000000000d1', 'T5005-CN-1', 3000),
+  ('ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f2', 'e5005000-0000-4000-8000-0000000000d2', 'T5005-CN-2', 4000);
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5005000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5005000-0000-4000-8000-0000000000f1', 'status', '{"amount_cents": 10000}'),
+  ('e5005000-0000-4000-8000-0000000000a2', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5005000-0000-4000-8000-0000000000f2', 'status', '{"amount_cents": 20000}');
+insert into public.credit_applications (id, company_id, credit_note_id, invoice_id, amount_cents)
+  select 'e5005000-0000-4000-8000-0000000000e1', company_id, id, 'e5005000-0000-4000-8000-0000000000b1', 1000 from public.credit_notes where number = 'T5005-CN-1';
+insert into public.credit_applications (id, company_id, credit_note_id, invoice_id, amount_cents)
+  select 'e5005000-0000-4000-8000-0000000000e2', company_id, id, 'e5005000-0000-4000-8000-0000000000b2', 1000 from public.credit_notes where number = 'T5005-CN-2';
+set session_replication_role = default;
+-- his job without an estimate: its money is his (red before #5005)
+:as_sales5005
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b1'$q$) = 1,
+  'T5005 sales sees the invoice of his job without an estimate');
+select tst.ok(tst.cnt($q$select 1 from public.payments where id = 'e5005000-0000-4000-8000-0000000000c1'$q$) = 1
+          and tst.cnt($q$select 1 from public.change_orders where id = 'e5005000-0000-4000-8000-0000000000d1'$q$) = 1
+          and tst.cnt($q$select 1 from public.credit_notes where change_order_id = 'e5005000-0000-4000-8000-0000000000d1'$q$) = 1,
+  'T5005 …its payment, change order and credit note');
+select tst.ok(tst.cnt($q$select 1 from public.credit_applications where id = 'e5005000-0000-4000-8000-0000000000e1'$q$) = 1
+          and tst.cnt($q$select 1 from public.credit_applications where id = 'e5005000-0000-4000-8000-0000000000e2'$q$) = 0,
+  'T5005 …the credit applied to his invoice; not the other''s');
+-- his invoice is past the deal guard now: an update stops at the office's own rule (invoices_update WITH CHECK), not «not a deal
+-- of yours» (red before: the guard refused every job without an estimate)
+select tst.fails_like($q$update public.invoices set title = 'x' where id = 'e5005000-0000-4000-8000-0000000000b1'$q$,
+  '%row-level security%', 'T5005 his invoice: the deal guard lets him by (the office''s update rule stops him, as on any deal)');
+select tst.ok((select (meta ->> 'amount_cents')::int = 10000 from public.activities where id = 'e5005000-0000-4000-8000-0000000000a1'),
+  'T5005 …and the sum in the journal of the job (as #4999)');
+-- the other salesman's job without an estimate: none of its money
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b2'$q$) = 0
+          and tst.cnt($q$select 1 from public.payments where id = 'e5005000-0000-4000-8000-0000000000c2'$q$) = 0
+          and tst.cnt($q$select 1 from public.change_orders where id = 'e5005000-0000-4000-8000-0000000000d2'$q$) = 0
+          and tst.cnt($q$select 1 from public.credit_notes where change_order_id = 'e5005000-0000-4000-8000-0000000000d2'$q$) = 0
+          and tst.cnt($q$select 1 from public.activities where id = 'e5005000-0000-4000-8000-0000000000a2'$q$) = 0,
+  'T5005 another salesman''s job without an estimate: no invoice, payment, change order, credit note, journal sum');
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b3'$q$) = 0,
+  'T5005 a job the office made without an estimate is not his either');
+-- writes: on the other's job — refused by the guard before any check of a sum (sales make no invoice at all since
+-- 20261117360000 — invoices_insert is the office's; the guard's job rule is kept the same as the reads)
+select tst.fails_like($q$insert into public.invoices (id, company_id, customer_id, job_id, total_cents) values ('e5005000-0000-4000-8000-0000000000b4', 'ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f2', 1)$q$,
+  '%not a deal of yours%', 'T5005 no invoice on another''s job without an estimate');
+select tst.fails_like($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values ('e5005000-0000-4000-8000-0000000000c4', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000b2', 'c5005000-0000-4000-8000-000000000001', 'cash', 100, 'succeeded', 't5005-4')$q$,
+  '%not a deal of yours%', 'T5005 no payment on another''s invoice');
+:as_super
+-- the helpers as he asks them: his invoice / job yes, the other's no — and the change order functions let him write on his
+reset role; set request.jwt.claim.sub = 'a5005000-0000-4000-8000-000000000001';
+select tst.ok(app.sales_deal_invoice('e5005000-0000-4000-8000-0000000000b1') and not app.sales_deal_invoice('e5005000-0000-4000-8000-0000000000b2'),
+  'T5005 app.sales_deal_invoice: his invoice yes, the other''s no');
+select tst.ok(app.change_order_can_write('ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f1')
+          and not app.change_order_can_write('ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f2')
+          and not app.change_order_can_write('ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f3'),
+  'T5005 change orders (save / approve / send): his job without an estimate yes, the other''s no');
+reset request.jwt.claim.sub;
+-- the other salesman: the mirror
+:as_sales5005b
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id::text like 'e5005000-%'$q$) = 1
+          and tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b2'$q$) = 1,
+  'T5005 the other salesman sees his own job''s invoice only');
+-- the office: all, as before
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id::text like 'e5005000-%'$q$) = 3
+          and tst.cnt($q$select 1 from public.credit_notes where number like 'T5005-%'$q$) = 2, 'T5005 the office sees all, as before');
+rollback;
+\echo 'T5005 the money of a salesman''s job without an estimate ok'
+
 \echo 'ALL TESTS PASSED'
