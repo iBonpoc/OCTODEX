@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { InvoiceObject } from "@/features/invoice/InvoiceCard";
 import { Empty, Screen } from "@/ui/surfaces";
 import { canSeeInvoice } from "@/features/access";
@@ -17,6 +18,7 @@ export default function InvoiceScreen() {
   const { id, pay } = useLocalSearchParams<{ id: string; pay?: string }>();
   const { db, role, mode } = useStore();
   const { t } = useI18n();
+  const help = useHelp("invoice");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/invoice"));
   // В1-5: a voided invoice opens too — marked, with its reason, outside every sum
   const live = db.invoices.find((i) => i.id === id);
@@ -39,6 +41,7 @@ export default function InvoiceScreen() {
   return (
     <ObjectScreen
       testID="invoice-screen"
+      help={help}
       back={back}
       header={{
         testID: "invoice-head",

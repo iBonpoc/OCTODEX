@@ -16,6 +16,7 @@ import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
 import type { Customer, CustomerStatus, Person, Property } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { archiveOwes, canArchive, canServe, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
@@ -70,6 +71,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const store = useStore();
   const { db, role } = store;
   const { t, money, moneyWhole } = useI18n();
+  const help = useHelp("client");
   const toast = useToast();
   const f = useClientFacts(c);
   const { r, office, status } = f;
@@ -304,6 +306,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
         testID="client-screen"
+        help={help}
         back={back}
         header={{
           testID: "client-header",

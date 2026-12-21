@@ -11,6 +11,7 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Invoice } from "@/data/types";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal } from "@/cloud/portal";
 import { invoiceChip } from "@/features/ContractStatement";
 import { invoiceHeadFact } from "@/features/invoice/invoiceNext";
@@ -72,6 +73,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 and the list panel keep the step in the summary
   const footerOn = useFooterShown() && !frame;
   const { t, money, day, moneyWhole } = useI18n();
+  const help = useHelp("invoice");
   const toast = useToast();
   const remind = useInvoiceRemind();
   const voiding = useVoidInvoice(inv);
@@ -423,6 +425,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     <>
       <ObjectScreen
         testID="invoice-screen"
+        help={help}
         back={back}
         header={{
           testID: "invoice-head",
