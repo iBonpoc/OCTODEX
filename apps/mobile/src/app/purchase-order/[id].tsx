@@ -15,11 +15,13 @@ import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { CatalogPicker } from "@/features/estimatePickers";
 import { SupplierPicker } from "@/features/SupplierParts";
-import { canEditOrders, canReceive, fillCostsFromCatalog, isoDate, linesEditable, linesWithoutCost, orderTotalCents, packCost, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
+import { canEditOrders, canReceive, fillCostsFromCatalog, isoDate, linesEditable, linesWithoutCost, packCost, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
 import { poHtml } from "@/features/poPdf";
+import { poTaxPpm } from "@/features/purchaseOrderRows";
+import { QtyField, RatePctField } from "@/features/fields";
+import { DEFAULT_PO_TAX_PPM, orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { companyForPortal } from "@/cloud/portal";
-import { QtyField } from "@/features/fields";
 import { Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
@@ -29,7 +31,6 @@ import { NotFound } from "@/ui/emptyStates";
 import { localUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
-import { ToggleRow } from "@/ui/toggleRow";
 import { ButtonPair } from "@/ui/pairs";
 
 export default function PurchaseOrderScreen() {
@@ -41,7 +42,7 @@ export default function PurchaseOrderScreen() {
   // «new» — an order for stock made on the first «Сохранить» / «Отправить» (not on opening: no empty numbered orders —
   // review SUP2-б №4)
   const isNew = id === "new";
-  const [blank] = useState<PurchaseOrder>(() => ({ id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, createdAt: new Date().toISOString(), lines: [] }));
+  const [blank] = useState<PurchaseOrder>(() => ({ id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), lines: [] }));
   const stored = (db.purchaseOrders ?? []).find((x) => x.id === (isNew ? blank.id : id));
   const found = stored ?? (isNew ? blank : undefined);
   const [o, setO] = useState<PurchaseOrder | undefined>(found);
@@ -109,10 +110,13 @@ export default function PurchaseOrderScreen() {
   };
   const setLine = (lid: string, p: Partial<PurchaseOrderLine>) => set({ lines: o.lines.map((l) => (l.id === lid ? { ...l, ...p } : l)) });
   const dateBad = !!dateText.trim() && !isoDate(dateText);
-  const total = costs ? orderTotalCents(o) : undefined;
+  // #4985 (founder 20.12, #4912): the sums before tax, the tax at the order's rate (10.25 % by default, changed here) and the total —
+  // the engine (poTotals), for who sees costs; a line without a price is left out and said so (rule 33, below)
+  const rate = poTaxPpm(o);
+  const sums = costs ? poTotals(o.lines, rate) : undefined;
   // #4900 (rule 33): «печатать цены» with a line with no cost prints none (poPdf: never half the prices) — say so, and the way out:
   // the cost already in the catalog — take it; the item with no cost — open it; the item gone — remove the line («Вернуть»)
-  const noCost = edit && costs && o.printPrices ? linesWithoutCost(o.lines) : [];
+  const noCost = edit && costs ? linesWithoutCost(o.lines) : [];
   // the one way out, best first (crm-review): the catalog already has a price — take it for every such line at once; else the
   // first line whose item has none — set it there; else (the item gone from the catalog) — remove that line
   const itemOf = (l: PurchaseOrderLine) => (l.catalogItemId ? db.catalog.find((c) => c.id === l.catalogItemId) : undefined);
@@ -165,7 +169,7 @@ export default function PurchaseOrderScreen() {
       db,
       { ...o, status: "sent", revision: found.revision + 1, sentAt: new Date().toISOString(), supplierName: sup?.name, supplierPhone: sup?.phone, supplierEmail: sup?.email, supplierAddress: sup?.address },
       companyForPortal(db, store.companyName ?? APP_NAME),
-      { lang: "en" },
+      { lang: "en", prices: costs },
     );
     saveEstimatePdf(html, `PO ${found.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
     done();
@@ -224,19 +228,6 @@ export default function PurchaseOrderScreen() {
             <TextField type="date" value={dateText} onChangeText={(v) => { setDateText(v); set({ neededOn: isoDate(v) }); }} placeholder={t("po.neededOn")} />
             {dateBad ? <StatusNote tone="bad">{t("po.neededOn")}</StatusNote> : null}
             <TextField type="note" value={o.note ?? ""} onChangeText={(v) => set({ note: v })} placeholder={t("po.note")} multiline />
-            {costs ? (
-              <ToggleRow testID="po-print-prices" label={t("po.printPrices")} value={o.printPrices} onChange={(v) => set({ printPrices: v })}>
-                {firstNoCost && noCostAction ? (
-                  <Banner
-                    tone="warn"
-                    testID="po-no-cost"
-                    title={t("po.noCost.title", { n: noCost.length })}
-                    hint={t(takeable ? "po.noCost.hintTake" : noCostItem ? "po.noCost.hint" : "po.noCost.hintGone", { name: firstNoCost.name })}
-                    action={noCostAction}
-                  />
-                ) : null}
-              </ToggleRow>
-            ) : null}
           </>
         ) : (
           <View testID="po-where">
@@ -251,6 +242,16 @@ export default function PurchaseOrderScreen() {
 
       <Card>
         <T v="heading">{t("po.lines")}</T>
+        {/* #4900 / #4985 (rule 33): a line without a price is not in the total — said here, with the way out */}
+        {firstNoCost && noCostAction ? (
+          <Banner
+            tone="warn"
+            testID="po-no-cost"
+            title={t("po.noCost.title", { n: noCost.length })}
+            hint={t(takeable ? "po.noCost.hintTake" : noCostItem ? "po.noCost.hint" : "po.noCost.hintGone", { name: firstNoCost.name })}
+            action={noCostAction}
+          />
+        ) : null}
         {o.lines.map((l, i) => (
           <View key={l.id} style={{ gap: space[1] }} testID={`po-line-${i}`}>
             {i > 0 ? <Divider /> : null}
@@ -258,7 +259,7 @@ export default function PurchaseOrderScreen() {
               <View style={{ flex: 1 }}>
                 <T v="body" numberOfLines={2}>{l.name}</T>
                 <T v="caption" tone="mut">
-                  {[l.supplierSku, l.note, l.checkPack ? t("po.checkPack") : "", costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit}` : ""].filter(Boolean).join(" · ")}
+                  {[l.supplierSku, l.note, l.checkPack ? t("po.checkPack") : "", costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
                 </T>
                 {noCost.includes(l) ? (
                   <View testID={`po-line-${i}-no-cost`} style={{ alignSelf: "flex-start" }}>
@@ -289,7 +290,30 @@ export default function PurchaseOrderScreen() {
             <Button label={t("po.addItem")} icon="plus" variant="ghost" size="sm" onPress={() => setPickItem(true)} />
           </View>
         ) : null}
-        {total !== undefined ? <T v="heading" tabular>{t("po.total", { amount: money(total) })}</T> : null}
+        {sums ? (
+          <View testID="po-sums" style={{ gap: space[2] }}>
+            <Divider />
+            <RowView style={{ justifyContent: "space-between" }}>
+              <T v="body" tone="mut">{t("po.tax.subtotal")}</T>
+              <T v="body" tabular>{money(sums.subtotalCents)}</T>
+            </RowView>
+            <RowView style={{ justifyContent: "space-between" }}>
+              <T v="body" tone="mut" style={{ flex: 1 }}>{t("po.tax.line", { rate: ppmToPctText(rate) })}</T>
+              {edit ? (
+                <View style={{ width: component.modeRow.fieldW }} testID="po-tax-rate">
+                  <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} />
+                </View>
+              ) : null}
+              <View testID="po-tax"><T v="body" tabular>{money(sums.taxCents)}</T></View>
+            </RowView>
+            <View testID="po-total">
+              <RowView style={{ justifyContent: "space-between" }}>
+                <T v="heading">{t("po.tax.total")}</T>
+                <T v="title" tabular>{money(sums.totalCents)}</T>
+              </RowView>
+            </View>
+          </View>
+        ) : null}
       </Card>
 
       {edit && !receiveMain ? (

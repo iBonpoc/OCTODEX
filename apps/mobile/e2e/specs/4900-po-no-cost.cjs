@@ -1,12 +1,12 @@
 /**
- * e2e 4900 — rule 33 (DS §13.2): «Печатать цены» in a purchase order with a line that has no price says that no price will print and
- * gives the way out, exactly where it is fixed.
- * С1. ДАНО черновик заказа, «печатать цены» включено, у «Railing bracket» нет цены ни в заказе, ни в каталоге. ТОГДА под переключателем —
- *     «Без цены: 1 — цены не напечатаются» и «Указать цену», у строки — «Без цены». КОГДА «Указать цену» → цена $5.00 в карточке каталога → «Сохранить».
+ * e2e 4900 — rule 33 (DS §13.2): a purchase order with a line that has no price says that line is not in the total and gives the way
+ * out, exactly where it is fixed. #4985: prices are always shown (no «Печатать цены» switch).
+ * С1. ДАНО черновик заказа, у «Railing bracket» нет цены ни в заказе, ни в каталоге. ТОГДА над строками —
+ *     «Без цены: 1 — не в итоге заказа» и «Указать цену», у строки — «Без цены». КОГДА «Указать цену» → цена $5.00 в карточке каталога → «Сохранить».
  *     ТОГДА назад в заказе подсказки нет, у строки цена из каталога, «Сохранить» записывает её в заказ (costCents 500).
  * С2. ДАНО у строки нет цены, а позиции в каталоге больше нет. ТОГДА «Удалить строку» убирает строку; «Вернуть» — строка на месте.
- * С3. ДАНО «печатать цены» выключено (у «Railing bracket» цена в каталоге уже есть — её поставил С1). ТОГДА подсказки нет, переключатель
- *     подписан словами; включили — подсказка с «Взять цену из каталога»; нажали — цена в строке, «Сохранить» её записывает.
+ * С3. ДАНО у «Railing bracket» цена в каталоге уже есть (её поставил С1), в заказе — нет. ТОГДА подсказка с «Взять цену из
+ *     каталога»; нажали — цена в строке, «Сохранить» её записывает.
  * Finds things by testID; waits on what it checks.
  */
 const { undo } = require("../estimateLine.cjs");
@@ -42,7 +42,7 @@ exports.run = async (h) => {
   // С1
   await h.go("/purchase-order/po-e1");
   await tid("po-no-cost").waitFor({ timeout: 8000 });
-  h.expect(/: 1 — цены не напечатаются/.test(await tid("po-no-cost").innerText()), "С1: the note says one line has no price and prices won't print");
+  h.expect(/: 1 — не в итоге заказа/.test(await tid("po-no-cost").innerText()), "С1: the note says one line has no price and is not in the total");
   await tid("po-line-0-no-cost").waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId("po-line-1-no-cost").locator("visible=true").count()) === 0, "С1: only the line without a price is marked");
   await h.shot("no-cost");
@@ -72,9 +72,7 @@ exports.run = async (h) => {
   // С3
   await h.go("/purchase-order/po-e3");
   await tid("po-line-0").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("po-no-cost").locator("visible=true").count()) === 0, "С3: printing prices is off — no note");
-  h.expect(/Печатать цены/.test(await tid("po-print-prices").innerText()), "С3: the switch says what it does");
-  await tid("po-print-prices").click();
+  h.expect((await p.getByTestId("po-print-prices").count()) === 0, "С3: no «Печатать цены» switch any more (#4985)");
   await tid("po-no-cost").waitFor({ timeout: 5000 });
   h.expect(/Взять цену из каталога/.test(await tid("po-no-cost-action").innerText()), "С3: the catalog has the price — «Взять цену из каталога»");
   await tap("po-no-cost-action");
@@ -82,5 +80,5 @@ exports.run = async (h) => {
   h.expect(/\$5\.00/.test(await tid("po-line-0").innerText()), "С3: the line takes the catalog's price");
   await tap("po-save");
   const db3 = await costIn("po-e3", "l5", 500);
-  h.expect(db3.purchaseOrders.find((o) => o.id === "po-e3").lines[0].costCents === 500 && db3.purchaseOrders.find((o) => o.id === "po-e3").printPrices === true, "С3: «Сохранить» keeps the price and «печатать цены»");
+  h.expect(db3.purchaseOrders.find((o) => o.id === "po-e3").lines[0].costCents === 500, "С3: «Сохранить» keeps the price");
 };
