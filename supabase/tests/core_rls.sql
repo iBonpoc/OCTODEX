@@ -25961,6 +25961,102 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
 rollback;
 \echo 'T4986 sales: another''s deal without money ok'
 
+-- ---------------------------------------------------------------- T4989 (20261220190000): an estimate is valid 15 days by default
+-- #4989 (founder 20.12): «если я отправил клиенту estimate, то estimate действует 15 дней» — a company that never set
+-- «Смета действует, дней» gets 15 (was 7); its own setting still wins. Counted by the company's day (its time zone).
+begin;
+:as_owner_a
+do $$
+declare e1 uuid; e2 uuid; v_today date;
+begin
+  update public.companies set estimate_settings = estimate_settings - 'valid_days' where id = 'ca000000-0000-0000-0000-000000000000';
+  -- the company at UTC+14: its day differs from the UTC day most of the time (a regression to the UTC day would show)
+  update public.companies set timezone = 'Pacific/Kiritimati' where id = 'ca000000-0000-0000-0000-000000000000';
+  insert into public.estimates (id, company_id, customer_id, property_id, title)
+  values ('e4989000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T4989 default')
+  returning id into e1;
+  perform tst.server(format($q$update public.estimates set status = 'sent' where id = %L$q$, e1));
+  select (now() at time zone timezone)::date into v_today from public.companies where id = 'ca000000-0000-0000-0000-000000000000';
+  perform tst.ok((select expires_at from public.estimates where id = e1) = v_today + 15,
+    'T4989 a company without the setting: valid until = the company''s today + 15');
+  update public.companies set estimate_settings = estimate_settings || '{"valid_days": 7}' where id = 'ca000000-0000-0000-0000-000000000000';
+  insert into public.estimates (id, company_id, customer_id, property_id, title)
+  values ('e4989000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T4989 own 7')
+  returning id into e2;
+  perform tst.server(format($q$update public.estimates set status = 'sent' where id = %L$q$, e2));
+  perform tst.ok((select expires_at from public.estimates where id = e2) = v_today + 7, 'T4989 the company''s own 7 days still win');
+end $$;
+:as_super
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_estimate_send_and_guard()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_estimate_send_and_guard()', 'EXECUTE'), 'T4989 the trigger is nobody''s to call');
+rollback;
+\echo 'T4989 an estimate is valid 15 days by default ok'
+
+-- T783 (#4996): «Для новых …» of a Gutters drawing kept with the measurement (gutter_measurements.new_defaults). The office
+-- sets it (whoever writes the measurement — its row rules, unchanged: the office and a salesperson any, a tech his own); an OLD phone's measurement.save (a full row without the column) keeps it; null clears it. Refused: not an
+-- object, another key, run / ds not an object, over 4 KB. Company B neither reads nor writes A's. anon has no right to it.
+begin;
+:as_super
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = now() + interval '7 days';
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T783', 'a0000000-0000-0000-0000-000000000001');
+:as_office_a
+update public.gutter_measurements set new_defaults = '{"run":{"profile":"k","size":"6","color":"brown","story":1}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults -> 'run' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001') = '6',
+              'T783 the office sets «Для новых» of a measurement');
+-- an old phone: measurement.save as a full row WITHOUT new_defaults (the upsert updates the columns sent)
+insert into public.gutter_measurements (id, company_id, property_id, lead_id, label, status, deleted_at)
+values ('9e783000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, null, 'T783 renamed', 'draft', null)
+on conflict (id) do update set company_id = excluded.company_id, property_id = excluded.property_id, lead_id = excluded.lead_id,
+  label = excluded.label, status = excluded.status, deleted_at = excluded.deleted_at;
+select tst.ok((select new_defaults is not null and label = 'T783 renamed' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'),
+              'T783 an old phone''s measurement.save without the column keeps it (rule 16)');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '[1]'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 not an object — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"run":{},"x":{}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 another key — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"ds":"round"}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 ds not an object — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = jsonb_build_object('run', jsonb_build_object('note', repeat('x', 5000))) where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 over 4 KB — refused');
+:as_super
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T783 tech''s', 'a0000000-0000-0000-0000-000000000003');
+-- review of shift 66 п.3: a salesperson of A is the office (app.is_staff): reads and writes «Для новых» of the office's measurement
+-- and of his own — the row's rules, as the measurement itself
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T783 sales''s', 'a0000000-0000-0000-0000-000000000005');
+:as_sales_a
+update public.gutter_measurements set new_defaults = '{"run":{"size":"5"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults -> 'run' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001') = '5',
+              'T783 a salesperson writes «Для новых» of the office''s measurement');
+update public.gutter_measurements set new_defaults = '{"ds":{"shape":"rect"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000003';
+select tst.ok((select new_defaults -> 'ds' ->> 'shape' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000003') = 'rect',
+              'T783 a salesperson writes it on his own measurement');
+:as_super
+-- security-check №1: a tech of A — not the office's measurement (no lead, no address of his, not his): neither reads nor writes it;
+-- his own measurement — writes it (the row's rules, gutter_sees)
+:as_tech_a
+select tst.ok(tst.cnt($q$select new_defaults from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'$q$) = 0, 'T783 a tech does not read «Для новых» of a measurement not his');
+select tst.blocked($q$update public.gutter_measurements set new_defaults = '{"ds":{"shape":"round"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$, 'T783 a tech does not write it on a measurement not his');
+update public.gutter_measurements set new_defaults = '{"ds":{"shape":"round","size":"3"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000002';
+select tst.ok((select new_defaults -> 'ds' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000002') = '3', 'T783 a tech writes it on his own measurement');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'$q$) = 0, 'T783 company B does not read A''s measurement');
+select tst.blocked($q$update public.gutter_measurements set new_defaults = null where id = '9e783000-0000-4000-8000-000000000001'$q$, 'T783 company B changes nothing of A''s');
+:as_office_a
+update public.gutter_measurements set new_defaults = null where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults is null from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'), 'T783 null clears it');
+:as_super
+select tst.ok(has_column_privilege('authenticated', 'public.gutter_measurements', 'new_defaults', 'SELECT')
+          and has_column_privilege('authenticated', 'public.gutter_measurements', 'new_defaults', 'UPDATE')
+          and not has_column_privilege('anon', 'public.gutter_measurements', 'new_defaults', 'SELECT')
+          and not has_column_privilege('anon', 'public.gutter_measurements', 'new_defaults', 'UPDATE'),
+  'T783 the app reads and writes it; anon neither');
+rollback;
+\echo 'T783 «Для новых» of a Gutters measurement ok (#4996)'
+
 -- ---------------------------------------------------------------- T5008 (20261220210000): a sum nested in a journal entry
 -- #5008 Ж2: app.meta_without_money walks the whole meta — a money key at any depth (an object inside, an array of lines)
 -- is taken out; an entry with a nested sum on another's deal is not a salesman's in the table, the reader gives it without it.

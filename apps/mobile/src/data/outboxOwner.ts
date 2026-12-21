@@ -34,7 +34,15 @@ export type OwnedItem = OutboxItem & {
   parked?: true;
   /** the module's row (outboxParked.moduleRowSig) the server refused it against: only another row lets it go */
   parkedFor?: string;
+  /**
+   * #5001: the records the op's mutation changed on the phone (recordOverlay.touchedBy, written by store.tsx `mutate`) — ids only,
+   * by list. While the op waits, a read shows these as the phone has them. Absent (an older build, an op queued outside
+   * `mutate`): unknown — nothing is laid over while it waits. Older versions keep it (and need it not).
+   */
+  touched?: Touched;
 };
+/** list of the store → record id (lower case) → changed («keep») or removed («gone») */
+export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
 
 /**
  * The ops the signed-in person sends: theirs in this company, in order. Ops of older versions carry no owner: they go
