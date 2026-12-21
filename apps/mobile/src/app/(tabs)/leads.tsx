@@ -64,6 +64,8 @@ function LeadsList() {
   useTick();
   const { t, day } = useI18n();
   const help = useHelp("leads");
+  const helpAction = useHelp("leadsAction");
+  const helpWork = useHelp("leadsWork");
   const store = useStore();
   const { db, role } = store;
   const toast = useToast();
@@ -109,8 +111,8 @@ function LeadsList() {
     chip === "archive" || chip === "snoozed"
       ? [{ key: chip, rows: list }]
       : [
-          { key: "action", title: t("card.group.action"), rows: list.filter(urgent) },
-          { key: "work", title: t("card.group.inWork"), rows: list.filter((l) => !urgent(l)) },
+          { key: "action", title: t("card.group.action"), help: helpAction, rows: list.filter(urgent) },
+          { key: "work", title: t("card.group.inWork"), help: helpWork, rows: list.filter((l) => !urgent(l)) },
         ];
 
   const call = (l: Lead) => dial(cleanPhone(l.phone), () => setCalling(l));
