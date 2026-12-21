@@ -54,7 +54,8 @@ describe("lead funnel", () => {
     const l5 = db.leads.find((l) => l.id === "l5")!;
     l5.status = "estimate_sent";
     db.tasks = db.tasks.filter((t) => t.subjectId !== "l5");
-    db.estimates = db.estimates.map((e) => (e.leadId === "l5" ? { ...e, sentAt: new Date(Date.now() - 4 * 86_400_000).toISOString() } : e));
+    // no deposit asked (an unpaid deposit is its own line, #4989 п.3): the test is «Без ответа»
+    db.estimates = db.estimates.map((e) => (e.leadId === "l5" ? { ...e, depositCents: 0, sentAt: new Date(Date.now() - 4 * 86_400_000).toISOString() } : e));
     l5.lastOutboundAt = new Date(Date.now() - 4 * 86_400_000).toISOString();
     // #2802: the pair lead + sent estimate is ONE card — the estimate's (the sum and «Напомнить»), not the lead's «remind»
     const est5 = db.estimates.find((e) => e.leadId === "l5" && e.status === "sent")!;

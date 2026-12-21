@@ -118,9 +118,12 @@ export default function Triage() {
             <Button label={t("chk2b.reviewed")} icon="check" variant="secondary" onPress={() => toast.show(online ? t("chk2b.reviewedToast") : t("offline.queued"), reviewVisitMissed(it.refId))} />
           </>
         );
-      case "late": {
-        const v = db.visits.find((x) => x.id === it.refId);
-        const href = v ? telHref(visitContext(db, v).customer?.phone) : null;
+      // #4989 п.3 (code review): «депозит не оплачен — свяжитесь» — the same call as its row (one action — one place, rule 34)
+      case "late":
+      case "deposit": {
+        const v = it.kind === "late" ? db.visits.find((x) => x.id === it.refId) : undefined;
+        const e = it.kind === "deposit" ? db.estimates.find((x) => x.id === it.refId) : undefined;
+        const href = telHref(v ? visitContext(db, v).customer?.phone : e ? db.customers.find((x) => x.id === e.customerId)?.phone : undefined);
         return href ? <Button label={t("visit.call")} icon="phone" onPress={() => Linking.openURL(href)} /> : null;
       }
       default:
