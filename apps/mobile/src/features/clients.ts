@@ -180,8 +180,8 @@ export function clientHistory(db: DB, customerId: ID, role: Role): HistoryItem[]
     out.push({ id: `lead-${l.id}`, at: l.receivedAt, kind: "talk", icon: "inbox", title: "client.h.lead", detail: l.service ?? l.number, href: `/lead/${l.id}` });
   }
   for (const e of db.estimates.filter((x) => x.customerId === customerId)) {
-    if (e.sentAt) out.push({ id: `est-sent-${e.id}`, at: e.sentAt, kind: "docs", icon: "send", title: "client.h.estimateSent", detail: e.title, href: `/estimate/${e.id}`, cents: money ? e.totalCents : undefined });
-    if (e.approvedAt) out.push({ id: `est-ok-${e.id}`, at: e.approvedAt, kind: "docs", icon: "signature", title: "client.h.estimateSigned", detail: e.title, href: `/estimate/${e.id}`, cents: money ? e.totalCents : undefined });
+    if (e.sentAt) out.push({ id: `est-sent-${e.id}`, at: e.sentAt, kind: "docs", icon: "send", title: "client.h.estimateSent", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden ? e.totalCents : undefined });
+    if (e.approvedAt) out.push({ id: `est-ok-${e.id}`, at: e.approvedAt, kind: "docs", icon: "signature", title: "client.h.estimateSigned", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden ? e.totalCents : undefined });
   }
   const propIds = new Set(db.properties.filter((p) => p.customerId === customerId).map((p) => p.id));
   for (const v of db.visits.filter((x) => propIds.has(visitPropertyId(db, x) ?? ""))) {
