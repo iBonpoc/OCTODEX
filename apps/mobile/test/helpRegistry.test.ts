@@ -63,8 +63,8 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
     expect(new Set(HELP_TODO).size, "в HELP_TODO есть повторы").toBe(HELP_TODO.length);
   });
 
-  it("HELP_TODO только сокращается: не длиннее 54 (21.12.2026, волна 1), и в нём нет экрана, у которого «?» уже есть", () => {
-    expect(HELP_TODO.length).toBeLessThanOrEqual(54);
+  it("HELP_TODO только сокращается: не длиннее 50 (21.12.2026, волна B), и в нём нет экрана, у которого «?» уже есть", () => {
+    expect(HELP_TODO.length).toBeLessThanOrEqual(50);
     const has = HELP_TODO.filter((r) => HELP_MARK.test(read(`src/app/${r}`)));
     expect(has, `у этих экранов «?» уже есть — переведи в SCREEN_HELP и убери из HELP_TODO: ${has.join(", ")}`).toEqual([]);
   });
@@ -153,6 +153,13 @@ describe("«?» реестр (#890): тексты на трёх языках, с
     expect(bad).toEqual([]);
     expect(typeof resolveHelp("leads", tr(ru as Record<string, string>) as never, HELP, (href) => canOpen("tech", href))).toBe("string");
     expect(typeof resolveHelp("leads", tr(ru as Record<string, string>) as never, HELP, (href) => canOpen("director", href))).toBe("object");
+  });
+  it("карточки: мастеру нет ссылки в настройки и «Деньги» (lead, invoice), офису — есть", () => {
+    const t = tr(ru as Record<string, string>) as never;
+    for (const id of ["lead", "invoice"] as const) {
+      expect(typeof resolveHelp(id, t, HELP, (href) => canOpen("tech", href)), `${id} / tech`).toBe("string");
+      expect(typeof resolveHelp(id, t, HELP, (href) => canOpen("director", href)), `${id} / director`).toBe("object");
+    }
   });
   it("resolveHelp со ссылкой отдаёт {body, to} на языке (синтетическая запись)", () => {
     const reg = { x: { body: "jobs.help", to: { href: "/catalog", label: "cmk.help.toCatalog" } } } as never;
