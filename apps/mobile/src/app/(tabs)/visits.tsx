@@ -39,6 +39,7 @@ export default function Visits() {
   useTick();
   const { t, tn, time, day, moneyWhole, duration } = useI18n();
   const help = useHelp("visits");
+  const helpRest = useHelp("visitsRest");
   const { db, queue, online } = useStore();
   const header = useHomeHeader();
   const d = techDay(db, db.me);
@@ -158,7 +159,7 @@ export default function Visits() {
         />
       </StatGrid>
       {/* rule 12 (#3017; DS §5.5, #3780): a visit is a record — each its own frame, as on the Plan and «Сегодня у бригад» */}
-      <ListGroup title={t("proto.home.restToday")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "visits-plan" }} separate testID="visits-rest">
+      <ListGroup title={t("proto.home.restToday")} help={helpRest} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "visits-plan" }} separate testID="visits-rest">
         {rest.map((v, i) => {
           const { customer, job } = visitContext(db, v);
           const lead = v.leadId ? db.leads.find((l) => l.id === v.leadId) : undefined;

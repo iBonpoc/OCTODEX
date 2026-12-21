@@ -15,7 +15,8 @@ import { component, radius, rhythm, size, space, spaceHalf, statusIcon, type Sta
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Avatar, Button, IconButton } from "./controls";
 import { DoneCircle } from "./doneCircle";
-import { Menu } from "./overlays";
+import { HelpButton, Menu } from "./overlays";
+import type { Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
 import { StatusPill } from "./statusPill";
@@ -38,9 +39,14 @@ export function groupRows(children: ReactNode): ReactNode[] {
   return Children.toArray(children).filter(Boolean);
 }
 
+/** a group's «?» (the same shape as a screen's: the words, or the words and the way) */
+export type GroupHelp = string | { body: string; to: { href: Href; label?: string } };
+
 /** One group: its title (and «Все ›»), the rows in one card with inset hairlines between them. */
-export function ListGroup({ title, count, all, children, inset = component.listRow.inset, bare, separate, testID }: {
+export function ListGroup({ title, count, all, help, children, inset = component.listRow.inset, bare, separate, testID }: {
   title?: string;
+  /** DS Б7 (#890): the group's «?» right after its title — what the group is, by what rule a record gets into it (an entry of features/help) */
+  help?: GroupHelp;
   /** #2363 F08: the number of the group beside its title — the same CountPill as «Позиции 7» and «Выезды сегодня 6» */
   count?: number;
   /** DS §12.12 Главная (макет 1): the block's children stand as their own cards `rhythm.cardGap` 8 apart (tiles, FigureRows) — no
@@ -60,7 +66,7 @@ export function ListGroup({ title, count, all, children, inset = component.listR
   if (!rows.length) return null;
   return (
     <View style={{ gap: rhythm.headGap }} testID={testID}>
-      {title || all || count != null ? <GroupHead title={title ?? ""} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} /> : null}
+      {title || all || count != null ? <GroupHead title={title ?? ""} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} help={help} helpTestID={testID ? `${testID}-help` : undefined} /> : null}
       {bare ? (
         <View style={{ gap: rhythm.cardGap }}>{rows}</View>
       ) : separate ? (
@@ -91,8 +97,11 @@ export function ListGroup({ title, count, all, children, inset = component.listR
  * own so a group's «⋯» stands over its rows' trash). `fold` makes the title a button that folds the group («˅»/«›» before the
  * word, `aria-expanded`). One title for every group of the app: Главная, Деньги, a client, an estimate's groups (#2387).
  */
-export function GroupHead({ title, count, countTestID, all, icon, value, valueTestID, fold, actions, testID }: {
+export function GroupHead({ title, count, countTestID, all, icon, value, valueTestID, fold, actions, help, helpTestID, testID }: {
   title: string;
+  /** «?» right after the title (DS Б7): the row keeps its height — the mark is 18 to the eye, its zone 44 is the mark's own (hit area), it takes no room */
+  help?: GroupHelp;
+  helpTestID?: string;
   count?: number;
   countTestID?: string;
   all?: { label: string; onPress: () => void; testID?: string };
@@ -115,12 +124,17 @@ export function GroupHead({ title, count, countTestID, all, icon, value, valueTe
         {title}
       </T>
       {count != null ? <CountPill n={count} testID={countTestID} /> : null}
+      {help ? (
+        <View style={{ flexShrink: 0 }}>
+          <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} testID={helpTestID} />
+        </View>
+      ) : null}
     </RowView>
   );
   return (
     // (no gap after the figure: it ends where a row's figure ends — right before the actions' column, as the rows' sums before their trash)
     <View testID={testID}>
-    <RowView gap={0} style={{ justifyContent: "space-between", alignItems: fold || actions ? "center" : "baseline", minHeight: fold || actions ? size.hitMin : undefined }}>
+    <RowView gap={0} style={{ justifyContent: "space-between", alignItems: fold || actions || help ? "center" : "baseline", minHeight: fold || actions ? size.hitMin : undefined }}>
       {fold ? (
         <Press onPress={fold.onToggle} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={fold.label} accessibilityState={{ expanded: fold.open }} testID={fold.testID} containerStyle={{ flex: 1, minWidth: 0 }}>
           {words}
