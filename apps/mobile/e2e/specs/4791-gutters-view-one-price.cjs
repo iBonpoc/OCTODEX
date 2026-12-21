@@ -67,7 +67,19 @@ exports.run = async (h) => {
   // one by one at once (`qp-sheet`) — never the whole price list
   await btns.first().click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
-  h.expect(/^Создано \d+/.test(await tid("toast-text").innerText()), "С2: the items are made (the toast)");
+  const made = await tid("toast-text").innerText();
+  h.expect(/^Создано \d+/.test(made), "С2: the items are made (the toast)");
+  // #4934 п.10: the price sheet that opens next is said beforehand
+  h.expect(/^Создано \d+ · ставим цены$/.test(made.trim()), `С2: the toast says the prices open next (${made})`);
+  // one line (shift 67): the text's own leaf — its height against its line height (the toast's box has its padding)
+  const leaf = await tid("toast-text").evaluate((e) => {
+    const all = [e, ...e.querySelectorAll("*")].filter((x) => !x.children.length && x.textContent.trim());
+    const t = all[0];
+    const cs = getComputedStyle(t);
+    return { h: t.getBoundingClientRect().height, line: parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4 };
+  });
+  await h.shot("toast-made");
+  h.expect(leaf.h < leaf.line * 1.5, `С2: the toast is one line (${leaf.h} px, a line ${leaf.line} px: ${made})`);
   // the labour of the drawing is made too (at a sample rate): the sheet opens at once, one by one (crm-/design-review: the press must open it)
   await tid("qp-sheet").waitFor({ timeout: 15000 }); // #4925: it opens once the toast «Создано … · Вернуть» is gone (rule 5)
   await h.shot("series-made");

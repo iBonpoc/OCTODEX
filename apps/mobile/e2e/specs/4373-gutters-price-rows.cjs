@@ -64,7 +64,9 @@ exports.run = async (h) => {
   await tid("view-noprice").getByRole("button").first().click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
   const viewSaid = await p.getByTestId("toast-text").locator("visible=true").first().innerText();
-  h.expect(/^Создано \d+/.test(viewSaid) && /в прайсе/.test(viewSaid), `С2 (#4364): the toast says where the items are (${viewSaid})`);
+  // #4934 п.10: the price sheet opens next (the drawing's labour is made at a sample) — the toast says so in one line; without the sheet
+  // it says where the items are (unit test gutterMadeSummary)
+  h.expect(/^Создано \d+ · ставим цены$/.test(viewSaid.trim()), `С2 (#4364, #4934): the toast says what was made and what comes next (${viewSaid})`);
   h.expect(true, "С2: items of the 6″ parts are in the price list");
 
   // С3: what is left, made from the list; only then «Всё есть»

@@ -54,7 +54,7 @@ import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
 import { findPriced, laborRows, makeItems, matchKey, missingItems, partName, priceFromOtherDegree } from "../prices";
 import { rowsOfParts } from "../priceRows";
-import { madeSummary, madeText, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "../prices/makeMissing";
+import { madeSummary, madeText, seriesAfterMake, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "../prices/makeMissing";
 import { QuickPriceSheet, type QuickSeries } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
@@ -384,7 +384,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const undo = makeItems(store, items);
     setArmed(false);
     // #4364: how many, which prices, and where they are now (the founder 13.12: «непонятно, что произошло»)
-    toast.show(madeText(t, madeSummary(items), "prices", store.online), withAfter(undo, () => { madeHere.current = false; afterMake.current = false; }));
+    const made = madeSummary(items);
+    // #4934 п.10: the price sheet that opens once the toast is gone is said beforehand — only when it will open (with or without the
+    // network: the items are made at once, the series opens either way — code-review); then short, one line on 390 (shift 67): the
+    // sheet itself goes through what is left
+    const then = seriesAfterMake(made, toPrice.length);
+    const said = then ? t(store.online ? "mod.gutters.view.madeThen" : "mod.gutters.view.madeThenOffline", { n: made.n }) : madeText(t, made, "prices", store.online);
+    toast.show(said, withAfter(undo, () => { madeHere.current = false; afterMake.current = false; }));
     afterMake.current = true; // #4791: the prices are set right here, one by one — the series opens once the new items are in the list
   };
   useEffect(() => {
@@ -468,7 +474,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         testID={priceBanner ? "view-noprice" : "view-samples"}
         title={priceBanner ? t("mod.gutters.view.noPriceTitle", { n: noPriceN }) : tn("mod.gutters.pr.samples", samples.length)}
         // the hint says where the prices are set: made here / here one by one / in the price list (the labour has no item to set here)
-        hint={priceBanner ? t(missingHere.length && canPrice ? "mod.gutters.pr.makeNHint" : toPrice.length ? "mod.gutters.view.setPricesHint" : "mod.gutters.view.noPriceHint") : tn("mod.gutters.pr.samplesHint", samples.length)}
+        hint={priceBanner ? t(missingHere.length && canPrice ? (seriesAfterMake(madeSummary(missingHere), toPrice.length) ? "mod.gutters.pr.makeNHint" : "mod.gutters.pr.makeNHintAll") : toPrice.length ? "mod.gutters.view.setPricesHint" : "mod.gutters.view.noPriceHint") : tn("mod.gutters.pr.samplesHint", samples.length)}
         action={!canPrice || !armed ? undefined
           : missingHere.length ? { label: t("mod.gutters.view.setPricesN", { n: noPriceN }), onPress: makeHere }
           : toPrice.length ? { label: t("mod.gutters.view.setPricesN", { n: priceBanner ? noPriceN : toPrice.length }), onPress: setSample }

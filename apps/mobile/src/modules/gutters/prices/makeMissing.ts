@@ -59,6 +59,15 @@ export function madeText(t: (key: DictKey, params?: Record<string, string | numb
   return !s.sample ? t("mod.gutters.pr.madePriced", { n: s.n, where: at }) : !s.priced ? t("mod.gutters.pr.madeSample", { n: s.n, where: at }) : t("mod.gutters.pr.madeMix", { n: s.n, where: at, k: s.priced, m: s.sample });
 }
 
+/**
+ * #4934 п.10 (crm-review #4925): after «Поставить цены» on the measurement the price sheet opens by itself, one by one, over what is left
+ * to price — the toast says so, but only when it truly opens: something was made at a sample, or the drawing already had items to price.
+ * All made at the supplier's price and nothing else to price — no sheet, the toast says nothing of it.
+ */
+export function seriesAfterMake(made: { sample: number }, toPriceBefore: number): boolean {
+  return made.sample > 0 || toPriceBefore > 0;
+}
+
 /** #4766: the price sheet open on an item — `series`: opened by «Поставить цены» of the samples' banner (it goes through them) */
 export type QuickAt = { id: string; series: boolean };
 
