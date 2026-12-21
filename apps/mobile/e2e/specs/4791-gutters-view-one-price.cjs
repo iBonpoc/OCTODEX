@@ -71,7 +71,6 @@ exports.run = async (h) => {
   h.expect(/^Создано \d+/.test(made), "С2: the items are made (the toast)");
   // #4934 п.10: the price sheet that opens next is said beforehand
   h.expect(/^Создано \d+ · ставим цены$/.test(made.trim()), `С2: the toast says the prices open next (${made})`);
-  // one line (shift 67): no taller than a line of the toast's own text
   // one line (shift 67): the text's own leaf — its height against its line height (the toast's box has its padding)
   const leaf = await tid("toast-text").evaluate((e) => {
     const all = [e, ...e.querySelectorAll("*")].filter((x) => !x.children.length && x.textContent.trim());
