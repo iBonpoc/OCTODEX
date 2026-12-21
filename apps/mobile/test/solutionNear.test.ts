@@ -7,6 +7,7 @@
  * - a screen's «?» (`help=` on `Screen` / `ListScreen` …) with no link (`to:`) — only in the files listed, only shrinks (#4345).
  * An `info` / `ok` note is information, not trouble: it needs no button.
  */
+import { HELP } from "../src/features/help/helpRegistry";
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -41,7 +42,14 @@ const elements = (src: string, tag: RegExp) => [...src.matchAll(tag)].map((m) =>
 const noAction = (src: string) =>
   elements(src, /<(Banner|StatusNote)\b/g).filter((el) => /\btone=(?:"(warn|bad)"|\{[^}]*\b(warn|bad)\b)/.test(el) && !/\baction=/.test(el)).length;
 /** a screen's «?» with no link */
-const helpNoLink = (src: string) => elements(src, /<\w*Screen\b/g).filter((el) => /\bhelp=/.test(el) && !/\bto:/.test(el)).length;
+// `help={help}` with `const help = useHelp("id")` is a registry entry: it has a link when the entry has `to` (guarded by helpRegistry.test)
+const helpNoLink = (src: string) =>
+  elements(src, /<\w*Screen\b/g).filter((el) => {
+    if (!/\bhelp=/.test(el) || /\bto:/.test(el)) return false;
+    if (!/\bhelp=\{help\}/.test(el)) return true;
+    const id = /const help = useHelp\("(\w+)"\)/.exec(src)?.[1];
+    return !(id && (HELP as Record<string, { to?: unknown }>)[id]?.to);
+  }).length;
 
 const count = (fn: (src: string) => number) => {
   const out: Record<string, number> = {};

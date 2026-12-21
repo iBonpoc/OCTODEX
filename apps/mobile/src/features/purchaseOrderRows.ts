@@ -19,8 +19,9 @@ export function poToRow(o: PurchaseOrder, companyId: string): Record<string, unk
     revision: o.revision, fulfillment: o.fulfillment, deliver_to: o.deliverTo || null, needed_on: o.neededOn || null,
     note: o.note || null, print_prices: o.printPrices, supplier_name: o.supplierName || null, supplier_phone: o.supplierPhone || null,
     supplier_email: o.supplierEmail || null, supplier_address: o.supplierAddress || null, sent_at: o.sentAt || null,
-    // #4985: the rate only when this phone has one — an order from an older build or cache (no rate) must not write the
-    // default over the one the office set on another phone; a new row without it gets the column's 10.25 %
+    // #4985: the rate only when this phone has one: an order from an older build or cache (no rate) does not write the
+    // default over the one the office set on another phone; a new row without it gets the column's 10.25 %. A rate this
+    // phone does have (a new order's 10.25 %, a stale copy) is sent like every other header column — the last save wins
     ...(o.taxRatePpm !== undefined && ppmOk(o.taxRatePpm) ? { tax_rate_ppm: o.taxRatePpm } : {}),
   };
 }

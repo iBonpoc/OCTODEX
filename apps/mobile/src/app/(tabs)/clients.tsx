@@ -24,6 +24,7 @@ import { useToast } from "@/ui/overlays";
 import { Empty } from "@/ui/surfaces";
 import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
+import { useHelp } from "@/features/help/useHelp";
 
 /** «Все · Должны · Смета у клиента · Новые · Архив» and the company's tags (`tag:<id>`) — one strip that scrolls sideways */
 type Filter = "all" | "owes" | "estimate" | "archived" | `tag:${string}`;
@@ -39,6 +40,7 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).
  */
 export default function Clients() {
   const { t, money, day, time, moneyWhole } = useI18n();
+  const help = useHelp("clients");
   const dw = useDayWord();
   const store = useStore();
   const { db, role } = store;
@@ -152,6 +154,7 @@ export default function Clients() {
   };
   return (
     <ListScreen<Customer>
+      help={help}
       testID="clients"
       title={t("clients.title")}
       // #3017 (founder 27.11, on the stand): each client its own card

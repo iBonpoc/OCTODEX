@@ -18,7 +18,7 @@ import { GroupedList, GroupRow, ListGroup, type GroupRowProps } from "../grouped
 import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { shownGroups, templateLayout } from "./templateRules";
-import type { CreateAction, IconAction, MoreAction } from "./types";
+import type { CreateAction, IconAction, MoreAction, TemplateHelp } from "./types";
 import { EmptySearch } from "../emptyStates";
 import { listEmptyKind } from "./listEmpty";
 import { usePullRefresh } from "../pullRefresh";
@@ -51,6 +51,8 @@ export interface ListScreenProps<T> {
   back?: () => void;
   preview?: boolean;
   testID: string;
+  /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
+  help?: TemplateHelp;
   /** founder 27.11 (#3017, the stand: «Клиенты», «Лиды»): each row its own card, not the rows of one card */
   separate?: boolean;
 }
@@ -159,6 +161,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   return (
     <Screen
       testID={p.testID}
+      help={p.help}
       title={title}
       subtitle={p.subtitle}
       onRefresh={onRefresh}

@@ -18,7 +18,7 @@ import { GroupedList, GroupRow, ListGroup } from "../groupedList";
 import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { templateLayout } from "./templateRules";
-import type { CreateAction, IconAction, MoreAction } from "./types";
+import type { CreateAction, IconAction, MoreAction, TemplateHelp } from "./types";
 import { usePullRefresh } from "../pullRefresh";
 
 export interface CalendarScreenProps {
@@ -53,6 +53,8 @@ export interface CalendarScreenProps {
   undated?: { label: string; onPress: () => void };
   preview?: boolean;
   testID: string;
+  /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
+  help?: TemplateHelp;
 }
 
 export function CalendarScreen(p: CalendarScreenProps) {
@@ -151,6 +153,7 @@ export function CalendarScreen(p: CalendarScreenProps) {
   return (
     <Screen
       testID={p.testID}
+      help={p.help}
       title={month.title}
       onRefresh={onRefresh}
       head={{
