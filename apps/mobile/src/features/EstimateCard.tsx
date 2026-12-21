@@ -15,6 +15,7 @@ import { useStore } from "@/data/store";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
 import { SignBlock } from "@/features/SignBlock";
@@ -365,6 +366,7 @@ type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
   const { foreign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const help = useHelp("estimate");
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
   const footerOn = useFooterShown();
   const { device } = useDevice();
@@ -658,6 +660,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     <>
       <ObjectScreen<never>
         testID="estimate-screen"
+        help={help}
         back={back}
         header={{
           testID: "estimate-head",

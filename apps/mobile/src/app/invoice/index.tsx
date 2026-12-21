@@ -5,6 +5,7 @@ import { telHref } from "@/features/contactLinks";
 import { openContact } from "@/ui/listCard";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import type { DB, Invoice } from "@/data/types";
 import { asInvoiceFilter, canSeeInvoiceList, invoiceList, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
 import { invoiceBalance } from "@/features/invoiceStatus";
@@ -51,6 +52,7 @@ export default function Invoices() {
   const { f: fParam, customer, g: gParam } = useLocalSearchParams<{ f?: string; customer?: string; g?: string }>();
   const { db, role } = useStore();
   const { t, tn, money, day, moneyWhole } = useI18n();
+  const help = useHelp("moneyInvoices");
   const remind = useInvoiceRemind();
   const chips = useMoneyChips("invoices");
   const { create, onCreate } = useMoneyCreate();
@@ -145,6 +147,7 @@ export default function Invoices() {
     );
   return (
     <ListScreen
+      help={help}
       testID="invoice-list"
       // #3018 (founder #3017): each invoice its own card
       separate

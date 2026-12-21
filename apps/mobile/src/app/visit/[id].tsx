@@ -17,6 +17,7 @@ import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
 import type { Photo } from "@/data/types";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { CancelNotifySheet, CancelVisitSheet, WhenWho } from "@/features/VisitForm";
 import { NotesBlock } from "@/features/NotesBlock";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
@@ -86,6 +87,7 @@ export default function VisitScreen() {
   const store = useStore();
   const { db } = store;
   const { t, time, day, money: money0, duration } = useI18n();
+  const help = useHelp("visit");
   const { c } = useTheme();
   const toast = useToast();
   const makeWorkOrder = useWorkOrder();
@@ -550,6 +552,7 @@ export default function VisitScreen() {
     <>
       <ObjectScreen
         testID="visit-screen"
+        help={help}
         back={back}
         header={header}
         subtitle={headLine}

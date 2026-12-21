@@ -14,6 +14,7 @@ import { canOpen, canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
 import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { expenseTitle } from "@/features/expenseAmount";
 import { ContractStatement } from "@/features/ContractStatement";
 import { jobServable, jobStatusView } from "@/features/jobs";
@@ -109,6 +110,7 @@ export default function JobScreen() {
   const store = useStore();
   const { db } = store;
   const { t, moneyWhole, day, time, duration } = useI18n();
+  const help = useHelp("job");
   const toast = useToast();
   const makeWorkOrder = useWorkOrder();
   const [dialog, ask] = useConfirm();
@@ -897,6 +899,7 @@ export default function JobScreen() {
       {enRoute.sheet}
       <ObjectScreen<Section>
         testID="job-screen"
+        help={help}
         back={back}
         header={{
           testID: "job-head",

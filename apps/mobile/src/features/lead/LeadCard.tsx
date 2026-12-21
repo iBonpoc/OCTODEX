@@ -26,6 +26,7 @@ import { PeopleEditSheet } from "@/features/client/ClientSheets";
 import { useStore } from "@/data/store";
 import type { Estimate, Lead, Photo, Task, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { ru } from "@/i18n/ru";
 import {
   canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
@@ -94,6 +95,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const store = useStore();
   const { db, role } = store;
   const { t, tn, day, time, moneyWhole } = useI18n();
+  const help = useHelp("lead");
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(null);
@@ -500,6 +502,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     <>
       <ObjectScreen<LeadSectionKey>
         testID="lead-screen"
+        help={help}
         back={back}
         header={{
           testID: "lead-header",
