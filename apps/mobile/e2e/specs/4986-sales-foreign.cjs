@@ -22,7 +22,7 @@ exports.run = async (h) => {
   raw.db.jobLines = (raw.db.jobLines ?? []).map((l) => (l.jobId === "j3" ? zero(l) : l));
   // the visit of that job is under way (the client signs next); lead l3 is another salesman's (#4994)
   raw.db.visits = raw.db.visits.map((v) => (v.id === "v3" ? { ...v, step: "working" } : v));
-  raw.db.leads = raw.db.leads.map((l) => (l.id === "l3" ? { ...l, assigneeId: "m-alex", createdBy: "m-alex" } : l));
+  raw.db.leads = raw.db.leads.map((l) => (l.id === "l3" ? { ...l, assigneeId: "m-ivan", createdBy: "m-ivan" } : l));
   await h.seed(DB_KEY, raw);
   await h.seed("octo.role.v1", "sales");
 
