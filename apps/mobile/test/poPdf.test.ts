@@ -22,9 +22,9 @@ const order = (over: Partial<PurchaseOrder> = {}): PurchaseOrder => ({
 });
 
 describe("unit:poPdf", () => {
-  it("English, the number, the job's number, the address; never the client's name; no prices by default", () => {
+  it("English, the number, the job's number, the address; never the client's name; no prices for who does not see costs (prices: false)", () => {
     const d = db();
-    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     expect(html).toContain("Purchase order PO-0042");
     expect(html).toContain("JOB-0001");
     expect(html).toContain("12 Oak St, Pasadena");
@@ -33,22 +33,34 @@ describe("unit:poPdf", () => {
     expect(html).not.toContain(client);
     expect(html).not.toContain("$");
   });
-  it("prices only when asked: $18.50 × 2 + $3.33 × 1.5 = $42.00 before tax (engine)", () => {
+  it("#4985: prices always (from who sees costs): $18.50 × 2 + $3.33 × 1.5 = $42.00, tax 10.25 % once = $4.31, total $46.31 (engine)", () => {
     const d = db();
-    const html = poHtml(d, order({ printPrices: true }), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en", prices: true });
     expect(html).toContain("$18.50");
-    expect(html).toContain("Total before tax");
-    expect(html).toContain("$42");
+    // #4985 (founder 20.12, #4912): Subtotal · Tax 10.25% (the order's rate, 10.25 % by default) · Total — the engine, tax once
+    expect(html).toContain("<dt>Subtotal</dt><dd>$42.00</dd>");
+    expect(html).toContain("<dt>Tax 10.25%</dt><dd>$4.31</dd>");
+    expect(html).toContain(`<dt class="g">Total</dt><dd class="g">$46.31</dd>`);
+    expect(html).not.toContain("unpriced");
+    // the order's own rate (9.125 %) and 0 %
+    expect(poHtml(d, order({ taxRatePpm: 91250 }), companyForPortal(d, "Test Co"), { lang: "en", prices: true })).toContain("<dt>Tax 9.125%</dt><dd>$3.83</dd>");
+    expect(poHtml(d, order({ taxRatePpm: 0 }), companyForPortal(d, "Test Co"), { lang: "en", prices: true })).toContain(`<dd class="g">$42.00</dd>`);
   });
-  it("a line without its cost: no prices at all (never a half-priced order)", () => {
+  it("#4985: a line without its cost — «—» in its cells, «Total excludes unpriced items: N», the sums of the priced lines", () => {
     const d = db();
-    const o = order({ printPrices: true });
+    const o = order();
     o.lines[1] = { ...o.lines[1]!, costCents: undefined };
-    expect(poHtml(d, o, companyForPortal(d, "Test Co"), { lang: "en" })).not.toContain("$");
+    const html = poHtml(d, o, companyForPortal(d, "Test Co"), { lang: "en", prices: true });
+    // #4985: the priced line keeps its price, the other says «—» and «Total excludes unpriced items: 1»; $37.00 + 10.25 % = $3.79 → $40.79
+    expect(html).toContain("$18.50");
+    expect(html).toContain(`<td class="n">—</td><td class="n">—</td>`);
+    expect(html).toContain("Total excludes unpriced items: 1");
+    expect(html).toContain("$3.79");
+    expect(html).toContain("$40.79");
   });
   it("pickup: «Will call», no address", () => {
     const d = db();
-    const html = poHtml(d, order({ fulfillment: "pickup" }), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order({ fulfillment: "pickup" }), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     expect(html).toContain("Will call (pickup)");
     expect(html).not.toContain("12 Oak St");
   });
@@ -56,9 +68,9 @@ describe("unit:poPdf", () => {
     const d = db();
     const o = order({ printPrices: true, revision: 2, note: "Call <first>" });
     o.lines[0] = { ...o.lines[0]!, note: "galvanized" };
-    const html = poHtml(d, o, companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, o, companyForPortal(d, "Test Co"), { lang: "en", prices: true });
     const sums = (html.replace(/<style[\s\S]*?<\/style>/g, "").match(/\$[\d,]+\.\d\d/g) ?? []).sort();
-    expect(sums).toEqual(["$18.50", "$3.33", "$37.00", "$42.00", "$5.00"]);
+    expect(sums).toEqual(["$18.50", "$3.33", "$37.00", "$4.31", "$42.00", "$46.31", "$5.00"]); // #4985: + tax 10.25 % and the total
     // #4852 PR4: v7 work family — two titled columns, the items table, the total
     expect(html).toContain(`<section class="block two"><div><h2>Vendor</h2>`);
     expect(html).toContain(`class="sums"`);
@@ -70,7 +82,7 @@ describe("unit:poPdf", () => {
   });
   it("самовывоз: карточка «Will call» с названием нашей компании, адреса доставки нет", () => {
     const d = db();
-    const html = poHtml(d, order({ fulfillment: "pickup" }), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order({ fulfillment: "pickup" }), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     expect(html).toContain(`<h2>Will call (pickup)</h2>`);
     expect(html).toContain("Will call (pickup)");
     expect(html).not.toContain("Deliver to");
@@ -78,28 +90,28 @@ describe("unit:poPdf", () => {
   it("самовывоз без названия компании и доставка без адреса: карточка не пропадает", () => {
     const d = db();
     const co = { ...companyForPortal(d, "Test Co"), name: "" };
-    expect(poHtml(d, order({ fulfillment: "pickup" }), co, { lang: "en" })).toContain("Will call (pickup)");
-    expect(poHtml(d, order({ deliverTo: undefined }), companyForPortal(d, "Test Co"), { lang: "en" })).toContain("Deliver to");
+    expect(poHtml(d, order({ fulfillment: "pickup" }), co, { lang: "en", prices: false })).toContain("Will call (pickup)");
+    expect(poHtml(d, order({ deliverTo: undefined }), companyForPortal(d, "Test Co"), { lang: "en", prices: false })).toContain("Deliver to");
   });
 });
 
 describe("#4852 PR4 (DS §19.2б): the purchase order, v7 — the work family", () => {
   it("black on white: with the company's brand colour and prices, no colour but ink, the light-grey key block, white", () => {
     const d = db();
-    const html = poHtml(d, order({ printPrices: true, neededOn: "2026-12-22" }), { ...companyForPortal(d, "Test Co"), color: "#1F4E79" }, { lang: "en" });
+    const html = poHtml(d, order({ printPrices: true, neededOn: "2026-12-22" }), { ...companyForPortal(d, "Test Co"), color: "#1F4E79" }, { lang: "en", prices: true });
     const colours = new Set(html.match(/#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b|rgba?\([^)]*\)/g) ?? []);
     for (const c of colours) expect([print.doc.work.ink, print.doc.work.tint, print.doc.work.fill, print.paper], c).toContain(c.toUpperCase());
   });
   it("the key block «Deliver by» / «Pick up by» with the weekday; no date needed — the day it was ordered", () => {
     const d = db();
     const co = companyForPortal(d, "Test Co");
-    expect(poHtml(d, order({ neededOn: "2026-12-22" }), co, { lang: "en" })).toMatch(/Deliver by<\/div><div class="fig">Tue, 12\/22\/2026</);
-    expect(poHtml(d, order({ neededOn: "2026-12-22", fulfillment: "pickup" }), co, { lang: "en" })).toContain("Pick up by");
-    expect(poHtml(d, order(), co, { lang: "en" })).toMatch(/Ordered<\/div><div class="fig">11\/08\/2026</);
+    expect(poHtml(d, order({ neededOn: "2026-12-22" }), co, { lang: "en", prices: false })).toMatch(/Deliver by<\/div><div class="fig">Tue, 12\/22\/2026</);
+    expect(poHtml(d, order({ neededOn: "2026-12-22", fulfillment: "pickup" }), co, { lang: "en", prices: false })).toContain("Pick up by");
+    expect(poHtml(d, order(), co, { lang: "en", prices: false })).toMatch(/Ordered<\/div><div class="fig">11\/08\/2026</);
   });
   it("one grid: Qty «2 box» first and right, Item, SKU, Pack («Check pack size»), a box to tick «Received»; «Received» lines at the end", () => {
     const d = db();
-    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th>Pack</th><th>Received</th></tr></thead>`);
     expect(html).toContain(`<tr><td class="n"><b>2</b> box</td><td>Hanger (test)</td><td>H-50</td><td></td><td><span class="box"></span></td></tr>`);
     expect(html).toContain(`<span class="s">Confirm pack size</span>`);
@@ -112,21 +124,21 @@ describe("#4852 PR4 (DS §19.2б): the purchase order, v7 — the work family", 
 describe("#4852 PR4 review: the purchase order's grid", () => {
   it("one grid: Qty + Item end where the right half starts (A4 less the margins, split by the gap) — SKU on the line of «Job · Deliver to»", () => {
     const d = db();
-    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     const half = (print.page.wMm - 2 * print.doc.page.sideMm + print.doc.colGapMm) / 2;
     expect(html).toContain(`table.po col.it { width: ${half - print.doc.colMm.qty}mm; }`);
     expect(html).toContain(`<colgroup><col class="q"><col class="it"><col class="sku"><col><col class="rc"></colgroup>`);
   });
   it("with prices: Price and Amount are number columns as Qty, the Received box stays last", () => {
     const d = db();
-    const html = poHtml(d, order({ printPrices: true }), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order({ printPrices: true }), companyForPortal(d, "Test Co"), { lang: "en", prices: true });
     expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th>Pack</th><th class="n">Price</th><th class="n">Amount</th><th>Received</th></tr></thead>`);
     expect(html).toContain(`<td class="n">$18.50</td><td class="n">$37.00</td><td><span class="box"></span></td>`);
   });
   it("an empty supplier name falls back to the supplier's own, never an empty «Vendor»", () => {
     const d = db();
     const sup = (d.suppliers ?? []).find((x) => x.id === "sup-hd");
-    const html = poHtml(d, order({ supplierName: "" }), companyForPortal(d, "Test Co"), { lang: "en" });
+    const html = poHtml(d, order({ supplierName: "" }), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     expect(html).toContain(`<h2>Vendor</h2>${sup?.name ?? "—"}`);
   });
 });
