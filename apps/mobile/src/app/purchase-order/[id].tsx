@@ -119,7 +119,6 @@ export default function PurchaseOrderScreen() {
   // the lines without a price are marked for who sees costs in any status (the total is less — say why); the way out only while it is edited
   const unpricedLines = costs ? linesWithoutCost(o.lines) : [];
   const noCost = edit ? unpricedLines : [];
-  const [rateBad, setRateBad] = useState(false);
   // the one way out, best first (crm-review): the catalog already has a price — take it for every such line at once; else the
   // first line whose item has none — set it there; else (the item gone from the catalog) — remove that line
   const itemOf = (l: PurchaseOrderLine) => (l.catalogItemId ? db.catalog.find((c) => c.id === l.catalogItemId) : undefined);
@@ -305,15 +304,11 @@ export default function PurchaseOrderScreen() {
               <T v="body" tone="mut" style={{ flex: 1 }}>{edit ? t("po.tax.label") : t("po.tax.line", { rate: ppmToPctText(rate) })}</T>
               {edit ? (
                 <View style={{ width: component.modeRow.fieldW }} testID="po-tax-rate">
-                  <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} onBad={setRateBad} />
+                  <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} />
                 </View>
               ) : null}
               <View testID="po-tax"><T v="body" tabular>{money(sums.taxCents)}</T></View>
             </RowView>
-            {edit && rateBad ? <StatusNote tone="bad">{t("ue.taxRateHint")}</StatusNote> : null}
-            {!edit && unpricedLines.length ? (
-              <View testID="po-unpriced"><StatusNote tone="warn">{t("po.noCost.title", { n: unpricedLines.length })}</StatusNote></View>
-            ) : null}
             <View testID="po-total">
               <RowView style={{ justifyContent: "space-between" }}>
                 <T v="heading">{t("po.tax.total")}</T>
