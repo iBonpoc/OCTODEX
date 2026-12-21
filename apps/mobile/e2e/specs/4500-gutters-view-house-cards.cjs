@@ -47,6 +47,18 @@ exports.run = async (h) => {
   const corners = (await text("view-house-corners")).replace(/\u00a0/g, " ");
   h.expect(/Наружные 1/.test(corners) && /1 шт/.test(corners), `the corners by kind, shut (${corners})`);
   h.expect((await tid("view-house-corners").first().getByRole("button").count()) === 0, "the corners row does not open");
+  // #4925 (founder #5014, DS Б7): the found measurement has its «?» — four parts and «Где настроить» to the module's prices
+  const help = p.getByRole("button", { name: /^Справка: / }).locator("visible=true").first();
+  await help.waitFor({ timeout: 8000 });
+  await help.click();
+  for (const part of [/Где вы: замер/, /Для чего:/, /Что делать:/]) await h.sheet().getByText(part).first().waitFor({ timeout: 5000 });
+  await h.sheet().getByText("Где настроить: цены и прайс", { exact: true }).click();
+  await p.waitForURL((u) => u.pathname === "/module/gutters/prices", { timeout: 8000 });
+  h.expect(new URL(p.url()).pathname === "/module/gutters/prices", `the «?» leads to the prices (${p.url()})`);
+  await h.go(`/module/gutters/view?m=${M}`);
+  await tid("view-screen").first().waitFor({ timeout: 8000 });
+  await showSection(p, "view-house");
+  await tid("view-house").first().waitFor({ timeout: 8000 });
   // #4925 (review, DS §8.14): «Чертёж ⌄» stands above «Что на доме»
   const fold = await tid("view-drawing-fold").first().boundingBox();
   const house = await tid("view-house").first().boundingBox();

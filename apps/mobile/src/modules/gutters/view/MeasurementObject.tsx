@@ -17,6 +17,7 @@ import { estimateView } from "@/features/estimateStatus";
 import { StatusChip } from "@/ui/controls";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen } from "@/ui/templates/ObjectScreen";
+import { viewHelp } from "./viewHelp";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import type { MeasurementRow } from "../canvas/model";
 import { otherEstimates } from "../estimateLink";
@@ -85,6 +86,8 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
       <ObjectScreen<S>
         testID="view"
         back={back}
+        // #4925 (founder #5014; DS Б7): the measurement's «?» in four parts, a tech's without the prices
+        help={viewHelp(t, store.role)}
         header={{
           testID: "view-head",
           title,
