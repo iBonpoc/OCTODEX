@@ -25659,7 +25659,7 @@ rollback;
 \echo 'T4985 the tax of a purchase order ok'
 
 -- T783 (#4996): «Для новых …» of a Gutters drawing kept with the measurement (gutter_measurements.new_defaults). The office
--- sets it (whoever writes the measurement — its row rules, unchanged); an OLD phone's measurement.save (a full row without the column) keeps it; null clears it. Refused: not an
+-- sets it (whoever writes the measurement — its row rules, unchanged: the office and a salesperson any, a tech his own); an OLD phone's measurement.save (a full row without the column) keeps it; null clears it. Refused: not an
 -- object, another key, run / ds not an object, over 4 KB. Company B neither reads nor writes A's. anon has no right to it.
 begin;
 :as_super
@@ -25679,16 +25679,28 @@ on conflict (id) do update set company_id = excluded.company_id, property_id = e
 select tst.ok((select new_defaults is not null and label = 'T783 renamed' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'),
               'T783 an old phone''s measurement.save without the column keeps it (rule 16)');
 select tst.fails_like($q$update public.gutter_measurements set new_defaults = '[1]'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
-                      '%new_defaults_check%', 'T783 not an object — refused');
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 not an object — refused');
 select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"run":{},"x":{}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
-                      '%new_defaults_check%', 'T783 another key — refused');
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 another key — refused');
 select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"ds":"round"}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
-                      '%new_defaults_check%', 'T783 ds not an object — refused');
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 ds not an object — refused');
 select tst.fails_like($q$update public.gutter_measurements set new_defaults = jsonb_build_object('run', jsonb_build_object('note', repeat('x', 5000))) where id = '9e783000-0000-4000-8000-000000000001'$q$,
-                      '%new_defaults_check%', 'T783 over 4 KB — refused');
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 over 4 KB — refused');
 :as_super
 insert into public.gutter_measurements (id, company_id, label, created_by) values
   ('9e783000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T783 tech''s', 'a0000000-0000-0000-0000-000000000003');
+-- review of shift 66 п.3: a salesperson of A is the office (app.is_staff): reads and writes «Для новых» of the office's measurement
+-- and of his own — the row's rules, as the measurement itself
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T783 sales''s', 'a0000000-0000-0000-0000-000000000005');
+:as_sales_a
+update public.gutter_measurements set new_defaults = '{"run":{"size":"5"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults -> 'run' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001') = '5',
+              'T783 a salesperson writes «Для новых» of the office''s measurement');
+update public.gutter_measurements set new_defaults = '{"ds":{"shape":"rect"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000003';
+select tst.ok((select new_defaults -> 'ds' ->> 'shape' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000003') = 'rect',
+              'T783 a salesperson writes it on his own measurement');
+:as_super
 -- security-check №1: a tech of A — not the office's measurement (no lead, no address of his, not his): neither reads nor writes it;
 -- his own measurement — writes it (the row's rules, gutter_sees)
 :as_tech_a
