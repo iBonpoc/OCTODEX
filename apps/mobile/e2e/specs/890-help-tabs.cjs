@@ -35,7 +35,6 @@ exports.run = async (h) => {
     await help(title).waitFor({ timeout: 8000 });
     await help(title).click();
     await h.sheet().getByText(words).waitFor({ timeout: 5000 });
-    await p.keyboard.press("Escape");
   }
   // the technician: «Визиты» has its «?»; the way to the company's settings is not given to a role that may not open it, «Календарь» is
   await h.seed("octo.role.v1", "tech");
@@ -43,7 +42,6 @@ exports.run = async (h) => {
   await help("").waitFor({ timeout: 8000 });
   await help("").click();
   await h.sheet().getByText(/Ваш день: ближайший выезд/).waitFor({ timeout: 5000 });
-  await p.keyboard.press("Escape");
   await h.go("/visits");
   await help("Ещё сегодня").waitFor({ timeout: 8000 });
   await help("Ещё сегодня").click();

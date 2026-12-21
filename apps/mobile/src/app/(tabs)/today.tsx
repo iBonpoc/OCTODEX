@@ -313,7 +313,7 @@ export default function Today() {
           ))}
         </ListGroup>
       ) : null}
-      <ListGroup title={t("todayR.action")} help={helpAttention} all={attention.length ? { label: t("todayR.all"), onPress: () => router.push("/triage"), testID: "home-attention-all" } : undefined} bare testID="today-attention">
+      <ListGroup title={t("todayR.action")} all={attention.length ? { label: t("todayR.all"), onPress: () => router.push("/triage"), testID: "home-attention-all" } : undefined} bare help={helpAttention} testID="today-attention">
         <StatGrid testID="today-tiles">
           <StatTile testID="tile-leads" icon="leads" dense label={t("proto.home.tile.leads")} value={leadsWaiting.length} unit={longest ? t("px1.tile.leadsWait", { m: waitShort(longest, t) }) : undefined} onPress={() => router.push("/leads")} />
           <StatTile testID="tile-estimates" icon="doc" dense label={t("px1.tile.estimates")} value={estWaiting} unit={estDays ? t("px1.tile.estDays", { n: estDays }) : undefined} onPress={() => router.push("/estimates")} />
@@ -321,7 +321,7 @@ export default function Today() {
           <StatTile testID="tile-received" icon="trend" dense label={t("proto.home.tile.received")} value={moneyWhole(got.cents)} unit={got.count ? tn("px1.payN", got.count) : undefined} onPress={() => router.push("/figures/received?period=today")} />
         </StatGrid>
       </ListGroup>
-      <ListGroup title={t("proto.home.crews")} help={helpCrews} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} separate testID="today-crews">
+      <ListGroup title={t("proto.home.crews")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} separate help={helpCrews} testID="today-crews">
         {crewRows}
       </ListGroup>
       {/* the chart and the funnel are details (П9): folded by default, the choice is kept */}
