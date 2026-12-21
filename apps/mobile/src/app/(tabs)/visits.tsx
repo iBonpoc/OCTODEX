@@ -22,6 +22,7 @@ import type { NowCardProps } from "@/ui/nowCard";
 import { StatGrid, StatTile } from "@/ui/statTile";
 import { OverviewScreen } from "@/ui/templates";
 import { withOverlap } from "@/features/PlanParts";
+import { useHelp } from "@/features/help/useHelp";
 
 /** «Задачи и фото» shows this many rows before «Все ›» (the template shows three) */
 const TASKS_ALL = "/tasks";
@@ -37,6 +38,7 @@ const TASKS_ALL = "/tasks";
 export default function Visits() {
   useTick();
   const { t, tn, time, day, moneyWhole, duration } = useI18n();
+  const help = useHelp("visits");
   const { db, queue, online } = useStore();
   const header = useHomeHeader();
   const d = techDay(db, db.me);
@@ -128,6 +130,7 @@ export default function Visits() {
   const restShown = quietStatuses(restSt.map((s) => s?.status));
   return (
     <OverviewScreen
+      help={help}
       testID="visits"
       title={t("nav.home")}
       greeting={header.greeting}

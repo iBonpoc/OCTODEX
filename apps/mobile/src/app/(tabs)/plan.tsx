@@ -25,6 +25,7 @@ import { dayLoads, matchPlanItem, matchVisit, planItems, type DayLoad } from "@/
 import { EventSheet, type EventSheetState } from "@/features/EventForm";
 import { StatusNote } from "@/ui/statusNote";
 import { CalendarScreen, type IconAction } from "@/ui/templates";
+import { useHelp } from "@/features/help/useHelp";
 
 type Mode = "day" | "week" | "month";
 
@@ -38,6 +39,7 @@ type Mode = "day" | "week" | "month";
  */
 export default function Plan() {
   const { t, tn, dayOf, lang } = useI18n();
+  const help = useHelp("plan");
   const { db, role } = useStore();
   const { wide, device } = useDevice();
   const [kept, setMode] = usePersistentState<Mode | "feed">("octo.planMode.v1", "day");
@@ -129,6 +131,7 @@ export default function Plan() {
   return (
     <>
       <CalendarScreen
+        help={help}
         testID="plan"
         title={t("plan.title")}
         headerIcons={icons}
