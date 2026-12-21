@@ -47,3 +47,13 @@ export function foreignLead(l: Pick<Lead, "assigneeId" | "createdBy">, me: ID, r
   if (role !== "sales") return false;
   return !(l.assigneeId === me || (!l.assigneeId && l.createdBy === me));
 }
+
+/** the sum on a notice's card: none on such a deal (its 0 is not real), else the notice's own (review of #5019) */
+export function noticeCents(db: D, n: Pick<Notice, "estimateId" | "jobId" | "invoiceId">, cents: number | undefined): number | undefined {
+  return cents && !noticeForeign(db, n) ? cents : undefined;
+}
+
+/** a job's sum as text, «—» on such a deal (job/schedule — «Назначить» from a notice leads there; review of #5019) */
+export function jobSumText(db: D, job: Pick<Job, "id" | "amountCents">, money: (c: number) => string): string {
+  return cashOr(foreignJob(db, job.id), job.amountCents, money);
+}

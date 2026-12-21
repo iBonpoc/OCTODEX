@@ -13,7 +13,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { telHref } from "./contactLinks";
 import { lateNotices, noticeTime } from "./lateNotice";
 import { companyTz } from "./scheduleSettings";
-import { cashOr, noticeForeign } from "./foreignDeal";
+import { cashOr, noticeCents, noticeForeign } from "./foreignDeal";
 
 export function useNoticeText() {
   const { t, money, time } = useI18n();
@@ -94,7 +94,7 @@ export function useNoticeCard() {
           wrap
           lines={[{ text: [n.number, n.invoiceNumber, day(n.at)].filter(Boolean).join(" · ") }]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
-          value={n.totalCents && !noticeForeign(db, n) ? moneyWhole(n.totalCents) : undefined}
+          value={noticeCents(db, n, n.totalCents) ? moneyWhole(n.totalCents!) : undefined}
           status={chip[kind]}
           statusBelow
           chevron={!!noticeHref(n)}
@@ -129,7 +129,7 @@ export function useNoticeCard() {
             ...(addr ? [{ text: addr, address: true }] : []),
           ]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
-          value={cents && !noticeForeign(db, n) ? moneyWhole(cents) : undefined}
+          value={noticeCents(db, n, cents) ? moneyWhole(cents!) : undefined}
           // read only: the notice tells what the client did, nothing to move by hand
           status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
           statusBelow

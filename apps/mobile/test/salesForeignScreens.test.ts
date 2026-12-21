@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import type { DB } from "../src/data/types";
-import { cashOr, foreignEstimate, foreignJob, foreignLead, noticeForeign, NO_MONEY } from "../src/features/foreignDeal";
+import { cashOr, foreignEstimate, foreignJob, foreignLead, jobSumText, noticeCents, noticeForeign, NO_MONEY } from "../src/features/foreignDeal";
 import { estimateListAmount } from "../src/features/estimateDoc";
 import { estimateMain, jobMain } from "../src/features/card/mainAction";
 import { buildAttention } from "../src/features/attention";
@@ -88,5 +88,19 @@ describe("unit:salesForeignScreens — #4986 PR-3", () => {
     expect(buildAttention(sent, "sales", Date.now()).some((x) => x.refId === eId || x.id === `dep-${eId}`)).toBe(false);
     const mine = { ...sent, estimates: sent.estimates.map((x) => (x.id === eId ? { ...x, moneyHidden: false } : x)) };
     expect(buildAttention(mine, "sales", Date.now()).some((x) => x.id === `dep-${eId}`)).toBe(true);
+  });
+  it("a notice's card sum: hidden on another person's deal, shown on his own (notices.tsx; review of #5019)", () => {
+    const { db, eId, jId } = foreignDb();
+    expect(noticeCents(db, { estimateId: eId }, 120000)).toBeUndefined();
+    expect(noticeCents(db, { jobId: jId }, 120000)).toBeUndefined();
+    const own = db.estimates.find((x) => !x.moneyHidden)!;
+    expect(noticeCents(db, { estimateId: own.id }, 120000)).toBe(120000);
+    expect(noticeCents(db, { estimateId: own.id }, 0)).toBeUndefined();
+  });
+  it("job/schedule: another person's job — «—», never $0.00; his own — its sum", () => {
+    const { db, jId } = foreignDb();
+    expect(jobSumText(db, { id: jId, amountCents: 0 }, money)).toBe(NO_MONEY);
+    const own = db.jobs.find((x) => x.id !== jId && !x.estimateId)!;
+    expect(jobSumText(db, { id: own.id, amountCents: 42000 }, money)).toBe("$420.00");
   });
 });

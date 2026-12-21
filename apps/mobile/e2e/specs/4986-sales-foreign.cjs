@@ -22,7 +22,9 @@ exports.run = async (h) => {
   raw.db.jobLines = (raw.db.jobLines ?? []).map((l) => (l.jobId === "j3" ? zero(l) : l));
   // the visit of that job is under way (the client signs next); lead l3 is another salesman's (#4994)
   raw.db.visits = raw.db.visits.map((v) => (v.id === "v3" ? { ...v, step: "working" } : v));
-  raw.db.leads = raw.db.leads.map((l) => (l.id === "l3" ? { ...l, assigneeId: "m-ivan", createdBy: "m-ivan" } : l));
+  const ownLead = raw.db.leads.find((l) => l.id !== "l3" && !l.archivedAt && !["won", "lost", "declined"].includes(l.status))?.id;
+  h.expect(!!ownLead, "the demo has another open lead");
+  raw.db.leads = raw.db.leads.map((l) => (l.id === "l3" ? { ...l, assigneeId: "m-ivan", createdBy: "m-ivan" } : l.id === ownLead ? { ...l, assigneeId: raw.db.me } : l));
   await h.seed(DB_KEY, raw);
   await h.seed("octo.role.v1", "sales");
 
@@ -58,6 +60,11 @@ exports.run = async (h) => {
   await p.getByTestId("lead-request-row").locator("visible=true").first().click();
   await p.getByTestId("lead-when-field-button").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("lead-budget").locator("visible=true").count()) === 0, "no budget field on another salesman's lead");
+  // the other way round: his own lead (assigned to him) keeps the field — the check above is not blind
+  await h.go(`/lead/${ownLead}`);
+  await p.getByTestId("lead-request-row").locator("visible=true").first().click();
+  await p.getByTestId("lead-budget").locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect(true, "his own lead: the budget field is there");
 
   // the list: e6 reads «Скрыта» (design review: a word, not a bare «—»); an estimate of his own keeps its sum
   await h.go("/estimates");
