@@ -41,23 +41,28 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
   const len = (inches: number) => fmtLen(inches, fmt).replace(/ /g, "\u00a0");
   const story = (s: number) => (s > 1 ? t(k("houseStory"), { n: s }) : "");
   const cards: HouseCard[] = [];
+  // #4925 (crm-review; founder 20.12: «K-Style — общее количество футов и количество участков»): a card a size and profile — the feet of
+  // all its colours together; one colour — in the name, several — at each piece
+  const colour = (r: MeasureSpec["runs"][number]) => (r.color ? word(`mod.gutters.attr.c.${r.color}`, r.color) : "");
   const byKind = new Map<string, { title: string; inches: number; runs: MeasureSpec["runs"] }>();
   for (const r of spec.runs) {
-    const title = [`${sizeText(r.size)} ${word(`mod.gutters.pr.prof.${r.profile}`, r.profile)}`, r.color ? word(`mod.gutters.attr.c.${r.color}`, r.color) : null].filter(Boolean).join(" · ");
+    const title = `${sizeText(r.size)} ${word(`mod.gutters.pr.prof.${r.profile}`, r.profile)}`;
     const cur = byKind.get(title) ?? { title, inches: 0, runs: [] };
     cur.inches += r.backIn;
     cur.runs.push(r);
     byKind.set(title, cur);
   }
-  [...byKind.values()].forEach((g, i) =>
+  [...byKind.values()].forEach((g, i) => {
+    const colours = [...new Set(g.runs.map(colour))];
+    const one = colours.length === 1;
     cards.push({
       key: `gutter-${i}`,
-      title: g.title,
+      title: one && colours[0] ? `${g.title} · ${colours[0]}` : g.title,
       qty: tn("mod.gutters.view.housePieces", g.runs.length),
       figure: len(g.inches),
-      facts: g.runs.map((r) => ({ label: t(k("houseRun"), { n: r.n }), value: [len(r.backIn), story(r.story)].filter(Boolean).join(" · ") })),
-    }),
-  );
+      facts: g.runs.map((r) => ({ label: t(k("houseRun"), { n: r.n }), value: [len(r.backIn), one ? "" : colour(r), story(r.story)].filter(Boolean).join(" · ") })),
+    });
+  });
   dsTotals(spec.ds).forEach((g, i) => {
     const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
     const mine = spec.ds.filter((x) => g.ns.includes(x.n));
@@ -95,9 +100,10 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
     });
   }
   // #4800 п.3 + #4925 (founder 20.12: «концы и сливы, также переходники»): the free ends, the outlets and the adapters as the estimate
-  // counts them (the engine's parts, rule 8); each kind under the name — nothing to open
+  // counts them (the engine's parts, rule 8; an outlet at a run's end is the engine's «end_outlet», code-review #4925); each kind under
+  // the name — nothing to open
   const count = (part: string) => spec.parts.filter((x) => x.attrs.part === part).reduce((a, x) => a + Number(x.qty), 0);
-  const ends = (["end_cap", "outlet", "reducer", "drain_adapter", "rain_chain_adapter"] as const)
+  const ends = (["end_cap", "outlet", "end_outlet", "reducer", "drain_adapter", "rain_chain_adapter"] as const)
     .map((part) => ({ label: t(`mod.gutters.pr.p.${part}` as DictKey), n: count(part) }))
     .filter((x) => x.n > 0);
   if (ends.length) {

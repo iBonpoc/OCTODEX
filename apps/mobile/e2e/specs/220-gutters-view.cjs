@@ -71,6 +71,7 @@ exports.run = async (h) => {
   h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Поставить цены \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373, #4791: the banner sets the prices («Поставить цены (N)»); no «Назначить цены» next to it");
   const fold = tid("view-drawing-fold").first();
   // #4331: the total comes first — on a phone above the drawing; from 820 (two columns, #4925: the drawing tops the right one) to its left
+  // (this spec opens the measurement as a page of its own: two columns from 820; the 1280 list panel is one column — not this spec)
   const totalBox = await tid("view-total").first().boundingBox();
   const foldBox = await fold.boundingBox();
   h.expect(h.layout.width < 820 ? totalBox.y < foldBox.y : totalBox.x < foldBox.x, "#4331 the total comes before the drawing");
