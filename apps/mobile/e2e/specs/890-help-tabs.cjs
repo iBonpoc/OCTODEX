@@ -32,10 +32,10 @@ exports.run = async (h) => {
   // the object cards (wave B): a lead, a client, an invoice, a property — «?» after the name; the way leads where it says
   await h.seed("octo.role.v1", "director");
   const objects = [
-    ["/lead/l1", /Карточка обращения/, "Открыть настройку: кто ведёт лиды", "/company/leads"],
-    ["/client/c1", /Всё о человеке или компании/, "Открыть «Лиды»", "/leads"],
+    ["/lead/l1", /Обращение, из которого ещё не вышел клиент/, "Открыть настройку: кто ведёт лиды", "/company/leads"],
+    ["/client/c1", /Всё о человеке или компании/, "Открыть «Работы»", "/jobs"],
     ["/invoice/i1", /Счёт клиенту/, "Открыть «Деньги»", "/money"],
-    ["/property/p1", /Объект — адрес, где вы работаете/, "Открыть «Работы»", "/jobs"],
+    ["/property/p1", /Адрес, где вы работаете/, "Открыть «Работы»", "/jobs"],
   ];
   for (const [path, words, way, to] of objects) {
     await h.go(path);

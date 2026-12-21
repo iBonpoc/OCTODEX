@@ -42,7 +42,7 @@ export const HELP = {
   leads: { body: "helpscr.leads", to: { href: "/company/intake", label: "helpscr.to.intake" } },
   // objects (#890 wave B): one «?» for the whole card, on its main view
   lead: { body: "helpscr.lead", to: { href: "/company/leads", label: "helpscr.to.leadsWho" } },
-  client: { body: "helpscr.client", to: { href: "/leads", label: "helpscr.to.leads" } },
+  client: { body: "helpscr.client", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   invoice: { body: "helpscr.invoice", to: { href: "/money", label: "helpscr.to.money" } },
   property: { body: "helpscr.property", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
