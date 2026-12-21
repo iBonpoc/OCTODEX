@@ -41,8 +41,28 @@ exports.run = async (h) => {
 
   // a card each kind: 5″, 6″, the downspouts, the corners — shut, with how many and the length
   for (const id of ["view-house-gutter-0", "view-house-gutter-1", "view-house-ds-0", "view-house-corners"]) await tid(id).first().waitFor({ timeout: 5000 });
-  h.expect(/5″ K-Style/.test(await text("view-house-gutter-0")) && /2 шт/.test(await text("view-house-gutter-0")), `the 5″ card (${await text("view-house-gutter-0")})`);
+  h.expect(/5″ K-Style/.test(await text("view-house-gutter-0")) && /2 участка/.test(await text("view-house-gutter-0")), `the 5″ card (${await text("view-house-gutter-0")})`);
   h.expect((await p.getByTestId("view-house-gutter-0-0").locator("visible=true").count()) === 0, "shut at first: no pieces seen");
+  // #4925 (founder 20.12: «углы внутренние, наружные»): the corners by kind at once, the count on the right, nothing to open
+  const corners = (await text("view-house-corners")).replace(/\u00a0/g, " ");
+  h.expect(/Наружные 1/.test(corners) && /1 шт/.test(corners), `the corners by kind, shut (${corners})`);
+  h.expect((await tid("view-house-corners").first().getByRole("button").count()) === 0, "the corners row does not open");
+  // #4925 (founder #5014, DS Б7): the found measurement has its «?» — four parts and «Где настроить» to the module's prices
+  const help = p.getByRole("button", { name: /^Справка: / }).locator("visible=true").first();
+  await help.waitFor({ timeout: 8000 });
+  await help.click();
+  for (const part of [/Где вы: замер/, /Для чего:/, /Что делать:/]) await h.sheet().getByText(part).first().waitFor({ timeout: 5000 });
+  await h.sheet().getByText("Где настроить: цены и прайс", { exact: true }).click();
+  await p.waitForURL((u) => u.pathname === "/module/gutters/prices", { timeout: 8000 });
+  h.expect(new URL(p.url()).pathname === "/module/gutters/prices", `the «?» leads to the prices (${p.url()})`);
+  await h.go(`/module/gutters/view?m=${M}`);
+  await tid("view-screen").first().waitFor({ timeout: 8000 });
+  await showSection(p, "view-house");
+  await tid("view-house").first().waitFor({ timeout: 8000 });
+  // #4925 (review, DS §8.14): «Чертёж ⌄» stands above «Что на доме»
+  const fold = await tid("view-drawing-fold").first().boundingBox();
+  const house = await tid("view-house").first().boundingBox();
+  h.expect(!!fold && !!house && fold.y < house.y, "the drawing's fold is above «Что на доме»");
   await tid("view-house").first().scrollIntoViewIfNeeded();
   await h.shot("shut");
 
