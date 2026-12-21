@@ -3,12 +3,13 @@
  * founder 14.11: «на таб-баре, когда нажимаю два раза на этот [желоб] или на даунспот — свойства»). On the site the person sets «here all is
  * brown 6″» once, and every new gutter of this drawing takes it; what is drawn is not changed. None set — the company's defaults (settings).
  *
- * Kept on THIS phone, per measurement (director №9, option Б: no migration): another phone draws with the company's defaults. One key holds
- * every measurement's; the entries of measurements that are gone are dropped when the drawing screen opens (`prune`) — not at the delete
- * itself, which has «Отменить» for 5 s.
+ * #4996 (К1, director of shift 66): kept WITH THE MEASUREMENT (`gutter_measurements.new_defaults`, its own op `measurement.newDefaults`,
+ * data.ts) — «настройка всего чертежа» (founder 20.12, #4899) on every phone, tablet and the office. Before it was kept on this phone only
+ * (director №9, option Б): that key (`NEW_DEFAULTS_KEY`) is now only read once, moved into the measurement and its entry removed; the key
+ * itself goes in a later PR (rule 16, step 2).
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { newDsAttrs, newRunAttrs, type Choices } from "../settings";
+import { MODULE_CHOICES, newDsAttrs, newRunAttrs, type Choices } from "../settings";
 import { changeDs, changeRun, type DsAttrs, type RunAttrs } from "./attrs";
 
 /** what one drawing sets for its new objects; a kind not set — the company's defaults */
@@ -88,6 +89,51 @@ export function adopt(local: NewDefaults, stored: NewDefaults | undefined): { nd
   return hasAny(local) ? { nd: local, write: true } : { nd: stored ?? {}, write: false };
 }
 
+/**
+ * #4996: the measurement became known — what the screen uses and what to write. The screen's choice (made before) wins and goes to the
+ * measurement; else the measurement's own; none there — the phone's old entry (before #4996) is moved into the measurement. The phone's
+ * entry goes whenever there was one (the measurement keeps it now).
+ */
+export function adoptKept(local: NewDefaults, kept: NewDefaults | undefined, phone: NewDefaults | undefined): { nd: NewDefaults; write: boolean; dropPhone: boolean } {
+  const r = adopt(local, kept ?? phone);
+  return { nd: r.nd, write: r.write || (!kept && hasAny(phone)), dropPhone: phone !== undefined };
+}
+
+/** the size the server keeps (the column's check, migration 20261220200000): a bigger one is never queued */
+export const NEW_DEFAULTS_MAX_BYTES = 4096;
+/** the phone's own limit, below the server's (security-check №3: the server measures jsonb's text — with spaces — a little longer) */
+const PHONE_MAX_BYTES = 3500;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+/** what one downspout IS (never passed to the next ones, `likeElement`) — not taken from a stored choice either */
+const OWN_DS = new Set(["outletOnly", "auto", "checkOk", "splashGuard", "chain", "outlet"]);
+/** a value's shape: a word / number / yes-no, a list, or a group */
+const shape = (x: unknown) => (Array.isArray(x) ? "list" : x === null ? "null" : typeof x === "number" ? (Number.isFinite(x) ? "number" : "bad") : typeof x);
+const SCALAR = new Set(["string", "number", "boolean"]);
+/**
+ * security-check №2: the words of a stored choice — a field the company's new gutter / downspout has keeps only its shape there (a size
+ * is a word, the elbows a group…); a field it has not — a plain value only. Anything else is left out, so a broken or foreign entry never
+ * reaches every new gutter of the company (and never breaks the drawing: a group where a word is expected)
+ */
+function plain(o: Record<string, unknown>, like: Record<string, unknown>, drop?: ReadonlySet<string>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(o).filter(([k, x]) => !drop?.has(k) && (k in like ? shape(x) === shape(like[k]) || (SCALAR.has(shape(x)) && like[k] === undefined) : SCALAR.has(shape(x)))));
+}
+let likeRun: Record<string, unknown> | null = null;
+let likeDs: Record<string, unknown> | null = null;
+/** what the measurement keeps, as read (the server's column, an op's payload, the phone's old key): only `run` / `ds` objects of plain
+ *  values — nothing set → undefined */
+export function newDefaultsFromJson(v: unknown): NewDefaults | undefined {
+  if (!isObj(v)) return undefined;
+  likeRun ??= newRunAttrs(MODULE_CHOICES, 1) as unknown as Record<string, unknown>;
+  likeDs ??= newDsAttrs(MODULE_CHOICES) as unknown as Record<string, unknown>;
+  const run = isObj(v.run) ? plain(v.run, likeRun) : null;
+  const ds = isObj(v.ds) ? plain(v.ds, likeDs, OWN_DS) : null;
+  const nd: NewDefaults = { ...(run && Object.keys(run).length ? { run: run as unknown as RunAttrs } : {}), ...(ds && Object.keys(ds).length ? { ds: ds as unknown as DsAttrs } : {}) };
+  return hasAny(nd) ? nd : undefined;
+}
+/** within the size the phone queues (utf-8 bytes of its JSON; below the column's) */
+export const newDefaultsFit = (nd: NewDefaults): boolean => new TextEncoder().encode(JSON.stringify(nd)).length <= PHONE_MAX_BYTES;
+
+/** #4996: the phone's old key (before the measurement kept it) — read once, moved, removed */
 export const NEW_DEFAULTS_KEY = "octo.mod.gutters.newDefaults.v1";
 
 export async function loadDefaults(): Promise<DefaultsMap> {
