@@ -24,6 +24,7 @@ import { useToast } from "@/ui/overlays";
 import { Empty } from "@/ui/surfaces";
 import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
+import { useHelp } from "@/features/help/useHelp";
 
 /** one strip (design/gorix-ds/GORIX-DS.md §12.11 «Лиды»): the open ones, then by the funnel, the snoozed, the archive; «Мои» only for a team */
 type Chip = "open" | "mine" | "new" | "replied" | "booked" | "estimate" | "snoozed" | "archive";
@@ -62,6 +63,7 @@ export default function Leads() {
 function LeadsList() {
   useTick();
   const { t, day } = useI18n();
+  const help = useHelp("leads");
   const store = useStore();
   const { db, role } = store;
   const toast = useToast();
@@ -169,6 +171,7 @@ function LeadsList() {
   return (
     <>
       <ListScreen<Lead>
+        help={help}
         testID="leads"
         title={t("sales.leads")}
         // #3017 (founder 27.11, on the stand): each lead its own card

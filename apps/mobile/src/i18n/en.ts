@@ -7152,4 +7152,14 @@ export const en: Dict = {
   "foreign.hiddenShort": "Hidden",
   "foreign.handOffWhy": "The office takes the payment for this job by its invoice",
   "foreign.visitNote": "Another salesperson's job: its author and the office take the client's signature and the payment",
+  // #890 PR-3 (волна 1): «?» вкладок — где я · для чего · что делать (DS Б7)
+  "helpscr.home": "Your working day: the next visit, what needs action (unanswered leads, estimates, money owed) and where the crews work today. Tap a tile to open its list; “All” is the queue of things waiting on you. The full schedule is in Calendar.",
+  "helpscr.visits": "Your day: the next visit, then today’s queue. When you set off, tap “On the way”; the button then becomes the next step of the visit. “Route” opens the map, the phone icon calls the client (both are on the next visit).",
+  "helpscr.clients": "Someone becomes a client once they sign an estimate; until then they are in Leads. Tap a client to open their addresses, estimates, jobs, invoices and messages; “＋” adds a new one. “Owe” — unpaid invoices (the amount is on the right of the row), “Estimate out” — sent, waiting for an answer, “Inactive” — archived.",
+  "helpscr.leads": "Leads are requests that have not become clients yet. “Needs action” — the ball is with you: the client waits for a reply, no step is set, or it is time to follow up; the number on the right is how long they have waited (red — a long time). “In progress” — you replied, now you wait. The filters on top follow the stage: New → Replied → Booked → Estimate sent; Snoozed and Archive are out of work. When the client signs the estimate, they move to Clients.",
+  "helpscr.plan": "Calendar is the team’s schedule by day and by technician. Tap a visit to open it, an empty slot to schedule a new one; the arrows and the month on top switch days.",
+  "helpscr.to.plan": "Open Calendar",
+  "helpscr.to.leads": "Open Leads",
+  "helpscr.to.intake": "Set up lead intake",
+  "helpscr.to.schedule": "Working hours and arrival window",
 };

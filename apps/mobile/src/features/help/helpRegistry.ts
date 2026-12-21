@@ -35,6 +35,12 @@ export const HELP = {
   coNewEstimates: { body: "co.help.newEstimates" },
   coPayment: { body: "co.help.payment", to: { href: "/invoice", label: "co.help.toInvoices" } },
   coPayWays: { body: "co.help.payWays" },
+  // экраны-вкладки (#890 PR-3, волна 1)
+  home: { body: "helpscr.home", to: { href: "/plan", label: "helpscr.to.plan" } },
+  visits: { body: "helpscr.visits", to: { href: "/plan", label: "helpscr.to.plan" } },
+  clients: { body: "helpscr.clients", to: { href: "/leads", label: "helpscr.to.leads" } },
+  leads: { body: "helpscr.leads", to: { href: "/company/intake", label: "helpscr.to.intake" } },
+  plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
 } as const satisfies Record<string, HelpEntry>;
 
 export type HelpId = keyof typeof HELP;
@@ -43,9 +49,10 @@ export type HelpId = keyof typeof HELP;
 export type ScreenHelp = string | { body: string; to: { href: Href; label?: string } };
 
 /** запись реестра на языке `t` (чистая: её гоняет сторож; `reg` — подмена реестра в тестах) */
-export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record<string, HelpEntry> = HELP): ScreenHelp {
+export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record<string, HelpEntry> = HELP, canOpen: (href: string) => boolean = () => true): ScreenHelp {
   const e: HelpEntry = reg[id];
-  return e.to ? { body: t(e.body), to: { href: e.to.href, label: t(e.to.label) } } : t(e.body);
+  // the link goes only to a screen this role may open (a technician is never sent to «нет доступа»)
+  return e.to && canOpen(String(e.to.href)) ? { body: t(e.body), to: { href: e.to.href, label: t(e.to.label) } } : t(e.body);
 }
 
 /** Маршрут (файл в src/app) → его «?». `ids` — записи реестра, `at` — файлы, где стоит `useHelp(...)` (по умолчанию сам файл маршрута). */
@@ -68,6 +75,11 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "company/payments.tsx": { ids: ["companyPayments"] },
   "estimate/signature.tsx": { ids: ["estimateSignature"] },
   "(tabs)/triage.tsx": { ids: ["triage"] },
+  "(tabs)/plan.tsx": { ids: ["plan"] },
+  "(tabs)/leads.tsx": { ids: ["leads"] },
+  "(tabs)/clients.tsx": { ids: ["clients"] },
+  "(tabs)/visits.tsx": { ids: ["visits"] },
+  "(tabs)/today.tsx": { ids: ["home"] },
   "(tabs)/messages.tsx": { ids: ["messages"], at: ["src/features/comms/MessagesScreen.tsx"] },
   "calls.tsx": { ids: ["calls", "messages"], at: ["src/features/comms/CommsScreen.tsx"] },
   "module/[key]/[screen].tsx": { notNeeded: "дверь в экраны модулей: «?» каждого экрана ставит сам модуль (ядро о модулях не знает, правило «ничего нишевого в ядре»)" },
@@ -89,12 +101,7 @@ export const HELP_LEGACY: readonly string[] = [
  * главный путь — вкладки, лид, смета, счёт, оплата, работа, выезд — и настройки компании.
  */
 export const HELP_TODO: readonly string[] = [
-  "(tabs)/clients.tsx",
-  "(tabs)/leads.tsx",
   "(tabs)/more.tsx",
-  "(tabs)/plan.tsx",
-  "(tabs)/today.tsx",
-  "(tabs)/visits.tsx",
   "auth/company.tsx",
   "auth/invite.tsx",
   "auth/sign-in.tsx",

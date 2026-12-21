@@ -7152,4 +7152,14 @@ export const es: Dict = {
   "foreign.hiddenShort": "Oculto",
   "foreign.handOffWhy": "La oficina cobra este trabajo con su factura",
   "foreign.visitNote": "Trabajo de otro vendedor: la firma del cliente y el pago los toman su autor y la oficina",
+  // #890 PR-3 (волна 1): «?» вкладок — где я · для чего · что делать (DS Б7)
+  "helpscr.home": "Su jornada: la próxima visita, lo que requiere acción (prospectos sin respuesta, presupuestos, cobros) y dónde trabajan hoy las cuadrillas. Toque una ficha para abrir su lista; «Todo» es la cola de lo que espera su paso. El calendario completo está en Calendario.",
+  "helpscr.visits": "Su día: la próxima visita y luego la cola de hoy. Al salir, toque «En camino»; el botón pasa al siguiente paso de la visita. «Ruta» abre el mapa y el teléfono llama al cliente (ambos están en la próxima visita).",
+  "helpscr.clients": "Una persona pasa a ser cliente cuando firma un presupuesto; antes está en Prospectos. Toque un cliente para ver sus direcciones, presupuestos, trabajos, facturas y mensajes; «＋» agrega uno nuevo. «Deben» — facturas sin pagar (el monto está a la derecha), «Presupuesto enviado» — esperando respuesta, «Inactivos» — archivados.",
+  "helpscr.leads": "Los prospectos son solicitudes que aún no son clientes. «Requiere acción» — le toca a usted: el cliente espera respuesta, no hay paso o es hora de dar seguimiento; el número a la derecha es cuánto lleva esperando (rojo — mucho). «En curso» — ya respondió, espera al cliente. Los filtros siguen la etapa: Nuevos → Respondidos → Agendados → Presupuesto enviado; Pospuestos y Archivo están fuera de trabajo. Cuando el cliente firma, pasa a Clientes.",
+  "helpscr.plan": "El calendario es la agenda del equipo por día y por técnico. Toque una visita para abrirla, un hueco vacío para agendar una nueva; las flechas y el mes arriba cambian de día.",
+  "helpscr.to.plan": "Abrir Calendario",
+  "helpscr.to.leads": "Abrir Prospectos",
+  "helpscr.to.intake": "Configurar la entrada de solicitudes",
+  "helpscr.to.schedule": "Horario laboral y ventana de llegada",
 };
