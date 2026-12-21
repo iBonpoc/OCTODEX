@@ -25961,4 +25961,35 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
 rollback;
 \echo 'T4986 sales: another''s deal without money ok'
 
+-- ---------------------------------------------------------------- T4989 (20261220190000): an estimate is valid 15 days by default
+-- #4989 (founder 20.12): «если я отправил клиенту estimate, то estimate действует 15 дней» — a company that never set
+-- «Смета действует, дней» gets 15 (was 7); its own setting still wins. Counted by the company's day (its time zone).
+begin;
+:as_owner_a
+do $$
+declare e1 uuid; e2 uuid; v_today date;
+begin
+  update public.companies set estimate_settings = estimate_settings - 'valid_days' where id = 'ca000000-0000-0000-0000-000000000000';
+  -- the company at UTC+14: its day differs from the UTC day most of the time (a regression to the UTC day would show)
+  update public.companies set timezone = 'Pacific/Kiritimati' where id = 'ca000000-0000-0000-0000-000000000000';
+  insert into public.estimates (id, company_id, customer_id, property_id, title)
+  values ('e4989000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T4989 default')
+  returning id into e1;
+  perform tst.server(format($q$update public.estimates set status = 'sent' where id = %L$q$, e1));
+  select (now() at time zone timezone)::date into v_today from public.companies where id = 'ca000000-0000-0000-0000-000000000000';
+  perform tst.ok((select expires_at from public.estimates where id = e1) = v_today + 15,
+    'T4989 a company without the setting: valid until = the company''s today + 15');
+  update public.companies set estimate_settings = estimate_settings || '{"valid_days": 7}' where id = 'ca000000-0000-0000-0000-000000000000';
+  insert into public.estimates (id, company_id, customer_id, property_id, title)
+  values ('e4989000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T4989 own 7')
+  returning id into e2;
+  perform tst.server(format($q$update public.estimates set status = 'sent' where id = %L$q$, e2));
+  perform tst.ok((select expires_at from public.estimates where id = e2) = v_today + 7, 'T4989 the company''s own 7 days still win');
+end $$;
+:as_super
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_estimate_send_and_guard()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_estimate_send_and_guard()', 'EXECUTE'), 'T4989 the trigger is nobody''s to call');
+rollback;
+\echo 'T4989 an estimate is valid 15 days by default ok'
+
 \echo 'ALL TESTS PASSED'
