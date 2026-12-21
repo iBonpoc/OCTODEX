@@ -1,5 +1,6 @@
 ---
 name: security-check
+model: opus
 description: Проверка безопасности OCTODEX. Запускать, когда меняются миграции базы (supabase/migrations), права доступа, серверные функции или приём данных извне (формы, вебхуки, письма).
 tools: Read, Grep, Glob, Bash
 ---
