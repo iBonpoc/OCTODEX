@@ -48,12 +48,17 @@ export interface PeriodNumbers {
   sentToSignedPct: number;
 }
 
+/** #4986 PR-3 (director's review of #5019): a salesman's figures of the period are his own — another person's deal (moneyHidden) counts
+ *  in no number, sum or share (never «Подписано 2 · $0») */
+const ownEstimates = (db: Pick<DB, "estimates">) => db.estimates.filter((e) => !e.moneyHidden);
+
 export function periodNumbers(db: DB, p: Period, today?: DayKey): PeriodNumbers {
   const r = periodRange(p, today);
   const leads = db.leads.filter((l) => inRange(l.receivedAt, r)).length;
+  const ests = ownEstimates(db);
   // #3059: an estimate edited after it went out (a draft again) still counts as sent — the one rule (features/estimateStatus)
-  const sent = db.estimates.filter((e) => inRange(sentOnceAt(e), r)).length;
-  const signedList = db.estimates.filter((e) => e.status === "approved" && inRange(e.approvedAt, r));
+  const sent = ests.filter((e) => inRange(sentOnceAt(e), r)).length;
+  const signedList = ests.filter((e) => e.status === "approved" && inRange(e.approvedAt, r));
   const pays = collectedPayments(db).filter((x) => inRange(x.at, r));
   return {
     leads,
@@ -87,9 +92,9 @@ export function figureItems(db: DB, f: Figure, p: Period, today?: DayKey): Figur
     case "leads":
       return { ...none, leads: db.leads.filter((l) => inRange(l.receivedAt, r)).sort(newest((l) => l.receivedAt)) };
     case "sent":
-      return { ...none, estimates: db.estimates.filter((e) => inRange(e.sentAt, r)).sort(newest((e) => e.sentAt)) };
+      return { ...none, estimates: ownEstimates(db).filter((e) => inRange(e.sentAt, r)).sort(newest((e) => e.sentAt)) };
     case "signed":
-      return { ...none, estimates: db.estimates.filter((e) => e.status === "approved" && inRange(e.approvedAt, r)).sort(newest((e) => e.approvedAt)) };
+      return { ...none, estimates: ownEstimates(db).filter((e) => e.status === "approved" && inRange(e.approvedAt, r)).sort(newest((e) => e.approvedAt)) };
     case "received":
       return { ...none, payments: collectedPayments(db).filter((x) => inRange(x.at, r)).sort(newest((x) => x.at)) };
     case "awaiting":

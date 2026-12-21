@@ -1,3 +1,4 @@
+import { foreignJob } from "@/features/foreignDeal";
 import { useState } from "react";
 import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
@@ -59,7 +60,8 @@ export function ContractStatement({
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
   const job = db.jobs.find((j) => j.id === jobId);
-  if (!job) return null;
+  // #4986 PR-3: another person's deal of a salesman — its contract, invoices and parts are not his (no sums, nothing to bill)
+  if (!job || foreignJob(db, jobId)) return null;
   const invoices = db.invoices.filter((i) => i.jobId === jobId).sort((a, b) => (a.sentAt ?? a.dueDate).localeCompare(b.sentAt ?? b.dueDate));
   // #2486: the figures by the ONE rule (features/contractKind.ts, #2061) — only the contract's own invoices are «выставлено» /
   // «оплачено» and lower the rest; a standalone or recurring one stays in the list below as extra work. The rest and its

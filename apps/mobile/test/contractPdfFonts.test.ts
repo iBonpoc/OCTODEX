@@ -78,7 +78,7 @@ describe("unit:contractPdfFonts — the purchase order on the one v7 scale (#485
   };
   it("every old style gives the same sizes — body 10.5, small 9; no contract notice", () => {
     for (const style of STYLES) {
-      const html = poHtml(d, po, company, { lang: "en", style });
+      const html = poHtml(d, po, company, { lang: "en", style, prices: false });
       expect(ptRules(html).find(([sel]) => sel === "body")?.[1]).toBe(print.doc.fontPt.body);
       expect(ptRules(html).find(([sel]) => sel === ".s")?.[1]).toBe(print.doc.fontPt.small);
       expect(html).not.toContain(".notice {");

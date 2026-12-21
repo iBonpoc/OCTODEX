@@ -121,7 +121,7 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
       title={c?.name ?? "—"}
       when={when}
       lead={{ kind: "icon", icon: "doc" }}
-      value={amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
+      value={e.moneyHidden ? t("foreign.hiddenShort") : amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
       valueLabel={amount.option ?? t("card.val.total")}
       // read only: an estimate has no hand moves in the store (statusMoves); new statuses come from estimateStatusView
       status={{ tone: v.s, label: t(v.l), draft: v.d }}

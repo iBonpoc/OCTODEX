@@ -53,7 +53,7 @@ import { deleteTarget, hasCap, type PickedEnd } from "../canvas/endPick";
 import { NewDrawingAsk } from "./NewDrawingAsk";
 import { outletOf } from "./outletPick"; // #535: the outlet the engine counts (the chosen one, else the pipe's)
 import { asksNew } from "./newAsk";
-import { adopt, dsFor, likeElement, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, type NewDefaults } from "../canvas/toolDefaults";
+import { adoptKept, dsFor, hasAny, likeElement, newDefaultsFromJson, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, type NewDefaults } from "../canvas/toolDefaults";
 import { ToggleRow } from "@/ui/toggleRow";
 import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
@@ -83,7 +83,7 @@ import { fmtLen, type LenUnit } from "../canvas/format";
 import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
-import { gutterData, measurementOf, photosOf } from "../data";
+import { gutterData, measurementOf, photosOf, setNewDefaults } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { planBounds } from "../canvas/underlayPlace";
 import { PlanLayers } from "./PlanLayers";
@@ -1644,27 +1644,51 @@ function DrawCanvas() {
     unitFor.current = mId;
     if (was && was !== mId) setLenUnit(null);
   }, [mId]);
-  /** the measurement whose entry the screen holds now (read and adopted): writes go only after that */
+  /**
+   * #4996: «Для новых …» is the measurement's (`newDefaults`, its own op — every phone, tablet and the office draw with it). The screen
+   * holds a choice made before the measurement is in the store (a new drawing before its first save): once it is, the choice is adopted —
+   * the screen's if any (written to the measurement), else the measurement's; none there, the phone's old entry (before #4996) is moved in
+   * once and its entry removed.
+   */
+  const keptNd = mId ? gutterData(store.db).measurements.find((x) => x.id === mId)?.newDefaults : undefined;
+  const keptKey = JSON.stringify(keptNd ?? null);
+  /** the measurement's choice as the store has it NOW (code review №1: a read may bring another device's while the phone's entry is read) */
+  const keptNow = useRef(keptNd);
+  keptNow.current = keptNd;
+  const known = !!mId && gutterData(store.db).measurements.some((x) => x.id === mId);
+  /** the measurement whose choice the screen holds now (adopted): writes go only after that */
   const adopted = useRef<string | null>(null);
   useEffect(() => {
-    if (!mId || adopted.current === mId) return;
+    if (!mId || !known || adopted.current === mId) return;
     let on = true;
-    void readDefaults(mId).then((stored) => {
+    void readDefaults(mId).then((old) => {
       if (!on) return;
-      const r = adopt(cur.current.newDef, stored);
+      const kept = newDefaultsFromJson(keptNow.current);
+      const r = adoptKept(cur.current.newDef, kept, newDefaultsFromJson(old));
       adopted.current = mId;
       setNewDef(r.nd);
-      if (r.write) void storeDefaults(mId, r.nd);
+      const queued = r.write ? setNewDefaults(store, mId, r.nd) !== null : false;
+      // the phone's entry goes once the measurement keeps a choice (its own, or this one queued) — not when nothing went (the module off:
+      // code review №2, the choice would be lost)
+      if (r.dropPhone && (kept || queued || !r.write)) void storeDefaults(mId, {});
     });
     return () => {
       on = false;
     };
-  }, [mId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mId, known]);
+  // my choice → the measurement (the same again — nothing)
   useEffect(() => {
     if (!mId || adopted.current !== mId) return;
-    void storeDefaults(mId, newDef);
+    setNewDefaults(store, mId, newDef);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mId, newDef]);
-  // the entries of measurements that are gone: once the phone's data is loaded (not before — the list would be short, review #1563 PR B)
+  // another phone's choice came with a read → the screen's
+  useEffect(() => {
+    if (!mId || adopted.current !== mId || JSON.stringify(hasAny(cur.current.newDef) ? cur.current.newDef : null) === keptKey) return;
+    setNewDef(newDefaultsFromJson(JSON.parse(keptKey)) ?? {});
+  }, [mId, keptKey]);
+  // the phone's old entries of measurements that are gone: once the phone's data is loaded (not before — the list would be short, review #1563 PR B)
   const pruned = useRef(false);
   useEffect(() => {
     if (pruned.current || store.loading || !mId) return;

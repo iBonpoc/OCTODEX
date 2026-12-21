@@ -74,6 +74,8 @@ import { jobFigures, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
+import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft } from "@/features/payments/creditNote";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
@@ -208,7 +210,9 @@ export default function JobScreen() {
   const [main] = c ? peopleOf(c) : [];
   // «Не обслуживаем» (17-job §11.1): no new visit or estimate from this job; the visit already set is finished as usual
   const servable = jobServable(db, j);
-  const showMoney = canSeeProfit(store.role);
+  // #4986 PR-3: another person's deal of a salesman — no sums, no change order, invoice or payment from here
+  const foreign = foreignJob(db, j.id);
+  const showMoney = canSeeProfit(store.role) && !foreign;
   const office = canPlan([store.role]);
   const invoices = db.invoices.filter((i) => i.jobId === j.id);
   const dueCents = invoicesOwe(invoices);
@@ -290,7 +294,7 @@ export default function JobScreen() {
   const canSchedule = office && servable && j.status !== "done";
   const schedule = () => router.push(`/job/schedule?jobId=${j.id}`);
   // where «Оплата» leads: the open invoice, else the visit that takes money on site
-  const payTo = openInvoice ? `/invoice/${openInvoice.id}` : next && visitDueCents(db, next) > 0 ? `/visit/${next.id}` : null;
+  const payTo = foreign ? null : openInvoice ? `/invoice/${openInvoice.id}` : next && visitDueCents(db, next) > 0 ? `/visit/${next.id}` : null;
   const payCents = dueCents || (next ? visitDueCents(db, next) : 0);
   const restShown = office && j.status === "done" && rest > 0 && !restSent;
   const mine = !!next && isAssigned(next, db.me);
@@ -315,6 +319,7 @@ export default function JobScreen() {
     visitToday: todayVisit,
     payableCents: payTo ? payCents : 0,
     unbilled: restShown,
+    foreign,
   });
   const todayV = todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined;
   // #4812 review: «В пути» does the step — as the visit's own screen: the consent question, the step is set (the toast carries «Вернуть»),
@@ -331,6 +336,7 @@ export default function JobScreen() {
       case "collect":
         return payTo ? { main: { label: label(main0), onPress: () => router.push(`${payTo}${payTo.includes("?") ? "&" : "?"}pay=1` as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${moneyWhole(payCents)}` : undefined, testID: "job-next-pay" } } : null;
       case "create_invoice":
+        if (foreign) return null;
         return { main: { label: label(main0), onPress: invoiceRest, reason: t("job6.why.rest"), testID: "job-next-rest" } };
       case "mark_done":
         // an unfinished visit (a multi-day job, the crew is out today) — the office cannot close it: no main button, «⋯» tells why
@@ -362,7 +368,7 @@ export default function JobScreen() {
         : undefined;
   const cancelBlocked = jobCancelRefusal(db, j.id, "x", store.role);
   const estimateHref = c ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}` : null;
-  const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: canWriteChangeOrder(db, store.role, j.id) }) : [];
+  const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: (!foreign && canWriteChangeOrder(db, store.role, j.id)) }) : [];
   // «Создать» (Jobber Create): what is made from the job, the job already filled in
   // DS §12.13.0 part 3 (#4015 PR 6): «Фото» and an add-on module's action (#3247) are made from the job — «＋», not the
   // head's row; the photo is taken on the visit (the next open one), with no visit — the job's photos
@@ -458,13 +464,13 @@ export default function JobScreen() {
         <View testID="job-kind">
           <JobTypeTags
             job={j}
-            canEdit={canEditJobLines(store.role)}
+            canEdit={!foreign && canEditJobLines(store.role)}
             group={(type, tags) => (
               <ListGroup>
                 <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
                 {type}
                 {tags}
-                <ServiceCategoryRow group value={j.serviceCategoryId} readOnly={!canChangeJobCategory(store.role)} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
+                <ServiceCategoryRow group value={j.serviceCategoryId} readOnly={foreign || !canChangeJobCategory(store.role)} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
               </ListGroup>
             )}
           />
@@ -535,7 +541,7 @@ export default function JobScreen() {
       />
     );
   };
-  const canAddChangeOrder = servable && canWriteChangeOrder(db, store.role, j.id);
+  const canAddChangeOrder = servable && (!foreign && canWriteChangeOrder(db, store.role, j.id));
   const creditNotes = (db.creditNotes ?? []).filter((n) => n.jobId === j.id);
   const creditNote = creditNoteId ? creditNotes.find((n) => n.id === creditNoteId) : undefined;
   const coView = jobChangeOrdersView(changeOrders, { canWrite: canAddChangeOrder, showMoney });
@@ -615,6 +621,7 @@ export default function JobScreen() {
   const overview = (
     <>
       {access}
+      {foreign ? <View testID="job-foreign"><StatusNote tone="info">{t("foreign.note")}</StatusNote></View> : null}
       {!servable ? <Banner tone="warn" testID="job-no-service" title={t("client.st.doNotService")} hint={`${t("job5.noService")} ${t("job5.noServiceHint")}`} /> : null}
       {/* «Позиции · N» — the job's own lines (the technician reads them, changes nothing — server: app.is_staff) */}
       <JobLinesBlock job={j} />
@@ -692,7 +699,7 @@ export default function JobScreen() {
         title={e.title || e.number || t("cc.kind.estimate")}
         titleNote={e.title ? e.number : undefined}
         figureRight
-        value={moneyWhole(e.totalCents)}
+        value={cashOr(isForeign(e), e.totalCents, moneyWhole)}
         status={{ status: v.s, label: t(v.l), draft: v.d }}
         onPress={() => router.push(`/estimate/${e.id}`)}
       />
@@ -826,7 +833,8 @@ export default function JobScreen() {
     overview: true,
     visits: true,
     estimates: showMoney,
-    invoices: true,
+    // #4986 PR-3: another person's deal — its invoices are not the salesman's (the server gives none; never «К оплате $0»)
+    invoices: !foreign,
     expenses: showMoney,
     orders: (canEditOrders(store.role) && !db.purchaseOrdersLegacy) || orders.length > 0,
     photos: true,
@@ -929,7 +937,7 @@ export default function JobScreen() {
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
-      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} onCreditNote={setCreditOf} />
+      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && (!foreign && canWriteChangeOrder(db, store.role, j.id))} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} onCreditNote={setCreditOf} />
       {creditNote ? <CreditNoteChoice note={creditNote} visible={creditOpen} onClose={() => setCreditOpen(false)} /> : null}
     </>
   );

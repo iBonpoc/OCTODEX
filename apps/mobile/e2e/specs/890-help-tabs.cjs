@@ -8,6 +8,12 @@ exports.run = async (h) => {
   const p = h.page;
   // the Calendar's big title is the month («Декабрь 2026»), so its «?» is found by the word «Справка» only
   const help = (name) => p.getByRole("button", name ? { name: `Справка: ${name}`, exact: true } : { name: /^Справка: / }).locator("visible=true").first();
+  // rule 3 / DS Б7: the mark is 18 to the eye, its zone is 44 — a point 20 px to the left, right and above its middle still hits it
+  const zone = async (btn, what) => {
+    const bb = await btn.boundingBox();
+    const hits = await p.evaluate(([x, y]) => [[-20, 0], [20, 0], [0, -20]].map(([dx, dy]) => !!document.elementFromPoint(x + dx, y + dy)?.closest('[aria-label^="Справка: "]')), [bb.x + bb.width / 2, bb.y + bb.height / 2]);
+    h.expect(hits.every(Boolean), `${what}: the zone of «?» reaches 20 px from its middle (${hits})`);
+  };
   const cases = [
     ["/today", "Главная", /Ваш рабочий день: ближайший выезд/, "Открыть «Календарь»", "/plan"],
     ["/clients", "Клиенты", /Человек становится клиентом, когда подписал смету/, "Открыть «Лиды»", "/leads"],
@@ -17,11 +23,26 @@ exports.run = async (h) => {
   for (const [path, title, words, way, to] of cases) {
     await h.go(path);
     await help(title).waitFor({ timeout: 8000 });
+    await zone(help(title), title || "Календарь");
     await help(title).click();
     await h.sheet().getByText(words).waitFor({ timeout: 5000 });
     await h.sheet().getByText(way, { exact: true }).click();
     await p.waitForURL((u) => u.pathname === to, { timeout: 8000 });
     h.expect(new URL(p.url()).pathname === to, `${title}: the way «${way}» leads to ${to} (${p.url()})`);
+  }
+  // groups inside the screen: «?» right after the title of the group (DS Б7), the words say by what rule a record gets in
+  const groups = [
+    ["/leads", "Нужно действие", /ход за вами/],
+    ["/leads", "В работе", /теперь ход за клиентом/],
+    ["/today", "Требует действия", /Что ждёт вашего решения/],
+    ["/today", "Сегодня у бригад", /Выезды на сегодня по бригадам/],
+  ];
+  for (const [path, title, words] of groups) {
+    await h.go(path);
+    await help(title).waitFor({ timeout: 8000 });
+    await zone(help(title), title);
+    await help(title).click();
+    await h.sheet().getByText(words).waitFor({ timeout: 5000 });
   }
   // the technician: «Визиты» has its «?»; the way to the company's settings is not given to a role that may not open it, «Календарь» is
   await h.seed("octo.role.v1", "tech");
@@ -29,5 +50,9 @@ exports.run = async (h) => {
   await help("").waitFor({ timeout: 8000 });
   await help("").click();
   await h.sheet().getByText(/Ваш день: ближайший выезд/).waitFor({ timeout: 5000 });
+  await h.go("/visits");
+  await help("Ещё сегодня").waitFor({ timeout: 8000 });
+  await help("Ещё сегодня").click();
+  await h.sheet().getByText(/Остальные выезды на сегодня по порядку/).waitFor({ timeout: 5000 });
   await h.shot("help-tabs");
 };

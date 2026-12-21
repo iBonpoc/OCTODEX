@@ -25961,4 +25961,494 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
 rollback;
 \echo 'T4986 sales: another''s deal without money ok'
 
+-- ---------------------------------------------------------------- T4989 (20261220190000): an estimate is valid 15 days by default
+-- #4989 (founder 20.12): «если я отправил клиенту estimate, то estimate действует 15 дней» — a company that never set
+-- «Смета действует, дней» gets 15 (was 7); its own setting still wins. Counted by the company's day (its time zone).
+begin;
+:as_owner_a
+do $$
+declare e1 uuid; e2 uuid; v_today date;
+begin
+  update public.companies set estimate_settings = estimate_settings - 'valid_days' where id = 'ca000000-0000-0000-0000-000000000000';
+  -- the company at UTC+14: its day differs from the UTC day most of the time (a regression to the UTC day would show)
+  update public.companies set timezone = 'Pacific/Kiritimati' where id = 'ca000000-0000-0000-0000-000000000000';
+  insert into public.estimates (id, company_id, customer_id, property_id, title)
+  values ('e4989000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T4989 default')
+  returning id into e1;
+  perform tst.server(format($q$update public.estimates set status = 'sent' where id = %L$q$, e1));
+  select (now() at time zone timezone)::date into v_today from public.companies where id = 'ca000000-0000-0000-0000-000000000000';
+  perform tst.ok((select expires_at from public.estimates where id = e1) = v_today + 15,
+    'T4989 a company without the setting: valid until = the company''s today + 15');
+  update public.companies set estimate_settings = estimate_settings || '{"valid_days": 7}' where id = 'ca000000-0000-0000-0000-000000000000';
+  insert into public.estimates (id, company_id, customer_id, property_id, title)
+  values ('e4989000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T4989 own 7')
+  returning id into e2;
+  perform tst.server(format($q$update public.estimates set status = 'sent' where id = %L$q$, e2));
+  perform tst.ok((select expires_at from public.estimates where id = e2) = v_today + 7, 'T4989 the company''s own 7 days still win');
+end $$;
+:as_super
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_estimate_send_and_guard()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_estimate_send_and_guard()', 'EXECUTE'), 'T4989 the trigger is nobody''s to call');
+rollback;
+\echo 'T4989 an estimate is valid 15 days by default ok'
+
+-- T783 (#4996): «Для новых …» of a Gutters drawing kept with the measurement (gutter_measurements.new_defaults). The office
+-- sets it (whoever writes the measurement — its row rules, unchanged: the office and a salesperson any, a tech his own); an OLD phone's measurement.save (a full row without the column) keeps it; null clears it. Refused: not an
+-- object, another key, run / ds not an object, over 4 KB. Company B neither reads nor writes A's. anon has no right to it.
+begin;
+:as_super
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = now() + interval '7 days';
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T783', 'a0000000-0000-0000-0000-000000000001');
+:as_office_a
+update public.gutter_measurements set new_defaults = '{"run":{"profile":"k","size":"6","color":"brown","story":1}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults -> 'run' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001') = '6',
+              'T783 the office sets «Для новых» of a measurement');
+-- an old phone: measurement.save as a full row WITHOUT new_defaults (the upsert updates the columns sent)
+insert into public.gutter_measurements (id, company_id, property_id, lead_id, label, status, deleted_at)
+values ('9e783000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, null, 'T783 renamed', 'draft', null)
+on conflict (id) do update set company_id = excluded.company_id, property_id = excluded.property_id, lead_id = excluded.lead_id,
+  label = excluded.label, status = excluded.status, deleted_at = excluded.deleted_at;
+select tst.ok((select new_defaults is not null and label = 'T783 renamed' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'),
+              'T783 an old phone''s measurement.save without the column keeps it (rule 16)');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '[1]'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 not an object — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"run":{},"x":{}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 another key — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = '{"ds":"round"}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 ds not an object — refused');
+select tst.fails_like($q$update public.gutter_measurements set new_defaults = jsonb_build_object('run', jsonb_build_object('note', repeat('x', 5000))) where id = '9e783000-0000-4000-8000-000000000001'$q$,
+                      'new row for relation "gutter_measurements" violates check constraint "gutter_measurements_new_defaults_check"', 'T783 over 4 KB — refused');
+:as_super
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T783 tech''s', 'a0000000-0000-0000-0000-000000000003');
+-- review of shift 66 п.3: a salesperson of A is the office (app.is_staff): reads and writes «Для новых» of the office's measurement
+-- and of his own — the row's rules, as the measurement itself
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e783000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T783 sales''s', 'a0000000-0000-0000-0000-000000000005');
+:as_sales_a
+update public.gutter_measurements set new_defaults = '{"run":{"size":"5"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults -> 'run' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001') = '5',
+              'T783 a salesperson writes «Для новых» of the office''s measurement');
+update public.gutter_measurements set new_defaults = '{"ds":{"shape":"rect"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000003';
+select tst.ok((select new_defaults -> 'ds' ->> 'shape' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000003') = 'rect',
+              'T783 a salesperson writes it on his own measurement');
+:as_super
+-- security-check №1: a tech of A — not the office's measurement (no lead, no address of his, not his): neither reads nor writes it;
+-- his own measurement — writes it (the row's rules, gutter_sees)
+:as_tech_a
+select tst.ok(tst.cnt($q$select new_defaults from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'$q$) = 0, 'T783 a tech does not read «Для новых» of a measurement not his');
+select tst.blocked($q$update public.gutter_measurements set new_defaults = '{"ds":{"shape":"round"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000001'$q$, 'T783 a tech does not write it on a measurement not his');
+update public.gutter_measurements set new_defaults = '{"ds":{"shape":"round","size":"3"}}'::jsonb where id = '9e783000-0000-4000-8000-000000000002';
+select tst.ok((select new_defaults -> 'ds' ->> 'size' from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000002') = '3', 'T783 a tech writes it on his own measurement');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'$q$) = 0, 'T783 company B does not read A''s measurement');
+select tst.blocked($q$update public.gutter_measurements set new_defaults = null where id = '9e783000-0000-4000-8000-000000000001'$q$, 'T783 company B changes nothing of A''s');
+:as_office_a
+update public.gutter_measurements set new_defaults = null where id = '9e783000-0000-4000-8000-000000000001';
+select tst.ok((select new_defaults is null from public.gutter_measurements where id = '9e783000-0000-4000-8000-000000000001'), 'T783 null clears it');
+:as_super
+select tst.ok(has_column_privilege('authenticated', 'public.gutter_measurements', 'new_defaults', 'SELECT')
+          and has_column_privilege('authenticated', 'public.gutter_measurements', 'new_defaults', 'UPDATE')
+          and not has_column_privilege('anon', 'public.gutter_measurements', 'new_defaults', 'SELECT')
+          and not has_column_privilege('anon', 'public.gutter_measurements', 'new_defaults', 'UPDATE'),
+  'T783 the app reads and writes it; anon neither');
+rollback;
+\echo 'T783 «Для новых» of a Gutters measurement ok (#4996)'
+
+-- ---------------------------------------------------------------- T5008 (20261220210000): a sum nested in a journal entry
+-- #5008 Ж2: app.meta_without_money walks the whole meta — a money key at any depth (an object inside, an array of lines)
+-- is taken out; an entry with a nested sum on another's deal is not a salesman's in the table, the reader gives it without it.
+begin;
+:as_super
+select tst.ok(app.meta_without_money('{"number": "CO-1", "invoice": {"total_cents": 9900, "title": "Final"}, "lines": [{"name": "Gutter", "unit_price_cents": 1200}, {"name": "Elbow", "qty": 2}]}')
+   = '{"number": "CO-1", "invoice": {"title": "Final"}, "lines": [{"name": "Gutter"}, {"name": "Elbow", "qty": 2}]}',
+  'T5008 nested sums out (an object, an array of lines); the words and the order stay');
+select tst.ok(app.meta_without_money('"plain"') = '"plain"' and app.meta_without_money('[1, {"taxCents": 3}]') = '[1, {}]'
+          and app.meta_without_money(null) is null, 'T5008 not an object: a scalar as it is, an array cleaned, null stays null');
+insert into auth.users (id, email, raw_user_meta_data) values ('a5008000-0000-4000-8000-000000000001', 'sales5008@a.test', '{"full_name":"T5008 Sales"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a5008000-0000-4000-8000-000000000001', 'sales', 'active');
+\set as_sales5008 'reset role; set request.jwt.claim.sub = ''a5008000-0000-4000-8000-000000000001''; set role authenticated;'
+set session_replication_role = replica;
+insert into public.estimates (id, company_id, number, customer_id, property_id, status, created_by) values
+  ('e5008000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 'T5008-1', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'sent', 'a0000000-0000-0000-0000-000000000001');
+insert into public.jobs (id, company_id, number, customer_id, property_id, estimate_id, status, title, created_by) values
+  ('e5008000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T5008-J1', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'e5008000-0000-4000-8000-0000000000e1', 'scheduled', 'the office''s job', 'a0000000-0000-0000-0000-000000000001');
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   '{"number": "CO-1", "invoice": {"total_cents": 9900}}');
+set session_replication_role = default;
+:as_sales5008
+select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'e5008000-0000-4000-8000-0000000000a1'$q$) = 0,
+  'T5008 an entry with a nested sum on another''s job: not in the table for a salesman');
+select tst.ok((select r -> 'meta' = '{"number": "CO-1", "invoice": {}}'::jsonb
+                 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' = 'e5008000-0000-4000-8000-0000000000a1'),
+  'T5008 …the reader gives it without the nested sum');
+:as_office_a
+select tst.ok((select meta -> 'invoice' ->> 'total_cents' = '9900' from public.activities where id = 'e5008000-0000-4000-8000-0000000000a1'),
+  'T5008 the office: the entry with its sum, as before');
+:as_super
+select tst.ok(not has_function_privilege('anon', 'app.meta_without_money(jsonb)', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.meta_without_money(jsonb, int)', 'EXECUTE'), 'T5008 anon does not run it');
+select tst.ok((select convalidated from pg_constraint where conname = 'activities_meta_size' and conrelid = 'public.activities'::regclass),
+  'T5008 the size check is validated (no old row left unbounded)');
+-- director's review (20.12): (а) a meta over 32 KB is refused (any staff member or tech may write a journal entry)
+:as_office_a
+select tst.fails_like($q$insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+   ('e5008000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'edited',
+    (select jsonb_object_agg('k' || g, g) from generate_series(1, 20000) g))$q$, '%activities_meta_size%',
+  'T5008 a journal entry with a meta over 32 KB is refused');
+-- … one just under it is fine
+:as_super
+set session_replication_role = replica;
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a2', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (repeat('{"a": ', 1000) || '{"total_cents": 1}' || repeat('}', 1000))::jsonb),
+  -- 4 000 levels fit in 32 KB (8 bytes a level): a walk without a bound goes 4 000 calls deep on every salesman's read
+  ('e5008000-0000-4000-8000-0000000000a4', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (repeat('[', 4000) || repeat(']', 4000))::jsonb);
+set session_replication_role = default;
+select tst.ok((select octet_length(meta::text) <= 32768 from public.activities where id = 'e5008000-0000-4000-8000-0000000000a4'), 'T5008 (4 000 levels are under 32 KB)');
+-- (б) rows from before the check (as if any were left — the check is dropped and added NOT VALID here): huge, no money key — a salesman's read of the journal stays quick
+alter table public.activities drop constraint activities_meta_size;
+set session_replication_role = replica;
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a3', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (select jsonb_object_agg('k' || g, g) || '{"amount_cents": 5}' from generate_series(1, 20000) g)),
+  ('e5008000-0000-4000-8000-0000000000a5', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (select jsonb_build_object('numbers', jsonb_agg(g)) from generate_series(1, 300000) g)),
+  ('e5008000-0000-4000-8000-0000000000a6', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (select jsonb_build_object('rows', jsonb_agg(jsonb_build_object('a', g))) from generate_series(1, 100000) g));
+set session_replication_role = default;
+alter table public.activities add constraint activities_meta_size check (meta is null or octet_length(meta::text) <= 32768) not valid;
+:as_sales5008
+do $$
+declare v_t0 timestamptz := clock_timestamp(); v_rows bigint;
+begin
+  select count(*) into v_rows from public.activities where id::text like 'e5008000-%';
+  -- before the review (a SQL call per node): ~11 s for these two (red: took 32 s with 1M numbers and 300k objects); now one
+  -- C walk per row: ~0.5 s
+  perform tst.ok(clock_timestamp() - v_t0 < interval '3 seconds',
+    format('T5008 a salesman''s read of the journal with a 300k-number and a 100k-object meta takes < 3 s (took %s)', clock_timestamp() - v_t0));
+  perform tst.ok(v_rows = 2, format('T5008 …the two without money are his (a5, a6), the four with money are not (got %s)', v_rows));
+end $$;
+select tst.ok((select count(*) = 4 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' in ('e5008000-0000-4000-8000-0000000000a1', 'e5008000-0000-4000-8000-0000000000a2',
+                                     'e5008000-0000-4000-8000-0000000000a3', 'e5008000-0000-4000-8000-0000000000a4')),
+  'T5008 the reader gives the four with money (nested, 1000 deep, 20 000 keys, 4 000 levels) — clean, without failing');
+select tst.ok((select jsonb_typeof(r -> 'meta') = 'array' and length((r -> 'meta')::text) < 100 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' = 'e5008000-0000-4000-8000-0000000000a4'),
+  'T5008 …4 000 levels: below 32 the rest is dropped');
+:as_super
+select tst.ok(jsonb_path_query_first(app.meta_without_money((repeat('{"a": ', 40) || '{"x": 1}' || repeat('}', 40))::jsonb), '$.a.a.a') is not null
+          and app.meta_without_money((repeat('{"a": ', 40) || '{"x": 1}' || repeat('}', 40))::jsonb)::text not like '%"x"%',
+  'T5008 below 32 levels the rest is dropped (treated as money)');
+-- the boolean of the policy = «the cleaning takes something out», key by key (the jsonpath and the SQL rule are one rule)
+select tst.ok(not exists (
+    select 1 from unnest(array[
+      'total_cents', 'unit_price_cents', 'taxCents', 'amount', 'balance_due', 'deposit', 'discount_pct', 'margin', 'markupBps',
+      'payment', 'payment_method', 'refund_cents', 'refundAt', 'tip', 'tips', 'tip_cents', 'tipCents', 'vat', 'vat_rate', 'vatCents',
+      'wage', 'hourly', 'hourly_rate', 'dollars', 'usd', 'amount_usd', 'priceUsd', 'commission', 'commission_pct',
+      'tax', 'paid', 'owe', 'owed', 'bps', 'ppm', 'rate', 'fee', 'fees', 'credit', 'sum', 'isPaid', 'lateFee',
+      -- not money: kept by both
+      'number', 'title', 'name', 'qty', 'status', 'taxi', 'multiple', 'private', 'elevation', 'tipo', 'summary', 'creditor',
+      'note', 'stipulation', 'k1']) k
+     where app.meta_has_money(jsonb_build_object(k, 1)) is distinct from (app.meta_without_money(jsonb_build_object(k, 1)) <> jsonb_build_object(k, 1))),
+  'T5008 the policy''s boolean and the cleaning agree on every key');
+select tst.ok(app.meta_has_money('{"invoice": {"payment_cents": 1}}') and app.meta_has_money('[{"refund": 1}]') and app.meta_has_money('{"x": {"tipCents": 1}}')
+          and app.meta_has_money('{"v": {"vat": 1}}') and app.meta_has_money('{"pay": {"hourly_rate": 1}}') and app.meta_has_money('{"c": [{"commission": 1}]}')
+          and app.meta_has_money('{"wage": 1}') and app.meta_has_money('{"dollars": 1}') and app.meta_has_money('{"usd": 1}')
+          and not app.meta_has_money('{"note": "paid in full", "title": "Tips for the crew"}') and not app.meta_has_money(null)
+          and not app.meta_has_money('"plain"') and not app.meta_has_money('[1, 2, [3]]'),
+  'T5008 the new money words (payment, refund, tip, vat, wage, hourly, dollars, usd, commission) at any depth; words in values are not keys');
+select tst.ok(app.meta_without_money('{"number": "CO-9", "lines": [{"name": "Labor", "hourly_rate": 85, "wage_cents": 4000, "qty": 3}], "tip": 10, "vat": 5, "commission_pct": 7, "refund": {"usd": 3}, "payment_method": "card"}')
+   = '{"number": "CO-9", "lines": [{"name": "Labor", "qty": 3}]}',
+  'T5008 the cleaning takes the new money words out');
+select tst.ok(not has_function_privilege('anon', 'app.meta_has_money(jsonb)', 'EXECUTE'), 'T5008 anon does not run the boolean');
+rollback;
+\echo 'T5008 a sum nested in a journal entry ok'
+
+-- ---------------------------------------------------------------- T4994 (20261220220000): the budget of another's lead — not to sales
+-- The budget a client named lives in public.lead_budgets: owner / admin / office read all; anyone else — only of a lead that is
+-- his (assigned to him, or to nobody and made by him). `leads.budget_cents` stays empty for everyone; every build keeps
+-- writing it (trigger t45): a number — the budget, 0 — no budget, null — leave it.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4994000-0000-4000-8000-000000000001', 'sales4994@a.test', '{"full_name":"T4994 Sales"}'),
+  ('a4994000-0000-4000-8000-000000000002', 'tech4994@a.test',  '{"full_name":"T4994 Tech"}');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4994000-0000-4000-8000-000000000003', 'sub4994@a.test',   '{"full_name":"T4994 Sub"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000001', 'sales', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000002', 'tech',  'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4994000-0000-4000-8000-000000000003', 'subcontractor', 'active');
+\set as_sales4994 'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_tech4994  'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000002''; set role authenticated;'
+-- the office makes a lead with a budget (another's for sales) and one for the tech; sales makes his own
+:as_office_a
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead', '+13235554994', 90000);
+insert into public.leads (id, company_id, contact_name, phone, assigned_to, budget_cents) values
+  ('24994000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T4994 tech''s lead', '+13235554996', 'a4994000-0000-4000-8000-000000000002', 30000);
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T4994 sales'' lead', '+13235554995', 70000);
+-- the new lead's satellite row waits for the lead (deferred FK): checked here, not only at a commit this test never does
+set constraints all immediate;
+set constraints all deferred;
+-- red before #4994: sales read the budget of the office's lead straight from leads
+select tst.ok((select budget_cents is null from public.leads where id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 sales reads no budget of another''s lead in leads');
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'$q$) = 0,
+  'T4994 … nor in lead_budgets');
+select tst.ok((select budget_cents = 70000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'),
+  'T4994 sales reads the budget of his own lead');
+select tst.ok(tst.cnt($q$select 1 from public.leads where id::text like '24994000-%' and budget_cents is not null$q$) = 0,
+  'T4994 leads.budget_cents stays empty');
+-- the request form saves another's lead with an empty budget (it shows none): the budget is kept, the other fields saved
+update public.leads set service_requested = 'Gutter cleaning', budget_cents = null where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select service_requested = 'Gutter cleaning' from public.leads where id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 sales saves another''s lead (the rest of the form)');
+-- … nor can he set it
+update public.leads set budget_cents = 1 where id = '24994000-0000-4000-8000-000000000001';
+-- … nor clear it with a 0 (what the new app sends for an emptied budget); a negative one is refused
+update public.leads set budget_cents = 0 where id = '24994000-0000-4000-8000-000000000001';
+select tst.fails_like($q$update public.leads set budget_cents = -1 where id = '24994000-0000-4000-8000-000000000002'$q$,
+  '%a budget is not negative%', 'T4994 a negative budget is refused');
+-- the satellite is not his to write
+select tst.fails($q$insert into public.lead_budgets (lead_id, company_id, budget_cents) values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 1)$q$,
+  'T4994 sales does not write lead_budgets');
+select tst.fails($q$update public.lead_budgets set budget_cents = 1 where lead_id = '24994000-0000-4000-8000-000000000002'$q$,
+  'T4994 … nor change his own there (only through the lead)');
+select tst.fails($q$delete from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'$q$,
+  'T4994 … nor delete it');
+:as_super
+select tst.ok((select budget_cents = 90000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 sales neither clears nor sets the budget of another''s lead');
+-- sales changes and clears the budget of his own lead
+:as_sales4994
+update public.leads set budget_cents = 75000 where id = '24994000-0000-4000-8000-000000000002';
+select tst.ok((select budget_cents = 75000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'),
+  'T4994 sales changes the budget of his own lead');
+update public.leads set budget_cents = 0 where id = '24994000-0000-4000-8000-000000000002';
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000002'$q$) = 0,
+  'T4994 … and clears it (0 = no budget)');
+-- the office reads every budget and changes another's; a save without the budget leaves it
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 2, 'T4994 the office reads every budget');
+update public.leads set budget_cents = 95000 where id = '24994000-0000-4000-8000-000000000001';
+update public.leads set contact_name = 'T4994 office''s lead (renamed)' where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select budget_cents = 95000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 the office changes a budget; a save without it keeps it');
+:as_owner_a
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 2, 'T4994 the owner reads every budget');
+-- the tech: the budget of his lead, not of another's
+:as_tech4994
+select tst.ok((select budget_cents = 30000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000003'),
+  'T4994 the tech reads the budget of his lead');
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'$q$) = 0,
+  'T4994 … not of another''s');
+-- another company: nothing
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 0, 'T4994 company B reads no budget of A''s');
+-- an older build of the office saves the request form: it sees no budget any more and sends null — the budget stays
+:as_office_a
+update public.leads set service_requested = 'Roof repair', budget_cents = null where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select budget_cents = 95000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 null from an older build''s form (the office) keeps the budget');
+-- an upsert merging the lead (DO UPDATE): EXCLUDED has no budget by then — kept, for the office and for sales
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead (renamed)', '+13235554994', 1)
+  on conflict (id) do update set budget_cents = excluded.budget_cents, contact_name = excluded.contact_name;
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead (renamed)', '+13235554994', 2)
+  on conflict (id) do update set budget_cents = excluded.budget_cents;
+:as_super
+select tst.ok((select budget_cents = 95000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 an upsert with DO UPDATE (the office, sales) does not change the budget');
+-- the server (no user) writes it; a new lead with 0 has none
+update public.leads set budget_cents = 96000 where id = '24994000-0000-4000-8000-000000000001';
+select tst.ok((select budget_cents = 96000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 the server (no user) writes a budget');
+update public.leads set budget_cents = 95000 where id = '24994000-0000-4000-8000-000000000001';
+:as_office_a
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'T4994 no budget', '+13235554992', 0);
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000006'$q$) = 0
+          and (select budget_cents is null from public.leads where id = '24994000-0000-4000-8000-000000000006'),
+  'T4994 a new lead with 0 has no budget row (and the column stays empty)');
+-- reviews of #4994: an INSERT with the id of a lead already there (BEFORE INSERT fires before ON CONFLICT) writes no budget —
+-- sales with another's lead id (the app's upsert ignoreDuplicates), company B with A's id; no error tells B the id exists
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 x', '+13235554999', 5)
+  on conflict (id) do nothing;
+:as_owner_b
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'cb000000-0000-0000-0000-000000000000', 'T4994 y', '+13235554998', 6)
+  on conflict (id) do nothing;
+set constraints all immediate;
+set constraints all deferred;
+:as_office_a
+-- … nor does a replay of the office's own «add» (offline queue) put back the budget of before
+insert into public.leads (id, company_id, contact_name, phone, budget_cents)
+  values ('24994000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4994 office''s lead', '+13235554994', 90000)
+  on conflict (id) do nothing;
+:as_super
+select tst.ok((select budget_cents = 95000 and company_id = 'ca000000-0000-0000-0000-000000000000' from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000001'),
+  'T4994 an insert with the id of a lead already there (sales, company B, a replay) writes no budget');
+-- sales makes a lead that goes to the company's default person (the owner): the budget he typed is kept for the office;
+-- the lead is not his, so he does not read it back
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, assigned_to, budget_cents) values
+  ('24994000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'T4994 to the owner', '+13235554991', 'a0000000-0000-0000-0000-000000000001', 45000);
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000007'$q$) = 0,
+  'T4994 sales makes a lead assigned to the owner: he does not read its budget');
+:as_office_a
+select tst.ok((select budget_cents = 45000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000007'),
+  'T4994 … but the budget he typed is kept (the office reads it)');
+-- a lead sales made and the office passed to another is no longer his (the rule of a salesman's deal)
+:as_sales4994
+insert into public.leads (id, company_id, contact_name, phone, budget_cents) values
+  ('24994000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T4994 passed on', '+13235554997', 40000);
+:as_office_a
+update public.leads set assigned_to = 'a4994000-0000-4000-8000-000000000002' where id = '24994000-0000-4000-8000-000000000004';
+:as_sales4994
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000004'$q$) = 0,
+  'T4994 sales does not see the budget of the lead he made once it is passed to another');
+update public.leads set budget_cents = 1 where id = '24994000-0000-4000-8000-000000000004';
+:as_tech4994
+select tst.ok((select budget_cents = 40000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000004'),
+  'T4994 … nor changes it; the one it is passed to sees it');
+-- passed on and given a budget in one save: the right is the lead's as it was (OLD) — the office may, the new owner's is his
+:as_office_a
+update public.leads set assigned_to = 'a4994000-0000-4000-8000-000000000001', budget_cents = 41000 where id = '24994000-0000-4000-8000-000000000004';
+:as_sales4994
+select tst.ok((select budget_cents = 41000 from public.lead_budgets where lead_id = '24994000-0000-4000-8000-000000000004'),
+  'T4994 passed back to sales with a new budget in one save (by the office): he sees it');
+-- a subcontractor: no budget, even of a lead he made
+:as_super
+set session_replication_role = replica;
+insert into public.leads (id, company_id, contact_name, phone, created_by) values
+  ('24994000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T4994 sub''s', '+13235554993', 'a4994000-0000-4000-8000-000000000003');
+insert into public.lead_budgets (lead_id, company_id, budget_cents) values ('24994000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 20000);
+set session_replication_role = default;
+\set as_sub4994 'reset role; set request.jwt.claim.sub = ''a4994000-0000-4000-8000-000000000003''; set role authenticated;'
+:as_sub4994
+select tst.ok(tst.cnt($q$select 1 from public.lead_budgets where lead_id::text like '24994000-%'$q$) = 0, 'T4994 a subcontractor reads no budget');
+:as_super
+select tst.ok(not has_table_privilege('anon', 'public.lead_budgets', 'SELECT')
+          and not has_table_privilege('authenticated', 'public.lead_budgets', 'INSERT')
+          and not has_table_privilege('authenticated', 'public.lead_budgets', 'UPDATE')
+          and not has_table_privilege('authenticated', 'public.lead_budgets', 'DELETE')
+          and has_table_privilege('authenticated', 'public.lead_budgets', 'SELECT')
+          and not has_function_privilege('authenticated', 'app.tg_lead_budget()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.can_see_lead_budget(uuid, uuid)', 'EXECUTE'),
+  'T4994 the app only reads lead_budgets; anon nothing; the trigger function is not callable');
+rollback;
+\echo 'T4994 the budget of another''s lead ok'
+
+-- ---------------------------------------------------------------- T5005 (20261220230000): the money of a salesman's job without an estimate
+-- #5005: a job he made without an estimate is his deal (app.sales_deal_job, #4999) — and so are its invoices, payments,
+-- credit notes and change orders (they looked only at jobs with an estimate). Another salesman's such job — none of it.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a5005000-0000-4000-8000-000000000001', 'sales5005@a.test',  '{"full_name":"T5005 Sales"}'),
+  ('a5005000-0000-4000-8000-000000000002', 'sales5005b@a.test', '{"full_name":"T5005 Sales B"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a5005000-0000-4000-8000-000000000001', 'sales', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a5005000-0000-4000-8000-000000000002', 'sales', 'active');
+\set as_sales5005  'reset role; set request.jwt.claim.sub = ''a5005000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_sales5005b 'reset role; set request.jwt.claim.sub = ''a5005000-0000-4000-8000-000000000002''; set role authenticated;'
+-- fixtures past the triggers: a job without an estimate of each salesman (…f1 his, …f2 the other's), an invoice, a payment,
+-- a change order and its credit note on each, and a journal entry with a sum on each job
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name) values ('c5005000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T5005 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d5005000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', '1 T5005 St', 'Pasadena');
+insert into public.jobs (id, company_id, number, customer_id, property_id, estimate_id, status, title, contract_total_cents, co_total_cents, created_by) values
+  ('e5005000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T5005-J1', 'c5005000-0000-4000-8000-000000000001', 'd5005000-0000-4000-8000-000000000001', null, 'scheduled', 'his job, no estimate', 50000, 0, 'a5005000-0000-4000-8000-000000000001'),
+  ('e5005000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'T5005-J2', 'c5005000-0000-4000-8000-000000000001', 'd5005000-0000-4000-8000-000000000001', null, 'scheduled', 'the other''s job, no estimate', 60000, 0, 'a5005000-0000-4000-8000-000000000002'),
+  ('e5005000-0000-4000-8000-0000000000f3', 'ca000000-0000-0000-0000-000000000000', 'T5005-J3', 'c5005000-0000-4000-8000-000000000001', 'd5005000-0000-4000-8000-000000000001', null, 'scheduled', 'the office''s job, no estimate', 70000, 0, 'a0000000-0000-0000-0000-000000000002');
+insert into public.invoices (id, company_id, number, customer_id, job_id, total_cents, status) values
+  ('e5005000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'T5005-I1', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f1', 50000, 'sent'),
+  ('e5005000-0000-4000-8000-0000000000b2', 'ca000000-0000-0000-0000-000000000000', 'T5005-I2', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f2', 60000, 'sent'),
+  ('e5005000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'T5005-I3', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f3', 70000, 'sent');
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values
+  ('e5005000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000b1', 'c5005000-0000-4000-8000-000000000001', 'cash', 10000, 'succeeded', 't5005-1', 'a0000000-0000-0000-0000-000000000001'),
+  ('e5005000-0000-4000-8000-0000000000c2', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000b2', 'c5005000-0000-4000-8000-000000000001', 'cash', 20000, 'succeeded', 't5005-2', 'a0000000-0000-0000-0000-000000000001');
+insert into public.change_orders (id, company_id, job_id, number, seq) values
+  ('e5005000-0000-4000-8000-0000000000d1', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f1', 'T5005-CO-1', 1),
+  ('e5005000-0000-4000-8000-0000000000d2', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f2', 'T5005-CO-2', 1);
+insert into public.credit_notes (company_id, customer_id, job_id, change_order_id, number, amount_cents) values
+  ('ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f1', 'e5005000-0000-4000-8000-0000000000d1', 'T5005-CN-1', 3000),
+  ('ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f2', 'e5005000-0000-4000-8000-0000000000d2', 'T5005-CN-2', 4000);
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5005000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5005000-0000-4000-8000-0000000000f1', 'status', '{"amount_cents": 10000}'),
+  ('e5005000-0000-4000-8000-0000000000a2', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5005000-0000-4000-8000-0000000000f2', 'status', '{"amount_cents": 20000}');
+insert into public.credit_applications (id, company_id, credit_note_id, invoice_id, amount_cents)
+  select 'e5005000-0000-4000-8000-0000000000e1', company_id, id, 'e5005000-0000-4000-8000-0000000000b1', 1000 from public.credit_notes where number = 'T5005-CN-1';
+insert into public.credit_applications (id, company_id, credit_note_id, invoice_id, amount_cents)
+  select 'e5005000-0000-4000-8000-0000000000e2', company_id, id, 'e5005000-0000-4000-8000-0000000000b2', 1000 from public.credit_notes where number = 'T5005-CN-2';
+set session_replication_role = default;
+-- his job without an estimate: its money is his (red before #5005)
+:as_sales5005
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b1'$q$) = 1,
+  'T5005 sales sees the invoice of his job without an estimate');
+select tst.ok(tst.cnt($q$select 1 from public.payments where id = 'e5005000-0000-4000-8000-0000000000c1'$q$) = 1
+          and tst.cnt($q$select 1 from public.change_orders where id = 'e5005000-0000-4000-8000-0000000000d1'$q$) = 1
+          and tst.cnt($q$select 1 from public.credit_notes where change_order_id = 'e5005000-0000-4000-8000-0000000000d1'$q$) = 1,
+  'T5005 …its payment, change order and credit note');
+select tst.ok(tst.cnt($q$select 1 from public.credit_applications where id = 'e5005000-0000-4000-8000-0000000000e1'$q$) = 1
+          and tst.cnt($q$select 1 from public.credit_applications where id = 'e5005000-0000-4000-8000-0000000000e2'$q$) = 0,
+  'T5005 …the credit applied to his invoice; not the other''s');
+-- his invoice is past the deal guard now: an update stops at the office's own rule (invoices_update WITH CHECK), not «not a deal
+-- of yours» (red before: the guard refused every job without an estimate)
+select tst.fails_like($q$update public.invoices set title = 'x' where id = 'e5005000-0000-4000-8000-0000000000b1'$q$,
+  '%row-level security%', 'T5005 his invoice: the deal guard lets him by (the office''s update rule stops him, as on any deal)');
+select tst.ok((select (meta ->> 'amount_cents')::int = 10000 from public.activities where id = 'e5005000-0000-4000-8000-0000000000a1'),
+  'T5005 …and the sum in the journal of the job (as #4999)');
+-- the other salesman's job without an estimate: none of its money
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b2'$q$) = 0
+          and tst.cnt($q$select 1 from public.payments where id = 'e5005000-0000-4000-8000-0000000000c2'$q$) = 0
+          and tst.cnt($q$select 1 from public.change_orders where id = 'e5005000-0000-4000-8000-0000000000d2'$q$) = 0
+          and tst.cnt($q$select 1 from public.credit_notes where change_order_id = 'e5005000-0000-4000-8000-0000000000d2'$q$) = 0
+          and tst.cnt($q$select 1 from public.activities where id = 'e5005000-0000-4000-8000-0000000000a2'$q$) = 0,
+  'T5005 another salesman''s job without an estimate: no invoice, payment, change order, credit note, journal sum');
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b3'$q$) = 0,
+  'T5005 a job the office made without an estimate is not his either');
+-- writes: on the other's job — refused by the guard before any check of a sum (sales make no invoice at all since
+-- 20261117360000 — invoices_insert is the office's; the guard's job rule is kept the same as the reads)
+select tst.fails_like($q$insert into public.invoices (id, company_id, customer_id, job_id, total_cents) values ('e5005000-0000-4000-8000-0000000000b4', 'ca000000-0000-0000-0000-000000000000', 'c5005000-0000-4000-8000-000000000001', 'e5005000-0000-4000-8000-0000000000f2', 1)$q$,
+  '%not a deal of yours%', 'T5005 no invoice on another''s job without an estimate');
+select tst.fails_like($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values ('e5005000-0000-4000-8000-0000000000c4', 'ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000b2', 'c5005000-0000-4000-8000-000000000001', 'cash', 100, 'succeeded', 't5005-4')$q$,
+  '%not a deal of yours%', 'T5005 no payment on another''s invoice');
+:as_super
+-- the helpers as he asks them: his invoice / job yes, the other's no — and the change order functions let him write on his
+reset role; set request.jwt.claim.sub = 'a5005000-0000-4000-8000-000000000001';
+select tst.ok(app.sales_deal_invoice('e5005000-0000-4000-8000-0000000000b1') and not app.sales_deal_invoice('e5005000-0000-4000-8000-0000000000b2'),
+  'T5005 app.sales_deal_invoice: his invoice yes, the other''s no');
+select tst.ok(app.change_order_can_write('ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f1')
+          and not app.change_order_can_write('ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f2')
+          and not app.change_order_can_write('ca000000-0000-0000-0000-000000000000', 'e5005000-0000-4000-8000-0000000000f3'),
+  'T5005 change orders (save / approve / send): his job without an estimate yes, the other''s no');
+reset request.jwt.claim.sub;
+-- the other salesman: the mirror
+:as_sales5005b
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id::text like 'e5005000-%'$q$) = 1
+          and tst.cnt($q$select 1 from public.invoices where id = 'e5005000-0000-4000-8000-0000000000b2'$q$) = 1,
+  'T5005 the other salesman sees his own job''s invoice only');
+-- the office: all, as before
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.invoices where id::text like 'e5005000-%'$q$) = 3
+          and tst.cnt($q$select 1 from public.credit_notes where number like 'T5005-%'$q$) = 2, 'T5005 the office sees all, as before');
+rollback;
+\echo 'T5005 the money of a salesman''s job without an estimate ok'
+
 \echo 'ALL TESTS PASSED'

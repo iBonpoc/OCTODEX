@@ -153,6 +153,28 @@ describe("lead fields → database columns", () => {
     expect(leadCols({ service: "" })).toEqual({ service_requested: null });
     expect(leadCols({ name: "" })).toEqual({});
   });
+
+  it("#4994 an emptied budget goes as 0 (the server's «no budget»), never as null (its «leave it»)", () => {
+    expect(leadCols({ budgetCents: undefined })).toEqual({ budget_cents: 0 });
+    expect(leadCols({ budgetCents: 0 })).toEqual({ budget_cents: 0 });
+    expect(leadCols({ budgetCents: 120000 })).toEqual({ budget_cents: 120000 });
+    expect(leadCols({ service: "Gutters" })).toEqual({ service_requested: "Gutters" });
+  });
+
+  it("#4994 the request form's budget goes only when it changed (an unloaded budget is not wiped by a 0)", () => {
+    const l = { address: "1 A St", city: "Glendale", state: "CA", zip: "91203" };
+    expect(leadCols({ service: "Roof", budgetCents: undefined }, { ...l, budgetCents: undefined })).toEqual({ service_requested: "Roof" });
+    expect(leadCols({ budgetCents: 50000 }, { ...l, budgetCents: 50000 })).toEqual({});
+    expect(leadCols({ budgetCents: 60000 }, { ...l, budgetCents: 50000 })).toEqual({ budget_cents: 60000 });
+    expect(leadCols({ budgetCents: undefined }, { ...l, budgetCents: 50000 })).toEqual({ budget_cents: 0 });
+    expect(leadCols({ budgetCents: 70000 }, { ...l, budgetCents: undefined })).toEqual({ budget_cents: 70000 });
+  });
+
+  it("#4994 a new lead's budget always goes (its full record is itself)", () => {
+    const l = { address: "1 A St", city: "Glendale", state: "CA", zip: "91203" };
+    expect(leadCols({ budgetCents: 150000 }, { ...l, budgetCents: 150000 }, true)).toEqual({ budget_cents: 150000 });
+    expect(leadCols({ budgetCents: undefined }, { ...l, budgetCents: undefined }, true)).toEqual({ budget_cents: 0 });
+  });
 });
 
 describe("leads: the source a new lead starts with", () => {
