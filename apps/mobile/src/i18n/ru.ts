@@ -3950,6 +3950,8 @@ export const ru = {
   "mod.gutters.view.estNonePrice": "Без цены: {n} — поставьте цены в «Сейчас».",
   "mod.gutters.view.estNoneMake": "Сделайте смету — кнопка в «Сейчас».",
   "mod.gutters.view.setPricesN": "Поставить цены ({n})",
+  "mod.gutters.view.madeThen": "Создано {n} · дальше — цены по очереди",
+  "mod.gutters.view.madeThenOffline": "Без сети: создано {n} · дальше — цены",
   "mod.gutters.view.setPricesHint": "Смету нельзя отправить, пока у них нет цены. Поставьте их здесь, по очереди.",
   "mod.gutters.view.houseRun": "Gutter {n}",
   "mod.gutters.view.houseDs": "Downspout {n}",
@@ -4456,7 +4458,8 @@ export const ru = {
   "mod.gutters.pr.colPrice": "Цена",
   // #4373: «Нет цены» on a measurement — make the items of this drawing
   "mod.gutters.pr.makeN": "Создать позиции ({n})",
-  "mod.gutters.pr.makeNHint": "Смету нельзя отправить, пока у них нет цены. Создадим их с ценой поставщика, где она есть, иначе с образцом.",
+  "mod.gutters.pr.makeNHint": "Смету нельзя отправить, пока у них нет цены. Создадим их и откроем цены по очереди.",
+  "mod.gutters.pr.makeNHintAll": "Смету нельзя отправить, пока у них нет цены. Создадим их с ценой поставщика.",
   "mod.gutters.pr.makeAll": "Создать позиции",
   "mod.gutters.po.sections": "Секции {len}: {n}",
   "mod.gutters.po.runs": "участки {list}",

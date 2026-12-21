@@ -3950,6 +3950,8 @@ export const en: Dict = {
   "mod.gutters.view.estNonePrice": "No price: {n} — set prices in «Now».",
   "mod.gutters.view.estNoneMake": "Make the estimate — the button is in «Now».",
   "mod.gutters.view.setPricesN": "Set prices ({n})",
+  "mod.gutters.view.madeThen": "Made {n} · next — the prices one by one",
+  "mod.gutters.view.madeThenOffline": "Offline: made {n} · next — the prices",
   "mod.gutters.view.setPricesHint": "The estimate can’t be sent until they have a price. Set them here, one by one.",
   "mod.gutters.view.houseRun": "Gutter {n}",
   "mod.gutters.view.houseDs": "Downspout {n}",
@@ -4456,7 +4458,8 @@ export const en: Dict = {
   "mod.gutters.pr.colPrice": "Price",
   // #4373: «Нет цены» on a measurement — make the items of this drawing
   "mod.gutters.pr.makeN": "Create items ({n})",
-  "mod.gutters.pr.makeNHint": "The estimate can't be sent until they have a price. We'll create them with the supplier's price where there is one, otherwise a sample price.",
+  "mod.gutters.pr.makeNHint": "The estimate can't be sent until they have a price. We'll make them and open the prices one by one.",
+  "mod.gutters.pr.makeNHintAll": "The estimate can't be sent until they have a price. We'll make them with the supplier's price.",
   "mod.gutters.pr.makeAll": "Create items",
   "mod.gutters.po.sections": "{len} sections: {n}",
   "mod.gutters.po.runs": "runs {list}",
