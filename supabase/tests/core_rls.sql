@@ -26057,4 +26057,118 @@ select tst.ok(has_column_privilege('authenticated', 'public.gutter_measurements'
 rollback;
 \echo 'T783 «Для новых» of a Gutters measurement ok (#4996)'
 
+-- ---------------------------------------------------------------- T5008 (20261220210000): a sum nested in a journal entry
+-- #5008 Ж2: app.meta_without_money walks the whole meta — a money key at any depth (an object inside, an array of lines)
+-- is taken out; an entry with a nested sum on another's deal is not a salesman's in the table, the reader gives it without it.
+begin;
+:as_super
+select tst.ok(app.meta_without_money('{"number": "CO-1", "invoice": {"total_cents": 9900, "title": "Final"}, "lines": [{"name": "Gutter", "unit_price_cents": 1200}, {"name": "Elbow", "qty": 2}]}')
+   = '{"number": "CO-1", "invoice": {"title": "Final"}, "lines": [{"name": "Gutter"}, {"name": "Elbow", "qty": 2}]}',
+  'T5008 nested sums out (an object, an array of lines); the words and the order stay');
+select tst.ok(app.meta_without_money('"plain"') = '"plain"' and app.meta_without_money('[1, {"taxCents": 3}]') = '[1, {}]'
+          and app.meta_without_money(null) is null, 'T5008 not an object: a scalar as it is, an array cleaned, null stays null');
+insert into auth.users (id, email, raw_user_meta_data) values ('a5008000-0000-4000-8000-000000000001', 'sales5008@a.test', '{"full_name":"T5008 Sales"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a5008000-0000-4000-8000-000000000001', 'sales', 'active');
+\set as_sales5008 'reset role; set request.jwt.claim.sub = ''a5008000-0000-4000-8000-000000000001''; set role authenticated;'
+set session_replication_role = replica;
+insert into public.estimates (id, company_id, number, customer_id, property_id, status, created_by) values
+  ('e5008000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 'T5008-1', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'sent', 'a0000000-0000-0000-0000-000000000001');
+insert into public.jobs (id, company_id, number, customer_id, property_id, estimate_id, status, title, created_by) values
+  ('e5008000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T5008-J1', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'e5008000-0000-4000-8000-0000000000e1', 'scheduled', 'the office''s job', 'a0000000-0000-0000-0000-000000000001');
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   '{"number": "CO-1", "invoice": {"total_cents": 9900}}');
+set session_replication_role = default;
+:as_sales5008
+select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'e5008000-0000-4000-8000-0000000000a1'$q$) = 0,
+  'T5008 an entry with a nested sum on another''s job: not in the table for a salesman');
+select tst.ok((select r -> 'meta' = '{"number": "CO-1", "invoice": {}}'::jsonb
+                 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' = 'e5008000-0000-4000-8000-0000000000a1'),
+  'T5008 …the reader gives it without the nested sum');
+:as_office_a
+select tst.ok((select meta -> 'invoice' ->> 'total_cents' = '9900' from public.activities where id = 'e5008000-0000-4000-8000-0000000000a1'),
+  'T5008 the office: the entry with its sum, as before');
+:as_super
+select tst.ok(not has_function_privilege('anon', 'app.meta_without_money(jsonb)', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.meta_without_money(jsonb, int)', 'EXECUTE'), 'T5008 anon does not run it');
+select tst.ok((select convalidated from pg_constraint where conname = 'activities_meta_size' and conrelid = 'public.activities'::regclass),
+  'T5008 the size check is validated (no old row left unbounded)');
+-- director's review (20.12): (а) a meta over 32 KB is refused (any staff member or tech may write a journal entry)
+:as_office_a
+select tst.fails_like($q$insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+   ('e5008000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'edited',
+    (select jsonb_object_agg('k' || g, g) from generate_series(1, 20000) g))$q$, '%activities_meta_size%',
+  'T5008 a journal entry with a meta over 32 KB is refused');
+-- … one just under it is fine
+:as_super
+set session_replication_role = replica;
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a2', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (repeat('{"a": ', 1000) || '{"total_cents": 1}' || repeat('}', 1000))::jsonb),
+  -- 4 000 levels fit in 32 KB (8 bytes a level): a walk without a bound goes 4 000 calls deep on every salesman's read
+  ('e5008000-0000-4000-8000-0000000000a4', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (repeat('[', 4000) || repeat(']', 4000))::jsonb);
+set session_replication_role = default;
+select tst.ok((select octet_length(meta::text) <= 32768 from public.activities where id = 'e5008000-0000-4000-8000-0000000000a4'), 'T5008 (4 000 levels are under 32 KB)');
+-- (б) rows from before the check (as if any were left — the check is dropped and added NOT VALID here): huge, no money key — a salesman's read of the journal stays quick
+alter table public.activities drop constraint activities_meta_size;
+set session_replication_role = replica;
+insert into public.activities (id, company_id, subject_type, subject_id, kind, meta) values
+  ('e5008000-0000-4000-8000-0000000000a3', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (select jsonb_object_agg('k' || g, g) || '{"amount_cents": 5}' from generate_series(1, 20000) g)),
+  ('e5008000-0000-4000-8000-0000000000a5', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (select jsonb_build_object('numbers', jsonb_agg(g)) from generate_series(1, 300000) g)),
+  ('e5008000-0000-4000-8000-0000000000a6', 'ca000000-0000-0000-0000-000000000000', 'job', 'e5008000-0000-4000-8000-0000000000f1', 'status',
+   (select jsonb_build_object('rows', jsonb_agg(jsonb_build_object('a', g))) from generate_series(1, 100000) g));
+set session_replication_role = default;
+alter table public.activities add constraint activities_meta_size check (meta is null or octet_length(meta::text) <= 32768) not valid;
+:as_sales5008
+do $$
+declare v_t0 timestamptz := clock_timestamp(); v_rows bigint;
+begin
+  select count(*) into v_rows from public.activities where id::text like 'e5008000-%';
+  -- before the review (a SQL call per node): ~11 s for these two (red: took 32 s with 1M numbers and 300k objects); now one
+  -- C walk per row: ~0.5 s
+  perform tst.ok(clock_timestamp() - v_t0 < interval '3 seconds',
+    format('T5008 a salesman''s read of the journal with a 300k-number and a 100k-object meta takes < 3 s (took %s)', clock_timestamp() - v_t0));
+  perform tst.ok(v_rows = 2, format('T5008 …the two without money are his (a5, a6), the four with money are not (got %s)', v_rows));
+end $$;
+select tst.ok((select count(*) = 4 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' in ('e5008000-0000-4000-8000-0000000000a1', 'e5008000-0000-4000-8000-0000000000a2',
+                                     'e5008000-0000-4000-8000-0000000000a3', 'e5008000-0000-4000-8000-0000000000a4')),
+  'T5008 the reader gives the four with money (nested, 1000 deep, 20 000 keys, 4 000 levels) — clean, without failing');
+select tst.ok((select jsonb_typeof(r -> 'meta') = 'array' and length((r -> 'meta')::text) < 100 from (select doc as r from public.sales_foreign_activities('ca000000-0000-0000-0000-000000000000')) s
+                where r ->> 'id' = 'e5008000-0000-4000-8000-0000000000a4'),
+  'T5008 …4 000 levels: below 32 the rest is dropped');
+:as_super
+select tst.ok(jsonb_path_query_first(app.meta_without_money((repeat('{"a": ', 40) || '{"x": 1}' || repeat('}', 40))::jsonb), '$.a.a.a') is not null
+          and app.meta_without_money((repeat('{"a": ', 40) || '{"x": 1}' || repeat('}', 40))::jsonb)::text not like '%"x"%',
+  'T5008 below 32 levels the rest is dropped (treated as money)');
+-- the boolean of the policy = «the cleaning takes something out», key by key (the jsonpath and the SQL rule are one rule)
+select tst.ok(not exists (
+    select 1 from unnest(array[
+      'total_cents', 'unit_price_cents', 'taxCents', 'amount', 'balance_due', 'deposit', 'discount_pct', 'margin', 'markupBps',
+      'payment', 'payment_method', 'refund_cents', 'refundAt', 'tip', 'tips', 'tip_cents', 'tipCents', 'vat', 'vat_rate', 'vatCents',
+      'wage', 'hourly', 'hourly_rate', 'dollars', 'usd', 'amount_usd', 'priceUsd', 'commission', 'commission_pct',
+      'tax', 'paid', 'owe', 'owed', 'bps', 'ppm', 'rate', 'fee', 'fees', 'credit', 'sum', 'isPaid', 'lateFee',
+      -- not money: kept by both
+      'number', 'title', 'name', 'qty', 'status', 'taxi', 'multiple', 'private', 'elevation', 'tipo', 'summary', 'creditor',
+      'note', 'stipulation', 'k1']) k
+     where app.meta_has_money(jsonb_build_object(k, 1)) is distinct from (app.meta_without_money(jsonb_build_object(k, 1)) <> jsonb_build_object(k, 1))),
+  'T5008 the policy''s boolean and the cleaning agree on every key');
+select tst.ok(app.meta_has_money('{"invoice": {"payment_cents": 1}}') and app.meta_has_money('[{"refund": 1}]') and app.meta_has_money('{"x": {"tipCents": 1}}')
+          and app.meta_has_money('{"v": {"vat": 1}}') and app.meta_has_money('{"pay": {"hourly_rate": 1}}') and app.meta_has_money('{"c": [{"commission": 1}]}')
+          and app.meta_has_money('{"wage": 1}') and app.meta_has_money('{"dollars": 1}') and app.meta_has_money('{"usd": 1}')
+          and not app.meta_has_money('{"note": "paid in full", "title": "Tips for the crew"}') and not app.meta_has_money(null)
+          and not app.meta_has_money('"plain"') and not app.meta_has_money('[1, 2, [3]]'),
+  'T5008 the new money words (payment, refund, tip, vat, wage, hourly, dollars, usd, commission) at any depth; words in values are not keys');
+select tst.ok(app.meta_without_money('{"number": "CO-9", "lines": [{"name": "Labor", "hourly_rate": 85, "wage_cents": 4000, "qty": 3}], "tip": 10, "vat": 5, "commission_pct": 7, "refund": {"usd": 3}, "payment_method": "card"}')
+   = '{"number": "CO-9", "lines": [{"name": "Labor", "qty": 3}]}',
+  'T5008 the cleaning takes the new money words out');
+select tst.ok(not has_function_privilege('anon', 'app.meta_has_money(jsonb)', 'EXECUTE'), 'T5008 anon does not run the boolean');
+rollback;
+\echo 'T5008 a sum nested in a journal entry ok'
+
 \echo 'ALL TESTS PASSED'
