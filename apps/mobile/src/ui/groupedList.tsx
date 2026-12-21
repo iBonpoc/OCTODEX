@@ -99,7 +99,7 @@ export function ListGroup({ title, count, all, help, children, inset = component
  */
 export function GroupHead({ title, count, countTestID, all, icon, value, valueTestID, fold, actions, help, helpTestID, testID }: {
   title: string;
-  /** «?» right after the title (DS Б7); the row is then 44 high, as the mark's zone */
+  /** «?» right after the title (DS Б7): the row keeps its height — the mark is 18 to the eye, its zone 44 is the mark's own (hit area), it takes no room */
   help?: GroupHelp;
   helpTestID?: string;
   count?: number;
@@ -134,7 +134,7 @@ export function GroupHead({ title, count, countTestID, all, icon, value, valueTe
   return (
     // (no gap after the figure: it ends where a row's figure ends — right before the actions' column, as the rows' sums before their trash)
     <View testID={testID}>
-    <RowView gap={0} style={{ justifyContent: "space-between", alignItems: fold || actions || help ? "center" : "baseline", minHeight: fold || actions || help ? size.hitMin : undefined }}>
+    <RowView gap={0} style={{ justifyContent: "space-between", alignItems: fold || actions || help ? "center" : "baseline", minHeight: fold || actions ? size.hitMin : undefined }}>
       {fold ? (
         <Press onPress={fold.onToggle} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={fold.label} accessibilityState={{ expanded: fold.open }} testID={fold.testID} containerStyle={{ flex: 1, minWidth: 0 }}>
           {words}

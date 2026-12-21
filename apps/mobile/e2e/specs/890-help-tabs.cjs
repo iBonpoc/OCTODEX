@@ -8,6 +8,12 @@ exports.run = async (h) => {
   const p = h.page;
   // the Calendar's big title is the month («Декабрь 2026»), so its «?» is found by the word «Справка» only
   const help = (name) => p.getByRole("button", name ? { name: `Справка: ${name}`, exact: true } : { name: /^Справка: / }).locator("visible=true").first();
+  // rule 3 / DS Б7: the mark is 18 to the eye, its zone is 44 — a point 20 px to the left, right and above its middle still hits it
+  const zone = async (btn, what) => {
+    const bb = await btn.boundingBox();
+    const hits = await p.evaluate(([x, y]) => [[-20, 0], [20, 0], [0, -20]].map(([dx, dy]) => !!document.elementFromPoint(x + dx, y + dy)?.closest('[aria-label^="Справка: "]')), [bb.x + bb.width / 2, bb.y + bb.height / 2]);
+    h.expect(hits.every(Boolean), `${what}: the zone of «?» reaches 20 px from its middle (${hits})`);
+  };
   const cases = [
     ["/today", "Главная", /Ваш рабочий день: ближайший выезд/, "Открыть «Календарь»", "/plan"],
     ["/clients", "Клиенты", /Человек становится клиентом, когда подписал смету/, "Открыть «Лиды»", "/leads"],
@@ -17,6 +23,7 @@ exports.run = async (h) => {
   for (const [path, title, words, way, to] of cases) {
     await h.go(path);
     await help(title).waitFor({ timeout: 8000 });
+    await zone(help(title), title || "Календарь");
     await help(title).click();
     await h.sheet().getByText(words).waitFor({ timeout: 5000 });
     await h.sheet().getByText(way, { exact: true }).click();
@@ -33,6 +40,7 @@ exports.run = async (h) => {
   for (const [path, title, words] of groups) {
     await h.go(path);
     await help(title).waitFor({ timeout: 8000 });
+    await zone(help(title), title);
     await help(title).click();
     await h.sheet().getByText(words).waitFor({ timeout: 5000 });
   }
