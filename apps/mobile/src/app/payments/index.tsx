@@ -8,6 +8,7 @@ import { memberName } from "@/features/team";
 import type { Advance, DB, Payment } from "@/data/types";
 import { ADVANCES_COLLECTED } from "@/features/payments/collected";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { canSeePayments, paymentsIn } from "@/features/moneyLists";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { MoneyTotal, useMoneyChips, useMoneyCreate } from "@/features/moneyTabs";
@@ -39,6 +40,7 @@ export default function Payments() {
   const { db, role } = useStore();
   const [q, setQ] = useState("");
   const { t, money, day, time, moneyWhole } = useI18n();
+  const help = useHelp("moneyPayments");
   const chips = useMoneyChips("payments");
   const { create, onCreate } = useMoneyCreate();
   if (!canSeePayments(role))
@@ -91,6 +93,7 @@ export default function Payments() {
   };
   return (
     <ListScreen
+      help={help}
       testID="payments-list"
       // #3018 (founder #3017): each payment its own card
       separate

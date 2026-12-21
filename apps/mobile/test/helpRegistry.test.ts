@@ -63,8 +63,8 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
     expect(new Set(HELP_TODO).size, "в HELP_TODO есть повторы").toBe(HELP_TODO.length);
   });
 
-  it("HELP_TODO только сокращается: не длиннее 50 (21.12.2026, волна B), и в нём нет экрана, у которого «?» уже есть", () => {
-    expect(HELP_TODO.length).toBeLessThanOrEqual(50);
+  it("HELP_TODO только сокращается: не длиннее 44 (21.12.2026, волна C), и в нём нет экрана, у которого «?» уже есть", () => {
+    expect(HELP_TODO.length).toBeLessThanOrEqual(44);
     const has = HELP_TODO.filter((r) => HELP_MARK.test(read(`src/app/${r}`)));
     expect(has, `у этих экранов «?» уже есть — переведи в SCREEN_HELP и убери из HELP_TODO: ${has.join(", ")}`).toEqual([]);
   });
