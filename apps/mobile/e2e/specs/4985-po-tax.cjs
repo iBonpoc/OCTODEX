@@ -24,7 +24,8 @@ exports.run = async (h) => {
   await tid("po-sums").waitFor({ timeout: 8000 });
   const sums = async () => (await tid("po-sums").innerText()).replace(/\s+/g, " ");
   h.expect(/\$205\.80/.test(await sums()), `С1: the sum before tax $205.80 (${await sums()})`);
-  h.expect(/Налог 10\.25 %/.test(await sums()) && /\$21\.09/.test(await tid("po-tax").innerText()), "С1: the tax 10.25 % — $21.09");
+  h.expect(/Ставка налога/.test(await sums()) && /\$21\.09/.test(await tid("po-tax").innerText()), "С1: the tax at 10.25 % (the field) — $21.09");
+  h.expect((await tid("po-tax-rate").locator("input").first().inputValue()) === "10.25", "С1: the rate field says 10.25");
   h.expect(/\$226\.89/.test(await tid("po-total").innerText()), "С1: the total with tax $226.89");
   h.expect((await p.getByTestId("po-print-prices").count()) === 0, "С1: no «Печатать цены» switch");
   await h.shot("tax");
@@ -43,4 +44,5 @@ exports.run = async (h) => {
   await tid("po-sums").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("po-tax-rate").locator("visible=true").count()) === 0, "С3: a received order — the rate is shown, not changed");
   h.expect(/\$226\.89/.test(await tid("po-total").innerText()), "С3: the same sums");
+  h.expect(/Налог 10\.25 %/.test(await sums()), "С3: the rate is said in words");
 };

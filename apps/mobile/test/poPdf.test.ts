@@ -22,7 +22,7 @@ const order = (over: Partial<PurchaseOrder> = {}): PurchaseOrder => ({
 });
 
 describe("unit:poPdf", () => {
-  it("English, the number, the job's number, the address; never the client's name; no prices by default", () => {
+  it("English, the number, the job's number, the address; never the client's name; no prices for who does not see costs (prices: false)", () => {
     const d = db();
     const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     expect(html).toContain("Purchase order PO-0042");

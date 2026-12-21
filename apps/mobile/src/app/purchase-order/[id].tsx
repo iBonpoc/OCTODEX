@@ -116,7 +116,10 @@ export default function PurchaseOrderScreen() {
   const sums = costs ? poTotals(o.lines, rate) : undefined;
   // #4900 (rule 33): «печатать цены» with a line with no cost prints none (poPdf: never half the prices) — say so, and the way out:
   // the cost already in the catalog — take it; the item with no cost — open it; the item gone — remove the line («Вернуть»)
-  const noCost = edit && costs ? linesWithoutCost(o.lines) : [];
+  // the lines without a price are marked for who sees costs in any status (the total is less — say why); the way out only while it is edited
+  const unpricedLines = costs ? linesWithoutCost(o.lines) : [];
+  const noCost = edit ? unpricedLines : [];
+  const [rateBad, setRateBad] = useState(false);
   // the one way out, best first (crm-review): the catalog already has a price — take it for every such line at once; else the
   // first line whose item has none — set it there; else (the item gone from the catalog) — remove that line
   const itemOf = (l: PurchaseOrderLine) => (l.catalogItemId ? db.catalog.find((c) => c.id === l.catalogItemId) : undefined);
@@ -261,7 +264,7 @@ export default function PurchaseOrderScreen() {
                 <T v="caption" tone="mut">
                   {[l.supplierSku, l.note, l.checkPack ? t("po.checkPack") : "", costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
                 </T>
-                {noCost.includes(l) ? (
+                {unpricedLines.includes(l) ? (
                   <View testID={`po-line-${i}-no-cost`} style={{ alignSelf: "flex-start" }}>
                     <StatusChip status="warn" label={t("po.noCost.line")} />
                   </View>
@@ -298,14 +301,19 @@ export default function PurchaseOrderScreen() {
               <T v="body" tabular>{money(sums.subtotalCents)}</T>
             </RowView>
             <RowView style={{ justifyContent: "space-between" }}>
-              <T v="body" tone="mut" style={{ flex: 1 }}>{t("po.tax.line", { rate: ppmToPctText(rate) })}</T>
+              {/* the rate is said once: by the field while the order is edited, in words after (review of #4985 PR-3) */}
+              <T v="body" tone="mut" style={{ flex: 1 }}>{edit ? t("po.tax.rate") : t("po.tax.line", { rate: ppmToPctText(rate) })}</T>
               {edit ? (
                 <View style={{ width: component.modeRow.fieldW }} testID="po-tax-rate">
-                  <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} />
+                  <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} onBad={setRateBad} />
                 </View>
               ) : null}
               <View testID="po-tax"><T v="body" tabular>{money(sums.taxCents)}</T></View>
             </RowView>
+            {edit && rateBad ? <StatusNote tone="bad">{t("ue.taxRateHint")}</StatusNote> : null}
+            {!edit && unpricedLines.length ? (
+              <View testID="po-unpriced"><StatusNote tone="warn">{t("po.noCost.title", { n: unpricedLines.length })}</StatusNote></View>
+            ) : null}
             <View testID="po-total">
               <RowView style={{ justifyContent: "space-between" }}>
                 <T v="heading">{t("po.tax.total")}</T>
