@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { useStore } from "@/data/store";
 import { canSeeEstimate } from "@/features/access";
 import { EstimateCardBody, estimateSubtitle } from "@/features/EstimateCard";
@@ -18,6 +19,7 @@ import { ListScreen } from "@/ui/templates";
  */
 export default function Estimates() {
   const { t } = useI18n();
+  const help = useHelp("moneyEstimates");
   const [q, setQ] = useState("");
   const [allDone, setAllDone] = useState(false);
   const chips = useMoneyChips("estimates");
@@ -44,6 +46,7 @@ export default function Estimates() {
   return (
     <ListScreen
       testID="est-list"
+      help={help}
       title={t("nav.money")}
       // #3018 (founder #3017): each estimate its own card
       separate
