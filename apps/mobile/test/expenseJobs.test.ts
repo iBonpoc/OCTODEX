@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { canStartExpense, expenseJobOptions } from "../src/features/expenseJobs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { canStartExpense, expenseJobDefault, expenseJobOptions } from "../src/features/expenseJobs";
+import { expenseHolds } from "../src/features/expenseEdit";
 
 const db = {
   jobs: [{ id: "j1", number: "JOB-0001", title: "Gutters", propertyId: "p1", status: "scheduled", amountCents: 0 }],
@@ -23,5 +26,38 @@ describe("a new expense: what it may be tied to (Р-8a)", () => {
   it("a subcontractor without a job today (or only an inspection): no expense to start", () => {
     expect(canStartExpense(expenseJobOptions(db, [], true))).toBe(false);
     expect(canStartExpense(expenseJobOptions(db, [{ jobId: "insp-v9" }, { jobId: null }], true))).toBe(false);
+  });
+});
+
+describe("#5079: a salesman's expense is not lost on another person's deal", () => {
+  const two = { ...db, jobs: [...db.jobs, { id: "j2", number: "JOB-0002", title: "Another's", propertyId: "p1", status: "scheduled", amountCents: 0, moneyHidden: true }] } as typeof db;
+  it("a job without money (another's deal) is not offered, and the form knows it was left out", () => {
+    const o = expenseJobOptions(two, [{ jobId: "j2" }, { jobId: "j1" }], false);
+    expect(o.jobs.map((j) => j.key)).toEqual(["j1"]);
+    expect(o.foreignHidden).toBe(true);
+    expect(expenseJobOptions(two, [{ jobId: "j1" }], false).foreignHidden).toBe(false);
+  });
+  it("by default — the job of the first visit; another's first — «Общий расход», never the next job by itself", () => {
+    const at = (...ids: string[]) => {
+      const visits = ids.map((jobId) => ({ jobId }));
+      return expenseJobDefault(expenseJobOptions(two, visits, false), visits);
+    };
+    expect(at("j1", "j2")).toBe("j1");
+    expect(at("j2", "j1")).toBe("none");
+    expect(at("j2")).toBe("none");
+    expect(at("insp-v9")).toBe("none");
+    expect(at()).toBe("none");
+    // a subcontractor: the first job he may put it on
+    expect(expenseJobDefault(expenseJobOptions(two, [{ jobId: "insp-v9" }, { jobId: "j1" }], true), [{ jobId: "insp-v9" }, { jobId: "j1" }])).toBe("j1");
+  });
+  it("an edit the expense holds already is not a refusal", () => {
+    const x = { amountCents: 100, vendor: "A", category: "fuel" as const, jobId: "j1" };
+    expect(expenseHolds(x, { amountCents: 100, jobId: "j1" })).toBe(true);
+    expect(expenseHolds(x, { amountCents: 100, jobId: "j2" })).toBe(false);
+  });
+  it("the screens never say «saved» where the store refused: the form stays and says why", () => {
+    const read = (f: string) => readFileSync(join(__dirname, "..", "src", "app", "expense", f), "utf8");
+    expect(read("new.tsx")).toMatch(/if \(undo === NO_UNDO\) \{[\s\S]{0,160}exp\.foreignRefused[\s\S]{0,40}return;[\s\S]*exp\.saved/);
+    expect(read("[id].tsx")).toMatch(/if \(undo === NO_UNDO && !expenseHolds\(x, edit\)\) \{[\s\S]{0,160}exp\.foreignEditRefused[\s\S]{0,40}return;[\s\S]*exp\.edited/);
   });
 });

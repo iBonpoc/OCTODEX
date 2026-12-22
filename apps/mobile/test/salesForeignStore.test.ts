@@ -57,6 +57,7 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { DB } from "../src/data/types";
+import { NO_UNDO } from "../src/data/undo";
 
 type Value = { db: DB; mode: string; [k: string]: unknown };
 type P = { children: null };
@@ -109,5 +110,20 @@ describe("unit:salesForeignStore — #4986", () => {
     call(r, "saveJobLine", { id: "00000000-0000-4000-8000-0000000049f2", jobId: ownId, position: 99, name: "Extra (test)", quantity: "1", unitPriceCents: 500, taxable: false }, true);
     await settle();
     expect((valueOf(r).db.jobLines ?? []).some((l) => l.id === "00000000-0000-4000-8000-0000000049f2")).toBe(true);
+  }, 20000);
+  it("#5079: an expense on another's job, new or moved there: NO_UNDO, nothing changes, nothing is queued; on none — made", async () => {
+    const { r, foreignId } = await salesman();
+    const x = { jobId: foreignId, vendor: "T (test)", category: "other", amountCents: 100 };
+    const before = valueOf(r).db.expenses;
+    expect(call(r, "addExpense", x)).toBe(NO_UNDO);
+    await settle();
+    expect(valueOf(r).db.expenses).toEqual(before);
+    expect(call(r, "addExpense", { ...x, jobId: null })).not.toBe(NO_UNDO);
+    await settle();
+    const made = valueOf(r).db.expenses.find((e) => e.vendor === "T (test)")!;
+    expect(made.jobId).toBeNull();
+    expect(call(r, "updateExpense", made.id, { jobId: foreignId }, { jobId: null })).toBe(NO_UNDO);
+    await settle();
+    expect(valueOf(r).db.expenses.find((e) => e.id === made.id)!.jobId).toBeNull();
   }, 20000);
 });

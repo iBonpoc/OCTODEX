@@ -677,6 +677,10 @@ export const en: Dict = {
   "exp.vendorOwnNeed": "Enter where it was bought",
   "exp.receipt": "Receipt",
   "exp.jobHidden": "You can’t see this job",
+  // #5079: another person's deal of a salesman
+  "exp.foreignHidden": "Another salesperson’s job is not listed: its author or the office records its expenses",
+  "exp.foreignRefused": "Expense not recorded: this is another salesperson’s deal. “General expense” is selected now — check and save again",
+  "exp.foreignEditRefused": "Change not saved: the chosen job is another salesperson’s deal. Choose another job and save again",
   "exp.notFound": "Expense not found",
   "exp.toList": "To expenses",
   "exp.toJob": "To the job",

@@ -3,7 +3,8 @@ import { View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import type { Expense, ExpenseCategory, Photo } from "@/data/types";
-import { canEditExpense, expenseChanges, expenseEditJobs, expenseExit } from "@/features/expenseEdit";
+import { NO_UNDO } from "@/data/undo";
+import { canEditExpense, expenseChanges, expenseEditJobs, expenseExit, expenseHolds } from "@/features/expenseEdit";
 import { expenseAmountCents } from "@/features/expenseAmount";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { expenseVendors } from "@/features/suppliers";
@@ -87,6 +88,12 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
       saved.current = true;
       if (Object.keys(edit).length) {
         const undo = store.updateExpense(x.id, edit, was);
+        // #5079: the chosen job became another person's deal while the form was open — not saved, said so, the form stays
+        if (undo === NO_UNDO && !expenseHolds(x, edit)) {
+          saved.current = false;
+          toast.show(t("exp.foreignEditRefused"));
+          return;
+        }
         toast.show(store.online ? t("exp.edited", { amount: money(cents) }) : t("offline.queued"), undo);
       }
       back();
