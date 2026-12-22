@@ -9,6 +9,7 @@ import { View } from "react-native";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import type { ID, Member } from "@/data/types";
+import { roleLabelKey } from "@/features/team";
 import { useI18n, type DictKey } from "@/i18n";
 import { companyOwner, leadAssigneeChoices } from "@/features/leadAssignee";
 import { INSPECTION_NO_ESTIMATE_RANGE, leadSettingsOf } from "@/features/leadSettings";
@@ -37,7 +38,7 @@ export default function CompanyLeads() {
   const ownerId = companyOwner(store.db.members, store.db.me);
   const owner = store.db.members.find((m) => m.id === ownerId);
   const chosen = people.find((m) => m.id === c.leadDefaultAssigneeId);
-  const roles = (m: Member) => m.roles.map((r) => t(`role.${r}` as DictKey)).join(" · ");
+  const roles = (m: Member) => m.roles.map((r) => t(roleLabelKey(r, m))).join(" · ");
   const pick = (id: ID | null) => {
     setOpen(false);
     if (id === (chosen?.id ?? null)) return;

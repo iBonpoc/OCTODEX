@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
+import { roleLabelKey } from "@/features/team";
 import { useI18n, type DictKey } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { GROUP_TITLE } from "@/nav/NavMenu";
@@ -35,7 +36,7 @@ export default function More() {
   const { db, role, mode, companyName, online, queue, notSavedOnDevice } = useStore();
   const auth = useAuth();
   const me = db.members.find((m) => m.id === db.me);
-  const who = mode === "cloud" ? (companyName ?? "") : t(`role.${role}`);
+  const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
   const counts = moreCounts(db, role, undefined, undefined, mode);
   // on 820/1280 the side menu has the tabs too; here only what is not a tab
   const groups: { key: string; title?: DictKey; items: Section[] }[] = menuGroups(role, false, meIsSub(db), moduleTabs(db.company, role).length > 0)

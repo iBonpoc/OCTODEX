@@ -12,9 +12,9 @@ exports.run = async (h) => {
   await h.go("/settings/profile");
   const field = p.getByTestId("profile-role-button").locator("visible=true").first();
   await field.waitFor({ timeout: 5000 });
-  await whole(field.getByText("Директор", { exact: true }), "Директор");
+  await whole(field.getByText("Владелец", { exact: true }), "Владелец");
   await field.click();
-  for (const [name, key] of [["Мастер", "tech"], ["Диспетчер", "dispatcher"], ["Директор", "director"], ["Продажи", "sales"]]) {
+  for (const [name, key] of [["Мастер", "tech"], ["Диспетчер", "dispatcher"], ["Владелец", "director"], ["Продажи", "sales"]]) {
     const item = p.getByTestId(`profile-role-${key}`).locator("visible=true").last();
     await item.waitFor({ timeout: 3000 });
     await whole(item.getByText(name, { exact: true }), name);

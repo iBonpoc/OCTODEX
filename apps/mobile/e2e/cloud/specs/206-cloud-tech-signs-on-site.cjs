@@ -77,7 +77,7 @@ exports.run = async (h, { seed, admin }) => {
   const queued = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").length);
   for (let i = 0; i < 40 && (await queued()) > 0; i++) await p.waitForTimeout(250);
   h.expect((await queued()) === 0, "the queue is empty");
-  h.expect((await p.getByTestId("rejected-q-196").count()) === 0, "no «Сервер отказал» card");
+  h.expect((await p.getByTestId("rejected-q-196").count()) === 0, "no «Нужно проверить изменение» card");
   // this run's tech leaves company A (other cloud specs count its people)
   execFileSync("psql", [process.env.DB_URL, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c",
     `update public.memberships set status = 'disabled' where user_id = '${tech.id}' and company_id = '${A}'`], { stdio: ["ignore", "ignore", "inherit"] });

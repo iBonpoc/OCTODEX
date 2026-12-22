@@ -118,13 +118,13 @@ exports.run = async (h) => {
 
   // «＋» of a free day (review of #267: it opened the form at a fixed 9:00): the form takes its own first free time on
   // that day — the company opens at 8:00 (demo hours), nobody is on a day 8 weeks ahead. v2: the free run of the Week is a quiet
-  // line; «＋» of the header → «Выезд или осмотр» books on the picked day
+  // line; «＋» of the header → «Выезд» books on the picked day
   await h.clickText("Неделя"); await p.waitForTimeout(300);
   for (let i = 0; i < 8; i++) { await p.getByTestId("plan-month-next").locator("visible=true").first().click(); await p.waitForTimeout(150); }
   h.expect((await p.getByTestId("plan-free").locator("visible=true").count()) > 0, "8 weeks ahead: the free days are a quiet line");
   await p.getByTestId("plan-create").locator("visible=true").first().getByRole("button").first().click();
   await p.getByTestId("plan-create-visit").locator("visible=true").first().click(); await p.waitForTimeout(400);
-  await h.sheet().getByText("Осмотр — выберите объект").waitFor();
+  await h.sheet().getByText("Выезд на оценку — выберите объект").waitFor();
   await h.sheet().locator('[role="button"]').filter({ hasText: /,/ }).first().click(); await p.waitForTimeout(400);
   const form = await h.sheet().innerText();
   h.expect(/ · 8:00 AM–8:45 AM/.test(form), "the form opens at the first free time of that day (8:00), not a fixed 9:00");
