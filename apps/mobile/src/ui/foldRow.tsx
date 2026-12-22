@@ -131,3 +131,6 @@ export function FoldRow({
     </View>
   );
 }
+
+/** #5027: its «⌄» is a column of the group — a figure row beside it keeps the same place (`ListGroup`) */
+FoldRow.chevronColumn = true;
