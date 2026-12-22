@@ -57,7 +57,7 @@ export default function IntakePage() {
   }
   return (
     <I18nOverride lang={lang ?? form.language}>
-      <IntakeBody token={token} form={form} lang={lang ?? form.language} setLang={setLang} back={back} search={params} preview={preview} />
+      <IntakeBody token={token} form={form} lang={lang ?? form.language} chosen={lang ?? undefined} setLang={setLang} back={back} search={params} preview={preview} />
     </I18nOverride>
   );
 }
@@ -81,8 +81,8 @@ function IntakeState({ loading, failed, back, retry }: { loading: boolean; faile
 
 const EMPTY = { name: "", phone: "", email: "", address: "", city: "", state: "", zip: "", message: "", website: "" };
 
-function IntakeBody({ token, form: intake, lang, setLang, back, search, preview }: {
-  token: string; form: IntakeForm; lang: DocLang; setLang: (l: DocLang) => void; back?: () => void;
+function IntakeBody({ token, form: intake, lang, chosen, setLang, back, search, preview }: {
+  token: string; form: IntakeForm; lang: DocLang; /** #5062: the visitor's own (?lang=, the browser, the menu); none — the page is in the company's, which is no choice of theirs */ chosen?: DocLang; setLang: (l: DocLang) => void; back?: () => void;
   search: Record<string, string | string[] | undefined>;
   /** #3074: the contractor's preview — this note on top, «Отправить» sends nothing (says so) */
   preview?: string;
@@ -140,7 +140,7 @@ function IntakeBody({ token, form: intake, lang, setLang, back, search, preview 
     sending.current = true;
     setBusy(true);
     setError(null);
-    const fields: IntakeFields = { ...f, categoryId: categoryId || undefined, language: lang, consent };
+    const fields: IntakeFields = { ...f, categoryId: categoryId || undefined, language: chosen, consent };
     const referrer = typeof document !== "undefined" ? document.referrer : undefined;
     try {
       // a widget still solving gets a few seconds; without an answer the request still goes and waits for a person
