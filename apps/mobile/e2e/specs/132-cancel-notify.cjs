@@ -63,7 +63,7 @@ exports.run = async (h) => {
   await h.sheet().getByRole("radio", { name: "Мы отменили" }).click(); // the reason — a row with a check (spec 56 wave 5б)
   await h.sheet().getByRole("button", { name: "Отменить выезд", exact: true }).last().click(); await p.waitForTimeout(600);
   await h.expectText(/Сообщить клиенту об отмене\?/, "S4a: asked after an inspection cancel too");
-  await h.expectText(/осмотр .+ отменён|estimate visit .+ is cancelled|visita de evaluación .+ está cancelada/, "the inspection text");
+  await h.expectText(/выезд на оценку .+ отменён|estimate visit .+ is cancelled|visita de presupuesto .+ está cancelada/, "the inspection text");
   const before = (await h.db()).activities.length;
   await h.sheet().getByRole("button", { name: "Не сейчас" }).click(); await p.waitForTimeout(500);
   db = await h.db();

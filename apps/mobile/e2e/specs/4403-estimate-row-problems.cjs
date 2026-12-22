@@ -3,7 +3,7 @@
  * by testID:
  * - a visible $0 line: the chip «Без цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
  *   (quantity 0 cannot be typed by hand — the editor refuses it; that rule is the unit test's, test/lineProblems.test.ts);
- * - one banner per kind with the number — «Строк без цены: 1», «Без себестоимости: 1» — over «Итого», never over the lines (a phone:
+ * - one banner per kind with the number — «Позиций без цены: 1», «Без себестоимости: 1» — over «Итого», never over the lines (a phone:
  *   under the last line; from 820: in the totals' column beside the list, one compact line each, the title whole — «Отправить»
  *   stays on the first screen) — a banner that comes or goes moves no row (the redo after #4408);
  * - the banner's button opens the line at the field to fix, the cursor in it, the line on the screen; the line fixed — the chip and
@@ -52,7 +52,7 @@ exports.run = async (h) => {
   h.expect(/Нет себестоимости/.test(await tid(`est-nocost-${b}`).innerText()), "the line without a cost carries «Нет себестоимости»");
   h.expect(!/\$/.test(await tid(`est-nocost-${b}`).innerText()), "the cost chip has no figure of the cost (DS §8.3)");
   h.expect((await count(`[data-testid="est-nocost-${a}"]`)) === 0, "a line with a cost has no cost chip");
-  h.expect(/Строк без цены: 1\b/.test(await tid("est-problem-noPrice").innerText()), "the price banner counts 1");
+  h.expect(/Позиций без цены: 1\b/.test(await tid("est-problem-noPrice").innerText()), "the price banner counts 1");
   h.expect(/Без себестоимости: 1\b/.test(await tid("est-problem-noCost").innerText()), "the cost banner counts 1 ");
   // the banners stand under the lines (390) or beside them (820/1280) — never over a row
   const box = async (id) => (await tid(id).boundingBox());
@@ -65,7 +65,7 @@ exports.run = async (h) => {
     // at the page's top, with both banners, «Отправить» stands whole in the window
     h.expect(ban.height <= 64, `the banner is one compact line from 820 (${Math.round(ban.height)} ≤ 64)`);
     // its title is whole — the count is not cut by a button beside it (`wordsInMenu`: the words are in its «⋯»)
-    h.expect(/Строк без цены: 1/.test(await tid("est-problem-noPrice").innerText()), "the compact title keeps its count");
+    h.expect(/Позиций без цены: 1/.test(await tid("est-problem-noPrice").innerText()), "the compact title keeps its count");
     // the line leads to the fix: «›» at its right end, both in one column; no «⋯» holding the very press of the line (design review:
     // rules 33 and 34 — the action seen, in one place)
     const chev = async (k) => (await tid(`est-problem-${k}-chevron`).boundingBox());

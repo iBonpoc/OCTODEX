@@ -5,6 +5,7 @@ import { useStore } from "@/data/store";
 import { syncErrorKey } from "@/data/syncErrorText";
 import { useAuth } from "@/cloud/auth";
 import type { Role } from "@/data/types";
+import { roleLabelKey } from "@/features/team";
 import { useI18n } from "@/i18n";
 import { roleHome } from "@/nav/roles";
 import { goTo } from "@/nav/go";
@@ -123,7 +124,7 @@ export default function Profile() {
             testID="profile-role"
             value={role}
             onChange={changeRole}
-            items={(["tech", "dispatcher", "director", "sales"] as Role[]).filter((r) => availableRoles.includes(r)).map((r) => ({ key: r, label: t(`role.${r}`) }))}
+            items={(["tech", "dispatcher", "director", "sales"] as Role[]).filter((r) => availableRoles.includes(r)).map((r) => ({ key: r, label: t(roleLabelKey(r, db.members.find((m) => m.id === db.me))) }))}
           />
           <T v="caption" tone="mut">
             {t("role.hint")}

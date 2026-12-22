@@ -6,6 +6,7 @@ import { component, radius, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
 import { openCompanies, useCanSwitch } from "@/features/CompanySwitcher";
+import { roleLabelKey } from "@/features/team";
 import { useI18n } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "@/ui/controls";
@@ -50,7 +51,7 @@ export function SideNav() {
   if (!wide || hidden || !isAppPath(path)) return null;
   const open = device === "desktop" && menu.sideOpen;
   const me = db.members.find((m) => m.id === db.me);
-  const who = mode === "cloud" ? (companyName ?? "") : t(`role.${role}`);
+  const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
   const go = (id: SectionId) => openSection(sectionHref(id, role));
   const mods = moduleTabs(db.company, role);
   const modNow = mods.find((m) => path === m.href || path.startsWith(`${m.href}/`));

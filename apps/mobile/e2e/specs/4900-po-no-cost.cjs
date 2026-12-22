@@ -4,7 +4,7 @@
  * С1. ДАНО черновик заказа, у «Railing bracket» нет цены ни в заказе, ни в каталоге. ТОГДА над строками —
  *     «Без цены: 1 — не в итоге заказа» и «Указать цену», у строки — «Без цены». КОГДА «Указать цену» → цена $5.00 в карточке каталога → «Сохранить».
  *     ТОГДА назад в заказе подсказки нет, у строки цена из каталога, «Сохранить» записывает её в заказ (costCents 500).
- * С2. ДАНО у строки нет цены, а позиции в каталоге больше нет. ТОГДА «Удалить строку» убирает строку; «Вернуть» — строка на месте.
+ * С2. ДАНО у строки нет цены, а позиции в каталоге больше нет. ТОГДА «Удалить позицию» убирает строку; «Вернуть» — строка на месте.
  * С3. ДАНО у «Railing bracket» цена в каталоге уже есть (её поставил С1), в заказе — нет. ТОГДА подсказка с «Взять цену из
  *     каталога»; нажали — цена в строке, «Сохранить» её записывает.
  * Finds things by testID; waits on what it checks.
@@ -61,7 +61,7 @@ exports.run = async (h) => {
   // С2
   await h.go("/purchase-order/po-e2");
   await tid("po-no-cost").waitFor({ timeout: 8000 });
-  h.expect(/Удалить строку/.test(await tid("po-no-cost-action").innerText()), "С2: the item is gone from the catalog — «Удалить строку»");
+  h.expect(/Удалить позицию/.test(await tid("po-no-cost-action").innerText()), "С2: the item is gone from the catalog — «Удалить позицию»");
   await tap("po-no-cost-action");
   await p.getByTestId("po-line-1").locator("visible=true").first().waitFor({ state: "detached", timeout: 5000 });
   h.expect(!/Old item/.test(await tid("po-line-0").innerText()), "С2: the line without a price is removed");
