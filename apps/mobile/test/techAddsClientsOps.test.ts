@@ -8,13 +8,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: { table: string; how: string; row: Record<string, unknown> }[] = [];
 const rpcs: { fn: string; args: Record<string, unknown> }[] = [];
-const answer = { rpc: null as null | { code: string; message: string } };
+type Refusal = null | { code: string; message: string };
+const answer = { rpc: null as Refusal, rpcFor: null as null | ((args: Record<string, unknown>) => Refusal) };
 const thenable = (error: unknown) => ({ then: (ok: (r: { error: unknown }) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve({ error }).then(ok, bad) });
 vi.mock("../src/cloud/client", () => ({
   supabase: {
     rpc: (fn: string, args: Record<string, unknown>) => {
       rpcs.push({ fn, args });
-      return thenable(answer.rpc);
+      return thenable(answer.rpcFor ? answer.rpcFor(args) : answer.rpc);
     },
     from: (table: string) => {
       const done = (how: string, row: Record<string, unknown>) => {
@@ -41,6 +42,7 @@ beforeEach(() => {
   calls.splice(0);
   rpcs.splice(0);
   answer.rpc = null;
+  answer.rpcFor = null;
 });
 
 describe("unit:techAddsClientsOps — #4503", () => {
@@ -62,6 +64,23 @@ describe("unit:techAddsClientsOps — #4503", () => {
     answer.rpc = { code: "PGRST202", message: "Could not find the function" };
     await applyOp(create as never, "co", "u");
     expect(calls.map((x) => `${x.how} ${x.table}`)).toEqual(["upsert customers", "upsert contacts", "update customers", "upsert properties"]);
+  });
+  it("#5046: a picked language goes as p_language; not picked (or an op of an older build) — the call has no such argument", async () => {
+    await applyOp({ ...create, language: "es" } as never, "co", "u");
+    await applyOp(create as never, "co", "u");
+    expect(rpcs.map((x) => [x.fn, x.args.p_language, "p_language" in x.args])).toEqual([["add_customer", "es", true], ["add_customer", undefined, false]]);
+    expect(calls).toEqual([]);
+  });
+  it("#5046: a server whose add_customer does not know the language: the client is saved by the call without it, no table write", async () => {
+    answer.rpcFor = (args) => ("p_language" in args ? { code: "PGRST202", message: "Could not find the function" } : null);
+    await applyOp({ ...create, language: "es" } as never, "co", "u");
+    expect(rpcs.map((x) => "p_language" in x.args)).toEqual([true, false]);
+    expect(calls).toEqual([]);
+  });
+  it("#5046: a server with no add_customer at all: the four writes carry the language", async () => {
+    answer.rpc = { code: "PGRST202", message: "Could not find the function" };
+    await applyOp({ ...create, language: "es" } as never, "co", "u");
+    expect(calls.find((x) => x.table === "contacts")!.row.preferred_language).toBe("es");
   });
   it.each([
     ["42501", "not allowed"],

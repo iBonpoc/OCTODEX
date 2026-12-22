@@ -15,6 +15,7 @@ import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
 import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
+import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
 import { expenseCategoryToDb, pages } from "./repo";
@@ -265,6 +266,8 @@ export type Op =
       k: "customer.create";
       customerId: string; contactId: string; propertyId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
+      /** #5046: the language of the client's documents, picked by hand; absent (an older build, not picked) — the company's */
+      language?: DocLang;
     }
   // wave П-1: name parts and the address for invoices (billing null = same as the property)
   | {
@@ -1975,15 +1978,18 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
  * «＋ Новый клиент» (#4503): the client, its main person and the first address in one server step, public.add_customer —
  * only inserts, for the office and the tech alike (the four writes of createCustomer need the right to change a client,
  * which the tech has not); a repeat with the same ids changes nothing. A server before migration 20261118080000 (no such
- * function): the four writes, as before.
+ * function): the four writes, as before. #5046: the picked language goes as p_language (only when picked); a server before
+ * 20261222100000 does not know it — the client is saved without it rather than refused.
  */
 async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>) {
   const src = await sourceRef(c, op);
-  const r = await supabase.rpc("add_customer", {
+  const args = {
     p_customer_id: op.customerId, p_contact_id: op.contactId, p_property_id: op.propertyId, p_company_id: c, p_name: op.name,
     p_phone: op.phone || null, p_email: op.email ?? null, p_source_id: src || null, p_address: op.address || op.city || null,
     p_city: op.city || null, p_state: null, p_zip: null, p_status: "active",
-  });
+  };
+  let r = await supabase.rpc("add_customer", op.language ? { ...args, p_language: op.language } : args);
+  if (op.language && r.error?.code === "PGRST202") r = await supabase.rpc("add_customer", args);
   if (r.error?.code === "PGRST202") return createCustomer(c, op, "active");
   return run(Promise.resolve(r));
 }
@@ -1991,12 +1997,12 @@ async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>)
 /** Customer + primary contact + property (lead → prospect / client). */
 async function createCustomer(
   c: string,
-  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string },
+  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; language?: DocLang },
   status: "prospect" | "active",
 ) {
   const src = await sourceRef(c, op);
   await run(ins("customers", { id: op.customerId, company_id: c, display_name: op.name, lead_source_id: src || null, status }));
-  await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true }));
+  await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true, ...(op.language ? { preferred_language: op.language } : {}) }));
   await run(supabase.from("customers").update({ primary_contact_id: op.contactId }).eq("id", op.customerId));
   // #4369: the lead's state and ZIP (S3); an older queued op without them keeps the column's default
   const place = { ...(op.state?.trim() ? { address_state: op.state.trim().toUpperCase() } : {}), ...(op.zip?.trim() ? { address_zip: op.zip.trim() } : {}) };
