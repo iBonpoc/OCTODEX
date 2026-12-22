@@ -1,9 +1,11 @@
 /** DS §12.11 of the client card (docs/design/client-card.html, BUILD-SPEC §2.4): sections, «Сейчас», tiles, the main step. */
+import { cashOr } from "../src/features/foreignDeal";
 import { describe, expect, it } from "vitest";
 import type { Estimate, Invoice, Job } from "../src/data/types";
 import {
   clientMainStep,
   clientNextStep,
+  clientDebt,
   clientNowOf,
   clientSectionKeys,
   clientSectionOf,
@@ -103,6 +105,26 @@ describe("«Сейчас»", () => {
     expect(clientNowOf({ ...none, invoices: [due], jobs: [job("j1")], visits: [visit("v1")] })?.kind).toBe("scheduled");
     expect(clientNowOf({ ...none, invoices: [inv("p", { dueDate: "2026-12-01", paidCents: 50_000 })] })).toBeNull();
     expect(clientNowOf({ ...none, invoices: [inv("v", { dueDate: "2026-12-01", status: "void" })] })).toBeNull();
+  });
+  it("#3400: a part paid — what is left", () => {
+    expect(clientNowOf({ ...none, invoices: [inv("p", { dueDate: "2026-12-01", paidCents: 20_000 })] })).toMatchObject({ kind: "unpaid", owesCents: 30_000 });
+  });
+  it("#3400: several invoices — the overdue one first, one with no date last; «Долг» holds the others and the total of all", () => {
+    const list = [inv("none", { dueDate: undefined as never }), inv("later", { dueDate: "2026-12-01" }), inv("late", { dueDate: "2026-11-01", paidCents: 10_000 })];
+    expect(clientNowOf({ ...none, invoices: list })).toMatchObject({ kind: "overdue", invoice: { id: "late" }, owesCents: 40_000 });
+    const d = clientDebt(list, "late", () => false)!;
+    expect(d.rows.map((x) => x.invoice.id)).toEqual(["later", "none"]);
+    expect(d.totalCents).toBe(140_000);
+    expect(d.totalHidden).toBe(false);
+  });
+  it("#3400: one unpaid invoice, held by «Сейчас» — no «Долг» group", () => {
+    expect(clientDebt([inv("i")], "i", () => false)).toBeNull();
+    expect(clientDebt([inv("i")], undefined, () => false)?.rows).toHaveLength(1);
+  });
+  it("#3400: a salesman's foreign deal — «—» for its row and for the total", () => {
+    const d = clientDebt([inv("own"), inv("other", { jobId: "jx" })], undefined, (i) => i.jobId === "jx")!;
+    expect(d.rows.map((x) => cashOr(x.hidden, x.owesCents, String))).toContain("—");
+    expect(cashOr(d.totalHidden, d.totalCents, String)).toBe("—");
   });
   it("a visit in the past is not «следующий»", () => {
     expect(clientNowOf({ ...none, jobs: [job("j1")], visits: [visit("v1", { start: "2026-11-01T16:00:00Z" })] })).toBeNull();

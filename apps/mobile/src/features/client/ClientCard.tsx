@@ -146,6 +146,9 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const [notifyId, setNotifyId] = useState<string | null>(null);
   // ONE source of the step's kind (clientMain: the ladder → the template's action); the words are the template's (card.main.*)
   const act = clientMain(step);
+  // #3400: the invoice the «Сейчас» card already names — the step that pays it needs no line of reason
+  const debtId = f.now?.kind === "unpaid" || f.now?.kind === "overdue" ? f.now.invoice.id : undefined;
+  const paysCard = step?.kind === "pay" && step.invoice.id === debtId;
   const mainStep: MainAction | undefined = !step || !act
     ? undefined
     : (() => {
@@ -154,14 +157,15 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         const word = mainLabel(t as never, act, (cents) => centsIfAny(cents, money, moneyWhole));
         switch (step.kind) {
           case "pay":
-            return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
+            return { testID, label: word, reason: paysCard ? undefined : t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
           case "bill":
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
             return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
           case "send":
             return { testID, label: word, reason: t("cc.why.send", { n: docNo(step.estimate) }), onPress: () => router.push(step.href as Href) };
           case "estimate":
-            return { testID, label: word, reason: r.estimates.length ? undefined : t("cc.why.estimate"), onPress: () => router.push(step.href as Href) };
+            // under a debt «Новая смета» says it is not about it
+            return { testID, label: word, reason: !r.estimates.length ? t("cc.why.estimate") : debtId ? t("c3400.newWork") : undefined, onPress: () => router.push(step.href as Href) };
           case "restore":
             return { testID, outline: true, label: word, reason: t("proto.client.restoreWhy"), onPress: () => toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "active")) };
           case "trip":
@@ -263,7 +267,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     ) : current === "log" ? (
       <ClientLog c={c} f={f} />
     ) : (
-      <ClientOverview c={c} f={f} onSection={onSection} />
+      <ClientOverview c={c} f={f} onSection={onSection} nowShown />
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
@@ -282,7 +286,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
       // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
-      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
+      hint={paysCard ? undefined : payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",

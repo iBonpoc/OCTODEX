@@ -63,7 +63,7 @@ import {
   type ClientState,
   type ClientTile,
   tripGo,
-  unpaidInvoices,
+  clientDebt,
 } from "@/features/client/nextStep";
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
@@ -142,12 +142,14 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).
 /** #3061: the overview's look on the stand — «A» no tiles (crm-review, recommended), «B» a «Деньги» group with cents (design-review) */
 const OVERVIEW_LOOK: "A" | "B" = "A";
 
-export function ClientOverview({ c, f, onSection, withNow }: {
+export function ClientOverview({ c, f, onSection, withNow, nowShown }: {
   c: Customer;
   f: ClientFacts;
   onSection: (k: "work" | "estimates" | "money" | "places" | "log") => void;
   /** the «Сейчас» card inside the section (the 1280 list's panel); on the client's screen it stands over the strip */
   withNow?: boolean;
+  /** the «Сейчас» card stands over the section (the client's screen): its invoice is not repeated here */
+  nowShown?: boolean;
 }) {
   const { t, money, moneyWhole, time } = useI18n();
   const ago = useAgo();
@@ -167,6 +169,9 @@ export function ClientOverview({ c, f, onSection, withNow }: {
   // сейчас» too), the overview keeps two
   // #4317 (founder: a missed visit is not «впереди»): the open visits whose day is over and nobody started — «Требует внимания»
   // with «Перенести»; «Впереди» — the next two of the rest
+  // #3400: the debt besides what the «Сейчас» card says (r.invoices: none for the tech)
+  const held = (withNow || nowShown) && (f.now?.kind === "unpaid" || f.now?.kind === "overdue") ? f.now.invoice.id : undefined;
+  const debt = clientDebt(r.invoices, held, (i) => foreignJob(db, i.jobId));
   const split = splitOpenVisits(f.visits.filter(isOpenVisit), (v) => visitMissed(v, db.members, Date.now(), companyTz(db.company)));
   const ahead = split.ahead.slice(0, 2);
   const visitRow = useClientVisitRow(f);
@@ -226,29 +231,30 @@ export function ClientOverview({ c, f, onSection, withNow }: {
           })()
         : null}
       <ClientDupCards c={c} />
-      {/* #3400: the debt is on the overview — every invoice still owed with what is left on it (r.invoices: none for the tech) */}
-      <GroupedList>
-        <ListGroup separate title={t("proto.client.tile.debt")} testID="client-debt">
-          {unpaidInvoices(r.invoices).map(({ invoice: inv, owesCents }) => {
-            const ic = invoiceChip(inv);
-            return (
-              <GroupRow
-                key={inv.id}
-                testID={`client-debt-${inv.id}`}
-                lead={{ icon: OBJECT_ICON.invoice }}
-                title={objectTitle("invoice", t(OBJECT_WORD.invoice), inv.number)}
-                subtitle={[inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · ")}
-                subtitleLines={2}
-                figureRight
-                // whole dollars on an overview (rule 31); less than a dollar keeps its cents
-                value={cashOr(foreignJob(db, inv.jobId), owesCents, owesCents < 100 ? money : moneyWhole)}
-                status={{ status: ic.s, label: t(ic.l, ic.p) }}
-                onPress={() => router.push(`/invoice/${inv.id}`)}
-              />
-            );
-          })}
-        </ListGroup>
-      </GroupedList>
+      {debt ? (
+        <GroupedList>
+          <ListGroup separate title={t("c3400.debtTotal", { sum: cashOr(debt.totalHidden, debt.totalCents, debt.totalCents < 100 ? money : moneyWhole) })} testID="client-debt">
+            {debt.rows.map(({ invoice: inv, owesCents, hidden }) => {
+              const ic = invoiceChip(inv);
+              return (
+                <GroupRow
+                  key={inv.id}
+                  testID={`client-debt-${inv.id}`}
+                  lead={{ icon: OBJECT_ICON.invoice }}
+                  title={objectTitle("invoice", t(OBJECT_WORD.invoice), inv.number)}
+                  subtitle={[inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · ")}
+                  subtitleLines={2}
+                  figureRight
+                  // whole dollars on an overview (rule 31); less than a dollar keeps its cents
+                  value={cashOr(hidden, owesCents, owesCents < 100 ? money : moneyWhole)}
+                  status={{ status: ic.s, label: t(ic.l, ic.p) }}
+                  onPress={() => router.push(`/invoice/${inv.id}`)}
+                />
+              );
+            })}
+          </ListGroup>
+        </GroupedList>
+      ) : null}
       {/* a new client: the «Сейчас» card says «Работ пока нет» with its «Новая смета»; the panel of the 1280 list says it here */}
       {withNow && f.state === "new" && !r.estimates.length ? <Empty icon="wrench" title={t("proto.client.noJobs")} hint={t("proto.client.noJobsHint")} testID="client-new-empty" /> : null}
       <GroupedList testID="client-overview-groups">
@@ -386,31 +392,28 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
         />
       );
     case "overdue":
+    case "unpaid": {
+      // #3400: «$960 · INV-0102 · до <date>», the job under it; the button's reason is the screen's (ClientCard)
+      const inv = n.invoice;
+      const late = n.kind === "overdue";
+      const ic = invoiceChip(inv);
+      const line = [
+        cashOr(foreignJob(db, inv.jobId), n.owesCents, n.owesCents < 100 ? money : moneyWhole),
+        inv.number,
+        inv.dueDate ? t(late ? "c3400.overdueSince" : "c3400.due", { date: day(inv.dueDate) }) : null,
+      ].filter(Boolean).join(" · ");
       return (
         <NowCard
           testID="client-now"
           kicker={t("proto.client.now")}
-          status={{ status: "bad", label: t(invoiceChip(n.invoice).l, invoiceChip(n.invoice).p) }}
-          title={t("proto.client.overdueTitle")}
-          // the invoice, its job and the debt once; the step goes without a reason that would name the invoice again
-          sub={[n.invoice.number, moneyWhole(n.owesCents), findJob(db, n.invoice.jobId)?.title].filter(Boolean).join(" · ")}
-          main={main ? { ...main, reason: undefined } : undefined}
-          onPress={() => router.push(`/invoice/${n.invoice.id}`)}
+          status={{ status: late ? "bad" : ic.s, label: t(ic.l, ic.p) }}
+          title={t(late ? "proto.client.overdueTitle" : "c3400.unpaid")}
+          sub={[line, findJob(db, inv.jobId)?.title].filter(Boolean).join("\n")}
+          main={main}
+          onPress={() => router.push(`/invoice/${inv.id}`)}
         />
       );
-    case "unpaid":
-      return (
-        <NowCard
-          testID="client-now"
-          kicker={t("proto.client.now")}
-          status={{ status: invoiceChip(n.invoice).s, label: t(invoiceChip(n.invoice).l, invoiceChip(n.invoice).p) }}
-          title={t("c3400.unpaid")}
-          // the sum is in the «Долг» row and on the main button — once more here would be a third time
-          sub={[n.invoice.number, findJob(db, n.invoice.jobId)?.title].filter(Boolean).join(" · ")}
-          main={main ? { ...main, reason: undefined } : undefined}
-          onPress={() => router.push(`/invoice/${n.invoice.id}`)}
-        />
-      );
+    }
     case "waiting":
     case "draft":
       return (
