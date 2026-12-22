@@ -9,7 +9,7 @@
  * («1,500» → 1500); anything else («1,2,3», «12,5000») is an error. The first thousands group never starts with 0 (#3325): «0,500» is
  * an error, not $500 — nobody writes five hundred so, it is a half with a decimal comma.
  */
-import { fmtUsd, parseMoneyToCents, parsePctToBps, parseQty } from "@octo/estimating-engine";
+import { fmtUsd, parseMoneyToCents, parsePctToBps, parsePctToPpm, parseQty } from "@octo/estimating-engine";
 
 export type NumberKind = "money" | "percent" | "qty" | "integer";
 
@@ -76,13 +76,18 @@ export function parseBpsUpTo(text: string, maxBps: number): Parsed<number> {
   const p = parseBps(text);
   return p.state === "ok" && p.value > maxBps ? { state: "bad" } : p;
 }
+/** #5051: a tax rate (up to four decimals, 0…100 %) in ppm — the commas are read as everywhere: «0,500» is an error, not 0.5 % */
+export function parseRate(text: string): Parsed<number> {
+  return parseWith<number>(text, "%", (c) => {
+    const v = parsePctToPpm(c);
+    return v === null ? { state: "bad" } : { state: "ok", value: v };
+  });
+}
 /** #869: what a typed text does to a money or percent value that may be 0 when empty: a number → that number; empty → 0;
  *  unfinished («12,») or not a number → nothing (null), the value stays and the field says why */
 export function typedValue(p: Parsed<number>): number | null {
   return p.state === "ok" ? p.value : p.state === "empty" ? 0 : null;
 }
-/** #869: leaving a field whose text is not its value (not a number, unfinished): the saved value is shown again */
-export const showSavedOnLeave = (p: Parsed<unknown>): boolean => p.state === "bad" || p.state === "partial";
 export function parseQuantity(text: string): Parsed<string> {
   return parseWith<string>(text, "", (c) => {
     if (fracDigits(c) > MAX_QTY_FRAC_DIGITS || c.split(".")[0]!.length > MAX_QTY_INT_DIGITS) return { state: "bad" };
@@ -117,6 +122,58 @@ export function needsResync<V>(p: Parsed<V>, value: V, emptyValue: V | undefined
 
 /** leaving the field with an unfinished text («2,», «5.»): the separator is dropped, the number is what stood before it */
 export const finishText = (text: string): string => text.replace(/[\s]*[.,]$/, "");
+
+/** #5051: what the text says if the person stops here: «12,» is 12; «.» with no digit is not a number. Never `partial` */
+export function finished<V>(text: string, parse: (s: string) => Parsed<V>): Parsed<V> {
+  const p = parse(text);
+  if (p.state !== "partial") return p;
+  const done = finishText(text);
+  return done.trim() === "" ? { state: "bad" } : parse(done);
+}
+
+/** #5051: what happened in a field, for the screen that must not act on a value the person did not mean: a right text (or a value set
+ *  from outside), an unfinished one («.»), a wrong one, a wrong one left (the kept value is shown again), the field entered */
+export type TypedEvent = "right" | "open" | "wrong" | "left" | "enter";
+
+export function typedEvent<V>(text: string, parse: (s: string) => Parsed<V>): "right" | "open" | "wrong" {
+  if (finished(text, parse).state !== "bad") return "right";
+  return parse(text).state === "partial" ? "open" : "wrong";
+}
+
+/**
+ * #3325: typed key by key «150» is 1, 15 and then «150» — the right beginnings of a wrong text must not stay as the value (a 10 %
+ * discount became 15 %, a 50 % bill went out as 15 %). A wrong text gives back the value from before this typing: the one the field was
+ * entered with, set from outside, or complete before other text replaced it («8.875», then «abc» → 8.875).
+ */
+export function valueBefore<T>(first: T) {
+  let before = first;
+  // the value given back: its return must not rewrite the text the person is typing
+  let own: { v: T } | null = null;
+  return {
+    enter: (value: T) => {
+      before = value;
+    },
+    /** the text goes from `was` to `now`: another text in its place — the value before it is complete */
+    typing: (was: string, now: string, value: T) => {
+      if (!sameTyping(was, now)) before = value;
+    },
+    /** the value to put back; none — it stands already */
+    giveBack: (value: T): { v: T } | null => {
+      if (before === value) return null;
+      own = { v: before };
+      return own;
+    },
+    /** the value moved: true — by `giveBack` */
+    returned: (v: T): boolean => {
+      const mine = own?.v === v;
+      own = null;
+      return mine;
+    },
+    setOutside: (v: T) => {
+      before = v;
+    },
+  };
+}
 
 /** #3325: `now` is `was` with something put in or taken out in one place (also at the start or the middle: «5» → «15») — the same typing
  *  goes on; false — another text stands in its place («8.875» → «a»), what stood before was complete */

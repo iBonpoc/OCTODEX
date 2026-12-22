@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { parseMoneyToCents } from "@octo/estimating-engine";
-import { parseBps, parseBpsUpTo, parseCents, showSavedOnLeave, typedValue } from "../src/ui/numberInput";
+import { parseBps, parseBpsUpTo, parseCents, typedValue } from "../src/ui/numberInput";
 
 const src = (p: string) => fs.readFileSync(path.join(__dirname, "../src", p), "utf8");
 const ok = (value: number) => ({ state: "ok", value });
@@ -40,12 +40,6 @@ describe("#869 what a typed text does to the value (the fields' hook, useParsedN
     for (const s of ["12,", "-5", "1e5", "1.500,5", "0,5000"]) expect(typedValue(parseCents(s)), s).toBeNull();
     expect(typedValue(parseBpsUpTo("150", 10000))).toBeNull();
   });
-  it("leaving the field: a bad or unfinished text shows the saved value again; a right one stays", () => {
-    expect(showSavedOnLeave(parseCents("-5"))).toBe(true);
-    expect(showSavedOnLeave(parseCents("12,"))).toBe(true);
-    expect(showSavedOnLeave(parseCents("12,50"))).toBe(false);
-    expect(showSavedOnLeave(parseCents(""))).toBe(false);
-  });
 });
 
 describe("#869 percent with a ceiling", () => {
@@ -65,7 +59,7 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   it("MoneyField and PctField do not parse with the engine's en-US parsers", () => {
     expect(fields).not.toMatch(/parseMoneyToCents/);
     expect(fields).not.toMatch(/parsePctToBps/);
-    expect(fields).toMatch(/useParsedNumber\(cents, centsToText, parseCents, onChange, onBad, unit\)/);
+    expect(fields).toMatch(/useParsedNumber\(\{ value: cents, toText: centsToText, parse: parseCents, onChange, onBad, onTyped, row: unit \}\)/);
     expect(fields).toMatch(/parseBpsUpTo\(s, maxBps\)/);
   });
   it("the sheets that record money turn their button off while the field says its text is wrong", () => {
@@ -77,8 +71,20 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   it("#3325: the estimate's discount and deposit in % — a ceiling and the words under the row, no quiet cut; the $ fields say it too", () => {
     const s = src("app/estimate/new.tsx");
     expect(s).not.toMatch(/Math\.min\(b, 10000\)/);
-    expect(s.match(/<PctField unit [^>]*maxBps=\{10000\}[^>]*onBad=/g)?.length).toBe(2);
-    expect(s.match(/<MoneyField unit [^>]*onBad=/g)?.length).toBe(2);
+    expect(s.match(/<PctField unit [^>]*maxBps=\{10000\}[^>]*onTyped=/g)?.length).toBe(2);
+    expect(s.match(/<MoneyField unit [^>]*onTyped=/g)?.length).toBe(2);
+  });
+  it("#5051: the estimate stops «Отправить», «Готово» and «Сохранить шаблон» before anything else they do", () => {
+    const s = src("app/estimate/new.tsx");
+    expect(s).toMatch(/const save = async \([^)]*\) => \{\n(\s*\/\/[^\n]*\n)*\s*if \(stopTyped\(\)\) return;/);
+    expect(s).toMatch(/const saveTemplate = \(\) => \{\n\s*if \(!tplEdit \|\| stopTyped\(\)\) return;/);
+  });
+  it("#5051: every form with a money or percent field asks it before «Сохранить» (the supplier's order has its rate in a row of its own)", () => {
+    for (const p of ["app/catalog/[id].tsx", "features/lead/LeadParts.tsx", "features/ContractStatement.tsx", "features/payments/PaySheet.tsx", "features/payments/RefundSheet.tsx", "features/payments/CreditNoteSheet.tsx"]) {
+      const fields = src(p).match(/<(MoneyField|PctField)\b/g)?.length ?? 0;
+      expect(fields, p).toBeGreaterThan(0);
+      expect(src(p).match(/onBad=/g)?.length, p).toBe(fields);
+    }
   });
   it("#3325: the supplier's purchase tax is read by the shared reading, not the engine's raw parser with a cut", () => {
     const s = src("app/suppliers/[id].tsx");

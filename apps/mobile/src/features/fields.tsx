@@ -2,13 +2,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { space } from "@octo/design-tokens";
-import { parsePctToPpm, parseQty, ppmToPctText } from "@octo/estimating-engine";
-import { needsResync, parseBps, parseBpsUpTo, parseCents, sameTyping, showSavedOnLeave, typedValue, type Parsed } from "@/ui/numberInput";
+import { parseQty, ppmToPctText } from "@octo/estimating-engine";
+import { finished, needsResync, parseBps, parseBpsUpTo, parseCents, parseRate, typedEvent, typedValue, valueBefore, type Parsed, type TypedEvent } from "@/ui/numberInput";
 import { useI18n } from "@/i18n";
 import { labelInside, registerFloatField, TextField } from "@/ui/controls";
 import { NumberBar } from "@/ui/numberField";
 import { withOptional } from "@/ui/floatLabelRule";
 import { T } from "@/ui/primitives";
+import type { FieldBinding } from "@/ui/requiredForm";
 import { useFieldColumn } from "@/ui/surfaces";
 
 export function Labeled({ label: word, children, flex = 1, optional }: { label: string; children: ReactNode; flex?: number; /** #3760 (DS §11 п.4): « · необязательно» after the label (`isOptionalField`) */ optional?: boolean }) {
@@ -32,64 +33,20 @@ export function Labeled({ label: word, children, flex = 1, optional }: { label: 
 const centsToText = (c: number) => (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 const bpsToText = (b: number) => String(b / 100);
 
-/**
- * #3325, the estimate's totals rows and a rate: typed key by key «150» is 1, 15 and then «150» — the right beginnings of a wrong text
- * must not stay as the value (a 10 % discount became 15 %). A wrong text gives back the value from before this typing: the one the
- * field was entered with, set from outside, or complete before other text replaced it («8.875», then «abc» → 8.875). Sheets and
- * forms do not use it: there a wrong text only keeps the last value and turns the button off (`onBad`).
- */
-function useValueBefore<T>(value: T, onChange: (v: T) => void) {
-  const before = useRef(value);
-  /** the value this field gave back itself: its return must not rewrite the text the person is typing */
-  const own = useRef<{ v: T } | null>(null);
-  return {
-    enter: () => {
-      before.current = value;
-    },
-    /** the text goes from `was` to `now`: another text in its place — the value before it is complete */
-    typing: (was: string, now: string) => {
-      if (!sameTyping(was, now)) before.current = value;
-    },
-    giveBack: () => {
-      if (before.current === value) return;
-      own.current = { v: before.current };
-      onChange(before.current);
-    },
-    /** the value moved: true — by `giveBack` */
-    returned: (v: T) => {
-      const mine = own.current?.v === v;
-      own.current = null;
-      return mine;
-    },
-    setOutside: (v: T) => {
-      before.current = v;
-    },
-  };
-}
-
-function useSynced<T>(value: T, toText: (v: T) => string, parse: (s: string) => T | null, onChange: (v: T) => void, /** #3325: a wrong text gives the value back (a rate) */ back = false) {
+/** the parts quantity: a text that is not a number keeps the last value */
+function useSynced<T>(value: T, toText: (v: T) => string, parse: (s: string) => T | null, onChange: (v: T) => void) {
   const [text, setText] = useState(() => toText(value));
-  const from = useValueBefore(value, onChange);
   useEffect(() => {
-    if (from.returned(value)) return;
     // external change (catalog pick, undo) → show it; keep what the user is typing when it parses to the same value
-    if (parse(text) !== value) {
-      from.setOutside(value);
-      setText(toText(value));
-    }
+    if (parse(text) !== value) setText(toText(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return {
     text,
-    enter: from.enter,
-    /** show the saved value again (the person leaves a field whose text did not parse) */
-    reset: () => setText(toText(value)),
     set: (s: string) => {
-      from.typing(text, s);
       setText(s);
       const v = parse(s);
       if (v !== null) onChange(v);
-      else if (back) from.giveBack();
     },
   };
 }
@@ -104,6 +61,12 @@ type InRow = {
   onTyping?: (on: boolean) => void;
   /** #2455: «Итого $794.49» for the iOS keyboard's own bar (`totalWhileTyping` = "bar"): the word shows above the keys, live */
   barNote?: string;
+  /** #5051: what is typed, for the screen's stop of «Отправить» / «Готово» (features/estimate/typedRows) */
+  onTyped?: (e: TypedEvent) => void;
+  /** #5051: `form.field(id)` — where a stopped press scrolls and puts the cursor */
+  place?: FieldBinding;
+  /** #5051: the words of a wrong text are said by the screen under the whole row (narrow fields side by side); the frame is red here */
+  wordsBelow?: boolean;
 };
 
 /** the iOS keyboard's bar with the screen's total in the middle («Готово» on the right); none elsewhere (the screen's own note) */
@@ -115,66 +78,85 @@ function useTotalBar(note: string | undefined) {
 
 /**
  * #869: a money or percent field reads the text the way NumberField does (DS А6.2, `ui/numberInput.ts`): «12,50» is 12.50 (an
- * iPhone in a region with a decimal comma), «1,250.00» is 1250; «-5», «1e5», «abc» or a percent above the ceiling change
- * nothing — the field says so under itself (in a totals row the field is too narrow: there it only keeps the saved value) and,
- * left, shows the value that is saved again. An unfinished «12,» waits. Empty is 0.
+ * iPhone in a region with a decimal comma), «1,250.00» is 1250; «-5», «1e5», «abc» or a percent above the ceiling is not the value:
+ * the value from before this typing comes back (`valueBefore`, #3325). An unfinished «12,» is 12. Empty is 0.
+ *
+ * #5051, the person leaves a wrong text:
+ * - a field of a form or a sheet keeps it, with the error under it, as NumberField does: a press on the button takes the focus out
+ *   first, and the button acted on the old value in that same press (a 150 % bill was issued);
+ * - in a totals row (`row`) the kept value is shown again; the screen is told (`onTyped`) — it says what is kept and stops the send.
  */
-function useParsedNumber(value: number, toText: (v: number) => string, parse: (s: string) => Parsed<number>, onChange: (v: number) => void, onBad?: (bad: boolean) => void, /** a totals row: a wrong text gives the value back at once */ live = false) {
+function useParsedNumber({ value, toText, parse, onChange, onBad, onTyped, row = false }: { value: number; toText: (v: number) => string; parse: (s: string) => Parsed<number>; onChange: (v: number) => void; onBad?: (bad: boolean) => void; onTyped?: (e: TypedEvent) => void; row?: boolean }) {
   const [text, setText] = useState(() => toText(value));
-  const from = useValueBefore(value, onChange);
+  /** left with an unfinished «.»: said as an error only then */
+  const [left, setLeft] = useState(false);
+  const [from] = useState(() => valueBefore(value));
+  const said = finished(text, parse);
+  const tell = useRef(onTyped);
+  tell.current = onTyped;
   useEffect(() => {
     if (from.returned(value)) return;
     // external change (catalog pick, undo) → show it; keep what the person is typing when it says the same value
-    if (needsResync(parse(text), value, 0)) {
+    if (needsResync(said, value, 0)) {
       from.setOutside(value);
       setText(toText(value));
+      tell.current?.("right");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
-  const parsed = parse(text);
-  const bad = parsed.state === "bad";
-  // the screen must not act on the saved value while the field says it is wrong (a sheet's button goes off)
+  // the field goes (the row is off, «%» → «$»): its text with it
+  useEffect(() => () => tell.current?.("right"), []);
+  // the screen must not act on the saved value while the text does not say it (a sheet's button goes off)
+  const off = said.state === "bad";
   useEffect(() => {
-    onBad?.(bad);
-  }, [bad, onBad]);
+    onBad?.(off);
+  }, [off, onBad]);
   return {
     text,
-    bad,
-    enter: from.enter,
-    /** leaving: a text that is not the value (bad, unfinished) shows the saved value again */
+    bad: parse(text).state === "bad" || (left && off),
+    enter: () => {
+      from.enter(value);
+      tell.current?.("enter");
+    },
     leave: () => {
-      if (showSavedOnLeave(parsed)) setText(toText(value));
+      if (off && !row) return setLeft(true);
+      if (off) tell.current?.("left");
+      if (off || parse(text).state === "partial") setText(toText(value));
     },
     set: (s: string) => {
-      from.typing(text, s);
+      from.typing(text, s, value);
       setText(s);
-      const p = parse(s);
-      const v = typedValue(p);
-      if (v !== null) onChange(v);
-      else if (live && p.state === "bad") from.giveBack();
+      setLeft(false);
+      const v = typedValue(finished(s, parse));
+      const to = v !== null ? { v } : from.giveBack(value);
+      if (to) onChange(to.v);
+      tell.current?.(typedEvent(s, parse));
     },
   };
 }
 
-export function MoneyField({ cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad }: { cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: (bad: boolean) => void } & InRow) {
+/** the field's place in the form of its screen (the scroll and the focus of a stopped press); its words are its own */
+const placeOf = (f?: FieldBinding): FieldBinding | undefined => f && { ...f, error: undefined };
+
+export function MoneyField({ cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow }: { cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: (bad: boolean) => void } & InRow) {
   const { t } = useI18n();
-  const f = useParsedNumber(cents, centsToText, parseCents, onChange, onBad, unit);
+  const f = useParsedNumber({ value: cents, toText: centsToText, parse: parseCents, onChange, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} error={f.bad && !unit ? t("num.bad.money") : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} />
+      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={placeOf(place)} />
       {tb.bar}
     </>
   );
 }
 
-export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, unit, focusNow, onTyping, barNote, maxBps, onBad, testID }: { bps: number; onChange: (b: number) => void; placeholder?: string; testID?: string; /** #3760: the label inside the field (DS §11 п.5; `Labeled` sets both) */ label?: string; float?: boolean; /** #869: the ceiling (10000 = 100 %); above it is an error, not a cut */ maxBps?: number; /** #869: the text is not a percent now */ onBad?: (bad: boolean) => void } & InRow) {
+export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, unit, focusNow, onTyping, barNote, maxBps, onBad, onTyped, place, wordsBelow, testID }: { bps: number; onChange: (b: number) => void; placeholder?: string; testID?: string; /** #3760: the label inside the field (DS §11 п.5; `Labeled` sets both) */ label?: string; float?: boolean; /** #869: the ceiling (10000 = 100 %); above it is an error, not a cut */ maxBps?: number; /** #869: the text is not a percent now */ onBad?: (bad: boolean) => void } & InRow) {
   const { t } = useI18n();
-  const f = useParsedNumber(bps, bpsToText, (s) => (maxBps === undefined ? parseBps(s) : parseBpsUpTo(s, maxBps)), onChange, onBad, unit);
+  const f = useParsedNumber({ value: bps, toText: bpsToText, parse: (s) => (maxBps === undefined ? parseBps(s) : parseBpsUpTo(s, maxBps)), onChange, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} error={f.bad && !unit ? t("num.bad.percent") : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? (maxBps === undefined ? t("num.bad.percent") : t("num.bad.percentMax", { max: maxBps / 100 })) : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={placeOf(place)} />
       {tb.bar}
     </>
   );
@@ -182,18 +164,15 @@ export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, 
 
 /** #1219: a tax rate with up to four decimals (8.875 %, 10.2575 %) in ppm. For the estimate editor: the value is
  *  taxRatePpm(s.tax), onChange — setSettings({ tax: taxWithRatePpm(s.tax, p) }) (ratePpm and its basis points together).
- *  A text that is not a rate (letters, above 100 %, more than four decimals) does not change the rate: the field says what to
- *  write under itself, and on leaving shows the rate that is saved (never a number that is not). */
-export function RatePctField({ ppm, onChange, placeholder, a11yLabel, unit, focusNow, onBad, onTyping, barNote }: { ppm: number; onChange: (p: number) => void; placeholder?: string; /** in a totals row: the hint goes under the row (the field is too narrow for it), not under the field */ onBad?: (bad: boolean) => void } & InRow) {
+ *  A text that is not a rate (letters, above 100 %, more than four decimals) does not change the rate: with `onTyped` the screen says
+ *  it under the row, else the field does; on leaving it shows the rate that is saved (never a number that is not). */
+export function RatePctField({ ppm, onChange, placeholder, a11yLabel, unit, focusNow, onTyping, barNote, onTyped, place }: { ppm: number; onChange: (p: number) => void; placeholder?: string } & InRow) {
   const { t } = useI18n();
-  const parse = (s: string) => (s.trim() === "" ? 0 : parsePctToPpm(s));
-  const f = useSynced(ppm, ppmToPctText, parse, onChange, true);
-  const bad = f.text.trim() !== "" && parse(f.text) === null;
-  useEffect(() => onBad?.(bad), [bad, onBad]);
+  const f = useParsedNumber({ value: ppm, toText: ppmToPctText, parse: parseRate, onChange, onTyped, row: true });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} error={bad && !onBad ? t("ue.taxRateHint") : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.reset(); onTyping?.(false); }} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} accessoryID={tb.accessoryID} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} error={f.bad && !onTyped ? t("ue.taxRateHint") : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} accessoryID={tb.accessoryID} field={placeOf(place)} />
       {tb.bar}
     </>
   );

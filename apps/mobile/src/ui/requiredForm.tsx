@@ -178,8 +178,11 @@ export function FieldError({ text, testID }: { text?: string; testID?: string })
   if (!text) return null;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessibilityLiveRegion="polite" testID={testID}>
-      <Icon name="alert" s={size.iconSm} color={c.status.bad.text} />
-      <T v="caption" tone="bad">
+      {/* a long text wraps; the icon keeps its size */}
+      <View>
+        <Icon name="alert" s={size.iconSm} color={c.status.bad.text} />
+      </View>
+      <T v="caption" tone="bad" style={{ flexShrink: 1, minWidth: 0 }}>
         {text}
       </T>
     </View>

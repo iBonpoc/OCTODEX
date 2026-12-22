@@ -9,7 +9,7 @@ import type { FieldBinding } from "./requiredForm";
 import {
   formatBps,
   formatCents,
-  finishText,
+  finished,
   formatWhole,
   needsResync,
   parseBps,
@@ -93,6 +93,9 @@ export function NumberField(props: NumberFieldProps) {
   // the shown text follows an outer change (a catalog pick, undo), but not what the person is typing (see the effect)
   const [text, setText] = useState(() => spec.toText(spec.value));
   const parsed = spec.parse(text);
+  // #5051: left with «.» and no digit: an error (it was wiped to an empty field while the old price stayed in the line)
+  const [left, setLeft] = useState(false);
+  const noNumber = finished(text, spec.parse).state === "bad";
   useEffect(() => {
     if (needsResync(spec.parse(text), spec.value, spec.empty)) setText(spec.toText(spec.value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,13 +104,14 @@ export function NumberField(props: NumberFieldProps) {
   // an empty quantity is an error too (a line without a quantity is no line): the screen keeps the last right value, so the
   // text must not stand empty while the row thinks it is 2.5 — the row cannot close over it (onBad)
   const needed = props.kind === "qty" && parsed.state === "empty";
-  const bad = parsed.state === "bad" || needed;
+  const bad = parsed.state === "bad" || needed || (left && noNumber);
+  const off = noNumber || needed;
   const onBad = props.onBad;
   useEffect(() => {
-    onBad?.(bad);
+    onBad?.(off);
     return () => onBad?.(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bad]);
+  }, [off]);
   const sign: { before?: string; after?: string } = props.bare ? {} : SIGN[props.kind];
   const unit = props.unit ?? sign.after;
   return (
@@ -122,6 +126,7 @@ export function NumberField(props: NumberFieldProps) {
         value={text}
         onChangeText={(s) => {
           setText(s);
+          setLeft(false);
           const p = spec.parse(s);
           if (p.state === "ok") spec.emit(p.value);
           else if (p.state === "empty") {
@@ -142,14 +147,11 @@ export function NumberField(props: NumberFieldProps) {
         accessoryID={Platform.OS === "ios" ? accessoryID : undefined}
         onSubmit={props.onNext ?? (() => Keyboard.dismiss())}
         onBlurText={() => {
-          let p = spec.parse(text);
-          if (p.state === "partial") {
-            const done = finishText(text);
-            p = spec.parse(done);
-            if (p.state === "ok") spec.emit(p.value);
-          }
-          if (p.state === "ok") setText(spec.toText(p.value));
-          else if (p.state === "partial") setText("");
+          const p = finished(text, spec.parse);
+          if (p.state === "bad") setLeft(true);
+          if (p.state !== "ok") return;
+          if (parsed.state === "partial") spec.emit(p.value);
+          setText(spec.toText(p.value));
         }}
       />
       {Platform.OS === "ios" ? <NumberBar id={accessoryID} onPrev={props.onPrev} onNext={props.nextLabel ? undefined : props.onNext} action={props.nextLabel && props.onNext ? { label: props.nextLabel, onPress: props.onNext } : undefined} /> : null}

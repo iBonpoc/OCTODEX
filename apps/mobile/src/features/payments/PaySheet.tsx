@@ -61,6 +61,8 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const [amount, setAmount] = useState(startCents);
   // #869: the field's text is not a sum — nothing is recorded on the sum that stood before
   const [badAmount, setBadAmount] = useState(false);
+  // #5051: the sum put by a press («Депозит», «Весь остаток») — the field starts again with it, also when it held a wrong text of the same sum
+  const [filled, setFilled] = useState(0);
   const [way, setWay] = useState("card");
   const [otherName, setOtherName] = useState("");
   const [ref, setRef] = useState("");
@@ -79,7 +81,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
     wasOpen.current = visible;
   }, [visible, startCents]);
   const quick = fixed ? [] : quickAmounts(balanceCents, depositCents);
-  const chosen = quickChosen(amount, quick);
+  const chosen = badAmount ? null : quickChosen(amount, quick);
   const shown = recordedCents(amount, balanceCents);
   const number = inv.number ?? "";
   const picks = payPicks(db.company?.payment, t, t("proto.money.pay.tap"));
@@ -199,7 +201,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
           </View>
         ) : (
           <View testID="pay-owed" style={{ gap: space[2] }}>
-            <MoneyField big cents={amount} onChange={setAmount} onBad={setBadAmount} label={t("proto.money.pay.amount")} testID="pay-amount" />
+            <MoneyField key={filled} big cents={amount} onChange={setAmount} onBad={setBadAmount} label={t("proto.money.pay.amount")} testID="pay-amount" />
             {quick.length > 1 ? (
               // the quick amounts in one row (#2217): a tap puts the sum in the field; the one that matches is shown chosen
               <Segmented<QuickKey | "own">
@@ -211,7 +213,9 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
                 value={chosen ?? "own"}
                 onChange={(k) => {
                   const q = quick.find((x) => x.key === k);
-                  if (q) setAmount(q.cents);
+                  if (!q) return;
+                  setAmount(q.cents);
+                  setFilled((n) => n + 1);
                 }}
                 items={quick.map((q) => ({ key: q.key, label: t(QUICK_LABEL[q.key]) }))}
               />

@@ -58,7 +58,7 @@ export default function SupplierScreen() {
       [
         ...(s.name.trim() !== "" ? [] : [{ id: "name", text: t("form.req.supName") }]),
         ...(emailBad(s.email) ? [{ id: "email", text: t("sup.emailBad") }] : []),
-        ...(readSupplierTax(taxText).ok ? [] : [{ id: "tax", text: t("num.bad.percent") }]),
+        ...(readSupplierTax(taxText).ok ? [] : [{ id: "tax", text: t("num.bad.percentMax", { max: 100 }) }]),
       ],
       save,
     );
@@ -112,7 +112,7 @@ export default function SupplierScreen() {
       </Screen>
     );
   }
-  const taxField = form.field("tax", (v) => (readSupplierTax(v).ok ? undefined : t("num.bad.percent")));
+  const taxField = form.field("tax", (v) => (readSupplierTax(v).ok ? undefined : t("num.bad.percentMax", { max: 100 })));
   const terms: TermsKey = s.terms ?? "none";
 
   return (

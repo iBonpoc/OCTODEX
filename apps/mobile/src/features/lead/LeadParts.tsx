@@ -266,6 +266,9 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   const item = store.db.catalog.find((x) => x.id === d.serviceItemId);
   const dateOk = d.timeframe !== "date" || /^\d{2}\/\d{2}\/\d{4}$/.test(d.timeframeDate);
   const [d0] = useState(d);
+  // #5051: the budget's text is not a sum — nothing is saved on the one that stood before (the field says why)
+  const [badBudget, setBadBudget] = useState(false);
+  const ready = dateOk && !badBudget;
   const save = () => {
     saved(
       store.updateLead(l.id, {
@@ -276,7 +279,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
     onClose();
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("lead.sec.request")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={dateOk ? save : undefined}>
+    <Sheet visible={visible} onClose={onClose} title={t("lead.sec.request")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={ready ? save : undefined}>
       <Labeled label={t("lead.service")}>
         <ListRow
           title={item?.name ?? t("lead.fromCatalog")}
@@ -307,7 +310,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
       {noBudget ? null : (
         <View testID="lead-budget">
           <Labeled label={t("lead.budget")}>
-            <MoneyField cents={d.budgetCents} onChange={(c) => set({ budgetCents: c })} />
+            <MoneyField cents={d.budgetCents} onBad={setBadBudget} testID="lead-budget-field" onChange={(c) => set({ budgetCents: c })} />
           </Labeled>
         </View>
       )}
@@ -318,7 +321,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
         label={t("ue.save")}
         icon="check"
         full
-        disabled={!dateOk}
+        disabled={!ready}
         onPress={save}
       />
       <CatalogPicker visible={pick} onClose={() => setPick(false)} exclude={["material"]} onPick={(it) => { set({ serviceItemId: it.id }); setPick(false); }} />
@@ -387,11 +390,12 @@ function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose
   const { t } = useI18n();
   const saved = useSaved();
   const [c, setC] = useState(l.costCents ?? 0);
+  const [bad, setBad] = useState(false);
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.cost")}>
       <T v="caption" tone="mut">{t("lead.costLong")}</T>
-      <MoneyField cents={c} onChange={setC} />
-      <Button label={t("ue.save")} icon="check" full onPress={() => { saved(store.setLeadCost(l.id, c)); onClose(); }} />
+      <MoneyField cents={c} onChange={setC} onBad={setBad} testID="lead-cost-field" />
+      <Button label={t("ue.save")} icon="check" full disabled={bad} onPress={() => { saved(store.setLeadCost(l.id, c)); onClose(); }} />
     </Sheet>
   );
 }

@@ -18,6 +18,7 @@ import { NumberField } from "@/ui/numberField";
 import { Sheet, useToast } from "@/ui/overlays";
 import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { StatusNote } from "@/ui/statusNote";
 import { priceLocked } from "./catalogEdit";
 import { quickAsksCost, quickChanged, quickGroupIds, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
@@ -48,6 +49,10 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   /** «Сохранить» was pressed with something missing: the hint under the field (the button is never pale, DS §11 п.3) */
   const [need, setNeed] = useState(false);
   const outerRo = useReadOnly();
+  // #5051: a number that is not one («12.345»): «Сохранить» goes to the field, the digits before it are not saved
+  const form = useRequiredForm();
+  const [bad, setBad] = useState<Partial<Record<"cost" | "markup" | "price", boolean>>>({});
+  const onBad = (k: "cost" | "markup" | "price") => (b: boolean) => setBad((x) => (!!x[k] === b ? x : { ...x, [k]: b }));
   if (!item) return null;
 
   const noCosts = !seeCosts(store.db, store.role, store.mode);
@@ -65,7 +70,9 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   // #4766: one price for the item's whole price group (#1913) — said in the sheet and in the toast, so a save that changes N items is no surprise
   const groupIds = quickGroupIds(item, store.db.catalog, store.mode === "cloud");
   const nextOne = series ? quickNextOf(series.items, groupIds) : null;
+  const wrong = (["cost", "markup", "price"] as const).filter((k) => bad[k]).map((k) => ({ id: k, text: t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
   const save = (go: "next" | "exit" = "exit") => {
+    if (wrong.length) return void form.submit(wrong, () => {});
     if (missing) return setNeed(true);
     if (changed) {
       const undo = store.saveCatalogItem(next);
@@ -82,7 +89,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
       onExited={onExited}
       title={t("price.quick.title")}
       dirty={changed}
-      onSave={missing ? undefined : () => save()}
+      onSave={missing || wrong.length ? undefined : () => save()}
       footer={
         nextOne ? (
           // #4766 (crm- and design-review 19.12, DS §7.3, Б1): in a series of samples — the shared pair in one row, «Сохранить» (save and
@@ -135,10 +142,10 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
           <>
             <View style={{ flexDirection: "row", gap: space[3] }}>
               <View style={{ flex: 3 }} testID="qp-cost">
-                <NumberField kind="money" label={t("price.quick.cost", { unit })} unitWord={t("est.row.dollars")} cents={input.costCents ?? item.costCents ?? 0} onChange={(c) => set({ costCents: c })} />
+                <NumberField kind="money" label={t("price.quick.cost", { unit })} unitWord={t("est.row.dollars")} cents={input.costCents ?? item.costCents ?? 0} onChange={(c) => set({ costCents: c })} onBad={onBad("cost")} field={form.field("cost")} />
               </View>
               <View style={{ flex: 2 }} testID="qp-markup">
-                <NumberField kind="percent" label={t("price.quick.markup")} bps={input.markupBps ?? item.markupBps ?? 0} onChange={(b) => set({ markupBps: b })} />
+                <NumberField kind="percent" label={t("price.quick.markup")} bps={input.markupBps ?? item.markupBps ?? 0} onChange={(b) => set({ markupBps: b })} onBad={onBad("markup")} field={form.field("markup")} />
               </View>
             </View>
             {pack ? (
@@ -168,7 +175,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
             <View testID="qp-price">
               {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
               <ReadOnly value={locked || outerRo}>
-                <NumberField kind="money" label={t("price.quick.price", { unit })} unitWord={t("est.row.dollars")} cents={input.priceCents ?? item.priceCents} onChange={(c) => set({ priceCents: c })} />
+                <NumberField kind="money" label={t("price.quick.price", { unit })} unitWord={t("est.row.dollars")} cents={input.priceCents ?? item.priceCents} onChange={(c) => set({ priceCents: c })} onBad={onBad("price")} field={form.field("price")} />
               </ReadOnly>
             </View>
             {locked ? (
