@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
-import { lateMinutes, onVisit, startStepOf, visitMissed, visitProblem, visitStatus } from "../src/features/visitStatus";
+import { lateMinutes, onVisit, plainScheduled, startStepOf, visitMissed, visitProblem, visitStatus } from "../src/features/visitStatus";
 import type { Visit } from "../src/data/types";
 
 /**
@@ -101,5 +101,14 @@ describe("unit:visitMain — #2799 the main step of a visit nobody started (matr
     expect(onVisit(visit(), "m1")).toBe(true);
     expect(onVisit(visit(), "m2")).toBe(false);
     expect(onVisit(visit(), null)).toBe(false);
+  });
+});
+
+describe("unit:visitStatus «Запланирован» (#4639)", () => {
+  it("is `info`, not the grey «нет / отменён», and the day's lists still draw no pill for it", () => {
+    const st = visitStatus(visit(), members, at(-60), 15, undefined, LA);
+    expect(st).toEqual({ status: "info", label: "st.scheduled" });
+    expect(plainScheduled(st)).toBe(true);
+    expect(plainScheduled(visitStatus(visit({ step: "en_route" }), members, at(-60), 15, undefined, LA))).toBe(false);
   });
 });
