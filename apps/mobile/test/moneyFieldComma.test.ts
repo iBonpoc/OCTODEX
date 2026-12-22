@@ -65,7 +65,7 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   it("MoneyField and PctField do not parse with the engine's en-US parsers", () => {
     expect(fields).not.toMatch(/parseMoneyToCents/);
     expect(fields).not.toMatch(/parsePctToBps/);
-    expect(fields).toMatch(/useParsedNumber\(cents, centsToText, parseCents, onChange, onBad\)/);
+    expect(fields).toMatch(/useParsedNumber\(cents, centsToText, parseCents, onChange, onBad, unit\)/);
     expect(fields).toMatch(/parseBpsUpTo\(s, maxBps\)/);
   });
   it("the sheets that record money turn their button off while the field says its text is wrong", () => {
@@ -73,6 +73,17 @@ describe("#869 the fields use the shared reading (source guard)", () => {
     // #4858 PR3б-2: and while no way is picked («Другое…» without its name)
     expect(src("features/payments/PaySheet.tsx")).toMatch(/disabled=\{amount <= 0 \|\| badAmount( \|\| !pick\.ready)?\}/);
     expect(src("features/payments/RefundSheet.tsx")).toMatch(/const valid = amount > 0 && amount <= max && !badAmount;/);
+  });
+  it("#3325: the estimate's discount and deposit in % — a ceiling and the words under the row, no quiet cut; the $ fields say it too", () => {
+    const s = src("app/estimate/new.tsx");
+    expect(s).not.toMatch(/Math\.min\(b, 10000\)/);
+    expect(s.match(/<PctField unit [^>]*maxBps=\{10000\}[^>]*onBad=/g)?.length).toBe(2);
+    expect(s.match(/<MoneyField unit [^>]*onBad=/g)?.length).toBe(2);
+  });
+  it("#3325: the supplier's purchase tax is read by the shared reading, not the engine's raw parser with a cut", () => {
+    const s = src("app/suppliers/[id].tsx");
+    expect(s).not.toMatch(/parsePctToBps|Math\.min\(b, 10000\)/);
+    expect(s).toMatch(/readSupplierTax\(/);
   });
   it("the progress bill, the supplier tax of an item and the company's deposit do not cut a percent to 100 quietly", () => {
     for (const p of ["features/ContractStatement.tsx", "app/catalog/[id].tsx", "app/company/[section].tsx"]) {

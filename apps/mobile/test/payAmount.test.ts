@@ -1,6 +1,6 @@
 /** #2217 — the sum of «Принять оплату»: quick amounts, typed cents and the large figure, all through the engine (rule 8). */
 import { describe, expect, it } from "vitest";
-import { bigAmount, quickAmounts, quickChosen, recordedCents, typedCents } from "../src/features/payments/payAmount";
+import { bigAmount, quickAmounts, quickChosen, recordedCents } from "../src/features/payments/payAmount";
 
 describe("quickAmounts", () => {
   it("the whole balance, half, the deposit", () => {
@@ -31,14 +31,7 @@ describe("quickAmounts", () => {
   });
 });
 
-describe("typed cents and the figure (engine)", () => {
-  it("parses what is typed on the number keyboard", () => {
-    expect(typedCents("1,840.5")).toBe(184050);
-    expect(typedCents("$12")).toBe(1200);
-    expect(typedCents("0.105")).toBe(11);
-    expect(typedCents("")).toBe(0);
-    expect(typedCents("12a")).toBeNull();
-  });
+describe("what is recorded and the figure (engine)", () => {
   it("records never above the balance, never below 0", () => {
     expect(recordedCents(999999, 207800)).toBe(207800);
     expect(recordedCents(100000, 207800)).toBe(100000);

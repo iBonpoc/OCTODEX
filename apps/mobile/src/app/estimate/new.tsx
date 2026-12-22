@@ -357,6 +357,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const focusTotals = (row: string, k: TotalsMode) => k !== "off" && setRowFocus((f) => ({ row, n: f.n + 1 }));
   const focusOf = (row: string) => (rowFocus.row === row ? rowFocus.n : undefined);
   const [badRate, setBadRate] = useState(false);
+  // #3325: the discount's or the deposit's text is not a number (or is above 100 %) — the value stays, the words go under the row
+  const [badDiscount, setBadDiscount] = useState(false);
+  const [badDeposit, setBadDeposit] = useState(false);
   // #2455: the totals row being typed in — while the keyboard hides the pinned bar, its new total shows in the keyboard's bar (iOS) or
   // under the row (see `totalWhileTyping`)
   const [typingRow, setTypingRow] = useState<TotalsRow | null>(null);
@@ -1622,15 +1625,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               }}
               field={
                 s.discount?.kind === "pct" ? (
-                  <View testID="est-discount-pct"><PctField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} bps={discountBps(s.discount.value)} onChange={(b) => setSettings({ discount: { kind: "pct", value: String(Math.min(b, 10000) / 10000) } })} /></View>
+                  <View testID="est-discount-pct"><PctField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} maxBps={10000} onBad={setBadDiscount} bps={discountBps(s.discount.value)} onChange={(b) => setSettings({ discount: { kind: "pct", value: String(b / 10000) } })} /></View>
                 ) : s.discount?.kind === "fixed" ? (
-                  <View testID="est-discount-fixed"><MoneyField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} cents={s.discount.cents} onChange={(c) => setSettings({ discount: { kind: "fixed", cents: c } })} /></View>
+                  <View testID="est-discount-fixed"><MoneyField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} onBad={setBadDiscount} cents={s.discount.cents} onChange={(c) => setSettings({ discount: { kind: "fixed", cents: c } })} /></View>
                 ) : undefined
               }
               sum={!s.discount ? DASH : totals.discount ? `−${docMoney(totals.discount)}` : docMoney(0)}
               locked={signed}
               testID="est-discount-row"
-              note={totalNote("discount")}
+              note={<>{totalNote("discount")}{badDiscount && s.discount ? <FieldError text={t(s.discount.kind === "pct" ? "num.bad.percent" : "num.bad.money")} testID="est-discount-bad" /> : null}</>}
             />
             <ModeRow
               title={t("ue.tax")}
@@ -1699,15 +1702,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               }}
               field={
                 s.deposit.kind === "pct" ? (
-                  <View testID="est-deposit-pct"><PctField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} bps={s.deposit.bps} onChange={(b) => setSettings({ deposit: { kind: "pct", bps: Math.min(b, 10000) } })} /></View>
+                  <View testID="est-deposit-pct"><PctField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} maxBps={10000} onBad={setBadDeposit} bps={s.deposit.bps} onChange={(b) => setSettings({ deposit: { kind: "pct", bps: b } })} /></View>
                 ) : s.deposit.kind === "fixed" ? (
-                  <View testID="est-deposit-fixed"><MoneyField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} cents={s.deposit.cents} onChange={(c) => setSettings({ deposit: { kind: "fixed", cents: c } })} /></View>
+                  <View testID="est-deposit-fixed"><MoneyField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onBad={setBadDeposit} cents={s.deposit.cents} onChange={(c) => setSettings({ deposit: { kind: "fixed", cents: c } })} /></View>
                 ) : undefined
               }
               sum={s.deposit.kind === "none" ? DASH : docMoney(totals.deposit)}
               locked={signed}
               testID="est-deposit-row"
-              note={totalNote("deposit")}
+              note={<>{totalNote("deposit")}{badDeposit && s.deposit.kind !== "none" ? <FieldError text={t(s.deposit.kind === "pct" ? "num.bad.percent" : "num.bad.money")} testID="est-deposit-bad" /> : null}</>}
             />
             {/* from 820 (no panel): «если клиент включит всё на выбор» and «Только для вас» here; a phone has them in the panel's «Итого ˅» */}
             {totalRows.client.some((r) => r.key === "ifAll") || totalRows.own.length ? (
