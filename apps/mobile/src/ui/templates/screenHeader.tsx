@@ -24,7 +24,8 @@ import { component, motion, pastels, radius, size, space, spaceHalf, statusGlyph
 import { useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
-import { Icon, Press, T, type IconKey, HitBound } from "../primitives";
+import { Icon, Press, T, type IconKey } from "../primitives";
+import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
 import { bigClip, fitBoxWidth, fitKey, fitLines, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
