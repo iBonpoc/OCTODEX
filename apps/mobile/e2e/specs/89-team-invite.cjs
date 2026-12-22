@@ -1,6 +1,6 @@
 /**
  * Wave 7-2 — «Команда» и приглашение (story map S21; docs/specs/13 §3.13, 19 §2 п.3–4). Demo mode; the server side is db T48.
- * - «Пригласить»: name, email, ONE role (Мастер · Продажи · Диспетчер · Директор) or «Субподрядчик» → a card «Приглашён»;
+ * - «Пригласить»: name, email, ONE role (Мастер · Продажи · Диспетчер · Владелец) or «Субподрядчик» → a card «Приглашён»;
  * - the invited card: «Отправить ещё раз», «Отменить приглашение» (asks first) → the card is gone;
  * - a person (a subcontractor too): «Отключить» (asks first) → «Отключён», last in the list, out of the pickers; «Включить снова» brings them back;
  * - the invitation link page /auth/invite: no link → «не найдена»; signed out → «Войдите…» (demo explains).
@@ -25,7 +25,7 @@ exports.run = async (h) => {
   const radio = (r) => form.getByRole("radio", { name: r, exact: true }).locator("visible=true");
   // the sheet slides in (820/1280: a side panel a moment later) — wait for its items, count only the visible ones
   await radio("Мастер").first().waitFor({ timeout: 5000 });
-  for (const r of ["Мастер", "Продажи", "Диспетчер", "Директор"]) h.expect((await radio(r).count()) === 1, `one-choice role «${r}»`);
+  for (const r of ["Мастер", "Продажи", "Диспетчер", "Владелец"]) h.expect((await radio(r).count()) === 1, `one-choice role «${r}»`);
   const send = form.getByRole("button", { name: "Отправить приглашение" });
   await form.getByPlaceholder("Имя").fill("Nina Invite");
   await form.getByPlaceholder("Email").fill("nina@");

@@ -55,7 +55,7 @@ exports.run = async (h) => {
   const me = db.members.find((m) => m.id === db.me);
   const mc = cardOf(me.name);
   const mt = await mc.innerText();
-  h.expect(mt.includes("Вы") && mt.includes("Директор"), `my card: «Вы» and my roles: ${mt.slice(0, 200)}`);
+  h.expect(mt.includes("Вы") && mt.includes("Владелец"), `my card: «Вы» and my roles: ${mt.slice(0, 200)}`);
   h.expect((await mc.getByRole("button", { name: /Позвонить/ }).count()) === 0, "no call button on my own card");
 
   // invited: neutral status, email, no «today»

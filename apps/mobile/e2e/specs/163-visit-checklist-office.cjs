@@ -93,13 +93,13 @@ exports.run = async (h) => {
   await visitAct(p, "visit-act-checklist");
   await p.getByTestId("chk-edit-0-open").last().click();
   await h.sheet().getByText("Пункт чек-листа").waitFor();
-  h.expect((await h.sheet().getByText("Снять «Обязательный» может только директор").count()) === 0, "an optional item: the dispatcher may make it required");
+  h.expect((await h.sheet().getByText("Снять «Обязательный» может только владелец").count()) === 0, "an optional item: the dispatcher may make it required");
   await h.sheet().getByRole("switch", { name: "Обязательный" }).click();
   await h.sheet().getByTestId("chk-edit-save").getByRole("button").click();
   v = await until((x) => x.checklist[0].required === true);
   h.expect(v.checklist[0].required === true, "the dispatcher made it required");
   await p.getByTestId("chk-edit-2-open").last().click();
-  await h.sheet().getByText("Снять «Обязательный» может только директор").waitFor();
+  await h.sheet().getByText("Снять «Обязательный» может только владелец").waitFor();
   h.expect((await h.sheet().getByRole("switch", { name: "Обязательный" }).count()) === 0, "no switch for a required item");
   await h.shot("dispatcher");
   await pressEscUntilClosed(p);
