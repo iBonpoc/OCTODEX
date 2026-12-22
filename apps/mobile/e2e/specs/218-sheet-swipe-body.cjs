@@ -32,6 +32,15 @@ exports.run = async (h) => {
     for (let i = 1; i <= 12; i++) await p.mouse.move(x + (dx * i) / 12, y + (dy * i) / 12);
     await p.mouse.up();
   };
+  /** a swipe down that leaves by the distance alone (DS Б1: past half of the sheet's height), measured from the sheet as it
+   *  stands — the speed of a test finger drops under load (CHECKS §9 №38, №199: a fixed 220 px was short of half of 562) */
+  const swipeAway = async (x, y) => {
+    const { height } = await p.getByTestId("sheet-panel").locator("visible=true").last().boundingBox();
+    const dy = Math.min(height * 0.75, p.viewportSize().height - y - 6);
+    // the pan starts at the first move past the slop: the sheet follows from there, 11 of the drag's 12 steps
+    h.expect((dy * 11) / 12 > height / 2, `the swipe (${Math.round(dy)} px) passes half of the sheet (${Math.round(height)} px)`);
+    await drag(x, y, 0, dy);
+  };
   /** a point on the body that is not a field: the gap left of the first field's label row */
   const bodyPoint = async () => {
     const b = await body().boundingBox();
@@ -65,7 +74,7 @@ exports.run = async (h) => {
   // a swipe down on the body closes
   await openContact();
   let [x, y] = await bodyPoint();
-  await drag(x, y, 0, 220);
+  await swipeAway(x, y);
   await waitOpen(false, "a swipe down on the body closes the sheet");
   await sheetGone(p);
 
@@ -84,7 +93,7 @@ exports.run = async (h) => {
   // a swipe that starts in a field closes too
   const name = h.sheet().getByTestId("people-0-phones-row-0-value").locator("input").first();
   const nb = await name.boundingBox();
-  await drag(nb.x + nb.width / 2, nb.y + nb.height / 2, 0, 220);
+  await swipeAway(nb.x + nb.width / 2, nb.y + nb.height / 2);
   await waitOpen(false, "a swipe from a field closes the sheet");
   await sheetGone(p);
 
@@ -124,7 +133,7 @@ exports.run = async (h) => {
   h.expect(top === 0, "scrolled back to the top");
   await p.waitForTimeout(200); // the last scroll event reaches the sheet
   [x, y] = await bodyPoint();
-  await drag(x, y, 0, 220);
+  await swipeAway(x, y);
   await waitOpen(false, "at the top a swipe down closes");
   await sheetGone(p);
   await p.setViewportSize(vp);
@@ -135,7 +144,7 @@ exports.run = async (h) => {
   const phone0 = (await h.db()).leads.find((v) => v.id === "l1").phone;
   await h.sheet().getByTestId("people-0-phones-row-0-value").locator("input").first().fill("(818) 555-0199");
   [x, y] = await bodyPoint();
-  await drag(x, y, 0, 220);
+  await swipeAway(x, y);
   await h.expectText(/Сохранить изменения\?/, "unsaved question on a body swipe");
   h.expect(await isOpen(), "the sheet stays for the question");
   await h.sheet().getByRole("button", { name: "Не сохранять" }).click();
