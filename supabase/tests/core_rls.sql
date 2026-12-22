@@ -4087,7 +4087,7 @@ begin
    where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')
      and p.oid::regprocedure::text <> all (array[
                         'accept_invitation(text)', 'accept_legal(jsonb,text,text)',
-                        'add_customer(uuid,uuid,uuid,uuid,text,text,text,uuid,text,text,text,text,text)', 'add_property(uuid,uuid,text,text,text,text,text,text,text,text,uuid[],integer)',  -- #4503
+                        'add_customer(uuid,uuid,uuid,uuid,text,text,text,uuid,text,text,text,text,text,text)', 'add_property(uuid,uuid,text,text,text,text,text,text,text,text,uuid[],integer)',  -- #4503
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid)',
                         'sales_foreign_activities(uuid)', 'sales_foreign_estimate_approvals(uuid)', 'sales_foreign_estimate_line_items(uuid)',  -- #4986
                         'sales_foreign_estimate_options(uuid)', 'sales_foreign_estimate_versions(uuid)', 'sales_foreign_job_field_values(uuid)',  -- #4986
@@ -23900,9 +23900,9 @@ select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000
 :as_super
 select tst.ok((select deleted_at is not null from public.customers where id = 'c6910000-0000-4000-8000-000000000001'), 'T704 the repeat leaves it in the trash');
 -- T705: rule 18 — anon calls nothing; the helpers are the server's
-select tst.ok(not has_function_privilege('anon', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text)', 'execute')
+select tst.ok(not has_function_privilege('anon', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text, text)', 'execute')
           and not has_function_privilege('anon', 'public.add_property(uuid, uuid, text, text, text, text, text, text, text, text, uuid[], int)', 'execute')
-          and has_function_privilege('authenticated', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text)', 'execute')
+          and has_function_privilege('authenticated', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text, text)', 'execute')
           and not has_function_privilege('authenticated', 'app.may_add_property(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'app.put_property(uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], int)', 'execute')
           and not has_function_privilege('anon', 'app.tech_added(uuid, uuid)', 'execute')
@@ -26450,5 +26450,49 @@ select tst.ok(tst.cnt($q$select 1 from public.invoices where id::text like 'e500
           and tst.cnt($q$select 1 from public.credit_notes where number like 'T5005-%'$q$) = 2, 'T5005 the office sees all, as before');
 rollback;
 \echo 'T5005 the money of a salesman''s job without an estimate ok'
+
+-- ---- #5046 п.5: a tech picks the language of the new client's documents (20261222100000) -----------------------------------
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a5046000-0000-4000-8000-000000000001', 'tech5046@a.test', '{"full_name":"T5046 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a5046000-0000-4000-8000-000000000001', 'tech', 'active');
+\set as_tech5046 'reset role; set request.jwt.claim.sub = ''a5046000-0000-4000-8000-000000000001''; set role authenticated;'
+:as_tech5046
+-- the call as the new app sends it (named arguments)
+select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000001', p_contact_id => 'b5046000-0000-4000-8000-000000000001', p_property_id => 'd5046000-0000-4000-8000-000000000001',
+  p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 Lucia', p_phone => '(323) 555-5046', p_email => null, p_source_id => null,
+  p_address => '5 Pine St', p_city => 'Pasadena', p_state => null, p_zip => null, p_status => 'active', p_language => 'es');
+select tst.ok((select k.preferred_language = 'es' and k.is_primary from public.contacts k where k.id = 'b5046000-0000-4000-8000-000000000001'),
+  'T5046 the main person of the tech''s client has the language he picked');
+-- the call as the app on the phones sends it today: 13 named arguments, no language — one function fits, nothing is written
+select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000002', p_contact_id => 'b5046000-0000-4000-8000-000000000002', p_property_id => null,
+  p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 Old Build', p_phone => '(323) 555-5047', p_email => null, p_source_id => null,
+  p_address => null, p_city => null, p_state => null, p_zip => null, p_status => 'active');
+select tst.ok((select k.preferred_language is null from public.contacts k where k.id = 'b5046000-0000-4000-8000-000000000002'),
+  'T5046 an older build''s call works; no language is written (the company''s goes)');
+-- a language the documents do not have: our own words, nothing half-made
+select tst.fails_like($q$select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000003', p_contact_id => 'b5046000-0000-4000-8000-000000000003', p_property_id => null, p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 x', p_language => 'fr')$q$,
+  'a language the documents do not have', 'T5046 an unknown language is refused');
+select tst.fails_like($q$select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000003', p_contact_id => 'b5046000-0000-4000-8000-000000000003', p_property_id => null, p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 x', p_language => '')$q$,
+  'a language the documents do not have', 'T5046 …an empty one too');
+select tst.fails_like($q$select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000003', p_contact_id => 'b5046000-0000-4000-8000-000000000003', p_property_id => null, p_company_id => 'cb000000-0000-0000-0000-000000000000', p_name => 'T5046 x', p_language => 'es')$q$,
+  'not allowed', 'T5046 …and no client in another company, as before');
+-- the only way: he still changes no person himself
+select tst.blocked($q$update public.contacts set preferred_language = 'ru' where id = 'b5046000-0000-4000-8000-000000000001'$q$, 'T5046 the tech does not change the language of a saved person');
+:as_super
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c5046000-0000-4000-8000-000000000003'$q$) = 0, 'T5046 nothing is left of the refused ones');
+-- the office changed it meanwhile; the queue sends the same op again — the office's stays
+:as_office_a
+update public.contacts set preferred_language = 'ru' where id = 'b5046000-0000-4000-8000-000000000001';
+:as_tech5046
+select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000001', p_contact_id => 'b5046000-0000-4000-8000-000000000001', p_property_id => 'd5046000-0000-4000-8000-000000000001',
+  p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 Lucia', p_phone => '(323) 555-5046', p_language => 'es');
+:as_super
+select tst.ok((select k.preferred_language = 'ru' from public.contacts k where k.id = 'b5046000-0000-4000-8000-000000000001'),
+  'T5046 a repeat of the op does not write over the office''s language');
+select tst.ok(tst.cnt($q$select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'add_customer'$q$) = 1, 'T5046 there is one add_customer, not two');
+rollback;
+\echo 'T5046 the language of a client a tech adds ok'
 
 \echo 'ALL TESTS PASSED'
