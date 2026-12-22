@@ -8,6 +8,10 @@ import { DEFAULT_ZONE as LA } from "@/features/zone";
  *  «круг с чертой» reads as «отменён», DS §3.3) */
 export const plainScheduled = (st: { label: DictKey }) => st.label === "st.scheduled";
 
+/** the coloured edge of a visit's card on the Plan's board: a visit that only waits for its hour has none (as before #4639) — an edge
+ *  on every card would say nothing, and «в пути» / «на объекте» would be lost among them */
+export const visitEdge = (st: { status: StatusName; label: DictKey }): StatusName => (plainScheduled(st) ? "neutral" : st.status);
+
 /** Visit status → DS status color (4+1) and word. */
 export function visitStatus(
   v: Visit, members: People, now: number = Date.now(), lateAfterMin?: number, dueCents?: number, tz: string = LA,

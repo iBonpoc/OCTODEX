@@ -1399,7 +1399,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
 
   return (
-    <Screen onScrollY={(y, max) => setFold((f) => { if (lifted) return f; /* a row is carried: the bar under the finger never changes */ const n = foldStep(f, y, undefined, max, Date.now()); return n.folded === f.folded && n.anchor === f.anchor && n.held === f.held ? f : n; })} onScrollBegin={() => {
+    <Screen onScrollY={(y, max) => { const at = Date.now(); setFold((f) => { if (lifted) return f; /* a row is carried: the bar under the finger never changes */ const n = foldStep(f, y, undefined, max, at); return n.folded === f.folded && n.anchor === f.anchor && n.held === f.held ? f : n; }); }} onScrollBegin={() => {
       swipes.closeOpen();
       // the finger that starts this scroll went down a moment ago; an older touch (a tap on a field) does not count
       const inOpen = Date.now() - touchInOpen.current < motion.durSlow * 3;
