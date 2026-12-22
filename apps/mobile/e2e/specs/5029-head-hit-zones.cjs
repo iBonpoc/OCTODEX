@@ -55,4 +55,15 @@ exports.run = async (h) => {
     h.expect(!wrong.length, `${path}: every point presses its own button (${wrong.join("; ")})`);
     await h.shot(screen);
   }
+
+  // the Calendar's «Декабрь ⌄» is one pressable title with «?» after it: the same border
+  await h.go("/plan");
+  const q = p.getByRole("button", { name: /^Справка: / }).locator("visible=true").first();
+  await q.waitFor({ timeout: 8000 });
+  const month = p.getByRole("button").filter({ has: p.getByTestId("screen-title") }).locator("visible=true").first();
+  const a = await month.boundingBox();
+  const b = await q.boundingBox();
+  const cy = b.y + b.height / 2;
+  const marks = await p.evaluate((pts) => pts.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role="button"][aria-label^="Справка: "]')), [[a.x + a.width - 1, cy], [b.x + 1, cy], [b.x + b.width + 12, cy]]);
+  h.expect(!marks[0] && marks[1] && marks[2], `/plan: the month's «⌄» is its own, «?» is «?» (${marks.join()})`);
 };
