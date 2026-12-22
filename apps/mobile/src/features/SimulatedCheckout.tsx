@@ -35,10 +35,7 @@ export function SimulatedCheckout({
   return (
     <Sheet visible={visible} onClose={onClose} title={t("pay.checkout")}>
       <View style={{ gap: space[3] }}>
-        <StatusChip status="warn" label={t("pay.testMode")} />
-        <T v="caption" tone="mut">
-          {t("pay.testModeHint")}
-        </T>
+        <StatusChip status="warn" label={t("portal.demoPay")} />
         <RowView style={{ justifyContent: "space-between" }}>
           <T v="body" tone="mut">
             {title}
