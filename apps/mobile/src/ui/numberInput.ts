@@ -6,7 +6,8 @@
  *
  * Commas (founder's director, 12.11.2026): with a «.» the commas are thousands («1,234.50»); without one, a single comma with
  * 1–2 digits after it is the decimal («12,5», «12,50» → 12.50), exactly 3 digits after it (and 1–3 before) are thousands
- * («1,500» → 1500); anything else («1,2,3», «12,5000») is an error.
+ * («1,500» → 1500); anything else («1,2,3», «12,5000») is an error. The first thousands group never starts with 0 (#3325): «0,500» is
+ * an error, not $500 — nobody writes five hundred so, it is a half with a decimal comma.
  */
 import { fmtUsd, parseMoneyToCents, parsePctToBps, parseQty } from "@octo/estimating-engine";
 
@@ -35,14 +36,13 @@ export function cleanNumber(text: string, signs: string): string | null | "" | "
   }
   if (hasDot) {
     // «1,234.50»: the commas are thousands groups before the dot
-    return /^\d{1,3}(,\d{3})*\.\d*$/.test(s) ? s.replace(/,/g, "") : null;
+    return /^[1-9]\d{0,2}(,\d{3})*\.\d*$/.test(s) ? s.replace(/,/g, "") : null;
   }
-  if (/^\d{1,3}(,\d{3})+$/.test(s) && !(commas === 1 && /^\d{1,3},\d{1,2}$/.test(s))) return s.replace(/,/g, "");
+  // every group after the first is exactly 3 digits: thousands («1,500», «1,234,567»)
+  if (/^[1-9]\d{0,2}(,\d{3})+$/.test(s)) return s.replace(/,/g, "");
   if (/^\d*,$/.test(s)) return /^\d+,$/.test(s) ? "partial" : null;
   // one comma, 1–2 digits after it: the decimal
   if (commas === 1 && /^\d*,\d{1,2}$/.test(s)) return (s.startsWith(",") ? "0" : "") + s.replace(",", ".");
-  // exactly 3 digits after the single comma: thousands
-  if (commas === 1 && /^\d{1,3},\d{3}$/.test(s)) return s.replace(",", "");
   return null;
 }
 
@@ -117,3 +117,12 @@ export function needsResync<V>(p: Parsed<V>, value: V, emptyValue: V | undefined
 
 /** leaving the field with an unfinished text («2,», «5.»): the separator is dropped, the number is what stood before it */
 export const finishText = (text: string): string => text.replace(/[\s]*[.,]$/, "");
+
+/** #3325: `now` is `was` with something put in or taken out in one place (also at the start or the middle: «5» → «15») — the same typing
+ *  goes on; false — another text stands in its place («8.875» → «a»), what stood before was complete */
+export function sameTyping(was: string, now: string): boolean {
+  const [short, long] = was.length <= now.length ? [was, now] : [now, was];
+  let head = 0;
+  while (head < short.length && short[head] === long[head]) head++;
+  return long.endsWith(short.slice(head));
+}

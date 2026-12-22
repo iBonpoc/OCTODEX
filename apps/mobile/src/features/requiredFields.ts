@@ -49,6 +49,7 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     fields: [
       { id: "name", errorKey: "form.req.supName" },
       { id: "email", errorKey: "sup.emailBad" },
+      { id: "tax", errorKey: "num.bad.percent" },
     ],
     e2e: "278-required-fields.cjs",
   },
