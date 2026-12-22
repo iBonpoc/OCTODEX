@@ -11,7 +11,8 @@ import { peopleOf } from "@/data/people";
 import { clientStatusChip, statusOf, tagLabel } from "@/features/clients";
 import { markPrimaryFirst, primaryFirst } from "@/features/clientForm";
 import type { Customer, CustomerStatus, Person, PersonRole, PhoneLabel } from "@/data/types";
-import { DOC_LANG_LABEL, DOC_LANGS, useI18n, type DictKey, type DocLang } from "@/i18n";
+import { useI18n, type DictKey, type DocLang } from "@/i18n";
+import { DocLanguageField } from "@/features/client/DocLanguageField";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { ActionRow, MultiValueField } from "@/ui/multiValueField";
 import { OptionRows } from "@/ui/optionRow";
@@ -46,13 +47,14 @@ const fromEd = (people: EdPerson[]): Person[] =>
 /**
  * People of a client or a lead (one shape, docs/specs/04 §3.2 and docs/14 §2): the first is the client / lead itself
  * (its name, role "main"); the others have a name and «Кто это». As iPhone «Контакты» (spec 56 §3а.3, DS §9 А14а): rows
- * `⊖ [Мобильный ⌄] number`, «⊕ Добавить телефон / email», «Язык · Любой ⌄»; «Сохранить» pinned at the bottom. No chips.
+ * `⊖ [Мобильный ⌄] number`, «⊕ Добавить телефон / email», «Язык документов» (`DocLanguageField`); «Сохранить» pinned at the bottom. No chips.
  */
 export function PeopleEditSheet({
   visible,
   focus,
   mainName,
   people: initial,
+  clientLang,
   onSave,
   onClose,
 }: {
@@ -61,6 +63,8 @@ export function PeopleEditSheet({
   focus?: "email";
   mainName: string;
   people: Person[];
+  /** #5046: the lead's own language (from the request) — it goes when the main person has none */
+  clientLang?: DocLang;
   /** returns the undo for the toast; `base` — the list the sheet opened with (#795 PR-2: a save over another phone's is refused) */
   onSave: (people: Person[], base: Person[]) => GuardedUndo;
   onClose: () => void;
@@ -111,7 +115,6 @@ export function PeopleEditSheet({
     onClose();
   };
   const labels = LABELS.map((l) => ({ key: l, label: t(`phone.${l}` as DictKey) }));
-  const langs: { key: DocLang | "any"; label: string }[] = [{ key: "any", label: t("lead.any") }, ...DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))];
   /** phones and emails of one person, then its language */
   const fields = (p: EdPerson, i: number) => (
     <>
@@ -152,12 +155,12 @@ export function PeopleEditSheet({
           k > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => edit(i, (x) => ({ ...x, emails: [...x.emails.filter((y) => y.k === r.id), ...x.emails.filter((y) => y.k !== r.id)] })) }] : []
         }
       />
-      <SelectField<DocLang | "any">
+      <DocLanguageField
         testID={`people-${i}-lang`}
-        label={t("cw4.lang")}
-        value={p.language ?? "any"}
-        items={langs}
-        onChange={(v) => edit(i, (x) => ({ ...x, language: v === "any" ? undefined : v }))}
+        value={p.language}
+        // #5046: `docLanguageFor` — the person's own → the main contact's (or the lead's) → the company's
+        fromClient={i === 0 ? clientLang : (people[0]?.language ?? clientLang)}
+        onChange={(language) => edit(i, (x) => ({ ...x, language }))}
       />
     </>
   );
