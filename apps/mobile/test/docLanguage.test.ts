@@ -1,10 +1,10 @@
 /** The language of what goes to a client (founder's rule 05.11.2026, docs/specs/07 §2.1): person → client → lead → company → en. */
 import { describe, expect, it } from "vitest";
-import { docLanguageFor } from "../src/data/people";
+import { docLanguageFor, estimateLanguage, goesAt, invoiceLanguage, invoiceRemindLanguage, peopleByCustomer, withLanguageSource, withRequestLanguage } from "../src/data/people";
 import { leadReplyDraft } from "../src/features/leads";
 import { tFor, translate } from "../src/i18n/translate";
 import { makeSeed } from "../src/data/seed";
-import type { DB, Lead } from "../src/data/types";
+import type { DB, Lead, Person } from "../src/data/types";
 
 const db = (): DB => {
   const d = makeSeed();
@@ -42,6 +42,68 @@ describe("docLanguageFor", () => {
     expect(docLanguageFor(d, { customerId: c.id })).toBe("es");
     expect(docLanguageFor(d, { leadId: "Lq" })).toBe("es");
     expect(docLanguageFor(d, { customerId: c.id, personId: "t" })).toBe("en"); // a message to the tenant
+  });
+});
+
+describe("#5062: one client — one language (the same cases as the server's T5062)", () => {
+  const T = "2026-12-22T12:00:00Z";
+  const before = "2026-12-21T12:00:00Z";
+  const after = "2026-12-23T12:00:00Z";
+  const main = (p: Partial<Person>): Person => ({ id: "m", name: "Rosa", role: "main", phones: [], emails: [], ...p });
+  const world = (p: Partial<Person>, l: Partial<Lead> = { language: "es" }): DB => {
+    const d = db();
+    d.company = { ...d.company!, docLanguage: "en" };
+    d.customers = d.customers.map((c) => (c.id === "c1" ? { ...c, people: [main(p)] } : c));
+    d.leads = [lead({ customerId: "c1", ...l })];
+    return d;
+  };
+  it("taken from a request: what went before keeps its language — the invoice, the estimate; what goes after has the request's", () => {
+    const d = world({ language: "es", languageSource: "request", languageSourceAt: T }, { language: undefined });
+    expect([before, T, after, undefined].map((sentAt) => docLanguageFor(d, { customerId: "c1", sentAt }))).toEqual(["en", "es", "es", "es"]);
+    expect(estimateLanguage(d, { customerId: "c1", leadId: "Lq", sentAt: before })).toBe("en");
+    // …the estimate that went in Spanish from its own lead stays Spanish
+    expect(estimateLanguage(world({ language: "es", languageSource: "request", languageSourceAt: T }), { customerId: "c1", leadId: "Lq", sentAt: before })).toBe("es");
+  });
+  it("an invoice that went before the request's language stays in its own; a reminder of it is a new message — in the client's language of today", () => {
+    const d = world({ language: "es", languageSource: "request", languageSourceAt: T });
+    const inv = (sentAt?: string) => ({ ...d.invoices[0]!, customerId: "c1", totalCents: 5000, paidCents: 0, dueDate: before, sentAt });
+    expect([before, T, after, undefined].map((x) => invoiceLanguage(d, inv(x)))).toEqual(["en", "es", "es", "es"]);
+    expect([before, T, after].map((x) => invoiceRemindLanguage(d, inv(x)))).toEqual(["es", "es", "es"]);
+  });
+  it("a document made on this phone now goes after all the phone knows: never before the server's mark of the language", () => {
+    const d = world({ language: "es", languageSource: "request", languageSourceAt: T });
+    expect(goesAt(d, "c1", before)).toBe(T);
+    expect(goesAt(d, "c1", after)).toBe(after);
+    expect(goesAt(world({ language: "es" }), "c1", before)).toBe(before);
+    expect(goesAt(d, undefined, before)).toBe(before);
+  });
+  it("«как у компании» by hand: the lead's language does not come back through its estimate; one sent before stays", () => {
+    const d = world({ languageSource: "company", languageSourceAt: T });
+    expect([undefined, after, before].map((sentAt) => estimateLanguage(d, { customerId: "c1", leadId: "Lq", sentAt }))).toEqual(["en", "en", "es"]);
+  });
+  it("chosen by hand: as before, for every document", () => {
+    expect(docLanguageFor(world({ language: "ru" }), { customerId: "c1", leadId: "Lq", sentAt: before })).toBe("ru");
+  });
+  it("the request's language is written only where nothing was chosen", () => {
+    const c = (p: Partial<Person>) => withRequestLanguage({ ...db().customers[0]!, people: [main(p)] }, "es", T).people![0];
+    expect(c({})).toMatchObject({ language: "es", languageSource: "request", languageSourceAt: T });
+    expect(c({ language: "ru" })).toEqual(main({ language: "ru" }));
+    expect(c({ languageSource: "company", languageSourceAt: before })).toEqual(main({ languageSource: "company", languageSourceAt: before }));
+  });
+  it("saving the people: cleared — «company»; picked — no mark; untouched — the mark stays; never touched — none", () => {
+    const auto = main({ language: "es", languageSource: "request", languageSourceAt: before });
+    const save = (was: Person, language: Person["language"]) => withLanguageSource([was], [{ ...was, language }], T)[0];
+    expect(save(auto, undefined)).toMatchObject({ languageSource: "company", languageSourceAt: T });
+    expect(save(auto, "ru")).toEqual(main({ language: "ru" }));
+    expect(save(auto, "es")).toEqual(auto);
+    expect(save(main({}), undefined)).toEqual(main({ language: undefined }));
+    expect(withLanguageSource([], [main({})], T)[0]).toEqual(main({}));
+  });
+  it("read from the server: the mark and its time; an older server has none", () => {
+    const row = { id: "m", customer_id: "c1", name: "Rosa", is_primary: true, preferred_language: "es" };
+    const read = (x: object) => peopleByCustomer([{ ...row, ...x }], [], []).get("c1")![0]!;
+    expect(read({ language_source: "request", language_source_at: T })).toMatchObject({ language: "es", languageSource: "request", languageSourceAt: T });
+    expect(read({}).languageSource).toBeUndefined();
   });
 });
 
