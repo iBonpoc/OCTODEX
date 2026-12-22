@@ -40,7 +40,8 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { PickerSheet } from "@/ui/pickerSheet";
 import { Labeled, MoneyField, PctField, RatePctField } from "@/features/fields";
 import { MONEY_MODES, TAX_MODES, depositFor, depositMode, discountFor, discountMode, remember, totalWhileTyping, type ModeMemo, type TotalsMode, type TotalsRow } from "@/features/estimate/totalsModes";
-import { saysWrong, useTypedRows } from "@/features/estimate/typedRows";
+import { useTypedRows, wordsOf } from "@/features/estimate/typedRows";
+import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
 import { formatBps } from "@/ui/numberInput";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { ModeRow } from "@/ui/modeRow";
@@ -361,6 +362,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const focusOf = (row: string) => (rowFocus.row === row ? rowFocus.n : undefined);
   // #5051: a wrong text of the discount, the tax or the deposit — the words under the row, and what stops «Отправить» / «Готово»
   const typed = useTypedRows();
+  /** #5051: the open line's number stopped the press: said in the line, till its numbers are right */
+  const [lineStop, setLineStop] = useState<{ id: string; text: string } | null>(null);
   // #2455: the totals row being typed in — while the keyboard hides the pinned bar, its new total shows in the keyboard's bar (iOS) or
   // under the row (see `totalWhileTyping`)
   const [typingRow, setTypingRow] = useState<TotalsRow | null>(null);
@@ -416,26 +419,28 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     return out;
   };
   /** what is wrong in a totals row and what it is now (the text gave the value back) */
-  const typedWords = (row: TotalsRow) => {
+  const typedWords = (row: TotalsRow, over = !!typed.rows[row]?.over) => {
     const money = (cents: number) => `${t("num.kept.money", { sum: docMoney(cents) })}. ${t("num.bad.money")}`;
-    const pct = (n: string, rule: string) => `${t("num.kept.percent", { n })}. ${rule}`;
-    if (row === "tax") return pct(ppmToPctText(taxRatePpm(s.tax)), t("num.bad.rate"));
-    const max = t("num.bad.percentMax", { max: 100 });
-    if (row === "discount") return s.discount?.kind === "fixed" ? money(s.discount.cents) : pct(formatBps(s.discount ? discountBps(s.discount.value) : 0), max);
-    return s.deposit.kind === "fixed" ? money(s.deposit.cents) : pct(formatBps(s.deposit.kind === "pct" ? s.deposit.bps : 0), max);
+    if (row === "tax") return keptRate(t, taxRatePpm(s.tax), over);
+    const pct = (bps: number) => keptPercent(t, formatBps(bps), over, t("num.bad.percentMax", { max: 100 }));
+    if (row === "discount") return s.discount?.kind === "fixed" ? money(s.discount.cents) : pct(s.discount ? discountBps(s.discount.value) : 0);
+    return s.deposit.kind === "fixed" ? money(s.deposit.cents) : pct(s.deposit.kind === "pct" ? s.deposit.bps : 0);
   };
-  const typedNote = (row: TotalsRow) => (saysWrong(typed.rows[row]) ? <FieldError text={typedWords(row)} testID={`est-${row}-bad`} /> : null);
+  const typedNote = (row: TotalsRow) => <TypedNote row={typed.rows[row]} field={row} text={typedWords(row)} testID={`est-${row}-bad`} />;
   const totalsPlace = (row: TotalsRow) => rowForm.field(`est-${row}`);
   /** #5051: one rule for every number of the estimate (the open line's and the totals'): a text that is not the value stops «Отправить»,
    *  «Готово» and «Сохранить шаблон» — the errors, the scroll and the cursor in the first field; nothing is saved on the old value */
-  const stopTyped = (): boolean => {
+  const stopTyped = (did: "send" | "save"): boolean => {
     const open = option.lines.find((x) => x.id === openId);
     const lineBad = !!open && (["qty", "price", "cost"] as const).some((f) => badFields.current.has(`${open.id}:${f}`));
-    const rows = typed.stop();
+    const rows = typed.stop(lineBad ? undefined : did);
     if (!lineBad && !rows.length) return false;
     // a new line with nothing in it is not a problem: it goes without a trace when the row closes
     const ofLine = open && (lineBad || !isBlank(open)) ? problemsOf(open) : [];
-    rowForm.submit([...ofLine, ...rows.map((r) => ({ id: `est-${r}`, text: typedWords(r) }))], () => {});
+    rowForm.submit([...ofLine, ...rows.map((r) => ({ id: `est-${r.row}`, text: `${stopText(t, did, r.row)}. ${typedWords(r.row, r.over)}` }))], () => {});
+    // the words name the field the cursor goes to: the first problem of the line
+    const first = lineBad && open ? (["name", "qty", "price", "cost"] as const).find((f) => ofLine[0]?.id === rowFieldId(open.id, f)) : undefined;
+    setLineStop(first && open ? { id: open.id, text: stopText(t, did, first) } : null);
     return true;
   };
   // the open row closes (and keeps what is typed) — unless something in it is wrong: then the errors, the scroll to the first,
@@ -751,7 +756,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       close: () => void latest.current.leaveRow(),
       change: (id, patch) => latest.current.patchLine(id, patch),
       action: (id, a) => latest.current.rowAction(id, a),
-      bad: (id, field, bad) => void (bad ? badFields.current.add(`${id}:${field}`) : badFields.current.delete(`${id}:${field}`)),
+      bad: (id, field, bad) => {
+        if (bad) return void badFields.current.add(`${id}:${field}`);
+        if (badFields.current.delete(`${id}:${field}`)) setLineStop((x) => (x?.id === id ? null : x));
+      },
       openInCatalog: (id) => latest.current.openInCatalog(id),
       nextQty: (id) => latest.current.nextQty(id),
       nextLine: (id) => latest.current.nextLine(id),
@@ -1086,7 +1094,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   const save = async (send: boolean, answered?: "await") => {
     // first of all: a value given back may leave the estimate with no edits at all, and «close» below would send it as it was
-    if (stopTyped()) return;
+    if (stopTyped(send ? "send" : "save")) return;
     // Р1 (spec §4 п.2): a saved estimate with no edits — «Готово» only closes (nothing written: «sent» and its time stay); «Отправить»
     // goes to the send of the estimate as it is. An estimate kept aside (signed, «Оставить черновик») is shown as saved — closes too
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
@@ -1204,7 +1212,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   }, [store.companyLoaded]);
 
   const saveTemplate = () => {
-    if (!tplEdit || stopTyped()) return;
+    if (!tplEdit || stopTyped("save")) return;
     // onto the template as it is NOW (another phone's rename or archive since the screen opened stays theirs)
     const live = (db.estimateTemplates ?? []).find((x) => x.id === tplEdit.id);
     if (!live || live.archivedAt) {
@@ -1622,6 +1630,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     frame={false}
                     problemHints={!barShown}
+                    stopNote={lineStop?.id === r.line.id ? lineStop.text : undefined}
                   />
                 </View>
               )
@@ -1696,7 +1705,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                 ) : signed ? (
                   // a signed estimate: the rows do not change — said once, under the tax (CRM review: «не говорят почему»)
                   <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.taxSigned")}</T></View>
-                ) : s.tax.enabled && saysWrong(typed.rows.tax) ? (
+                ) : s.tax.enabled && wordsOf(typed.rows.tax) ? (
                   // the field is too narrow for its hint: the hint goes under the row
                   typedNote("tax")
                 ) : s.tax.enabled && partialTax ? (

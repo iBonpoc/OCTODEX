@@ -74,7 +74,7 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   { file: "catalog/[id].tsx", route: "/catalog/[id]", status: "exempt", fields: [], why: "what is missing (the name, the cost) is said in one place at «Сохранить» (`catalog-need`, design review of #1728); only a text that is not a number leads to its field" },
   { file: "company/[section].tsx", route: "/company/[section]", status: "todo", fields: [] },
   { file: "team.tsx", route: "/team", status: "todo", fields: [] },
-  { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "todo", fields: [] },
+  { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "exempt", fields: [], why: "#5051: only a tax rate that is not a rate leads to its field; the supplier, the lines and the date are still the old way (a disabled button)" },
   // #3717: a phone or an email — the words go under the phone (the first of the two)
   { file: "f/[token].tsx", route: "/f/[token]", status: "done", fields: [{ id: "phone", errorKey: "intake.needContact" }], e2e: "178-lead-intake-page.cjs" },
   { file: "estimate/templates.tsx", route: "/estimate/templates", status: "todo", fields: [] },

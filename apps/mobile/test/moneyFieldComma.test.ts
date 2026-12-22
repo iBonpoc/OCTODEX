@@ -44,7 +44,7 @@ describe("#869 what a typed text does to the value (the fields' hook, useParsedN
 
 describe("#869 percent with a ceiling", () => {
   it("above 100 % is an error, not 100 %", () => {
-    expect(parseBpsUpTo("150", 10000)).toEqual(BAD);
+    expect(parseBpsUpTo("150", 10000)).toEqual({ state: "bad", over: true });
     expect(parseBpsUpTo("100", 10000)).toEqual(ok(10000));
     expect(parseBpsUpTo("8,25", 10000)).toEqual(ok(825));
     expect(parseBps("150")).toEqual(ok(15000));
@@ -76,8 +76,8 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   });
   it("#5051: the estimate stops «Отправить», «Готово» and «Сохранить шаблон» before anything else they do", () => {
     const s = src("app/estimate/new.tsx");
-    expect(s).toMatch(/const save = async \([^)]*\) => \{\n(\s*\/\/[^\n]*\n)*\s*if \(stopTyped\(\)\) return;/);
-    expect(s).toMatch(/const saveTemplate = \(\) => \{\n\s*if \(!tplEdit \|\| stopTyped\(\)\) return;/);
+    expect(s).toMatch(/const save = async \([^)]*\) => \{\n(\s*\/\/[^\n]*\n)*\s*if \(stopTyped\(send \? "send" : "save"\)\) return;/);
+    expect(s).toMatch(/const saveTemplate = \(\) => \{\n\s*if \(!tplEdit \|\| stopTyped\("save"\)\) return;/);
   });
   it("#5051: every form with a money or percent field asks it before «Сохранить» (the supplier's order has its rate in a row of its own)", () => {
     for (const p of ["app/catalog/[id].tsx", "features/lead/LeadParts.tsx", "features/ContractStatement.tsx", "features/payments/PaySheet.tsx", "features/payments/RefundSheet.tsx", "features/payments/CreditNoteSheet.tsx"]) {

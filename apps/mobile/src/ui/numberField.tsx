@@ -11,11 +11,13 @@ import {
   formatCents,
   finished,
   formatWhole,
+  MAX_BPS,
   needsResync,
   parseBps,
   parseCents,
   parseQuantity,
   parseWhole,
+  valueBefore,
   type NumberKind,
   type Parsed,
 } from "./numberInput";
@@ -43,8 +45,9 @@ type Common = {
   nextLabel?: string;
   autoFocus?: boolean;
   selectOnFocus?: boolean;
-  /** the text is not a number now (the value did not move): a row that holds it must not close over it */
-  onBad?: (bad: boolean) => void;
+  /** the text is not a number now (the value is the one from before this typing): a row that holds it must not close over it; `over` —
+   *  a percent past the ceiling */
+  onBad?: (bad: boolean, over: boolean) => void;
   /** no «$» / «%» inside the field: the unit is shown by the switch beside it (`PctUsdField`, DS §9 А1е — not twice); `unit` stays */
   bare?: boolean;
 };
@@ -95,9 +98,17 @@ export function NumberField(props: NumberFieldProps) {
   const parsed = spec.parse(text);
   // #5051: left with «.» and no digit: an error (it was wiped to an empty field while the old price stayed in the line)
   const [left, setLeft] = useState(false);
-  const noNumber = finished(text, spec.parse).state === "bad";
+  const said = finished(text, spec.parse);
+  const noNumber = said.state === "bad";
+  // #5051: the value from before a wrong typing comes back («12.345» over 200 left 12.34 in the draft), as in every other number field
+  const [from] = useState(() => valueBefore<number | string | undefined>(spec.value));
+  // none — a cost the person has not written
+  const put = (v: number | string | undefined) => (v !== undefined ? spec.emit(v) : props.kind === "money" ? props.onClear?.() : undefined);
   useEffect(() => {
-    if (needsResync(spec.parse(text), spec.value, spec.empty)) setText(spec.toText(spec.value));
+    if (from.returned(spec.value)) return;
+    if (!needsResync(spec.parse(text), spec.value, spec.empty)) return;
+    from.setOutside(spec.value);
+    setText(spec.toText(spec.value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec.value]);
   const accessoryID = `num-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -106,12 +117,13 @@ export function NumberField(props: NumberFieldProps) {
   const needed = props.kind === "qty" && parsed.state === "empty";
   const bad = parsed.state === "bad" || needed || (left && noNumber);
   const off = noNumber || needed;
+  const over = said.state === "bad" && !!said.over;
   const onBad = props.onBad;
   useEffect(() => {
-    onBad?.(off);
-    return () => onBad?.(false);
+    onBad?.(off, over);
+    return () => onBad?.(false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [off]);
+  }, [off, over]);
   const sign: { before?: string; after?: string } = props.bare ? {} : SIGN[props.kind];
   const unit = props.unit ?? sign.after;
   return (
@@ -125,21 +137,26 @@ export function NumberField(props: NumberFieldProps) {
         type={props.kind === "money" ? "money" : props.kind === "percent" ? "percent" : props.kind === "integer" ? "integer" : "number"}
         value={text}
         onChangeText={(s) => {
+          from.typing(text, s, spec.value);
           setText(s);
           setLeft(false);
-          const p = spec.parse(s);
-          if (p.state === "ok") spec.emit(p.value);
-          else if (p.state === "empty") {
-            if (props.kind === "money" && props.onClear) props.onClear();
-            else if (spec.empty !== undefined) spec.emit(spec.empty);
+          const p = finished(s, spec.parse);
+          if (p.state === "ok") return put(p.value);
+          if (p.state === "empty") {
+            if (props.kind === "money" && props.onClear) return props.onClear();
+            if (spec.empty !== undefined) return put(spec.empty);
           }
+          // not a number (or a quantity left empty)
+          const back = from.giveBack(spec.value);
+          if (back) put(back.v);
         }}
+        onFocus={() => from.enter(spec.value)}
         placeholder={props.placeholder ?? "0"}
         label={props.label}
         a11yLabel={props.unitWord ? `${props.label}, ${props.unitWord}` : props.label}
         prefix={sign.before}
         suffix={unit}
-        error={needed ? t("num.need.qty") : bad ? t(ERROR_KEY[props.kind]) : undefined}
+        error={needed ? t("num.need.qty") : bad ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t(ERROR_KEY[props.kind])) : undefined}
         field={props.field}
         testID={props.testID}
         autoFocus={props.autoFocus}
@@ -150,7 +167,6 @@ export function NumberField(props: NumberFieldProps) {
           const p = finished(text, spec.parse);
           if (p.state === "bad") setLeft(true);
           if (p.state !== "ok") return;
-          if (parsed.state === "partial") spec.emit(p.value);
           setText(spec.toText(p.value));
         }}
       />

@@ -12,7 +12,7 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { CatalogItem } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { formatBps } from "@/ui/numberInput";
+import { formatBps, MAX_BPS } from "@/ui/numberInput";
 import { Button, ReadOnly, useReadOnly } from "@/ui/controls";
 import { NumberField } from "@/ui/numberField";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -51,8 +51,8 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   const outerRo = useReadOnly();
   // #5051: a number that is not one («12.345»): «Сохранить» goes to the field, the digits before it are not saved
   const form = useRequiredForm();
-  const [bad, setBad] = useState<Partial<Record<"cost" | "markup" | "price", boolean>>>({});
-  const onBad = (k: "cost" | "markup" | "price") => (b: boolean) => setBad((x) => (!!x[k] === b ? x : { ...x, [k]: b }));
+  const [bad, setBad] = useState<Partial<Record<"cost" | "markup" | "price", "bad" | "over">>>({});
+  const onBad = (k: "cost" | "markup" | "price") => (b: boolean, over: boolean) => setBad((x) => { const v = b ? (over ? "over" as const : "bad" as const) : undefined; return x[k] === v ? x : { ...x, [k]: v }; });
   if (!item) return null;
 
   const noCosts = !seeCosts(store.db, store.role, store.mode);
@@ -70,7 +70,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   // #4766: one price for the item's whole price group (#1913) — said in the sheet and in the toast, so a save that changes N items is no surprise
   const groupIds = quickGroupIds(item, store.db.catalog, store.mode === "cloud");
   const nextOne = series ? quickNextOf(series.items, groupIds) : null;
-  const wrong = (["cost", "markup", "price"] as const).filter((k) => bad[k]).map((k) => ({ id: k, text: t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
+  const wrong = (["cost", "markup", "price"] as const).filter((k) => bad[k]).map((k) => ({ id: k, text: bad[k] === "over" ? t("num.bad.over", { max: MAX_BPS / 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
   const save = (go: "next" | "exit" = "exit") => {
     if (wrong.length) return void form.submit(wrong, () => {});
     if (missing) return setNeed(true);

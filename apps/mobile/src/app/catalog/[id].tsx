@@ -18,6 +18,7 @@ import { usePersistentState } from "@/data/persist";
 import { UNITS } from "@/features/estimate/LineRow";
 import { T } from "@/ui/primitives";
 import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
+import { MAX_BPS } from "@/ui/numberInput";
 import { useToast } from "@/ui/overlays";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
@@ -91,9 +92,9 @@ export default function CatalogItemScreen() {
   const ok = editOk(it, noCosts);
   // #5051: a sum or a percent that is not a number: «Сохранить» goes to the field, nothing is saved on the value that stood before
   const form = useRequiredForm();
-  const [badFields, setBadFields] = useState<Partial<Record<NumField, boolean>>>({});
+  const [badFields, setBadFields] = useState<Partial<Record<NumField, "bad" | "over">>>({});
   const onBad = useMemo(() => {
-    const of = (k: NumField) => (bad: boolean) => setBadFields((x) => (!!x[k] === bad ? x : { ...x, [k]: bad }));
+    const of = (k: NumField) => (bad: boolean, over: boolean) => setBadFields((x) => { const v = bad ? (over ? "over" as const : "bad" as const) : undefined; return x[k] === v ? x : { ...x, [k]: v }; });
     return { price: of("price"), cost: of("cost"), vendorTax: of("vendorTax"), markup: of("markup") };
   }, []);
   // spec 36: who sees suppliers picks one (the server reads none for sales and the tech)
@@ -111,7 +112,7 @@ export default function CatalogItemScreen() {
   const wrong = (): Problem[] =>
     (isMat ? (["cost", "vendorTax", ...(fromCo ? [] : ["markup" as const])] as const) : it.kind === "kit" ? [] : (["price"] as const))
       .filter((k) => badFields[k])
-      .map((k) => ({ id: k, text: k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
+      .map((k) => ({ id: k, text: badFields[k] === "over" ? t("num.bad.over", { max: k === "vendorTax" ? 100 : MAX_BPS / 100 }) : k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
   const save = () => {
     const prevCo = !!found?.markupFromCompany;
     const co = isMat && fromCo;

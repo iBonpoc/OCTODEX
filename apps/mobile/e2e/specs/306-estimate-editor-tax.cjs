@@ -52,6 +52,9 @@ exports.run = async (h) => {
   // #5051: «abc» of the rate was left and never looked at again — the first press leads there and says what is kept, the next one saves
   await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="est-tax-rate"]'), null, { timeout: 4000 });
   h.expect(/\/estimate\/new/.test(p.url()), "the press stops once: the rate that was not taken is shown first");
+  // a press sooner than 0.7 s after the cursor came is a double press, not an answer
+  const cameAt = await p.evaluate(() => performance.now());
+  await p.waitForFunction((t) => performance.now() - t >= 800, cameAt, { timeout: 4000 });
   await tid("ue-save").click();
   await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates ?? []).some((e) => e.customerId === "c2" && e.doc?.settings?.tax?.ratePpm === 88750), DB_KEY, { timeout: 8000 });
   const saved = (await h.db()).estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);

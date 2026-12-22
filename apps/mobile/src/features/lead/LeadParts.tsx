@@ -268,8 +268,10 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   const [d0] = useState(d);
   // #5051: the budget's text is not a sum — nothing is saved on the one that stood before (the field says why)
   const [badBudget, setBadBudget] = useState(false);
-  const ready = dateOk && !badBudget;
+  const form = useRequiredForm();
   const save = () => {
+    // DS §11 п.3: the button is on — the press leads to the field
+    if (badBudget) return void form.submit([{ id: "budget", text: t("num.bad.money") }], () => {});
     saved(
       store.updateLead(l.id, {
         serviceItemId: d.serviceItemId, service: d.service.trim() || undefined, timeframe: d.timeframe,
@@ -279,7 +281,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
     onClose();
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("lead.sec.request")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={ready ? save : undefined}>
+    <Sheet visible={visible} onClose={onClose} title={t("lead.sec.request")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={dateOk ? save : undefined}>
       <Labeled label={t("lead.service")}>
         <ListRow
           title={item?.name ?? t("lead.fromCatalog")}
@@ -310,7 +312,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
       {noBudget ? null : (
         <View testID="lead-budget">
           <Labeled label={t("lead.budget")}>
-            <MoneyField cents={d.budgetCents} onBad={setBadBudget} testID="lead-budget-field" onChange={(c) => set({ budgetCents: c })} />
+            <MoneyField cents={d.budgetCents} onBad={setBadBudget} place={form.field("budget")} testID="lead-budget-field" onChange={(c) => set({ budgetCents: c })} />
           </Labeled>
         </View>
       )}
@@ -321,7 +323,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
         label={t("ue.save")}
         icon="check"
         full
-        disabled={!ready}
+        disabled={!dateOk}
         onPress={save}
       />
       <CatalogPicker visible={pick} onClose={() => setPick(false)} exclude={["material"]} onPick={(it) => { set({ serviceItemId: it.id }); setPick(false); }} />
@@ -391,11 +393,18 @@ function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose
   const saved = useSaved();
   const [c, setC] = useState(l.costCents ?? 0);
   const [bad, setBad] = useState(false);
+  const form = useRequiredForm();
+  const save = () => {
+    // #5051, DS §11 п.3: the button is on — with a text that is not a sum the press leads to the field, nothing is saved
+    if (bad) return void form.submit([{ id: "cost", text: t("num.bad.money") }], () => {});
+    saved(store.setLeadCost(l.id, c));
+    onClose();
+  };
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.cost")}>
       <T v="caption" tone="mut">{t("lead.costLong")}</T>
-      <MoneyField cents={c} onChange={setC} onBad={setBad} testID="lead-cost-field" />
-      <Button label={t("ue.save")} icon="check" full disabled={bad} onPress={() => { saved(store.setLeadCost(l.id, c)); onClose(); }} />
+      <MoneyField cents={c} onChange={setC} onBad={setBad} place={form.field("cost")} testID="lead-cost-field" />
+      <Button label={t("ue.save")} icon="check" full onPress={save} testID="lead-cost-save" />
     </Sheet>
   );
 }

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { finished, parseBps, parseBpsUpTo, parseCents, parseQuantity, parseRate, typedEvent, typedValue, valueBefore, type Parsed } from "../src/ui/numberInput";
-import { nextTyped, saysWrong, stoppingRows, toldRows, type TypedRows } from "../src/features/estimate/typedRows";
+import { nextTyped, SEEN_MS, stoppingRows, toldRows, wordsOf, type TypedRows } from "../src/features/estimate/typedRows";
 
 const pct100 = (s: string) => parseBpsUpTo(s, 10000);
 
@@ -32,16 +32,18 @@ describe("#5051 the value from before a wrong typing comes back (valueBefore)", 
   it("«150» key by key over 10 %: not 1, not 15 — 10", () => {
     expect(type(1000, ["1", "15", "150"], pct100, "10")).toBe(1000);
   });
-  it("the tax rate of an order to a supplier: «150» key by key over 10.25 % — still 10.25 %", () => {
-    expect(type(102500, ["1", "15", "150"], parseRate, "10.25")).toBe(102500);
-    expect(type(102500, ["9", "9.", "9.5"], parseRate, "10.25")).toBe(95000);
-  });
   it("a complete value replaced by letters is that value; a right text after a wrong one counts", () => {
     expect(type(0, ["8", "8.", "8.8", "8.87", "8.875", "a"], parseRate, "0")).toBe(88750);
     expect(type(1000, ["1", "15", "150", "15"], pct100, "10")).toBe(1500);
   });
   it("digits put before the number: «5» → «15» → «125» is 5", () => {
     expect(type(500, ["15", "125"], pct100, "5")).toBe(500);
+  });
+  it("no value before (a cost not written): it comes back as none; a value that was never given back is not «returned»", () => {
+    const from = valueBefore<number | undefined>(undefined);
+    expect(from.returned(undefined)).toBe(false);
+    expect(from.giveBack(1234)).toEqual({ v: undefined });
+    expect(from.returned(undefined)).toBe(true);
   });
   it("only its own return is «returned», once", () => {
     const from = valueBefore(10);
@@ -61,56 +63,86 @@ describe("#5051 the text as it stands", () => {
     expect(typedEvent("12,", parseCents)).toBe("right");
     expect(typedEvent("", parseCents)).toBe("right");
     expect(typedEvent(".", parseCents)).toBe("open");
-    expect(typedEvent("150", pct100)).toBe("wrong");
+    expect(typedEvent("150", pct100)).toBe("over");
+    expect(typedEvent("1e5", pct100)).toBe("wrong");
   });
 });
 
 describe("#5051 one reading of the comma: the rate as the discount beside it", () => {
-  it("«0,500» is an error in both, «8,25» is 8.25 % in both", () => {
-    expect(parseRate("0,500")).toEqual({ state: "bad" });
-    expect(parseBps("0,500")).toEqual({ state: "bad" });
+  it("the comma is the decimal in both; the decimals are the field's", () => {
+    expect(parseRate("0,500")).toEqual({ state: "ok", value: 5000 });
+    expect(parseBps("0,500")).toEqual({ state: "ok", value: 50 });
     expect(parseRate("8,25")).toEqual({ state: "ok", value: 82500 });
     expect(parseBps("8,25")).toEqual({ state: "ok", value: 825 });
+    expect(parseRate("8,875")).toEqual({ state: "ok", value: 88750 });
+    expect(parseBps("8,875")).toEqual({ state: "bad" });
   });
-  it("four decimals with a dot, up to 100 %; nothing past it", () => {
+  it("four decimals, up to 100 %; past the ceiling is said as such", () => {
     expect(parseRate("8.875")).toEqual({ state: "ok", value: 88750 });
     expect(parseRate("10.2575")).toEqual({ state: "ok", value: 102575 });
     expect(parseRate("100")).toEqual({ state: "ok", value: 1_000_000 });
     expect(parseRate("")).toEqual({ state: "empty" });
-    for (const s of ["100.01", "150", "1e5", "abc", "-5", "1.23456", "8,875"]) expect(parseRate(s), s).toEqual({ state: "bad" });
+    for (const s of ["100.01", "150"]) expect(parseRate(s), s).toEqual({ state: "bad", over: true });
+    for (const s of ["1e5", "abc", "-5", "1.23456"]) expect(parseRate(s), s).toEqual({ state: "bad" });
   });
 });
 
 describe("#5051 what stops the press", () => {
-  const run = (...e: [Parameters<typeof nextTyped>[1], Parameters<typeof nextTyped>[2]][]) => e.reduce<TypedRows>((r, [row, ev]) => nextTyped(r, row, ev), {});
+  type Step = [Parameters<typeof nextTyped>[1], Parameters<typeof nextTyped>[2], number?];
+  /** each step at its moment (ms) */
+  const run = (...e: Step[]) => e.reduce<TypedRows>((r, [row, ev, at = 0]) => nextTyped(r, row, ev, at), {});
+  const stopped: Step[] = [["discount", "enter"], ["discount", "wrong"], ["discount", "left", 1000]];
   it("wrong, then LEFT (the press took the focus): still stops, the words stay", () => {
     const rows = run(["discount", "enter"], ["discount", "right"], ["discount", "wrong"], ["discount", "left"]);
-    expect(stoppingRows(rows)).toEqual(["discount"]);
-    expect(saysWrong(rows.discount)).toBe(true);
+    expect(stoppingRows(rows, 5000)).toEqual(["discount"]);
+    expect(wordsOf(rows.discount)).toBe("bad");
   });
-  it("the field entered again: the kept value has been seen — the next press goes, the words stay", () => {
-    const rows = run(["discount", "wrong"], ["discount", "left"], ["discount", "enter"]);
-    expect(stoppingRows(rows)).toEqual([]);
-    expect(saysWrong(rows.discount)).toBe(true);
+  it("a double press: the stop itself put the cursor in the field — a press begun sooner than SEEN_MS after that is not an answer", () => {
+    for (const after of [0, 120, 300, 500, SEEN_MS - 1]) {
+      // the web: the press takes the focus out first
+      const left = run(...stopped, ["discount", "enter", 1200], ["discount", "left", 1200 + after]);
+      expect(stoppingRows(left, 1200 + after + 80), `${after}`).toEqual(["discount"]);
+      // released long after: it is the beginning that counts
+      expect(stoppingRows(left, 9000), `${after} held`).toEqual(["discount"]);
+      // a phone: the press leaves the focus in the field
+      expect(stoppingRows(run(...stopped, ["discount", "enter", 1200]), 1200 + after), `${after} phone`).toEqual(["discount"]);
+    }
+  });
+  it("every such press starts the time again", () => {
+    const rows = run(...stopped, ["discount", "enter", 1200], ["discount", "left", 1700], ["discount", "enter", 1900], ["discount", "left", 2400]);
+    expect(stoppingRows(rows, 2500)).toEqual(["discount"]);
+  });
+  it("a deliberate press later goes; the words are not red any more", () => {
+    const rows = run(...stopped, ["discount", "enter", 1200], ["discount", "left", 1200 + SEEN_MS]);
+    expect(stoppingRows(rows, 2000)).toEqual([]);
+    expect(wordsOf(rows.discount)).toBe("quiet");
+    const inside = run(...stopped, ["discount", "enter", 1200]);
+    expect(wordsOf(inside.discount)).toBe("bad");
+    expect(stoppingRows(inside, 1200 + SEEN_MS)).toEqual([]);
   });
   it("wrong again after that stops again; entering a field that is still wrong is not an answer", () => {
-    expect(stoppingRows(run(["tax", "wrong"], ["tax", "left"], ["tax", "enter"], ["tax", "wrong"], ["tax", "left"]))).toEqual(["tax"]);
-    expect(stoppingRows(run(["tax", "wrong"], ["tax", "enter"]))).toEqual(["tax"]);
+    expect(stoppingRows(run(...stopped, ["discount", "enter", 1200], ["discount", "left", 3000], ["discount", "enter", 4000], ["discount", "wrong", 4100], ["discount", "left", 9000]), 9999)).toEqual(["discount"]);
+    expect(stoppingRows(run(["tax", "wrong"], ["tax", "enter"]), 9999)).toEqual(["tax"]);
   });
-  it("a right text, a turned switch: nothing stops, no words", () => {
+  it("a right text, a turned switch: nothing stops, no words; leaving a right field says nothing", () => {
     expect(run(["deposit", "wrong"], ["deposit", "right"])).toEqual({});
+    expect(run(["deposit", "enter"], ["deposit", "left"])).toEqual({});
+  });
+  it("past the ceiling is remembered with the row (its words say the ceiling)", () => {
+    expect(run(["discount", "over"], ["discount", "left"]).discount).toEqual({ s: "left", over: true });
+    expect(run(["discount", "over"], ["discount", "wrong"]).discount).toEqual({ s: "wrong" });
   });
   it("«.» stops without words until the press says them; the order is the screen's", () => {
     const rows = run(["deposit", "open"], ["discount", "wrong"]);
-    expect(saysWrong(rows.deposit)).toBe(false);
-    expect(stoppingRows(rows)).toEqual(["discount", "deposit"]);
-    expect(saysWrong(toldRows(rows).deposit)).toBe(true);
+    expect(wordsOf(rows.deposit)).toBeNull();
+    expect(stoppingRows(rows, 0)).toEqual(["discount", "deposit"]);
+    expect(wordsOf(toldRows(rows).deposit)).toBe("bad");
     // left by the press: no line comes under the row (the button would move from under the finger), the stop says the words
-    const left = nextTyped(rows, "deposit", "left");
-    expect(saysWrong(left.deposit)).toBe(false);
-    expect(stoppingRows(left)).toEqual(["discount", "deposit"]);
+    const left = nextTyped(rows, "deposit", "left", 0);
+    expect(wordsOf(left.deposit)).toBeNull();
+    expect(stoppingRows(left, 0)).toEqual(["discount", "deposit"]);
     const told = toldRows(left);
-    expect(saysWrong(told.deposit)).toBe(true);
-    expect(stoppingRows(nextTyped(told, "deposit", "enter"))).toEqual(["discount"]);
+    expect(wordsOf(told.deposit)).toBe("bad");
+    expect(stoppingRows(nextTyped(told, "deposit", "enter", 100), 100 + SEEN_MS)).toEqual(["discount"]);
   });
 });

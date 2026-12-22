@@ -35,7 +35,7 @@ exports.run = async (h) => {
     h.expect((await totals.sumIs(h, row, sum10)) === sum10, `${row}: 10 % is ${sum10}`);
     // key by key, as a person types: 1 and 15 are right on the way, «150» is not — none of them may stay
     await typeOver(`${field}-pct`, "150");
-    await tid(bad).getByText("Осталось 10 %. От 0 до 100 %").waitFor({ timeout: 3000 });
+    await tid(bad).getByText("Осталось 10 %. Не больше 100 %").waitFor({ timeout: 3000 });
     h.expect((await totals.sumIs(h, row, sum10)) === sum10, `${row}: 150 % is not cut to 100 % — the sum stays ${sum10} (not 15 %)`);
     await h.shot(bad);
     await input(`${field}-pct`).blur();
