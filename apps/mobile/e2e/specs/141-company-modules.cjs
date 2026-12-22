@@ -122,7 +122,7 @@ exports.run = async (h) => {
   await setRole(h, "dispatcher");
   await h.go("/company/modules/gutters");
   await tid("module-gutters").waitFor({ timeout: 5000 });
-  await h.expectText(/Только просмотр — менять может владелец/, "the read-only note for the office");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "the read-only note for the office");
   h.expect((await tid("module-gutters-banner-action").count()) === 0 && (await tid("module-gutters-banner").getByRole("button").count()) === 0 && (await tid("module-gutters-disable").count()) === 0, "no buttons for the office");
   await h.shot("office");
 };

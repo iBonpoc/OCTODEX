@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await p.waitForTimeout(500);
   h.expect(at(h) === "/triage", `dispatcher /team → /triage (got ${at(h)})`);
   await h.go("/company");
-  await h.expectText(/Только просмотр — менять может владелец/, "dispatcher /company: read-only");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "dispatcher /company: read-only");
   h.expect(at(h) === "/company", `dispatcher opens /company read-only (got ${at(h)})`);
   await setRole(h, "director");
   for (const path of ["/team", "/company", "/money", "/today"]) {

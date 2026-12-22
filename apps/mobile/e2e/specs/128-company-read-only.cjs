@@ -1,6 +1,6 @@
 /**
  * Spec 26 §3 (decision 07.11, LOG): the office sees «Настройки компании» but only the director changes them. Every view.
- * - office: the section is in the menu; the company page says «Только просмотр — менять может владелец» (info chip,
+ * - office: the section is in the menu; the company page says «Только просмотр — менять может владелец или администратор» (info chip,
  *   icon + word); no «Продолжить настройку»; a section opens with its fields closed — typing changes nothing,
  *   switches do not move, no «Сохранить», «Добавить», «Удалить»; the schedule has no ± and no «Сохранить»;
  * - director: the same screens are editable, «Сохранить» is there.
@@ -14,13 +14,13 @@ exports.run = async (h) => {
   await setRole(h, "dispatcher");
   await h.go("/company");
   h.expect(new URL(p.url()).pathname === "/company", `the office opens /company (${p.url()})`);
-  await h.expectText(/Только просмотр — менять может владелец/, "the read-only note on the company page");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "the read-only note on the company page");
   h.expect((await p.getByRole("button", { name: /Продолжить/ }).locator("visible=true").count()) === 0, "no «Продолжить настройку» for the office");
   await h.shot("office-company");
 
   // a section: fields closed, nothing to save
   await h.go("/company/profile");
-  await h.expectText(/Только просмотр — менять может владелец/, "the note on a section");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "the note on a section");
   const field = p.getByPlaceholder("Acme Home Services").first();
   const before = await field.inputValue();
   h.expect(!(await field.isEditable()), "the company name field is not editable");
@@ -38,7 +38,7 @@ exports.run = async (h) => {
 
   // the schedule: no ± hours and no «Сохранить»; a stepper does not move
   await h.go("/company/schedule");
-  await h.expectText(/Только просмотр — менять может владелец/, "the note on the schedule");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "the note on the schedule");
   h.expect((await p.getByRole("button", { name: /\+30$/ }).locator("visible=true").count()) === 0, "no + hours for the office");
   h.expect((await p.getByRole("button", { name: "Сохранить", exact: true }).locator("visible=true").count()) === 0, "no «Сохранить» on the schedule");
 

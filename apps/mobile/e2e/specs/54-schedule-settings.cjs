@@ -65,7 +65,7 @@ exports.run = async (h) => {
   // the office sees the schedule settings but cannot change them (spec 26 §3, decision 07.11)
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("dispatcher")));
   await h.go("/company/schedule");
-  await h.expectText(/Только просмотр — менять может владелец/, "the dispatcher sees the schedule read-only");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "the dispatcher sees the schedule read-only");
   h.expect((await p.getByRole("button", { name: "Сохранить", exact: true }).locator("visible=true").count()) === 0, "no «Сохранить» for the dispatcher");
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
 };

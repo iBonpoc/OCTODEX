@@ -110,6 +110,6 @@ exports.run = async (h) => {
   await tid("gpr-sup-guards").first().click();
   const opened = await p.locator('[data-testid^="sup-pick-"]').locator("visible=true").first().waitFor({ timeout: 1500 }).then(() => true, () => false);
   h.expect(!opened, "the office: a group's row opens nothing");
-  await tid("gpr-sup").filter({ hasText: /владелец или админ/ }).first().waitFor({ timeout: 5000 });
+  await tid("gpr-sup").filter({ hasText: /владелец или администратор/ }).first().waitFor({ timeout: 5000 });
   await h.shot("office");
 };
