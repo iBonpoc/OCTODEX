@@ -16,7 +16,7 @@ import { companyForPortal } from "@/cloud/portal";
 import { invoiceChip } from "@/features/ContractStatement";
 import { invoiceHeadFact } from "@/features/invoice/invoiceNext";
 import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/features/docPdf";
-import { docLanguageFor, peopleOf } from "@/data/people";
+import { invoiceLanguage, invoiceRemindLanguage, peopleOf } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { clientLink, copyText, openEmail, openSms } from "@/features/sendEstimate";
 import { invoiceBalance } from "@/features/invoiceStatus";
@@ -100,8 +100,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const pageToken = invoicePageToken(db, inv);
   const link = pageToken ? clientLink(pageToken) : undefined;
   // #5062: the invoice (its PDF and the message that brings it) keeps the language it went in; a reminder is a new message
-  const lang = docLanguageFor(db, { customerId: inv.customerId, sentAt: inv.sentAt });
-  const remindLang = docLanguageFor(db, { customerId: inv.customerId });
+  const lang = invoiceLanguage(db, inv);
+  const remindLang = invoiceRemindLanguage(db, inv);
   const msg = () => invoiceMessage(db, inv, company, lang, link);
   // #1883 C-18: a window that did not open says so (it was silent)
   const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;

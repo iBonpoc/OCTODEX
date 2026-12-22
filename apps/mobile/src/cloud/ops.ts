@@ -1237,7 +1237,9 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(
         ins("invoices", {
           id: op.id, company_id: c, number: "", customer_id: op.customerId, job_id: op.jobId, kind: op.kind, status: "sent", title: op.title,
-          subtotal_cents: op.totalCents, total_cents: op.totalCents, due_date: op.dueDate ?? companyToday(), sent_at: new Date().toISOString(),
+          subtotal_cents: op.totalCents, total_cents: op.totalCents, due_date: op.dueDate ?? companyToday(),
+          // #5062: the server puts its own clock instead (t02_invoice_sent_at) — this one is for a server before that migration
+          sent_at: new Date().toISOString(),
         }),
       );
     case "invoice.void":

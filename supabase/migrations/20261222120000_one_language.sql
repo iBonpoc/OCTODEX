@@ -1,7 +1,9 @@
 -- #5062 (К1): one client — one language. The estimate, the invoice, the receipt, the texts and the emails of a client read one
 -- source: the client's main person (contacts.preferred_language); the request's language reaches it on the server too.
 --
--- * Who wrote the person's language — contacts.language_source / language_source_at (set by the trigger only):
+-- * Who wrote the person's language — contacts.language_source / language_source_at. The trigger keeps them: the time is always
+--   its own, 'company' is only its own; 'request' is what the writer says while it fills an empty language
+--   (app.fill_contact_language; whoever may write the person can say it too — it changes no rights, only what went before):
 --     null      — chosen (by the office, by the client with the office), or never touched;
 --     'request' — taken from a request while nothing was chosen, at that moment;
 --     'company' — the office put «as the company» back by hand, at that moment: preferred_language is null on purpose.
@@ -10,6 +12,7 @@
 --   site) and when its estimate is sent or signed (leads linked before this migration).
 -- * A request without a language keeps none (app.intake_make_lead wrote the company's as if the client had picked it).
 -- * What was sent or signed before that moment does not change its language: app.doc_language takes the time it went.
+-- * Both times are the server's: an invoice a phone makes gets the server's sent_at (t02_invoice_sent_at), not the phone's clock.
 -- * Old rows are not touched: both new columns are null for them, app.doc_language answers as before.
 -- rule16: step «add» — two nullable columns, functions by the same signatures; nothing the phones use goes away.
 -- rule18: revoke all from public, anon, authenticated — the new functions are the server's own.
@@ -65,11 +68,18 @@ returns text language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function app.request_language(uuid) from public, anon, authenticated;
 
+-- the client's main person — one choice for the reader (app.doc_language) and the writer: the card's own, else the one marked main
+create function app.client_main_contact(p_customer uuid)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select c.id from public.customers cu join public.contacts c on c.id = cu.primary_contact_id where cu.id = p_customer and c.deleted_at is null),
+    (select c.id from public.contacts c where c.customer_id = p_customer and c.is_primary and c.deleted_at is null limit 1));
+$$;
+revoke all on function app.client_main_contact(uuid) from public, anon, authenticated;
+
 create function app.fill_client_language(p_customer uuid, p_lang text)
 returns void language sql security definer set search_path = '' as $$
-  select app.fill_contact_language(coalesce(cu.primary_contact_id, (select c.id from public.contacts c
-           where c.customer_id = cu.id and c.is_primary and c.deleted_at is null limit 1)), p_lang)
-    from public.customers cu where cu.id = p_customer;
+  select app.fill_contact_language(app.client_main_contact(p_customer), p_lang);
 $$;
 revoke all on function app.fill_client_language(uuid, text) from public, anon, authenticated;
 
@@ -192,6 +202,22 @@ create trigger t88_estimate_language_to_client after insert or update of status 
   for each row when (new.lead_id is not null and new.customer_id is not null and new.status in ('sent', 'awaiting_countersign', 'approved'))
   execute function app.tg_estimate_language_to_client();
 
+-- An invoice the phone makes says when it went by the phone's clock, while the language's mark is the server's: a phone running
+-- behind made its invoice «older» than the language of the estimate signed just before it. One clock — the server's, as every
+-- invoice the server makes itself (now()). The moment is the same as before: the phone wrote the time it SENT the queued
+-- invoice, not the time it was made (due_date is a day of its own in the op and is not touched). Older builds — the same.
+-- Not a person's write (service_role, a restore): as given.
+create function app.tg_invoice_sent_at()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if auth.uid() is not null and new.sent_at is not null and (tg_op = 'INSERT' or old.sent_at is null) then new.sent_at := now(); end if;
+  return new;
+end;
+$$;
+revoke all on function app.tg_invoice_sent_at() from public, anon, authenticated;
+create trigger t02_invoice_sent_at before insert or update of sent_at on public.invoices
+  for each row execute function app.tg_invoice_sent_at();
+
 -- ---- 3. A request without a language has none (the body of 20261108210000) --------------------------------------------------
 create or replace function app.intake_make_lead(p_ep public.intake_endpoints, p_event uuid, p_payload jsonb, p_consent boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -291,8 +317,7 @@ returns text language sql stable security definer set search_path = '' as $$
     co.doc_language,
     'en')
   from public.companies co
-  left join public.customers cu on cu.id = p_customer
-  left join public.contacts m on m.id = cu.primary_contact_id and m.deleted_at is null
+  left join public.contacts m on m.id = app.client_main_contact(p_customer)
   where co.id = p_company;
 $$;
 revoke all on function app.doc_language(uuid, uuid, uuid, timestamptz) from public, anon, authenticated;
@@ -328,6 +353,36 @@ begin
 end;
 $$;
 revoke all on function app.tg_version_terms_on_lock() from public, anon, authenticated;
+
+-- the credit memo's letter (the body of 20261118020000)
+create or replace function app.credit_note_mail(p_cn uuid, p_by uuid)
+returns text language plpgsql security definer set search_path = '' as $$
+declare n public.credit_notes; v_email text; v_lang text; v_mail text;
+begin
+  select * into n from public.credit_notes where id = p_cn;
+  if n.id is null then return null; end if;
+  v_email := app.clean_email((select coalesce(ce.address, p.email)
+                                from public.customers cu
+                                join public.contacts p on p.id = cu.primary_contact_id and p.deleted_at is null
+                                left join lateral (select x.address from public.contact_emails x
+                                                    where x.contact_id = p.id and x.deleted_at is null and app.clean_email(x.address) is not null
+                                                    order by x.is_primary desc, x.position, x.created_at limit 1) ce on true
+                               where cu.id = n.customer_id and cu.deleted_at is null));
+  -- a letter that goes now: the client's language of today (#5062)
+  v_lang := app.doc_language(n.company_id, (select cu.id from public.customers cu where cu.id = n.customer_id and cu.deleted_at is null), null, null);
+  perform pg_advisory_xact_lock(hashtext('email_outbox_limit'));
+  v_mail := case when v_email is null then 'skipped_no_email'
+                 when app.email_over_limit(n.company_id) then 'rate_limited'
+                 else 'queued' end;
+  insert into public.email_outbox (company_id, estimate_id, invoice_id, credit_note_id, kind, lang, status, requested_by)
+  values (n.company_id, null, null, n.id, 'credit_note', v_lang, v_mail, p_by);
+  return v_mail;
+exception when others then
+  raise warning 'email_outbox: the credit memo % not queued (%)', p_cn, sqlstate;
+  return 'failed_to_queue';
+end;
+$$;
+revoke all on function app.credit_note_mail(uuid, uuid) from public, anon, authenticated;
 
 -- the change order's page (the body of 20261220150000)
 create or replace function public.portal_change_order(p_token text)

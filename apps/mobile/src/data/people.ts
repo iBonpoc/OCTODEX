@@ -2,7 +2,7 @@
  * People of clients (and, from wave L2, of leads): one shape for both (docs/specs/04 §3.2, agreed with the leads chat).
  * Pure functions — tested in test/people.test.ts.
  */
-import type { Customer, DB, Estimate, Lead, Person, PersonRole, PhoneLabel } from "./types";
+import type { Customer, DB, Estimate, Invoice, Lead, Person, PersonRole, PhoneLabel } from "./types";
 import { DOC_LANGS, type DocLang } from "@/i18n/translate";
 
 type Row = Record<string, unknown>;
@@ -121,6 +121,20 @@ export function docLanguageFor(db: DB, at: { personId?: string; customerId?: str
 export const estimateLanguage = (db: DB, e: Pick<Estimate, "customerId" | "leadId" | "sentAt">): DocLang =>
   docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId, sentAt: e.sentAt });
 
+/** the language of an invoice — its PDF and the message that brings it: the one it went in (#5062) */
+export const invoiceLanguage = (db: DB, i: Pick<Invoice, "customerId" | "sentAt">): DocLang => docLanguageFor(db, { customerId: i.customerId, sentAt: i.sentAt });
+
+/** a reminder of an invoice (a resend after a change too) is a new message: the client's language of today, whenever the invoice went */
+export const invoiceRemindLanguage = (db: DB, i: Pick<Invoice, "customerId">): DocLang => docLanguageFor(db, { customerId: i.customerId });
+
+/** #5062: when a document made on this phone right now goes. The mark of the client's language may carry the server's clock, ahead
+ *  of this phone's: what is made now goes after all the phone knows, so never before that mark (the server then puts its own time) */
+export function goesAt(db: DB, customerId: string | undefined, now: string): string {
+  const c = db.customers.find((x) => x.id === customerId);
+  const mark = c ? peopleOf(c)[0]?.languageSourceAt : undefined;
+  return mark && Date.parse(mark) > Date.parse(now) ? mark : now;
+}
+
 /** #5058: the language the lead came with — its main person's, else the request's own (`lead.language`); none — nothing to hand on */
 export const requestLanguage = (l: Lead): DocLang | undefined => leadPeopleOf(l)[0]?.language ?? l.language;
 
@@ -133,9 +147,11 @@ export function withRequestLanguage(c: Customer, language: DocLang | undefined, 
     : { ...c, people: [{ ...main, language, languageSource: "request", languageSourceAt: at }, ...others] };
 }
 
-/** #5062: the estimate goes or is signed — its client gets the request's language (the server's t88_estimate_language_to_client) */
-export function withEstimateLanguage(db: DB, estimateId: string, at: string): DB {
+/** #5062: the estimate becomes `to` (goes, is signed) — its client gets the request's language. Only on a change of the status, as the
+ *  server's t88_estimate_language_to_client: sending again what went already writes nothing there, so nothing here */
+export function withEstimateLanguage(db: DB, estimateId: string, to: Estimate["status"], at: string): DB {
   const e = db.estimates.find((x) => x.id === estimateId);
+  if (e?.status === to) return db;
   const lead = e?.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
   return !e || !lead ? db : { ...db, customers: db.customers.map((c) => (c.id === e.customerId ? withRequestLanguage(c, requestLanguage(lead), at) : c)) };
 }

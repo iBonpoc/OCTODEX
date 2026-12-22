@@ -26635,10 +26635,51 @@ select tst.in5062(:'t5062_form', '{"name":"C18","phone":"(213) 555-6218","langua
 select tst.ok(tst.lang5062(18) = 'es' and public.portal_change_order(repeat('a', 44) || '5062') ->> 'doc_language' = 'en', 'T5062 a signed change order stays in the language it was signed in');
 select tst.ok(public.portal_change_order(repeat('b', 44) || '5062') ->> 'doc_language' = 'es', 'T5062 …one sent after the request is in the client''s');
 
--- 7. nobody calls the helpers (rule 18)
+-- 7. an estimate that went in Spanish before the migration, sent again: the client gets nothing (its status stays) — the phone does
+-- the same (leadLinkClient.test.ts); the signature then hands the language on (section 5)
+alter table public.estimates disable trigger t88_estimate_language_to_client;
+select tst.e5062(17, '15062000-0000-4000-8000-000000000017', now() - interval '2 days') as t5062_e17 \gset
+alter table public.estimates enable trigger t88_estimate_language_to_client;
+:as_office_a
+select public.send_estimate(:'t5062_e17');
+:as_super
+select tst.ok(tst.lang5062(17) = '-' and app.estimate_doc_language(:'t5062_e17') = 'es', 'T5062 sent again: nothing on the client, the estimate stays Spanish');
+
+-- 8. an invoice a phone makes: when it went is the server's clock, as the language's mark — signed on site in Spanish and the
+-- invoice made with no network, the queue goes at once from a phone whose clock is behind (or ahead)
+insert into public.jobs (id, company_id, customer_id, property_id, title, contract_total_cents) values
+  ('a5062000-0000-4000-8000-000000000015', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000015', 'd5062000-0000-4000-8000-000000000015', 'T5062 clock', 100000);
+:as_office_a
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, due_date, sent_at) values
+  ('85062000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Behind', 100, 100, '2026-12-01', now() - interval '10 minutes'),
+  ('85062000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Ahead', 100, 100, '2026-12-01', now() + interval '3 hours'),
+  ('85062000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'draft', 'Draft', 100, 100, '2026-12-01', null);
+update public.invoices set status = 'sent', sent_at = now() - interval '10 minutes' where id = '85062000-0000-4000-8000-000000000003';
+:as_super
+select tst.ok((select count(*) = 3 and bool_and(app.doc_language(i.company_id, i.customer_id, null, i.sent_at) = 'es') from public.invoices i where i.job_id = 'a5062000-0000-4000-8000-000000000015'), 'T5062 the invoice after the Spanish signature is Spanish whatever the phone''s clock says');
+select tst.ok((select bool_and(sent_at = now() and due_date = '2026-12-01') from public.invoices where job_id = 'a5062000-0000-4000-8000-000000000015'), 'T5062 …it went by the server''s clock; its due day is the phone''s');
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('85062000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Before', 100, 100, now() - interval '1 day');
+select tst.ok((select sent_at = now() - interval '1 day' and app.doc_language(company_id, customer_id, null, sent_at) = 'en' from public.invoices where id = '85062000-0000-4000-8000-000000000004'), 'T5062 not a person''s write (a restore): as given; one that went before the request stays in the company''s language');
+
+-- 9. a card without primary_contact_id: the reader and the writer take the same person — the one marked main
+update public.customers set primary_contact_id = null where id = 'c5062000-0000-4000-8000-000000000019';
+insert into public.leads (id, company_id, source_id, contact_name, phone, language, customer_id) values
+  ('15062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T5062 client 19', '(213) 555-6219', 'es', 'c5062000-0000-4000-8000-000000000019');
+select tst.ok(tst.lang5062(19) = 'es' and app.doc_language('ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', null, null) = 'es', 'T5062 no primary_contact_id: what was written is what the documents read');
+insert into public.jobs (id, company_id, customer_id, property_id, title) values
+  ('a5062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', 'd5062000-0000-4000-8000-000000000019', 'T5062 credit');
+insert into public.change_orders (id, company_id, job_id, seq, number, status, approval_method, approved_at) values
+  ('f5062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'a5062000-0000-4000-8000-000000000019', 1, 'CO-5062-19', 'approved', 'portal', now());
+insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents) values
+  ('95062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', 'a5062000-0000-4000-8000-000000000019', 'f5062000-0000-4000-8000-000000000019', 'CM-5062', 1000);
+select app.credit_note_mail('95062000-0000-4000-8000-000000000019', null);
+select tst.ok((select lang = 'es' from public.email_outbox where credit_note_id = '95062000-0000-4000-8000-000000000019'), 'T5062 …the credit memo''s letter too');
+
+-- 10. nobody calls the helpers (rule 18)
 select tst.ok(not exists (select 1 from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r
                            where p.pronamespace = 'app'::regnamespace
-                             and p.proname in ('fill_contact_language', 'fill_client_language', 'request_language', 'doc_language', 'estimate_doc_language', 'tg_contact_language_source',
+                             and p.proname in ('fill_contact_language', 'client_main_contact', 'tg_invoice_sent_at', 'credit_note_mail', 'fill_client_language', 'request_language', 'doc_language', 'estimate_doc_language', 'tg_contact_language_source',
                                                'tg_estimate_language_to_client', 'tg_lead_people_to_client', 'move_lead_people', 'intake_make_lead')
                              and has_function_privilege(r, p.oid, 'execute')), 'T5062 the helpers are the server''s own');
 rollback;

@@ -6,7 +6,7 @@
  * компании» back by hand: a new estimate from the same Spanish lead is English — the estimate and the invoice have one source.
  */
 const line = require("../estimateLine.cjs");
-const { invRemind } = require("../invoiceMenu.cjs");
+const { invAct, invRemind } = require("../invoiceMenu.cjs");
 const { settle } = require("../settle.cjs");
 
 const KEY = "octo.db.v5";
@@ -75,6 +75,20 @@ exports.run = async (h) => {
   await invRemind(p);
   await h.sheet().getByTestId("remind-text").getByText(/factura/).first().waitFor({ timeout: 8000 });
   await h.shot("invoice-es");
+
+  // the same invoice had it gone BEFORE the request's language came: its message (and PDF) stays English, a reminder is Spanish
+  const s1 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const mark = s1.db.customers.find((c) => c.id === client.id).people[0].languageSourceAt;
+  s1.db.invoices.find((i) => i.id === inv.id).sentAt = new Date(Date.parse(mark) - 86_400_000).toISOString();
+  await h.seed(KEY, s1);
+  await h.go(`/invoice/${inv.id}`);
+  await p.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
+  await invAct(p, "sms");
+  await p.waitForFunction(() => window.__opened.length === 1, null, { timeout: 8000 });
+  const sms = decodeURIComponent((await p.evaluate(() => window.__opened))[0]);
+  h.expect(/^sms:/.test(sms) && /invoice/i.test(sms) && !/factura/i.test(sms), `#5062: an invoice that went before keeps its language: ${sms.slice(0, 160)}`);
+  await invRemind(p);
+  await h.sheet().getByTestId("remind-text").getByText(/factura/).first().waitFor({ timeout: 8000 });
 
   // «как у компании» by hand, then another estimate of the same Spanish lead: English, as the client's invoice
   await h.go(`/lead/${lead.id}`);

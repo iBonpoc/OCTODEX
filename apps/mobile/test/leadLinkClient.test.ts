@@ -54,7 +54,7 @@ vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), back
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import type { DB } from "../src/data/types";
-import { docLanguageFor } from "../src/data/people";
+import { docLanguageFor, estimateLanguage, invoiceLanguage, peopleOf } from "../src/data/people";
 import { makeSeed } from "../src/data/seed";
 
 type Value = { db: DB; mode: string; refresh: () => Promise<void>; [k: string]: unknown };
@@ -273,19 +273,66 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     expect(main().language).toBeUndefined();
     expect(docLanguageFor(d(), { customerId: client.id, leadId: lead.id })).toBe(docLanguageFor(d(), { customerId: client.id }));
   });
-  it("#5062: a request of a client who came with it (linked, the client without a language): sending its estimate gives the client the language", async () => {
+  /** an estimate of this status whose lead is Spanish and linked already; its client has no language (as before the migration) */
+  const oldLeadEstimate = (d: () => DB, status: string) => {
+    const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
+    const est = d().estimates.find((e) => e.status === "draft" || e.status === "sent")!;
+    Object.assign(lead, { language: "es", people: undefined, contacts: undefined, customerId: est.customerId });
+    Object.assign(est, { leadId: lead.id, status, sentAt: status === "draft" ? undefined : "2026-12-01T18:00:00.000Z" });
+    const customer = () => d().customers.find((c) => c.id === est.customerId)!;
+    Object.assign(customer(), { people: undefined });
+    expect(docLanguageFor(d(), { customerId: est.customerId })).toBe("en");
+    return { id: est.id, customerId: est.customerId, main: () => customer().people?.[0], now: () => d().estimates.find((e) => e.id === est.id)! };
+  };
+  it("#5062: the estimate of a linked Spanish lead goes from a draft: the client gets the language", async () => {
     const r = await demo();
     const d = () => valueOf(r).db;
-    const est = d().estimates.find((e) => e.status === "draft" || e.status === "sent")!;
-    const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
-    Object.assign(lead, { language: "es", people: undefined, contacts: undefined, customerId: est.customerId });
-    Object.assign(est, { leadId: lead.id });
-    expect(docLanguageFor(d(), { customerId: est.customerId })).toBe("en");
-    call(r, "sendEstimate", est.id);
+    const e = oldLeadEstimate(d, "draft");
+    call(r, "sendEstimate", e.id);
     await settle();
-    expect(d().estimates.find((e) => e.id === est.id)!.status).toBe("sent");
-    expect(docLanguageFor(d(), { customerId: est.customerId })).toBe("es");
-    expect(d().customers.find((c) => c.id === est.customerId)!.people![0]).toMatchObject({ language: "es", languageSource: "request" });
+    expect(e.now().status).toBe("sent");
+    expect(e.main()).toMatchObject({ language: "es", languageSource: "request" });
+    expect(docLanguageFor(d(), { customerId: e.customerId, sentAt: e.now().sentAt })).toBe("es");
+  });
+  it("#5062: …sent again (it went before): the server writes nothing on the client, nor does the phone — the estimate itself stays Spanish", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const e = oldLeadEstimate(d, "sent");
+    call(r, "sendEstimate", e.id);
+    await settle();
+    expect(e.now()).toMatchObject({ status: "sent", sentAt: "2026-12-01T18:00:00.000Z" });
+    expect(e.main()?.language).toBeUndefined();
+    expect(e.main()?.languageSource).toBeUndefined();
+    expect(estimateLanguage(d(), e.now())).toBe("es");
+  });
+  it.each(["draft", "sent"])("#5062: signed on site (%s): the client keeps the language they signed in", async (status) => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const e = oldLeadEstimate(d, status);
+    call(r, "signEstimate", e.id, "M0 0 L10 10");
+    await settle();
+    expect(e.now().status).toBe("awaiting_countersign");
+    expect(e.main()).toMatchObject({ language: "es", languageSource: "request" });
+    expect(docLanguageFor(d(), { customerId: e.customerId })).toBe("es");
+  });
+  it("#5062: signed on site already — signing again writes nothing on the client (the status stays, as on the server)", async () => {
+    const r = await demo();
+    const e = oldLeadEstimate(() => valueOf(r).db, "awaiting_countersign");
+    call(r, "signEstimate", e.id, "M0 0 L10 10");
+    await settle();
+    expect(e.main()?.language).toBeUndefined();
+  });
+  it("#5062: this phone's clock runs behind the server's: an invoice made now is still in the client's language", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const job = d().jobs.find((j) => j.customerId && j.amountCents > 100 && !j.cancelledAt && !d().invoices.some((i) => i.jobId === j.id))!;
+    const customer = d().customers.find((c) => c.id === job.customerId)!;
+    const mark = new Date(Date.now() + 10 * 60_000).toISOString(); // the server's «now», ten minutes ahead of the phone's
+    Object.assign(customer, { people: [{ ...peopleOf(customer)[0]!, language: "es", languageSource: "request", languageSourceAt: mark }] });
+    call(r, "issueInvoice", job.id, "progress", 100, "Progress");
+    await settle();
+    const inv = d().invoices.find((i) => i.jobId === job.id)!;
+    expect(invoiceLanguage(d(), inv)).toBe("es");
   });
   it("«Это он» on a lead of another name still links it (by hand)", async () => {
     const r = await demo();

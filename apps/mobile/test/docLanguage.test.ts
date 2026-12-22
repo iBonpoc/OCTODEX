@@ -1,6 +1,6 @@
 /** The language of what goes to a client (founder's rule 05.11.2026, docs/specs/07 §2.1): person → client → lead → company → en. */
 import { describe, expect, it } from "vitest";
-import { docLanguageFor, estimateLanguage, peopleByCustomer, withLanguageSource, withRequestLanguage } from "../src/data/people";
+import { docLanguageFor, estimateLanguage, goesAt, invoiceLanguage, invoiceRemindLanguage, peopleByCustomer, withLanguageSource, withRequestLanguage } from "../src/data/people";
 import { leadReplyDraft } from "../src/features/leads";
 import { tFor, translate } from "../src/i18n/translate";
 import { makeSeed } from "../src/data/seed";
@@ -63,6 +63,19 @@ describe("#5062: one client — one language (the same cases as the server's T50
     expect(estimateLanguage(d, { customerId: "c1", leadId: "Lq", sentAt: before })).toBe("en");
     // …the estimate that went in Spanish from its own lead stays Spanish
     expect(estimateLanguage(world({ language: "es", languageSource: "request", languageSourceAt: T }), { customerId: "c1", leadId: "Lq", sentAt: before })).toBe("es");
+  });
+  it("an invoice that went before the request's language stays in its own; a reminder of it is a new message — in the client's language of today", () => {
+    const d = world({ language: "es", languageSource: "request", languageSourceAt: T });
+    const inv = (sentAt?: string) => ({ ...d.invoices[0]!, customerId: "c1", totalCents: 5000, paidCents: 0, dueDate: before, sentAt });
+    expect([before, T, after, undefined].map((x) => invoiceLanguage(d, inv(x)))).toEqual(["en", "es", "es", "es"]);
+    expect([before, T, after].map((x) => invoiceRemindLanguage(d, inv(x)))).toEqual(["es", "es", "es"]);
+  });
+  it("a document made on this phone now goes after all the phone knows: never before the server's mark of the language", () => {
+    const d = world({ language: "es", languageSource: "request", languageSourceAt: T });
+    expect(goesAt(d, "c1", before)).toBe(T);
+    expect(goesAt(d, "c1", after)).toBe(after);
+    expect(goesAt(world({ language: "es" }), "c1", before)).toBe(before);
+    expect(goesAt(d, undefined, before)).toBe(before);
   });
   it("«как у компании» by hand: the lead's language does not come back through its estimate; one sent before stays", () => {
     const d = world({ languageSource: "company", languageSourceAt: T });
