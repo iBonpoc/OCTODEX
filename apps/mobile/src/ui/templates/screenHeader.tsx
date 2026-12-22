@@ -27,7 +27,7 @@ import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitBoxWidth, fitKey, fitLines, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitLines, foldStage, natFor, roomFor, frameNow, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -159,7 +159,7 @@ function useLook<S extends object>(pick: (f: HeaderFrame, clip: number) => S, de
   const cut = !!ctx?.clip;
   return useAnimatedStyle(() => {
     const at = held.value >= 0 ? held.value : y.value;
-    const f = reduce ? reducedFrame(kind, fade.value) : headerFrame(kind, at, false, kind === "object" ? room.value : undefined);
+    const f = frameNow(kind, at, reduce, fade.value, kind === "object" ? room.value : undefined);
     return pick(f, cut ? bigClip(at) : 0);
   }, [kind, reduce, cut, ...deps]);
 }

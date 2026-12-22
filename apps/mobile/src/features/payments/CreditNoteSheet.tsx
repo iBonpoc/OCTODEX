@@ -218,6 +218,8 @@ export function CreditNoteSheet({
           {!next ? (
             <Labeled label={t("cn.amount", { max: money(max) })}>
               <MoneyField
+                // #5051: another invoice or payment — the field starts again with its sum, also when it held a wrong text
+                key={`${way}:${target}:${source ?? ""}`}
                 cents={amount}
                 onBad={setBadAmount}
                 onChange={(c) => {

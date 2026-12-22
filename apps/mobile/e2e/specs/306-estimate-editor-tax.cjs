@@ -33,7 +33,7 @@ exports.run = async (h) => {
   h.expect((await rate.inputValue()) === "8.875", "the rate keeps three decimals (8.875)");
   // not a rate: nothing changes, the field says what to write; leaving it shows the rate that is saved
   await rate.fill("abc");
-  await tid("est-tax-bad").getByText("Впишите ставку, например 10.25").waitFor({ timeout: 3000 }); // DS §8.7а: under the row
+  await tid("est-tax-bad").getByText("Осталось 8.875 %. От 0 до 100 %").waitFor({ timeout: 3000 }); // DS §8.7а: under the row
   await rate.blur();
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "8.875", null, { timeout: 3000 });
   h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "no sheet: the tax is set in its row");
@@ -48,6 +48,13 @@ exports.run = async (h) => {
   await h.expectText(/Итого(?: · налог \$[\d,.]+)?[ |]*\$97\.99/, "the total agrees");
 
   // saved: the next estimate offers «как в прошлой»
+  await tid("ue-save").click();
+  // #5051: «abc» of the rate was left and never looked at again — the first press leads there and says what is kept, the next one saves
+  await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="est-tax-rate"]'), null, { timeout: 4000 });
+  h.expect(/\/estimate\/new/.test(p.url()), "the press stops once: the rate that was not taken is shown first");
+  // a press sooner than 0.7 s after the cursor came is a double press, not an answer
+  const cameAt = await p.evaluate(() => performance.now());
+  await p.waitForFunction((t) => performance.now() - t >= 800, cameAt, { timeout: 4000 });
   await tid("ue-save").click();
   await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates ?? []).some((e) => e.customerId === "c2" && e.doc?.settings?.tax?.ratePpm === 88750), DB_KEY, { timeout: 8000 });
   const saved = (await h.db()).estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);

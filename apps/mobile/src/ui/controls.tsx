@@ -1063,8 +1063,10 @@ export function TextField({
     </View>
     {shownError ? (
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessibilityLiveRegion="polite" testID={tid ? `${tid}-error` : undefined}>
-        <Icon name="alert" s={sizes.iconSm} color={c.status.bad.text} />
-        <T v="caption" tone="bad">
+        <View>
+          <Icon name="alert" s={sizes.iconSm} color={c.status.bad.text} />
+        </View>
+        <T v="caption" tone="bad" style={{ flexShrink: 1, minWidth: 0 }}>
           {shownError}
         </T>
       </View>

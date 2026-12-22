@@ -10,6 +10,7 @@ import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { TextField } from "@/ui/controls";
 import { formatBps } from "@/ui/numberInput";
+import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
 import { readMarkup } from "@/features/companyMarkupText";
 export { markupPct } from "@/features/companyMarkupText";
 import { HelpButton } from "@/ui/overlays";
@@ -69,7 +70,7 @@ export function MarkupInput({ bps, onChange, label, testID, onBad, error, invali
       placeholder=""
       suffix={emptyWord && text.trim() === "" ? emptyWord : "%"}
       testID={testID}
-      error={bad ? t("num.bad.percent") : error}
+      error={bad ? (readMarkup(text, maxBps).over ? t("num.bad.over", { max: (maxBps ?? CATALOG_MARKUP_MAX_BPS) / 100 }) : t("num.bad.percent")) : error}
       invalid={invalid}
       onChangeText={(v) => {
         setText(v);

@@ -1,7 +1,7 @@
 /**
  * e2e 3325 — a wrong number is said, never cut or misread (#3325), every view, by testID:
  * - the estimate's totals rows: a discount of 150 % does not become 100 % — the sum stays, the words are under the row; leaving the
- *   field shows the saved percent; the same for the deposit; «0,500» in «$» is not $500;
+ *   field shows the saved percent and the words say it («Осталось 10 %», #5051); the same for the deposit; «0,500» in «$» is not $500;
  * - typed key by key: 1 and 15 on the way to «150» do not stay as the value (discount, deposit, tax);
  * - 100 % is still right;
  * - a supplier's purchase tax: 150 % and «1e5» are said under the field and «Сохранить» does not save; «8,25» is 8.25 %; the cross
@@ -35,12 +35,12 @@ exports.run = async (h) => {
     h.expect((await totals.sumIs(h, row, sum10)) === sum10, `${row}: 10 % is ${sum10}`);
     // key by key, as a person types: 1 and 15 are right on the way, «150» is not — none of them may stay
     await typeOver(`${field}-pct`, "150");
-    await tid(bad).getByText("Введите процент, например 8.25").waitFor({ timeout: 3000 });
+    await tid(bad).getByText("Осталось 10 %. Не больше 100 %").waitFor({ timeout: 3000 });
     h.expect((await totals.sumIs(h, row, sum10)) === sum10, `${row}: 150 % is not cut to 100 % — the sum stays ${sum10} (not 15 %)`);
     await h.shot(bad);
     await input(`${field}-pct`).blur();
     await shows(`${field}-pct`, "10");
-    await gone(bad);
+    await tid(bad).getByText("Осталось 10 %").waitFor({ timeout: 3000 }); // #5051: left — the words stay and say what is kept
     h.expect((await totals.sumOf(h, row)) === sum10, `${row}: left — still 10 %`);
     // digits put before the number, not after it: 15 on the way does not stay either
     await totals.fill(h, `${field}-pct`, "5");

@@ -15,7 +15,9 @@ describe("unit:companyMarkupUi — the markup typed", () => {
   it("unfinished waits; a word or above 1000 % is an error", () => {
     expect(readMarkup("12,").unfinished).toBe(true);
     expect(readMarkup("abc").bad).toBe(true);
-    expect(readMarkup("1001").bad).toBe(true);
+    expect(readMarkup("1001")).toMatchObject({ bad: true, over: true });
+    expect(readMarkup("abc").over).toBeUndefined();
+    expect(readMarkup("17,500")).toEqual({ bps: 1750, bad: false }); // #5051: the comma of a percent is the decimal
   });
   it("shown in the US format", () => {
     expect(markupPct(1500)).toBe("15%");
