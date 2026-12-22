@@ -29,8 +29,9 @@ exports.run = async (h) => {
 
   // С1: another person's job
   await seed(true);
-  const field = await vis("expense-job").innerText();
-  h.expect(/Общий расход/.test(field), `«Общий расход» by default (${field})`);
+  // the only choice left: a segment, its options are `expense-job-<key>` (more choices or long names — a field with a menu, `expense-job`)
+  const offered = await p.locator('[data-testid^="expense-job"]').locator("visible=true").allInnerTexts();
+  h.expect((await vis("expense-job-none").getAttribute("aria-checked", { timeout: 3000 }).catch(() => null)) === "true", `«Общий расход» by default (${offered.join(" | ")})`);
   h.expect(!(await p.locator("body").innerText()).includes(title), "another person's job is not offered");
   h.expect(/другого продавца/.test(await vis("expense-job-foreign").innerText()), "the form says why the job is not there");
   await h.shot("foreign");
