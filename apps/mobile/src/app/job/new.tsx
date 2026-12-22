@@ -6,7 +6,9 @@ import { haptics } from "@/ui/haptics";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ID } from "@/data/types";
-import { useI18n, type DictKey } from "@/i18n";
+import { peopleOf } from "@/data/people";
+import { DocLanguageField } from "@/features/client/DocLanguageField";
+import { useI18n, type DictKey, type DocLang } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { Labeled } from "@/features/fields";
 import { canCreateJob, canDateNewJob, servable } from "@/features/newJob";
@@ -52,6 +54,8 @@ export default function NewJob() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
+  // #5046 (rule 7): not picked — the company's, and nothing is written on the person
+  const [lang, setLang] = useState<DocLang>();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const types = (db.jobTypes ?? []).filter((x) => !x.archivedAt).sort((a, b) => a.position - b.position);
@@ -66,7 +70,7 @@ export default function NewJob() {
   // #2354 (#2010): «назад» (the header's, a swipe, the system or browser back) with something typed or chosen asks first; a save
   // is not a loss — it lifts the guard before it leaves
   const typed = [name, phone, email, address, city, title, description].some((x) => x.trim().length > 0);
-  const dirty = !saved && (typed || customerId !== preset?.id || !!jobTypeId || !!categoryId || when === "date");
+  const dirty = !saved && (typed || customerId !== preset?.id || (customerId === NEW && !!lang) || !!jobTypeId || !!categoryId || when === "date");
   // #4661 PR-3: the question's «Сохранить» is this form's own «Создать» (a missing field — the form stays)
   const guard = useLeaveGuard({ dirty, back, save: () => save() });
 
@@ -109,6 +113,11 @@ export default function NewJob() {
       const sourceId = db.sources.find((x) => x.active && x.name === "Referral")?.id ?? db.sources[0]?.id ?? "";
       const r = store.addCustomer({ name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, sourceId, address: address.trim(), city: city.trim() });
       undos.push(r.undo);
+      if (lang) {
+        // #5046: the language of the new client's documents — on its main person, as the client form does (#2897)
+        const made = { id: r.id, name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, sourceId, balanceCents: 0 };
+        undos.push(store.saveCustomerPeople(r.id, peopleOf(made).map((x) => ({ ...x, language: lang })), null));
+      }
       cid = r.id;
       pid = r.propertyId;
     } else if (newAddress && cid) {
@@ -174,6 +183,7 @@ export default function NewJob() {
           <Labeled label={t("co.email")}>
             <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" />
           </Labeled>
+          <DocLanguageField testID="job-new-lang" value={lang} onChange={setLang} />
           <Button label={t("job3.new.pickInstead")} size="sm" variant="ghost" onPress={() => setPicker(true)} />
         </FieldGroup>
       ) : (

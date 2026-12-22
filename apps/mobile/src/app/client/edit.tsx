@@ -5,7 +5,8 @@ import { offerNewClient, splitTyped } from "@/features/estimate/newClientHandoff
 import { useStore } from "@/data/store";
 import { companyState } from "@/features/companySetup";
 import type { BillingAddress, PhoneLabel } from "@/data/types";
-import { DOC_LANG_LABEL, DOC_LANGS, type DocLang } from "@/i18n/translate";
+import type { DocLang } from "@/i18n/translate";
+import { DocLanguageField } from "@/features/client/DocLanguageField";
 import { useI18n } from "@/i18n";
 import { Labeled } from "@/features/fields";
 import { SourceSheet } from "@/features/lead/SourcePicker";
@@ -271,15 +272,7 @@ export default function EditClient() {
           opens="list"
         />
         {/* #2897: the tech's add_customer takes no language (#4515) — his form has no such field */}
-        {creating && !tech ? (
-          <SelectField<DocLang>
-            testID="client-lang"
-            label={t("client.f.docLang")}
-            value={lang ?? store.db.company?.docLanguage ?? "en"}
-            items={DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))}
-            onChange={setLang}
-          />
-        ) : null}
+        {creating && !tech ? <DocLanguageField testID="client-lang" value={lang} onChange={setLang} /> : null}
       </FieldGroup>
       {/* outside the block: a sheet is not a row of it */}
       <SourceSheet visible={sourceOpen} value={sourceId} pickOnly={tech} onClose={() => setSourceOpen(false)} onPick={(id) => { setSourceId(id); setSourceOpen(false); }} />
