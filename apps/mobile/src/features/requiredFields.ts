@@ -50,7 +50,7 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     fields: [
       { id: "name", errorKey: "form.req.supName" },
       { id: "email", errorKey: "sup.emailBad" },
-      { id: "tax", errorKey: "num.bad.percent" },
+      { id: "tax", errorKey: "num.bad.percentMax" },
     ],
     e2e: "278-required-fields.cjs",
   },
@@ -71,10 +71,11 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   { file: "client/import.tsx", route: "/client/import", status: "todo", fields: [] },
   { file: "company/checklist/[id].tsx", route: "/company/checklist/[id]", status: "todo", fields: [] },
   { file: "settings/delete-account.tsx", route: "/settings/delete-account", status: "todo", fields: [] },
-  { file: "catalog/[id].tsx", route: "/catalog/[id]", status: "todo", fields: [] },
+  // #5051: the wrong numbers of the card go through the form (the press leads to the field); the name and the cost are not converted yet
+  { file: "catalog/[id].tsx", route: "/catalog/[id]", status: "exempt", fields: [], why: "what is missing (the name, the cost) is said in one place at «Сохранить» (`catalog-need`, design review of #1728); only a text that is not a number leads to its field" },
   { file: "company/[section].tsx", route: "/company/[section]", status: "todo", fields: [] },
   { file: "team.tsx", route: "/team", status: "todo", fields: [] },
-  { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "todo", fields: [] },
+  { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "exempt", fields: [], why: "#5051: only a tax rate that is not a rate leads to its field; the supplier, the lines and the date are still the old way (a disabled button)" },
   // #3717: a phone or an email — the words go under the phone (the first of the two)
   { file: "f/[token].tsx", route: "/f/[token]", status: "done", fields: [{ id: "phone", errorKey: "intake.needContact" }], e2e: "178-lead-intake-page.cjs" },
   { file: "estimate/templates.tsx", route: "/estimate/templates", status: "todo", fields: [] },

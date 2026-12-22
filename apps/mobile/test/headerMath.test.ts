@@ -384,3 +384,16 @@ describe("a page that scrolls less than the header's fold (#4015: the estimate e
     expect(foldRoom("object", 1000 + 32, 820, 32)).toBe(0); // the page grew past the end: the room goes
   });
 });
+
+describe("frameNow — Reduce Motion (#5029)", () => {
+  it("an editor's plate comes as soon as the page goes under it; a root and an object follow the fade", async () => {
+    const { frameNow, headerFrame, reducedFrame } = await import("../src/ui/templates/headerMath");
+    expect(frameNow("editor", 0, true, 0).plate).toBe(0);
+    expect(frameNow("editor", 1, true, 0).plate).toBe(1);
+    expect(frameNow("editor", 300, false, 0)).toEqual(headerFrame("editor", 300));
+    for (const kind of ["root", "object"] as const) {
+      expect(frameNow(kind, 300, true, 0.5)).toEqual(reducedFrame(kind, 0.5));
+      expect(frameNow(kind, 30, false, 0)).toEqual(headerFrame(kind, 30));
+    }
+  });
+});

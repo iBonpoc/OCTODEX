@@ -192,10 +192,13 @@ describe("unit:suppliers — the purchase tax as typed (#3325)", () => {
     expect(readSupplierTax(" ")).toEqual({ ok: true, bps: undefined });
   });
   it("above 100 %, an exponent, two commas, a third decimal — an error, never a quiet cut or rounding", () => {
-    for (const s of ["150", "100.01", "1e5", "1,5,0", "-5", "abc", "8.875", "0,500", "."]) expect(readSupplierTax(s), s).toEqual({ ok: false });
+    for (const s of ["1e5", "1,5,0", "-5", "abc", "8.875", "8,875", "."]) expect(readSupplierTax(s), s).toEqual({ ok: false, over: false });
+    // #5051: past the ceiling — the words say the ceiling
+    for (const s of ["150", "100.01"]) expect(readSupplierTax(s), s).toEqual({ ok: false, over: true });
+    expect(readSupplierTax("0,500")).toEqual({ ok: true, bps: 50 });
   });
   it("an unfinished «12,» is the number before the comma (as NumberField reads it on leaving)", () => {
     expect(readSupplierTax("12,")).toEqual({ ok: true, bps: 1200 });
-    expect(readSupplierTax("150,")).toEqual({ ok: false });
+    expect(readSupplierTax("150,")).toEqual({ ok: false, over: true });
   });
 });

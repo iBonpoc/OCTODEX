@@ -10,7 +10,7 @@ import { IconButton, StatusChip, TextField, Toggle } from "@/ui/controls";
 import { Menu, type MenuItem } from "@/ui/overlays";
 import { NumberField } from "@/ui/numberField";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
-import { useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
+import { FieldError, useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { RowView } from "@/ui/surfaces";
 import { lineMarks } from "@/features/estimateDoc";
@@ -104,6 +104,8 @@ export interface LineRowProps {
   /** #4454: from 820 (the problem banners are one line, their words only for the screen reader) — the open line says what to do
    *  under the field with the problem — only in the line a banner opened (`revealAt`) */
   problemHints?: boolean;
+  /** #5051: this line's number stopped «Отправить» / «Готово» — «Не отправлено — проверьте цену», over its number fields */
+  stopNote?: string;
   /** #2424: `false` — the list draws the hidden line's dashed frame around the whole row with its «≡» (`SortableList rowFrame`) */
   frame?: boolean;
 }
@@ -391,6 +393,7 @@ function LineRowView(p: LineRowProps) {
       ) : null}
       <TextField type="title" value={l.name} onChangeText={(v) => p.api.change(l.id, { name: v })} placeholder={t("ue.lineName")} label={t("ue.lineName")} field={f("name")} autoFocus={p.autoFocus === "name"} testID={`est-name-${l.id}`} />
       <TextField type="note" rows={1} value={l.description ?? ""} onChangeText={(v) => p.api.change(l.id, { description: v || undefined })} placeholder={t("est2.row.descHint")} label={t("ue.lineDesc")} />
+      <FieldError text={p.stopNote} testID={`est-stop-${l.id}`} />
       {/* one row «Кол-во · Ед. · Цена за ед.» (the founder: «в одной строке», narrow fields) */}
       <RowView style={{ alignItems: "flex-start" }}>
         <View style={{ width: component.estRow.qty }}>

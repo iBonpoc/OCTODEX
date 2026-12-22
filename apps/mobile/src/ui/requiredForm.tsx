@@ -173,13 +173,16 @@ export function useRequiredForm(): RequiredForm {
 }
 
 /** «что вписать» under a field that is not a TextField / SelectField (a source picker, a chip group): alert + text */
-export function FieldError({ text, testID }: { text?: string; testID?: string }) {
+export function FieldError({ text, testID, quiet }: { text?: string; testID?: string; /** #5051: seen and passed — the same line without the red (its height stays, nothing moves) */ quiet?: boolean }) {
   const { c } = useTheme();
   if (!text) return null;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessibilityLiveRegion="polite" testID={testID}>
-      <Icon name="alert" s={size.iconSm} color={c.status.bad.text} />
-      <T v="caption" tone="bad">
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessibilityLiveRegion="polite" testID={testID} {...((quiet ? { dataSet: { quiet: "true" } } : {}) as object)}>
+      {/* a long text wraps; the icon keeps its size */}
+      <View>
+        <Icon name={quiet ? "info" : "alert"} s={size.iconSm} color={quiet ? c.mut : c.status.bad.text} />
+      </View>
+      <T v="caption" tone={quiet ? "mut" : "bad"} style={{ flexShrink: 1, minWidth: 0 }}>
         {text}
       </T>
     </View>
