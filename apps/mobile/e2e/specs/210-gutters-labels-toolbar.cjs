@@ -68,6 +68,10 @@ exports.run = async (h) => {
     await sheetGone(p);
   }
 
+  // #4789 (founder 19.12, DS §2.2а): a word's plate on the drawing — a rounded square of its own role, never a capsule
+  const plates = await svg().locator('[id^="lbl-"] rect').evaluateAll((rs) => rs.map((r) => ({ rx: Number(r.getAttribute("rx")), h: Number(r.getAttribute("height")) })));
+  h.expect(plates.length > 0 && plates.every((q) => q.rx > 0 && q.rx * 4 <= q.h), `label plates are rounded squares, not capsules: ${JSON.stringify(plates)}`);
+
   // the corner's chip → the corner sheet; make it inside, the splash guard on → its mark; off → gone
   const chip = svg().locator('[id^="lbl-corner:"]').first();
   await p.mouse.click(...(await centre(chip)));
