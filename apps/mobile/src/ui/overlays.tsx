@@ -1020,7 +1020,8 @@ function HelpMark({ title, onPress, testID }: { title: string; onPress: () => vo
           height: s,
           borderRadius: radius.checkbox,
           borderWidth: 1,
-          borderColor: c.bd,
+          // #5029: the field's frame — 3:1 against the ground (the hairline `bd` on `surf2` was lost in the light theme)
+          borderColor: c.bdField,
           backgroundColor: c.surf2,
           alignItems: "center",
           justifyContent: "center",
