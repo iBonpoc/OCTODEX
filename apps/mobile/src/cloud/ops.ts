@@ -759,6 +759,8 @@ export function jobSetWas(cols: Record<string, string | boolean | number | null>
   return { set, was };
 }
 
+/** #2009: the hint of an expense's edit the server does not allow (REJECT_REASONS: the card's words) */
+const EXPENSE_NOT_ALLOWED = "expense_not_allowed";
 /** #2009: expense.update → the expenses columns; a field that is not in the edit is not sent */
 export function expenseCols(e: ExpenseEdit): Record<string, string | number | null> {
   const cols: Record<string, string | number | null> = {};
@@ -1634,12 +1636,16 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         else q = q.eq(col, old);
       }
       const { data, error, status } = await q.select("id");
-      if (error) return run(Promise.resolve({ error, status }));
+      // the server's «not allowed» (the policy, the job's or the columns' guard) — with the card's own words for it
+      if (error) return run(Promise.resolve({ error: error.code === "42501" && !error.hint ? { ...error, hint: EXPENSE_NOT_ALLOWED } : error, status }));
       if (data?.length) return;
-      // no such row: this very edit is there already (its answer was lost, the queue sends it again) — or it is not ours to write
-      const { data: now } = await read(supabase.from("expenses").select("job_id, vendor, category, amount_cents").eq("id", op.id).eq("company_id", c).is("deleted_at", null).maybeSingle());
+      // no row written: this very edit is there already (its answer was lost, the queue sends it again), another phone changed or
+      // deleted the expense — or the server shows this person no such expense. The last one is «no rights», not «changed»: a person
+      // switched off meanwhile keeps his edit in the queue (#1633 A2, isAccessDenied), so it must not look like a conflict
+      const { data: now } = await read(supabase.from("expenses").select("job_id, vendor, category, amount_cents, deleted_at").eq("id", op.id).eq("company_id", c).maybeSingle());
       const row = now as Record<string, unknown> | null;
-      if (row && Object.entries(set).every(([col, v]) => (row[col] ?? null) === v)) return;
+      if (!row) throw new PermanentError("the expense is not this person's to change", 403, "42501", EXPENSE_NOT_ALLOWED);
+      if (!row.deleted_at && Object.entries(set).every(([col, v]) => (row[col] ?? null) === v)) return;
       throw new PermanentError("the expense was changed on another phone", 409, "40001", "row_version_conflict");
     }
     case "expense.add": {

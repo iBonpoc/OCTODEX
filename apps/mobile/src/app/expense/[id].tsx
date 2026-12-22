@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import type { Expense, ExpenseCategory, Photo } from "@/data/types";
-import { canEditExpense, expenseChanges, expenseEditJobs } from "@/features/expenseEdit";
+import { canEditExpense, expenseChanges, expenseEditJobs, expenseExit } from "@/features/expenseEdit";
 import { expenseAmountCents } from "@/features/expenseAmount";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { expenseVendors } from "@/features/suppliers";
@@ -30,16 +30,17 @@ const OWN = "__own__";
  * correct it (features/expenseEdit): for the others there is no such screen, as for an expense that is gone.
  */
 export default function ExpenseScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, jobId } = useLocalSearchParams<{ id: string; jobId?: string }>();
   const { t } = useI18n();
   const { db, role } = useStore();
   const help = useHelp("expense");
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/money"));
   const x = db.expenses.find((e) => e.id === id);
+  const exit = expenseExit(role, db, jobId ?? x?.jobId);
+  const back = () => (router.canGoBack() ? router.back() : router.replace(exit.href as Href));
   if (!x || !canEditExpense(role, db, x))
     return (
       <Screen title={t("exp.one")} back={back} help={help}>
-        <NotFound testID="expense-not-found" title={t("exp.notFound")} listLabel={t("exp.toList")} onList={() => router.replace("/money")} />
+        <NotFound testID="expense-not-found" title={t("exp.notFound")} listLabel={t(exit.label)} onList={() => router.replace(exit.href as Href)} />
       </Screen>
     );
   return <ExpenseForm key={x.id} x={x} back={back} />;
@@ -60,6 +61,8 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
   const [ownVendor, setOwnVendor] = useState(false);
   const [category, setCategory] = useState(x.category);
   const [jobId, setJobId] = useState(x.jobId);
+  // two quick taps are one save: the second would take the toast's «Вернуть» away
+  const saved = useRef(false);
 
   // an untouched sum stays as it is, also one the field cannot read back (a supplier's credit is below zero)
   const cents = amount === openedText ? opened.amountCents : expenseAmountCents(amount);
@@ -80,6 +83,8 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
   ];
   const save = () =>
     form.submit(missing, () => {
+      if (saved.current) return;
+      saved.current = true;
       if (Object.keys(edit).length) {
         const undo = store.updateExpense(x.id, edit, was);
         toast.show(store.online ? t("exp.edited", { amount: money(cents) }) : t("offline.queued"), undo);
@@ -123,8 +128,10 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
           items={[{ key: NONE, label: t("exp.noJob"), top: true }, ...jobs]}
         />
         {/* in the content, not the header's state line: that one is only on a phone */}
-        <View testID="expense-by">
-          <T v="caption" tone="mut">{t("exp.by", { who: [memberName(db, x.memberId, t), day(x.at)].filter(Boolean).join(" · ") })}</T>
+        <View>
+          {receipt.length ? null : <View testID="expense-no-receipt"><T v="caption" tone="mut">{t("card.tag.noReceipt")}</T></View>}
+          <View testID="expense-by"><T v="caption" tone="mut">{t("exp.by", { who: [memberName(db, x.memberId, t), day(x.at)].filter(Boolean).join(" · ") })}</T></View>
+          {x.updatedAt ? <View testID="expense-changed-by"><T v="caption" tone="mut">{t("exp.changedBy", { who: [memberName(db, x.updatedBy, t), day(x.updatedAt)].filter(Boolean).join(" · ") })}</T></View> : null}
         </View>
       </FieldGroup>
     </EditorScreen>

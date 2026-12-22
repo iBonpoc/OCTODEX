@@ -8,7 +8,8 @@ import { realJob } from "@/cloud/inspectionBridge";
 import { findJob } from "@/data/jobs";
 import type { DB, Expense, ExpenseEdit, ID, Role } from "@/data/types";
 import { isAssigned } from "@/features/schedule";
-import { canSeeProfit } from "@/nav/roles";
+import type { DictKey } from "@/i18n";
+import { canOpen, canSeeProfit } from "@/nav/roles";
 import { meIsSub } from "@/nav/sections";
 
 export const canEditExpense = (role: Role, db: Pick<DB, "me" | "members">, x: Pick<Expense, "memberId">): boolean =>
@@ -37,6 +38,29 @@ export function expenseEditJobs(db: Pick<DB, "jobs" | "cancelledJobs" | "visits"
       return { key: j.id, label: [j.number, j.title].filter(Boolean).join(" · ") || (client ?? hidden), ...(client ? { subtitle: client } : {}) };
     });
   return now && !current ? [{ key: now, label: hidden }, ...named] : named;
+}
+
+/** where «Расход не найден» leads: «Расходы» for who may open them, else the job it was opened from, else «Главная» (rule 33) */
+export function expenseExit(role: Role, db: Pick<DB, "jobs" | "cancelledJobs">, jobId: ID | null | undefined): { href: string; label: DictKey } {
+  if (canOpen(role, "/money")) return { href: "/money", label: "exp.toList" };
+  return jobId && findJob(db, jobId) ? { href: `/job/${jobId}`, label: "exp.toJob" } : { href: "/", label: "empty.home" };
+}
+
+type Say = (k: DictKey, p?: Record<string, string | number>) => string;
+/**
+ * The card «Правка расхода не сохранена»: every field the person changed and the value they gave it. What the expense already
+ * holds (they entered it again, or another phone put the same) is not named — there is nothing left to do about it.
+ */
+export function expenseRejectedLines(db: Pick<DB, "expenses" | "jobs" | "cancelledJobs">, id: ID, edit: ExpenseEdit, t: Say, money: (cents: number) => string): string[] {
+  const x = db.expenses.find((e) => e.id === id);
+  const job = edit.jobId ? findJob(db, edit.jobId) : undefined;
+  const words: Record<keyof ExpenseEdit, () => string> = {
+    amountCents: () => t("exp.rej.amount", { v: money(edit.amountCents!) }),
+    vendor: () => t("exp.rej.vendor", { v: edit.vendor || "—" }),
+    category: () => t("exp.rej.category", { v: t(`exp.cat.${edit.category!}`) }),
+    jobId: () => t("exp.rej.job", { v: edit.jobId ? (job && [job.number, job.title].filter(Boolean).join(" · ")) || t("exp.jobHidden") : t("exp.noJob") }),
+  };
+  return (["amountCents", "vendor", "category", "jobId"] as const).filter((k) => edit[k] !== undefined && !(x && x[k] === edit[k])).map((k) => words[k]());
 }
 
 /** what the person changed: only the fields that differ from what the screen opened with, and what those held */

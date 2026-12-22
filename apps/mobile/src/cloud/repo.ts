@@ -891,6 +891,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     amountCents: n(x.amount_cents),
     at: s(x.created_at),
     memberId: s(x.created_by),
+    ...correctedOf(x),
     // #1538: the receipt in the cloud — taken (its picture on another phone with #1080) or refused; one still on its way
     // to the cloud is not «есть чек» yet (its phone keeps its own copy, keepReceiptLocal)
     ...receiptOf(x.receipt_file_id),
@@ -1097,6 +1098,12 @@ export function deletedMembers(rows: readonly Row[], known: ReadonlySet<string> 
 
 /** РС-10: catalog_items.sku / barcode / product_url / service_category_id and who made and changed it → the item's
  *  fields; absent or empty — left out */
+/** #2009: who corrected an expense, and when: the server stamps updated_* as created_* on the insert, so a later time is a change */
+export function correctedOf(r: Row): Pick<Expense, "updatedAt" | "updatedBy"> {
+  if (!r.updated_at || !r.updated_by || Date.parse(String(r.updated_at)) <= Date.parse(String(r.created_at))) return {};
+  return { updatedAt: String(r.updated_at), updatedBy: String(r.updated_by) };
+}
+
 export function catalogCardFromRow(r: Row): Pick<CatalogItem, "sku" | "barcode" | "productUrl" | "serviceCategoryId" | "createdAt" | "createdBy" | "updatedAt" | "updatedBy"> {
   const str = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : undefined);
   const out: ReturnType<typeof catalogCardFromRow> = {};

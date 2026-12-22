@@ -1779,6 +1779,9 @@ describe("unit:storeSync — a money change the server refused stays visible (do
     undo();
     await wait(300);
     expect(st().db.expenses[0]).toMatchObject({ vendor: "Depot", amountCents: 1200 });
+    // the same edit once more: no second op (the ops below), nothing for its «Вернуть» to take back
+    st().updateExpense(id, { amountCents: 1200 }, { amountCents: 12000 });
+    await wait(300);
     const ops = (stored() as unknown as { op: object }[]).map((x) => x.op);
     expect(ops).toMatchObject([{ k: "expense.add", id }, { k: "expense.update", id, set: { amountCents: 1200 }, was: { amountCents: 12000 } }]);
     expect(server.sends).toEqual([]);
@@ -1810,7 +1813,34 @@ describe("unit:storeSync — a money change the server refused stays visible (do
     }
     await wait(300);
     expect(stored()).toEqual([]);
-    expect(v(r).rejectedOps).toMatchObject([{ reason: "expense_changed_meanwhile", what: "expense", href: "/expense/x-9", amountCents: 1300, labelKey: "exp.rej.edit" }]);
+    expect(v(r).rejectedOps).toMatchObject([{ reason: "expense_changed_meanwhile", what: "expense", href: "/expense/x-9", expenseEdit: { amountCents: 1300 }, labelKey: "exp.rej.edit" }]);
+    expect(v(r).rejectedOps).toHaveLength(1);
+  });
+  it("#2009: «no rights» on an expense's edit — it waits: the membership is read again before any try is spent (red before: dropped at once)", async () => {
+    seedOutbox({ id: "x1", op: { k: "expense.update", id: "x-9", set: { amountCents: 1200 }, was: { amountCents: 12000 } }, at: AGO, tries: 0, owner: u1c1 });
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(Object.assign(refusal(), { hint: "expense_not_allowed" }));
+    await settle();
+    await wait(300);
+    expect(stored().map((x) => x.id)).toEqual(["x1"]);
+    expect(v(r).rejectedOps).toEqual([]);
+  });
+  it("#2009: the server refused the expense itself — its waiting edit is not sent, one card with the sum as it was left", async () => {
+    seedOutbox(
+      { id: "a1", op: { k: "expense.add", id: "x-9", jobId: "j1", vendor: "Depot", category: "materials", amountCents: 12000 }, at: AGO, tries: 4, owner: u1c1 },
+      { id: "x1", op: { k: "expense.update", id: "x-9", set: { amountCents: 1200 }, was: { amountCents: 12000 } }, at: AGO, tries: 0, owner: u1c1 },
+    );
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(Object.assign(new Error("no"), { name: "PermanentError", status: 400, code: "23514" }));
+    await settle();
+    await wait(300);
+    expect(server.sends.map((x) => (x.op as { k: string }).k)).toEqual(["expense.add"]);
+    expect(stored()).toEqual([]);
+    expect(v(r).rejectedOps).toMatchObject([{ id: "a1", what: "expense", href: "/job/j1", amountCents: 1200 }]);
     expect(v(r).rejectedOps).toHaveLength(1);
   });
   it("a refusal before the last try is a try, not a «не записано»", async () => {

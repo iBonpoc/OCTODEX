@@ -3,7 +3,9 @@
  * С1. ДАНО расход $884 с опечаткой на работе. КОГДА открываю его из «Расходов» и ставлю $88.40. ТОГДА в «Расходах» и в расходах работы $88.
  * С1а. a wrong sum and «Другое место…» left empty say why and nothing is saved; the job of no visit today can be chosen.
  * С1б. «Вернуть» on the toast puts the old values back; leaving with a change asks first.
- * С4. the technician: his own expense opens from the visit; another person's — its job, and by the address there is no such screen.
+ * С1в. no receipt — «Без чека»; corrected — «Кто исправил», taken back — not said.
+ * С4. the technician: his own expense opens from the visit; another person's — its job, and by the address there is no such screen: its
+ *     button leads where he may go (the job, else «Главная»), never to «Расходы».
  * Finds things by testID; waits on what it checks.
  */
 const { sheetGone } = require("../sheet.cjs");
@@ -32,6 +34,8 @@ exports.run = async (h) => {
   h.expect((await amount().inputValue()) === "884.00", `the sum as it is (${await amount().inputValue()})`);
   h.expect(/ABC Supply/.test(await vis("expense-vendor").innerText()), "the place as it is");
   h.expect(/Кто внёс: \S/.test(await vis("expense-by").innerText()), "who entered it is said on every width");
+  h.expect(/Без чека/.test(await vis("expense-no-receipt").innerText()), "no receipt — said so");
+  h.expect((await p.getByTestId("expense-changed-by").count()) === 0, "nobody corrected it yet — not said");
   await h.shot("expense");
 
   // С1а: not a sum — said under the field, nothing saved, the screen stays
@@ -43,10 +47,13 @@ exports.run = async (h) => {
   await vis("expense-save").click();
   await saved({ amountCents: 8840, vendor: "ABC Supply", jobId: "j1" });
   await vis("expense-row-x2").waitFor({ timeout: 8000 });
+  const marked = (yes) => p.waitForFunction((y) => !!(JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.expenses ?? []).find((e) => e.id === "x2")?.updatedBy === y, yes, { timeout: 8000 });
+  await marked(true);
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="expense-row-x2"]')].some((e) => e.offsetParent && /−\$88(?!\d)/.test(e.innerText)), null, { timeout: 5000 });
   // С1б: «Вернуть» puts the old sum back
   await p.getByText("Вернуть", { exact: true }).locator("visible=true").first().click();
   await saved({ amountCents: 88400 });
+  await marked(false);
 
   // the job's expenses: the row opens it; the place typed by hand, another kind, a job without a visit today
   await h.go("/job/j1");
@@ -77,6 +84,11 @@ exports.run = async (h) => {
   await h.go(`/job/${other.id}`);
   await vis("job-screen-sections-expenses").click();
   await vis("job-expense-x2").waitFor({ timeout: 8000 });
+  // who corrected it, under who entered it
+  await vis("job-expense-x2").click();
+  await vis("expense-changed-by").waitFor({ timeout: 8000 });
+  h.expect(/Кто исправил: \S/.test(await vis("expense-changed-by").innerText()), "who corrected it");
+  await h.shot("expense-corrected");
   await h.go("/job/j1");
   await vis("job-screen-sections-expenses").click();
   await vis("job-expense-sum").waitFor({ timeout: 8000 });
@@ -89,6 +101,13 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/expense/x2");
   await vis("expense-not-found").waitFor({ timeout: 8000 });
+  await h.shot("expense-not-found-tech");
+  // «Расходы» are not his: the way out is the job it is on, or «Главная» when there is none
+  await vis("expense-not-found-back").getByText("К работе", { exact: true }).click();
+  await p.waitForURL((u) => u.pathname === "/job/j1", { timeout: 8000 });
+  await h.go("/expense/gone");
+  await vis("expense-not-found-back").getByText("На главную", { exact: true }).click();
+  await p.waitForURL((u) => u.pathname === "/visits", { timeout: 8000 });
   await h.go("/visit/v1");
   await vis("visit-expense").click();
   await p.waitForURL((u) => u.pathname === "/job/j1", { timeout: 8000 });

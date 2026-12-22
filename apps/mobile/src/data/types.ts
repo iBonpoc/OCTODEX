@@ -1273,6 +1273,9 @@ export interface Expense {
   receiptPrep?: PrepTry[];
   /** who paid; reimbursements later */
   memberId: ID;
+  /** #2009: the last correction — when and who; both absent while nobody changed it since it was entered */
+  updatedAt?: string;
+  updatedBy?: ID;
 }
 /** #2009: what may be corrected in an expense — only the fields that change (the receipt and who entered it stay) */
 export type ExpenseEdit = Partial<Pick<Expense, "jobId" | "vendor" | "category" | "amountCents">>;

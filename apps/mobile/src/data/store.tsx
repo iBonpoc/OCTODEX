@@ -82,7 +82,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1500,7 +1500,7 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej]);
+            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1563,10 +1563,16 @@ export function StoreProvider({
           if (item.tries + 1 >= MAX_TRIES) {
             // Will never succeed: drop it and reload the truth from the server. A money change is not dropped
             // silently: it stays as «не записано на сервере» until the person says «Понятно» (docs/specs/23 §3)
-            outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+            // #2009: an expense the server refused takes its waiting corrections with it — one card, the expense as it was left
+            const all = withExpenseEdits(outboxRef.current, item, w);
+            for (const g of all.gone) {
+              opPause.current.delete(g.id);
+              deadOps.current.add(g.id);
+            }
+            outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id && !all.gone.includes(x));
             dropped = true;
-            const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej]);
+            const rej = rejectedOf(all.item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
           } else {
             outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
           }
@@ -3004,8 +3010,11 @@ export function StoreProvider({
         );
       },
       updateExpense: (id, edit, was) => {
-        if (!Object.keys(edit).length || !(dbRef.current.expenses ?? []).some((x) => x.id === id)) return NO_UNDO;
-        return mutate("expense.update", (d) => ({ ...d, expenses: d.expenses.map((x) => (x.id === id ? { ...x, ...edit } : x)) }), { k: "expense.update", id, set: edit, was });
+        const x0 = (dbRef.current.expenses ?? []).find((x) => x.id === id);
+        // it is so already (the same edit twice): nothing to write — a second op would leave «Вернуть» half of the way back
+        if (!x0 || (Object.keys(edit) as (keyof ExpenseEdit)[]).every((k) => x0[k] === edit[k])) return NO_UNDO;
+        const mark = { updatedAt: new Date().toISOString(), updatedBy: dbRef.current.me };
+        return mutate("expense.update", (d) => ({ ...d, expenses: d.expenses.map((x) => (x.id === id ? { ...x, ...edit, ...mark } : x)) }), { k: "expense.update", id, set: edit, was });
       },
       payInvoice: (id, method) => {
         const inv = dbRef.current.invoices.find((i) => i.id === id);
