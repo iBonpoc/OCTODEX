@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { docMoney, rowQtyLine, rowSum } from "../src/features/estimate/rowLine";
-import { shownQty } from "../src/features/estimateDoc";
+import { rowPriceTimes } from "../src/features/estimateRows";
 
 describe("rowQtyLine — «кол-во × цена» of a folded line (DS §12.12 №5)", () => {
   it("several — «120 sq ft × $1.50»", () => {
-    expect(rowQtyLine({ quantity: "120", unit: "sq ft", unitPriceCents: 150 }, shownQty)).toBe("120 sq ft × $1.50");
-    expect(rowQtyLine({ quantity: "12", unit: "ea", unitPriceCents: 1213 }, shownQty)).toBe("12 ea × $12.13");
+    expect(rowQtyLine({ quantity: "120", unit: "sq ft", unitPriceCents: 150 })).toBe("120 sq ft × $1.50");
+    expect(rowQtyLine({ quantity: "12", unit: "ea", unitPriceCents: 1213 })).toBe("12 ea × $12.13");
   });
   it("one — «1 flat» (the sum says the price)", () => {
-    expect(rowQtyLine({ quantity: "1", unit: "flat", unitPriceCents: 15000 }, shownQty)).toBe("1 flat");
+    expect(rowQtyLine({ quantity: "1", unit: "flat", unitPriceCents: 15000 })).toBe("1 flat");
+  });
+  it("a length in feet reads as the client's: feet-inches and the price of a foot", () => {
+    expect(rowQtyLine({ quantity: "21.5833", unit: "ft", unitPriceCents: 150 })).toBe("21′ 7″ × $1.50/ft");
+    expect(rowPriceTimes({ quantity: "21.5833", unit: "ft", unitPriceCents: 150 }, docMoney)).toBe("$1.50/ft × 21′ 7″");
+    expect(rowQtyLine({ quantity: "1", unit: "ft", unitPriceCents: 150 })).toBe("1′");
   });
   it("no unit — the number alone", () => {
-    expect(rowQtyLine({ quantity: "3", unit: "", unitPriceCents: 1000 }, shownQty)).toBe("3 × $10.00");
+    expect(rowQtyLine({ quantity: "3", unit: "", unitPriceCents: 1000 })).toBe("3 × $10.00");
   });
   it("the sum with cents", () => {
     expect(rowSum(15000)).toBe("$150.00");
