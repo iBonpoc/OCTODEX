@@ -39,9 +39,7 @@ exports.run = async (h) => {
   // two taps at once are one expense
   await vis("expense-save").evaluate((el) => (el.click(), el.click()));
   await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.expenses ?? []).some((e) => e.amountCents === 5079 && e.jobId === null), DB_KEY, { timeout: 8000 });
-  // the form has left, so both taps were handled and written (the store writes 250 ms later)
-  await p.getByTestId("expense-save").locator("visible=true").first().waitFor({ state: "hidden", timeout: 8000 });
-  await p.waitForTimeout(600);
+  // both taps are in one task, so the first write that has the expense has all of them
   const made = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db.expenses.filter((e) => e.amountCents === 5079).length, DB_KEY);
   h.expect(made === 1, `the expense is in the data, on no job, once (${made})`);
 
