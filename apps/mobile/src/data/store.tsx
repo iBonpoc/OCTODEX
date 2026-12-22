@@ -126,6 +126,7 @@ import {
   type EstimateApproval,
   type EstimateDoc,
   type Expense,
+  type ExpenseEdit,
   type Customer,
   type Lead,
   type LostReason,
@@ -514,6 +515,8 @@ interface StoreCtx {
   payInvoice: (id: ID, method: PaymentMethod) => Undo;
   /** #1558 `receipt`: the picked receipt (`prepPicked`) — a «preparing» one stays on this phone and only its row goes */
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
+  /** #2009: correct an expense — `edit` against what the screen opened with (`was`); nothing changed — nothing is written */
+  updateExpense: (id: ID, edit: ExpenseEdit, was: ExpenseEdit) => Undo;
   signEstimate: (id: ID, path: string) => Undo;
   /** fromClient: paid on the client page → unread notice for the office */
   payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => Undo;
@@ -1491,7 +1494,7 @@ export function StoreProvider({
           // template go now (each was built on this one's version), one card, the truth read again
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
           // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
-          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category") && isRowConflict(e)) {
+          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category" || item.op.k === "expense.update") && isRowConflict(e)) {
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
@@ -2999,6 +3002,10 @@ export function StoreProvider({
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
           { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
         );
+      },
+      updateExpense: (id, edit, was) => {
+        if (!Object.keys(edit).length || !(dbRef.current.expenses ?? []).some((x) => x.id === id)) return NO_UNDO;
+        return mutate("expense.update", (d) => ({ ...d, expenses: d.expenses.map((x) => (x.id === id ? { ...x, ...edit } : x)) }), { k: "expense.update", id, set: edit, was });
       },
       payInvoice: (id, method) => {
         const inv = dbRef.current.invoices.find((i) => i.id === id);

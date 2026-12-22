@@ -44,6 +44,8 @@ export const REJECT_REASONS = {
   lead_changed_meanwhile: "client.rej.changedMeanwhileLeadWhy",
   // #795 PR-3 (update_job_checked / set_job_tags with a base): another phone changed the job's fields or tags first
   job_changed_meanwhile: "job.rej.changedMeanwhileWhy",
+  // #2009 (cloud/ops.ts expense.update): the expense was corrected or removed on another phone first
+  expense_changed_meanwhile: "exp.rej.changedMeanwhileWhy",
   // step 17 C3 (migration 20261109120000): the merge of two clients
   merge_payment_in_flight: "clientDup.rej.inFlight",
   merge_already_merged: "clientDup.rej.merged",
@@ -203,6 +205,11 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
     case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents };
+    // #2009: one card per expense (a later edit of it waited too and is refused the same way) — the store replaces by id
+    case "expense.update": {
+      const rej = { ...base, id: `exp-${owner?.userId ?? "x"}-${op.id}`, what: "expense" as const, href: `/expense/${op.id}`, labelKey: "exp.rej.edit", ...(op.set.amountCents !== undefined ? { amountCents: op.set.amountCents } : {}) };
+      return hint === "row_version_conflict" ? { ...rej, reason: "expense_changed_meanwhile" } : rej;
+    }
     default: return changeRejected(op, base);
   }
 }

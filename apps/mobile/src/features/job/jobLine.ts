@@ -21,7 +21,7 @@ export interface JobLineStep {
   state: JobLineState;
   /** the step's own sum — undefined for a role without the contract's money */
   cents?: number;
-  /** the screen this step opens; none for an expense (it has no screen of its own — the job's «Расходы» list holds it) */
+  /** the screen this step opens; an expense — only for who sees the job's money (#2009) */
   href?: string;
 }
 
@@ -90,7 +90,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
   }
 
   for (const x of d.expenses.filter((e) => e.jobId === jobId)) {
-    step({ id: `expense:${x.id}`, kind: "expense", at: x.at, cents: x.amountCents }, true);
+    step({ id: `expense:${x.id}`, kind: "expense", at: x.at, cents: x.amountCents, ...(showMoney ? { href: `/expense/${x.id}?jobId=${jobId}` } : {}) }, true);
   }
 
   for (const po of (d.purchaseOrders ?? []).filter((o) => o.jobId === jobId)) {

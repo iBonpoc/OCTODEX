@@ -58,6 +58,7 @@ export const HELP = {
   moneyEstimates: { body: "helpscr.moneyEstimates", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   moneyInvoices: { body: "helpscr.moneyInvoices", to: { href: "/payments", label: "helpscr.to.payments" } },
   moneyPayments: { body: "helpscr.moneyPayments", to: { href: "/invoice", label: "helpscr.to.invoices" } },
+  expense: { body: "helpscr.expense", to: { href: "/money", label: "helpscr.to.expenses" } },
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
 } as const satisfies Record<string, HelpEntry>;
 
@@ -96,6 +97,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "(tabs)/plan.tsx": { ids: ["plan"] },
   "estimate/[id].tsx": { ids: ["estimate"], at: ["src/features/EstimateCard.tsx"] },
   "job/[id].tsx": { ids: ["job"] },
+  "expense/[id].tsx": { ids: ["expense"] },
   "visit/[id].tsx": { ids: ["visit"] },
   "estimates.tsx": { ids: ["moneyEstimates"] },
   "invoice/index.tsx": { ids: ["moneyInvoices"] },
