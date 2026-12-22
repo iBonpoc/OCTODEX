@@ -31,7 +31,7 @@ describe("unit:clientPayWords", () => {
     expect(bad).toEqual([]);
   });
 
-  it("the invoice and the receipt PDF of a payment by the demo card: «Card», no word of a test", () => {
+  it("the invoice and the receipt PDF of a payment by the demo card say it is a demo, in the document's language", () => {
     const db = makeSeed();
     const job = db.jobs.find((j) => j.customerId)!;
     const inv: Invoice = { id: "i1", customerId: job.customerId!, jobId: job.id, kind: "final", number: "INV-0001", totalCents: 10_000, paidCents: 10_000, dueDate: "2026-12-15", sentAt: "2026-12-01T18:00:00.000Z" };
@@ -40,7 +40,11 @@ describe("unit:clientPayWords", () => {
     for (const lang of ["en", "es", "ru"] as const) {
       const co = companyForPortal(db, "Acme");
       for (const html of [invoiceHtml(db, inv, co, { lang, now: Date.parse("2026-12-10T20:00:00Z") }), receiptHtml(db, db.payments[0]!, co, { lang })]) {
-        expect(html.replace(/<style[\s\S]*?<\/style>/g, "")).not.toMatch(KITCHEN);
+        const text = html.replace(/<style[\s\S]*?<\/style>/g, "");
+        expect(text).not.toMatch(KITCHEN);
+        // the only mark of a demo on the paper: without it the receipt reads as a real one
+        const d = { en, es, ru }[lang];
+        expect(text).toContain(`${d["pay.card"]} · ${d["portal.demoPay"]}`);
       }
     }
   });

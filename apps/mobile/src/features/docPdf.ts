@@ -131,9 +131,12 @@ function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: strin
   return sheetTable({ cols: ["dt", "", "a"], head: [t("doc.date"), t("doc.method"), t("doc.amount")], rows, num: 1 });
 }
 
-/** «Check · 1234», «Card»: how a payment came (a demo card one shows no reference — the paper goes to the client, #885) */
-const payHow = (p: Payment, t: ReturnType<typeof tFor>) =>
-  `${t(`pay.${p.method}` as DictKey)}${p.reference && p.reference !== "stripe-simulated" ? ` · ${p.reference}` : ""}`;
+/** «Check · 1234», «Card · Demo · no charge»: how a payment came. A demo card one is always marked so (nothing else on the paper
+ *  says it is a demo), in words for the client, not the office's «test mode» (#885) */
+const payHow = (p: Payment, t: ReturnType<typeof tFor>) => {
+  const ref = p.reference === "stripe-simulated" ? t("portal.demoPay") : p.reference;
+  return `${t(`pay.${p.method}` as DictKey)}${ref ? ` · ${ref}` : ""}`;
+};
 
 /** #4852 PR2 (DS §19.2б): the invoice, v7 — the key block «Amount due» (or «paid in full»), the client and the job, the work,
  *  the payments, how to pay (the QR of the pay link, Zelle, check), the modules' pages at the end. Every sum as before v7. */
