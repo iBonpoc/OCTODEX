@@ -22,7 +22,8 @@ exports.run = async (h) => {
   await h.go("/p/demo0handyman0estimate0000000001");
   await h.expectText(/INV-\d+ · Deposit/, "deposit invoice on the client page");
   await h.page.getByRole("button", { name: "Pay by card" }).first().click(); await h.page.waitForTimeout(300);
-  await h.expectText(/Test mode/, "test mode label");
+  await h.expectText(/Demo · no charge/, "demo label");
+  h.expect(!/test mode|stripe/i.test(await h.text()), "no «test mode», no Stripe on the client's page (#885)");
   await h.sheet().getByRole("button", { name: /Pay \$77\.24/ }).click(); await h.page.waitForTimeout(800);
   await h.go("/estimate/e6");
   await h.expectText(/Выставлено \| \$77\.24 \| Оплачено \| \$77\.24/, "deposit paid in the statement");
