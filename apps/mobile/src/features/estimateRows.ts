@@ -4,7 +4,7 @@
  */
 import { catalogMarkupFor, computeCustomOption, lineProfit, marginPctOf, parseQty, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { DEFAULT_SETTINGS, uid } from "./estimateDoc";
+import { DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
 /** «120 LF × $8.50» — the line under the name of a folded row */
 export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
@@ -83,9 +83,10 @@ export function rowFigures(l: CustomLine, costsVisible: boolean): { total: numbe
   return { total, profit, marginPct: profit === null ? null : marginPctOf(total, total - profit) };
 }
 
-/** «$12.00 × 86 LF» — the folded row in «Подробно» (DS §8.3): the price first, then the quantity */
-export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
-  return `${money(l.unitPriceCents)} × ${shownQty(l.quantity)} ${l.unit}`;
+/** «$12.00 × 86 LF» — the folded row in «Подробно» (DS §8.3): the price first, then the quantity as the client reads it
+ *  (`shownQtyUnit`: «$1.50/ft × 21′ 7″») */
+export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string): string {
+  return `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""} × ${shownQtyUnit(l.quantity, l.unit).trim()}`;
 }
 
 /** «Нет цены» (DS §8.3, spec §11.2.2): a line the client sees, priced $0 — a soft warning; «Сохранить» is not blocked */
