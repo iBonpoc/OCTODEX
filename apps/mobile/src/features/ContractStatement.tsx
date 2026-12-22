@@ -99,7 +99,15 @@ export function ContractStatement({
     return !!undo;
   };
 
-  const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => { taken.current = false; form.clearAll(); setSheet(true); } };
+  // #5065: the share the sheet opens with no longer fits (less than half is left) — it opens on «Сумма» with the rest to the cent,
+  // not with a red error at a number nobody typed
+  const openOnRest = () => {
+    if (mode !== "pct" || !share.above) return;
+    setMode("fixed");
+    setCents(st.toInvoice);
+  };
+
+  const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => { taken.current = false; form.clearAll(); openOnRest(); setSheet(true); } };
 
   const row = (label: string, v: number, strong?: boolean, testID?: string, signed?: boolean) => (
     <View testID={testID}>

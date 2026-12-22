@@ -115,6 +115,22 @@ exports.run = async (h) => {
   await dbHas((d) => d.invoices.filter((i) => i.jobId === "j3").length === 2);
   h.expect((await bills()).every((i) => i.totalCents === 150000), "50 % is the rest: $1,500");
 
+  // less than half is left ($1,000 of $3,000): the sheet opens on the sum of the rest, with no error at a number nobody typed
+  await h.go("/today");
+  await seedDb((d) => {
+    const first = d.invoices.find((i) => i.jobId === "j3");
+    d.invoices = d.invoices.filter((i) => i.jobId !== "j3" || i.id === first.id).map((i) => (i.id === first.id ? { ...i, totalCents: 200000, subtotalCents: 200000, taxCents: 0 } : i));
+  });
+  await h.go("/job/j3");
+  await tid("job-screen-sections-invoices").click();
+  await tid("statement-progress").click();
+  await field("statement-progress-usd").waitFor({ timeout: 5000 });
+  await sum("$1,000.00", "the rest");
+  h.expect((await tid("statement-progress-usd-error").count()) === 0, "the sheet opens with no error");
+  await tid("statement-progress-issue").click();
+  await sheetGone(p);
+  await dbHas((d) => d.invoices.filter((i) => i.jobId === "j3").some((i) => i.totalCents === 100000));
+
   // the refund of a payment
   const pay = (await db()).payments.find((x) => x.id === "pay4");
   await h.go(`/receipt/${pay.id}`);
