@@ -141,6 +141,15 @@ exports.run = async (h) => {
   await input("field-email").fill("buyer@zed.test");
   await p.getByTestId("field-email-error").waitFor({ state: "detached", timeout: 3000 });
   await input("field-name").fill("Zed Required (test)");
+  // #3325: a tax above 100 % is not cut to 100 — the error under the field, nothing saved; a right one: it goes
+  await input("field-tax").fill("150");
+  await input("field-tax").blur();
+  await vis("field-tax-error").waitFor({ timeout: 3000 });
+  await saveSup.click();
+  await focusIn("field-tax");
+  h.expect((((await h.db()).suppliers ?? []).length) === supBefore, "supplier: 150 % is not saved as 100 %");
+  await input("field-tax").fill("8,25");
+  await p.getByTestId("field-tax-error").waitFor({ state: "detached", timeout: 3000 });
   await saveSup.click();
   await p.waitForURL((u) => !/\/suppliers\/new/.test(u.pathname), { timeout: 5000 });
 
