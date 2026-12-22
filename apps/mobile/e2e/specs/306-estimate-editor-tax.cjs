@@ -49,6 +49,10 @@ exports.run = async (h) => {
 
   // saved: the next estimate offers «как в прошлой»
   await tid("ue-save").click();
+  // #5051: «abc» of the rate was left and never looked at again — the first press leads there and says what is kept, the next one saves
+  await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="est-tax-rate"]'), null, { timeout: 4000 });
+  h.expect(/\/estimate\/new/.test(p.url()), "the press stops once: the rate that was not taken is shown first");
+  await tid("ue-save").click();
   await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates ?? []).some((e) => e.customerId === "c2" && e.doc?.settings?.tax?.ratePpm === 88750), DB_KEY, { timeout: 8000 });
   const saved = (await h.db()).estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);
   h.expect(saved?.doc.settings.tax.enabled === true && saved.doc.settings.tax.ratePpm === 88750, `saved with the rate in ppm (88750): ${JSON.stringify(saved?.doc.settings.tax)}`);

@@ -433,7 +433,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const lineBad = !!open && (["qty", "price", "cost"] as const).some((f) => badFields.current.has(`${open.id}:${f}`));
     const rows = typed.stop();
     if (!lineBad && !rows.length) return false;
-    rowForm.submit([...(open ? problemsOf(open) : []), ...rows.map((r) => ({ id: `est-${r}`, text: typedWords(r) }))], () => {});
+    // a new line with nothing in it is not a problem: it goes without a trace when the row closes
+    const ofLine = open && (lineBad || !isBlank(open)) ? problemsOf(open) : [];
+    rowForm.submit([...ofLine, ...rows.map((r) => ({ id: `est-${r}`, text: typedWords(r) }))], () => {});
     return true;
   };
   // the open row closes (and keeps what is typed) — unless something in it is wrong: then the errors, the scroll to the first,

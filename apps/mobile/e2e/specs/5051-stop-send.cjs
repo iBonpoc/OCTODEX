@@ -9,6 +9,7 @@
  * - «0,500» in the tax is an error, as in the discount beside it;
  * - the draft keeps the right values all along;
  * - a progress bill of «150» %: the press on «Выставить» bills nothing (it issued the old percent in that same press);
+ * - a payment of «12x»: nothing is recorded, a quick amount of the same sum puts the field right;
  * - the catalog item: «Сохранить» with a supplier tax of «150» goes to the field.
  */
 const DB = "octo.db.v5";
@@ -30,7 +31,7 @@ exports.run = async (h) => {
     const b = await tid(id).boundingBox();
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await p.mouse.down();
-    await p.waitForTimeout(60);
+    await p.waitForFunction(() => document.activeElement?.tagName !== "INPUT", null, { timeout: 3000 });
     await p.mouse.up();
   };
   const focusIn = (id) => p.waitForFunction((f) => !!document.activeElement?.closest(`[data-testid="${f}"]`), id, { timeout: 4000 });
@@ -119,6 +120,22 @@ exports.run = async (h) => {
   h.expect((await input("statement-progress-amount").inputValue()) === "150", "the wrong text stays, its error under it");
   h.expect(await tid("statement-progress-issue").isDisabled(), "«Выставить» is off");
   h.expect(!((await h.db()).invoices ?? []).some((i) => i.jobId === "j3"), "nothing is billed by that press");
+
+  // the payment: a wrong text, then a quick amount of the SAME sum — the field starts again with it, nothing is recorded meanwhile
+  const inv = ((await h.db()).invoices ?? []).find((i) => i.paidCents < i.totalCents && i.kind !== "deposit");
+  await h.go(`/invoice/${inv.id}`);
+  const paid = ((await h.db()).payments ?? []).length;
+  await p.locator('[data-testid="invoice-take-payment"], [data-testid="invoice-act-pay"]').locator("visible=true").first().click();
+  await tid("pay-quick-all").waitFor({ timeout: 5000 });
+  const sum = await input("pay-amount").inputValue();
+  await typeOver("pay-amount", "12x");
+  await tid("pay-amount-error").waitFor({ timeout: 3000 });
+  await press("pay-record");
+  h.expect((await input("pay-amount").inputValue()) === "12x", "the wrong sum stays in the field");
+  h.expect(((await h.db()).payments ?? []).length === paid && (await p.getByTestId("pay-receipt").count()) === 0, "no payment is recorded by that press");
+  await tid("pay-quick-all").click();
+  await p.getByTestId("pay-amount-error").waitFor({ state: "detached", timeout: 3000 });
+  h.expect((await input("pay-amount").inputValue()) === sum, `«Весь остаток» puts ${sum} back`);
 
   // the catalog item: «150» key by key is not 15 %, «Сохранить» goes to the field
   await h.go("/catalog/new?kind=material");
