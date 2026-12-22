@@ -204,4 +204,15 @@ exports.run = async (h) => {
   await h.expectText(/Напишите Sunset Gutters, что нужно сделать/, "?lang= sets the language");
   h.expect(await p.locator('[data-testid="intake-consent"]').count() === 1, "the SMS box whatever the company's old setting");
   await h.shot("form-ru");
+
+  // #5062: a browser in a language the documents do not have — the page is in the company's language, and that is not the
+  // visitor's choice: the request goes without a language
+  posts.length = 0;
+  await p.addInitScript(() => { if (location.search.includes("e2eFrench")) Object.defineProperty(navigator, "language", { get: () => "fr-FR" }); });
+  await h.go(`/f/${TOKEN}?e2eFrench=1`);
+  await h.expectText(/Tell Sunset Gutters what you need/, "in the company's language");
+  await input("intake-email").fill("french@example.com");
+  await send().click();
+  await h.expectText(/Request sent/, "sent");
+  h.expect(posts.length === 1 && !("language" in posts[0]), `#5062: no language is made up (${posts[0]?.language})`);
 };

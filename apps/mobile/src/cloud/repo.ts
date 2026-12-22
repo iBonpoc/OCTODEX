@@ -217,7 +217,13 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       pages<Row>(() => supabase.from("memberships").select("user_id, role, status, can_sign_contracts, title, his_registration_number, permissions_override, users!memberships_user_id_fkey(full_name, email, locale)").eq("company_id", companyId).in("status", ["active", "disabled"]).is("deleted_at", null), byId),
       live<Row>("lead_sources", "id, name, kind, phone, email, customer_id, note, is_active, is_system, position"),
       live<Row>("customers"),
-      live<Row>("contacts", "id, customer_id, lead_id, name, role, phone, email, is_primary, preferred_language, created_at"),
+      // #5062: language_source(_at) are new — a server before the migration is read without them (any other failure fails the load)
+      live<Row>("contacts", "id, customer_id, lead_id, name, role, phone, email, is_primary, preferred_language, language_source, language_source_at, created_at")
+        .catch((e: unknown) => {
+          const code = (e as { code?: string } | null)?.code;
+          if (code !== "42703" && code !== "PGRST204") throw e;
+          return live<Row>("contacts", "id, customer_id, lead_id, name, role, phone, email, is_primary, preferred_language, created_at");
+        }),
       live<Row>("properties"),
       live<Row>("jobs"),
       live<Row>("visits"),

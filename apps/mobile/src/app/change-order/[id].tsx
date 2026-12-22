@@ -77,7 +77,7 @@ export default function ChangeOrderScreen() {
   // the client's copy in THEIR language (rule 7)
   const pdf = () =>
     saveEstimatePdf(
-      changeOrderHtml(db, co, companyForPortal(db, store.companyName ?? APP_NAME), { lang: docLanguageFor(db, { customerId: job.customerId }) }),
+      changeOrderHtml(db, co, companyForPortal(db, store.companyName ?? APP_NAME), { lang: docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt }) }),
       `${title} ${co.number ?? ""}`.trim(),
     ).catch(() => toast.show(t("err.pdfSave")));
   const remove = () => {
@@ -148,7 +148,7 @@ export default function ChangeOrderScreen() {
   const items = steps.more.map((k) => ({ key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, icon: STEP[k].icon, ...(STEP[k].destructive ? { destructive: true } : null), testID: `co-act-${k}` }));
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
-  const lang = tFor(docLanguageFor(db, { customerId: job.customerId }));
+  const lang = tFor(docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt }));
   const sub = sumCents([co.amountCents, -co.taxCents]);
   // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
   const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;

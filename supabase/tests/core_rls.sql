@@ -26495,4 +26495,194 @@ select tst.ok(tst.cnt($q$select 1 from pg_proc where pronamespace = 'public'::re
 rollback;
 \echo 'T5046 the language of a client a tech adds ok'
 
+-- ---- #5062: one client — one language (20261222120000) -------------------------------------------------------------------
+-- The request's language reaches the client's main person on the server (a request of a client from the site, a lead linked,
+-- an estimate sent or signed), only where nothing was chosen; what went before keeps the language it went in.
+begin;
+:as_super
+update public.companies set doc_language = 'en' where id = 'ca000000-0000-0000-0000-000000000000';
+-- a client number n: its main person with this phone and language; its property
+create function tst.c5062(p_n int, p_lang text) returns void language plpgsql as $$
+begin
+  insert into public.customers (id, company_id, display_name) values (format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'ca000000-0000-0000-0000-000000000000', 'T5062 client ' || p_n);
+  insert into public.contacts (id, company_id, customer_id, name, role, is_primary, phone, preferred_language) values
+    (format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'ca000000-0000-0000-0000-000000000000', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'T5062 client ' || p_n, 'main', true, format('(213) 555-62%s', p_n), p_lang);
+  insert into public.contact_phones (company_id, contact_id, number, is_primary) values
+    ('ca000000-0000-0000-0000-000000000000', format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid, format('(213) 555-62%s', p_n), true);
+  update public.customers set primary_contact_id = format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid where id = format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid;
+  insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+    (format('d5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'ca000000-0000-0000-0000-000000000000', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid, '1 Lang St', 'Pasadena');
+end $$;
+create function tst.lang5062(p_n int) returns text language sql security definer set search_path = '' as $$
+  select coalesce(preferred_language, '-') from public.contacts where id = format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid;
+$$;
+-- an estimate of client n (lead — may be null), its page's link; the version went at p_sent (null: a draft)
+create function tst.e5062(p_n int, p_lead uuid, p_sent timestamptz) returns uuid language plpgsql as $$
+declare e uuid; v uuid;
+begin
+  insert into public.estimates (company_id, customer_id, property_id, lead_id, title) values ('ca000000-0000-0000-0000-000000000000', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid,
+    format('d5062000-0000-4000-8000-0000000000%s', p_n)::uuid, p_lead, 'T5062') returning id into e;
+  insert into public.estimate_versions (company_id, estimate_id, version_no, deposit_rule, calc_inputs) values
+    ('ca000000-0000-0000-0000-000000000000', e, 1, '{"kind":"none"}', '{"options": [], "terms": ""}') returning id into v;
+  insert into public.estimate_options (id, company_id, version_id, name) values (v, 'ca000000-0000-0000-0000-000000000000', v, 'Only');
+  insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values ('ca000000-0000-0000-0000-000000000000', v, 'labor', 'Work', 1, 40000);
+  update public.estimates set current_version_id = v where id = e;
+  if p_sent is not null then
+    update public.estimate_versions set locked_at = p_sent, sent_at = p_sent where id = v;
+    update public.estimates set status = 'sent', sent_version_id = v where id = e;
+  end if;
+  return e;
+end $$;
+select tst.c5062(n, case n when 12 then 'ru' end) from generate_series(10, 21) n;
+
+-- 1. a request from the site of a client who is there already
+:as_owner_a
+select r ->> 'token' as t5062_form from public.intake_endpoint_create('ca000000-0000-0000-0000-000000000000', 'webhook', '1a000000-0000-0000-0000-000000000001') r \gset
+:as_super
+create function tst.in5062(p_token text, p_payload jsonb) returns uuid language plpgsql as $$
+declare r jsonb;
+begin
+  r := app.intake_lead('webhook', encode(sha256(convert_to(p_token, 'UTF8')), 'hex'), p_payload ->> 'phone', encode(sha256(convert_to(p_payload::text, 'UTF8')), 'hex'), null, p_payload, '{}');
+  perform tst.ok(r ->> 'status' = 'accepted', 'T5062 the request is taken: ' || r::text);
+  return (select lead_id from public.intake_events where id = (r ->> 'event_id')::uuid);
+end $$;
+select tst.in5062(:'t5062_form', '{"name":"C10","phone":"(213) 555-6210","language":"es"}') as t5062_l10 \gset
+select tst.ok((select customer_id = 'c5062000-0000-4000-8000-000000000010' and language = 'es' from public.leads where id = :'t5062_l10'), 'T5062 the site''s request of a client comes with its client');
+select tst.ok(tst.lang5062(10) = 'es', 'T5062 …and the client, who had no language, has the request''s');
+select tst.e5062(10, :'t5062_l10', null) as t5062_e10 \gset
+select tst.ok(app.estimate_doc_language(:'t5062_e10') = 'es'
+          and app.doc_language('ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000010', null, null) = 'es', 'T5062 the estimate and what goes by the client alone (the invoice) are in one language');
+-- a chosen language is never replaced
+select tst.in5062(:'t5062_form', '{"name":"C12","phone":"(213) 555-6212","language":"es"}');
+select tst.ok(tst.lang5062(12) = 'ru', 'T5062 a language chosen before the request stays');
+
+-- 2. a request without a language: no choice of the client is made up
+select tst.in5062(:'t5062_form', '{"name":"C11","phone":"(213) 555-6211"}') as t5062_l11 \gset
+select tst.in5062(:'t5062_form', '{"name":"New","phone":"(213) 555-6299","language":"fr"}') as t5062_l99 \gset
+select tst.ok((select bool_and(language is null) from public.leads where id in (:'t5062_l11', :'t5062_l99')), 'T5062 a request without a language (or with one the documents do not have) has none');
+select tst.ok(tst.lang5062(11) = '-' and (select preferred_language is null from public.contacts where lead_id = :'t5062_l99' and is_primary), 'T5062 …nor the client, nor the lead''s person');
+select tst.e5062(11, :'t5062_l11', null) as t5062_e11 \gset
+update public.companies set doc_language = 'es' where id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(app.estimate_doc_language(:'t5062_e11') = 'es', 'T5062 …the documents follow the company''s language when it changes');
+update public.companies set doc_language = 'en' where id = 'ca000000-0000-0000-0000-000000000000';
+
+-- 3. a lead linked later («Это он»: the person matched none), an older build of the app — the server hands the language on
+insert into public.leads (id, company_id, source_id, contact_name, phone, language) values
+  ('15062000-0000-4000-8000-000000000013', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'Other Name', '(213) 555-7713', 'es'),
+  ('15062000-0000-4000-8000-000000000014', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T5062 client 14', '(213) 555-6214', 'es');
+update public.leads set customer_id = 'c5062000-0000-4000-8000-000000000013' where id = '15062000-0000-4000-8000-000000000013';
+select tst.ok(tst.lang5062(13) = 'es', 'T5062 a lead linked by hand hands its language to the client''s main person');
+
+-- 4. «as the company» put back by hand stays — whoever the request''s person is
+update public.contacts set preferred_language = 'ru' where id = 'b5062000-0000-4000-8000-000000000014';
+:as_office_a
+select public.save_customer_people('c5062000-0000-4000-8000-000000000014', '[{"id": "b5062000-0000-4000-8000-000000000014", "name": "T5062 client 14", "role": "main", "phones": [{"number": "(213) 555-6214", "primary": true}], "emails": []}]');
+select tst.ok((select preferred_language is null and language_source = 'company' and language_source_at is not null from public.contacts where id = 'b5062000-0000-4000-8000-000000000014'), 'T5062 the office puts «as the company» back: remembered');
+:as_super
+update public.leads set customer_id = 'c5062000-0000-4000-8000-000000000014' where id = '15062000-0000-4000-8000-000000000014';
+select tst.ok(tst.lang5062(14) = '-', 'T5062 …a Spanish request of the same person (its phone matches) does not replace it');
+select tst.e5062(14, '15062000-0000-4000-8000-000000000014', null) as t5062_e14 \gset
+select tst.ok(app.estimate_doc_language(:'t5062_e14') = 'en', 'T5062 …and the estimate from that lead is in the company''s language, as the invoice — one source');
+update public.estimates set status = 'sent' where id = :'t5062_e14';
+select tst.ok(tst.lang5062(14) = '-', 'T5062 …sending it does not replace it either');
+-- nobody writes the marks by hand
+:as_office_a
+update public.contacts set language_source = 'request', language_source_at = now() where id = 'b5062000-0000-4000-8000-000000000014';
+select tst.ok((select language_source = 'company' from public.contacts where id = 'b5062000-0000-4000-8000-000000000014'), 'T5062 the marks are the server''s');
+update public.contacts set preferred_language = 'es' where id = 'b5062000-0000-4000-8000-000000000014';
+select tst.ok((select language_source is null and language_source_at is null from public.contacts where id = 'b5062000-0000-4000-8000-000000000014'), 'T5062 a language picked again clears them');
+:as_super
+
+-- 5. a lead linked before this migration (the client got nothing then): the estimate signed or sent hands the language on
+create function tst.old5062(p_n int) returns uuid language plpgsql as $$
+declare l uuid := format('15062000-0000-4000-8000-0000000000%s', p_n)::uuid;
+begin
+  alter table public.leads disable trigger t87_lead_people_to_client;
+  insert into public.leads (id, company_id, source_id, contact_name, phone, language, customer_id) values
+    (l, 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'Old', '(213) 555-0000', 'es', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid);
+  alter table public.leads enable trigger t87_lead_people_to_client;
+  return l;
+end $$;
+select tst.old5062(n) from generate_series(15, 17) n;
+select tst.e5062(15, '15062000-0000-4000-8000-000000000015', now());
+select tst.ok(tst.lang5062(15) = 'es', 'T5062 the estimate of an older lead goes in Spanish: the client has Spanish from then on');
+alter table public.estimates disable trigger t88_estimate_language_to_client;
+select tst.e5062(16, '15062000-0000-4000-8000-000000000016', now() - interval '2 days') as t5062_e16 \gset
+select tst.e5062(16, null, now() - interval '3 days') as t5062_e16en \gset
+alter table public.estimates enable trigger t88_estimate_language_to_client;
+select tst.ok(tst.lang5062(16) = '-' and app.estimate_doc_language(:'t5062_e16') = 'es' and app.estimate_doc_language(:'t5062_e16en') = 'en', 'T5062 (before) sent in Spanish from the lead, another of the same client in English');
+insert into app.estimate_tokens (token, estimate_id, company_id) values ('T5062tokenOldLead0123456789abcdefghi', :'t5062_e16', 'ca000000-0000-0000-0000-000000000000');
+select sent_version_id as t5062_o16 from public.estimates where id = :'t5062_e16' \gset
+set role anon;
+select public.portal_accept('T5062tokenOldLead0123456789abcdefghi', :'t5062_o16', null, 'Ana', 'M0 0 L10 10', true);
+:as_super
+select tst.ok((select status = 'awaiting_countersign' from public.estimates where id = :'t5062_e16') and tst.lang5062(16) = 'es', 'T5062 the client signs it by the link: the language goes to the client');
+-- what went before does not change its language
+select tst.ok(app.estimate_doc_language(:'t5062_e16') = 'es', 'T5062 the signed estimate stays Spanish');
+select tst.ok(app.estimate_doc_language(:'t5062_e16en') = 'en', 'T5062 the English one sent before the request stays English');
+select tst.ok(app.doc_language('ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000016', null, null) = 'es', 'T5062 …what goes from now on is Spanish');
+
+-- 6. the change order's page: answered before the language came — as it was
+insert into public.jobs (id, company_id, customer_id, property_id, title) values
+  ('a5062000-0000-4000-8000-000000000018', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000018', 'd5062000-0000-4000-8000-000000000018', 'T5062 job');
+insert into public.change_orders (id, company_id, job_id, seq, number, status, approval_method, approved_at) values
+  ('f5062000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'a5062000-0000-4000-8000-000000000018', 1, 'CO-5062-1', 'approved', 'portal', now() - interval '1 day'),
+  ('f5062000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'a5062000-0000-4000-8000-000000000018', 2, 'CO-5062-2', 'sent', null, null);
+insert into app.change_order_tokens (token, change_order_id, company_id, created_at) values
+  (repeat('a', 44) || '5062', 'f5062000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', now() - interval '2 days'),
+  (repeat('b', 44) || '5062', 'f5062000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', now() + interval '1 minute');
+select tst.in5062(:'t5062_form', '{"name":"C18","phone":"(213) 555-6218","language":"es"}');
+select tst.ok(tst.lang5062(18) = 'es' and public.portal_change_order(repeat('a', 44) || '5062') ->> 'doc_language' = 'en', 'T5062 a signed change order stays in the language it was signed in');
+select tst.ok(public.portal_change_order(repeat('b', 44) || '5062') ->> 'doc_language' = 'es', 'T5062 …one sent after the request is in the client''s');
+
+-- 7. an estimate that went in Spanish before the migration, sent again: the client gets nothing (its status stays) — the phone does
+-- the same (leadLinkClient.test.ts); the signature then hands the language on (section 5)
+alter table public.estimates disable trigger t88_estimate_language_to_client;
+select tst.e5062(17, '15062000-0000-4000-8000-000000000017', now() - interval '2 days') as t5062_e17 \gset
+alter table public.estimates enable trigger t88_estimate_language_to_client;
+:as_office_a
+select public.send_estimate(:'t5062_e17');
+:as_super
+select tst.ok(tst.lang5062(17) = '-' and app.estimate_doc_language(:'t5062_e17') = 'es', 'T5062 sent again: nothing on the client, the estimate stays Spanish');
+
+-- 8. an invoice a phone makes: when it went is the server's clock, as the language's mark — signed on site in Spanish and the
+-- invoice made with no network, the queue goes at once from a phone whose clock is behind (or ahead)
+insert into public.jobs (id, company_id, customer_id, property_id, title, contract_total_cents) values
+  ('a5062000-0000-4000-8000-000000000015', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000015', 'd5062000-0000-4000-8000-000000000015', 'T5062 clock', 100000);
+:as_office_a
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, due_date, sent_at) values
+  ('85062000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Behind', 100, 100, '2026-12-01', now() - interval '10 minutes'),
+  ('85062000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Ahead', 100, 100, '2026-12-01', now() + interval '3 hours'),
+  ('85062000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'draft', 'Draft', 100, 100, '2026-12-01', null);
+update public.invoices set status = 'sent', sent_at = now() - interval '10 minutes' where id = '85062000-0000-4000-8000-000000000003';
+:as_super
+select tst.ok((select count(*) = 3 and bool_and(app.doc_language(i.company_id, i.customer_id, null, i.sent_at) = 'es') from public.invoices i where i.job_id = 'a5062000-0000-4000-8000-000000000015'), 'T5062 the invoice after the Spanish signature is Spanish whatever the phone''s clock says');
+select tst.ok((select bool_and(sent_at = now() and due_date = '2026-12-01') from public.invoices where job_id = 'a5062000-0000-4000-8000-000000000015'), 'T5062 …it went by the server''s clock; its due day is the phone''s');
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('85062000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Before', 100, 100, now() - interval '1 day');
+select tst.ok((select sent_at = now() - interval '1 day' and app.doc_language(company_id, customer_id, null, sent_at) = 'en' from public.invoices where id = '85062000-0000-4000-8000-000000000004'), 'T5062 not a person''s write (a restore): as given; one that went before the request stays in the company''s language');
+
+-- 9. a card without primary_contact_id: the reader and the writer take the same person — the one marked main
+update public.customers set primary_contact_id = null where id = 'c5062000-0000-4000-8000-000000000019';
+insert into public.leads (id, company_id, source_id, contact_name, phone, language, customer_id) values
+  ('15062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T5062 client 19', '(213) 555-6219', 'es', 'c5062000-0000-4000-8000-000000000019');
+select tst.ok(tst.lang5062(19) = 'es' and app.doc_language('ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', null, null) = 'es', 'T5062 no primary_contact_id: what was written is what the documents read');
+insert into public.jobs (id, company_id, customer_id, property_id, title) values
+  ('a5062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', 'd5062000-0000-4000-8000-000000000019', 'T5062 credit');
+insert into public.change_orders (id, company_id, job_id, seq, number, status, approval_method, approved_at) values
+  ('f5062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'a5062000-0000-4000-8000-000000000019', 1, 'CO-5062-19', 'approved', 'portal', now());
+insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents) values
+  ('95062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', 'a5062000-0000-4000-8000-000000000019', 'f5062000-0000-4000-8000-000000000019', 'CM-5062', 1000);
+select app.credit_note_mail('95062000-0000-4000-8000-000000000019', null);
+select tst.ok((select lang = 'es' from public.email_outbox where credit_note_id = '95062000-0000-4000-8000-000000000019'), 'T5062 …the credit memo''s letter too');
+
+-- 10. nobody calls the helpers (rule 18)
+select tst.ok(not exists (select 1 from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r
+                           where p.pronamespace = 'app'::regnamespace
+                             and p.proname in ('fill_contact_language', 'client_main_contact', 'tg_invoice_sent_at', 'credit_note_mail', 'fill_client_language', 'request_language', 'doc_language', 'estimate_doc_language', 'tg_contact_language_source',
+                                               'tg_estimate_language_to_client', 'tg_lead_people_to_client', 'move_lead_people', 'intake_make_lead')
+                             and has_function_privilege(r, p.oid, 'execute')), 'T5062 the helpers are the server''s own');
+rollback;
+\echo 'T5062 one client — one language ok'
+
 \echo 'ALL TESTS PASSED'
