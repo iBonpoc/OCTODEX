@@ -1,5 +1,5 @@
 import { useRequiredForm } from "@/ui/requiredForm";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -42,6 +42,8 @@ export default function NewExpense() {
   const cents = expenseAmountCents(amount);
   const ok = cents > 0;
   const form = useRequiredForm();
+  // two quick taps are one expense (as on the expense's own screen)
+  const saved = useRef(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 }).catch(() => null);
@@ -90,13 +92,15 @@ export default function NewExpense() {
         testID="expense-save"
         onPress={() =>
           form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
+          if (saved.current) return;
           const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
-          // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays
+          // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
+          // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
           if (undo === NO_UNDO) {
-            setJobId("none");
             toast.show(t("exp.foreignRefused"));
             return;
           }
+          saved.current = true;
           toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
           back();
           })

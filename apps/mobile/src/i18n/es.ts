@@ -678,9 +678,9 @@ export const es: Dict = {
   "exp.receipt": "Recibo",
   "exp.jobHidden": "No puede ver este trabajo",
   // #5079: another person's deal of a salesman
-  "exp.foreignHidden": "El trabajo de otro vendedor no aparece aquí: sus gastos los registra su autor o la oficina",
-  "exp.foreignRefused": "El gasto no se registró: es un trato de otro vendedor. Ahora está elegido «Gasto general»; revíselo y guarde de nuevo",
-  "exp.foreignEditRefused": "El cambio no se guardó: el trabajo elegido es un trato de otro vendedor. Elija otro trabajo y guarde de nuevo",
+  "exp.foreignHidden": "El trabajo de otro vendedor no está en la lista. Dé su recibo a la oficina o al técnico; no lo anote como «Gasto general»",
+  "exp.foreignRefused": "No guardado: es de otro vendedor. Lleve el recibo a la oficina",
+  "exp.foreignEditRefused": "No guardado: ese trabajo es de otro vendedor. Elija otro",
   "exp.notFound": "Gasto no encontrado",
   "exp.toList": "Ir a gastos",
   "exp.toJob": "Al trabajo",

@@ -1,7 +1,7 @@
 /**
  * e2e 5079 — a salesman's expense is never lost on another person's deal (#5079). Every view.
  * С1. ДАНО продавец, первый выезд сегодня — по работе другого продавца (она без сумм, moneyHidden). КОГДА открывает «Новый расход».
- *     ТОГДА этой работы в списке нет, стоит «Общий расход», под полем — почему; сохранённый расход есть в данных.
+ *     ТОГДА этой работы в списке нет, стоит «Общий расход», под полем — почему и куда отдать чек; два нажатия «Сохранить» — один расход.
  * С2. ДАНО его выезд сегодня по своей работе. ТОГДА она предложена и стоит по умолчанию, подписи нет.
  * The marks as the cloud gives them (repo.ts), by hand in the demo — as 4986-sales-foreign. Finds things by testID; waits on what it checks.
  */
@@ -36,9 +36,14 @@ exports.run = async (h) => {
   h.expect(/другого продавца/.test(await vis("expense-job-foreign").innerText()), "the form says why the job is not there");
   await h.shot("foreign");
   await vis("field-amount").locator("input").first().fill("50.79");
-  await vis("expense-save").click();
+  // two taps at once are one expense
+  await vis("expense-save").evaluate((el) => (el.click(), el.click()));
   await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.expenses ?? []).some((e) => e.amountCents === 5079 && e.jobId === null), DB_KEY, { timeout: 8000 });
-  h.expect(true, "the expense is in the data, on no job");
+  // the form has left, so both taps were handled and written (the store writes 250 ms later)
+  await p.getByTestId("expense-save").locator("visible=true").first().waitFor({ state: "hidden", timeout: 8000 });
+  await p.waitForTimeout(600);
+  const made = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db.expenses.filter((e) => e.amountCents === 5079).length, DB_KEY);
+  h.expect(made === 1, `the expense is in the data, on no job, once (${made})`);
 
   // С2: his own job
   await seed(false);

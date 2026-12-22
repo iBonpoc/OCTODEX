@@ -58,6 +58,8 @@ describe("#5079: a salesman's expense is not lost on another person's deal", () 
   it("the screens never say «saved» where the store refused: the form stays and says why", () => {
     const read = (f: string) => readFileSync(join(__dirname, "..", "src", "app", "expense", f), "utf8");
     expect(read("new.tsx")).toMatch(/if \(undo === NO_UNDO\) \{[\s\S]{0,160}exp\.foreignRefused[\s\S]{0,40}return;[\s\S]*exp\.saved/);
+    // …and the next tap does not record another job's cost as «Общий расход» by itself
+    expect(read("new.tsx")).not.toMatch(/setJobId\("none"\)/);
     expect(read("[id].tsx")).toMatch(/if \(undo === NO_UNDO && !expenseHolds\(x, edit\)\) \{[\s\S]{0,160}exp\.foreignEditRefused[\s\S]{0,40}return;[\s\S]*exp\.edited/);
   });
 });
