@@ -348,8 +348,10 @@ export const tripGo = (v: { step: string }, dayOffset: number): boolean => dayOf
 
 /** the debt hint over the bar (#4863 design): the news is the sign («Просрочен N дн») in its tone, the last reminder the quiet rest */
 export function payHintOf(sign: { key: string; params?: Record<string, string | number>; tone: string } | undefined, reminderDaysAgo: number | undefined) {
-  if (!sign) return undefined;
-  return { sign, ...(reminderDaysAgo != null ? { reminderDaysAgo: Math.max(0, reminderDaysAgo) } : {}), tone: sign.tone as "warn" | "bad" };
+  const days = reminderDaysAgo != null ? { reminderDaysAgo: Math.max(0, reminderDaysAgo) } : {};
+  // #2876 (from #5053): not overdue yet and already reminded — the reminder is still said, or the client is reminded twice
+  if (!sign) return reminderDaysAgo != null ? { sign: undefined, ...days, tone: "info" as const } : undefined;
+  return { sign, ...days, tone: sign.tone as "warn" | "bad" };
 }
 
 /** «напоминали N дн назад» (#5053): the days from the last reminder's company day to today; 0 and 1 are words */

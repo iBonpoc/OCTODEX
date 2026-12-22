@@ -33,7 +33,7 @@ import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { mailtoHref, smsHref } from "@/features/contactLinks";
 import { dayAtHour } from "./bookRules";
 import { TaskSheet } from "@/features/tasks/TaskSheet";
-import { memberLabel, memberName } from "@/features/team";
+import { memberLabel, memberName, roleLabelKey } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
 
@@ -409,7 +409,7 @@ function AssigneeSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onC
             {i > 0 ? <Divider /> : null}
             <ListRow
               title={m.name}
-              subtitle={m.roles.map((r) => t(`role.${r}` as DictKey)).join(" · ")}
+              subtitle={m.roles.map((r) => t(roleLabelKey(r, m))).join(" · ")}
               left={<Avatar initials={m.initials} sub={m.kind === "sub"} />}
               right={m.id === l.assigneeId ? <Icon name="check" /> : undefined}
               onPress={() => {

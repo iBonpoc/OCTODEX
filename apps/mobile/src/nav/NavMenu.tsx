@@ -7,6 +7,7 @@ import { component, motion, radius, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
 import { openCompanies, useCanSwitch } from "@/features/CompanySwitcher";
+import { roleLabelKey } from "@/features/team";
 import { useI18n, type DictKey } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { ALL_ORIENTATIONS, Glass } from "@/ui/overlays";
@@ -113,7 +114,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
     onChoose();
     openSection(sectionHref(id, role));
   };
-  const who = mode === "cloud" ? (companyName ?? "") : t(`role.${role}`);
+  const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
   const canSwitch = useCanSwitch();
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={() => onClose()} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>

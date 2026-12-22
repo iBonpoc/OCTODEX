@@ -1,7 +1,7 @@
 /**
  * e2e 114 — the queue when the server answers with an error, against a real Supabase (docs/specs/23 §3; rule 6).
  * The server's answers are replaced in the browser (page.route), the rest is the real stack:
- * 1. «Сервер недоступен»: every write gets 503 / PGRST002 → the header says «Сервер недоступен · в очереди: 1», not
+ * 1. «Ждёт отправки»: every write gets 503 / PGRST002 → the header says «Ждёт отправки: 1», not
  *    «Без сети»; the answer is let through → the lead reaches the server.
  * 2. «Не отправлено»: one change keeps getting a statement timeout (500 / 57014) for over 10 minutes (seeded with its
  *    first failure 11 minutes ago, so the test does not wait) → it is a card in «Профиль и аккаунт» and «Не отправлено: 1»;
@@ -40,11 +40,11 @@ exports.run = async (h, { seed, admin }) => {
   await p.route("**/rest/v1/**", down);
   await newLead(h, "Nightly Lead 114 A");
   let t = "";
-  for (let i = 0; i < 30 && !/Сервер недоступен · в очереди: \d/.test(t); i++) {
+  for (let i = 0; i < 30 && !/Ждёт отправки: \d/.test(t); i++) {
     await p.waitForTimeout(500);
     t = await h.text();
   }
-  h.expect(/Сервер недоступен · в очереди: \d/.test(t), "503 / PGRST002: «Сервер недоступен», with the queue");
+  h.expect(/Ждёт отправки: \d/.test(t), "503 / PGRST002: «Ждёт отправки», with the queue");
   h.expect(!/Без сети · в очереди/.test(t), "not «Без сети»: the network is there");
   await h.shot("server-down");
   await p.unroute("**/rest/v1/**", down);
