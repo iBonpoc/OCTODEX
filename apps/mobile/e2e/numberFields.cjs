@@ -19,20 +19,24 @@ module.exports.numberFields = (h) => {
   };
   const at = async (id) => {
     await tid(id).scrollIntoViewIfNeeded();
-    // the smooth scroll of the stop before may still move the page (a loaded machine): the mouse goes to the button once it stands
+    // the words under a field come and go as it is typed in, and the page follows a moment later (seen: 26 px, 140 ms after): the mouse
+    // goes to the button once it has stood for a quarter of a second, and it must be the button that is under it
     await tid(id).evaluate((n) => new Promise((ok) => {
-      let y = NaN, still = 0;
+      let y = NaN, since = 0;
       const look = () => {
-        const now = n.getBoundingClientRect().top;
-        still = now === y ? still + 1 : 0;
-        y = now;
-        if (still >= 6) ok();
+        const now = performance.now();
+        const top = n.getBoundingClientRect().top;
+        if (top !== y) since = now;
+        y = top;
+        if (now - since >= 250) ok();
         else requestAnimationFrame(look);
       };
       look();
     }));
     const b = await tid(id).boundingBox();
-    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    const to = [b.x + b.width / 2, b.y + b.height / 2];
+    await p.mouse.move(...to);
+    if (!(await tid(id).evaluate((n, [x, y]) => n.contains(document.elementFromPoint(x, y)), to))) throw new Error(`the mouse is not over ${id}`);
   };
   const press = async (id) => {
     await at(id);
