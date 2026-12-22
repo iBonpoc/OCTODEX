@@ -6207,6 +6207,8 @@ export const en: Dict = {
   "c3400.due": "due {date}",
   "c3400.overdueSince": "overdue since {date}",
   "c3400.newWork": "An estimate for new work",
+  "c5053.remindedToday": "reminded today",
+  "c5053.remindedOne": "last reminder yesterday",
   "proto.client.owes": "owes {amount}",
   "proto.client.owner": "Owner",
   "proto.client.points": "{n} items",
