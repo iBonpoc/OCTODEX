@@ -43,7 +43,7 @@ import { EditorScreen } from "@/ui/templates";
  *
  * The client form (docs/specs/13-app-structure.md §3.3 «Изменить», wave 4; spec 56 §3а.5): first name, last name, company; the
  * main person's phones and emails as iPhone «Контакты» (`MultiValueField`); the main property address; «Источник · Google ⌄»;
- * «Язык клиента» (#2897, a new client only); «Без налога» and «Счета на другой адрес» — switches with their fields right under them (DS §11 п.19).
+ * «Язык документов» (#2897, a new client only); «Без налога» and «Счета на другой адрес» — switches with their fields right under them (DS §11 п.19).
  * Without `id` — a new client entered by hand (repeat customer, neighbor, phone call); it is active at once.
  */
 /** #3760 (DS §11 п.4): a field of this form that is not in the registry of its required fields is optional — its label says so */
@@ -274,7 +274,7 @@ export default function EditClient() {
         {creating && !tech ? (
           <SelectField<DocLang>
             testID="client-lang"
-            label={t("lead.langLabel")}
+            label={t("client.f.docLang")}
             value={lang ?? store.db.company?.docLanguage ?? "en"}
             items={DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))}
             onChange={setLang}
