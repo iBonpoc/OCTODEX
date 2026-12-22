@@ -136,7 +136,11 @@ exports.run = async (h) => {
   await vis("pay-method-other-new").last().click();
   // «Другое…» without its name records nothing
   await vis("pay-method-other").last().waitFor({ timeout: 3000 });
-  h.expect(await vis("pay-record").last().getByRole("button").isDisabled(), "3б-2: «Другое…» without a name — «Записать» is off");
+  // #5065 (DS §11 п.3): the button is on, the press leads to the name
+  const paidBefore = ((await h.db()).payments ?? []).length;
+  await vis("pay-record").last().getByRole("button").click();
+  await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="pay-method-other"]'), null, { timeout: 4000 });
+  h.expect(((await h.db()).payments ?? []).length === paidBefore && (await vis("pay-receipt").count()) === 0, "3б-2: «Другое…» without a name records nothing");
   h.expect(/без него оплату не записать/.test(await vis("pay-method-other").last().innerText()), "3б-2: the reason under the name (rule 33)");
   await h.shot("pay-other-empty");
   await vis("pay-method-other").last().locator("input").fill("Crypto");
