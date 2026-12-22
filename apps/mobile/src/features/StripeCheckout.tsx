@@ -135,7 +135,7 @@ export function StripeCheckout({
       <View style={{ gap: space[3] }} testID="stripe-checkout">
         <RowView style={{ justifyContent: "space-between" }}>
           <T v="heading">{t("pay.online.title")}</T>
-          <StatusChip status="warn" label={t("pay.testMode")} />
+          <StatusChip status="warn" label={t("portal.demoPay")} />
         </RowView>
         <RowView style={{ justifyContent: "space-between" }}>
           <T v="body" tone="mut">

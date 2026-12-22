@@ -95,7 +95,8 @@ exports.run = async (h) => {
   const st = await p.evaluate(() => window.__stripe);
   h.expect(st.pk === "pk_test_E2E183" && st.opts.stripeAccount === "acct_E2E183" && st.opts.locale === "en" && st.secret === "pi_E2E1_secret_x",
     "Stripe.js on the contractor's account, in the client's language");
-  await h.expectText(/Test mode/, "test mode is said");
+  await h.expectText(/Demo · no charge/, "nothing is charged, said without the office's words");
+  h.expect(!/test mode|stripe\b/i.test((await h.text()).replace(/Fake Payment Element[^|\n]*/g, "")), "no «test mode» and no Stripe on the client's page (#885)");
   await h.expectText(/We never see your card or bank details/, "who handles the card");
   await h.expectText(/Pay \$1,500(?!\d)/, "the button names this invoice's sum");
   await h.shot("element");
@@ -162,6 +163,15 @@ exports.run = async (h) => {
   await h.expectText(/INV-1 · Final/, "the invoices are still shown");
   text = await h.text();
   h.expect(!/Pay online|Pay by card/.test(text), "no Stripe, no demo: no payment button");
+
+  // signed, a deposit due, no invoice yet: how to pay comes from the company — no word of a payment service (#885)
+  const waiting = portal({ invoices: [] });
+  waiting.approval.selection.deposit = 50000;
+  answer = waiting;
+  await fresh();
+  await h.expectText(/Sunset Gutters will contact you about how to pay the deposit/, "who says how to pay");
+  h.expect(!/stripe|test (mode|payment)/i.test(await h.text()), "no Stripe, no test on the client's page");
+  await h.shot("pay-later");
 
   // 4) the office sees the ACH on its way on the invoice
   await h.go("/");
