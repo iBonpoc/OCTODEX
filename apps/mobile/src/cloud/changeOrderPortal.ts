@@ -213,7 +213,7 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
   const job = db.jobs.find((j) => j.id === co.jobId);
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const company = { name: db.company?.name || companyName, phone: db.company?.phone || undefined };
-  const lang = docLanguageFor(db, { customerId: job?.customerId });
+  const lang = docLanguageFor(db, { customerId: job?.customerId, sentAt: co.approvedAt ?? co.declinedAt });
   if (!job || job.cancelledAt || co.status === "draft" || (job.status === "done" && co.status === "sent")) return { source: "local", id: co.id, status: "revoked", lines: [], amountCents: 0, taxCents: 0, lang, company };
   return {
     source: "local",
