@@ -24,7 +24,7 @@ import { component, motion, pastels, radius, size, space, spaceHalf, statusGlyph
 import { useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
-import { Icon, Press, T, type IconKey } from "../primitives";
+import { Icon, Press, T, type IconKey, HitBound } from "../primitives";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
 import { bigClip, fitBoxWidth, fitKey, fitLines, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
@@ -243,8 +243,9 @@ export function HeaderClose({ label, onPress, testID = "hdr-close" }: { label: s
 /** a client's «⌄» 24 after the name (and in the folded row) */
 function Chevron({ open, label, onPress, testID }: { open: boolean; label: string; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
+  const bound = useContext(HitBound);
   return (
-    <Press testID={testID} onPress={onPress} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
+    <Press testID={testID} onPress={onPress} hitBound={bound} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
       {/* the square 24 (`radius.filter`) on the cell tone (DS `.chev`); open — «⌃» */}
       <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.filter, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
         <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.ink} />
@@ -598,7 +599,8 @@ export function HeaderBig({
             ) : (
               titleText
             )}
-            {help}
+            {/* #5029: after a pressable title with «⌄» the zone of «?» stops half-way to it */}
+            {titlePress && help ? <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider> : help}
           </Animated.View>
           {trailing ? <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2] }, trailLook]}>{trailing}</Animated.View> : null}
         </View>
@@ -637,7 +639,13 @@ export function HeaderBig({
         {/* #4593: a wrapped name keeps «⌄» and «?» on its FIRST line (centred on it), the same place as with one line (design review) */}
         <Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
           {titleText}
-          {chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
+          {/* #5029: both — each zone stops in the middle of the gap between them */}
+          {chevron && help ? (
+            <FirstLine>
+              <HitBound.Provider value={{ right: space[2] / 2 }}>{chevron}</HitBound.Provider>
+              <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider>
+            </FirstLine>
+          ) : chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
         </Animated.View>
         {sub && (sub.line1 || sub.line2) ? (
           <Animated.View style={[{ flex: 1, flexDirection: "row", alignItems: "center", gap: space[3], minWidth: 0 }, subLook]}>
