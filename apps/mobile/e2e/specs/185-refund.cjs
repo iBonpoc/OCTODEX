@@ -1,7 +1,7 @@
 /**
  * 20д (docs/specs/35-stripe.md §4в, «Деньги и отчёты» №5): a refund from a receipt, in the demo (the director's role).
  * 1) «Вернуть деньги» → the sheet: up to what the payment brings, a reason, tax and revenue of it, «record» for cash;
- *    more than the payment — a warning and «Дальше» stays off;
+ *    more than the payment — a warning, and «Дальше» leads to the field (#5065);
  * 2) «Дальше» → «cannot be undone» — nothing changed yet; «Назад» comes back to the form;
  * 3) «Вернуть $…» → the toast, the receipt shows what was refunded, the invoice owes it again;
  * 4) a tech has no «Вернуть деньги» (owner/admin only; the server checks it again — T133).
@@ -32,7 +32,9 @@ exports.run = async (h) => {
   const field = sheet.getByRole("textbox").first();
   await field.fill(String(pay.amountCents / 100 + 1));
   await sheet.getByTestId("refund-above").waitFor({ timeout: 3000 });
-  h.expect(await sheet.getByRole("button", { name: /^Дальше/ }).last().isDisabled(), "«Дальше» is off above the limit");
+  await sheet.getByRole("button", { name: /^Дальше/ }).last().click();
+  await p.waitForFunction((n) => document.activeElement === n, await field.elementHandle(), { timeout: 4000 });
+  h.expect((await sheet.getByTestId("refund-confirm").count()) === 0, "above the limit «Дальше» leads to the field, no confirmation");
 
   // $10 back: tax and revenue of it
   await field.fill("10");
@@ -44,7 +46,9 @@ exports.run = async (h) => {
   h.expect(TEN.test(revenue) && /\$0(\.00)?(?!\d)/.test(tax), `tax ${tax} and revenue ${revenue}`);
   // «Другое» wants a reason
   await sheet.getByRole("radio", { name: "Другое" }).click();
-  h.expect(await next.isDisabled(), "«Другое» without a reason: no next step");
+  await next.click();
+  await sheet.getByTestId("field-refund-reason-error").waitFor({ timeout: 3000 });
+  h.expect((await sheet.getByTestId("refund-confirm").count()) === 0, "«Другое» without a reason: the press leads to the reason, no next step");
   await sheet.getByRole("radio", { name: "Уступка клиенту" }).click();
   await next.click();
   await sheet.getByTestId("refund-confirm").waitFor({ timeout: 3000 });

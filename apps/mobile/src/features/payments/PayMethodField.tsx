@@ -9,9 +9,12 @@ import { useI18n } from "@/i18n";
 import { TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { SelectField } from "@/ui/selectField";
+import type { FieldBinding } from "@/ui/requiredForm";
 import { PAY_LABEL_MAX, PICK_OTHER, type PayPick } from "./payWays";
 
-export function PayMethodField({ picks, value, onChange, otherName, onOtherName, label, testID }: {
+export function PayMethodField({ picks, value, onChange, otherName, onOtherName, label, testID, nameField }: {
+  /** #5065: `form.field(id)` of the name — where the sheet's button leads while «Другое…» has none */
+  nameField?: FieldBinding;
   picks: PayPick[];
   value: string;
   onChange: (key: string) => void;
@@ -26,9 +29,9 @@ export function PayMethodField({ picks, value, onChange, otherName, onOtherName,
       <SelectField<string> testID={testID} label={label} value={picks.some((p) => p.key === value) ? value : null} onChange={onChange} items={picks.map((p) => ({ key: p.key, label: p.name, ...(p.own ? { own: true } : {}) }))} />
       {value === PICK_OTHER ? (
         <View testID={`${testID}-other`} style={{ gap: space[1] }}>
-          <TextField type="title" label={t("pay.otherName")} placeholder={t("pay.otherName")} value={otherName} onChangeText={(v) => onOtherName(v.slice(0, PAY_LABEL_MAX))} />
+          <TextField type="title" label={t("pay.otherName")} placeholder={t("pay.otherName")} value={otherName} onChangeText={(v) => onOtherName(v.slice(0, PAY_LABEL_MAX))} field={nameField} testID={nameField ? `${testID}-name` : undefined} />
           {/* rule 33 (design review): why «Записать» is off — right where it is fixed */}
-          {otherName.trim() ? null : <T v="caption" tone="mut">{t("pay.otherNameWhy")}</T>}
+          {otherName.trim() || nameField?.error ? null : <T v="caption" tone="mut">{t("pay.otherNameWhy")}</T>}
         </View>
       ) : null}
     </View>

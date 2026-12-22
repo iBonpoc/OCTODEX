@@ -5,7 +5,7 @@
  * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
  * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
@@ -19,7 +19,7 @@ import { usableItems } from "@/features/catalogMatch";
 import { linesFromCatalog, newLine } from "@/features/estimateDoc";
 import { itemPrice, kindLabel } from "@/features/estimatePickers";
 import { rowFigures } from "@/features/estimateRows";
-import { LineRow, type RowApi } from "@/features/estimate/LineRow";
+import { LineRow, rowFieldId, type RowApi } from "@/features/estimate/LineRow";
 import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { changeOrderCount, changeOrderTax } from "@/data/changeOrders";
@@ -31,7 +31,7 @@ import { NumberField } from "@/ui/numberField";
 import { ActionRow } from "@/ui/multiValueField";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { Anchored, useRequiredForm } from "@/ui/requiredForm";
+import { Anchored, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { Card, Divider, FieldGroup, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import {
   addLabel,
@@ -79,6 +79,26 @@ export function ChangeOrderSheet({
   const [page, setPage] = useState<"form" | "catalog">("form");
   const [way, setWay] = useState<ChangeOrderWay>("manual");
   const [q, setQ] = useState("");
+
+  // #5065: the number fields of the lines that hold a text which is not the number («12x»): the line keeps the number from before, so the
+  // sheet's button, a fold of the line and a step to the catalog lead to the field first — nothing goes on a number the person typed over
+  const badNums = useRef(new Set<string>());
+  const wrongNumbers = (): Problem[] =>
+    lines.flatMap((l) =>
+      ([["qty", "est.row.needQty"], ["price", "est.row.needPrice"]] as const)
+        .filter(([f]) => badNums.current.has(rowFieldId(l.id, f)))
+        .map(([f, key]) => ({ id: rowFieldId(l.id, f), text: t(key) })),
+    );
+  const bad = (id: ID, f: "name" | "qty" | "price" | "cost", on: boolean) => {
+    const k = rowFieldId(id, f);
+    if (on) badNums.current.add(k);
+    else badNums.current.delete(k);
+  };
+  const settled = (go: () => void) => {
+    const w = wrongNumbers();
+    if (w.length) form.submit(w, () => {});
+    else go();
+  };
 
   const tax = changeOrderTax(db, jobId);
   const coLines = lines.map((l) =>
@@ -138,8 +158,8 @@ export function ChangeOrderSheet({
   };
 
   const api: RowApi = {
-    open: (id) => setOpen((cur) => (cur === id ? null : id)),
-    close: () => setOpen(null),
+    open: (id) => settled(() => setOpen((cur) => (cur === id ? null : id))),
+    close: () => settled(() => setOpen(null)),
     change: (id, patch) =>
       setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))),
     action: (id, a) =>
@@ -147,7 +167,7 @@ export function ChangeOrderSheet({
         ? (setLines((ls) => ls.filter((l) => l.id !== id)),
           setMinus((m) => new Set([...m].filter((x) => x !== id))))
         : undefined,
-    bad: () => {},
+    bad,
     openInCatalog: () => {},
   };
 
@@ -200,7 +220,7 @@ export function ChangeOrderSheet({
             showMoney,
             money,
           ),
-          onPress: () => form.submit(problems, () => add()),
+          onPress: () => form.submit([...wrongNumbers(), ...problems], () => add()),
           reason: ready ? (newInvoiceNote ?? creditNote) : t("chg.needLine"),
           note: ready && (newInvoiceNote || creditNote) ? true : undefined,
           testID: "chg-add",
@@ -306,6 +326,9 @@ export function ChangeOrderSheet({
                           onChange={(quantity) =>
                             api.change(l.id, { quantity })
                           }
+                          onBad={(on) => bad(l.id, "qty", on)}
+                          field={form.field(rowFieldId(l.id, "qty"))}
+                          testID={`chg-qty-${l.id}`}
                         />
                       </FieldGroup>
                     </View>
@@ -320,7 +343,7 @@ export function ChangeOrderSheet({
                 testID="chg-from-catalog"
                 icon="catalog"
                 label={t("ue.fromCatalog")}
-                onPress={() => setPage("catalog")}
+                onPress={() => settled(() => setPage("catalog"))}
               />
               {showMoney ? <Divider /> : null}
               {/* a new item needs a price: the tech, who sees no sums, takes lines from the catalog only */}
@@ -329,13 +352,13 @@ export function ChangeOrderSheet({
                   testID="chg-new-line"
                   icon="plusCircle"
                   label={t("chg.newLine")}
-                  onPress={() => {
+                  onPress={() => settled(() => {
                     const l = newLine("service", { name: "", quantity: "1" });
                     setLines((ls) => [...ls, l]);
                     setFresh(l.id);
                     setOpen(l.id);
                     linesField.clear();
-                  }}
+                  })}
                 />
               ) : null}
               {showMoney ? <Divider /> : null}
@@ -346,14 +369,14 @@ export function ChangeOrderSheet({
                   testID="chg-remove-line"
                   icon="minusCircle"
                   label={t("chg.removeLine")}
-                  onPress={() => {
+                  onPress={() => settled(() => {
                     const l = newLine("service", { name: "", quantity: "1" });
                     setLines((ls) => [...ls, l]);
                     setMinus((m) => new Set([...m, l.id]));
                     setFresh(l.id);
                     setOpen(l.id);
                     linesField.clear();
-                  }}
+                  })}
                 />
               ) : null}
             </Card>
@@ -417,7 +440,7 @@ export function ChangeOrderSheet({
                 confirmLabel={tFor(docLanguageFor(db, { customerId }))(
                   "chg.signBtn",
                 )}
-                onConfirm={(svg) => form.submit(problems, () => add(svg))}
+                onConfirm={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))}
               />
             </View>
           ) : null}

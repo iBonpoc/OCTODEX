@@ -91,10 +91,16 @@ function focusNoScroll(n: InputNode | null | undefined) {
   else n.focus?.();
 }
 
+/** no page to scroll (a field in a sheet): the focus itself brings it into sight */
+const focusInView = (n: InputNode | null | undefined) => n?.focus?.();
+
 export function useRequiredForm(): RequiredForm {
   // a form inside a sheet or a part of a screen sees the context itself; a screen's own form gets it from its fields (`attach`)
   const ctxScroll = useScreenScroll();
   const fieldScroll = useRef<ScreenScroll | null>(null);
+  // #5065: where each field stands: a form called by the screen may have its field in a sheet (none there — the sheet's own body), and the
+  // page under the sheet must not scroll for it
+  const scrolls = useRef<Record<string, ScreenScroll | null>>({});
   const reduce = useReducedMotion();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const nodes = useRef<Record<string, ViewNode | null>>({});
@@ -127,7 +133,10 @@ export function useRequiredForm(): RequiredForm {
         // an error on the field stays while the value is still wrong, with the right text; else it goes
         edit: have?.edit ?? ((v: string) => setErrors((e) => afterEdit(e, id, v, checks.current[id]))),
         blur: have?.blur ?? ((v: string) => setErrors((e) => afterBlur(e, id, v, checks.current[id]))),
-        attach: have?.attach ?? ((s: ScreenScroll | null) => void (s && (fieldScroll.current = s))),
+        attach: have?.attach ?? ((s: ScreenScroll | null) => {
+          scrolls.current[id] = s;
+          if (s) fieldScroll.current = s;
+        }),
       };
       bindings.current[id] = b;
       return b;
@@ -152,7 +161,7 @@ export function useRequiredForm(): RequiredForm {
       const atSubmit = focusedInput();
       setTimeout(() => {
         const node = nodes.current[first.id];
-        const scroll = ctxScroll ?? fieldScroll.current;
+        const scroll = first.id in scrolls.current ? scrolls.current[first.id] : (ctxScroll ?? fieldScroll.current);
         const g = groups.current[first.id];
         const go = (target: ViewNode) => scroll?.scrollToNode(target, space[6], !reduce);
         // #3772 п.2: the first field of a titled group — its title stays in sight (the scroll goes to the group)
@@ -161,7 +170,7 @@ export function useRequiredForm(): RequiredForm {
           groupNode.measureInWindow((_gx, gy) => node.measureInWindow((_x, fy) => go(scrollToGroup(fy, gy, g.head.current) ? (groupNode as unknown as ViewNode) : node)));
         } else if (node && scroll) go(node);
         setTimeout(() => {
-          if (mayFocusFirst(atSubmit, focusedInput())) focusNoScroll(inputs.current[first.id]);
+          if (mayFocusFirst(atSubmit, focusedInput())) (scroll ? focusNoScroll : focusInView)(inputs.current[first.id]);
         }, reduce ? 0 : motion.durBase);
       }, 0);
       return false;

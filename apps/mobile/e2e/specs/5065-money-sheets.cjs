@@ -1,0 +1,115 @@
+/**
+ * e2e 5065 (the money) — «Счёт на этап», «Принять оплату», «Вернуть деньги», «Вернуть или зачесть» (#5065, DS §11 п.3), every view, by
+ * testID, key by key, with a real mouse: the button is on; with a wrong sum the press puts the cursor in the field and nothing goes — not
+ * the sum that stood before, not the right beginning of the wrong text, also by a double press (120 / 300 / 500 ms between the two):
+ * - the bill: «150» %, «12x», a sum above what is left to bill, nothing; then a right sum by a double press is ONE invoice;
+ * - the payment: «12x», nothing, «Другое…» without its name; a right one by a double press is ONE payment;
+ * - the refund and the credit note: «12x», above the limit, nothing, «Другое» without the reason — the confirmation does not open.
+ */
+const { sheetGone } = require("../sheet.cjs");
+const { rcptAct } = require("../receiptMenu.cjs");
+const { numberFields, PAUSES } = require("../numberFields.cjs");
+exports.run = async (h) => {
+  const p = h.page;
+  const { tid, field, typeOver, press, twice, after, focusIn, db, dbHas, seedDb } = numberFields(h);
+  /** the press leads to the field each time, `same` holds after each */
+  const stops = async (btn, id, texts, same, what) => {
+    for (const text of texts) {
+      await typeOver(id, text);
+      await press(btn);
+      await focusIn(id, `(${what}, «${text}»)`);
+      await same(`${what}, «${text}»`);
+    }
+    for (const pause of PAUSES) {
+      await typeOver(id, texts[0]);
+      await twice(btn, pause);
+      await focusIn(id, `(${what}, a double press, ${pause} ms)`);
+      await after(300); // money that got through would be written by now
+      await same(`${what}, a double press, ${pause} ms`);
+    }
+  };
+
+  // the progress bill of a job of $3,000
+  await h.go("/today");
+  await seedDb((d) => {
+    d.jobLines = [...(d.jobLines ?? []).filter((l) => l.jobId !== "j3"), { id: "e2e-5065", jobId: "j3", position: 0, name: "Labor", quantity: "1", unitPriceCents: 300000, taxable: false, totalCents: 300000 }];
+    d.jobs = d.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 300000, taxEnabled: false, taxRateBps: 0, estimateId: undefined } : j.id === "j1" ? { ...j, amountCents: 32000 } : j));
+    d.invoices = d.invoices.filter((i) => i.jobId !== "j3");
+    d.creditNotes = [...(d.creditNotes ?? []), { id: "cn-5065", number: "CN-5065", customerId: "c1", jobId: "j1", changeOrderId: "co-5065", amountCents: 2200, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: new Date().toISOString() }];
+  });
+  const bills = async () => (await db()).invoices.filter((i) => i.jobId === "j3");
+  const noBill = async (what) => h.expect((await bills()).length === 0, `${what}: nothing is billed`);
+  await h.go("/job/j3");
+  await tid("job-screen-sections-invoices").click();
+  await tid("statement-progress").click();
+  await field("statement-progress-pct").waitFor({ timeout: 5000 });
+  await stops("statement-progress-issue", "statement-progress-pct", ["150", "12x", "", "0"], noBill, "the bill, %");
+  await tid("statement-progress-mode-fixed").click();
+  await stops("statement-progress-issue", "statement-progress-usd", ["12x", "5000", ""], noBill, "the bill, $");
+  await typeOver("statement-progress-usd", "5000");
+  await tid("statement-progress-usd-error").getByText("Не больше $3,000.00 — столько осталось выставить", { exact: true }).waitFor({ timeout: 3000 });
+  await h.shot("bill");
+  await typeOver("statement-progress-usd", "100");
+  await twice("statement-progress-issue", 120);
+  await sheetGone(p);
+  await dbHas((d) => d.invoices.some((i) => i.jobId === "j3"));
+  await after(500);
+  h.expect((await bills()).map((i) => i.totalCents).join() === "10000", `a right sum, a double press: ONE invoice of $100 (${(await bills()).map((i) => i.totalCents)})`);
+
+  // the payment of it
+  const inv = (await bills())[0];
+  const pays = async () => ((await db()).payments ?? []).filter((x) => x.invoiceId === inv.id);
+  const noPay = async (what) => h.expect((await pays()).length === 0 && (await p.getByTestId("pay-receipt").count()) === 0, `${what}: nothing is recorded`);
+  await h.go(`/invoice/${inv.id}`);
+  await p.locator('[data-testid="invoice-take-payment"], [data-testid="invoice-act-pay"]').locator("visible=true").first().click();
+  await field("pay-amount").waitFor({ timeout: 5000 });
+  await stops("pay-record", "pay-amount", ["12x", "", "0"], noPay, "the payment");
+  await h.shot("pay");
+  await typeOver("pay-amount", "40");
+  await tid("pay-method").click();
+  await tid("pay-method-other-new").click();
+  await press("pay-record");
+  await focusIn("pay-method-other", "(«Другое…» without its name)");
+  await noPay("«Другое…» without its name");
+  await field("pay-method-other").fill("Barter (test)");
+  await twice("pay-record", 120);
+  await dbHas((d, id) => (d.payments ?? []).some((x) => x.invoiceId === id), inv.id);
+  await after(500);
+  h.expect((await pays()).map((x) => x.amountCents).join() === "4000", `a right sum, a double press: ONE payment of $40 (${(await pays()).map((x) => x.amountCents)})`);
+
+  // the refund of a payment
+  const pay = (await db()).payments.find((x) => x.id === "pay4");
+  await h.go(`/receipt/${pay.id}`);
+  await rcptAct(p, "refund");
+  await tid("refund-form").waitFor({ timeout: 5000 });
+  const noRefund = async (what) => {
+    h.expect((await p.getByTestId("refund-confirm").count()) === 0, `${what}: the confirmation does not open`);
+    h.expect(!(await db()).payments.find((x) => x.id === pay.id).refundedCents, `${what}: nothing is refunded`);
+  };
+  await stops("refund-next", "refund-amount", ["12x", String(pay.amountCents / 100 + 1), ""], noRefund, "the refund");
+  await h.shot("refund");
+  await typeOver("refund-amount", "10");
+  await tid("refund-form").getByRole("radio", { name: "Другое" }).click();
+  await press("refund-next");
+  await tid("field-refund-reason-error").getByText("Впишите причину возврата", { exact: true }).waitFor({ timeout: 3000 });
+  await noRefund("«Другое» without the reason");
+  await tid("field-refund-reason").locator("textarea, input").first().fill("Wrong colour (test)");
+  await press("refund-next");
+  await tid("refund-confirm").getByText(/\$10\.00/).first().waitFor({ timeout: 3000 });
+
+  // the credit note
+  await h.go("/credit-note/cn-5065");
+  await tid("cn-main").waitFor({ timeout: 8000 });
+  await tid("cn-main").click();
+  await tid("cn-form").waitFor({ timeout: 4000 });
+  if (await p.getByTestId("cn-way-refund").locator("visible=true").count()) await tid("cn-way-refund").click();
+  const noCredit = async (what) => {
+    h.expect((await p.getByTestId("cn-confirm").count()) === 0, `${what}: the confirmation does not open`);
+    h.expect((await db()).creditNotes.find((x) => x.id === "cn-5065").status === "open", `${what}: the note is as it was`);
+  };
+  await stops("cn-next", "cn-amount", ["12x", "23", ""], noCredit, "the credit note");
+  await h.shot("credit");
+  await typeOver("cn-amount", "12,50");
+  await press("cn-next");
+  await tid("cn-confirm").getByText(/\$12\.50/).first().waitFor({ timeout: 3000 });
+};
