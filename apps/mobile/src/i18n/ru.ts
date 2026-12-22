@@ -6195,6 +6195,8 @@ export const ru = {
   "c3400.due": "до {date}",
   "c3400.overdueSince": "просрочен с {date}",
   "c3400.newWork": "Смета для новой работы",
+  "c5053.remindedToday": "напоминали сегодня",
+  "c5053.remindedOne": "напоминали вчера",
   "proto.client.owes": "долг {amount}",
   "proto.client.owner": "Ответственный",
   "proto.client.points": "пунктов: {n}",

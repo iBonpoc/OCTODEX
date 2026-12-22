@@ -1,4 +1,5 @@
 /** DS §12.11 of the client card (docs/design/client-card.html, BUILD-SPEC §2.4): sections, «Сейчас», tiles, the main step. */
+import { translate } from "../src/i18n/translate";
 import { cashOr } from "../src/features/foreignDeal";
 import { describe, expect, it } from "vitest";
 import type { Estimate, Invoice, Job } from "../src/data/types";
@@ -7,6 +8,8 @@ import {
   clientNextStep,
   clientDebt,
   clientNowOf,
+  debtSubtitle,
+  remindedWords,
   clientSectionKeys,
   clientSectionOf,
   clientStateOf,
@@ -131,6 +134,23 @@ describe("«Сейчас»", () => {
   });
   it("a new lead when there is nothing else", () => {
     expect(clientNowOf({ ...none, leads: [{ id: "l1", status: "new", receivedAt: "2026-11-20T10:00:00Z", service: "Paint" }] })?.kind).toBe("lead");
+  });
+});
+
+describe("#5053 the debt tail", () => {
+  it("«напоминали N дн назад»: today and yesterday in words, a clock ahead is today", () => {
+    expect(remindedWords(0)).toEqual({ key: "c5053.remindedToday" });
+    expect(remindedWords(-1)).toEqual({ key: "c5053.remindedToday" });
+    expect(remindedWords(1)).toEqual({ key: "c5053.remindedOne" });
+    expect(remindedWords(5)).toEqual({ key: "card.hint.lastReminder", params: { n: 5 } });
+  });
+  it("«Долг»: the default «Остаток по работе» is left out when the job is named; other titles stay", () => {
+    const t = (k: string) => k;
+    const std = translate("en", "inv.kind.final");
+    expect(debtSubtitle({ kind: "final", title: std }, "Interior painting", t)).toBe("Interior painting");
+    expect(debtSubtitle({ kind: "final", title: std }, undefined, t)).toBe("inv.kind.final");
+    expect(debtSubtitle({ kind: "final", title: "Back porch" }, "Interior painting", t)).toBe("Back porch · Interior painting");
+    expect(debtSubtitle({ kind: "deposit", title: translate("en", "inv.kind.deposit") }, "Interior painting", t)).toBe("inv.kind.deposit · Interior painting");
   });
 });
 
