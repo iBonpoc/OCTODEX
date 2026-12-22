@@ -5149,6 +5149,10 @@ select tst.ok((select count(*) = 2 and every(ip is null and ip_raw is null) from
 select tst.ok((select count(*) from public.invoices) = :t50_inv and (select count(*) from public.payments) = :t50_pays
           and (select count(*) from public.visits) = :t50_vis and (select count(*) from public.visit_assignees) = :t50_va
           and (select count(*) from public.expenses) = :t50_exp, 'the office sees the same invoices, payments, visits, assignments and expenses');
+-- the journal of his expense (20261222140000) stays with the company, by his id only
+select tst.ok((select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e5000000-0000-4000-8000-000000000001')
+          and not exists (select 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e5000000-0000-4000-8000-000000000001'
+                             and concat(before - 'vendor', after - 'vendor') ~* '(@|\mtom\M)'), 'T2009 his expense''s journal stays, with no name or email of his');
 select tst.ok((select received_by from public.payments where id = :'t50_pay') = 'a5000000-0000-4000-8000-000000000001', 'the payment still says who took it');
 select tst.ok((select count(*) from public.visit_assignees where user_id = 'a5000000-0000-4000-8000-000000000001') = 1, 'his visit assignment stays (the office reassigns)');
 -- his token (valid up to an hour): sees nothing, writes nothing
@@ -14648,14 +14652,27 @@ select tst.fails_like($q$update public.expenses set job_id = 'e2070000-0000-4000
                       '%job of your own%', 'T207 …but does not put it back onto that job');
 :as_super
 select tst.ok(not has_function_privilege('authenticated', 'app.tg_expense_job_guard()', 'EXECUTE'), 'T207 rule 18: the guard runs for nobody');
--- sales: every job is theirs to see (docs/specs/13 «Продажи»), their own expense moves onto any job, as on insert
+-- sales: their own expense moves onto a job of their own deal, not onto another's (#4986, 20261222140000)
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e2070000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T207 the salesman''s job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000005');
 :as_sales_a
 insert into public.expenses (id, company_id, vendor, amount_cents, category) values
   ('e2070000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 'T207 sales vendor', 900, 'materials');
-update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2';
+select tst.fails_like($q$update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2'$q$,
+                      '%job of your own%', 'T207 sales do not move their expense onto another person''s deal (red before 20261222140000)');
+update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000003' where id = 'e2070000-0000-4000-8000-0000000000e2';
 :as_super
-select tst.ok((select job_id = 'e2070000-0000-4000-8000-000000000002' from public.expenses where id = 'e2070000-0000-4000-8000-0000000000e2'),
-              'T207 sales put their own expense on any job, as on insert');
+select tst.ok((select job_id = 'e2070000-0000-4000-8000-000000000003' from public.expenses where id = 'e2070000-0000-4000-8000-0000000000e2'),
+              'T207 sales move their own expense onto a job of their own deal');
+-- one already on another's deal: its other fields are still theirs to correct, and it may come off that job
+update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2';
+:as_sales_a
+update public.expenses set amount_cents = 950, job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2';
+update public.expenses set job_id = null where id = 'e2070000-0000-4000-8000-0000000000e2';
+:as_super
+select tst.ok((select job_id is null and amount_cents = 950 from public.expenses where id = 'e2070000-0000-4000-8000-0000000000e2'),
+              'T207 …one already there is corrected and taken off');
 \echo 'T207 an expense moves only to a job its author may add it to ok'
 
 -- T208: trash_items locks no row of a company the caller is not in
@@ -18498,11 +18515,11 @@ select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount
 select tst.fails_like($q$update public.expenses set amount_cents = -500000 where id = 'e4330000-0000-4000-8000-000000000002'$q$,
   '%row-level security%', 'T433 the tech: his expense is not changed to below zero');
 select tst.fails_like($q$update public.expenses set tax_cents = -1 where id = 'e4330000-0000-4000-8000-000000000002'$q$,
-  '%row-level security%', 'T433 the tech: nor its tax');
+  '%only the office%', 'T433 the tech: nor its tax');
 select tst.fails_like($q$update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000002' where id = 'e4330000-0000-4000-8000-000000000002'$q$,
-  '%row-level security%', 'T433 the tech: his expense does not go to another client');
+  '%only the office%', 'T433 the tech: his expense does not go to another client');
 select tst.fails_like($q$update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000002' where id = 'e4330000-0000-4000-8000-000000000001'$q$,
-  '%row-level security%', 'T433 the tech: …nor an expense without a job');
+  '%only the office%', 'T433 the tech: …nor an expense without a job');
 -- his ordinary edits stay
 update public.expenses set amount_cents = 5000, vendor = 'T433 fuel+' where id = 'e4330000-0000-4000-8000-000000000001';
 select tst.ok((select amount_cents = 5000 from public.expenses where id = 'e4330000-0000-4000-8000-000000000001'), 'T433 the tech changes the sum of his expense');
@@ -18519,18 +18536,23 @@ select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount
 select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount_cents, tax_cents, category)
   values ('ca000000-0000-0000-0000-000000000000', 'T433', 100, -1, 'other')$q$,
   '%row-level security%', 'T433 sales: nor a tax below zero');
--- sales move their expense with the job's client: the client goes with the job, not to another job or to none
+-- the client of a sales expense does not change with the job (the office's column, 20261222140000): not another job, not none
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e4330000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T433 the salesman''s job',
+   (select customer_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), (select property_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), 'a0000000-0000-0000-0000-000000000005');
+:as_sales_a
 insert into public.expenses (id, company_id, job_id, customer_id, vendor, amount_cents, category) values
   ('e4330000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000001',
    'c1a00000-0000-0000-0000-000000000001', 'T433 sales job client', 100, 'other');
-select tst.fails_like($q$update public.expenses set job_id = 'e1a00000-0000-0000-0000-000000000002' where id = 'e4330000-0000-4000-8000-000000000007'$q$,
+select tst.fails_like($q$update public.expenses set job_id = 'e4330000-0000-4000-8000-0000000000f1' where id = 'e4330000-0000-4000-8000-000000000007'$q$,
   '%row-level security%', 'T433 sales: an expense with a client does not move to a job of another client');
 select tst.fails_like($q$update public.expenses set job_id = null where id = 'e4330000-0000-4000-8000-000000000007'$q$,
   '%row-level security%', 'T433 sales: …nor off its job with the client');
 select tst.fails_like($q$update public.expenses set amount_cents = -1 where id = 'e4330000-0000-4000-8000-000000000007'$q$,
   '%row-level security%', 'T433 sales: their expense is not changed to below zero');
-update public.expenses set job_id = 'e1a00000-0000-0000-0000-000000000002', customer_id = 'c1a00000-0000-0000-0000-000000000002'
- where id = 'e4330000-0000-4000-8000-000000000007';
+select tst.fails_like($q$update public.expenses set job_id = 'e4330000-0000-4000-8000-0000000000f1', customer_id = 'c1a00000-0000-0000-0000-000000000002'
+ where id = 'e4330000-0000-4000-8000-000000000007'$q$, '%only the office%', 'T433 sales: nor with the client in the same change');
 -- the subcontractor: only on a job he works
 :as_sub433
 insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
@@ -18562,6 +18584,8 @@ insert into public.expenses (id, company_id, job_id, customer_id, vendor, amount
   ('e4330000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', null,
    'c1a00000-0000-0000-0000-000000000002', 'T433 office', 900, 0, 'other');
 update public.expenses set amount_cents = -3000 where id = 'e4330000-0000-4000-8000-000000000005';
+update public.expenses set job_id = 'e1a00000-0000-0000-0000-000000000002', customer_id = 'c1a00000-0000-0000-0000-000000000002'
+ where id = 'e4330000-0000-4000-8000-000000000007';
 :as_owner_a
 update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000001' where id = 'e4330000-0000-4000-8000-000000000006';
 :as_owner_b
@@ -26684,5 +26708,121 @@ select tst.ok(not exists (select 1 from pg_proc p, unnest(array['anon', 'authent
                              and has_function_privilege(r, p.oid, 'execute')), 'T5062 the helpers are the server''s own');
 rollback;
 \echo 'T5062 one client — one language ok'
+
+-- ---------------------------------------------------------------- T2009: an expense — its journal and who changes what
+\echo 'T2009 an expense: every change in the journal; outside the office only what its screen edits; in the Trash — nobody'
+begin;
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e2009000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T2009 the salesman''s job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000005');
+-- (by the end of this file the «office» of the fixtures has become an admin)
+update public.memberships set role = 'office' where user_id = 'a0000000-0000-0000-0000-000000000002' and company_id = 'ca000000-0000-0000-0000-000000000000';
+create function tst.j2009(p_id uuid) returns bigint language sql security definer set search_path = '' as
+  $f$ select count(*) from public.audit_log where entity_type = 'expenses' and entity_id = p_id $f$;
+-- the queue as the app sends it: the receipt's row, then «insert … on conflict do nothing», and the same once more (its answer was lost)
+:as_tech_a
+insert into public.files (id, company_id, kind) values ('f2009000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'receipt');
+insert into public.expenses (id, company_id, job_id, vendor, category, amount_cents, idempotency_key, receipt_file_id) values
+  ('e2009000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', null, 'T2009 shop', 'materials', 12000, 'e2009000-0000-4000-8000-0000000000e1', 'f2009000-0000-4000-8000-000000000001')
+  on conflict (id) do nothing;
+insert into public.expenses (id, company_id, job_id, vendor, category, amount_cents, idempotency_key, receipt_file_id) values
+  ('e2009000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', null, 'T2009 shop', 'materials', 12000, 'e2009000-0000-4000-8000-0000000000e1', 'f2009000-0000-4000-8000-000000000001')
+  on conflict (id) do nothing;
+select tst.ok(tst.j2009('e2009000-0000-4000-8000-0000000000e1') = 1, 'T2009 a new expense is one row of the journal, its repeat — none');
+-- what the screen edits
+update public.expenses set amount_cents = 1200, vendor = 'T2009 other shop', category = 'fuel', job_id = 'e1a00000-0000-0000-0000-000000000001' where id = 'e2009000-0000-4000-8000-0000000000e1';
+-- …an upsert that writes the same receipt, key and company again changes nothing of them
+insert into public.expenses (id, company_id, job_id, vendor, category, amount_cents, idempotency_key, receipt_file_id) values
+  ('e2009000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000001', 'T2009 other shop', 'fuel', 1300, 'e2009000-0000-4000-8000-0000000000e1', 'f2009000-0000-4000-8000-000000000001')
+  on conflict (id) do update set company_id = excluded.company_id, job_id = excluded.job_id, vendor = excluded.vendor, category = excluded.category,
+    amount_cents = excluded.amount_cents, idempotency_key = excluded.idempotency_key, receipt_file_id = excluded.receipt_file_id;
+:as_owner_a
+select tst.ok((select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e2009000-0000-4000-8000-0000000000e1' and action = 'update'
+                 and before ->> 'amount_cents' = '12000' and after ->> 'amount_cents' = '1200' and before ->> 'vendor' = 'T2009 shop' and after ->> 'vendor' = 'T2009 other shop'
+                 and before ->> 'category' = 'materials' and after ->> 'category' = 'fuel' and before ->> 'job_id' is null and after ->> 'job_id' = 'e1a00000-0000-0000-0000-000000000001'
+                 and actor_type = 'user' and actor_id = 'a0000000-0000-0000-0000-000000000003'),
+  'T2009 a change of the sum, the shop, the kind and the job: was → now, and who (the owner reads it; red before 20261222140000)');
+-- every other column — the office only, one by one; a new column — decide here whether a tech and sales may write it
+:as_super
+create table tst.cols2009 (col text, val text);
+insert into tst.cols2009 values
+  ('date', $v$'2020-01-01'$v$), ('document_number', $v$'X-1'$v$), ('tax_cents', '5'), ('currency', $v$'EUR'$v$), ('customer_id', $v$'c1a00000-0000-0000-0000-000000000001'$v$),
+  ('paid_by', $v$'cash'$v$), ('idempotency_key', $v$'other'$v$), ('created_offline', 'true'), ('created_at_device', $v$'2020-01-01'$v$), ('synced_at', $v$'2020-01-01'$v$),
+  ('origin_device_id', $v$'e2009000-0000-4000-8000-0000000000dd'$v$), ('deleted_at', 'now()');
+grant select on tst.cols2009 to authenticated;
+select tst.ok((select array_agg(column_name::text order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'expenses')
+  = (select array_agg(c order by c) from (select col as c from tst.cols2009 union all
+       select unnest(array['id', 'company_id', 'receipt_file_id', 'amount_cents', 'vendor', 'category', 'job_id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'row_version'])) x),
+  'T2009 a new column of expenses: decide whether a tech and sales may write it (app.tg_expense_columns), then add it to this list');
+insert into public.expenses (id, company_id, vendor, amount_cents, category, created_by) values
+  ('e2009000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 'T2009 sales', 500, 'other', 'a0000000-0000-0000-0000-000000000005'),
+  ('e2009000-0000-4000-8000-0000000000e3', 'ca000000-0000-0000-0000-000000000000', 'T2009 office', 700, 'other', 'a0000000-0000-0000-0000-000000000002');
+create procedure tst.refuse2009(p_id uuid, p_who text) language plpgsql as $p$
+declare r record;
+begin
+  for r in select * from tst.cols2009 loop
+    perform tst.fails_like(format('update public.expenses set amount_cents = 1, %I = %s where id = %L', r.col, r.val, p_id), '%only the office%', 'T2009 ' || p_who || ' does not change ' || r.col);
+  end loop;
+end $p$;
+grant execute on procedure tst.refuse2009(uuid, text) to authenticated;
+:as_tech_a
+call tst.refuse2009('e2009000-0000-4000-8000-0000000000e1', 'the tech');
+:as_sales_a
+call tst.refuse2009('e2009000-0000-4000-8000-0000000000e2', 'sales');
+insert into public.files (id, company_id, kind) values ('f2009000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'receipt');
+select tst.fails_like($q$update public.expenses set receipt_file_id = 'f2009000-0000-4000-8000-000000000002' where id = 'e2009000-0000-4000-8000-0000000000e2'$q$, '%only the office%', 'T2009 sales do not put a receipt on a ready expense');
+update public.expenses set amount_cents = 550, vendor = 'T2009 sales 2', category = 'marketing', job_id = 'e2009000-0000-4000-8000-000000000001' where id = 'e2009000-0000-4000-8000-0000000000e2';
+:as_super
+select tst.ok((select amount_cents = 550 and vendor = 'T2009 sales 2' and category = 'marketing' and job_id = 'e2009000-0000-4000-8000-000000000001' and tax_cents = 0
+                 from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e2')
+          and (select amount_cents = 1300 from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e1'),
+  'T2009 the sum, the shop, the kind and the job — sales and the tech change them; nothing of the refused writes stayed');
+:as_office_a
+update public.expenses set tax_cents = 40, document_number = 'INV-9', paid_by = 'cash', customer_id = 'c1a00000-0000-0000-0000-000000000001', date = '2026-12-01' where id = 'e2009000-0000-4000-8000-0000000000e1';
+select tst.ok((select tax_cents = 40 and document_number = 'INV-9' and paid_by = 'cash' and customer_id = 'c1a00000-0000-0000-0000-000000000001' and date = '2026-12-01'
+                 from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e1'), 'T2009 the office changes every column, as before');
+-- …and the tech still corrects his expense after the office filled those in
+:as_tech_a
+update public.expenses set amount_cents = 1400 where id = 'e2009000-0000-4000-8000-0000000000e1';
+-- the Trash: in the journal; a deleted expense is changed by nobody, its return — by the function
+select tst.ok((select ok from public.trash_items('expense', array['e2009000-0000-4000-8000-0000000000e1'::uuid])), 'T2009 the tech puts his expense in the Trash');
+select tst.blocked($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, 'T2009 the tech does not change it there');
+:as_sales_a
+select tst.ok((select ok from public.trash_items('expense', array['e2009000-0000-4000-8000-0000000000e2'::uuid])), 'T2009 sales put theirs in the Trash');
+select tst.blocked($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e2'$q$, 'T2009 sales do not change theirs there');
+:as_office_a
+select tst.fails_like($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, '%in the Trash%', 'T2009 nor does the office');
+:as_owner_a
+select tst.fails_like($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, '%in the Trash%', 'T2009 nor the owner');
+select tst.fails_like($q$update public.expenses set deleted_at = null, amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, '%in the Trash%', 'T2009 nor together with its return');
+:as_tech_a
+select tst.ok((select ok from public.trash_restore('expense', array['e2009000-0000-4000-8000-0000000000e1'::uuid])), 'T2009 the tech returns it from the Trash');
+:as_sales_a
+select tst.ok((select ok from public.trash_restore('expense', array['e2009000-0000-4000-8000-0000000000e2'::uuid])), 'T2009 sales return theirs');
+update public.expenses set amount_cents = 560 where id = 'e2009000-0000-4000-8000-0000000000e2';
+:as_owner_a
+select tst.ok((select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e2009000-0000-4000-8000-0000000000e1' and actor_id = 'a0000000-0000-0000-0000-000000000003'
+                 and before ->> 'deleted_at' is null and after ->> 'deleted_at' is not null)
+          and (select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e2009000-0000-4000-8000-0000000000e1' and actor_id = 'a0000000-0000-0000-0000-000000000003'
+                 and before ->> 'deleted_at' is not null and after ->> 'deleted_at' is null)
+          and (select amount_cents = 1400 and deleted_at is null from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e1'),
+  'T2009 the deletion and the return are in the journal, with who did them');
+-- who reads the journal: the owner and the admin (above); nobody else, nobody of another company
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses'$q$) = 0, 'T2009 the office does not read the journal of expenses');
+:as_sales_a
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses'$q$) = 0, 'T2009 nor do sales, even of their own expense');
+:as_tech_a
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses'$q$) = 0, 'T2009 nor does the tech');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses' and company_id = 'ca000000-0000-0000-0000-000000000000'$q$) = 0, 'T2009 nor another company');
+-- the server's own writes are not limited: a job of the server changes a deleted expense and any column (the merge of clients: T134)
+:as_super
+update public.expenses set deleted_at = now() where id = 'e2009000-0000-4000-8000-0000000000e3';
+update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000001' where id = 'e2009000-0000-4000-8000-0000000000e3';
+select tst.ok(tst.j2009('e2009000-0000-4000-8000-0000000000e3') = 3 and not has_function_privilege('authenticated', 'app.tg_expense_columns()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_expense_columns()', 'EXECUTE'), 'T2009 the server''s own writes pass and are journaled; rule 18: nobody calls the guard');
+rollback;
+\echo 'T2009 the journal of expenses, their columns and the Trash ok'
 
 \echo 'ALL TESTS PASSED'
