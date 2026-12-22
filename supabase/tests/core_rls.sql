@@ -15639,8 +15639,9 @@ select tst.ok(has_function_privilege('authenticated', 'app.hanging_receipts_coun
 :as_super
 insert into auth.users (id, email, raw_user_meta_data) values ('a2790000-0000-4000-8000-000000000001', 'tech279@a.test', '{"full_name":"Ted Taken"}');
 insert into public.memberships (company_id, user_id, role, status) values ('ca000000-0000-0000-0000-000000000000', 'a2790000-0000-4000-8000-000000000001', 'tech', 'active');
-insert into public.jobs (id, company_id, number, title, customer_id, property_id, status) values
-  ('e2790000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T279', 'T279 job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'scheduled');
+-- (the job is the salesman's own, T280: an expense of sales goes to a job of their deal — 20261222150000)
+insert into public.jobs (id, company_id, number, title, customer_id, property_id, status, created_by) values
+  ('e2790000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T279', 'T279 job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'scheduled', 'a0000000-0000-0000-0000-000000000005');
 insert into public.visits (id, company_id, job_id, starts_at, ends_at) values
   ('f2790000-0000-4000-8000-000000000a01', 'ca000000-0000-0000-0000-000000000000', 'e2790000-0000-4000-8000-000000000001', now(), now() + interval '2 hours'),
   ('f2790000-0000-4000-8000-000000000a02', 'ca000000-0000-0000-0000-000000000000', 'e2790000-0000-4000-8000-000000000001', now() - interval '30 days', now() - interval '30 days' + interval '2 hours'),
@@ -18523,12 +18524,18 @@ select tst.fails_like($q$update public.expenses set customer_id = 'c1a00000-0000
 -- his ordinary edits stay
 update public.expenses set amount_cents = 5000, vendor = 'T433 fuel+' where id = 'e4330000-0000-4000-8000-000000000001';
 select tst.ok((select amount_cents = 5000 from public.expenses where id = 'e4330000-0000-4000-8000-000000000001'), 'T433 the tech changes the sum of his expense');
--- sales: the same limits (sales may put an expense on any job, as before)
+-- sales: the same limits, on jobs of their own deals (20261222150000; another's job — T784)
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e4330000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T433 the salesman''s job',
+   (select customer_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), (select property_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), 'a0000000-0000-0000-0000-000000000005'),
+  ('e4330000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'T433 the salesman''s job of another client',
+   (select customer_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000001'), (select property_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000001'), 'a0000000-0000-0000-0000-000000000005');
 :as_sales_a
 insert into public.expenses (company_id, job_id, vendor, amount_cents, category) values
-  ('ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000002', 'T433 sales', 300, 'marketing');
+  ('ca000000-0000-0000-0000-000000000000', 'e4330000-0000-4000-8000-0000000000f1', 'T433 sales', 300, 'marketing');
 select tst.fails_like($q$insert into public.expenses (company_id, job_id, customer_id, vendor, amount_cents, category)
-  values ('ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000002', 'c1a00000-0000-0000-0000-000000000001', 'T433', 100, 'other')$q$,
+  values ('ca000000-0000-0000-0000-000000000000', 'e4330000-0000-4000-8000-0000000000f1', 'c1a00000-0000-0000-0000-000000000001', 'T433', 100, 'other')$q$,
   '%row-level security%', 'T433 sales: not a client other than the job''s');
 select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount_cents, category)
   values ('ca000000-0000-0000-0000-000000000000', 'T433', -1, 'other')$q$,
@@ -18537,13 +18544,8 @@ select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount
   values ('ca000000-0000-0000-0000-000000000000', 'T433', 100, -1, 'other')$q$,
   '%row-level security%', 'T433 sales: nor a tax below zero');
 -- the client of a sales expense does not change with the job (the office's column, 20261222140000): not another job, not none
-:as_super
-insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
-  ('e4330000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T433 the salesman''s job',
-   (select customer_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), (select property_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), 'a0000000-0000-0000-0000-000000000005');
-:as_sales_a
 insert into public.expenses (id, company_id, job_id, customer_id, vendor, amount_cents, category) values
-  ('e4330000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000001',
+  ('e4330000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e4330000-0000-4000-8000-0000000000f2',
    'c1a00000-0000-0000-0000-000000000001', 'T433 sales job client', 100, 'other');
 select tst.fails_like($q$update public.expenses set job_id = 'e4330000-0000-4000-8000-0000000000f1' where id = 'e4330000-0000-4000-8000-000000000007'$q$,
   '%row-level security%', 'T433 sales: an expense with a client does not move to a job of another client');
@@ -26824,5 +26826,131 @@ select tst.ok(tst.j2009('e2009000-0000-4000-8000-0000000000e3') = 3 and not has_
           and not has_function_privilege('anon', 'app.tg_expense_columns()', 'EXECUTE'), 'T2009 the server''s own writes pass and are journaled; rule 18: nobody calls the guard');
 rollback;
 \echo 'T2009 the journal of expenses, their columns and the Trash ok'
+
+-- ---------------------------------------------------------------- T784 (20261222150000): a new expense of sales — a job of their own deal
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a7840000-0000-4000-8000-000000000001', 'sub784@a.test', '{"full_name":"Sub Seven"}');
+insert into public.memberships (company_id, user_id, role, status) values ('ca000000-0000-0000-0000-000000000000', 'a7840000-0000-4000-8000-000000000001', 'subcontractor', 'active');
+\set as_sub784 'reset role; set request.jwt.claim.sub = ''a7840000-0000-4000-8000-000000000001''; set role authenticated;'
+-- f1: the salesman's own job; f2: another's, no visit of his; f3: another's, he, the tech and the subcontractor are on its visit
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e7840000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T784 own', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000005'),
+  ('e7840000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'T784 another''s', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002'),
+  ('e7840000-0000-4000-8000-0000000000f3', 'ca000000-0000-0000-0000-000000000000', 'T784 another''s, on its visit', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002');
+insert into public.visits (id, company_id, job_id, starts_at) values ('f7840000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f7840000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000005'),
+  ('ca000000-0000-0000-0000-000000000000', 'f7840000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000003'),
+  ('ca000000-0000-0000-0000-000000000000', 'f7840000-0000-4000-8000-000000000001', 'a7840000-0000-4000-8000-000000000001');
+-- an expense sales put on another's job before the rule
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category, created_by) values
+  ('e7840000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f2', 'T784 old', 100, 'other', 'a0000000-0000-0000-0000-000000000005');
+:as_sales_a
+select tst.ok(app.sales_deal_job('e7840000-0000-4000-8000-0000000000f1') and app.sales_foreign_job('e7840000-0000-4000-8000-0000000000f2')
+          and app.sales_foreign_job('e7840000-0000-4000-8000-0000000000f3') and app.is_job_assignee('e7840000-0000-4000-8000-0000000000f3'), 'T784 fixtures: one job of his, two of others, on the visit of one');
+-- as the app writes it: insert … on conflict do nothing
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
+  ('e7840000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f1', 'T784', 100, 'other'),
+  ('e7840000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', null, 'T784', 100, 'fuel') on conflict do nothing;
+select tst.ok((select count(*) = 2 from public.expenses where id in ('e7840000-0000-4000-8000-000000000001', 'e7840000-0000-4000-8000-000000000002')), 'T784 sales: on a job of their deal and without a job — taken');
+select tst.fails_like($q$insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
+  ('e7840000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f2', 'T784', 100, 'other') on conflict do nothing$q$, '%row-level security%', 'T784 sales: not on a job of another''s deal');
+select tst.fails_like($q$insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
+  ('e7840000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', 'T784', 100, 'other') on conflict do nothing$q$, '%row-level security%', 'T784 sales: nor when they are on its visit');
+update public.expenses set amount_cents = 200 where id = 'e7840000-0000-4000-8000-000000000009';
+select tst.ok((select amount_cents = 200 from public.expenses where id = 'e7840000-0000-4000-8000-000000000009'), 'T784 sales: the sum of an earlier expense is theirs to correct, as before');
+-- everyone else — as before
+:as_tech_a
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values ('e7840000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', 'T784', 100, 'other');
+:as_sub784
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values ('e7840000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', 'T784', 100, 'other');
+:as_office_a
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values ('e7840000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f2', 'T784', 100, 'other');
+:as_super
+select tst.ok((select count(*) = 3 from public.expenses where id in ('e7840000-0000-4000-8000-000000000005', 'e7840000-0000-4000-8000-000000000006', 'e7840000-0000-4000-8000-000000000007')),
+  'T784 the tech and the subcontractor on their visit''s job, the office on any — as before');
+rollback;
+\echo 'T784 a new expense of sales goes to a job of their own deal ok'
+
+-- ---------------------------------------------------------------- T785 (20261222150000): when an invoice went — the server's clock, once
+begin;
+:as_super
+-- rows as they could be before the rule, past the triggers: a draft final with a date, a sent one with no date
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
+  ('e7850000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T785 job', 'c1a00000-0000-0000-0000-000000000002', 'd1a00000-0000-0000-0000-000000000002', 'draft');
+insert into public.job_line_items (company_id, job_id, position, name, quantity, unit_price_cents, taxable) values
+  ('ca000000-0000-0000-0000-000000000000', 'e7850000-0000-4000-8000-0000000000f1', 0, 'T785 work (test price)', 1, 50000, false);
+insert into public.visits (id, company_id, job_id, starts_at) values ('f7850000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7850000-0000-4000-8000-0000000000f1', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values ('ca000000-0000-0000-0000-000000000000', 'f7850000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000003');
+update public.visits set status = 'on_site' where id = 'f7850000-0000-4000-8000-000000000001';
+insert into public.customers (id, company_id, display_name) values ('c7850000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T785 Merge A'), ('c7850000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T785 Merge B');
+set session_replication_role = replica;
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T785-1', 'c1a00000-0000-0000-0000-000000000002', 'e7850000-0000-4000-8000-0000000000f1', 'final', 'draft', 'T785', 50000, 50000, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T785-2', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
+  ('07850000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T785-3', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
+  ('07850000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T785-4', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
+  ('07850000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T785-5', 'c1a00000-0000-0000-0000-000000000001', null, 'standalone', 'sent', 'T785', 1000, 1000, null);
+set session_replication_role = default;
+create function tst.s785(p_n int) returns timestamptz language sql security definer set search_path = '' as $$
+  select sent_at from public.invoices where id = ('07850000-0000-4000-8000-' || lpad(p_n::text, 12, '0'))::uuid $$;
+grant execute on function tst.s785(int) to authenticated;
+-- a draft has no date: born with one, given one, given one with another change
+:as_office_a
+insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000012', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000013', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01');
+select tst.ok(tst.s785(11) is null and tst.s785(12) is null and tst.s785(13) is null, 'T785 a draft is born without the date');
+update public.invoices set sent_at = '2020-02-02', title = 'T785+' where id = '07850000-0000-4000-8000-000000000011';
+select tst.ok(tst.s785(11) is null, 'T785 a draft gets no date');
+-- draft → sent: now, whatever the change says of the date (the status alone too)
+update public.invoices set status = 'sent', sent_at = '2020-03-03' where id = '07850000-0000-4000-8000-000000000011';
+update public.invoices set status = 'sent' where id = '07850000-0000-4000-8000-000000000012';
+select tst.ok(tst.s785(11) = now() and tst.s785(12) = now(), 'T785 sent: the server''s now, with a date in the change and without');
+-- born sent (the app's invoice.issue): now
+insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000014', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000015', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, null);
+select tst.ok(tst.s785(14) = now() and tst.s785(15) = now(), 'T785 born sent: the server''s now');
+-- a sent one: the date does not change, and it does not become a draft again
+select tst.fails_like($q$update public.invoices set sent_at = '2020-04-04' where id = '07850000-0000-4000-8000-000000000011'$q$, '%is sent: its amounts do not change%', 'T785 the date of a sent invoice stays');
+select tst.fails_like($q$update public.invoices set status = 'draft' where id = '07850000-0000-4000-8000-000000000011'$q$, '%invalid status transition%', 'T785 a sent invoice is not a draft again');
+select tst.fails_like($q$update public.invoices set status = 'draft', sent_at = null where id = '07850000-0000-4000-8000-000000000011'$q$, '%invalid status transition%', 'T785 …nor with the date taken off');
+select tst.fails_like($q$insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at)
+  values ('07850000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'T785-u', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, null)
+  on conflict (id) do update set status = excluded.status, sent_at = excluded.sent_at$q$, '%invalid status transition%', 'T785 …nor by an upsert');
+-- an old sent one with no date: an ordinary change gives it none; a date sent on purpose — the server's now
+update public.invoices set reminders_paused = true where id = '07850000-0000-4000-8000-000000000002';
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  ('ca000000-0000-0000-0000-000000000000', '07850000-0000-4000-8000-000000000002', 'c7850000-0000-4000-8000-000000000002', 'cash', 400, 'succeeded', 't785-pay');
+select tst.ok(tst.s785(2) is null and (select paid_cents = 400 from public.invoices where id = '07850000-0000-4000-8000-000000000002'), 'T785 an old sent one with no date: an edit and a payment give it none');
+update public.invoices set sent_at = '2020-05-05' where id = '07850000-0000-4000-8000-000000000003';
+select tst.ok(tst.s785(3) = now(), 'T785 …a date sent on purpose is the server''s now');
+:as_owner_a
+update public.invoices set status = 'void', void_reason = 'T785' where id = '07850000-0000-4000-8000-000000000004';
+update public.invoices set status = 'void', void_reason = 'T785', sent_at = '2020-06-06' where id = '07850000-0000-4000-8000-000000000013';
+update public.invoices set status = 'void', void_reason = 'T785', sent_at = '2020-06-06' where id = '07850000-0000-4000-8000-000000000005';
+select tst.ok(tst.s785(4) is null and tst.s785(5) is null and tst.s785(13) is null, 'T785 a void gives no date, with a date in the change and without, to a draft either');
+select public.merge_customers('c7850000-0000-4000-8000-000000000001', 'c7850000-0000-4000-8000-000000000002');
+select tst.ok(tst.s785(2) is null and tst.s785(4) is null and tst.s785(3) = now()
+          and (select count(*) = 3 from public.invoices where customer_id = 'c7850000-0000-4000-8000-000000000001'), 'T785 a merge of clients moves the invoices and no date');
+-- the server's function sends a draft: now, not the date the draft had
+:as_tech_a
+select public.record_visit_payment('f7850000-0000-4000-8000-000000000001', '07850000-0000-4000-8000-0000000000a1', '27850000-0000-4000-8000-0000000000a1', 'cash', null, 50000);
+:as_super
+select tst.ok(tst.s785(1) = now() and (select status = 'sent' and paid_cents = 50000 from public.invoices where id = '07850000-0000-4000-8000-000000000001'), 'T785 a payment on the visit sends the draft now');
+-- the service (a restore): a sent invoice keeps the date it is given; without one — now; a draft has none
+insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000021', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000022', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, null),
+  ('07850000-0000-4000-8000-000000000023', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01');
+select tst.ok(tst.s785(23) is null, 'T785 the service: a draft has no date');
+update public.invoices set status = 'sent', sent_at = '2020-01-01' where id = '07850000-0000-4000-8000-000000000023';
+select tst.ok(tst.s785(21) = '2020-01-01'::timestamptz and tst.s785(22) = now() and tst.s785(23) = '2020-01-01'::timestamptz, 'T785 the service: its date of a sent one, born so or sent from a draft; now without it');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_invoice_sent_at()', 'EXECUTE') and not has_function_privilege('anon', 'app.tg_invoice_sent_at()', 'EXECUTE'), 'T785 rule 18: nobody calls the trigger''s function');
+rollback;
+\echo 'T785 when an invoice went: the server''s clock, once ok'
 
 \echo 'ALL TESTS PASSED'

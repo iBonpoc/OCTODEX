@@ -20,6 +20,7 @@ import { attentionHref, buildAttention } from "@/features/attention";
 import { waitParams } from "@/features/shortTime";
 import { startsIn, useAttentionNow, useEnRoute, useHomeHeader } from "@/features/AttentionCards";
 import { todayVisits, visitStatus } from "@/features/visits";
+import { plainScheduled } from "@/features/visitStatus";
 import { crewNow } from "@/features/crewList";
 import { roadShort, visitWho, waitShort } from "@/features/shortTime";
 import { visitContext } from "@/data/selectors";
@@ -194,7 +195,7 @@ export default function Today() {
       soon,
       window: v.allDay ? t("plan5.allDay") : `${a}–${b}`,
       big: true,
-      status: running || !soon ? (st.status === "neutral" ? undefined : { status: st.status, label: t(st.label) }) : undefined,
+      status: running || !soon ? (plainScheduled(st) ? undefined : { status: st.status, label: t(st.label) }) : undefined,
       title: customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? "—",
       // DS §12.12 «Дальше»: «работа · адрес» in one quiet line; the route is the dark button of the pair, not a link
       // v2 макет 1 «Bathroom remodel · 1420 Oak Grove Ave, Pasadena»: the job's name before its «: details», so the address fits the line
@@ -228,7 +229,7 @@ export default function Today() {
     const st = visitStatus(x, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, x), companyTz(db.company));
     const kind = st.label === "st.missed" ? ("missed" as const) : st.label === "late.enRoute" || st.label === "late.notLeft" ? ("late" as const) : null;
     // «Запланирован» says nothing more than its hour
-    return x.step === "scheduled" && st.status === "neutral" ? undefined : { status: st.status, label: kind === "late" ? t("st.late") : t(st.label), kind };
+    return x.step === "scheduled" && plainScheduled(st) ? undefined : { status: st.status, label: kind === "late" ? t("st.late") : t(st.label), kind };
   });
   const crewShown = quietStatuses(crewSt.map((s) => s?.status));
   const sum = problemSummary(crewSt.map((s) => s?.kind));

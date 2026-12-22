@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n";
 import { useStore } from "@/data/store";
 import { techDay } from "@/features/techDay";
 import { visitStatus } from "@/features/visits";
-import { visitMissed } from "@/features/visitStatus";
+import { plainScheduled, visitMissed } from "@/features/visitStatus";
 import { visitContext } from "@/data/selectors";
 import type { Visit } from "@/data/types";
 import { useTick } from "@/features/sheets";
@@ -126,7 +126,7 @@ export default function Visits() {
   // one pill for a problem — on its first row; the others say it as a word (audit 12 §2.3: a wall of «Пропущен» / «Опаздывает»)
   const restSt = rest.map((v) => {
     const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company)));
-    return v.step === "scheduled" && st.status === "neutral" ? undefined : st;
+    return v.step === "scheduled" && plainScheduled(st) ? undefined : st;
   });
   const restShown = quietStatuses(restSt.map((s) => s?.status));
   return (

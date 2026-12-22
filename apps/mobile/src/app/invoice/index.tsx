@@ -107,7 +107,7 @@ export default function Invoices() {
     const job = db.jobs.find((j) => j.id === i.jobId);
     const prop = db.properties.find((x) => x.id === job?.propertyId) ?? db.properties.find((x) => x.customerId === i.customerId);
     const partOf = owes > 0 && i.paidCents > 0 ? t("lst.ofTotal", { amount: moneyWhole(i.totalCents) }) : undefined;
-    // #3038: the icon by the sum has no word — the state is said in line 3; #4589 (DS §3.1 п.10): as its icon and the coloured word —
+    // #4639: one mark in a row — no icon by the sum, the state is said once, in line 3 (it was red twice, and VoiceOver said it twice); #4589 (DS §3.1 п.10): as its icon and the coloured word —
     // «⊗ Просрочен 12 дн», «△ Срок сегодня», «ⓘ Срок 3 дн», «✓ Оплачен пт, 20 нояб.» (it was grey words, the audit v5 «статус без значка»)
     const state: { status: StatusName; label: string } | undefined = owes > 0 && sign ? { status: sign.tone, label: t(sign.key, sign.params) } : when ? { status: owes > 0 ? "info" : "ok", label: when } : undefined;
     const sub = [partOf, late && remindersOf(db, i.id).length ? tn("lst.reminded", remindersOf(db, i.id).length) : undefined].filter(Boolean).join(" · ");
@@ -126,8 +126,6 @@ export default function Invoices() {
       lead: { initials: initialsOf(c?.name) },
       // the rest to pay, big on the right (Jobber, HCP: the office calls by the balance)
       value: moneyWhole(owes > 0 ? owes : i.paidCents),
-      // #3038: the client's rule — the sign as its icon by the sum (no word; said to VoiceOver)
-      status: owes > 0 && sign ? { status: sign.tone, label: t(sign.key, sign.params), iconOnly: true } : undefined,
       onPress: () => panel.open(i.id),
       selected: i.id === panel.openId,
       swipe:

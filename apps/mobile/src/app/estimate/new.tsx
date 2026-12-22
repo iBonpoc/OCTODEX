@@ -54,7 +54,7 @@ import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { visibleClients } from "@/features/clients";
 import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
-import { foldStart, foldStep, type FoldState } from "@/ui/totalFold";
+import { foldByTap, foldStart, foldStep, type FoldState } from "@/ui/totalFold";
 import { ButtonPair, ButtonRow } from "@/ui/pairs";
 import { useDayWord } from "@/features/useDayWord";
 import { Icon, Press, T } from "@/ui/primitives";
@@ -1312,7 +1312,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
   const aside: MainAction | null = bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
-  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold({ folded: false, anchor: Number.MAX_SAFE_INTEGER })} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} />;
+  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold(foldByTap(Date.now()))} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} />;
   const onAdd = (k: string) => {
     if (k === "new") addNew();
     else if (k === "catalog") openCatalog();
@@ -1399,7 +1399,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
 
   return (
-    <Screen onScrollY={(y, max) => setFold((f) => { if (lifted) return f; /* a row is carried: the bar under the finger never changes */ const n = foldStep(f, y, undefined, max); return n.folded === f.folded && n.anchor === f.anchor ? f : n; })} onScrollBegin={() => {
+    <Screen onScrollY={(y, max) => { const at = Date.now(); setFold((f) => { if (lifted) return f; /* a row is carried: the bar under the finger never changes */ const n = foldStep(f, y, undefined, max, at); return n.folded === f.folded && n.anchor === f.anchor && n.held === f.held ? f : n; }); }} onScrollBegin={() => {
       swipes.closeOpen();
       // the finger that starts this scroll went down a moment ago; an older touch (a tap on a field) does not count
       const inOpen = Date.now() - touchInOpen.current < motion.durSlow * 3;

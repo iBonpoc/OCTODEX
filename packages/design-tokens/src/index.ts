@@ -418,8 +418,9 @@ export const component = {
    *  day and week), in proportion 17 / 13 (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655) */
   timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1, meridiemLg: 8, meridiemLineLg: 6, meridiemShiftLg: 1 },
   /** #2363 q72 (founder 21.11: вариант А): the estimate's «Итого» folds into a capsule on the right after scrolling down `down`
-   *  24 pt; it opens again after scrolling up `up` 8 pt, at the very top, or by a tap */
-  totalFold: { down: 24, up: 8 },
+   *  24 pt; it opens again after scrolling up `up` 8 pt, at the very top, or by a tap. #4959: after a tap it stays open while the
+   *  same scroll still runs — until the page has stood `quiet` ms */
+  totalFold: { down: 24, up: 8, quiet: 400 },
   /** round buttons (DS §12.12): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
   roundButton: { header: 40, card: 32, quick: 44 },
   /** #4892: `ButtonRow` — a row of 3–4 tiles (icon 22 over the word 12/600): the visible height; on a narrow row (< `narrow`) with a bigger system text (≥ `twoRowsFromScale`) — two rows of two */
