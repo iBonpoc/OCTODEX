@@ -4734,15 +4734,19 @@ select tst.blocked($q$update public.customers set status = 'do_not_service', do_
 select tst.mark_dns('c5800000-0000-4000-8000-000000000001', 'do_not_service');
 select tst.ok((select status from public.customers where id = 'c5800000-0000-4000-8000-000000000001') = 'do_not_service', 'the office marks (also through a definer function)');
 select tst.ok((select count(*) from public.activities where subject_type = 'customer' and subject_id = 'c5800000-0000-4000-8000-000000000001'
-                 and kind = 'status' and meta ->> 'action' = 'do_not_service_set' and meta ->> 'from' = 'active' and meta ->> 'reason' = 'via definer'
-                 and actor_id = 'a0000000-0000-0000-0000-000000000002') = 1, 'one line in the history: who, from → to, the reason');
+                 and kind = 'status' and meta ->> 'action' = 'do_not_service_set' and meta ->> 'from' = 'active' and meta ->> 'to' = 'do_not_service'
+                 and actor_id = 'a0000000-0000-0000-0000-000000000002') = 1, 'one line in the history: who, from → to');
+-- the free text stays with the client only (20261222110000; red before: the line had meta.reason)
+select tst.ok(not exists (select 1 from public.activities where subject_id = 'c5800000-0000-4000-8000-000000000001' and (meta ? 'reason' or meta::text like '%via definer%' or body like '%via definer%'))
+          and (select do_not_service_reason = 'via definer' from public.customers where id = 'c5800000-0000-4000-8000-000000000001'),
+  'T58 the reason is on the client, not in the journal');
 update public.customers set do_not_service_reason = 'T58 reason edited' where id = 'c5800000-0000-4000-8000-000000000001';
 :as_sales_a
 select tst.fails($q$update public.customers set status = 'active', do_not_service_reason = null where id = 'c5800000-0000-4000-8000-000000000001'$q$, 'sales do not lift the mark');
 :as_owner_a
 update public.customers set status = 'active', do_not_service_reason = null where id = 'c5800000-0000-4000-8000-000000000001';
 select tst.ok((select count(*) from public.activities where subject_id = 'c5800000-0000-4000-8000-000000000001' and meta ->> 'action' = 'do_not_service_lifted'
-                 and meta ->> 'to' = 'active' and meta ->> 'reason' is null and actor_id = 'a0000000-0000-0000-0000-000000000001') = 1, 'the director lifts it, also traced');
+                 and meta ->> 'to' = 'active' and not meta ? 'reason' and actor_id = 'a0000000-0000-0000-0000-000000000001') = 1, 'the director lifts it, also traced');
 select tst.ok((select count(*) from public.activities where subject_id = 'c5800000-0000-4000-8000-000000000002' and kind = 'status') = 0, 'archive leaves no «do not service» line');
 :as_super
 reset role; set role anon;
