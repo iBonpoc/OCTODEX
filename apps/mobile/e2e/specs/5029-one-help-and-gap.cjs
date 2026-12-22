@@ -98,13 +98,14 @@ const hitZones = async (h) => {
   await tid("client-now").waitFor({ timeout: 8000 });
   const head = p.getByTestId("screen-head-big").locator("visible=true").first();
   await head.getByText(/Montgomery/).first().waitFor({ timeout: 8000 });
-  // the title measures the new name a frame later: wait until it stands clear of the «?»
-  const mark = await head.getByRole("button", { name: /^Справка: / }).elementHandle();
-  await p.waitForFunction((el) => {
-    const b = el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
-  }, mark, { timeout: 8000 });
-  const long = [await zoneWidth(head.locator('[data-testid$="-toggle"]')), await zoneWidth(head.getByRole("button", { name: /^Справка: / }))];
+  // the title measures the new name a few frames later and the marks move with it: measure until they stand (poll, not a pause)
+  const marks2 = [head.locator('[data-testid$="-toggle"]'), head.getByRole("button", { name: /^Справка: / })];
+  let long = [0, 0];
+  for (const until = performance.now() + 8000; ; ) {
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    long = [await zoneWidth(marks2[0]), await zoneWidth(marks2[1])];
+    if (long.every((w) => w >= 43.5) || performance.now() > until) break;
+  }
   console.log(`long name ${h.layout.width}: zones «⌄» ${long[0]}, «?» ${long[1]}`);
   h.expect(long.every((w) => w >= 43.5), `a long name: both zones are 44 wide (${long.join(" / ")})`);
   await h.shot("long-name");
