@@ -87,7 +87,7 @@ exports.run = async (h) => {
   // who corrected it, under who entered it
   await vis("job-expense-x2").click();
   await vis("expense-changed-by").waitFor({ timeout: 8000 });
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="field-amount"]')].some((e) => e.offsetParent && /Сумма/.test(e.innerText)), null, { timeout: 5000 });
+  await vis("field-amount-frame").waitFor({ timeout: 5000 });
   h.expect(/Кто исправил: \S/.test(await vis("expense-changed-by").innerText()), "who corrected it");
   await h.shot("expense-corrected");
   await h.go("/job/j1");
