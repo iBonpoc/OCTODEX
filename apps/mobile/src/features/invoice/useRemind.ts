@@ -2,7 +2,7 @@ import { APP_NAME } from "@/config/product";
 import { openThen } from "@/features/sendOrder";
 import { useStore } from "@/data/store";
 import type { Invoice } from "@/data/types";
-import { docLanguageFor } from "@/data/people";
+import { invoiceRemindLanguage } from "@/data/people";
 import { useI18n } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
 import { invoicePageToken } from "@/features/docPdf";
@@ -29,7 +29,7 @@ export function useInvoiceRemind() {
   const text = (inv: Invoice) => {
     const company = companyForPortal(db, store.companyName ?? APP_NAME);
     const token = invoicePageToken(db, inv);
-    return reminderMessage(db, inv, company.name, docLanguageFor(db, { customerId: inv.customerId }), Date.now(), token ? clientLink(token) : undefined);
+    return reminderMessage(db, inv, company.name, invoiceRemindLanguage(db, inv), Date.now(), token ? clientLink(token) : undefined);
   };
   const one = (inv: Invoice, channel?: "sms" | "email") => {
     const c = customer(inv);

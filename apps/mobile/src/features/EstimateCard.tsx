@@ -32,7 +32,7 @@ import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
 import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
-import { docLanguageFor, peopleOf } from "@/data/people";
+import { estimateLanguage, peopleOf } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -740,7 +740,7 @@ function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPla
 
 /** #1304: the Terms the client reads before signing on site — the same rule as /p/ and the PDF (termsForClient) */
 const clientTerms = (db: DB, e: Estimate) =>
-  termsForClient(e.doc, db.company, docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign");
+  termsForClient(e.doc, db.company, estimateLanguage(db, e), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign");
 
 /**
  * #4822 п.Б (руководитель смены 61, design review Б1): the client's document as ONE sheet — a card from its caption «Документ клиенту ·
@@ -766,7 +766,7 @@ function ClientSheet({ lang, children }: { lang: DocLang; children: ReactNode })
 /** a signed / declined / countersigned estimate's document — the client's sheet, read only */
 function ClientDocSheet({ e, optionId, addonIds }: { e: Estimate; optionId: string; addonIds: string[] }) {
   const { db } = useStore();
-  const lang = docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId });
+  const lang = estimateLanguage(db, e);
   return (
     <ClientSheet lang={lang}>
       <I18nOverride lang={lang}>
@@ -793,7 +793,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
   const notes = estimateNotes(store.db, e);
   const issues = linesOrNotes(check, notes, force);
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
-  const clientLang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  const clientLang = estimateLanguage(store.db, e);
   const shown = useMemo(() => clientDoc(doc), [doc]);
   // #4822 п.Б: the estimate's one document now (no «Смета» tab) — the client picks an option or an extra only where they can sign here;
   // else it reads as the document (no switches on a sent estimate the office cannot have signed on this phone)
@@ -860,7 +860,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const customer = store.db.customers.find((c) => c.id === e.customerId);
   const company = store.companyName ?? APP_NAME;
   /** to the client in the client's language (rule 7), whatever the app language is */
-  const msg = (url: string) => estimateMessage(docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId }), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url });
+  const msg = (url: string) => estimateMessage(estimateLanguage(store.db, e), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url });
   // C5 (spec 33 П23.9): «Всё равно отправить» for a test price / a line not in the measurement; never for «нет цены»
   const check = beforeSend(store.db, e, { force });
   const notes = estimateNotes(store.db, e);
@@ -945,7 +945,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   };
   // while the link is not ready (or could not be made) the ways are pale with the reason (ActionItem.dim)
   const why = link.state === "ready" ? undefined : t(`estSend.${link.state}` as DictKey);
-  const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  const lang = estimateLanguage(store.db, e);
   const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
   const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater") }).text;

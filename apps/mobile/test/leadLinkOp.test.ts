@@ -126,24 +126,16 @@ describe("#5058: the request's language reaches the client's row on the server",
     await applyOp({ k: "lead.convert", ...made, needCustomer: true, noteId: "n-1", note: "Signed (test)" }, "co-1", "u-1");
     expect(contacts()).toEqual([["upsert", "es"]]);
   });
-  it("an existing client (the link, by rpc or by the old two writes): only the main contact of that client, only while it has no language", async () => {
-    // the filters are the rule: without `preferred_language is null` a chosen language would be replaced
-    const only = [["eq", "customer_id", "c-1"], ["eq", "is_primary", true], ["is", "deleted_at", null], ["is", "preferred_language", null]];
+  it("#5062: an existing client (the link, by rpc or by the old two writes): the phone writes nothing on the person — the server hands the language on (T5062)", async () => {
     for (const answer of [{ data: {}, error: null }, { data: null, error: { code: "PGRST202" } }]) {
       rpcAnswer = answer;
       calls.length = 0;
-      await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1", language: "es" }, "co-1", "u-1");
-      expect(contacts()).toEqual([["update", "es"]]);
-      expect(calls.find((x) => x.table === "contacts")?.where).toEqual(only);
+      await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1" }, "co-1", "u-1");
+      expect(contacts()).toEqual([]);
     }
   });
   it("won by hand at a client the lead has already: nothing on the person — «как у компании» chosen since stays", async () => {
     await applyOp({ k: "lead.convert", ...made, needCustomer: false, noteId: "n-1", note: "Signed (test)" }, "co-1", "u-1");
-    expect(contacts()).toEqual([]);
-  });
-  it("a request without a language writes nothing on the person", async () => {
-    rpcAnswer = { data: {}, error: null };
-    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1" }, "co-1", "u-1");
     expect(contacts()).toEqual([]);
   });
 });

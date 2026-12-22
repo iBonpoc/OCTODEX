@@ -60,8 +60,8 @@ export default function ReceiptScreen() {
   const openNote = inv && creditNoteHolds(db, inv.jobId) ? (db.creditNotes ?? []).find((n) => n.jobId === inv.jobId && n.status === "open") : undefined;
   // the client's PDF and message know payments of invoices; an advance goes as one without an invoice (no invoice lines)
   const asPayment = { ...p, invoiceId: p.invoiceId ?? "" };
-  const html = () => receiptHtml(db, asPayment, company, { lang: docLanguageFor(db, { customerId: p.customerId }) });
-  const msg = receiptMessage(asPayment, company, docLanguageFor(db, { customerId: p.customerId }));
+  const html = () => receiptHtml(db, asPayment, company, { lang: docLanguageFor(db, { customerId: p.customerId, sentAt: p.at }) });
+  const msg = receiptMessage(asPayment, company, docLanguageFor(db, { customerId: p.customerId, sentAt: p.at }));
   const line = (label: string, v: string) => (
     <RowView style={{ justifyContent: "space-between" }}>
       <T v="body" tone="mut">

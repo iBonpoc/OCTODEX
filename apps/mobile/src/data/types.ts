@@ -133,6 +133,11 @@ export interface Person {
   phones: PersonPhone[];
   emails: PersonEmail[];
   language?: import("@/i18n/translate").DocLang;
+  /** #5062: who wrote `language` — "request": taken from a request while nothing was chosen; "company": «как у компании» put back by
+   *  hand (`language` is empty on purpose); absent — chosen, or never touched. Server: contacts.language_source, kept by its trigger */
+  languageSource?: "request" | "company";
+  /** when it became so: what went to the client before keeps its language */
+  languageSourceAt?: string;
 }
 
 /** Company tag on clients (VIP, Regular…): neutral, never coloured (colour is only for statuses). */
