@@ -153,11 +153,13 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
         </View>
       </View>
     ) : null;
+  // #5029: a phone's shut header draws nothing under the fact line — the empty block must not add a second gap before the first card
+  const headEmpty = !open && !p.header.toggleInRow && !p.actions?.length && !p.lead && !p.header.link && !p.header.address && !p.header.actions?.length;
   const top = (
     <View style={{ gap: space[4] }}>
       {statusLine}
       {/* v2 «Объект»: the quick actions stand right under the big block (its 4 + the column's 12 — v2 6 + 6), not a gap further */}
-      <View style={{ gap: space[1] }}>
+      <View style={{ gap: space[1], marginTop: statusLine && headEmpty ? -space[4] : 0 }}>
         {/* #4822 п.Б: a panel opened from the row («Связано») unfolds UNDER the row, where the finger pressed */}
         {p.header.toggleInRow ? null : <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} />}
         {p.actions?.length ? (

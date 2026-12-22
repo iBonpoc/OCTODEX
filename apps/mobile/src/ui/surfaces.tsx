@@ -859,10 +859,11 @@ export function Screen({
                 </T>
               </RowView>
             ) : null}
-            {right || headerFab || headerIconRow || help ? (
+            {right || headerFab || headerIconRow || (help && titleHidden) ? (
               <RowView gap={space[2]} style={{ flexShrink: 0 }}>
-                {/* DS §12.2, Б4: «?» · icons · «＋» · «⋯» — «?» first on the right (#1648), «⋯» always the last (#1474) */}
-                {help ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} /> : null}
+                {/* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474). #5029: one «?» a screen — it stands by the big title
+                    (DS Б7); in this bar only when the screen draws no title of its own */}
+                {help && titleHidden ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} /> : null}
                 {headerIconRow}
                 {headerFab}
                 {right}
