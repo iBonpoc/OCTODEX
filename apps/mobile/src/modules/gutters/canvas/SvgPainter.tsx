@@ -108,7 +108,7 @@ const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: s
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
     <G id={`lbl-${l.id}`} transform={tr ? `rotate(${tr} ${l.x} ${l.y})` : undefined}>
-      <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.badge} fill={bg} />
+      <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
       {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275) */}
       <SvgText x={l.x} y={l.y + (l.kind === "corner" ? font.size.micro : FS) * 0.35} fontSize={l.kind === "corner" ? font.size.micro : FS} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
         {l.text}

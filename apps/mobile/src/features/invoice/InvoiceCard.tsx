@@ -44,7 +44,7 @@ import { ContactRow } from "@/ui/contactRow";
 import { centsIfAny } from "@/features/card/barStep";
 import { HeadSummary } from "@/ui/headSummary";
 import type { StatusName } from "@octo/design-tokens";
-import { clientListAddress } from "@/features/clientListAddress";
+import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { paymentRight } from "@/features/moneyLists";
 import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
@@ -175,7 +175,9 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
 
   // DS §12.13.0 part 3: the client as one row — the phone (the name is already the big title) and the address; ☎ · SMS; the tap
   // opens the client (it was «Открыть клиента ›» and three loose circles). The e-mail is not in the head: sending is in «⋯»
-  const addr = cust ? clientListAddress(cust.billing, db.properties.filter((p) => p.customerId === cust.id), (n) => t("lst.moreN", { n })) : undefined;
+  // #4977 (as #4684 for the estimate): the invoice's own object — the job's property, else its estimate's; none — the client's
+  const object = db.properties.find((p) => p.id === (job?.propertyId || est?.propertyId));
+  const addr = cust ? estimateAddress(object, cust.billing, db.properties.filter((p) => p.customerId === cust.id), (n) => t("lst.moreN", { n })) : undefined;
   // #4259 (founder via #4093 п.1, page Ls55…): the row says «Клиент» — the name is the big title; the phone and the address are in «⌄»
   // (the circles still take them)
   const contact = cust ? (
