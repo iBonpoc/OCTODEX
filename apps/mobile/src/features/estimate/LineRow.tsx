@@ -13,7 +13,7 @@ import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { RowView } from "@/ui/surfaces";
-import { shownQty, lineMarks } from "@/features/estimateDoc";
+import { lineMarks } from "@/features/estimateDoc";
 import { lineProblems, marksBeside, rowProblemHints, type LineProblem } from "./lineProblems";
 import { canHide, hiddenSpend, isHidden, rowActions, rowFigures, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
@@ -291,7 +291,7 @@ function LineRowView(p: LineRowProps) {
             <RowView style={{ justifyContent: "space-between" }}>
               <View testID={`est-times-${l.id}`}>
                 <T v="caption" tone="mut" tabular numberOfLines={1}>
-                  {rowPriceTimes(l, docMoney, shownQty)}
+                  {rowPriceTimes(l, docMoney)}
                 </T>
               </View>
               {sum}
@@ -304,7 +304,7 @@ function LineRowView(p: LineRowProps) {
           // «кол-во × цена» 13, the sum 15 on the right; a hidden or optional line reads `mut`; its marks under the line
           <GroupRowBody
             title={l.name || t("est.row.unnamed")}
-            subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, shownQty)].filter(Boolean).join(" · ") || undefined}
+            subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l)].filter(Boolean).join(" · ") || undefined}
             value={right}
             quiet={hidden || !!l.optional}
             wrap
