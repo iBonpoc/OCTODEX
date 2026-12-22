@@ -53,12 +53,17 @@ export default function SupplierScreen() {
     back();
   };
   const form = useRequiredForm();
+  /** what is wrong with the rate as typed; none — it is a rate (or empty: not set) */
+  const taxWrong = (v: string): string | undefined => {
+    const r = readSupplierTax(v);
+    return r.ok ? undefined : t(r.over ? "num.bad.over" : "num.bad.percentMax", { max: 100 });
+  };
   const submit = () =>
     form.submit(
       [
         ...(s.name.trim() !== "" ? [] : [{ id: "name", text: t("form.req.supName") }]),
         ...(emailBad(s.email) ? [{ id: "email", text: t("sup.emailBad") }] : []),
-        ...(readSupplierTax(taxText).ok ? [] : [{ id: "tax", text: t("num.bad.percent") }]),
+        ...(taxWrong(taxText) ? [{ id: "tax", text: taxWrong(taxText)! }] : []),
       ],
       save,
     );
@@ -112,7 +117,7 @@ export default function SupplierScreen() {
       </Screen>
     );
   }
-  const taxField = form.field("tax", (v) => (readSupplierTax(v).ok ? undefined : t("num.bad.percent")));
+  const taxField = form.field("tax", taxWrong);
   const terms: TermsKey = s.terms ?? "none";
 
   return (

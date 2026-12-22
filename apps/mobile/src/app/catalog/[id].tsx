@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { space, component } from "@octo/design-tokens";
@@ -17,6 +17,8 @@ import { SelectField } from "@/ui/selectField";
 import { usePersistentState } from "@/data/persist";
 import { UNITS } from "@/features/estimate/LineRow";
 import { T } from "@/ui/primitives";
+import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
+import { MAX_BPS } from "@/ui/numberInput";
 import { useToast } from "@/ui/overlays";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
@@ -32,6 +34,8 @@ import { MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
 const KINDS: CatalogKind[] = ["service", "labor", "material", "kit"];
 /** the id of the choice «Своя…» in the unit list (as on an estimate line) */
 const OWN = "__own__";
+/** the number fields of the card */
+type NumField = "price" | "cost" | "vendorTax" | "markup";
 /** the kind a new item starts with: the last one chosen on this device (spec 56 §3а.4) */
 const LAST_KIND = "octo.catalog.lastKind.v1";
 
@@ -86,6 +90,13 @@ export default function CatalogItemScreen() {
   const outerRo = useReadOnly();
   const price = editPrice(shown, store.db.catalog, noCosts);
   const ok = editOk(it, noCosts);
+  // #5051: a sum or a percent that is not a number: «Сохранить» goes to the field, nothing is saved on the value that stood before
+  const form = useRequiredForm();
+  const [badFields, setBadFields] = useState<Partial<Record<NumField, "bad" | "over">>>({});
+  const onBad = useMemo(() => {
+    const of = (k: NumField) => (bad: boolean, over: boolean) => setBadFields((x) => { const v = bad ? (over ? "over" as const : "bad" as const) : undefined; return x[k] === v ? x : { ...x, [k]: v }; });
+    return { price: of("price"), cost: of("cost"), vendorTax: of("vendorTax"), markup: of("markup") };
+  }, []);
   // spec 36: who sees suppliers picks one (the server reads none for sales and the tech)
   const supPick = canSeeSuppliers(store.role) && !store.db.suppliersLegacy;
   const sup = supplierOf(store.db, it.supplierId);
@@ -97,6 +108,11 @@ export default function CatalogItemScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [found?.id, noCosts]);
 
+  /** the wrong numbers of the fields on the screen (another kind has other fields) */
+  const wrong = (): Problem[] =>
+    (isMat ? (["cost", "vendorTax", ...(fromCo ? [] : ["markup" as const])] as const) : it.kind === "kit" ? [] : (["price"] as const))
+      .filter((k) => badFields[k])
+      .map((k) => ({ id: k, text: badFields[k] === "over" ? t("num.bad.over", { max: k === "vendorTax" ? 100 : MAX_BPS / 100 }) : k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
   const save = () => {
     const prevCo = !!found?.markupFromCompany;
     const co = isMat && fromCo;
@@ -176,7 +192,7 @@ export default function CatalogItemScreen() {
             {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
             {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
             <ReadOnly value={locked || outerRo}>
-              <MoneyField cents={it.priceCents} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
+              <MoneyField cents={it.priceCents} onBad={onBad.price} place={form.field("price")} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
             </ReadOnly>
           </View>
           {locked ? (
@@ -237,20 +253,21 @@ export default function CatalogItemScreen() {
           <RowView style={{ alignItems: "flex-end" }}>
             <Labeled label={t("cat.cost")}>
               <View testID="catalog-cost">
-                <MoneyField cents={it.costCents ?? 0} onChange={(c) => set({ costCents: c })} />
+                <MoneyField cents={it.costCents ?? 0} onBad={onBad.cost} place={form.field("cost")} wordsBelow onChange={(c) => set({ costCents: c })} />
               </View>
             </Labeled>
             <Labeled label={t("cat.vendorTax")}>
-              <PctField bps={it.vendorTaxBps ?? 0} maxBps={10000} onChange={(b) => set({ vendorTaxBps: b })} />
+              <PctField testID="catalog-vendor-tax" bps={it.vendorTaxBps ?? 0} onBad={onBad.vendorTax} place={form.field("vendorTax")} wordsBelow maxBps={10000} onChange={(b) => set({ vendorTaxBps: b })} />
             </Labeled>
             {fromCo ? null : (
               <Labeled label={t("cat.markup")}>
                 <View testID="catalog-markup-own">
-                  <PctField bps={it.markupBps ?? 0} onChange={(b) => set({ markupBps: b })} />
+                  <PctField bps={it.markupBps ?? 0} onBad={onBad.markup} place={form.field("markup")} wordsBelow onChange={(b) => set({ markupBps: b })} />
                 </View>
               </Labeled>
             )}
           </RowView>
+          {wrong().map((x) => <FieldError key={x.id} text={x.text} testID={`catalog-${x.id}-bad`} />)}
           <T v="caption" tone="mut">
             {t("cat.costWithTax", { amount: money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0)) })}
           </T>
@@ -302,7 +319,7 @@ export default function CatalogItemScreen() {
       ) : null}
       <View testID="catalog-save">
         {/* always there to press (DS §11 п.3, #1728): an item without a name or a price says so */}
-        <Button label={t("ue.save")} icon="check" full onPress={() => (ok ? save() : setNeed(true))} />
+        <Button label={t("ue.save")} icon="check" full onPress={() => form.submit(wrong(), () => (ok ? save() : setNeed(true)))} />
       </View>
       {found ? <Button label={t("cat.remove")} icon="trash" variant="ghost" full onPress={remove} /> : null}
       <SupplierPicker
