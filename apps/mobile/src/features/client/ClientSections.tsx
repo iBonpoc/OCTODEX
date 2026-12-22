@@ -26,6 +26,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { canSeeClientMoney, canServe, clientHistory, clientMoneyOf, clientOverdueOf, statusOf, type HistoryItem } from "@/features/clients";
 import { clientRecords } from "@/features/clientRows";
 import { dayOffsetOf, isoDayKey, todayKey } from "@/features/calendar";
+import { remindersOf } from "@/features/invoiceRemind";
 import { invoiceChip } from "@/features/ContractStatement";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
 import { estView } from "@/features/boards";
@@ -64,6 +65,8 @@ import {
   type ClientTile,
   tripGo,
   clientDebt,
+  debtSubtitle,
+  remindedWords,
 } from "@/features/client/nextStep";
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
@@ -242,7 +245,7 @@ export function ClientOverview({ c, f, onSection, withNow, nowShown }: {
                   testID={`client-debt-${inv.id}`}
                   lead={{ icon: OBJECT_ICON.invoice }}
                   title={objectTitle("invoice", t(OBJECT_WORD.invoice), inv.number)}
-                  subtitle={[inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · ")}
+                  subtitle={debtSubtitle(inv, findJob(db, inv.jobId)?.title, t)}
                   subtitleLines={2}
                   figureRight
                   // whole dollars on an overview (rule 31); less than a dollar keeps its cents
@@ -397,6 +400,9 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
       const inv = n.invoice;
       const late = n.kind === "overdue";
       const ic = invoiceChip(inv);
+      // #5053: the last reminder stands right here — without it the client is reminded twice
+      const reminder = remindersOf(db, inv.id)[0];
+      const reminded = reminder ? remindedWords(-dayOffsetOf(isoDayKey(reminder.at))) : undefined;
       const line = [
         cashOr(foreignJob(db, inv.jobId), n.owesCents, n.owesCents < 100 ? money : moneyWhole),
         inv.number,
@@ -408,7 +414,7 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
           kicker={t("proto.client.now")}
           status={{ status: late ? "bad" : ic.s, label: t(ic.l, ic.p) }}
           title={t(late ? "proto.client.overdueTitle" : "c3400.unpaid")}
-          sub={[line, findJob(db, inv.jobId)?.title].filter(Boolean).join("\n")}
+          sub={[line, reminded && t(reminded.key, reminded.params), findJob(db, inv.jobId)?.title].filter(Boolean).join("\n")}
           main={main}
           onPress={() => router.push(`/invoice/${inv.id}`)}
         />
