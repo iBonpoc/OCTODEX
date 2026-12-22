@@ -13,6 +13,7 @@ import { isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
+import type { ExpenseEdit } from "./types";
 import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
 
 export { REJECTED_KEY };
@@ -44,6 +45,10 @@ export const REJECT_REASONS = {
   lead_changed_meanwhile: "client.rej.changedMeanwhileLeadWhy",
   // #795 PR-3 (update_job_checked / set_job_tags with a base): another phone changed the job's fields or tags first
   job_changed_meanwhile: "job.rej.changedMeanwhileWhy",
+  // #2009 (cloud/ops.ts expense.update): the expense was corrected or removed on another phone first
+  expense_changed_meanwhile: "exp.rej.changedMeanwhileWhy",
+  // #2009: the server does not let this person write it: deleted, not his any more, or onto a job that is not his
+  expense_not_allowed: "exp.rej.notAllowedWhy",
   // step 17 C3 (migration 20261109120000): the merge of two clients
   merge_payment_in_flight: "clientDup.rej.inFlight",
   merge_already_merged: "clientDup.rej.merged",
@@ -118,6 +123,8 @@ export interface RejectedOp {
   estimateEdit?: RejectedEstimateEdit;
   /** #4601: a client's edit refused because another phone changed the client first — kept for «Сохранить мои» (rejectedClientEdit) */
   clientEdit?: RejectedClientEdit;
+  /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
+  expenseEdit?: ExpenseEdit;
 }
 
 /** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
@@ -203,6 +210,11 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
     case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents };
+    // #2009: one card per expense (a later edit of it waited too and is refused the same way) — the store replaces by id
+    case "expense.update": {
+      const rej = { ...base, id: `exp-${owner?.userId ?? "x"}-${op.id}`, what: "expense" as const, href: `/expense/${op.id}`, labelKey: "exp.rej.edit", expenseEdit: op.set };
+      return hint === "row_version_conflict" ? { ...rej, reason: "expense_changed_meanwhile" } : reason === "expense_not_allowed" ? { ...rej, reason } : rej;
+    }
     default: return changeRejected(op, base);
   }
 }
@@ -277,6 +289,25 @@ function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): Reject
 /** not older than REJECTED_KEEP_MS (a record without a readable time stays: never drop what cannot be dated) */
 export const freshRejected = (list: readonly RejectedOp[], now: number): RejectedOp[] =>
   list.filter((r) => !(now - Date.parse(r.at) >= REJECTED_KEEP_MS));
+
+/** a refused change kept: one card per id, the newest; an expense's card keeps what an earlier refused edit of it changed too (#2009) */
+export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
+  const list = freshRejected(prev, now);
+  const was = rej.expenseEdit && list.find((x) => x.id === rej.id)?.expenseEdit;
+  return [...list.filter((x) => x.id !== rej.id), was ? { ...rej, expenseEdit: { ...was, ...rej.expenseEdit } } : rej];
+}
+
+/**
+ * #2009: the server refused the expense itself — its waiting edits go with it (sent, each would be refused as «changed or not
+ * yours», with a card that opens nothing), and its card tells the expense as the person left it
+ */
+export function withExpenseEdits(items: readonly OwnedItem[], item: OwnedItem, who: Owner | null): { item: OwnedItem; gone: OwnedItem[] } {
+  const op = item.op;
+  if (op.k !== "expense.add") return { item, gone: [] };
+  const gone = mineOf(items, who).filter((x) => x.op.k === "expense.update" && x.op.id === op.id);
+  const last = gone.reduce((a, x) => (x.op.k === "expense.update" ? { ...a, ...x.op.set } : a), op);
+  return { item: { ...item, op: last }, gone };
+}
 
 /** the signed-in person's, in this company, not older than 30 days (one without an owner — the person's, as in the outbox) */
 export const rejectedMine = (list: readonly RejectedOp[], who: Owner | null, now: number = Date.now()): RejectedOp[] =>

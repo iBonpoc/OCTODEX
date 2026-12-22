@@ -14,7 +14,7 @@ import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
+import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
 import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
@@ -391,6 +391,9 @@ export type Op =
     }
   | { k: "invoice.pay"; invoiceId: string; paymentId: string; customerId: string; amountCents: number; method: PaymentMethod; methodLabel?: string }
   /** #1538: receiptFileId + receiptUri — the receipt's files row, then its bytes (an older op has neither: as before) */
+  /** #2009: a corrected expense — only the fields that change (`set`) and what each held when the screen opened (`was`): a field
+   *  another phone changed meanwhile → refused (row_version_conflict), never written over (as job.update, #795) */
+  | { k: "expense.update"; id: string; set: ExpenseEdit; was: ExpenseEdit }
   | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string };
 
 export interface OutboxItem {
@@ -752,6 +755,18 @@ export function jobSetWas(cols: Record<string, string | boolean | number | null>
     was.tax_rate_bps = before.tax_rate_bps ?? null;
   }
   return { set, was };
+}
+
+/** #2009: the hint of an expense's edit the server does not allow (REJECT_REASONS: the card's words) */
+const EXPENSE_NOT_ALLOWED = "expense_not_allowed";
+/** #2009: expense.update → the expenses columns; a field that is not in the edit is not sent */
+export function expenseCols(e: ExpenseEdit): Record<string, string | number | null> {
+  const cols: Record<string, string | number | null> = {};
+  if (e.jobId !== undefined) cols.job_id = realJob(e.jobId);
+  if (e.vendor !== undefined) cols.vendor = e.vendor;
+  if (e.category !== undefined) cols.category = expenseCategoryToDb[e.category];
+  if (e.amountCents !== undefined) cols.amount_cents = e.amountCents;
+  return cols;
 }
 
 /** #795 PR-3: the checked write; undefined — a server before that migration (PGRST202): the caller writes as before */
@@ -1603,6 +1618,33 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
           ...methodLabelToDb(op.method, op.methodLabel),
         }),
       );
+    case "expense.update": {
+      const set = expenseCols(op.set);
+      if (!Object.keys(set).length) return;
+      const was = expenseCols(op.was);
+      // one UPDATE that finds the row only while every changed field holds what the person saw: the check and the write are one
+      // step on the server. RLS decides who may (expenses_update), t12_expense_job_guard — onto which job
+      let q = supabase.from("expenses").update(set).eq("id", op.id).eq("company_id", c).is("deleted_at", null);
+      for (const col of Object.keys(set)) {
+        const old = was[col] ?? null;
+        if (old === null) q = q.is(col, null);
+        // the phone shows every kind it does not know as «Другое» (repo.ts expenseCategoryFromDb)
+        else if (col === "category" && old === "other") q = q.not("category", "in", "(materials,fuel,tools,dump_fee)");
+        else q = q.eq(col, old);
+      }
+      const { data, error, status } = await q.select("id");
+      // the server's «not allowed» (the policy, the job's or the columns' guard) — with the card's own words for it
+      if (error) return run(Promise.resolve({ error: error.code === "42501" && !error.hint ? { ...error, hint: EXPENSE_NOT_ALLOWED } : error, status }));
+      if (data?.length) return;
+      // no row written: this very edit is there already (its answer was lost, the queue sends it again), another phone changed or
+      // deleted the expense — or the server shows this person no such expense. The last one is «no rights», not «changed»: a person
+      // switched off meanwhile keeps his edit in the queue (#1633 A2, isAccessDenied), so it must not look like a conflict
+      const { data: now } = await read(supabase.from("expenses").select("job_id, vendor, category, amount_cents, deleted_at").eq("id", op.id).eq("company_id", c).maybeSingle());
+      const row = now as Record<string, unknown> | null;
+      if (!row) throw new PermanentError("the expense is not this person's to change", 403, "42501", EXPENSE_NOT_ALLOWED);
+      if (!row.deleted_at && Object.entries(set).every(([col, v]) => (row[col] ?? null) === v)) return;
+      throw new PermanentError("the expense was changed on another phone", 409, "40001", "row_version_conflict");
+    }
     case "expense.add": {
       // #1538: the receipt's row first (the expense points at it), then the expense, then the bytes — as a visit's photo
       // (a refusal marks the file «failed», no network repeats the op; every step is idempotent)

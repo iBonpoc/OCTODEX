@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { space, size } from "@octo/design-tokens";
 import { jobProfit, useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
+import { canEditExpense } from "@/features/expenseEdit";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
 import type { Photo } from "@/data/types";
@@ -589,7 +590,8 @@ export default function VisitScreen() {
                 title={t(`exp.cat.${spent.category}` as "exp.cat.materials")}
                 line={[spent.vendor, ago(spent.at, !!spent.vendor)].filter(Boolean).join(" · ")}
                 cols={canSeeProfit(store.role) || spent.memberId === db.me ? [{ label: t("px2.cv.sum"), value: money(spent.amountCents) }] : undefined}
-                onPress={() => router.push(`/job/${job.id}`)}
+                // #2009: who may correct it opens the expense; the others — its job, as before
+                onPress={() => router.push(canEditExpense(store.role, db, spent) ? `/expense/${spent.id}?jobId=${job.id}` : `/job/${job.id}`)}
               />
             ) : null}
           </View>

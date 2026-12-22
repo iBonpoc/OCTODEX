@@ -91,9 +91,10 @@ describe("jobLine (#3124 В1)", () => {
     expect(line.steps.every((s) => s.state === "done")).toBe(true);
   });
 
-  it("an expense has no screen of its own; every other step opens its document", () => {
+  it("every step opens its document; an expense — its own screen (#2009), for who sees the money", () => {
     const line = jobLineOf(base(), "j1", true);
-    expect(line.steps.find((s) => s.kind === "expense")?.href).toBeUndefined();
+    expect(line.steps.find((s) => s.kind === "expense")?.href).toBe("/expense/x1?jobId=j1");
+    expect(jobLineOf(base(), "j1", false).steps.find((s) => s.kind === "expense")?.href).toBeUndefined();
     expect(line.steps.find((s) => s.kind === "payment")?.href).toBe("/receipt/pay1");
     expect(line.steps.find((s) => s.kind === "final")?.href).toBe("/invoice/i2");
   });
