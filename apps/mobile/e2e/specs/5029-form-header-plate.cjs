@@ -17,7 +17,8 @@ exports.run = async (h) => {
     if (width >= 820 && (await plate.count()) === 0) {
       await p.mouse.move(width / 2, 300);
       await p.mouse.wheel(0, 130);
-      await p.waitForTimeout(400);
+      // the page has scrolled: a field's scroll parent is not at its top any more
+      await p.waitForFunction(() => [...document.querySelectorAll('div')].some((e) => e.offsetParent && e.scrollTop > 0), null, { timeout: 4000 });
       const bar = await head.boundingBox();
       const under = await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('input, textarea'), [width / 2, bar.y + bar.height / 2]);
       h.expect(!under, `${name}: the pinned bar — no field under it`);
