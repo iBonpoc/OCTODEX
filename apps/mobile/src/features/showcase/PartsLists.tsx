@@ -165,6 +165,8 @@ export function PartsLists() {
               <FoldFact numeric label={t("estc.price")} value={d.cents} />
             </FoldRow>
           ))}
+          {/* #5027: a row that does not open beside rows that do — its figure stands in their column (the chevron's place is kept) */}
+          <GroupRow title={DEMO[2]!.name} subtitle={DEMO[2]!.line} value={DEMO[2]!.cents} testID="showcase-fold-plain" />
         </ListGroup>
         {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
             words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a

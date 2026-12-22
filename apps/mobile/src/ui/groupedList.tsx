@@ -9,7 +9,7 @@
  *   (the web has no swipe — the long press and the screen reader keep them). Archive / delete give their own «Отменить» toast (rule 5).
  */
 import { SelectedCheck } from "./selectedCheck";
-import { Children, useState, type ReactNode } from "react";
+import { Children, useState, type ReactNode, createContext, isValidElement, useContext } from "react";
 import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type ViewStyle } from "react-native";
 import { component, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -39,6 +39,12 @@ export function groupRows(children: ReactNode): ReactNode[] {
   return Children.toArray(children).filter(Boolean);
 }
 
+/** #5027 (DS §8.3а, §8.14 «одна колонка количества»): the group holds rows that open (a `FoldRow`, its «⌄» last) — a row with a
+ *  figure and no chevron keeps the chevron's place, so the figures of the group stand in one column. A row says it has that column
+ *  by `chevronColumn` on its component (no import from here to there) */
+const ChevronColumn = createContext(false);
+const opensInPlace = (r: ReactNode) => isValidElement(r) && !!(r.type as { chevronColumn?: boolean }).chevronColumn;
+
 /** a group's «?» (the same shape as a screen's: the words, or the words and the way) */
 export type GroupHelp = string | { body: string; to: { href: Href; label?: string } };
 
@@ -65,6 +71,7 @@ export function ListGroup({ title, count, all, help, children, inset = component
   const rows = groupRows(children);
   if (!rows.length) return null;
   return (
+    <ChevronColumn.Provider value={rows.some(opensInPlace)}>
     <View style={{ gap: rhythm.headGap }} testID={testID}>
       {title || all || count != null ? <GroupHead title={title ?? ""} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} help={help} helpTestID={testID ? `${testID}-help` : undefined} /> : null}
       {bare ? (
@@ -88,6 +95,7 @@ export function ListGroup({ title, count, all, help, children, inset = component
       </Card>
       )}
     </View>
+    </ChevronColumn.Provider>
   );
 }
 
@@ -282,6 +290,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   ids?: { title?: string; subtitle?: string; subtitleInner?: string; value?: string };
 }) {
   const { c } = useTheme();
+  const chevronColumn = useContext(ChevronColumn);
   const check = lead && "done" in lead ? lead : null;
   /** the sum and the status go to the last line: beside a phone in the title's line (#3017), or asked (`statusBelow`, #3519) */
   const low = !!titleNote || !!statusBelow;
@@ -522,7 +531,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
         </View>
       ) : null}
       {status && !status.iconOnly && !(value && !cols?.length) && !low ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
-      {chevron ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
+      {chevron ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : chevronColumn && value ? <View testID="row-chevron-place" style={{ width: size.iconSm, flexShrink: 0 }} /> : null}
     </RowView>
   );
 }

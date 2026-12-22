@@ -65,6 +65,8 @@ export const radius = {
   tip: 8,
   /** the checkbox 22 */
   checkbox: 6,
+  /** #4789: a word's plate on a drawing, ≤ 20 high (a run's length, a corner's degrees) — a bigger corner makes it a capsule */
+  canvasLabel: 4,
   /** a surface inside a card (a tile, an icon square, an inner block) */
   inner: 12,
   /** cards and list groups */
