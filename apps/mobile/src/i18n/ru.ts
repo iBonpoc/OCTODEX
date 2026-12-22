@@ -2115,6 +2115,7 @@ export const ru = {
   "client.f.taxExemptNote": "Сертификат или причина",
   "client.f.taxExemptNoteHint": "Например, № сертификата перепродажи",
   "client.f.taxExemptHint": "Новые сметы и счета клиента без налога с продаж. Подписанные документы не меняются.",
+  "client.f.docLang": "Язык документов",
   "ue.taxExemptClient": "Клиент без налога: налог с продаж на эту смету не начисляется.",
   "prop.row.visits": "Выезды",
   "prop.noVisits": "Выездов на этом объекте не было",

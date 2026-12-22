@@ -5,11 +5,10 @@ import { DEFAULT_ROW_VIEW, parseRowView } from "../src/features/estimate/rowView
 
 const line = (over: Partial<CustomLine> = {}): CustomLine => ({ id: "l1", name: "Gutter 5in", group: "material", quantity: "86", unit: "LF", unitPriceCents: 1200, ...over });
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-const qty = (q: CustomLine["quantity"]) => String(q);
 
 describe("unit:estimateRowView — the folded row (DS §8.3, #1307 а)", () => {
   it("«Подробно» says the price first: «$12.00 × 86 LF»", () => {
-    expect(rowPriceTimes(line(), money, qty)).toBe("$12.00 × 86 LF");
+    expect(rowPriceTimes(line(), money)).toBe("$12.00 × 86 LF");
   });
   it("«Нет цены»: a line the client sees, priced $0; a hidden $0 line is not «no price»", () => {
     expect(noPrice(line({ unitPriceCents: 0 }))).toBe(true);
