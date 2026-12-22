@@ -159,6 +159,7 @@
 | `radius.badge` | 8 |
 | `radius.tip` | 8 |
 | `radius.checkbox` | 6 |
+| `radius.canvasLabel` | 4 |
 | `radius.inner` | 12 |
 | `radius.card` | 16 |
 | `radius.sheet` | 24 |
