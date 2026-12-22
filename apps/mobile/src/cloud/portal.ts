@@ -8,7 +8,7 @@ import { contractParts } from "@/features/changeOrder/contractParts";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { clientDoc } from "@/features/estimateDoc";
 import { termsByLangFrom, termsForClient } from "@/features/estimateTerms";
-import { docLanguageFor } from "@/data/people";
+import { estimateLanguage } from "@/data/people";
 import { linkOpen } from "@/features/estimateSign";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { memberName } from "@/features/team";
@@ -183,12 +183,12 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
           optionId: e.approval.optionId, addonIds: e.approval.addonIds, signerName: e.approval.signerName, signedAt: e.approval.at, signature: e.approval.signature, totalCents: e.approval.totalCents, depositCents: e.approval.depositCents,
           channel: e.approval.channel,
           // a person who deleted their account (S22): «Deleted user» in the CLIENT's language, never the app's (rule 7)
-          deviceUser: memberName(db, e.approval.deviceUserId, tFor(docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }))),
+          deviceUser: memberName(db, e.approval.deviceUserId, tFor(estimateLanguage(db, e))),
         }
       : null,
     depositPaid: !!e.depositPaidAt,
-    lang: docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }),
-    terms: termsForClient(e.doc, db.company, docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign"),
+    lang: estimateLanguage(db, e),
+    terms: termsForClient(e.doc, db.company, estimateLanguage(db, e), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign"),
     simulatedPay: demo, // the demo on this phone only: a cloud company's preview never records a payment
     preview: !demo,
     onlinePay: false, // Stripe needs the server

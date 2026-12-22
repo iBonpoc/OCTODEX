@@ -41,7 +41,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
-import { peopleOf as clientPeople, cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withRequestLanguage } from "./people";
+import { peopleOf as clientPeople, cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
 import { visitDueCents } from "@/features/visitDue";
@@ -2034,7 +2034,7 @@ export function StoreProvider({
       "lead.link",
       (d) => ({
         ...d,
-        customers: d.customers.map((c) => (c.id === plan.customer.id ? withRequestLanguage(c, language) : c)),
+        customers: d.customers.map((c) => (c.id === plan.customer.id ? withRequestLanguage(c, language, now) : c)),
         properties: plan.property ? [...d.properties, plan.property] : d.properties,
         leads: d.leads.map((x) => (x.id === l.id ? { ...x, customerId: plan.customer.id, propertyId: plan.propertyId, lastActivityAt: now } : x)),
       }),
@@ -2042,7 +2042,6 @@ export function StoreProvider({
         k: "lead.link", leadId: l.id, customerId: plan.customer.id, propertyId: plan.propertyId,
         ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
         ...(byHand ? { byHand: true } : {}),
-        ...(language ? { language } : {}),
       },
     );
   };
@@ -2115,9 +2114,10 @@ export function StoreProvider({
     const main = clean[0];
     const phone = main?.phones.find((p) => p.primary)?.number ?? main?.phones[0]?.number ?? "";
     const email = main?.emails.find((e) => e.primary)?.address ?? main?.emails[0]?.address;
+    const at = new Date().toISOString();
     return mutate(
       "customer.people",
-      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, people: clean, phone, email } : c)) }),
+      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, people: withLanguageSource(clientPeople(c), clean, at), phone, email } : c)) }),
       { k: "customer.people", id, people: clean, ...(base ? { base } : {}) },
     );
   };
@@ -3295,9 +3295,9 @@ export function StoreProvider({
           "estimate.send",
           (d0) => {
             // #1304 (review): sending freezes the Terms (the server's t06_terms_on_lock the same)
-            const d = withFrozenTerms(d0, id);
-            const est = d.estimates.find((e) => e.id === id);
             const now = new Date().toISOString();
+            const d = withEstimateLanguage(withFrozenTerms(d0, id), id, now);
+            const est = d.estimates.find((e) => e.id === id);
             return {
               ...d,
               estimates: d.estimates.map((e) =>
@@ -4083,13 +4083,17 @@ export function StoreProvider({
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
         !canCountersign(dbRef.current, dbRef.current.me) || !canSignDraftOnSite(role, dbRef.current.estimates.find((x) => x.id === id)?.status ?? "draft") ? NO_UNDO : mutate(
           "estimate.sign",
-          (d) => ({
-            ...d,
-            estimates: d.estimates.map((e) =>
-              // E2a: the client's signature waits for the company's (S8 → S8b), also for a legacy quick estimate
-              e.id === id && e.status !== "approved" ? { ...e, status: "awaiting_countersign", signature: path, sentAt: e.sentAt ?? new Date().toISOString() } : e,
-            ),
-          }),
+          (d0) => {
+            const now = new Date().toISOString();
+            const d = withEstimateLanguage(d0, id, now);
+            return {
+              ...d,
+              estimates: d.estimates.map((e) =>
+                // E2a: the client's signature waits for the company's (S8 → S8b), also for a legacy quick estimate
+                e.id === id && e.status !== "approved" ? { ...e, status: "awaiting_countersign", signature: path, sentAt: e.sentAt ?? now } : e,
+              ),
+            };
+          },
           {
             k: "estimate.sign", id, svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client",
             sent: dbRef.current.estimates.find((x) => x.id === id)?.status === "sent",

@@ -214,7 +214,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     // the op as it waits in the queue on the phone (what applyOp gets)
     expect(storage.get("octo.outbox.v1")).toMatch(/"k":"lead\.convert"[^}]*"needCustomer":true[^}]*"language":"es"/);
   });
-  it("#5058: signed in, `lead.prospect` and `lead.link` wait in the queue with the request's language", async () => {
+  it("#5058: signed in, `lead.prospect` waits in the queue with the request's language; `lead.link` — without: the server hands it on (#5062)", async () => {
     const seed = makeSeed();
     const client = seed.customers.find((c) => c.phone && !c.mergedIntoId)!;
     const [fresh, known] = seed.leads.filter((l) => !l.customerId && l.status !== "won");
@@ -237,7 +237,8 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       Object.values(x).forEach(walk);
     };
     walk(ops);
-    expect(found).toMatchObject({ "lead.prospect": "es", "lead.link": "es" });
+    expect(found).toMatchObject({ "lead.prospect": "es" });
+    expect("lead.link" in found && found["lead.link"] === undefined).toBe(true);
   });
   it("#5058: «как у компании» chosen on the client after the link stays when the lead is won by hand", async () => {
     const r = await demo();
@@ -253,6 +254,38 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     call(r, "convertLead", lead.id, "Signed (test)");
     await settle();
     expect(d().customers.find((c) => c.id === client.id)!.people![0]!.language).toBeUndefined();
+  });
+  it("#5062: «как у компании» put back by hand: another Spanish request of the client does not bring Spanish back, its estimate is in the company's language", async () => {
+    const r = await demo();
+    const { client, lead, d } = await leadOfClient(r);
+    call(r, "saveCustomerPeople", client.id, [{ id: "11111111-1111-4111-8111-111111111111", name: client.name, role: "main", phones: [{ number: client.phone, label: "mobile", primary: true }], emails: [], language: "ru" }]);
+    await settle();
+    const main = () => d().customers.find((c) => c.id === client.id)!.people![0]!;
+    expect(main().languageSource).toBeUndefined();
+    call(r, "saveCustomerPeople", client.id, [{ ...main(), language: undefined }]);
+    await settle();
+    expect(main()).toMatchObject({ languageSource: "company" });
+    call(r, "updateLead", lead.id, { language: "es", people: undefined });
+    await settle();
+    call(r, "leadEstimateTarget", lead.id);
+    await settle();
+    expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBe(client.id);
+    expect(main().language).toBeUndefined();
+    expect(docLanguageFor(d(), { customerId: client.id, leadId: lead.id })).toBe(docLanguageFor(d(), { customerId: client.id }));
+  });
+  it("#5062: a request of a client who came with it (linked, the client without a language): sending its estimate gives the client the language", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const est = d().estimates.find((e) => e.status === "draft" || e.status === "sent")!;
+    const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
+    Object.assign(lead, { language: "es", people: undefined, contacts: undefined, customerId: est.customerId });
+    Object.assign(est, { leadId: lead.id });
+    expect(docLanguageFor(d(), { customerId: est.customerId })).toBe("en");
+    call(r, "sendEstimate", est.id);
+    await settle();
+    expect(d().estimates.find((e) => e.id === est.id)!.status).toBe("sent");
+    expect(docLanguageFor(d(), { customerId: est.customerId })).toBe("es");
+    expect(d().customers.find((c) => c.id === est.customerId)!.people![0]).toMatchObject({ language: "es", languageSource: "request" });
   });
   it("«Это он» on a lead of another name still links it (by hand)", async () => {
     const r = await demo();

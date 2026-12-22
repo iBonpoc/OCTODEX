@@ -99,7 +99,9 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   // #2017: the client sees and pays the invoice on the page of the job's signed estimate (none without an estimate: #2082)
   const pageToken = invoicePageToken(db, inv);
   const link = pageToken ? clientLink(pageToken) : undefined;
-  const lang = docLanguageFor(db, { customerId: inv.customerId });
+  // #5062: the invoice (its PDF and the message that brings it) keeps the language it went in; a reminder is a new message
+  const lang = docLanguageFor(db, { customerId: inv.customerId, sentAt: inv.sentAt });
+  const remindLang = docLanguageFor(db, { customerId: inv.customerId });
   const msg = () => invoiceMessage(db, inv, company, lang, link);
   // #1883 C-18: a window that did not open says so (it was silent)
   const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
@@ -142,14 +144,14 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
   const resend = () => {
-    const lt = tFor(lang);
+    const lt = tFor(remindLang);
     const ch = cust?.phone ? "sms" : "email";
     const sign = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
     const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
     const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
     const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
     // #1883 C-18: logged only once the window opened; no «Вернуть»: the message has left by the phone's own app (rule 5)
-    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, msg().subject, full),
+    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, invoiceMessage(db, inv, company, remindLang, link).subject, full),
       () => {
         store.remindInvoice(inv.id, ch);
         toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
@@ -369,7 +371,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
 
       <Sheet visible={remindOpen} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")}>
         <View style={{ gap: space[3] }}>
-          <T v="caption" tone="mut">{t("mny.remind.lang", { lang: DOC_LANG_LABEL[lang] })}</T>
+          <T v="caption" tone="mut">{t("mny.remind.lang", { lang: DOC_LANG_LABEL[remindLang] })}</T>
           <Card>
             <View testID="remind-text">
               <T v="body">{remind.text(inv).text}</T>

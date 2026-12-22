@@ -11,6 +11,7 @@ import { dayKeyIn, getZone } from "./zone";
 import type { DB, Estimate, EstimateApproval, EstimateCountersign, ID, Member, Role } from "@/data/types";
 import { summarize } from "./estimateDoc";
 import { jobOfEstimate } from "@/data/jobs";
+import { withEstimateLanguage } from "@/data/people";
 
 /** The client's signature (S8). Repeating it changes nothing. */
 export function clientSigned(d: DB, id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, ids: { jobId: ID; invoiceId: ID }, now: string, token: string): DB {
@@ -19,7 +20,7 @@ export function clientSigned(d: DB, id: ID, a: Omit<EstimateApproval, "at" | "to
   const sum = summarize(e.doc, a);
   const approval: EstimateApproval = { ...a, at: now, totalCents: sum.totalCents, depositCents: sum.depositCents, jobId: ids.jobId, invoiceId: ids.invoiceId };
   return {
-    ...d,
+    ...withEstimateLanguage(d, id, now), // #5062: the client keeps the language they signed in
     estimates: d.estimates.map((x) =>
       x.id === id ? { ...x, ...sum, token, status: "awaiting_countersign", approval, signature: a.signature, sentAt: x.sentAt ?? now } : x,
     ),
@@ -119,7 +120,7 @@ export function companySigned(
     leads: e.leadId
       ? d.leads.map((l) => (l.id === e.leadId && !CLOSED_LEAD.includes(l.status) ? { ...l, status: "won", wonVia: "approval", lastActivityAt: now } : l))
       : d.leads,
-    customers: d.customers.map((c) => (c.id === e.customerId && c.status === "prospect" ? { ...c, status: "active" } : c)),
+    customers: withEstimateLanguage(d, id, now).customers.map((c) => (c.id === e.customerId && c.status === "prospect" ? { ...c, status: "active" } : c)),
     invoices: needDeposit
       ? [
           ...d.invoices,
