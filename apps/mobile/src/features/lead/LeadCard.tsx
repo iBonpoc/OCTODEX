@@ -483,7 +483,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       </Sheet>
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
       <AddressSheet key={`addr-${openAddr}`} l={l} visible={addrOpen} onClose={() => setAddrOpen(false)} />
-      <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} clientLang={l.language} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
+      <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} clientLang={l.customerId ? undefined : l.language} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
     </>
   );
   if (frame)

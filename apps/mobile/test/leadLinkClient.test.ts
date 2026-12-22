@@ -54,6 +54,8 @@ vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), back
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import type { DB } from "../src/data/types";
+import { docLanguageFor } from "../src/data/people";
+import { makeSeed } from "../src/data/seed";
 
 type Value = { db: DB; mode: string; refresh: () => Promise<void>; [k: string]: unknown };
 type P = { children: null };
@@ -166,6 +168,91 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     await settle();
     expect(d().leads.find((l) => l.id === lead.id)!.customerId).not.toBe(client.id);
     expect(d().customers.length).toBe(n + 1);
+  });
+  it("#5058: the request's language goes on to the client that was there — and a chosen one is never replaced", async () => {
+    const r = await demo();
+    const { client, lead, d } = await leadOfClient(r);
+    const lang = () => d().customers.find((c) => c.id === client.id)!.people?.[0]?.language;
+    expect(lang()).toBeUndefined();
+    call(r, "updateLead", lead.id, { language: "es", people: undefined });
+    await settle();
+    call(r, "leadEstimateTarget", lead.id);
+    await settle();
+    expect(lang()).toBe("es");
+    expect(docLanguageFor(d(), { customerId: client.id })).toBe("es");
+
+    const other = d().leads.find((l) => !l.customerId && l.status !== "won")!;
+    call(r, "updateLead", other.id, { phone: client.phone, name: client.name, language: "ru", people: undefined });
+    await settle();
+    call(r, "convertLead", other.id, "Signed (test)");
+    await settle();
+    expect(lang()).toBe("es");
+  });
+  it("#5058: a new client from a lead has the request's language also when the lead's people carry none", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
+    const person = { id: "pp-1", name: "Zed Fresh", role: "main", phones: [{ number: "(555) 000-7777", label: "mobile", primary: true }], emails: [] };
+    call(r, "updateLead", lead.id, { name: "Zed Fresh", phone: "(555) 000-7777", email: undefined, language: "es", people: [person] });
+    await settle();
+    const t = call(r, "leadEstimateTarget", lead.id) as { customerId: string };
+    await settle();
+    expect(docLanguageFor(d(), { customerId: t.customerId })).toBe("es");
+  });
+  it("#5058: signed in, the ops of a lead that becomes a client carry the request's language to the server", async () => {
+    const seed = makeSeed();
+    const lead = seed.leads.find((l) => !l.customerId && l.status !== "won")!;
+    Object.assign(lead, { name: "Zed Fresh", phone: "(555) 000-7777", email: undefined, language: "es", people: undefined, contacts: undefined });
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    server.loads.splice(0).forEach((x) => x.resolve(seed));
+    await settle();
+    expect(valueOf(r).mode).toBe("cloud");
+    call(r, "convertLead", lead.id, "Signed (test)");
+    await settle();
+    // the op as it waits in the queue on the phone (what applyOp gets)
+    expect(storage.get("octo.outbox.v1")).toMatch(/"k":"lead\.convert"[^}]*"needCustomer":true[^}]*"language":"es"/);
+  });
+  it("#5058: signed in, `lead.prospect` and `lead.link` wait in the queue with the request's language", async () => {
+    const seed = makeSeed();
+    const client = seed.customers.find((c) => c.phone && !c.mergedIntoId)!;
+    const [fresh, known] = seed.leads.filter((l) => !l.customerId && l.status !== "won");
+    Object.assign(fresh!, { name: "Zed Fresh", phone: "(555) 000-7777", email: undefined, language: "es", people: undefined, contacts: undefined });
+    Object.assign(known!, { name: client.name, phone: client.phone, email: undefined, language: "es", people: undefined, contacts: undefined });
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    server.loads.splice(0).forEach((x) => x.resolve(seed));
+    await settle();
+    call(r, "leadEstimateTarget", fresh!.id);
+    call(r, "leadEstimateTarget", known!.id);
+    await settle();
+    const ops = (JSON.parse(storage.get("octo.outbox.v1")!) as unknown);
+    const found: Record<string, unknown> = {};
+    const walk = (x: unknown) => {
+      if (!x || typeof x !== "object") return;
+      const k = (x as { k?: unknown }).k;
+      if (typeof k === "string") found[k] = (x as { language?: unknown }).language;
+      Object.values(x).forEach(walk);
+    };
+    walk(ops);
+    expect(found).toMatchObject({ "lead.prospect": "es", "lead.link": "es" });
+  });
+  it("#5058: «как у компании» chosen on the client after the link stays when the lead is won by hand", async () => {
+    const r = await demo();
+    const { client, lead, d } = await leadOfClient(r);
+    call(r, "updateLead", lead.id, { language: "es", people: undefined });
+    await settle();
+    call(r, "leadEstimateTarget", lead.id);
+    await settle();
+    const people = d().customers.find((c) => c.id === client.id)!.people!;
+    expect(people[0]!.language).toBe("es");
+    call(r, "saveCustomerPeople", client.id, people.map((p, i) => (i === 0 ? { ...p, language: undefined } : p)));
+    await settle();
+    call(r, "convertLead", lead.id, "Signed (test)");
+    await settle();
+    expect(d().customers.find((c) => c.id === client.id)!.people![0]!.language).toBeUndefined();
   });
   it("«Это он» on a lead of another name still links it (by hand)", async () => {
     const r = await demo();

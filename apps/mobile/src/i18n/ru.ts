@@ -2118,6 +2118,7 @@ export const ru = {
   "client.f.docLang": "Язык документов",
   "client.f.docLangCompany": "{lang} · как у компании",
   "client.f.docLangClient": "{lang} · как у клиента",
+  "client.f.docLangRequest": "{lang} · из заявки",
   "ue.taxExemptClient": "Клиент без налога: налог с продаж на эту смету не начисляется.",
   "prop.row.visits": "Выезды",
   "prop.noVisits": "Выездов на этом объекте не было",
