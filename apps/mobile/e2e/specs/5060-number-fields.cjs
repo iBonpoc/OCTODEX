@@ -1,5 +1,5 @@
 /**
- * e2e 5051 (the fields) — a text that is not a number never changes the number that is kept, and the main button leads to the field
+ * e2e 5060 (#5051, the fields) — a text that is not a number never changes the number that is kept, and the main button leads to the field
  * (#5051), every view, by testID, key by key as a person types:
  * - the price of the open line: «12.345» over $200 — the draft keeps $200, also after the page is loaded again (it kept $12.34);
  * - an order to a supplier: the tax rate «150» over 10.25 % — the field, «Сохранить» stops with the words under the row, a double press
