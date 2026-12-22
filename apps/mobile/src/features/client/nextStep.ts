@@ -203,13 +203,14 @@ export interface NowVisit {
 /**
  * «Сейчас» — the one line in a frame (client-card.html (а), §6): what is with the client this minute. The order: a job going on
  * (a visit on site / working) → an overdue invoice → a job scheduled (its next visit) → an estimate waiting for the client →
- * a draft → a new lead → nothing. Archive and «do not service» have their own plate instead.
+ * an invoice not paid yet (#3400: a debt is never «all calm») → a draft → a new lead → nothing. Archive and «do not service» have their own plate instead.
  */
 export type ClientNow =
   | { kind: "working"; job: Job; visit: NowVisit }
   | { kind: "overdue"; invoice: Invoice; owesCents: number }
   | { kind: "scheduled"; job: Job; visit: NowVisit }
   | { kind: "waiting"; estimate: Estimate }
+  | { kind: "unpaid"; invoice: Invoice; owesCents: number }
   | { kind: "draft"; estimate: Estimate }
   | { kind: "lead"; lead: { id: string; service?: string; receivedAt: string; source?: string } }
   | null;
@@ -225,6 +226,15 @@ export interface ClientNowInput {
   today: string;
 }
 
+/** the invoices still owed (void left out), the earliest due first; the balance is the engine's (`invoiceBalance`, rule 8) */
+export function unpaidInvoices(invoices: Invoice[]): { invoice: Invoice; owesCents: number }[] {
+  return invoices
+    .filter(live)
+    .map((invoice) => ({ invoice, owesCents: invoiceBalance(invoice).owesCents }))
+    .filter((x) => x.owesCents > 0)
+    .sort((a, b) => (a.invoice.dueDate ?? "").localeCompare(b.invoice.dueDate ?? ""));
+}
+
 const openStep = (v: NowVisit) => !v.closed && v.step !== "paid" && v.step !== "done";
 
 export function clientNowOf({ jobs, visits, invoices, estimates, leads, today }: ClientNowInput): ClientNow {
@@ -232,16 +242,14 @@ export function clientNowOf({ jobs, visits, invoices, estimates, leads, today }:
   const jobOf = (v: NowVisit) => live.find((j) => j.id === v.jobId);
   const going = visits.filter((v) => openStep(v) && ["en_route", "on_site", "working"].includes(v.step) && jobOf(v)).sort((a, b) => a.start.localeCompare(b.start))[0];
   if (going) return { kind: "working", job: jobOf(going)!, visit: going };
-  const overdue = invoices
-    .filter((i) => i.status !== "void" && !!i.dueDate && i.dueDate < today)
-    .map((invoice) => ({ invoice, owesCents: invoiceBalance(invoice).owesCents }))
-    .filter((x) => x.owesCents > 0)
-    .sort((a, b) => (a.invoice.dueDate ?? "").localeCompare(b.invoice.dueDate ?? ""))[0];
+  const unpaid = unpaidInvoices(invoices);
+  const overdue = unpaid.find((x) => !!x.invoice.dueDate && x.invoice.dueDate < today);
   if (overdue) return { kind: "overdue", ...overdue };
   const next = visits.filter((v) => openStep(v) && v.step === "scheduled" && jobOf(v) && v.start.slice(0, 10) >= today).sort((a, b) => a.start.localeCompare(b.start))[0];
   if (next) return { kind: "scheduled", job: jobOf(next)!, visit: next };
   const waiting = estimates.filter((e) => e.status === "sent" || e.status === "awaiting_countersign").sort(newest)[0];
   if (waiting) return { kind: "waiting", estimate: waiting };
+  if (unpaid[0]) return { kind: "unpaid", ...unpaid[0] };
   const draft = estimates.filter((e) => e.status === "draft").sort(newest)[0];
   if (draft) return { kind: "draft", estimate: draft };
   const lead = leads.filter((l) => l.status === "new" || l.status === "replied" || l.status === "booked").sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];

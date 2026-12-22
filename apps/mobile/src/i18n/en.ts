@@ -6187,6 +6187,7 @@ export const en: Dict = {
   "proto.client.number": "Number",
   "proto.client.onSite": "On site",
   "proto.client.overdueTitle": "Invoice overdue",
+  "c3400.unpaid": "Invoice not paid",
   "proto.client.owes": "owes {amount}",
   "proto.client.owner": "Owner",
   "proto.client.points": "{n} items",

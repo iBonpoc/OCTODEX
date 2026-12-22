@@ -6187,6 +6187,7 @@ export const ru = {
   "proto.client.number": "Номер",
   "proto.client.onSite": "На объекте",
   "proto.client.overdueTitle": "Счёт просрочен",
+  "c3400.unpaid": "Счёт не оплачен",
   "proto.client.owes": "долг {amount}",
   "proto.client.owner": "Ответственный",
   "proto.client.points": "пунктов: {n}",

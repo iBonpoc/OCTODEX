@@ -95,8 +95,16 @@ describe("«Сейчас»", () => {
     expect(clientNowOf({ ...none, jobs: [job("j1")], visits: [visit("v1")] })?.kind).toBe("scheduled");
     expect(clientNowOf({ ...none, estimates: [est("e1", "sent")] })?.kind).toBe("waiting");
   });
-  it("an invoice not due yet is not «просрочен»; a visit in the past is not «следующий»", () => {
-    expect(clientNowOf({ ...none, invoices: [inv("i", { dueDate: "2026-12-01" })] })).toBeNull();
+  it("#3400: an invoice not due yet is «не оплачен», never «всё спокойно»; a job ahead and an estimate waiting stand before it", () => {
+    const due = inv("i", { dueDate: "2026-12-01" });
+    expect(clientNowOf({ ...none, invoices: [due] })).toMatchObject({ kind: "unpaid", owesCents: 50_000 });
+    expect(clientNowOf({ ...none, invoices: [due], estimates: [est("e1", "draft")] })?.kind).toBe("unpaid");
+    expect(clientNowOf({ ...none, invoices: [due], estimates: [est("e1", "sent")] })?.kind).toBe("waiting");
+    expect(clientNowOf({ ...none, invoices: [due], jobs: [job("j1")], visits: [visit("v1")] })?.kind).toBe("scheduled");
+    expect(clientNowOf({ ...none, invoices: [inv("p", { dueDate: "2026-12-01", paidCents: 50_000 })] })).toBeNull();
+    expect(clientNowOf({ ...none, invoices: [inv("v", { dueDate: "2026-12-01", status: "void" })] })).toBeNull();
+  });
+  it("a visit in the past is not «следующий»", () => {
     expect(clientNowOf({ ...none, jobs: [job("j1")], visits: [visit("v1", { start: "2026-11-01T16:00:00Z" })] })).toBeNull();
   });
   it("a new lead when there is nothing else", () => {

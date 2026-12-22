@@ -63,6 +63,7 @@ import {
   type ClientState,
   type ClientTile,
   tripGo,
+  unpaidInvoices,
 } from "@/features/client/nextStep";
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
@@ -225,6 +226,29 @@ export function ClientOverview({ c, f, onSection, withNow }: {
           })()
         : null}
       <ClientDupCards c={c} />
+      {/* #3400: the debt is on the overview — every invoice still owed with what is left on it (r.invoices: none for the tech) */}
+      <GroupedList>
+        <ListGroup separate title={t("proto.client.tile.debt")} testID="client-debt">
+          {unpaidInvoices(r.invoices).map(({ invoice: inv, owesCents }) => {
+            const ic = invoiceChip(inv);
+            return (
+              <GroupRow
+                key={inv.id}
+                testID={`client-debt-${inv.id}`}
+                lead={{ icon: OBJECT_ICON.invoice }}
+                title={objectTitle("invoice", t(OBJECT_WORD.invoice), inv.number)}
+                subtitle={[inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · ")}
+                subtitleLines={2}
+                figureRight
+                // whole dollars on an overview (rule 31); less than a dollar keeps its cents
+                value={cashOr(foreignJob(db, inv.jobId), owesCents, owesCents < 100 ? money : moneyWhole)}
+                status={{ status: ic.s, label: t(ic.l, ic.p) }}
+                onPress={() => router.push(`/invoice/${inv.id}`)}
+              />
+            );
+          })}
+        </ListGroup>
+      </GroupedList>
       {/* a new client: the «Сейчас» card says «Работ пока нет» with its «Новая смета»; the panel of the 1280 list says it here */}
       {withNow && f.state === "new" && !r.estimates.length ? <Empty icon="wrench" title={t("proto.client.noJobs")} hint={t("proto.client.noJobsHint")} testID="client-new-empty" /> : null}
       <GroupedList testID="client-overview-groups">
@@ -370,6 +394,19 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
           title={t("proto.client.overdueTitle")}
           // the invoice, its job and the debt once; the step goes without a reason that would name the invoice again
           sub={[n.invoice.number, moneyWhole(n.owesCents), findJob(db, n.invoice.jobId)?.title].filter(Boolean).join(" · ")}
+          main={main ? { ...main, reason: undefined } : undefined}
+          onPress={() => router.push(`/invoice/${n.invoice.id}`)}
+        />
+      );
+    case "unpaid":
+      return (
+        <NowCard
+          testID="client-now"
+          kicker={t("proto.client.now")}
+          status={{ status: invoiceChip(n.invoice).s, label: t(invoiceChip(n.invoice).l, invoiceChip(n.invoice).p) }}
+          title={t("c3400.unpaid")}
+          // the sum is in the «Долг» row and on the main button — once more here would be a third time
+          sub={[n.invoice.number, findJob(db, n.invoice.jobId)?.title].filter(Boolean).join(" · ")}
           main={main ? { ...main, reason: undefined } : undefined}
           onPress={() => router.push(`/invoice/${n.invoice.id}`)}
         />
