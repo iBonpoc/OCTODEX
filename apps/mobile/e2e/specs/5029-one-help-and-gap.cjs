@@ -4,7 +4,8 @@
  * С2. ДАНО то же. ТОГДА рамка метки «?» видна на фоне страницы: контраст не меньше 3:1.
  * С3. ДАНО то же, клиент с тегом. КОГДА телефон (390). ТОГДА между строкой тега и первой карточкой один промежуток, не два.
  * С4. ДАНО «⌄» и «?» у заголовка (клиент, лид, месяц «Календаря»). ТОГДА вся видимая «⌄» нажимает раскрытие, вся видимая «?» —
- *     справку, граница зон посередине; по вертикали и во внешние стороны зона 44 (elementFromPoint).
+ *     справку, граница зон посередине; по вертикали зона 44, по ширине каждая из двух ≥ 44 — срезанное у соседа отдано наружу
+ *     (elementFromPoint по всей ширине, и у длинного имени у края экрана).
  * Finds things by testID and the «?»'s name; waits on what it checks.
  */
 const parts = (rgb) => rgb.match(/[\d.]+/g).map(Number);
@@ -20,6 +21,20 @@ const lum = (rgb) => {
     return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** how wide the zone of `btn` is on its middle line, in px: walked from the middle of the visible mark while the point is its own */
+const zoneWidth = async (btn) => {
+  const bb = await btn.boundingBox();
+  return btn.evaluate((el, [cx, cy]) => {
+    const own = (x) => el.contains(document.elementFromPoint(x, cy));
+    if (!own(cx)) return 0;
+    let l = cx;
+    let r = cx;
+    while (l > cx - 200 && own(l - 0.25)) l -= 0.25;
+    while (r < cx + 200 && own(r + 0.25)) r += 0.25;
+    return Math.round((r - l) * 2) / 2;
+  }, [bb.x + bb.width / 2, bb.y + bb.height / 2]);
 };
 
 const hitZones = async (h) => {
@@ -57,9 +72,9 @@ const hitZones = async (h) => {
       ["?", b.x + 1, by], ["?", b.x + b.width - 1, by], ["?", b.x + b.width / 2, b.y + 1], ["?", b.x + b.width / 2, b.y + b.height - 1],
       // the border is in the middle of the gap
       ["⌄", mid - 1, cy], ["?", mid + 1, by],
-      // up, down and outwards — 44
-      ["⌄", a.x + a.width / 2, cy - 21], ["⌄", a.x + a.width / 2, cy + 21], ["⌄", a.x - 9, cy],
-      ["?", b.x + b.width / 2, by - 21], ["?", b.x + b.width / 2, by + 21], ["?", b.x + b.width + 12, by],
+      // up and down — 44; outwards — what the neighbour took (the outer edges: 16 left of «⌄», 22 right of «?»)
+      ["⌄", a.x + a.width / 2, cy - 21], ["⌄", a.x + a.width / 2, cy + 21], ["⌄", a.x - 15, cy],
+      ["?", b.x + b.width / 2, by - 21], ["?", b.x + b.width / 2, by + 21], ["?", b.x + b.width + 21, by],
     ];
     const got = await p.evaluate((pts) => pts.map(([, x, y]) => {
       let e = document.elementFromPoint(x, y);
@@ -70,8 +85,29 @@ const hitZones = async (h) => {
     }), points);
     const wrong = points.map(([want, x, y], i) => (got[i] === want ? null : `#${i} ${want}→${got[i]} @${Math.round(x)},${Math.round(y)}`)).filter(Boolean);
     h.expect(!wrong.length, `${path}: every point presses its own button (${wrong.join("; ")})`);
+    const widths = [await zoneWidth(toggle), await zoneWidth(help)];
+    console.log(`${path} ${h.layout.width}: zones «⌄» ${widths[0]}, «?» ${widths[1]}`);
+    h.expect(widths.every((w) => w >= 43.5), `${path}: both zones are 44 wide (${widths.join(" / ")})`);
     await h.shot(screen);
   }
+
+  // a long name takes the whole line: the zones still 44 and inside the screen
+  await h.go("/client/edit?id=c1");
+  await p.locator("input").locator("visible=true").first().fill("Sarah-Alexandra Montgomery-Vandenberghe Thompson");
+  await tid("client-save").click();
+  await tid("client-now").waitFor({ timeout: 8000 });
+  const head = p.getByTestId("screen-head-big").locator("visible=true").first();
+  await head.getByText(/Montgomery/).first().waitFor({ timeout: 8000 });
+  // the title measures the new name a frame later: wait until it stands clear of the «?»
+  const mark = await head.getByRole("button", { name: /^Справка: / }).elementHandle();
+  await p.waitForFunction((el) => {
+    const b = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+  }, mark, { timeout: 8000 });
+  const long = [await zoneWidth(head.locator('[data-testid$="-toggle"]')), await zoneWidth(head.getByRole("button", { name: /^Справка: / }))];
+  console.log(`long name ${h.layout.width}: zones «⌄» ${long[0]}, «?» ${long[1]}`);
+  h.expect(long.every((w) => w >= 43.5), `a long name: both zones are 44 wide (${long.join(" / ")})`);
+  await h.shot("long-name");
 
   // the Calendar's «Декабрь ⌄» is one pressable title with «?» after it: the same border
   await h.go("/plan");
@@ -81,8 +117,11 @@ const hitZones = async (h) => {
   const a = await month.boundingBox();
   const b = await q.boundingBox();
   const cy = b.y + b.height / 2;
-  const marks = await p.evaluate((pts) => pts.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role="button"][aria-label^="Справка: "]')), [[a.x + a.width - 1, cy], [b.x + 1, cy], [b.x + b.width + 12, cy]]);
+  const marks = await p.evaluate((pts) => pts.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role="button"][aria-label^="Справка: "]')), [[a.x + a.width - 1, cy], [b.x + 1, cy], [b.x + b.width + 21, cy]]);
   h.expect(!marks[0] && marks[1] && marks[2], `/plan: the month's «⌄» is its own, «?» is «?» (${marks.join()})`);
+  const wide = [await zoneWidth(month), await zoneWidth(q)];
+  console.log(`/plan ${h.layout.width}: zones «⌄» ${wide[0]}, «?» ${wide[1]}`);
+  h.expect(wide.every((w) => w >= 43.5), `/plan: both zones are 44 wide (${wide.join(" / ")})`);
 };
 
 exports.run = async (h) => {

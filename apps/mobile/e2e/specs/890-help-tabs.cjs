@@ -13,7 +13,7 @@ exports.run = async (h) => {
   const zone = async (btn, what, left = 20) => {
     const bb = await btn.boundingBox();
     const hits = await p.evaluate(([x, y, l]) => [[-l, 0], [20, 0], [0, -20]].map(([dx, dy]) => !!document.elementFromPoint(x + dx, y + dy)?.closest('[aria-label^="Справка: "]')), [bb.x + bb.width / 2, bb.y + bb.height / 2, left]);
-    h.expect(hits.every(Boolean), `${what}: the zone of «?» reaches 20 px from its middle (${hits})`);
+    h.expect(hits.every(Boolean), `${what}: the zone of «?» reaches ${left} px left, 20 right and up of its middle (${hits})`);
   };
   const cases = [
     ["/today", "Главная", /Ваш рабочий день: ближайший выезд/, "Открыть «Календарь»", "/plan"],

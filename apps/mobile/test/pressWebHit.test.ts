@@ -27,12 +27,15 @@ describe("Press: the touch zone on the web (#3902)", () => {
     expect(webHitPad(48)).toBeNull();
     expect(webHitPad(undefined)).toBeNull();
   });
-  it("#5029: a neighbour bounds its side only — the other sides stay 44", () => {
+  it("#5029: what a neighbour cuts goes to the other side — the zone stays 44 wide", () => {
     const slop = hitSlopFor(component.help.visible);
+    const pad = slop.left!;
     expect(boundSlop(slop)).toEqual(slop);
-    expect(boundSlop(slop, { left: 4 })).toEqual({ ...slop, left: 4 });
-    expect(boundSlop(slop, { right: 4 })).toEqual({ ...slop, right: 4 });
+    expect(boundSlop(slop, { left: 4 })).toEqual({ ...slop, left: 4, right: pad + (pad - 4) });
+    expect(boundSlop(slop, { right: 4 })).toEqual({ ...slop, right: 4, left: pad + (pad - 4) });
     expect(boundSlop(slop, { left: 100 })).toEqual(slop);
+    const b = boundSlop(slop, { left: 4 });
+    expect(b.left! + component.help.visible + b.right!).toBe(component.button.hit);
   });
   it("Press draws the layer on the web only, under the content (guards the guard)", () => {
     const src = readFileSync(new URL("../src/ui/primitives.tsx", import.meta.url), "utf8");

@@ -556,6 +556,9 @@ export function HeaderBig({
     return { transform: [{ translateY: clip > 0 ? -clip + f.titleY : 0 }] };
   });
   const hold = kind === "root" ? H.root.hold : H.object.hold;
+  // #5029: beside another control the «?»'s zone goes outward (44 − 18 − the 4 towards the neighbour = 22); this much of the line
+  // is kept free right of it, so it covers no button of the next block (`next` — the gap to that block, or the page's margin)
+  const helpRoom = (next: number) => Math.max(0, component.button.hit - component.help.visible - space[2] / 2 - next);
   const titleText = (
     <View ref={titleRef} role="heading" aria-level={1} aria-label={title} tabIndex={-1} style={[{ flexShrink: 1, minWidth: 0 }, noRing]} testID="screen-title">
       <FitTitle text={title} track={H.titleTrack} />
@@ -601,7 +604,13 @@ export function HeaderBig({
               titleText
             )}
             {/* #5029: after a pressable title with «⌄» the zone of «?» stops half-way to it */}
-            {titlePress && help ? <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider> : help}
+            {titlePress && help ? (
+              <View style={{ marginRight: helpRoom(trailing ? space[2] : space[4]) }}>
+                <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider>
+              </View>
+            ) : (
+              help
+            )}
           </Animated.View>
           {trailing ? <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2] }, trailLook]}>{trailing}</Animated.View> : null}
         </View>
@@ -644,7 +653,9 @@ export function HeaderBig({
           {chevron && help ? (
             <FirstLine>
               <HitBound.Provider value={{ right: space[2] / 2 }}>{chevron}</HitBound.Provider>
-              <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider>
+              <View style={{ marginRight: helpRoom(sub && (sub.line1 || sub.line2) ? space[3] : space[4]) }}>
+                <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider>
+              </View>
             </FirstLine>
           ) : chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
         </Animated.View>
@@ -673,7 +684,8 @@ export function HeaderBig({
     );
   // the window is taller than the block by the hold (and as much less below it): the held block is never cut at its own bottom
   return (
-    <Animated.View testID="screen-head-big" pointerEvents="box-none" style={[{ overflow: "hidden", paddingBottom: hold, marginBottom: -hold }, windowLook]}>
+    // #5029: the clip cuts at the row's bottom only — sideways it reaches the page's edges, or a zone at the edge would be cut too
+    <Animated.View testID="screen-head-big" pointerEvents="box-none" style={[{ overflow: "hidden", paddingBottom: hold, marginBottom: -hold, marginHorizontal: -space[4], paddingHorizontal: space[4] }, windowLook]}>
       <Animated.View pointerEvents="box-none" style={blockLook}>
         {body}
       </Animated.View>
