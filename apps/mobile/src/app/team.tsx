@@ -22,7 +22,7 @@ import { useAuth } from "@/cloud/auth";
 import { inviteMember, resendInvitation, revokeInvitation, setMemberStatus } from "@/cloud/team";
 import { WEB_APP_URL } from "@/config/backend";
 import { copyText, shareText } from "@/features/sendEstimate";
-import { canDisable, dbRoleFor, INVITE_ROLES, inviteLink, teamErrorKey, teamList, teamState, validInviteEmail } from "@/features/team";
+import { canDisable, dbRoleFor, INVITE_ROLES, inviteLink, inviteRoleKey, roleLabelKey, teamErrorKey, teamList, teamState, validInviteEmail } from "@/features/team";
 import { useHelp } from "@/features/help/useHelp";
 
 /** «Пригласить» → the link (cloud) to send by «Поделиться» or copy; email comes with the mail service (П1b) */
@@ -109,7 +109,7 @@ export default function Team() {
         when={tech ? tn("visits.today", vs.length) : undefined}
         lead={{ kind: "initials", text: m.initials, dashed: m.kind === "sub" }}
         status={status}
-        tags={[...m.roles.map((r) => t(`role.${r}`)), ...(m.kind === "sub" ? [t("team.sub")] : []), ...(m.id === db.me ? [t("team.you")] : [])]}
+        tags={[...m.roles.map((r) => t(roleLabelKey(r, m))), ...(m.kind === "sub" ? [t("team.sub")] : []), ...(m.id === db.me ? [t("team.you")] : [])]}
         facts={{
           phone: m.phone,
           email: m.email,
@@ -152,7 +152,7 @@ export default function Team() {
               <T v="caption" tone="mut">
                 {t("team.role")}
               </T>
-              <ChoiceChips<Role> value={role} onChange={setRole} items={INVITE_ROLES.map((r) => ({ key: r, label: t(`role.${r}`) }))} />
+              <ChoiceChips<Role> value={role} onChange={setRole} items={INVITE_ROLES.map((r) => ({ key: r, label: t(inviteRoleKey(r)) }))} />
             </>
           ) : null}
           <T v="caption" tone="mut">

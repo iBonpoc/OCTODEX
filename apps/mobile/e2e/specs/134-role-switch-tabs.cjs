@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const wide = h.layout.width >= 820;
   const path = () => new URL(p.url()).pathname;
   // the role is a field with a menu in the profile (#2829): open it, pick the role
-  const KEY = { Мастер: "tech", Директор: "director", Диспетчер: "dispatcher", Продажи: "sales" };
+  const KEY = { Мастер: "tech", Владелец: "director", Диспетчер: "dispatcher", Продажи: "sales" };
   const role = async (name) => {
     await p.getByTestId("profile-role-button").locator("visible=true").first().click();
     await p.getByTestId(`profile-role-${KEY[name]}`).locator("visible=true").last().click();
@@ -68,7 +68,7 @@ exports.run = async (h) => {
   }
   // back to the director: the tabs still answer (before: dead until a restart)
   await openSettings();
-  await role("Директор");
+  await role("Владелец");
   h.expect(path() === "/today", `the director's home after the role change back (${path()})`);
   if (!wide) await walk("/today", "director");
   if (!wide) {

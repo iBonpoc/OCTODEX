@@ -30,11 +30,11 @@ exports.run = async (h) => {
   const customerId = await p.evaluate(({ k, id, item }) => {
     const s = JSON.parse(localStorage.getItem(k));
     const base = s.db.estimates.find((e) => e.doc && e.customerId);
-    s.db.catalog.push({ id: item, kind: "service", name: "Inspection (test)", unit: "ea", priceCents: 15000, placeholder: true });
+    s.db.catalog.push({ id: item, kind: "service", name: "Survey (test)", unit: "ea", priceCents: 15000, placeholder: true });
     const line = (lid, name, x) => ({ id: lid, group: "service", name, quantity: "1", unit: "ea", unitPriceCents: 9900, ...x });
     const doc = JSON.parse(JSON.stringify(base.doc));
     doc.options = [{ ...doc.options[0], lines: [
-      line("l-cat", "Inspection (test)", { catalogItemId: item }),
+      line("l-cat", "Survey (test)", { catalogItemId: item }),
       line("l-gone", "Old part (test)", { catalogItemId: "cat-not-there", unitPriceCents: 700 }),
       line("l-mod", "Guard (test)", { group: "material", unitPriceCents: 1200, source: { module: "gutters", key: "k.guard" } }),
     ] }];
@@ -48,12 +48,12 @@ exports.run = async (h) => {
   await h.go(`/estimate/${EID}`);
   await estAct(p, "template");
   await tid("est-tpl-save-sheet").waitFor({ timeout: 8000 });
-  await tid("est-tpl-save-name").locator("input").fill("Inspection visit");
+  await tid("est-tpl-save-name").locator("input").fill("Survey visit");
   await h.shot("save-sheet");
   await tid("est-tpl-save").getByRole("button").click();
   await waitFor(async () => (await tpls()).length === 1, "the template is saved");
   const tpl = (await tpls())[0];
-  h.expect(tpl.name === "Inspection visit", "its name");
+  h.expect(tpl.name === "Survey visit", "its name");
   h.expect(!("customerId" in tpl) && !("propertyId" in tpl) && !("leadId" in tpl), "no client, property or lead");
   const tl = tpl.doc.options[0].lines;
   h.expect(tl.length === 3 && !tl.some((l) => l.id.startsWith("l-")), "fresh line ids");

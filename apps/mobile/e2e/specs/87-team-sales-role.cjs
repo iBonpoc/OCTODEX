@@ -1,5 +1,5 @@
 /**
- * «Команда» → «Пригласить»: one role of Мастер · Продажи · Диспетчер · Директор (sales since #111;
+ * «Команда» → «Пригласить»: one role of Мастер · Продажи · Диспетчер · Администратор (sales since #111;
  * failed before: «Продажи» could not be given to a new person). The invited person's card shows the role as a tag.
  */
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const chip = (name) => sheet.getByRole("radio", { name, exact: true }).locator("visible=true");
   // the sheet slides in: wait for its items (820/1280 render it as a side panel a moment later)
   await chip("Мастер").first().waitFor({ timeout: 5000 });
-  for (const r of ["Мастер", "Продажи", "Диспетчер", "Директор"]) h.expect((await chip(r).count()) === 1, `role «${r}» in the invite`);
+  for (const r of ["Мастер", "Продажи", "Диспетчер", "Администратор"]) h.expect((await chip(r).count()) === 1, `role «${r}» in the invite`);
 
   await sheet.getByPlaceholder("Имя").fill("Sam Seller");
   await sheet.getByPlaceholder("Email").fill("sam@example.com");
