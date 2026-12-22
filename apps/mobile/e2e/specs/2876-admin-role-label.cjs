@@ -7,14 +7,11 @@ exports.run = async (h) => {
   const p = h.page;
   await h.go("/team");
   // test data: I am an admin, the company's owner is another person, and one more admin is invited
-  await p.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.members = raw.db.members.map((m) => (m.id === raw.db.me ? { ...m, isOwner: false } : m));
-    raw.db.members.push({ id: "m-own-e2e", name: "Olga Owner", initials: "OO", kind: "employee", roles: ["director", "dispatcher", "tech"], isOwner: true });
-    raw.db.members.push({ id: "m-adm-e2e", name: "Ada Invited", initials: "AI", kind: "employee", roles: ["director", "dispatcher", "tech"], email: "ada@example.com", pending: true });
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-    localStorage.setItem("octo.role.v1", JSON.stringify("director"));
-  });
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw.db.members = raw.db.members.map((m) => (m.id === raw.db.me ? { ...m, isOwner: false } : m));
+  raw.db.members.push({ id: "m-own-e2e", name: "Olga Owner", initials: "OO", kind: "employee", roles: ["director", "dispatcher", "tech"], isOwner: true });
+  raw.db.members.push({ id: "m-adm-e2e", name: "Ada Invited", initials: "AI", kind: "employee", roles: ["director", "dispatcher", "tech"], email: "ada@example.com", pending: true });
+  await h.seed("octo.db.v5", raw);
   await h.go("/team");
   const db = await h.db();
   const cards = p.locator('[data-testid="list-card"]');

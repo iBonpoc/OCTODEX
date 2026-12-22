@@ -36,5 +36,22 @@ exports.run = async (h) => {
     await h.shot("line");
     const bar = await flat("client-bar");
     h.expect(/INV-0102|напоминали 3 дн назад/.test(bar), `С3: the line look — the button says what it pays (${bar})`);
+
+    // С4 (#2876): the invoice is not overdue yet, it was reminded about — the bar still says when
+    const early = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    early.db.invoices = early.db.invoices.filter((x) => !/^i5053/.test(x.id)).map((x) => (x.id === "i2" ? { ...x, dueDate: "2027-01-10" } : x));
+    const reload = async (db) => {
+      await h.seed("octo.db.v5", db);
+      await h.go("/client/c4");
+      await tid("client-line").waitFor({ timeout: 8000 });
+      await tid("client-next-pay").waitFor({ timeout: 8000 });
+      return flat("client-bar");
+    };
+    const said = await reload(early);
+    h.expect(/INV-0102/.test(said) && /напоминали 3 дн назад/.test(said), `С4: not overdue, reminded — the bar says it (${said})`);
+    // С5: the reminder was about another invoice — nothing about this one
+    early.db.activities = early.db.activities.map((a) => (a.id === "a5053" ? { ...a, meta: { reminder: "1", invoiceId: "i-other" } } : a));
+    const other = await reload(early);
+    h.expect(/INV-0102/.test(other) && !/напоминали/.test(other), `С5: another invoice's reminder is not said (${other})`);
   }
 };

@@ -279,7 +279,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const payWords = payFacts?.reminderDaysAgo != null ? remindedWords(payFacts.reminderDaysAgo) : undefined;
   const payHint = payFacts
     ? {
-        strong: t(payFacts.sign.key as never, payFacts.sign.params as never),
+        strong: payFacts.sign ? t(payFacts.sign.key as never, payFacts.sign.params as never) : mainStep?.reason,
         ...(payWords ? { text: t(payWords.key, payWords.params) } : {}),
         tone: payFacts.tone,
       }
