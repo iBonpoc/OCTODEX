@@ -6,7 +6,7 @@
  * компании» back by hand: a new estimate from the same Spanish lead is English — the estimate and the invoice have one source.
  */
 const line = require("../estimateLine.cjs");
-const { invAct, invRemind } = require("../invoiceMenu.cjs");
+const { invRemind } = require("../invoiceMenu.cjs");
 const { settle } = require("../settle.cjs");
 
 const KEY = "octo.db.v5";
@@ -83,7 +83,8 @@ exports.run = async (h) => {
   await h.seed(KEY, s1);
   await h.go(`/invoice/${inv.id}`);
   await p.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
-  await invAct(p, "sms");
+  await tid("invoice-screen-more").getByRole("button").first().click();
+  await tid("invoice-act-sms").click(); // «⋯» → «Отправить по SMS»
   await p.waitForFunction(() => window.__opened.length === 1, null, { timeout: 8000 });
   const sms = decodeURIComponent((await p.evaluate(() => window.__opened))[0]);
   h.expect(/^sms:/.test(sms) && /invoice/i.test(sms) && !/factura/i.test(sms), `#5062: an invoice that went before keeps its language: ${sms.slice(0, 160)}`);
