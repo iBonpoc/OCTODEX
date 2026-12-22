@@ -769,6 +769,7 @@ export default function JobScreen() {
             <GroupRow
               key={x.id}
               testID={`job-expense-${x.id}`}
+              onPress={() => router.push(`/expense/${x.id}?jobId=${j.id}`)}
               lead={{ icon: "wallet" }}
               title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
               subtitle={`${t(`exp.cat.${x.category}` as DictKey)} · ${day(x.at)}`}

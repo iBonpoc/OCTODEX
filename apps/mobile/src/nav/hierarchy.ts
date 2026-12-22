@@ -13,7 +13,7 @@ import type { DictKey } from "@/i18n";
 import { SETUP_STEPS, stepTitle, type SetupStep } from "@/features/companySetup";
 import { asReport, REPORT_TITLE } from "@/features/reports";
 import { SCREENS } from "@/features/showcase/registry";
-import { roleHome } from "./roles";
+import { canOpen, roleHome } from "./roles";
 import { hasSection, sectionOfHref, sectionOfRoute, type SectionId } from "./sections";
 
 export type Label = { key: DictKey } | { text: string };
@@ -173,7 +173,9 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       return id ? { section: "reports", kind: reportKind(id), up: { href: "/reports", label: K("rpt.title") } } : { section: "reports" };
     case "expense": {
       const jid = one(params.jobId);
-      return { section: "money", kind: "exp.title", up: jid ? toJob(jid) : { href: "/money", label: K("nav.expenses") } };
+      // «Расходы» are not the technician's screen (roles.ts): his crumb goes home, not to a closed door (#2009)
+      const list = canOpen(role, "/money") ? { href: "/money", label: K("nav.expenses") } : homeRoot;
+      return { section: "money", kind: id && id !== "new" ? "exp.one" : "exp.title", up: jid ? toJob(jid) : list };
     }
     case "search":
       // «Искать везде» (15-flows §3.2) opens over the home screen
