@@ -296,7 +296,10 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
   }
   // while the sheet goes out `member` is already null: what it shows stays the same person's
   const held = useHeldSheet(member);
-  const who = held.value;
+  // the person as the company has them now: the role or the access may change on another device while the sheet is open;
+  // `member` stays what the fields were filled from
+  const live = store.db.members.find((m) => m.id === held.value?.id && !m.deleted);
+  const who = live ?? held.value;
   const may = (act: TeamAct) => !!who && teamMay(store.db, act, who);
   const edit = may("edit");
   const sign = may("sign");
@@ -336,11 +339,11 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
   const off = !!who?.disabled;
   return (
     <Sheet
-      visible={!!member}
+      visible={!!member && !!live}
       onClose={close}
       onExited={held.onExited}
       title={who ? (off ? `${t("team.disabled")}: ${who.name}` : `${t(who.kind === "sub" ? "team.sub" : "team.member.title")}: ${who.name}`) : t("team.member.title")}
-      dirty={off ? undefined : dirty}
+      dirty={off || !edit ? undefined : dirty}
       onSave={off || !edit ? undefined : save}
     >
       {off ? (
@@ -393,9 +396,7 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
             </View>
           )
         ) : who && who.id !== store.db.me ? (
-          <T v="caption" tone="mut">
-            {t("team.why.disable")}
-          </T>
+          <T v="body">{t("team.why.disable")}</T>
         ) : null}
       </View>
       )}

@@ -81,4 +81,21 @@ exports.run = async (h) => {
     await button("Включить снова").waitFor({ timeout: 3000 });
     await pressEscUntilClosed(p);
   }
+
+  // the sheet is open, and in another window I hand the company over to Adam: the fields go at once
+  await open("Adam Admin");
+  await button("Отключить").waitFor({ timeout: 3000 });
+  const other = await p.context().newPage();
+  await other.goto(new URL("/favicon.ico", p.url()).href);
+  await other.evaluate(() => {
+    const now = JSON.parse(localStorage.getItem("octo.db.v5"));
+    now.db.members = now.db.members.map((m) => (m.id === now.db.me ? { ...m, isOwner: false } : m.id === "m-adm" ? { ...m, isOwner: true } : m));
+    localStorage.setItem("octo.db.v5", JSON.stringify(now));
+  });
+  await other.close();
+  await p.bringToFront();
+  await says("Данные и доступ владельца меняет только владелец.");
+  await none(title, "the role changed under the open sheet: no fields");
+  await none(button("Сохранить"), "the role changed under the open sheet: no «Сохранить»");
+  await none(button("Отключить"), "the role changed under the open sheet: no «Отключить»");
 };
