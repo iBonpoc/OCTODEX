@@ -3499,13 +3499,13 @@ export function StoreProvider({
             ...d,
             customers: needCustomer
               ? [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "active", people: clientPeopleFromLead(l, ids.contactId) }]
-              : d.customers.map((c) => (c.id === ids.customerId ? { ...withRequestLanguage(c, requestLanguage(l)), status: statusAfterManualWin(c.status) } : c)),
+              : d.customers.map((c) => (c.id === ids.customerId ? { ...c, status: statusAfterManualWin(c.status) } : c)),
             properties: needCustomer ? [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 }] : d.properties,
             leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "won", wonVia: "manual", customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
             notes: [{ id: ids.noteId, subjectType: "customer", subjectId: ids.customerId, body: reasonText, visibility: "team", pinned: false, authorId: d.me, at: now }, ...d.notes],
           }),
           {
-            k: "lead.convert", leadId, needCustomer, ...ids, language: requestLanguage(l), name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
+            k: "lead.convert", leadId, needCustomer, ...ids, ...(needCustomer ? { language: requestLanguage(l) } : {}), name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
           },
         );
         return link ? undoTogether([undoLink, undoConvert]) : undoConvert;

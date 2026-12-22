@@ -214,6 +214,46 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     // the op as it waits in the queue on the phone (what applyOp gets)
     expect(storage.get("octo.outbox.v1")).toMatch(/"k":"lead\.convert"[^}]*"needCustomer":true[^}]*"language":"es"/);
   });
+  it("#5058: signed in, `lead.prospect` and `lead.link` wait in the queue with the request's language", async () => {
+    const seed = makeSeed();
+    const client = seed.customers.find((c) => c.phone && !c.mergedIntoId)!;
+    const [fresh, known] = seed.leads.filter((l) => !l.customerId && l.status !== "won");
+    Object.assign(fresh!, { name: "Zed Fresh", phone: "(555) 000-7777", email: undefined, language: "es", people: undefined, contacts: undefined });
+    Object.assign(known!, { name: client.name, phone: client.phone, email: undefined, language: "es", people: undefined, contacts: undefined });
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    server.loads.splice(0).forEach((x) => x.resolve(seed));
+    await settle();
+    call(r, "leadEstimateTarget", fresh!.id);
+    call(r, "leadEstimateTarget", known!.id);
+    await settle();
+    const ops = (JSON.parse(storage.get("octo.outbox.v1")!) as unknown);
+    const found: Record<string, unknown> = {};
+    const walk = (x: unknown) => {
+      if (!x || typeof x !== "object") return;
+      const k = (x as { k?: unknown }).k;
+      if (typeof k === "string") found[k] = (x as { language?: unknown }).language;
+      Object.values(x).forEach(walk);
+    };
+    walk(ops);
+    expect(found).toMatchObject({ "lead.prospect": "es", "lead.link": "es" });
+  });
+  it("#5058: «как у компании» chosen on the client after the link stays when the lead is won by hand", async () => {
+    const r = await demo();
+    const { client, lead, d } = await leadOfClient(r);
+    call(r, "updateLead", lead.id, { language: "es", people: undefined });
+    await settle();
+    call(r, "leadEstimateTarget", lead.id);
+    await settle();
+    const people = d().customers.find((c) => c.id === client.id)!.people!;
+    expect(people[0]!.language).toBe("es");
+    call(r, "saveCustomerPeople", client.id, people.map((p, i) => (i === 0 ? { ...p, language: undefined } : p)));
+    await settle();
+    call(r, "convertLead", lead.id, "Signed (test)");
+    await settle();
+    expect(d().customers.find((c) => c.id === client.id)!.people![0]!.language).toBeUndefined();
+  });
   it("«Это он» on a lead of another name still links it (by hand)", async () => {
     const r = await demo();
     const { client, lead, d } = await leadOfClient(r);

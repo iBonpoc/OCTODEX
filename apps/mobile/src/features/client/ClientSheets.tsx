@@ -63,7 +63,8 @@ export function PeopleEditSheet({
   focus?: "email";
   mainName: string;
   people: Person[];
-  /** #5046: the lead's own language (from the request) — it goes when the main person has none */
+  /** #5046: the lead's own language (from the request) — it goes when the main person has none. #5058: only while the lead has
+   *  no client: with one, what goes by the client (the invoice) does not know the request */
   clientLang?: DocLang;
   /** returns the undo for the toast; `base` — the list the sheet opened with (#795 PR-2: a save over another phone's is refused) */
   onSave: (people: Person[], base: Person[]) => GuardedUndo;

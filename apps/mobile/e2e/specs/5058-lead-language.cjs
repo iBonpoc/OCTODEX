@@ -36,6 +36,21 @@ exports.run = async (h) => {
   h.expect(/Español · из заявки/.test(said), `#5058: «из заявки» under the language (${said.replace(/\n/g, " ")})`);
   await h.shot("from-request");
 
+  // a lead that has a client with no language (a request of a client from the site): the invoice goes by the client — the
+  // row must not promise the request's Spanish
+  const state = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const linked = state.db.leads.find((x) => x.id === lead.id);
+  linked.customerId = client.id;
+  await h.seed(KEY, state);
+  await h.go(`/lead/${lead.id}`);
+  await tid("lead-person-main").click();
+  await field.waitFor({ timeout: 8000 });
+  const withClient = await field.innerText();
+  h.expect(/English · как у компании/.test(withClient), `#5058: a lead with a client says what the invoice goes with (${withClient.replace(/\n/g, " ")})`);
+  delete linked.customerId;
+  await h.seed(KEY, state);
+  await h.go(`/lead/${lead.id}`);
+
   await h.go(`/estimate/new?leadId=${lead.id}`);
   await line.addCustom(h, "Replace water heater", "1850");
   await line.saveSend(h);

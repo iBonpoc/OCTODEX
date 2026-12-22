@@ -222,7 +222,7 @@ export type Op =
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
-      /** #5058: the request's language — for the client, new or existing */
+      /** #5058: the request's language — only for a client this op makes (a client the lead has already keeps their own choice) */
       language?: DocLang;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
@@ -1275,8 +1275,6 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       await run(
         supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)"),
       );
-      // after the lead moved its people to the client (#5058); a new client got the language with its contact
-      if (!op.needCustomer) await fillClientLanguage(op.customerId, op.language);
       return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: op.customerId, body: op.note, visibility: "team" }));
     }
     case "customer.create":
@@ -2008,8 +2006,9 @@ async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>)
 
 /**
  * #5058: a lead went to a client that was there already — its main contact takes the request's language only while it has none
- * (the condition is on the server's row: a language chosen by anyone is never replaced). The server moves the lead's people
- * into the client's (app.move_lead_people) without their language.
+ * (the condition is on the server's row: a language chosen by anyone is never replaced). The server's app.move_lead_people
+ * already hands a lead person's language to the client contact it matches by phone / email (20261109120000, T134); this write
+ * covers a person that matched none («Это он») and a lead whose language is only its own (`lead.language`).
  */
 async function fillClientLanguage(customerId: string, language: DocLang | undefined) {
   if (!language) return;

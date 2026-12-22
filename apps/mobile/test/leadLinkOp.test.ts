@@ -4,18 +4,19 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const calls: { table: string; op: string; row: Record<string, unknown> }[] = [];
+const calls: { table: string; op: string; row: Record<string, unknown>; where?: unknown[][] }[] = [];
 const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
 let rpcAnswer: { data: unknown; error: { code: string } | null } = { data: null, error: { code: "PGRST202" } };
 const chain = (table: string): Record<string, unknown> => {
   const done = Promise.resolve({ data: null, error: null });
+  let last: (typeof calls)[number] | undefined;
   const c: Record<string, unknown> = {
     upsert: (row: Record<string, unknown>) => { calls.push({ table, op: "upsert", row }); return done; },
     insert: (row: Record<string, unknown>) => { calls.push({ table, op: "insert", row }); return done; },
-    update: (row: Record<string, unknown>) => { calls.push({ table, op: "update", row }); return c; },
+    update: (row: Record<string, unknown>) => { last = { table, op: "update", row, where: [] }; calls.push(last); return c; },
     then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => done.then(r, j),
   };
-  for (const k of ["select", "eq", "neq", "is", "in", "not", "order", "limit"]) c[k] = () => c;
+  for (const k of ["select", "eq", "neq", "is", "in", "not", "order", "limit"]) c[k] = (...a: unknown[]) => { last?.where?.push([k, ...a]); return c; };
   c.maybeSingle = () => done;
   c.single = () => done;
   return c;
@@ -125,17 +126,20 @@ describe("#5058: the request's language reaches the client's row on the server",
     await applyOp({ k: "lead.convert", ...made, needCustomer: true, noteId: "n-1", note: "Signed (test)" }, "co-1", "u-1");
     expect(contacts()).toEqual([["upsert", "es"]]);
   });
-  it("an existing client (the link, by rpc or by the old two writes; won by hand): filled after the link", async () => {
-    rpcAnswer = { data: {}, error: null };
-    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1", language: "es" }, "co-1", "u-1");
-    expect(contacts()).toEqual([["update", "es"]]);
-    calls.length = 0;
-    rpcAnswer = { data: null, error: { code: "PGRST202" } };
-    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1", language: "es" }, "co-1", "u-1");
-    expect(contacts()).toEqual([["update", "es"]]);
-    calls.length = 0;
+  it("an existing client (the link, by rpc or by the old two writes): only the main contact of that client, only while it has no language", async () => {
+    // the filters are the rule: without `preferred_language is null` a chosen language would be replaced
+    const only = [["eq", "customer_id", "c-1"], ["eq", "is_primary", true], ["is", "deleted_at", null], ["is", "preferred_language", null]];
+    for (const answer of [{ data: {}, error: null }, { data: null, error: { code: "PGRST202" } }]) {
+      rpcAnswer = answer;
+      calls.length = 0;
+      await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1", language: "es" }, "co-1", "u-1");
+      expect(contacts()).toEqual([["update", "es"]]);
+      expect(calls.find((x) => x.table === "contacts")?.where).toEqual(only);
+    }
+  });
+  it("won by hand at a client the lead has already: nothing on the person — «как у компании» chosen since stays", async () => {
     await applyOp({ k: "lead.convert", ...made, needCustomer: false, noteId: "n-1", note: "Signed (test)" }, "co-1", "u-1");
-    expect(contacts()).toEqual([["update", "es"]]);
+    expect(contacts()).toEqual([]);
   });
   it("a request without a language writes nothing on the person", async () => {
     rpcAnswer = { data: {}, error: null };
