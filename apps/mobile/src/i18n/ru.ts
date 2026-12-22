@@ -964,7 +964,7 @@ export const ru = {
   "est.row.loss": "в минус",
   "est.row.more": "Ещё",
   "est.row.needName": "Впишите, что делаем",
-  "est.row.needQty": "Количество — число больше нуля",
+  "est.row.needQty": "Впишите количество больше нуля",
   "est.row.needPrice": "Цена — число, не меньше нуля",
   "est.row.needCost": "Себестоимость — число, не меньше нуля",
   "est.row.addNew": "Новая позиция",

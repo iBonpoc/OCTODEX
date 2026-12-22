@@ -22,7 +22,9 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
+import { namedError } from "@/ui/floatLabelRule";
 import { StatusNote } from "@/ui/statusNote";
+import { UnsavedAskSheet } from "@/ui/unsavedAskSheet";
 import { useConfirm } from "@/ui/confirmDialog";
 import { useLeaveGuard } from "@/ui/templates";
 import { seeCosts } from "@/features/access";
@@ -81,6 +83,8 @@ export default function CompanySection() {
   const waysHelp = resolveHelp("coPayWays", t);
   const markupUnset = !ro && mk === null && c?.materialMarkupBps === undefined;
   const [dialog, ask] = useConfirm();
+  // #5065: the wizard's «Назад» with a wrong number asks — the text went without a word
+  const [askPrev, setAskPrev] = useState(false);
   const markupUndo = () =>
     step === "documents" && !ro && seesCosts && mk !== null && mk !== c?.materialMarkupBps ? store.setCompanyMaterialMarkup(mk) : null;
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while this step has unsaved edits — the step's
@@ -88,11 +92,16 @@ export default function CompanySection() {
   // «Пропустить» or the wizard's «Назад» (it keeps what is typed) the screen goes on its own — `lift` first
   const listSection = step === "contacts" || step === "licenses";
   const markupDirty = step === "documents" && !ro && seesCosts && mk !== (c?.materialMarkupBps ?? null);
-  /** what is wrong in the row of «Новые сметы», in its order */
+  // #5065: the company's own markup erased: it cannot be taken away (0 is an answer), so «Сохранено» with the old number kept was not true
+  const markupErased = markupDirty && mk === null;
+  /** what is wrong in the row of «Новые сметы», in its order; the fields are narrow, the words under the row name theirs */
   const wrongNumbers = (): Problem[] =>
-    (["days", "deposit", "markup"] as const)
-      .filter((k) => nums.wrong[k])
-      .map((k) => ({ id: k, text: k === "days" ? t("num.bad.wholeIn", { min: VALID_DAYS.min, max: VALID_DAYS.max }) : percentWords(nums.wrong[k] === "over", k === "deposit" ? 10000 : CATALOG_MARKUP_MAX_BPS) }));
+    (["days", "deposit", "markup"] as const).flatMap((k) => {
+      const bad = nums.wrong[k];
+      if (!bad) return k === "markup" && markupErased ? [{ id: k, text: t("cmk.need") }] : [];
+      const label = t(k === "days" ? "co.validDays" : k === "deposit" ? "company.depositPct" : "cmk.label");
+      return [{ id: k, text: namedError(label, k === "days" ? t("num.bad.wholeIn", { min: VALID_DAYS.min, max: VALID_DAYS.max }) : percentWords(bad === "over", k === "deposit" ? 10000 : CATALOG_MARKUP_MAX_BPS)) }];
+    });
   // #4661 PR-3: the question's «Сохранить» — the step's own save (no name or a wrong number — the step stays, its button says why).
   // In the wizard the person asked to go BACK: «Сохранить» keeps what is typed and goes to the step before (`goPrev`), never on to
   // the next step (`save` → `goNext`; found in #4691 п.2); step 1 has no step before — the question has no «Сохранить» there
@@ -161,6 +170,13 @@ export default function CompanySection() {
       store.saveCompany({ ...patch, skipped: draft.skipped.filter((s) => s !== step) });
     }
     if (!ro) markupUndo();
+    guard.lift();
+    router.replace(`/company/${prev}?wizard=1`);
+  };
+  const toPrev = () => (wrongNumbers().length ? setAskPrev(true) : goPrev());
+  const dropToPrev = () => {
+    if (!prev || leaving.current) return;
+    leaving.current = true;
     guard.lift();
     router.replace(`/company/${prev}?wizard=1`);
   };
@@ -322,15 +338,15 @@ export default function CompanySection() {
               {seesCosts ? (
                 <View style={{ flex: 1, minWidth: 0 }}>
                   {/* the founder (#4343): a company without its own number is asked for one — the fallback is said under the row (DS §13.2) */}
-                  <MarkupInput bps={mk} onChange={setMk} onBad={nums.on("markup")} place={form.field("markup")} wordsBelow label={t("cmk.label")} testID="co-markup" invalid={markupUnset} />
+                  <MarkupInput bps={mk} onChange={setMk} onBad={nums.on("markup")} place={form.field("markup")} wordsBelow label={t("cmk.label")} testID="co-markup" invalid={markupUnset || !!form.errors.markup} />
                 </View>
               ) : null}
             </RowView>
             {/* #5065: the three fields are narrow — what is wrong is said under the row */}
-            {wrongNumbers().map((x) => <FieldError key={x.id} testID={`co-${x.id}-bad`} text={x.text} />)}
+            {wrongNumbers().filter((x) => x.id in nums.wrong || form.errors[x.id]).map((x) => <FieldError key={x.id} testID={`co-${x.id}-bad`} text={x.text} />)}
             {markupUnset && !nums.wrong.markup ? <FieldError testID="co-markup-error" text={t("cmk.unset", { pct: markupPct(companyMarkupBps(c)) })} /> : null}
             {/* the founder 13.12: materials with markup 0 get the company's number only by this button — asked, with «Вернуть» */}
-            {seesCosts && !ro && c.materialMarkupBps !== undefined && mk === c.materialMarkupBps && candidates > 0 ? (
+            {seesCosts && !ro && c.materialMarkupBps !== undefined && mk === c.materialMarkupBps && !nums.wrong.markup && candidates > 0 ? (
               <View testID="co-markup-apply">
                 <Button
                   label={t("cmk.apply", { pct: markupPct(c.materialMarkupBps), n: String(candidates) })}
@@ -371,7 +387,7 @@ export default function CompanySection() {
         <RowView>
           {prev ? (
             <View testID="co-wizard-back">
-              <Button label={t("co.back")} icon="chevronLeft" variant="secondary" onPress={goPrev} />
+              <Button label={t("co.back")} icon="chevronLeft" variant="secondary" onPress={toPrev} />
             </View>
           ) : null}
           <View style={{ flex: 1 }} testID={listSection ? "co-next" : "co-save"}>
@@ -386,6 +402,13 @@ export default function CompanySection() {
       {isWizard && !ro ? <Button label={t("co.skip")} variant="ghost" full onPress={skip} /> : null}
       {dialog}
       {guard.sheet}
+      <UnsavedAskSheet
+        visible={askPrev}
+        text={t("unsaved.screenText")}
+        onSave={() => { setAskPrev(false); form.submit(wrongNumbers(), goPrev); }}
+        onDiscard={() => { setAskPrev(false); dropToPrev(); }}
+        onKeep={() => setAskPrev(false)}
+      />
     </Screen>
   );
 }

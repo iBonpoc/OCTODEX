@@ -8,6 +8,7 @@ import type { Href } from "expo-router";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { TextField } from "@/ui/controls";
+import { lowerFirst } from "@/ui/floatLabelRule";
 import { formatBps } from "@/ui/numberInput";
 import type { FieldBinding } from "@/ui/requiredForm";
 import { usePercentWords, useParsedNumber, type OnBad } from "@/features/fields";
@@ -18,9 +19,6 @@ import { HelpButton } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
 import type { ScreenHelp } from "@/features/help/helpRegistry";
-
-/** «Это ваш процент…» → «это ваш процент…» after «Наценка — » (design review #4987: each paragraph of the block's «?» starts with its field) */
-const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
 
 /** the words of a group with «?» right after them (DS Б7; a row of 44, #4138). #4987: `lead` — the block's own words first (the
  *  estimate's days, the deposit), then the markup's; `helpTitle` — the sheet's title then (the block's, not «Наценка…») */

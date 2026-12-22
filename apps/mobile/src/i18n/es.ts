@@ -965,7 +965,7 @@ export const es: Dict = {
   "est.row.loss": "en pérdida",
   "est.row.more": "Más",
   "est.row.needName": "Escriba qué hacemos",
-  "est.row.needQty": "Cantidad — un número mayor que cero",
+  "est.row.needQty": "Escriba una cantidad mayor que cero",
   "est.row.needPrice": "Precio — un número, no menor que cero",
   "est.row.needCost": "Costo — un número, no menor que cero",
   "est.row.addNew": "Nuevo artículo",

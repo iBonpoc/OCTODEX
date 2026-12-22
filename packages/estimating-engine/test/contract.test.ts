@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { visitPayment, acceptPayment, canIssue, clientMoney, contractStatement, invoiceOwes, invoicesOwe, invoiceTaxShare, progressAmount } from "../src/contract.js";
+import { visitPayment, acceptPayment, canIssue, clientMoney, contractStatement, invoiceOwes, invoicesOwe, invoiceTaxShare, progressAmount, progressShare } from "../src/contract.js";
 import { parseMoneyToCents } from "../src/custom.js";
 
 describe("contract statement", () => {
@@ -203,5 +203,38 @@ describe("money rule 8 debts (#1550, #1553, #1537)", () => {
     // the old way (Math.round(Number(x) * 100)) lost a cent on «1.005» (1.005 * 100 = 100.49999…): the engine does not
     expect(Math.round(Number("1.005") * 100)).toBe(100);
     expect(parseMoneyToCents("1.005")).toBe(101);
+  });
+});
+
+describe("#5065 progressShare: a share of the contract against what is left to bill", () => {
+  it("above the rest is an error, not the rest: 80 % of $3,000 with $1,500 billed", () => {
+    expect(progressShare(300000, 150000, 8000, 1)).toEqual({ cents: 0, above: true });
+    expect(progressShare(300000, 150000, 10000, 1)).toEqual({ cents: 0, above: true });
+    expect(progressShare(300000, 150000, 5001, 1)).toEqual({ cents: 0, above: true });
+  });
+  it("up to the rest goes as it is; 100 % of a contract with nothing billed is the whole of it", () => {
+    expect(progressShare(300000, 150000, 4000, 1)).toEqual({ cents: 120000, above: false });
+    expect(progressShare(300000, 150000, 5000, 1)).toEqual({ cents: 150000, above: false });
+    for (const c of [1, 333, 10001, 299999]) expect(progressShare(c, c, 10000, 0)).toEqual({ cents: c, above: false });
+  });
+  it("the last stage: shares that make 100 % bill the contract to the cent, whatever each one was rounded to", () => {
+    for (const shares of [[5000, 5000], [2500, 2500, 2500, 2500], [3333, 3333, 3334], [1250, 1250, 2500, 5000], Array<number>(8).fill(1250)])
+      for (let c = 10000; c < 10400; c++) {
+        let rest = c;
+        shares.forEach((bps, n) => {
+          const s = progressShare(c, rest, bps, n);
+          expect(s.above, `${c} ${shares} ${n}`).toBe(false);
+          rest -= s.cents;
+        });
+        // rounded down each time, a few cents may stay («Выставить остаток» takes them); never below zero
+        expect(rest).toBeGreaterThanOrEqual(0);
+        expect(rest * 2).toBeLessThanOrEqual(shares.length);
+      }
+  });
+  it("a cent past the rounding is above; nothing left — any share is", () => {
+    expect(progressShare(10000, 4999, 5000, 0)).toEqual({ cents: 0, above: true });
+    expect(progressShare(10001, 5000, 5000, 1)).toEqual({ cents: 5000, above: false });
+    expect(progressShare(10000, 0, 5000, 1).above).toBe(true);
+    expect(progressShare(10000, 5000, 0, 1)).toEqual({ cents: 0, above: false });
   });
 });

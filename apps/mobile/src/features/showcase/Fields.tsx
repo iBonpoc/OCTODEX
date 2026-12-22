@@ -8,6 +8,7 @@ import { Labeled, MoneyField, usePercentWords, useWrongNumbers, WholeField } fro
 import { MarkupInput } from "@/features/CompanyMarkupField";
 import { FieldError, useRequiredForm } from "@/ui/requiredForm";
 import { Button, TextField } from "@/ui/controls";
+import { namedError } from "@/ui/floatLabelRule";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { NumberField } from "@/ui/numberField";
 import { DateField } from "@/ui/dateField";
@@ -126,8 +127,8 @@ export function FieldsSection() {
             <MarkupInput label={t("company.depositPct")} bps={deposit} maxBps={10000} emptyWord={t("ue.none").toLowerCase()} onChange={setDeposit} onBad={nums.on("deposit")} place={form.field("deposit")} wordsBelow testID="showcase-num-row-deposit" />
           </View>
         </RowView>
-        {nums.wrong.days ? <FieldError text={t("num.bad.wholeIn", { min: 1, max: 180 })} testID="showcase-num-row-days-bad" /> : null}
-        {nums.wrong.deposit ? <FieldError text={percentWords(nums.wrong.deposit === "over", 10000)} testID="showcase-num-row-deposit-bad" /> : null}
+        {nums.wrong.days ? <FieldError text={namedError(t("co.validDays"), t("num.bad.wholeIn", { min: 1, max: 180 }))} testID="showcase-num-row-days-bad" /> : null}
+        {nums.wrong.deposit ? <FieldError text={namedError(t("company.depositPct"), percentWords(nums.wrong.deposit === "over", 10000))} testID="showcase-num-row-deposit-bad" /> : null}
         {/* FieldRow (#2350): a pair in one row while each keeps `component.pair.fieldMin`, a column on a narrower screen */}
         <FieldRow testID="showcase-num-narrow">
           <NumberField kind="qty" label={t("ds.fields.ft")} unit="ft" unitWord={t("ds.fields.qtyWord")} qty={ft} onChange={setFt} testID="showcase-num-ft" />

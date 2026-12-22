@@ -4,11 +4,12 @@ import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
-import { progressAmount } from "@octo/estimating-engine";
+import { progressShare } from "@octo/estimating-engine";
 import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
+import { contractInvoices } from "@/features/contractKind";
 import { jobStatement } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
 import { MoneyField, PctField, usePercentWords } from "./fields";
@@ -82,9 +83,10 @@ export function ContractStatement({
   const parts = contractParts(db, jobId);
   const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";
-  // #5065: a typed sum above what is left to bill is an error at the field, not a quiet cut to the rest (it billed what nobody typed)
-  const aboveRest = mode === "fixed" && !badAmount && cents > st.toInvoice;
-  const progress = badAmount || aboveRest ? 0 : mode === "pct" ? progressAmount(job.amountCents, st.invoiced, bps) : cents;
+  // #5065: a typed sum or share above what is left to bill is an error at the field, not a quiet cut to the rest (it billed what nobody typed)
+  const share = progressShare(job.amountCents, st.toInvoice, bps, contractInvoices({ invoices }, jobId).length);
+  const aboveRest = !badAmount && (mode === "pct" ? share.above : cents > st.toInvoice);
+  const progress = badAmount || aboveRest ? 0 : mode === "pct" ? share.cents : cents;
   const aboveText = t("inv.progressAbove", { max: money(st.toInvoice) });
   const problems = progress > 0 ? [] : [{ id: "progress", text: aboveRest ? aboveText : mode === "pct" ? percentWords(badOver, 10000) : t("num.bad.money") }];
   const q = (msg: string) => (store.online ? msg : t("offline.queued"));
@@ -198,15 +200,17 @@ export function ContractStatement({
               { key: "fixed", label: t("ue.depositUsd") },
             ]}
           />
-          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={onBadAmount} place={form.field("progress")} testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} testID="statement-progress-usd" />}</View>
+          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} testID="statement-progress-usd" />}</View>
           <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("inv.progressTitle")} />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">
               {t("inv.amount")}
             </T>
-            <T v="title" tabular>
-              {money(progress)}
-            </T>
+            <View testID="statement-progress-sum">
+              <T v="title" tabular>
+                {progress > 0 ? money(progress) : "—"}
+              </T>
+            </View>
           </RowView>
           <Button
             label={t("inv.issue")}

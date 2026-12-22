@@ -5,14 +5,14 @@
  * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
  * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import type { CustomLine } from "@octo/estimating-engine";
 import { useStore, type GuardedUndo } from "@/data/store";
 import type { ID } from "@/data/types";
-import { useI18n } from "@/i18n";
+import { useI18n, type DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
 import { docLanguageFor } from "@/data/people";
 import { usableItems } from "@/features/catalogMatch";
@@ -94,6 +94,11 @@ export function ChangeOrderSheet({
     if (on) badNums.current.add(k);
     else badNums.current.delete(k);
   };
+  // #5065: one press — one change order: a second tap before the sheet goes finds the press taken (as «Принять оплату»)
+  const taken = useRef(false);
+  useEffect(() => {
+    if (visible) taken.current = false;
+  }, [visible]);
   const settled = (go: () => void) => {
     const w = wrongNumbers();
     if (w.length) form.submit(w, () => {});
@@ -171,17 +176,26 @@ export function ChangeOrderSheet({
     openInCatalog: () => {},
   };
 
+  /** false — refused, nothing is left behind: the next press may try again */
   const add = (svg?: string) => {
-    if (!ready) return;
+    if (!ready || taken.current) return;
+    taken.current = true;
+    if (!put(svg)) taken.current = false;
+  };
+  const refused = (key: DictKey) => {
+    toast.show(t(key));
+    return false;
+  };
+  const put = (svg?: string): boolean => {
     const saved = store.saveChangeOrder({ jobId, lines: coLines });
-    if (!saved.ok) return toast.show(t(`chg.err.${saved.reason}`));
+    if (!saved.ok) return refused(`chg.err.${saved.reason}`);
     if (way === "link") return sendLink(saved.id, saved.undo);
     const ok = store.approveChangeOrder(saved.id, way, svg);
     if (!ok.ok) {
       // the client's yes cannot be kept (below what is billed, the job closed): the draft just saved goes too — no draft
       // left behind with no way to it, and the next «Добавить» makes no second one (crm review п.1)
       store.deleteChangeOrder(saved.id);
-      return toast.show(t(`chg.err.${ok.reason}`));
+      return refused(`chg.err.${ok.reason}`);
     }
     haptics.success();
     // «Вернуть» takes back the whole of it: the approval and the change order itself (rule 5)
@@ -191,21 +205,23 @@ export function ChangeOrderSheet({
     );
     if (credit > 0 && showMoney) onCreditNote?.(saved.id);
     close();
+    return true;
   };
 
   // #3853 (spec 82 §14.2 Р3): «Отправить ссылку клиенту» — the draft is sent (status «Отправлены»), the client answers on
   // their page; the card opens, where «⋯ → Скопировать ссылку» gives the link (#3768). «Вернуть» takes back the send and the
   // change order together (rule 5) — no draft left behind; a refused send takes the draft just saved away, as a refused «yes»
-  const sendLink = (id: ID, savedUndo: GuardedUndo) => {
+  const sendLink = (id: ID, savedUndo: GuardedUndo): boolean => {
     const r = store.sendChangeOrder(id);
     if (!r.ok) {
       store.deleteChangeOrder(id);
-      return toast.show(t(`chg.err.${r.reason}`));
+      return refused(`chg.err.${r.reason}`);
     }
     haptics.success();
     toast.show(store.online ? t("chg.sentDone") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
     close();
     router.push(`/change-order/${id}`);
+    return true;
   };
 
   const footer =

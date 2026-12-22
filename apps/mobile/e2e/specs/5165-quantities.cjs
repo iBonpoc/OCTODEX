@@ -5,14 +5,15 @@
  *   double press too; zero and empty as well; a removed line holds nothing; the decimal comma is read («1,5»);
  * - «Отметить получение»: the same, «Всё получено» puts the fields right;
  * - a kit of the catalog: the same at «Сохранить»;
- * - «Доп. работы»: the tech's quantity and the office's price — nothing is added; a step to the catalog waits for the field too.
+ * - «Доп. работы»: the tech's quantity and the office's price — nothing is added; a step to the catalog waits for the field too; a right
+ *   one by two presses at once is ONE change order.
  */
 const { sheetGone } = require("../sheet.cjs");
 const { numberFields, PAUSES } = require("../numberFields.cjs");
 const LINE = { unit: "ea", receivedQty: "0", checkPack: false, costCents: 1000 };
 exports.run = async (h) => {
   const p = h.page;
-  const { tid, field, typeOver, press, twice, after, focusIn, db, dbHas, seedDb } = numberFields(h);
+  const { tid, field, typeOver, press, twice, both, after, focusIn, db, dbHas, seedDb } = numberFields(h);
   const order = async () => (await db()).purchaseOrders.find((o) => o.id === "po-5065");
 
   await h.go("/today");
@@ -33,7 +34,7 @@ exports.run = async (h) => {
   await press("po-send");
   await focusIn("po-qty-0", "(«Отправить»)");
   await asItWas("«12x», «Отправить»");
-  await tid("po-qty-0-bad").getByText("Количество — число больше нуля", { exact: true }).waitFor({ timeout: 3000 });
+  await tid("po-qty-0-bad").getByText("Впишите количество больше нуля", { exact: true }).waitFor({ timeout: 3000 });
   await h.shot("order");
   for (const text of ["0", ""]) {
     await typeOver("po-qty-0", text);
@@ -141,7 +142,9 @@ exports.run = async (h) => {
   await tid("chg-from-catalog").click();
   await focusIn(qty, "(a step to the catalog)");
   await typeOver(qty, "4");
-  await press("chg-add");
+  await both("chg-add");
   await sheetGone(p);
   await dbHas((d, n) => (d.changeOrders ?? []).length === n + 1 && d.changeOrders.some((c) => c.jobId === "j1" && c.lines[0].quantity === "4"), n0);
+  await after(500);
+  h.expect((await changes()) === n0 + 1, `two presses at once: ONE change order (${(await changes()) - n0})`);
 };

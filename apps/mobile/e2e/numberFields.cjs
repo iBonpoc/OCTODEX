@@ -1,6 +1,6 @@
 /**
  * Number fields in e2e (#5065): typed key by key as a person does, and pressed with a real mouse — the press itself takes the focus out
- * of the field, so a fill() + click() misses what the person meets. `numberFields(h)` → { tid, field, typeOver, press, twice, focusIn, dbHas }.
+ * of the field, so a fill() + click() misses what the person meets. `numberFields(h)` → { tid, field, typeOver, press, twice, both, focusIn, dbHas }.
  */
 const DB = "octo.db.v5";
 /** the pauses of a double press (ms): the button is met before the cursor stands in the field, while it does, and after */
@@ -19,6 +19,18 @@ module.exports.numberFields = (h) => {
   };
   const at = async (id) => {
     await tid(id).scrollIntoViewIfNeeded();
+    // the smooth scroll of the stop before may still move the page (a loaded machine): the mouse goes to the button once it stands
+    await tid(id).evaluate((n) => new Promise((ok) => {
+      let y = NaN, still = 0;
+      const look = () => {
+        const now = n.getBoundingClientRect().top;
+        still = now === y ? still + 1 : 0;
+        y = now;
+        if (still >= 6) ok();
+        else requestAnimationFrame(look);
+      };
+      look();
+    }));
     const b = await tid(id).boundingBox();
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   };
@@ -36,6 +48,13 @@ module.exports.numberFields = (h) => {
     await p.mouse.down();
     await p.mouse.up();
   };
+  /** two presses before the page draws again (a phone's quick second tap): both meet the button as it was at the first */
+  const both = async (id) =>
+    tid(id).evaluate((n) => {
+      const b = n.matches('button, [role="button"]') ? n : n.querySelector('button, [role="button"]');
+      b.click();
+      b.click();
+    });
   const after = async (ms) => {
     const t0 = await p.evaluate(() => performance.now());
     await p.waitForFunction(([t, d]) => performance.now() - t >= d, [t0, ms], { timeout: ms + 3000, polling: 20 });
@@ -55,5 +74,5 @@ module.exports.numberFields = (h) => {
     change(raw.db);
     await h.seed(DB, raw);
   };
-  return { tid, field, typeOver, press, twice, after, focusIn, db, dbHas, seedDb };
+  return { tid, field, typeOver, press, twice, both, after, focusIn, db, dbHas, seedDb };
 };

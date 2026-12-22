@@ -116,7 +116,7 @@ export function CreditNoteSheet({
     ? t("cn.do.next")
     : way === "apply"
       ? (valid ? t("cn.do.apply", { amount: money(amount), number: invoice?.number ?? "" }) : t("cn.way.apply"))
-      : (valid ? t("cn.do.refund", { amount: money(amount) }) : t("cn.way.refund"));
+      : (valid ? t("cn.do.refund", { amount: money(amount) }) : t("mny.refund.title"));
   const problems = valid ? [] : [{ id: "cn-amount", text: !badAmount && amount > max ? t("cn.above", { max: money(max) }) : t("num.bad.money") }];
 
   const confirm = async () => {
