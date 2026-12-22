@@ -90,3 +90,8 @@ export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>
 export function withOptional(label: string, optional: boolean | undefined, word: string): string {
   return optional ? `${label} · ${word}` : label;
 }
+
+export const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
+
+/** #5065: narrow fields side by side say what is wrong under the whole row — the words name their field: «Депозит: не больше 100 %» */
+export const namedError = (label: string, words: string) => `${label}: ${lowerFirst(words)}`;

@@ -14,13 +14,14 @@ import type { PortalData } from "@/cloud/portal";
 import { bigAmount, quickAmounts, quickChosen, recordedCents, type QuickKey } from "@/features/payments/payAmount";
 import { Button, Segmented, TextField } from "@/ui/controls";
 import { PayMethodField } from "@/features/payments/PayMethodField";
-import { paymentWayName, payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
+import { paymentWayName, PICK_OTHER, payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ButtonPair } from "@/ui/pairs";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, RowView } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
+import { useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { useTheme } from "@/theme/ThemeProvider";
 
 /** #4858 PR3б-2: the way is «Способ ⌄» (`PayMethodField`): Tap to Pay first (as Collect Payment of Jobber; prototype — recorded as a
@@ -63,6 +64,10 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const [badAmount, setBadAmount] = useState(false);
   // #5051: the sum put by a press («Депозит», «Весь остаток») — the field starts again with it, also when it held a wrong text of the same sum
   const [filled, setFilled] = useState(0);
+  // #5065 (DS §11 п.3): the button is on — with a wrong sum (or «Другое…» without its name) it leads to the field, nothing is recorded
+  const form = useRequiredForm();
+  // one press — one payment: a second tap before the receipt is drawn finds the press taken
+  const taken = useRef(false);
   const [way, setWay] = useState("card");
   const [otherName, setOtherName] = useState("");
   const [ref, setRef] = useState("");
@@ -72,6 +77,8 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   useEffect(() => {
     // each opening starts at the sum the screen asks for, on the first step
     if (visible && !wasOpen.current) {
+      taken.current = false;
+      form.clearAll();
       setAmount(startCents);
       setDone(null);
       setOtherName("");
@@ -88,8 +95,13 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const pick = pickedMethod(picks, way, otherName);
   const tap = pick.method === "card";
 
+  const problems: Problem[] = [
+    ...(badAmount || amount <= 0 ? [{ id: "pay-amount", text: t("num.bad.money") }] : []),
+    ...(pick.ready ? [] : [{ id: "pay-name", text: t("pay.otherNameWhy") }]),
+  ];
   const record = () => {
-    if (!pick.ready) return;
+    if (taken.current) return;
+    taken.current = true;
     const before = new Set(db.payments.map((p) => p.id));
     const undo = store.recordPayment(inv.id, amount, pick.method, HAS_REF.has(pick.method) ? ref : undefined, undefined, pick.methodLabel);
     // online the receipt below says it; offline the toast says it waits for the network (rule 6) — «Отменить» on both
@@ -100,7 +112,10 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const paid: Payment | undefined = done ? db.payments.filter((p) => p.invoiceId === inv.id && !done.before.has(p.id)).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
   // «Отменить» from the toast took it back: the receipt is gone — the sheet is back at the sum
   useEffect(() => {
-    if (done && !paid) setDone(null);
+    if (done && !paid) {
+      taken.current = false;
+      setDone(null);
+    }
   }, [done, paid]);
 
   const close = () => {
@@ -163,6 +178,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
               size="sm"
               onPress={() => {
                 done?.undo();
+                taken.current = false;
                 setDone(null);
               }}
             />
@@ -179,12 +195,14 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
       footer={
         <View testID="pay-record">
           <Button
-            label={t(tap ? "proto.money.pay.byCard" : "proto.money.pay.record", { amount: money(shown) })}
+            // no sum in the words while the field has none: the one that stood before is not what would be recorded
+            label={badAmount || amount <= 0 ? t("inv.takePayment") : t(tap ? "proto.money.pay.byCard" : "proto.money.pay.record", { amount: money(shown) })}
             icon={tap ? "wallet" : "check"}
             size="bar"
             full
-            disabled={amount <= 0 || badAmount || !pick.ready}
-            onPress={record}
+            // nothing to fix here: no sum of one's own (`fixed`), or the picked way is gone from the company's list
+            disabled={(!!fixed && amount <= 0) || (!pick.ready && way !== PICK_OTHER)}
+            onPress={() => form.submit(problems, record)}
           />
         </View>
       }
@@ -201,7 +219,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
           </View>
         ) : (
           <View testID="pay-owed" style={{ gap: space[2] }}>
-            <MoneyField key={filled} big cents={amount} onChange={setAmount} onBad={setBadAmount} label={t("proto.money.pay.amount")} testID="pay-amount" />
+            <MoneyField key={filled} big cents={amount} onChange={setAmount} onBad={setBadAmount} place={form.field("pay-amount")} label={t("proto.money.pay.amount")} testID="pay-amount" />
             {quick.length > 1 ? (
               // the quick amounts in one row (#2217): a tap puts the sum in the field; the one that matches is shown chosen
               <Segmented<QuickKey | "own">
@@ -216,6 +234,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
                   if (!q) return;
                   setAmount(q.cents);
                   setFilled((n) => n + 1);
+                  form.clearAll();
                 }}
                 items={quick.map((q) => ({ key: q.key, label: t(QUICK_LABEL[q.key]) }))}
               />
@@ -225,7 +244,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             </T>
           </View>
         )}
-        <PayMethodField picks={picks} value={way} onChange={setWay} otherName={otherName} onOtherName={setOtherName} label={t("rcpt.method")} testID="pay-method" />
+        <PayMethodField picks={picks} value={way} onChange={setWay} otherName={otherName} onOtherName={setOtherName} nameField={form.field("pay-name")} label={t("rcpt.method")} testID="pay-method" />
         {tap ? (
           <View testID="pay-tap">
             <Card>

@@ -25,6 +25,7 @@ import { Button, ChoiceChips, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { Card, RowView } from "@/ui/surfaces";
+import { useRequiredForm, type Problem } from "@/ui/requiredForm";
 
 export interface RefundDone {
   status: "succeeded" | "pending";
@@ -63,6 +64,8 @@ export function RefundSheet({
   const [amount, setAmount] = useState(max);
   // #869: the field's text is not a sum — nothing is refunded on the sum that stood before
   const [badAmount, setBadAmount] = useState(false);
+  // #5065 (DS §11 п.3): «Дальше» is on — a wrong sum or a missing reason: the press leads to the field
+  const form = useRequiredForm();
   const [kind, setKind] = useState<RefundKind>("goodwill");
   const [reason, setReason] = useState("");
   const [step, setStep] = useState<"form" | "confirm">("form");
@@ -83,12 +86,17 @@ export function RefundSheet({
       setStep("form");
       setKey(newRefundKey());
       setErr(null);
+      form.clearAll();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
   const split = refundSplit(amount, invoice);
   const valid = amount > 0 && amount <= max && !badAmount;
   const needReason = kind === "other" && !reason.trim();
+  const problems: Problem[] = [
+    ...(valid ? [] : [{ id: "refund-amount", text: !badAmount && amount > max ? t("mny.refund.above", { max: money(max) }) : t("num.bad.money") }]),
+    ...(needReason ? [{ id: "refund-reason", text: t("mny.refund.needReason") }] : []),
+  ];
 
   const confirm = async () => {
     if (sending.current) return;
@@ -142,13 +150,15 @@ export function RefundSheet({
             <MoneyField
               cents={amount}
               onBad={setBadAmount}
+              place={form.field("refund-amount")}
+              testID="refund-amount"
               onChange={(c) => {
                 setAmount(c);
                 setKey(newRefundKey());
               }}
             />
           </Labeled>
-          {amount > max ? (
+          {amount > max && !form.errors["refund-amount"] ? (
             <View testID="refund-above" style={{ gap: space[1] }}>
               <StatusChip status="warn" label={t("mny.refund.chip.warn")} />
               <T v="caption">{t("mny.refund.above", { max: money(max) })}</T>
@@ -156,7 +166,10 @@ export function RefundSheet({
           ) : null}
           <ChoiceChips
             value={kind}
-            onChange={setKind}
+            onChange={(k) => {
+              setKind(k);
+              form.field("refund-reason").clear();
+            }}
             items={REFUND_KINDS.map((k) => ({
               key: k,
               label: t(`mny.refund.kind.${k}` as DictKey),
@@ -167,6 +180,7 @@ export function RefundSheet({
             value={reason}
             onChangeText={setReason}
             placeholder={t("mny.refund.reason")}
+            field={form.field("refund-reason")}
           />
           <Card>
             {line(
@@ -203,10 +217,12 @@ export function RefundSheet({
             </View>
           ) : null}
           <Button
-            label={t("mny.refund.next", { amount: money(valid ? amount : 0) })}
+            // no sum in the words while there is none to give back
+            label={valid ? t("mny.refund.next", { amount: money(amount) }) : t("co.next")}
+            testID="refund-next"
             full
-            disabled={!valid || needReason || !online}
-            onPress={() => setStep("confirm")}
+            disabled={!online}
+            onPress={() => form.submit(problems, () => setStep("confirm"))}
           />
         </View>
       ) : (
