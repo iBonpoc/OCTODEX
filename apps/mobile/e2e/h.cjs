@@ -32,6 +32,15 @@ function helpers(page, BASE, OUT, name, opts = {}) {
       await page.goto(BASE + "/favicon.ico");
       await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [key, value]);
     },
+    // another window of the site changes the record while the app stays open here (a real «storage» event); that window is on
+    // the favicon too — no app in it to overwrite the value
+    seedFromOtherWindow: async (key, value) => {
+      const other = await page.context().newPage();
+      await other.goto(BASE + "/favicon.ico");
+      await other.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [key, value]);
+      await other.close();
+      await page.bringToFront();
+    },
     sheet: () => page.locator('[aria-modal="true"]').last(),
     shot: (n) => page.screenshot({ path: path.join(OUT, shotFileName(name, n)) }),
     db: () => page.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db),
