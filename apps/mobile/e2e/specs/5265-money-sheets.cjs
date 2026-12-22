@@ -1,5 +1,5 @@
 /**
- * e2e 5065 (the money) — «Счёт на этап», «Принять оплату», «Вернуть деньги», «Вернуть или зачесть» (#5065, DS §11 п.3), every view, by
+ * e2e 5265 (#5065, the money) — «Счёт на этап», «Принять оплату», «Вернуть деньги», «Вернуть или зачесть» (#5065, DS §11 п.3), every view, by
  * testID, key by key, with a real mouse: the button is on; with a wrong sum the press puts the cursor in the field and nothing goes — not
  * the sum that stood before, not the right beginning of the wrong text, also by a double press (120 / 300 / 500 ms between the two):
  * - the bill: «150» %, «12x», a sum above what is left to bill, nothing; then a right sum by a double press is ONE invoice;

@@ -1,5 +1,5 @@
 /**
- * e2e 5065 (the quantities) — a quantity that is not one never goes out with the number it was typed over (#5065), every view, by testID,
+ * e2e 5165 (#5065, the quantities) — a quantity that is not one never goes out with the number it was typed over (#5065), every view, by testID,
  * key by key:
  * - an order to a supplier: «12x» over 5 — «Отправить» and «Сохранить» stop with the cursor in the field (12 went to the supplier); a
  *   double press too; zero and empty as well; a removed line holds nothing; the decimal comma is read («1,5»);
