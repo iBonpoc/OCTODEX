@@ -11,6 +11,7 @@ import { visitPropertyId } from "@/data/selectors";
 import { todayKey, type DayKey } from "@/features/calendar";
 import { lateAfterOf, scheduleSettingsOf, companyTz } from "@/features/scheduleSettings";
 import { visitStatus } from "@/features/visits";
+import { plainScheduled } from "@/features/visitStatus";
 import { overlapSigns } from "@/features/listSigns";
 import { AssignSheet } from "@/features/sheets";
 import { collapseEmpty, groupByDay, itemTimes, timeLead, type PlanItem } from "@/features/planFeed";
@@ -46,7 +47,7 @@ const TASK_ROUTE: Record<Task["subjectType"], string> = { lead: "/lead", custome
  * («Запланирован») — a warn pill on its first row, a word on the others (quietStatuses), as the late and the missed.
  */
 export function withOverlap(db: Pick<DB, "visits">, v: Visit, st: ReturnType<typeof visitStatus>): ReturnType<typeof visitStatus> {
-  return st.status === "neutral" && overlapSigns(db, v).length ? { status: "warn", label: "card.sign.overlap" } : st;
+  return plainScheduled(st) && overlapSigns(db, v).length ? { status: "warn", label: "card.sign.overlap" } : st;
 }
 
 export type RowHandlers = {
@@ -90,7 +91,7 @@ export function PlanRow({ x, onEvent, onAssign, onMove }: { x: PlanItem } & RowH
         // #2363 F10: the state is the pill only — never glued into the line
         subtitle={[span, work, nobody ? null : names].filter(Boolean).join(" · ")}
         // «Запланирован» is every row — no pill; the rest is a pill «значок + слово» (rule 2)
-        status={st.status === "neutral" ? undefined : { status: st.status, label: late ? t("st.late") : t(st.label) }}
+        status={plainScheduled(st) ? undefined : { status: st.status, label: late ? t("st.late") : t(st.label) }}
         actions={onAssign && nobody && movable ? [{ icon: "user", a11y: t("proto.plan.assignA11y", { name: client || "—" }), onPress: () => onAssign(v.id), testID: `plan-assign-${v.id}` }] : []}
         swipe={{
           left: [{ key: "open", label: t("swipe.open"), icon: "eye", full: true, onPress: () => router.push(`/visit/${v.id}`) }],

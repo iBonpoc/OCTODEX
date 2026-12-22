@@ -25,4 +25,8 @@ describe("rowLines — 3 lines of text at most (#4168)", () => {
         expect(l.name + l.subtitle, JSON.stringify({ wrap, wordCol, titleNote, subtitleLines })).toBeLessThanOrEqual(3);
       }
   });
+  it("#4639: big system text — the name is never cut to one line beside a 2-line subtitle", () => {
+    expect(rowLines({ subtitleLines: 2, nameWhole: true })).toEqual({ name: 2, subtitle: 2 });
+    expect(rowLines({ nameWhole: true })).toEqual({ name: 2, subtitle: 1 });
+  });
 });

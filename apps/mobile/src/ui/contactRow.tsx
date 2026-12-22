@@ -1,5 +1,7 @@
 import { Platform } from "react-native";
+import { font } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
+import { useFontScale } from "./fontScale";
 import { GroupRow, ListGroup } from "./groupedList";
 import { openContact } from "./listCard";
 import type { Contact, ContactAction, OS } from "./listCardLayout";
@@ -44,6 +46,7 @@ export function ContactRow({
   testID: string;
 }) {
   const { t } = useI18n();
+  const fontScale = useFontScale();
   const { actions, addPhone } = contactRowActions(contact, Platform.OS as OS, { kind, route, mail });
   const word = { call: t("client.call"), sms: t("cc.sms"), map: t("client.route"), email: t("cl6.writeMail") } as const;
   const icons: IconAction[] = actions.map((a) => ({
@@ -62,6 +65,8 @@ export function ContactRow({
         // #4141: the street is never cut — a long one (or a job's row beside three circles at 1280) takes a second line, never a third;
         // the name stays one line: 3 lines at most (DS §8 «имя 1 + подзаголовок 2»)
         subtitleLines={2}
+        // #4639 (DS §4.3 «имена не обрезаются»): big system text — the name takes a second line, the circles leave it too little
+        nameWhole={fontScale >= font.fitLinesLargeFrom}
         lead={initials ? { initials } : { icon: "user" }}
         onPress={onOpen}
         chevron={!!onOpen && !icons.length}

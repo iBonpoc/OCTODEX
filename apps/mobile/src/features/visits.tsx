@@ -17,7 +17,7 @@ import { isoDayKey, todayKey } from "@/features/calendar";
 import { overlapSigns } from "@/features/listSigns";
 import { memberLabel } from "@/features/team";
 
-import { visitStatus } from "./visitStatus";
+import { visitEdge, visitStatus } from "./visitStatus";
 export { visitStatus };
 
 /** The technician-facing step labels, in order (scheduled is the start, not a step). */
@@ -35,7 +35,7 @@ export function VisitCard({ v, showTech }: { v: Visit; showTech?: boolean }) {
   const people = assigneesOf(v).map((id) => db.members.find((m) => m.id === id)).filter((m): m is NonNullable<typeof m> => !!m);
   return (
     <Card
-      status={st.status}
+      status={visitEdge(st)}
       onPress={() => !wasJustDragged() && router.push(`/visit/${v.id}`)}
       accessibilityLabel={`${customer?.name ?? ""}, ${visitWhen(v, time, t("plan5.allDay"), false)}`}
     >

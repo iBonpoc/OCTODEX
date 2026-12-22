@@ -26,10 +26,11 @@ export function outerPressRole(os: string, hasInnerButtons: boolean): "button" |
 /**
  * #4168 (DS §8 «Сколько строк у имени и подзаголовка»): a list row holds 3 lines of text at most —
  * the name 2 + the subtitle 1 (`wrap`, a status-word column, a fact beside the name), or the name 1 + the subtitle 2 (`subtitleLines={2}`:
- * a street, a link, a note's first words, a sum in the line). Never 2 + 2: `subtitleLines={2}` wins and the name stays 1.
+ * a street, a link, a note's first words, a sum in the line). Never 2 + 2 at the usual text size: `subtitleLines={2}` wins and the name stays 1.
  * Pure: what the row asks for in, how many lines the name and the subtitle may take out.
  */
-export function rowLines(a: { wrap?: boolean; subtitleLines?: 1 | 2; wordCol?: boolean; titleNote?: boolean }): { name: 1 | 2; subtitle: 1 | 2 } {
+export function rowLines(a: { wrap?: boolean; subtitleLines?: 1 | 2; wordCol?: boolean; titleNote?: boolean; /** #4639: big system text — the name is never cut, whatever the subtitle takes */ nameWhole?: boolean }): { name: 1 | 2; subtitle: 1 | 2 } {
+  if (a.nameWhole) return { name: 2, subtitle: a.subtitleLines ?? 1 };
   if (a.subtitleLines === 2) return { name: 1, subtitle: 2 };
   return { name: a.wrap || a.wordCol || a.titleNote ? 2 : 1, subtitle: 1 };
 }

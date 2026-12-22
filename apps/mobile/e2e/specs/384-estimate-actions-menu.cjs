@@ -34,7 +34,7 @@ exports.run = async (h) => {
   h.expect(/Напомнить/.test((await tid("est-send").textContent()) || ""), "a sent estimate: «Напомнить», not «Отправить клиенту»");
   // the fact of what next: the bar's hint (390) or the reason under the step (820/1280)
   const subLine = ((await tid("est-bar-hint").count()) ? await tid("est-bar-hint").textContent() : "") + " " + (await p.locator("body").innerText());
-  h.expect(/(сегодня|\d+ (день|дня|дней) назад) · не подписана|Без ответа · \d+ (день|дня|дней)|Клиент открыл/i.test(subLine), "the days since sending are said (В8)");
+  h.expect(/(сегодня|\d+ (день|дня|дней) назад) · не\s+подписана|Без ответа · \d+ (день|дня|дней)|Клиент открыл/i.test(subLine), "the days since sending are said (В8)");
   // the facts line under the name: the sum once, no status word in it (#4074)
   const facts = (await tid("estimate-screen-subtitle").textContent()) || "";
   h.expect(/\$[\d,]+\.\d\d/.test(facts) && !/Отправлена/.test(facts), `the facts line: the sum, not the status (${facts})`);

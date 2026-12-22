@@ -342,7 +342,8 @@ export function HeaderBar({
             </View>
             {stateLine ? (
               demo.shown ? (
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={demo.label} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight }}>
+                // #4639: the state line is inside the «Демо» button — VoiceOver hears it too, before the button's own words
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight }}>
                   {stateIcon}
                   <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
                     {stateText}
