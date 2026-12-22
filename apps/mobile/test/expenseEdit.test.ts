@@ -39,6 +39,7 @@ import { keepRejected, rejectedOf, withExpenseEdits } from "../src/data/outboxRe
 import { makeSeed } from "../src/data/seed";
 import { jobProfit } from "../src/data/selectors";
 import { canEditExpense, expenseChanges, expenseEditJobs, expenseExit, expenseRejectedLines } from "../src/features/expenseEdit";
+import { breadcrumbs } from "../src/nav/hierarchy";
 
 const edit = (set: object, was: object) => applyOp({ k: "expense.update", id: "x1", set, was } as Op, "c1", "u1");
 beforeEach(() => {
@@ -187,6 +188,11 @@ describe("«Расход не найден»: the way out is one this person may
   it("the office and sales — «Расходы»; a technician — the job it was opened from, else «Главная»", () => {
     for (const r of ["director", "dispatcher", "sales"] as const) expect(expenseExit(r, db, "j1").href).toBe("/money");
     expect(expenseExit("tech", db, "j1")).toEqual({ href: "/job/j1", label: "exp.toJob" });
+    // the crumbs over it too (red before: «Расходы», a screen that sends him home)
+    const seed = makeSeed() as DB;
+    const crumbs = (role: "tech" | "director") => breadcrumbs("/expense/x2", {}, seed, role).map((c) => c.href);
+    expect(crumbs("director")).toContain("/money");
+    expect(crumbs("tech")).not.toContain("/money");
     for (const id of ["gone", null, undefined]) expect(expenseExit("tech", db, id)).toEqual({ href: "/", label: "empty.home" });
   });
 });
