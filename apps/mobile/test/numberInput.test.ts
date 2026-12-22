@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { MAX_CENTS, finishText, formatBps, formatCents, formatWhole, needsResync, parseBps, parseCents, parseQuantity, parseWhole } from "../src/ui/numberInput";
+import { MAX_CENTS, finishText, formatBps, formatCents, formatWhole, needsResync, parseBps, parseCents, parseQuantity, parseWhole, sameTyping } from "../src/ui/numberInput";
 
 const ok = <V>(value: V) => ({ state: "ok", value });
 const BAD = { state: "bad" };
@@ -36,6 +36,18 @@ describe("number input (DS А6.2): errors, never a quiet zero", () => {
     expect(parseQuantity("2,5")).toEqual(ok("2.5"));
     expect(parseWhole("1,000")).toEqual(ok(1000));
     expect(parseWhole("12,5")).toEqual(BAD);
+  });
+  it("#3325: a thousands group cannot start with 0 — «0,500» is an error, never $500 (someone who writes 0,500 means a half)", () => {
+    for (const s of ["0,500", "00,500", "000,500", "05,000", "0,500,000", "0,500.25", "$0,500"]) expect(parseCents(s), s).toEqual(BAD);
+    expect(parseBps("0,500")).toEqual(BAD);
+    expect(parseQuantity("0,500")).toEqual(BAD);
+    expect(parseWhole("0,500")).toEqual(BAD);
+    // a zero before the decimal comma, or inside the number, stays right
+    expect(parseCents("0,50")).toEqual(ok(50));
+    expect(parseCents("0,5")).toEqual(ok(50));
+    expect(parseCents("0.50")).toEqual(ok(50));
+    expect(parseCents("1,000")).toEqual(ok(100000));
+    expect(parseCents("10,000,000.05")).toEqual(ok(1000000005));
   });
   it("unfinished text is not an error yet: «2,» «.»", () => {
     expect(parseCents("2,")).toEqual({ state: "partial" });
@@ -78,6 +90,15 @@ describe("number input (DS А6.2): errors, never a quiet zero", () => {
     expect(formatBps(825)).toBe("8.25");
     expect(formatBps(800)).toBe("8");
     expect(formatWhole(12000)).toBe("12,000");
+  });
+});
+
+describe("#3325: the same typing goes on, or another text replaced a complete one", () => {
+  it("something put in or taken out in one place: the same typing", () => {
+    for (const [a, b] of [["1", "15"], ["15", "150"], ["5", "15"], ["15", "125"], ["150", "15"], ["", "8"], ["8", ""], ["10", "10"]]) expect(sameTyping(a!, b!), `${a} → ${b}`).toBe(true);
+  });
+  it("another text in its place", () => {
+    for (const [a, b] of [["8.875", "abc"], ["8.875", "a"], ["10", "25"], ["11", "121x"]]) expect(sameTyping(a!, b!), `${a} → ${b}`).toBe(false);
   });
 });
 

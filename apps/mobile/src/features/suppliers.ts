@@ -3,6 +3,7 @@
  * sees them, picking a supplier for a price-list item and the history of an item's cost. Pure (no React).
  */
 import { catalogPrice, costWithoutTax } from "@octo/estimating-engine";
+import { finishText, parseBpsUpTo } from "@/ui/numberInput";
 import type { CatalogItem, CostHistoryEntry, DB, PaymentTerms, Role, Supplier } from "@/data/types";
 import { orElse, type GuardedUndo } from "@/data/undo";
 
@@ -129,6 +130,18 @@ export function supplierTaxAsk(it: CatalogItem, s: Supplier): SupplierTaxAsk | n
     priceWithoutTax: catalogPrice(it.costCents, tax, markup),
     priceNow: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, markup),
   };
+}
+
+/**
+ * #3325: the purchase tax as typed, by the app's one percent reading (`parseBpsUpTo`, ui/numberInput): empty — not set (undefined, not
+ * 0 %); an unfinished «12,» — 12 %; above 100 %, letters, «1e5», a third decimal (the rate is kept in basis points) — not a rate: the
+ * field says so and the supplier is not saved with another number
+ */
+export function readSupplierTax(typed: string): { ok: true; bps: number | undefined } | { ok: false } {
+  const p = parseBpsUpTo(typed, 10000);
+  if (p.state === "empty") return { ok: true, bps: undefined };
+  const done = p.state === "partial" ? parseBpsUpTo(finishText(typed), 10000) : p;
+  return done.state === "ok" ? { ok: true, bps: done.value } : { ok: false };
 }
 
 /** the items of a supplier whose supplier tax differs from the supplier's own («Применить к N позициям?») */

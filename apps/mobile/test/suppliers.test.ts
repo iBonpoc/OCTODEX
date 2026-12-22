@@ -9,6 +9,7 @@ import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Supplier } from "../src/data/types";
 import { catalogUnitPrice } from "../src/features/estimateDoc";
 import {
+  readSupplierTax,
   canSeeSuppliers, cleanSupplier, cleanSupplierLink, emailBad, expenseVendors, historyFromRow, historyOf, itemsOfSupplier,
   itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory, pickSupplier, supplierFromRow, supplierName, supplierToRow,
 } from "../src/features/suppliers";
@@ -179,5 +180,22 @@ describe("unit:suppliers — expense chips and server rows", () => {
     expect(historyFromRow({ id: "h", item_id: "i", supplier_id: null, unit_cost_cents: "1200", vendor_tax_bps: 1025, source: "initial", at: "t" })).toEqual({
       id: "h", itemId: "i", costCents: 1200, vendorTaxBps: 1025, source: "initial", at: "t",
     });
+  });
+});
+
+describe("unit:suppliers — the purchase tax as typed (#3325)", () => {
+  it("a percent up to 100 % → basis points; empty → not set (not 0 %)", () => {
+    expect(readSupplierTax("10.25")).toEqual({ ok: true, bps: 1025 });
+    expect(readSupplierTax("8,25")).toEqual({ ok: true, bps: 825 });
+    expect(readSupplierTax("0")).toEqual({ ok: true, bps: 0 });
+    expect(readSupplierTax("100")).toEqual({ ok: true, bps: 10000 });
+    expect(readSupplierTax(" ")).toEqual({ ok: true, bps: undefined });
+  });
+  it("above 100 %, an exponent, two commas, a third decimal — an error, never a quiet cut or rounding", () => {
+    for (const s of ["150", "100.01", "1e5", "1,5,0", "-5", "abc", "8.875", "0,500", "."]) expect(readSupplierTax(s), s).toEqual({ ok: false });
+  });
+  it("an unfinished «12,» is the number before the comma (as NumberField reads it on leaving)", () => {
+    expect(readSupplierTax("12,")).toEqual({ ok: true, bps: 1200 });
+    expect(readSupplierTax("150,")).toEqual({ ok: false });
   });
 });
