@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { boundSlop, type HitBoundSides } from "./hitBound";
 import { Platform, Pressable, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle, type Insets } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import Svg, { Defs, G, Mask, Path } from "react-native-svg";
@@ -152,6 +153,7 @@ export function Press({
   disabled,
   containerStyle,
   undimmed,
+  hitBound,
   ...rest
 }: Omit<PressableProps, "style" | "children"> & {
   children: ReactNode;
@@ -162,17 +164,20 @@ export function Press({
   containerStyle?: StyleProp<ViewStyle>;
   /** visible height of the control; hit area is extended to 44 */
   visibleHeight?: number;
+  /** the zone's limit towards a neighbour (`HitBound`) */
+  hitBound?: HitBoundSides;
 }) {
   const reduce = useReducedMotion();
   const s = useSharedValue(1);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   const webPad = Platform.OS === "web" ? webHitPad(visibleHeight) : null;
+  const slop = visibleHeight ? boundSlop(hitSlopFor(visibleHeight), hitBound) : undefined;
   return (
     <Pressable
       {...rest}
       disabled={disabled}
       style={containerStyle}
-      hitSlop={visibleHeight ? hitSlopFor(visibleHeight) : undefined}
+      hitSlop={slop}
       onPressIn={(e) => {
         if (!reduce) s.value = withTiming(motion.pressScale, { duration: motion.durPress });
         rest.onPressIn?.(e);
@@ -182,7 +187,7 @@ export function Press({
         rest.onPressOut?.(e);
       }}
     >
-      {webPad ? <View testID="press-hit-zone" style={{ position: "absolute", top: -webPad, bottom: -webPad, left: -webPad, right: -webPad }} /> : null}
+      {webPad ? <View testID="press-hit-zone" style={{ position: "absolute", top: -webPad, bottom: -webPad, left: -(slop?.left ?? 0), right: -(slop?.right ?? 0) }} /> : null}
       <Animated.View style={[a, style, disabled && !undimmed ? { opacity: component.dimOpacity } : null]}>{children}</Animated.View>
     </Pressable>
   );

@@ -28,6 +28,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
+import { HitBound } from "./hitBound";
 import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
@@ -1012,15 +1013,17 @@ function HelpMark({ title, onPress, testID }: { title: string; onPress: () => vo
   const { c } = useTheme();
   const { t } = useI18n();
   const s = component.help.visible;
+  const bound = useContext(HitBound);
   return (
-    <Press onPress={onPress} visibleHeight={s} accessibilityRole="button" accessibilityLabel={`${t("common.help")}: ${title}`} testID={testID}>
+    <Press onPress={onPress} hitBound={bound} visibleHeight={s} accessibilityRole="button" accessibilityLabel={`${t("common.help")}: ${title}`} testID={testID}>
       <View
         style={{
           width: s,
           height: s,
           borderRadius: radius.checkbox,
           borderWidth: 1,
-          borderColor: c.bd,
+          // #5029: the field's frame — 3:1 against the ground (the hairline `bd` on `surf2` was lost in the light theme)
+          borderColor: c.bdField,
           backgroundColor: c.surf2,
           alignItems: "center",
           justifyContent: "center",
