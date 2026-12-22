@@ -30,7 +30,8 @@ import { remindersOf } from "@/features/invoiceRemind";
 import { clientMain } from "@/features/card/mainAction";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { NotifySheet } from "@/features/VisitForm";
-import { clientSectionKeys, jobChain, payHintOf, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
+import { clientSectionKeys, jobChain, payHintOf, remindedWords, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
+import { dayOffsetOf, isoDayKey } from "@/features/calendar";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
@@ -146,9 +147,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const [notifyId, setNotifyId] = useState<string | null>(null);
   // ONE source of the step's kind (clientMain: the ladder → the template's action); the words are the template's (card.main.*)
   const act = clientMain(step);
-  // #3400: the invoice the «Сейчас» card already names — the step that pays it needs no line of reason
+  // #3400: the invoice the «Сейчас» card already names — the step that pays it needs no line of reason. #5053: «Линия работы»
+  // has no such card, so there the line stays
   const debtId = f.now?.kind === "unpaid" || f.now?.kind === "overdue" ? f.now.invoice.id : undefined;
-  const paysCard = step?.kind === "pay" && step.invoice.id === debtId;
+  const paysCard = look !== "line" && step?.kind === "pay" && step.invoice.id === debtId;
   const mainStep: MainAction | undefined = !step || !act
     ? undefined
     : (() => {
@@ -273,11 +275,12 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
   const paySign = step?.kind === "pay" ? invoiceSigns(step.invoice)[0] : undefined;
   const payReminder = step?.kind === "pay" ? remindersOf(db, step.invoice.id)[0] : undefined;
-  const payFacts = payHintOf(paySign, payReminder ? Math.floor((Date.now() - new Date(payReminder.at).getTime()) / 86_400_000) : undefined);
+  const payFacts = payHintOf(paySign, payReminder ? -dayOffsetOf(isoDayKey(payReminder.at)) : undefined);
+  const payWords = payFacts?.reminderDaysAgo != null ? remindedWords(payFacts.reminderDaysAgo) : undefined;
   const payHint = payFacts
     ? {
         strong: t(payFacts.sign.key as never, payFacts.sign.params as never),
-        ...(payFacts.reminderDaysAgo != null ? { text: t("card.hint.lastReminder", { n: payFacts.reminderDaysAgo }) } : {}),
+        ...(payWords ? { text: t(payWords.key, payWords.params) } : {}),
         tone: payFacts.tone,
       }
     : undefined;

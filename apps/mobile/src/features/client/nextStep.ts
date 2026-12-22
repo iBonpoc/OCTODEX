@@ -6,6 +6,8 @@
  * the job's contract statement, the invoice's «Принять оплату»); no business rule is changed here.
  * Tested in test/clientNextStep.test.ts.
  */
+import type { DictKey } from "@/i18n";
+import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
@@ -348,4 +350,19 @@ export const tripGo = (v: { step: string }, dayOffset: number): boolean => dayOf
 export function payHintOf(sign: { key: string; params?: Record<string, string | number>; tone: string } | undefined, reminderDaysAgo: number | undefined) {
   if (!sign) return undefined;
   return { sign, ...(reminderDaysAgo != null ? { reminderDaysAgo: Math.max(0, reminderDaysAgo) } : {}), tone: sign.tone as "warn" | "bad" };
+}
+
+/** «напоминали N дн назад» (#5053): the days from the last reminder's company day to today; 0 and 1 are words */
+export function remindedWords(daysAgo: number) {
+  if (daysAgo <= 0) return { key: "c5053.remindedToday" as const };
+  if (daysAgo === 1) return { key: "c5053.remindedOne" as const };
+  return { key: "card.hint.lastReminder" as const, params: { n: daysAgo } };
+}
+
+/** the line under a row of «Долг» (#5053): the invoice's name and its job; the plain «Остаток по работе» says nothing next to the
+ *  job's name and cut it off on a phone */
+export function debtSubtitle(inv: Pick<Invoice, "kind" | "title">, jobTitle: string | undefined, t: (k: DictKey) => string): string {
+  const name = inv.title ? invoiceTitle(inv, t) : undefined;
+  const plain = inv.kind !== "deposit" && inv.kind !== "progress" && name === t("inv.kind.final");
+  return [plain && jobTitle ? undefined : name, jobTitle].filter(Boolean).join(" · ");
 }
