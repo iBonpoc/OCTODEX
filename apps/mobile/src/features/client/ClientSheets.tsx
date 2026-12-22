@@ -159,7 +159,8 @@ export function PeopleEditSheet({
         testID={`people-${i}-lang`}
         value={p.language}
         // #5046: `docLanguageFor` — the person's own → the main contact's (or the lead's) → the company's
-        fromClient={i === 0 ? clientLang : (people[0]?.language ?? clientLang)}
+        fromClient={i === 0 ? undefined : people[0]?.language}
+        fromRequest={clientLang}
         onChange={(language) => edit(i, (x) => ({ ...x, language }))}
       />
     </>

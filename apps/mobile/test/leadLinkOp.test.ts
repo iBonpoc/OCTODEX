@@ -113,3 +113,33 @@ describe("existingClientFor (spec 04 S3)", () => {
     expect(clientPropertyFor({ ...db, properties: [] }, client.id, { address: "x" })).toBeUndefined();
   });
 });
+
+describe("#5058: the request's language reaches the client's row on the server", () => {
+  const made = { leadId: "l-1", customerId: "c-1", contactId: "k-1", propertyId: "p-1", name: "Ana", phone: "(555) 010-0100", sourceId: "", address: "1 Main St", city: "Reno", language: "es" as const };
+  const contacts = () => calls.filter((x) => x.table === "contacts").map((x) => [x.op, x.row.preferred_language]);
+
+  it("lead → prospect and lead → client (a new one): the contact is made with it", async () => {
+    await applyOp({ k: "lead.prospect", ...made }, "co-1", "u-1");
+    expect(contacts()).toEqual([["upsert", "es"]]);
+    calls.length = 0;
+    await applyOp({ k: "lead.convert", ...made, needCustomer: true, noteId: "n-1", note: "Signed (test)" }, "co-1", "u-1");
+    expect(contacts()).toEqual([["upsert", "es"]]);
+  });
+  it("an existing client (the link, by rpc or by the old two writes; won by hand): filled after the link", async () => {
+    rpcAnswer = { data: {}, error: null };
+    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1", language: "es" }, "co-1", "u-1");
+    expect(contacts()).toEqual([["update", "es"]]);
+    calls.length = 0;
+    rpcAnswer = { data: null, error: { code: "PGRST202" } };
+    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1", language: "es" }, "co-1", "u-1");
+    expect(contacts()).toEqual([["update", "es"]]);
+    calls.length = 0;
+    await applyOp({ k: "lead.convert", ...made, needCustomer: false, noteId: "n-1", note: "Signed (test)" }, "co-1", "u-1");
+    expect(contacts()).toEqual([["update", "es"]]);
+  });
+  it("a request without a language writes nothing on the person", async () => {
+    rpcAnswer = { data: {}, error: null };
+    await applyOp({ k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1" }, "co-1", "u-1");
+    expect(contacts()).toEqual([]);
+  });
+});

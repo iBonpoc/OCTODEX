@@ -205,6 +205,8 @@ export type Op =
       k: "lead.prospect";
       leadId: string; customerId: string; contactId: string; propertyId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string;
+      /** #5058: the request's language — the new client's main person gets it */
+      language?: DocLang;
     }
   /** #4841: the lead goes to a client that already exists (found by phone / email, or chosen) — no new client; `newProperty` when that client has no property to work at */
   | {
@@ -213,11 +215,15 @@ export type Op =
       newProperty?: { address: string; city: string; state?: string; zip?: string };
       /** «Это он» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
       byHand?: boolean;
+      /** #5058: the request's language — the client gets it if none was chosen */
+      language?: DocLang;
     }
   | {
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
+      /** #5058: the request's language — for the client, new or existing */
+      language?: DocLang;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
   | { k: "lead.update"; id: string; cols: Record<string, unknown> }
@@ -1251,13 +1257,17 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         p_new_property: n0 ? { address: n0.address, city: n0.city, state: n0.state ?? null, zip: n0.zip ?? null } : null,
         p_by_hand: !!op.byHand,
       });
-      if (linked.error?.code !== "PGRST202") return run(Promise.resolve(linked));
+      if (linked.error?.code !== "PGRST202") {
+        await run(Promise.resolve(linked));
+        return fillClientLanguage(op.customerId, op.language);
+      }
       if (op.newProperty) {
         const n = op.newProperty;
         const place = { ...(n.state?.trim() ? { address_state: n.state.trim().toUpperCase() } : {}), ...(n.zip?.trim() ? { address_zip: n.zip.trim() } : {}) };
         await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: n.address || n.city || "—", address_city: n.city || "—", ...place, stories: 1 }));
       }
-      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+      await run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+      return fillClientLanguage(op.customerId, op.language);
     }
     case "lead.convert": {
       if (op.needCustomer) await createCustomer(c, op, "active");
@@ -1265,6 +1275,8 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       await run(
         supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)"),
       );
+      // after the lead moved its people to the client (#5058); a new client got the language with its contact
+      if (!op.needCustomer) await fillClientLanguage(op.customerId, op.language);
       return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: op.customerId, body: op.note, visibility: "team" }));
     }
     case "customer.create":
@@ -1992,6 +2004,16 @@ async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>)
   if (op.language && r.error?.code === "PGRST202") r = await supabase.rpc("add_customer", args);
   if (r.error?.code === "PGRST202") return createCustomer(c, op, "active");
   return run(Promise.resolve(r));
+}
+
+/**
+ * #5058: a lead went to a client that was there already — its main contact takes the request's language only while it has none
+ * (the condition is on the server's row: a language chosen by anyone is never replaced). The server moves the lead's people
+ * into the client's (app.move_lead_people) without their language.
+ */
+async function fillClientLanguage(customerId: string, language: DocLang | undefined) {
+  if (!language) return;
+  await run(supabase.from("contacts").update({ preferred_language: language }).eq("customer_id", customerId).eq("is_primary", true).is("deleted_at", null).is("preferred_language", null));
 }
 
 /** Customer + primary contact + property (lead → prospect / client). */

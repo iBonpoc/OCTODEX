@@ -41,7 +41,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
-import { peopleOf as clientPeople, cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf } from "./people";
+import { peopleOf as clientPeople, cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withRequestLanguage } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
 import { visitDueCents } from "@/features/visitDue";
@@ -2029,10 +2029,12 @@ export function StoreProvider({
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
     const now = new Date().toISOString();
+    const language = requestLanguage(l);
     return mutate(
       "lead.link",
       (d) => ({
         ...d,
+        customers: d.customers.map((c) => (c.id === plan.customer.id ? withRequestLanguage(c, language) : c)),
         properties: plan.property ? [...d.properties, plan.property] : d.properties,
         leads: d.leads.map((x) => (x.id === l.id ? { ...x, customerId: plan.customer.id, propertyId: plan.propertyId, lastActivityAt: now } : x)),
       }),
@@ -2040,6 +2042,7 @@ export function StoreProvider({
         k: "lead.link", leadId: l.id, customerId: plan.customer.id, propertyId: plan.propertyId,
         ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
         ...(byHand ? { byHand: true } : {}),
+        ...(language ? { language } : {}),
       },
     );
   };
@@ -2099,7 +2102,7 @@ export function StoreProvider({
           leads: d.leads.map((x) => (x.id === leadId ? { ...x, customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
         };
       },
-      { k: "lead.prospect", leadId, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip },
+      { k: "lead.prospect", leadId, ...ids, language: requestLanguage(l), name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip },
     );
     return { customerId: ids.customerId, propertyId: ids.propertyId, undo };
   };
@@ -2120,7 +2123,7 @@ export function StoreProvider({
   };
 
   /** a lead's people for its new client: the main person is the client's main contact (the server merges them, same id) */
-  const clientPeopleFromLead = (l: Lead, contactId: ID): Person[] => cleanPeople(leadPeopleOf(l), uid).map((p, i) => (i === 0 ? { ...p, id: contactId } : p));
+  const clientPeopleFromLead = (l: Lead, contactId: ID): Person[] => cleanPeople(leadPeopleOf(l), uid).map((p, i) => (i === 0 ? { ...p, id: contactId, language: requestLanguage(l) } : p));
 
   /** a plain field change on a lead (same path as "edit lead") */
   const patchLead = (id: ID, patch: LeadPatch): Undo => {
@@ -3496,13 +3499,13 @@ export function StoreProvider({
             ...d,
             customers: needCustomer
               ? [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "active", people: clientPeopleFromLead(l, ids.contactId) }]
-              : d.customers.map((c) => (c.id === ids.customerId ? { ...c, status: statusAfterManualWin(c.status) } : c)),
+              : d.customers.map((c) => (c.id === ids.customerId ? { ...withRequestLanguage(c, requestLanguage(l)), status: statusAfterManualWin(c.status) } : c)),
             properties: needCustomer ? [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 }] : d.properties,
             leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "won", wonVia: "manual", customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
             notes: [{ id: ids.noteId, subjectType: "customer", subjectId: ids.customerId, body: reasonText, visibility: "team", pinned: false, authorId: d.me, at: now }, ...d.notes],
           }),
           {
-            k: "lead.convert", leadId, needCustomer, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
+            k: "lead.convert", leadId, needCustomer, ...ids, language: requestLanguage(l), name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
           },
         );
         return link ? undoTogether([undoLink, undoConvert]) : undoConvert;
