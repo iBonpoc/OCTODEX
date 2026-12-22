@@ -40,6 +40,9 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { PickerSheet } from "@/ui/pickerSheet";
 import { Labeled, MoneyField, PctField, RatePctField } from "@/features/fields";
 import { MONEY_MODES, TAX_MODES, depositFor, depositMode, discountFor, discountMode, remember, totalWhileTyping, type ModeMemo, type TotalsMode, type TotalsRow } from "@/features/estimate/totalsModes";
+import { useTypedRows, wordsOf } from "@/features/estimate/typedRows";
+import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
+import { formatBps } from "@/ui/numberInput";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { ModeRow } from "@/ui/modeRow";
 import { isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxDiff } from "@/features/estimateTax";
@@ -255,6 +258,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [askRestart, setAskRestart] = useState(false);
   const restart = () => {
     setAskRestart(false);
+    typed.clear();
     const fromHere = fromTpl ? (JSON.parse(JSON.stringify(fromTpl.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps);
     // #1112: a lead's builder starts again on the lead's client to be (the address has only the lead)
     const fresh = { estimateId, customerId: params.customerId ?? leadPlan?.customerId, propertyId: params.propertyId ?? leadPlan?.propertyId, title: given?.name ?? "", doc: withNewTerms(fromHere, params.customerId), templateId: given?.id, checkPrice: fromTpl?.checkPrice ?? [] };
@@ -356,10 +360,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [rowFocus, setRowFocus] = useState<{ row: string; n: number }>({ row: "", n: 0 });
   const focusTotals = (row: string, k: TotalsMode) => k !== "off" && setRowFocus((f) => ({ row, n: f.n + 1 }));
   const focusOf = (row: string) => (rowFocus.row === row ? rowFocus.n : undefined);
-  const [badRate, setBadRate] = useState(false);
-  // #3325: the discount's or the deposit's text is not a number (or is above 100 %) — the value stays, the words go under the row
-  const [badDiscount, setBadDiscount] = useState(false);
-  const [badDeposit, setBadDeposit] = useState(false);
+  // #5051: a wrong text of the discount, the tax or the deposit — the words under the row, and what stops «Отправить» / «Готово»
+  const typed = useTypedRows();
+  /** #5051: the open line's number stopped the press: said in the line, till its numbers are right */
+  const [lineStop, setLineStop] = useState<{ id: string; text: string } | null>(null);
   // #2455: the totals row being typed in — while the keyboard hides the pinned bar, its new total shows in the keyboard's bar (iOS) or
   // under the row (see `totalWhileTyping`)
   const [typingRow, setTypingRow] = useState<TotalsRow | null>(null);
@@ -413,6 +417,31 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       if (badFields.current.has(`${l.id}:${f}`) && !out.some((x) => x.id === id)) out.push({ id, text: t(key) });
     }
     return out;
+  };
+  /** what is wrong in a totals row and what it is now (the text gave the value back) */
+  const typedWords = (row: TotalsRow, over = !!typed.rows[row]?.over) => {
+    const money = (cents: number) => `${t("num.kept.money", { sum: docMoney(cents) })}. ${t("num.bad.money")}`;
+    if (row === "tax") return keptRate(t, taxRatePpm(s.tax), over);
+    const pct = (bps: number) => keptPercent(t, formatBps(bps), over, t("num.bad.percentMax", { max: 100 }));
+    if (row === "discount") return s.discount?.kind === "fixed" ? money(s.discount.cents) : pct(s.discount ? discountBps(s.discount.value) : 0);
+    return s.deposit.kind === "fixed" ? money(s.deposit.cents) : pct(s.deposit.kind === "pct" ? s.deposit.bps : 0);
+  };
+  const typedNote = (row: TotalsRow) => <TypedNote row={typed.rows[row]} field={row} text={typedWords(row)} testID={`est-${row}-bad`} />;
+  const totalsPlace = (row: TotalsRow) => rowForm.field(`est-${row}`);
+  /** #5051: one rule for every number of the estimate (the open line's and the totals'): a text that is not the value stops «Отправить»,
+   *  «Готово» and «Сохранить шаблон» — the errors, the scroll and the cursor in the first field; nothing is saved on the old value */
+  const stopTyped = (did: "send" | "save"): boolean => {
+    const open = option.lines.find((x) => x.id === openId);
+    const lineBad = !!open && (["qty", "price", "cost"] as const).some((f) => badFields.current.has(`${open.id}:${f}`));
+    const rows = typed.stop(lineBad ? undefined : did);
+    if (!lineBad && !rows.length) return false;
+    // a new line with nothing in it is not a problem: it goes without a trace when the row closes
+    const ofLine = open && (lineBad || !isBlank(open)) ? problemsOf(open) : [];
+    rowForm.submit([...ofLine, ...rows.map((r) => ({ id: `est-${r.row}`, text: `${stopText(t, did, r.row)}. ${typedWords(r.row, r.over)}` }))], () => {});
+    // the words name the field the cursor goes to: the first problem of the line
+    const first = lineBad && open ? (["name", "qty", "price", "cost"] as const).find((f) => ofLine[0]?.id === rowFieldId(open.id, f)) : undefined;
+    setLineStop(first && open ? { id: open.id, text: stopText(t, did, first) } : null);
+    return true;
   };
   // the open row closes (and keeps what is typed) — unless something in it is wrong: then the errors, the scroll to the first,
   // the vibration, and it stays open (DS §8.3). `quiet` (a finger starts to scroll): nothing of that — the page must be able
@@ -727,7 +756,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       close: () => void latest.current.leaveRow(),
       change: (id, patch) => latest.current.patchLine(id, patch),
       action: (id, a) => latest.current.rowAction(id, a),
-      bad: (id, field, bad) => void (bad ? badFields.current.add(`${id}:${field}`) : badFields.current.delete(`${id}:${field}`)),
+      bad: (id, field, bad) => {
+        if (bad) return void badFields.current.add(`${id}:${field}`);
+        if (badFields.current.delete(`${id}:${field}`)) setLineStop((x) => (x?.id === id ? null : x));
+      },
       openInCatalog: (id) => latest.current.openInCatalog(id),
       nextQty: (id) => latest.current.nextQty(id),
       nextLine: (id) => latest.current.nextLine(id),
@@ -917,6 +949,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (!live) return;
     const fresh = { estimateId, customerId: live.customerId, propertyId: live.propertyId, title: live.doc ? live.title : "", doc: live.doc ? (JSON.parse(JSON.stringify(live.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps), templateId: live.templateId, checkPrice: [] as string[] };
     dropDraft();
+    typed.clear();
     setDraft(undefined);
     setOpened({ snapshot: draftSnapshot(fresh), restored: false });
     setBaseSavedAt(markOf(live));
@@ -940,6 +973,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // the draft list is not touched: «restored» keeps this place's draft as it is (nextDrafts)
     setOpened({ snapshot: draftSnapshot(fresh), restored: true });
     setKeptAside(true);
+    typed.clear();
     setDoc(fresh.doc);
     setCur(Math.max(0, fresh.doc.options.findIndex((o) => o.recommended)));
     setTitle(fresh.title);
@@ -1059,6 +1093,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     return k === "go" ? "go" : "stop";
   };
   const save = async (send: boolean, answered?: "await") => {
+    // first of all: a value given back may leave the estimate with no edits at all, and «close» below would send it as it was
+    if (stopTyped(send ? "send" : "save")) return;
     // Р1 (spec §4 п.2): a saved estimate with no edits — «Готово» only closes (nothing written: «sent» and its time stay); «Отправить»
     // goes to the send of the estimate as it is. An estimate kept aside (signed, «Оставить черновик») is shown as saved — closes too
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
@@ -1176,7 +1212,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   }, [store.companyLoaded]);
 
   const saveTemplate = () => {
-    if (!tplEdit) return;
+    if (!tplEdit || stopTyped("save")) return;
     // onto the template as it is NOW (another phone's rename or archive since the screen opened stays theirs)
     const live = (db.estimateTemplates ?? []).find((x) => x.id === tplEdit.id);
     if (!live || live.archivedAt) {
@@ -1594,6 +1630,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     frame={false}
                     problemHints={!barShown}
+                    stopNote={lineStop?.id === r.line.id ? lineStop.text : undefined}
                   />
                 </View>
               )
@@ -1625,15 +1662,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               }}
               field={
                 s.discount?.kind === "pct" ? (
-                  <View testID="est-discount-pct"><PctField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} maxBps={10000} onBad={setBadDiscount} bps={discountBps(s.discount.value)} onChange={(b) => setSettings({ discount: { kind: "pct", value: String(b / 10000) } })} /></View>
+                  <View testID="est-discount-pct"><PctField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} maxBps={10000} onTyped={typed.on("discount")} place={totalsPlace("discount")} bps={discountBps(s.discount.value)} onChange={(b) => setSettings({ discount: { kind: "pct", value: String(b / 10000) } })} /></View>
                 ) : s.discount?.kind === "fixed" ? (
-                  <View testID="est-discount-fixed"><MoneyField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} onBad={setBadDiscount} cents={s.discount.cents} onChange={(c) => setSettings({ discount: { kind: "fixed", cents: c } })} /></View>
+                  <View testID="est-discount-fixed"><MoneyField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} onTyped={typed.on("discount")} place={totalsPlace("discount")} cents={s.discount.cents} onChange={(c) => setSettings({ discount: { kind: "fixed", cents: c } })} /></View>
                 ) : undefined
               }
               sum={!s.discount ? DASH : totals.discount ? `−${docMoney(totals.discount)}` : docMoney(0)}
               locked={signed}
               testID="est-discount-row"
-              note={<>{totalNote("discount")}{badDiscount && s.discount ? <FieldError text={t(s.discount.kind === "pct" ? "num.bad.percent" : "num.bad.money")} testID="est-discount-bad" /> : null}</>}
+              note={<>{totalNote("discount")}{typedNote("discount")}</>}
             />
             <ModeRow
               title={t("ue.tax")}
@@ -1656,7 +1693,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                 partialTax ? (
                   <T v="caption" tone="mut">{`${ppmToPctText(taxRatePpm(s.tax))}%`}</T>
                 ) : (
-                  <View testID="est-tax-rate"><RatePctField unit a11yLabel={t("ue.taxRate")} focusNow={focusOf("tax")} onTyping={typingOf("tax")} barNote={hintText} onBad={setBadRate} ppm={taxRatePpm(s.tax)} onChange={(p) => setSettings({ tax: wholeTax(s.tax, { ratePpm: Math.min(p, 1_000_000) }) })} /></View>
+                  <View testID="est-tax-rate"><RatePctField unit a11yLabel={t("ue.taxRate")} focusNow={focusOf("tax")} onTyping={typingOf("tax")} barNote={hintText} onTyped={typed.on("tax")} place={totalsPlace("tax")} ppm={taxRatePpm(s.tax)} onChange={(p) => setSettings({ tax: wholeTax(s.tax, { ratePpm: Math.min(p, 1_000_000) }) })} /></View>
                 )
               }
               sum={s.tax.enabled && !exempt ? docMoney(totals.tax) : DASH}
@@ -1668,9 +1705,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                 ) : signed ? (
                   // a signed estimate: the rows do not change — said once, under the tax (CRM review: «не говорят почему»)
                   <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.taxSigned")}</T></View>
-                ) : s.tax.enabled && badRate ? (
+                ) : s.tax.enabled && wordsOf(typed.rows.tax) ? (
                   // the field is too narrow for its hint: the hint goes under the row
-                  <FieldError text={t("ue.taxRateHint")} testID="est-tax-bad" />
+                  typedNote("tax")
                 ) : s.tax.enabled && partialTax ? (
                   <View testID="est-tax-partial" style={{ gap: space[2] }}>
                     <T v="caption" tone="mut">{t("ue.taxPartial")}</T>
@@ -1702,15 +1739,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               }}
               field={
                 s.deposit.kind === "pct" ? (
-                  <View testID="est-deposit-pct"><PctField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} maxBps={10000} onBad={setBadDeposit} bps={s.deposit.bps} onChange={(b) => setSettings({ deposit: { kind: "pct", bps: b } })} /></View>
+                  <View testID="est-deposit-pct"><PctField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} maxBps={10000} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} bps={s.deposit.bps} onChange={(b) => setSettings({ deposit: { kind: "pct", bps: b } })} /></View>
                 ) : s.deposit.kind === "fixed" ? (
-                  <View testID="est-deposit-fixed"><MoneyField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onBad={setBadDeposit} cents={s.deposit.cents} onChange={(c) => setSettings({ deposit: { kind: "fixed", cents: c } })} /></View>
+                  <View testID="est-deposit-fixed"><MoneyField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} cents={s.deposit.cents} onChange={(c) => setSettings({ deposit: { kind: "fixed", cents: c } })} /></View>
                 ) : undefined
               }
               sum={s.deposit.kind === "none" ? DASH : docMoney(totals.deposit)}
               locked={signed}
               testID="est-deposit-row"
-              note={<>{totalNote("deposit")}{badDeposit && s.deposit.kind !== "none" ? <FieldError text={t(s.deposit.kind === "pct" ? "num.bad.percent" : "num.bad.money")} testID="est-deposit-bad" /> : null}</>}
+              note={<>{totalNote("deposit")}{typedNote("deposit")}</>}
             />
             {/* from 820 (no panel): «если клиент включит всё на выбор» and «Только для вас» here; a phone has them in the panel's «Итого ˅» */}
             {totalRows.client.some((r) => r.key === "ifAll") || totalRows.own.length ? (

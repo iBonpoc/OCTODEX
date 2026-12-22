@@ -33,7 +33,7 @@ import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { mailtoHref, smsHref } from "@/features/contactLinks";
 import { dayAtHour } from "./bookRules";
 import { TaskSheet } from "@/features/tasks/TaskSheet";
-import { memberLabel, memberName } from "@/features/team";
+import { memberLabel, memberName, roleLabelKey } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
 
@@ -266,7 +266,12 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   const item = store.db.catalog.find((x) => x.id === d.serviceItemId);
   const dateOk = d.timeframe !== "date" || /^\d{2}\/\d{2}\/\d{4}$/.test(d.timeframeDate);
   const [d0] = useState(d);
+  // #5051: the budget's text is not a sum — nothing is saved on the one that stood before (the field says why)
+  const [badBudget, setBadBudget] = useState(false);
+  const form = useRequiredForm();
   const save = () => {
+    // DS §11 п.3: the button is on — the press leads to the field
+    if (badBudget) return void form.submit([{ id: "budget", text: t("num.bad.money") }], () => {});
     saved(
       store.updateLead(l.id, {
         serviceItemId: d.serviceItemId, service: d.service.trim() || undefined, timeframe: d.timeframe,
@@ -307,7 +312,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
       {noBudget ? null : (
         <View testID="lead-budget">
           <Labeled label={t("lead.budget")}>
-            <MoneyField cents={d.budgetCents} onChange={(c) => set({ budgetCents: c })} />
+            <MoneyField cents={d.budgetCents} onBad={setBadBudget} place={form.field("budget")} testID="lead-budget-field" onChange={(c) => set({ budgetCents: c })} />
           </Labeled>
         </View>
       )}
@@ -387,11 +392,19 @@ function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose
   const { t } = useI18n();
   const saved = useSaved();
   const [c, setC] = useState(l.costCents ?? 0);
+  const [bad, setBad] = useState(false);
+  const form = useRequiredForm();
+  const save = () => {
+    // #5051, DS §11 п.3: the button is on — with a text that is not a sum the press leads to the field, nothing is saved
+    if (bad) return void form.submit([{ id: "cost", text: t("num.bad.money") }], () => {});
+    saved(store.setLeadCost(l.id, c));
+    onClose();
+  };
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.cost")}>
       <T v="caption" tone="mut">{t("lead.costLong")}</T>
-      <MoneyField cents={c} onChange={setC} />
-      <Button label={t("ue.save")} icon="check" full onPress={() => { saved(store.setLeadCost(l.id, c)); onClose(); }} />
+      <MoneyField cents={c} onChange={setC} onBad={setBad} place={form.field("cost")} testID="lead-cost-field" />
+      <Button label={t("ue.save")} icon="check" full onPress={save} testID="lead-cost-save" />
     </Sheet>
   );
 }
@@ -409,7 +422,7 @@ function AssigneeSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onC
             {i > 0 ? <Divider /> : null}
             <ListRow
               title={m.name}
-              subtitle={m.roles.map((r) => t(`role.${r}` as DictKey)).join(" · ")}
+              subtitle={m.roles.map((r) => t(roleLabelKey(r, m))).join(" · ")}
               left={<Avatar initials={m.initials} sub={m.kind === "sub"} />}
               right={m.id === l.assigneeId ? <Icon name="check" /> : undefined}
               onPress={() => {

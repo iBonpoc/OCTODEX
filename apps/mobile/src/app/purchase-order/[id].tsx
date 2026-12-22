@@ -20,6 +20,9 @@ import { poHtml } from "@/features/poPdf";
 import { poTaxPpm } from "@/features/purchaseOrderRows";
 import { QtyField, RatePctField } from "@/features/fields";
 import { DEFAULT_PO_TAX_PPM, orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
+import { keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
+import { useTypedRows } from "@/features/estimate/typedRows";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { companyForPortal } from "@/cloud/portal";
 import { Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
@@ -87,6 +90,9 @@ export default function PurchaseOrderScreen() {
   // there, the back did not look at it); a save of a new order, «Отправить», «Отменить заказ» go on their own (`lift`)
   // #4661 PR-3: the question's «Сохранить» — the order's own save (a bad date — the form stays and says why)
   const guard = useLeaveGuard({ dirty, back, save: () => { if (!dateBad) save(); } });
+  // #5051: the tax rate as typed — the estimate's one rule (`typedRows`): a text that is not the rate stops «Сохранить» and «Отправить»
+  const typed = useTypedRows();
+  const form = useRequiredForm();
   const done = () => {
     guard.lift();
     back();
@@ -147,7 +153,14 @@ export default function PurchaseOrderScreen() {
         : { label: t("po.noCost.remove"), icon: "trash" as const, onPress: () => removeLine(firstNoCost) };
   const title = found.number ? t("po.number", { number: found.number }) : isNew ? t("po.new") : t("po.noNumber");
 
+  const stopTyped = (did: "send" | "save"): boolean => {
+    const [tax] = typed.stop(did);
+    if (!tax) return false;
+    form.submit([{ id: "tax", text: `${stopText(t, did, "tax")}. ${keptRate(t, rate, tax.over)}` }], () => {});
+    return true;
+  };
   const save = () => {
+    if (stopTyped("save")) return;
     toast.show(t("po.saved"), store.savePurchaseOrder(o));
     setTouched(false);
     if (isNew) {
@@ -157,7 +170,7 @@ export default function PurchaseOrderScreen() {
   };
   const send = () => {
     // one tap is one send (review SUP2-б №2)
-    if (sending.current) return;
+    if (sending.current || stopTyped("send")) return;
     sending.current = true;
     if (dirty || isNew) store.savePurchaseOrder(o);
     if (!store.sendPurchaseOrder(o.id)) {
@@ -304,11 +317,12 @@ export default function PurchaseOrderScreen() {
               <T v="body" tone="mut" style={{ flex: 1 }}>{edit ? t("po.tax.label") : t("po.tax.line", { rate: ppmToPctText(rate) })}</T>
               {edit ? (
                 <View style={{ width: component.modeRow.fieldW }} testID="po-tax-rate">
-                  <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} />
+                  <RatePctField ppm={rate} onChange={(p) => set({ taxRatePpm: p })} unit a11yLabel={t("po.tax.rate")} onTyped={typed.on("tax")} place={form.field("tax")} />
                 </View>
               ) : null}
               <View testID="po-tax"><T v="body" tabular>{money(sums.taxCents)}</T></View>
             </RowView>
+            {edit ? <TypedNote row={typed.rows.tax} field="tax" text={keptRate(t, rate, !!typed.rows.tax?.over)} testID="po-tax-bad" /> : null}
             <View testID="po-total">
               <RowView style={{ justifyContent: "space-between" }}>
                 <T v="heading">{t("po.tax.total")}</T>

@@ -17,6 +17,7 @@ import { RowView } from "@/ui/surfaces";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { ModeRow } from "@/ui/modeRow";
+import { keptPercent, TypedNote } from "@/features/estimate/stopWords";
 import { MoneyField, PctField } from "@/features/fields";
 import { NowCard } from "@/ui/nowCard";
 import { StatGrid, StatTile } from "@/ui/statTile";
@@ -194,8 +195,8 @@ export function PartsLists() {
         </ListGroup>
         {/* not a list of records — the totals of an estimate stay one frame (rule 12: итоги); DS §8.7а: a totals row in one line — the word · [% · Выкл. · $] · the value · the sum (the estimate's Скидка / Налог / Депозит) */}
         <ListGroup title={t("ds.proto.modeRows")}>
-          <ModeRow title={t("ue.discount")} modes={modes} mode={disc} off="off" onMode={setDisc} sum={disc === "off" ? "—" : disc === "pct" ? "−$37.89" : "−$50.00"} field={disc === "pct" ? <PctField bps={500} onChange={() => {}} /> : <MoneyField cents={5000} onChange={() => {}} />} testID="showcase-mode-row" />
-          <ModeRow title={t("ue.deposit")} modes={modes} mode="pct" off="off" onMode={() => {}} sum="$77.24" field={<PctField bps={1000} onChange={() => {}} />} locked testID="showcase-mode-row-locked" />
+          <ModeRow title={t("ue.discount")} modes={modes} mode={disc} off="off" onMode={setDisc} sum={disc === "off" ? "—" : disc === "pct" ? "−$37.89" : "−$50.00"} field={disc === "pct" ? <PctField bps={500} onChange={() => {}} /> : <MoneyField cents={5000} onChange={() => {}} />} testID="showcase-mode-row" note={disc === "pct" ? <TypedNote row={{ s: "left", over: true, told: "send" }} field="discount" text={keptPercent(t, "5", true, "")} testID="showcase-mode-row-bad" /> : undefined} />
+          <ModeRow title={t("ue.deposit")} modes={modes} mode="pct" off="off" onMode={() => {}} sum="$77.24" field={<PctField bps={1000} onChange={() => {}} />} locked testID="showcase-mode-row-locked" note={<TypedNote row={{ s: "passed", over: true }} field="deposit" text={keptPercent(t, "10", true, "")} testID="showcase-mode-row-quiet" />} />
         </ListGroup>
       </GroupedList>
     </View>

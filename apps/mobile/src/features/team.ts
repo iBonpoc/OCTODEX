@@ -1,14 +1,21 @@
 /**
  * «Команда» и приглашение (wave 7-2, story map S21; docs/specs/13 §3.13, 19 §2 п.3–4). Pure — unit-tested in test/team.test.ts.
- * One role per person in the company (15-flows §4 в.4); the app shows owner and admin both as «Директор».
+ * One role per person in the company (15-flows §4 в.4); one app role for both, the word differs (`roleLabelKey`).
  */
 import type { DbRole } from "@/cloud/auth";
 import type { DB, Member, Role } from "@/data/types";
 
+/** #2876: the app role «director» is the owner and the admin alike (cloud/repo appRoles) — the word on screen is of the
+ *  real role. No `isOwner` (old data) — a person at work is the owner; an invited one is never (owner is not invited). */
+export const roleLabelKey = (role: Role, m: Pick<Member, "isOwner" | "pending"> | null | undefined): `role.${Role}` | "role.admin" =>
+  role === "director" && !(m && (m.isOwner ?? !m.pending)) ? "role.admin" : `role.${role}`;
+/** an invitation never makes an owner: «director» there is the admin */
+export const inviteRoleKey = (role: Role) => roleLabelKey(role, null);
+
 /** the roles an owner/admin gives on «Пригласить» (owner is never invited) */
 export const INVITE_ROLES: readonly Role[] = ["tech", "sales", "dispatcher", "director"];
 
-/** the server role for the chosen app role: «Директор» → admin, «Диспетчер» → office; a subcontractor is always «subcontractor» */
+/** the server role for the chosen app role: «Администратор» → admin, «Диспетчер» → office; a subcontractor is always «subcontractor» */
 export function dbRoleFor(role: Role, kind: "employee" | "sub"): DbRole {
   if (kind === "sub") return "subcontractor";
   return role === "director" ? "admin" : role === "dispatcher" ? "office" : role === "sales" ? "sales" : "tech";
