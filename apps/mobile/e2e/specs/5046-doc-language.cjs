@@ -1,6 +1,6 @@
 /**
  * #5046 (rules 7, 34): «Язык документов» is one field in both forms of a new client and in «Контакты». Not picked — it says
- * whose language it is («English · как у компании») and nothing is written on the person.
+ * whose language it is («English · как у компании») and nothing is written on the person, for the office and for the tech.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -50,6 +50,25 @@ exports.run = async (h) => {
   await tid("client-save").click();
   const omar = await customer("Omar Haddad");
   h.expect(!omar.people?.some((x) => x.language), `the client form, not picked: ${JSON.stringify(omar.people)}`);
+
+  // the tech's form (add_customer, #5046 п.5): the same field, and not picked writes nothing either
+  await h.go("/today");
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/client/edit");
+  await tid("client-form").waitFor({ timeout: 8000 });
+  h.expect((await tid("client-lang").innerText()).includes("English · как у компании"), "tech: whose language it is");
+  await p.getByPlaceholder("Имя", { exact: true }).last().fill("Vera");
+  await p.getByPlaceholder("Фамилия", { exact: true }).last().fill("Stone");
+  await tid("client-phone-one").locator("input").fill("(818) 555-0148");
+  await p.getByPlaceholder("Улица, дом, офис").last().fill("9 Elm St");
+  await p.getByRole("button", { name: /Выберите источник/ }).last().click();
+  await h.sheet().getByText("Google", { exact: true }).click();
+  await tid("client-source").filter({ hasText: "Google" }).waitFor({ timeout: 4000 });
+  await tid("client-save").click();
+  const vera = await customer("Vera Stone");
+  h.expect(!vera.people?.some((x) => x.language), `the tech's form, not picked: ${JSON.stringify(vera.people)}`);
+  await h.go("/today");
+  await h.seed("octo.role.v1", "director");
 
   // «Контакты»: the same field, the same name; another person goes by the client's language when the client has one
   const tom = (await h.db()).leads.find((x) => x.name === "Tom Becker");

@@ -1,6 +1,7 @@
 /**
- * #5046 (rules 6, 7): the language of a client added without network waits in the queue and goes to the server with the
- * person — `customer.create`, then `customer.people`, as the two ops stand on the phone (written and read back as JSON).
+ * #5046 (rules 6, 7): the office's client form without network — `customer.create`, then `customer.people` with the
+ * language on the main person, as the two ops stand in the queue (written and read back as JSON). The one-op way of the
+ * tech and of «Новая работа» (`customer.create` with `language`) — `techAddsClientsStore.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

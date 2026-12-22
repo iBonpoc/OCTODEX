@@ -41,7 +41,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
-import { cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf } from "./people";
+import { peopleOf as clientPeople, cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
 import { visitDueCents } from "@/features/visitDue";
@@ -588,7 +588,8 @@ interface StoreCtx {
   /** manual "make a client" with a reason (paper contract, verbal, paid…) */
   convertLead: (leadId: ID, reasonText: string) => Undo;
   /** New client entered by hand (not from a lead): active client with one property. */
-  addCustomer: (c: { name: string; phone: string; email?: string; sourceId: ID; address: string; city: string }) => { id: ID; propertyId: ID; undo: Undo };
+  /** `language` (#5046): the language of the client's documents, only when picked by hand (absent — the company's) */
+  addCustomer: (c: { name: string; phone: string; email?: string; sourceId: ID; address: string; city: string; language?: DocLang }) => { id: ID; propertyId: ID; undo: Undo };
   /** wave П-1: also the name parts and the address for invoices (billing null = same as the property) */
   /** #795 PR-2 `opened`: the client as the editor opened it — a field changed on another phone meanwhile is refused, not
    *  written over (null — no check: a client just made here; absent — the client in the store now) */
@@ -3510,13 +3511,16 @@ export function StoreProvider({
         const ids = { customerId: uid(), contactId: uid(), propertyId: uid() };
         // #4503: the author and the time, as the server will keep them (created_by / created_at) — «Клиент добавлен · кто»
         const made = { createdBy: dbRef.current.me, createdAt: new Date().toISOString() };
+        // #5046: a picked language lives on the main person (contacts.preferred_language), under the id the server will keep
+        const person = { id: ids.customerId, name: x.name, phone: x.phone, email: x.email, sourceId: x.sourceId, balanceCents: 0 };
+        const people = x.language ? clientPeople(person).map((y) => ({ ...y, id: ids.contactId, language: x.language })) : undefined;
         const undo = mutate(
           "customer.create",
           (d) => ({
             ...d,
             customers: [
               ...d.customers,
-              { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: x.name, phone: x.phone, email: x.email, sourceId: x.sourceId, balanceCents: 0, status: "active", ...made },
+              { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: x.name, phone: x.phone, email: x.email, sourceId: x.sourceId, balanceCents: 0, status: "active", ...(people ? { people } : {}), ...made },
             ],
             properties: [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: x.address, city: x.city, stories: 1, ...made }],
           }),

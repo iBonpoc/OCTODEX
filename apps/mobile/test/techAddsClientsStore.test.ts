@@ -54,6 +54,7 @@ vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), back
 
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
+import { docLanguageFor } from "../src/data/people";
 import { makeSeed } from "../src/data/seed";
 import type { DB, Property } from "../src/data/types";
 
@@ -116,6 +117,29 @@ describe("unit:techAddsClientsStore — #4503: who added the client and the addr
     expect(Date.parse(c.createdAt!)).toBeGreaterThanOrEqual(before);
     expect(p.createdAt).toBe(c.createdAt);
     expect((await sent()).map((o) => o.k)).toContain("customer.create");
+  }, 30_000);
+  it("#5046: the language a tech picked is on the client at once, waits in the queue without a network and goes with the client", async () => {
+    const r = await signedIn("tech");
+    const x = call(r, "addCustomer", { name: "Lucia (test)", phone: "(818) 555-0142", sourceId: "", address: "5 Pine St", city: "Pasadena", language: "es" }) as { id: string };
+    const y = call(r, "addCustomer", { name: "Ann (test)", phone: "(818) 555-0143", sourceId: "", address: "6 Pine St", city: "Pasadena" }) as { id: string };
+    await settle();
+    const db = valueOf(r).db;
+    const lucia = db.customers.find((c) => c.id === x.id)!;
+    expect(docLanguageFor(db, { customerId: x.id })).toBe("es");
+    expect(lucia.people![0]).toMatchObject({ name: "Lucia (test)", role: "main", language: "es", phones: [{ number: "(818) 555-0142", primary: true }] });
+    // not picked: nothing is written, the company's language goes
+    expect(db.customers.find((c) => c.id === y.id)!.people).toBeUndefined();
+    // no network: the first tries get no answer
+    await tick();
+    const first = server.sends.splice(0);
+    expect(first.length).toBeGreaterThan(0);
+    first.forEach((s) => s.d.reject(new TypeError("Network request failed")));
+    await settle();
+    const ops = (await sent()).filter((o) => o.k === "customer.create");
+    const op = ops.find((o) => o.customerId === x.id)!;
+    expect(op.language).toBe("es");
+    expect(lucia.people![0]!.id).toBe(op.contactId);
+    expect(ops.find((o) => o.customerId === y.id)!.language).toBeUndefined();
   }, 30_000);
   // the office (a later save is an upsert — the office's right; a tech has no edit of an address on any screen, the server refuses it)
   it("a new address: author, time and isNew on the op (public.add_property); a save of it later keeps its author, no isNew", async () => {

@@ -6,7 +6,6 @@ import { haptics } from "@/ui/haptics";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ID } from "@/data/types";
-import { peopleOf } from "@/data/people";
 import { DocLanguageField } from "@/features/client/DocLanguageField";
 import { useI18n, type DictKey, type DocLang } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
@@ -111,13 +110,9 @@ export default function NewJob() {
     let pid = newAddress ? undefined : (propertyId as ID);
     if (newClient) {
       const sourceId = db.sources.find((x) => x.active && x.name === "Referral")?.id ?? db.sources[0]?.id ?? "";
-      const r = store.addCustomer({ name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, sourceId, address: address.trim(), city: city.trim() });
+      // #5046: a picked language goes with the client (add_customer takes it)
+      const r = store.addCustomer({ name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, sourceId, address: address.trim(), city: city.trim(), ...(lang ? { language: lang } : {}) });
       undos.push(r.undo);
-      if (lang) {
-        // #5046: the language of the new client's documents — on its main person, as the client form does (#2897)
-        const made = { id: r.id, name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, sourceId, balanceCents: 0 };
-        undos.push(store.saveCustomerPeople(r.id, peopleOf(made).map((x) => ({ ...x, language: lang })), null));
-      }
       cid = r.id;
       pid = r.propertyId;
     } else if (newAddress && cid) {

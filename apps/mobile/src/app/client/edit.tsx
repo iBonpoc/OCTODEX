@@ -90,7 +90,7 @@ export default function EditClient() {
   const form = useRequiredForm();
   // the form is the office's: the tech has no «Изменить» and the server refuses his customers update (customers_update).
   // #4503 (founder 16.12, #4440): a NEW client the tech may add — add_customer takes the name, one phone, one email, the
-  // source and the address, nothing more (#4515: name parts, company and people), so his form is that much
+  // source, the address and the documents' language (#5046), nothing more (#4515: name parts, company and people), so his form is that much
   const tech = store.role === "tech";
   if ((tech && !creating) || (!creating && !c)) {
     return (
@@ -121,7 +121,7 @@ export default function EditClient() {
   const save = () => {
     const parts = { firstName: name.first, lastName: name.last, companyName: name.company };
     if (creating) {
-      const r = store.addCustomer({ name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, address: address.trim(), city: city.trim() });
+      const r = store.addCustomer({ name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, address: address.trim(), city: city.trim(), ...(tech && lang ? { language: lang } : {}) });
       // #4503: the tech's client is add_customer alone — his customers update (name parts) and people would be refused (#4515)
       const undos = tech ? [r.undo] : [r.undo, store.updateCustomer(r.id, parts, null)];
       // more than one phone or email, or a label other than «Мобильный»: the main person gets them all (the first is the primary)
@@ -271,8 +271,8 @@ export default function EditClient() {
           // #4740: the company's list opens — «›», as the lead's source (one look for one field)
           opens="list"
         />
-        {/* #2897: the tech's add_customer takes no language (#4515) — his form has no such field */}
-        {creating && !tech ? <DocLanguageField testID="client-lang" value={lang} onChange={setLang} /> : null}
+        {/* #2897; #5046: the tech picks it too (add_customer takes it) */}
+        {creating ? <DocLanguageField testID="client-lang" value={lang} onChange={setLang} /> : null}
       </FieldGroup>
       {/* outside the block: a sheet is not a row of it */}
       <SourceSheet visible={sourceOpen} value={sourceId} pickOnly={tech} onClose={() => setSourceOpen(false)} onPick={(id) => { setSourceId(id); setSourceOpen(false); }} />
