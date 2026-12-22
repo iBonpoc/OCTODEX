@@ -48,6 +48,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(radius.card).toBe(px("r"));
     expect(radius.inner).toBe(px("ri"));
     expect(radius.nestMin).toBe(px("radius-nest-min"));
+    expect(radius.canvasLabel).toBe(px("radius-canvas-label"));
   });
   it("controls and hit area (no button above 40, hit 44)", () => {
     expect(size.controlSm).toBe(px("control-sm"));
