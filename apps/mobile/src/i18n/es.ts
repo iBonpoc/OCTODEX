@@ -2119,6 +2119,7 @@ export const es: Dict = {
   "client.f.docLang": "Idioma de los documentos",
   "client.f.docLangCompany": "{lang} · de la empresa",
   "client.f.docLangClient": "{lang} · del cliente",
+  "client.f.docLangRequest": "{lang} · de la solicitud",
   "ue.taxExemptClient": "El cliente está exento: este presupuesto no lleva impuesto sobre ventas.",
   "prop.row.visits": "Visitas",
   "prop.noVisits": "Aún no hay visitas en esta propiedad",

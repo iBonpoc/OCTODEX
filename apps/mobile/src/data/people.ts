@@ -109,6 +109,15 @@ export function docLanguageFor(db: DB, at: { personId?: string; customerId?: str
   return person?.language ?? (customer ? peopleOf(customer)[0]?.language : undefined) ?? (lead ? leadPeopleOf(lead)[0]?.language ?? lead.language : undefined) ?? db.company?.docLanguage ?? "en";
 }
 
+/** #5058: the language the lead came with — its main person's, else the request's own (`lead.language`); none — nothing to hand on */
+export const requestLanguage = (l: Lead): DocLang | undefined => leadPeopleOf(l)[0]?.language ?? l.language;
+
+/** #5058: the lead became this client — the request's language goes on to the main person; a language already chosen is never replaced */
+export function withRequestLanguage(c: Customer, language: DocLang | undefined): Customer {
+  const [main, ...others] = peopleOf(c);
+  return !language || !main || main.language ? c : { ...c, people: [{ ...main, language }, ...others] };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * People as the database keeps them: real ids (a person derived from an old client gets a new one), names and numbers
