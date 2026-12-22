@@ -3,12 +3,13 @@
 -- 1) expenses_insert: a new expense of sales goes to a job of their own deal (app.sales_foreign_job, #4986) or to none — the same
 --    rule t12_expense_job_guard keeps when an expense changes its job, and the app keeps itself (data/salesForeign.ts).
 --    The office, the tech, the subcontractor — as before (the function is false for them); expenses_update is not changed.
---    An older build's queued expense on another's job is refused (42501): a card «not recorded on the server», as any refusal.
+--    An older build's queued expense on another's job is refused (42501): a card «not recorded on the server», as any refusal;
+--    so is a repeat of one already recorded there (a policy is checked before «on conflict do nothing»).
 -- 2) t02_invoice_sent_at: sent_at says when the invoice went, by the server's clock (the last version — 20261222120000):
 --      a draft has none; a void of a draft gives none;
 --      born sent, or draft → sent — now() (the service: the date it gives, as in a restore; none given — now());
 --      a sent one with a date — unchanged (t40_invoice_guard refuses a change; t30_guard_status — sent → draft);
---      an old sent one without a date — an ordinary change gives it none; a date a person sends on purpose is now().
+--      an old sent one without a date — an ordinary change gives it none; a date a person sends on purpose is now() (with a void — none).
 --    The trigger now fires on every change, not only of sent_at: a change of the status alone is a sending too.
 --    Drafts that have a date lose it here; the date they had stays in audit_log (t90_audit is on).
 -- rule16: a policy altered in place, a function by the same signature, a trigger of the same name; nothing the phones use goes away.
@@ -40,7 +41,8 @@ begin
       new.sent_at := now();
     end if;
   elsif auth.uid() is not null and old.sent_at is null and new.sent_at is not null then
-    new.sent_at := now();                                    -- an old one without a date, given one
+    -- an old one without a date, given one; a void is not a sending
+    new.sent_at := case when new.status = 'sent' then now() end;
   end if;
   return new;
 end;

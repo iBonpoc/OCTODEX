@@ -26890,7 +26890,8 @@ insert into public.invoices (id, company_id, number, customer_id, job_id, kind, 
   ('07850000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T785-1', 'c1a00000-0000-0000-0000-000000000002', 'e7850000-0000-4000-8000-0000000000f1', 'final', 'draft', 'T785', 50000, 50000, '2020-01-01'),
   ('07850000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T785-2', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
   ('07850000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T785-3', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
-  ('07850000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T785-4', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null);
+  ('07850000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T785-4', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
+  ('07850000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T785-5', 'c1a00000-0000-0000-0000-000000000001', null, 'standalone', 'sent', 'T785', 1000, 1000, null);
 set session_replication_role = default;
 create function tst.s785(p_n int) returns timestamptz language sql security definer set search_path = '' as $$
   select sent_at from public.invoices where id = ('07850000-0000-4000-8000-' || lpad(p_n::text, 12, '0'))::uuid $$;
@@ -26930,7 +26931,8 @@ select tst.ok(tst.s785(3) = now(), 'T785 …a date sent on purpose is the server
 :as_owner_a
 update public.invoices set status = 'void', void_reason = 'T785' where id = '07850000-0000-4000-8000-000000000004';
 update public.invoices set status = 'void', void_reason = 'T785', sent_at = '2020-06-06' where id = '07850000-0000-4000-8000-000000000013';
-select tst.ok(tst.s785(4) is null and tst.s785(13) is null, 'T785 a void gives no date, to a draft either');
+update public.invoices set status = 'void', void_reason = 'T785', sent_at = '2020-06-06' where id = '07850000-0000-4000-8000-000000000005';
+select tst.ok(tst.s785(4) is null and tst.s785(5) is null and tst.s785(13) is null, 'T785 a void gives no date, with a date in the change and without, to a draft either');
 select public.merge_customers('c7850000-0000-4000-8000-000000000001', 'c7850000-0000-4000-8000-000000000002');
 select tst.ok(tst.s785(2) is null and tst.s785(4) is null and tst.s785(3) = now()
           and (select count(*) = 3 from public.invoices where customer_id = 'c7850000-0000-4000-8000-000000000001'), 'T785 a merge of clients moves the invoices and no date');
@@ -26944,7 +26946,9 @@ insert into public.invoices (id, company_id, number, customer_id, kind, status, 
   ('07850000-0000-4000-8000-000000000021', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, '2020-01-01'),
   ('07850000-0000-4000-8000-000000000022', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, null),
   ('07850000-0000-4000-8000-000000000023', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01');
-select tst.ok(tst.s785(21) = '2020-01-01'::timestamptz and tst.s785(22) = now() and tst.s785(23) is null, 'T785 the service: its date of a sent one, now without it, none of a draft');
+select tst.ok(tst.s785(23) is null, 'T785 the service: a draft has no date');
+update public.invoices set status = 'sent', sent_at = '2020-01-01' where id = '07850000-0000-4000-8000-000000000023';
+select tst.ok(tst.s785(21) = '2020-01-01'::timestamptz and tst.s785(22) = now() and tst.s785(23) = '2020-01-01'::timestamptz, 'T785 the service: its date of a sent one, born so or sent from a draft; now without it');
 select tst.ok(not has_function_privilege('authenticated', 'app.tg_invoice_sent_at()', 'EXECUTE') and not has_function_privilege('anon', 'app.tg_invoice_sent_at()', 'EXECUTE'), 'T785 rule 18: nobody calls the trigger''s function');
 rollback;
 \echo 'T785 when an invoice went: the server''s clock, once ok'

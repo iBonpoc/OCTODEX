@@ -16,6 +16,11 @@ delete from public.audit_log where company_id = 'ca785000-0000-4000-8000-0000000
 delete from public.status_events where company_id = 'ca785000-0000-4000-8000-000000000001';
 delete from public.invoices where company_id = 'ca785000-0000-4000-8000-000000000001';
 delete from public.customers where company_id = 'ca785000-0000-4000-8000-000000000001';
+delete from public.lead_sources where company_id = 'ca785000-0000-4000-8000-000000000001';
+delete from public.job_types where company_id = 'ca785000-0000-4000-8000-000000000001';
+delete from public.tags where company_id = 'ca785000-0000-4000-8000-000000000001';
+delete from public.company_numbering where company_id = 'ca785000-0000-4000-8000-000000000001';
+delete from public.company_plans where company_id = 'ca785000-0000-4000-8000-000000000001';
 delete from public.companies where id = 'ca785000-0000-4000-8000-000000000001';
 set session_replication_role = default;
 \echo 'UPG785 a draft''s date is off and journaled, sent invoices are untouched'
