@@ -1,13 +1,13 @@
 import { useRequiredForm } from "@/ui/requiredForm";
-import { useState } from "react";
-import { Image } from "react-native";
+import { useRef, useState } from "react";
+import { Image, View } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { radius, space, component } from "@octo/design-tokens";
 import { expenseAmountCents } from "@/features/expenseAmount";
 import { useStore } from "@/data/store";
-import { canStartExpense, expenseJobOptions, myVisitsToday } from "@/features/expenseJobs";
-import { realJob } from "@/cloud/inspectionBridge";
+import { NO_UNDO } from "@/data/undo";
+import { canStartExpense, expenseJobDefault, expenseJobOptions, myVisitsToday } from "@/features/expenseJobs";
 import { meIsSub } from "@/nav/sections";
 import type { ExpenseCategory } from "@/data/types";
 import { useI18n } from "@/i18n";
@@ -33,8 +33,7 @@ export default function NewExpense() {
   const todays = myVisitsToday(db);
   // a subcontractor: only a job of his today, never «Общий расход» (Р-8a: the server refuses it)
   const opts = expenseJobOptions(db, todays, meIsSub(db));
-  // an inspection's in-memory job is never the default (it never reaches the server)
-  const [jobId, setJobId] = useState<string>((opts.allowNone ? realJob(todays[0]?.jobId) : opts.jobs[0]?.key) ?? "none");
+  const [jobId, setJobId] = useState<string>(expenseJobDefault(opts, todays));
   const can = canStartExpense(opts);
   // #1558: the receipt made anew, or (not made yet) its original kept on this phone only — «preparing»
   const [picked, setPicked] = useState<PickedPhoto | undefined>();
@@ -43,6 +42,8 @@ export default function NewExpense() {
   const cents = expenseAmountCents(amount);
   const ok = cents > 0;
   const form = useRequiredForm();
+  // two quick taps are one expense (as on the expense's own screen)
+  const saved = useRef(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 }).catch(() => null);
@@ -75,6 +76,14 @@ export default function NewExpense() {
         {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
         <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
         <ChoiceChips label={t("exp.job")} testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
+        {/* #5079: his visit's job is another person's deal — why it is not in the list and who records its expense */}
+        {opts.foreignHidden ? (
+          <View testID="expense-job-foreign">
+            <T v="caption" tone="mut">
+              {t("exp.foreignHidden")}
+            </T>
+          </View>
+        ) : null}
       </FieldGroup>
       <Button
         label={t("exp.save")}
@@ -83,7 +92,15 @@ export default function NewExpense() {
         testID="expense-save"
         onPress={() =>
           form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
+          if (saved.current) return;
           const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
+          // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
+          // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
+          if (undo === NO_UNDO) {
+            toast.show(t("exp.foreignRefused"));
+            return;
+          }
+          saved.current = true;
           toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
           back();
           })

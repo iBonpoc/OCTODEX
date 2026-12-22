@@ -3,6 +3,7 @@
  * title («JOB-0001 · Bathroom remodel») — not by the client, and each job once (two visits of one job are one choice).
  * Pure; tested in test/texts1427.test.ts.
  */
+import { realJob } from "@/cloud/inspectionBridge";
 import type { DB, ID, Visit } from "@/data/types";
 import { isToday } from "@/data/selectors";
 import { isAssigned } from "@/features/schedule";
@@ -24,15 +25,29 @@ export function expenseJobChoices(db: Pick<DB, "jobs" | "properties" | "customer
 /**
  * What a new expense may be tied to (Р-8a, 20261117567000): the office, sales and a tech — today's jobs or none («Общий
  * расход»); a subcontractor — only a job of a visit of his today, never none and never an inspection's in-memory job
- * (`insp-…`, it never reaches the server): the server refuses a subcontractor's expense without a job. Pure; test/expenseJobs.test.ts.
+ * (`insp-…`, it never reaches the server): the server refuses a subcontractor's expense without a job. Another person's deal of a
+ * salesman (`moneyHidden`) is not offered — the store takes no expense on it (data/salesForeign.ts, #5079); `foreignHidden` — one was
+ * left out, the form says why. Pure; test/expenseJobs.test.ts.
  */
 export function expenseJobOptions(
   db: Pick<DB, "jobs" | "properties" | "customers">,
   todays: { jobId?: ID | null }[],
   sub: boolean,
-): { jobs: { key: ID; label: string }[]; allowNone: boolean } {
-  const jobs = expenseJobChoices(db, sub ? todays.filter((v) => !!v.jobId && !v.jobId.startsWith("insp-")) : todays);
-  return { jobs, allowNone: !sub };
+): { jobs: { key: ID; label: string }[]; allowNone: boolean; foreignHidden: boolean } {
+  const foreign = (v: { jobId?: ID | null }) => db.jobs.some((j) => j.id === v.jobId && j.moneyHidden);
+  const open = todays.filter((v) => !foreign(v));
+  const jobs = expenseJobChoices(db, sub ? open.filter((v) => !!v.jobId && !v.jobId.startsWith("insp-")) : open);
+  return { jobs, allowNone: !sub, foreignHidden: open.length < todays.length };
+}
+
+/**
+ * What stands there at first: the job of the first visit today, when it may be chosen; else «Общий расход» — never the next job by
+ * itself (#5079). A subcontractor has no «Общий расход»: the first job of his list. An inspection's in-memory job is never the default.
+ */
+export function expenseJobDefault(o: ReturnType<typeof expenseJobOptions>, todays: { jobId?: ID | null }[]): ID | "none" {
+  if (!o.allowNone) return o.jobs[0]?.key ?? "none";
+  const first = realJob(todays[0]?.jobId ?? null);
+  return first && o.jobs.some((j) => j.key === first) ? first : "none";
 }
 
 /** may this person start a new expense at all (a subcontractor: only with a job of his today) */

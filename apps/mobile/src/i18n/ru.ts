@@ -676,6 +676,10 @@ export const ru = {
   "exp.vendorOwnNeed": "Впишите, где купили",
   "exp.receipt": "Чек",
   "exp.jobHidden": "Работа вам не видна",
+  // #5079: another person's deal of a salesman
+  "exp.foreignHidden": "Работы другого продавца в списке нет. Чек по ней отдайте в офис или мастеру, не пишите в «Общий расход»",
+  "exp.foreignRefused": "Не записан: это работа другого продавца. Отдайте чек в офис",
+  "exp.foreignEditRefused": "Не сохранено: это работа другого продавца. Выберите другую",
   "exp.notFound": "Расход не найден",
   "exp.toList": "К расходам",
   "exp.toJob": "К работе",

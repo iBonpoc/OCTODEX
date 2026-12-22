@@ -63,6 +63,10 @@ export function expenseRejectedLines(db: Pick<DB, "expenses" | "jobs" | "cancell
   return (["amountCents", "vendor", "category", "jobId"] as const).filter((k) => edit[k] !== undefined && !(x && x[k] === edit[k])).map((k) => words[k]());
 }
 
+/** the expense is so already (another phone put the same): the store wrote nothing, and nothing is lost (#5079) */
+export const expenseHolds = (x: Required<ExpenseEdit>, edit: ExpenseEdit): boolean =>
+  (Object.keys(edit) as (keyof ExpenseEdit)[]).every((k) => x[k] === edit[k]);
+
 /** what the person changed: only the fields that differ from what the screen opened with, and what those held */
 export function expenseChanges(opened: Required<ExpenseEdit>, now: Required<ExpenseEdit>): { edit: ExpenseEdit; was: ExpenseEdit } {
   const edit: Record<string, unknown> = {};
