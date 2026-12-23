@@ -19,7 +19,7 @@ import { useScrollFade } from "@/ui/scrollFade";
 import { meIsSub, menuGroups, sectionHref, type SectionId } from "./sections";
 import { moduleTabs } from "@/modules/registry";
 import { GROUP_TITLE, useMenuCurrent, useNavMenu } from "./NavMenu";
-import { openSection } from "./go";
+import { jumpToSection } from "./sectionJump";
 import { isAppPath, sideNavWidth } from "./shell";
 import { longestWord, RAIL_LABEL_LINES, railLabelRoom, railLabelScale } from "./railLabel";
 import { useTabBarHidden } from "./tabBarHide";
@@ -52,7 +52,7 @@ export function SideNav() {
   const open = device === "desktop" && menu.sideOpen;
   const me = db.members.find((m) => m.id === db.me);
   const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
-  const go = (id: SectionId) => openSection(sectionHref(id, role));
+  const go = (id: SectionId) => jumpToSection(sectionHref(id, role));
   const mods = moduleTabs(db.company, role);
   const modNow = mods.find((m) => path === m.href || path.startsWith(`${m.href}/`));
   const toggle = device === "desktop" ? menu.toggleSide : menu.open;
@@ -103,7 +103,7 @@ export function SideNav() {
             {/* the usable modules' sections (place «tab», founder 09.11 «Замеры»): with the work */}
             {g.group === "work"
               ? mods.map((m) => (
-                  <Item key={m.tabId} icon={m.icon} label={t(m.labelKey)} open={open} selected={modNow?.tabId === m.tabId} onPress={() => openSection(m.href)} testID={`side-${m.tabId}`} />
+                  <Item key={m.tabId} icon={m.icon} label={t(m.labelKey)} open={open} selected={modNow?.tabId === m.tabId} onPress={() => jumpToSection(m.href)} testID={`side-${m.tabId}`} />
                 ))
               : null}
           </View>
@@ -120,7 +120,7 @@ export function SideNav() {
       {/* profile → «Профиль и аккаунт» (spec 26) */}
       <Press
         testID="side-profile"
-        onPress={() => openSection("/settings/profile")}
+        onPress={() => jumpToSection("/settings/profile")}
         visibleHeight={size.hitMin}
         accessibilityRole="button"
         accessibilityLabel={`${me?.name ?? auth.email ?? ""} · ${who}`}

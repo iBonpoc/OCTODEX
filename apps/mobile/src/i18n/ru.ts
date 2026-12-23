@@ -495,11 +495,9 @@ export const ru = {
   "toast.photo": "Фото добавлено",
   "toast.booked": "Выезд на оценку назначен: {name}",
   "toast.assigned": "Назначено: {name}",
-  "toast.replied": "Ответ отправлен: {name}",
   "toast.later": "Отложено",
   "toast.step": "Шаг: {step}",
   "triage.remind": "Напомнить",
-  "toast.reminded": "Напоминание отправлено: {name}",
   "triage.assign": "Назначить мастера",
   "inbox.send": "Отправить",
   "plan.day": "День",
@@ -3560,7 +3558,7 @@ export const ru = {
   "ds.brand.logo": "Логотип GoRix",
   "ds.brand.moves": "Запуск и движения точки",
   "ds.brand.replay": "Проиграть",
-  "ds.brand.launch": "Обычный запуск — знак стоит, точка один раз подпрыгивает (380), уход: рост 220 и растворение 160",
+  "ds.brand.launch": "Обычный запуск — ничего не движется: приложение готово — знак растворяется (160)",
   "ds.brand.launchFirst": "Первый запуск после установки — точка по G (600) и подскок, всего до 1200",
   "ds.brand.firstScreen": "Первый экран",
   "ds.brand.wait": "Ожидание — после 1000, не короче 500; точка едет по G, цикл 1600, всегда со словом",
@@ -7291,6 +7289,8 @@ export const ru = {
   "home5124.setupHidden": "Настройка скрыта — все шаги есть в «Настройках»",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Позвонить клиенту",
+  // #5142
+  "s5142.copy": "Копировать текст",
 } as const;
 
 export type DictKey = keyof typeof ru;

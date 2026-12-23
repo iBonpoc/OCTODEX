@@ -496,11 +496,9 @@ export const es: Dict = {
   "toast.photo": "Foto agregada",
   "toast.booked": "Visita de presupuesto agendada: {name}",
   "toast.assigned": "Asignado: {name}",
-  "toast.replied": "Respuesta enviada: {name}",
   "toast.later": "Pospuesto",
   "toast.step": "Paso: {step}",
   "triage.remind": "Recordar",
-  "toast.reminded": "Recordatorio enviado: {name}",
   "triage.assign": "Asignar técnico",
   "inbox.send": "Enviar",
   "plan.day": "Día",
@@ -3561,7 +3559,7 @@ export const es: Dict = {
   "ds.brand.logo": "Logotipo GoRix",
   "ds.brand.moves": "Inicio y movimientos del punto",
   "ds.brand.replay": "Reproducir",
-  "ds.brand.launch": "Inicio normal — el signo quieto, el punto rebota una vez (380), salida: crece 220 y se desvanece 160",
+  "ds.brand.launch": "Inicio normal — nada se mueve: cuando la app está lista, el signo se desvanece (160)",
   "ds.brand.launchFirst": "Primer inicio tras instalar — el punto recorre la G (600) y rebota, hasta 1200 en total",
   "ds.brand.firstScreen": "Primera pantalla",
   "ds.brand.wait": "Espera — tras 1000, al menos 500; el punto recorre la G, ciclo de 1600, siempre con una palabra",
@@ -7290,4 +7288,6 @@ export const es: Dict = {
   "home5124.setupHidden": "Configuración oculta: todo está en Ajustes",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Llamar al cliente",
+  // #5142
+  "s5142.copy": "Copiar el texto",
 };

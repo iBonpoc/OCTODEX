@@ -103,5 +103,21 @@ export function launchKind(seen: string | null): Launch {
   return seen === null ? "first" : "normal";
 }
 
+/** what the launch layer does now (DS §18.2 п.2–4, #5132): "hold" — it covers (loading, or the first launch's drive is under
+ *  way); "home" — the app is ready after a wait: the dot comes home, then the exit; "leave" — it goes at once. An ordinary launch has
+ *  nothing to play: ready — gone. `kind` null (the app was up before the device's mark was read) — an ordinary launch */
+export function bootNext(o: { ready: boolean; reduce: boolean; waiting: boolean; kind: Launch | null; played: boolean }): "hold" | "home" | "leave" {
+  if (!o.ready) return "hold";
+  if (o.reduce) return "leave";
+  if (o.waiting) return "home";
+  return o.kind === "first" && !o.played ? "hold" : "leave";
+}
+
+/** how the layer goes: only the first launch after install grows the mark; an ordinary one, and reduced motion, dissolve */
+export function bootExit(kind: Launch | null, reduce: boolean): { grow: boolean; ms: number } {
+  const grow = kind === "first" && !reduce;
+  return { grow, ms: grow ? motion.durBase : motion.durFast };
+}
+
 /** the dot's bounce (DS §18.2 п.2а), shares of `durBrandBounce`: up (easeOut), down (easeIn), the squash on landing */
 export const BOUNCE = { up: 0.45, down: 0.35, squash: 0.2 } as const;
