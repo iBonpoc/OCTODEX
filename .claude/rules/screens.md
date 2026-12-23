@@ -10,7 +10,7 @@ paths:
 
 Вид — `design/gorix-ds/GORIX-DS.md` и приложения рядом (таблица «§ → файл» в §0): своё приложение читай по задаче.
 
-Источник строк: `A` — `docs/archive/ai/BOARD-archive.md`, `L` — `docs/archive/ai/LOG.md` (выписка `docs/notes/2026-11-25-board-lessons.md` §7), `HD` — `design/gorix-ds/GORIX-DS.md §23а (памятка удалена, #3862)` (выписка `docs/notes/2026-12-02-handover-lessons.md`); номер — строка.
+Источник строк: `A` — бывший склад памяток BOARD-archive, `L` — бывший журнал LOG, `HD` — `design/gorix-ds/GORIX-DS.md §23а (памятка удалена, #3862)`; номер — строка; эти два источника удалены 23.12, #5113, — в git.
 
 ## Время и день
 - `I18nProvider` стоит выше стора: часовой пояс компании в форматтерах читать в момент вызова (`getZone()`), а не при создании (A:676).
