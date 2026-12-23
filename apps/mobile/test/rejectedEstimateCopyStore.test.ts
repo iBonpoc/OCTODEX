@@ -135,17 +135,29 @@ describe("unit:rejectedEstimateCopyStore — #5152: the cards leave the device",
     const { rec } = refused(company());
     storage.set(KEY, JSON.stringify([rec, { ...rec, id: "z", owner: { userId: "u2", companyId: "c1" } }]));
     const r = await signedIn();
-    forgetRejected("u1");
+    forgetRejected("u1", Date.now());
     await settle();
     expect(valueOf(r).rejectedOps).toEqual([]);
     expect(onDisk()).toEqual(["z"]);
+  });
+  it("«Вернуть» of a card pressed after the erasing sign-out does not put it back; a card made later is kept", async () => {
+    const { rec } = refused(company());
+    storage.set(KEY, JSON.stringify([rec, { ...rec, id: "later", at: new Date(Date.now() + 60_000).toISOString() }]));
+    const r = await signedIn();
+    const undo = (valueOf(r).dismissRejected as (id: string) => () => unknown)("ob-9");
+    await settle();
+    forgetRejected("u1", Date.now());
+    await settle();
+    undo();
+    await settle();
+    expect(onDisk()).toEqual(["later"]);
   });
   it("told while the list is still loading: applied to what the load brings", async () => {
     const { rec } = refused(company());
     storage.set(KEY, JSON.stringify([rec]));
     Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
     root = render(StoreProvider as (p: P) => unknown, { children: null });
-    forgetRejected("u1");
+    forgetRejected("u1", Date.now());
     await settle();
     expect(onDisk()).toEqual([]);
   });

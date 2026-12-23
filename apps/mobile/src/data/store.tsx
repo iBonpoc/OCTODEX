@@ -84,7 +84,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1188,19 +1188,34 @@ export function StoreProvider({
     if (!outboxReadyRef.current) forgetOnLoad.current = [...(forgetOnLoad.current ?? []), me];
     // a functional update: the latest outbox, also one that is set but not yet rendered
     setOutbox((prev) => (outboxRef.current = othersOf(prev, me)));
-    dropPersonRejected(me);
-  };
-  /** the refused changes: that person's go, other people's stay (review #263 №2) */
-  const dropPersonRejected = (me: string | null) => {
+    // the refused money changes: the deleted person's go, other people's stay (review #263 №2)
     if (!rejectedReadyRef.current) forgetRejectedOnLoad.current = [...(forgetRejectedOnLoad.current ?? []), me];
     setRejected((prev) => rejectedOthers(prev, me));
   };
   // the repeat on start that only filters the shared outbox (#911): nothing else of the person signed in now changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onSharedForget(dropPersonOps), []);
-  // #5152: a sign-out that erases — the refused changes only, the queue stays
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => onForgetRejected(dropPersonRejected), []);
+  // #5152: a sign-out that erases — the refused changes the person was asked about, the queue stays. Kept for the run: «Вернуть» of a card
+  // or a list still loading never brings them back
+  const erasedRejected = useRef<{ userId: string; until: number }[]>([]);
+  const dropErased = () =>
+    setRejected((prev) => {
+      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until), prev);
+      return kept.length === prev.length ? prev : kept;
+    });
+  useEffect(
+    () =>
+      onForgetRejected((userId, until) => {
+        erasedRejected.current.push({ userId, until });
+        dropErased();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  useEffect(() => {
+    if (rejectedReady && erasedRejected.current.length) dropErased();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectedReady, rejected]);
   useEffect(
     () =>
       onDeviceForgotten((_wiped, info) => {
@@ -2074,17 +2089,6 @@ export function StoreProvider({
 
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
-    const undoLink = writeLeadLinkOnly(l, plan, byHand);
-    // an archived client the person chose is a client again: a new request has come from it
-    if (!byHand || plan.customer.status !== "archived") return undoLink;
-    const undoActive = mutate(
-      "customer.status",
-      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...c, status: "active" as const, statusReason: undefined } : c)) }),
-      { k: "customer.status", id: plan.customer.id, status: "active", from: "archived" },
-    );
-    return undoTogether([undoLink, undoActive]);
-  };
-  const writeLeadLinkOnly = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand: boolean): Undo => {
     const now = new Date().toISOString();
     const language = requestLanguage(l);
     // an archived client the person chose is a client again: a new request has come from it. One op with the link (#5152): refused — he stays archived

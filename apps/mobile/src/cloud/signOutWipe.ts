@@ -6,8 +6,8 @@
  * person said so: «Выйти и стереть» in the sign-out window (countUnsentDrafts — its «Не отправлено: N») sets the mark
  * SIGNOUT_DRAFTS_KEY. Any other sign-out (another device, an expired session, a removal from the company) asks nothing,
  * so the drafts stay (the director's review of #1689).
- * The person's refused changes (#5152: outboxRejected.ts, a card may keep a whole estimate) go by the same choice, and only by it;
- * the window counts the ones that keep what was typed with the drafts. Other people's stay.
+ * The person's refused changes (#5152, outboxRejected.ts) go by the same choice and only by it — the ones the window counted: a change
+ * refused after the question stays. Other people's stay.
  * What stays (rule 6, nothing only the phone has is lost): the outbox (only its owner sends it, outboxOwner.ts), the demo (and its drafts) — and a cache that still holds what only the phone knows: a
  * photo or a receipt the cloud refused (its file here and why, photoUpload.ts keepPhotoLocal / keepReceiptLocal: «Повторить»
  * needs them; #1659). Account deletion wipes more (deleteAccount.ts).
@@ -17,7 +17,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CLOUD_CACHE_PREFIX } from "@/data/cacheKey";
 import { forgetRejected, REJECTED_KEY } from "@/data/outboxOwner";
-import { freshRejected, keepsTyped, parseRejected, rejectedOthers } from "@/data/outboxRejected";
+import { parseRejected, REJECTED_KEEP_MS, freshRejected, rejectedAfterErase, type RejectedOp } from "@/data/outboxRejected";
 import { BROKEN_PREFIX, forgetPendingWrites } from "@/data/persist";
 import { sweepSoon } from "@/data/localFiles";
 import { DRAFT_DAYS, DRAFTS_PREFIX, draftWorthKeeping, isEditCtx, type EstimateDraft } from "@/features/estimateDraft";
@@ -26,6 +26,8 @@ import { DRAFT_DAYS, DRAFTS_PREFIX, draftWorthKeeping, isEditCtx, type EstimateD
 export const SIGNOUT_WIPE_KEY = "octo.signoutWipe.v1";
 /** #1662: the person chose «Выйти и стереть» — their drafts go with the wipe (the person's id) */
 export const SIGNOUT_DRAFTS_KEY = "octo.signoutDrafts.v1";
+/** #5152: when they were asked (ms): their refused changes up to then go with the drafts */
+export const SIGNOUT_CARDS_KEY = "octo.signoutCards.v1";
 
 /** a cache key of `me` (this version's) — or an older person-less one (`legacy`: whose is read from the record) */
 function cacheOf(k: string, me: string, gone: (companyId: string) => boolean, drafts: boolean): "mine" | "legacy" | null {
@@ -48,7 +50,7 @@ function draftsCompany(k: string, me: string): string | null {
 /**
  * #1662: how many of `me`'s estimate drafts are not saved (in every company — the sign-out takes them all): a fresh one
  * with a line or a title (estimateDraft.ts findDraft: a saved estimate takes its draft out). Never throws: a draft list
- * that cannot be read counts as one (asked rather than wiped silently). #5152: with them — `me`'s refused changes that keep what was typed.
+ * that cannot be read counts as one (asked rather than wiped silently).
  */
 export async function countUnsentDrafts(
   me: string,
@@ -72,13 +74,21 @@ export async function countUnsentDrafts(
         n += 1;
       }
     }
-    const cards = parseRejected(await s.getItem(REJECTED_KEY));
-    const theirs = new Set(rejectedOthers(cards, me));
-    n += freshRejected(cards, now).filter((r) => !theirs.has(r) && keepsTyped(r)).length;
   } catch {
     return n;
   }
   return n;
+}
+
+/** #5152: how many of `me`'s refused changes the sign-out would erase (in every company; an older one is hidden already). Each is something
+ *  the person did and the server does not have. Never throws */
+export async function countRejected(me: string, s: WipeStore = deviceStore, now = Date.now()): Promise<number> {
+  try {
+    const list: readonly RejectedOp[] = parseRejected(await s.getItem(REJECTED_KEY));
+    return freshRejected(list, now).filter((r) => !r.owner || r.owner.userId === me).length;
+  } catch {
+    return 0;
+  }
 }
 
 /**
@@ -150,15 +160,25 @@ async function pass(s: WipeStore, me: string, companies?: (companyId: string) =>
   return gone.length + (drafts ? await dropRejected(s, me) : 0);
 }
 
-/** #5152: `me`'s refused changes leave the open app, then the device; other people's stay, a record that cannot be read stays as it is.
- *  Returns how many were found on the device */
+/** #5152: `me`'s refused changes up to `until` leave the open app, then the device; a record that cannot be read stays as it is. Returns how
+ *  many were found on the device */
 async function dropRejected(s: WipeStore, me: string): Promise<number> {
-  forgetRejected(me);
+  const until = Number(await s.getItem(SIGNOUT_CARDS_KEY));
+  if (!(until > 0)) return 0;
+  forgetRejected(me, until);
   const list = parseRejected(await s.getItem(REJECTED_KEY));
-  const kept = rejectedOthers(list, me);
+  const kept = rejectedAfterErase(list, me, until);
   if (kept.length === list.length) return 0;
   await (kept.length ? s.setItem(REJECTED_KEY, JSON.stringify(kept)) : s.removeItem(REJECTED_KEY));
+  forgetRejected(me, until); // a store that mounted meanwhile read the list from before
   return list.length - kept.length;
+}
+
+/** #5152: the kept copies of an unreadable list of refused changes (persist.ts brokenKeyOf) go after the list's own 30 days */
+async function dropOldRejectedCopies(s: WipeStore, now: number): Promise<void> {
+  const from = `${BROKEN_PREFIX}${REJECTED_KEY}.`;
+  const old = (await s.getAllKeys()).filter((k) => k.startsWith(from) && now - Number(k.slice(from.length)) >= REJECTED_KEEP_MS);
+  if (old.length) await s.multiRemove(old);
 }
 
 export interface WipeOpts {
@@ -193,11 +213,13 @@ export async function wipeAfterSignOut(me: string, o: WipeOpts): Promise<void> {
 /** the wipe is over: its mark and the drafts mark go (the drafts mark last: a crash between keeps the question answered) */
 async function dropMarks(s: WipeStore): Promise<void> {
   await s.removeItem(SIGNOUT_WIPE_KEY);
+  await s.removeItem(SIGNOUT_CARDS_KEY);
   await s.removeItem(SIGNOUT_DRAFTS_KEY);
 }
 
 /** on start: a sign-out wipe that did not finish is repeated — never while that person is signed in (their cache is live) */
 export async function wipeSignOutIfPending(signedIn: string | null, s: WipeStore = deviceStore): Promise<void> {
+  await dropOldRejectedCopies(s, Date.now()).catch(() => {});
   try {
     const me = await s.getItem(SIGNOUT_WIPE_KEY);
     if (!me) return;
@@ -214,7 +236,10 @@ export async function wipeSignOutIfPending(signedIn: string | null, s: WipeStore
 export async function forgetSignOutMark(uid: string, s: WipeStore = deviceStore): Promise<void> {
   try {
     if ((await s.getItem(SIGNOUT_WIPE_KEY)) === uid) await s.removeItem(SIGNOUT_WIPE_KEY);
-    if ((await s.getItem(SIGNOUT_DRAFTS_KEY)) === uid) await s.removeItem(SIGNOUT_DRAFTS_KEY);
+    if ((await s.getItem(SIGNOUT_DRAFTS_KEY)) === uid) {
+      await s.removeItem(SIGNOUT_CARDS_KEY);
+      await s.removeItem(SIGNOUT_DRAFTS_KEY);
+    }
   } catch {
     // kept: the next start sees this person signed in and only takes the mark away
   }
@@ -273,11 +298,14 @@ export async function signOutAndMark(
   me: string | null,
   between: () => void,
   s: WipeStore = deviceStore,
-  /** #1662: «Выйти и стереть» — the person's drafts go too; otherwise they stay */
-  o: { wipeDrafts?: boolean } = {},
+  /** #1662: «Выйти и стереть» — the person's drafts go too, and their refused changes up to `askedAt` (#5152); otherwise they stay */
+  o: { wipeDrafts?: boolean; askedAt?: number } = {},
 ): Promise<void> {
-  if (me && o.wipeDrafts) await s.setItem(SIGNOUT_DRAFTS_KEY, me).catch(() => {});
-  else await s.removeItem(SIGNOUT_DRAFTS_KEY).catch(() => {});
+  await s.removeItem(SIGNOUT_CARDS_KEY).catch(() => {});
+  if (me && o.wipeDrafts) {
+    if (o.askedAt) await s.setItem(SIGNOUT_CARDS_KEY, String(o.askedAt)).catch(() => {});
+    await s.setItem(SIGNOUT_DRAFTS_KEY, me).catch(() => {});
+  } else await s.removeItem(SIGNOUT_DRAFTS_KEY).catch(() => {});
   if (me) await s.setItem(SIGNOUT_WIPE_KEY, me).catch(() => {});
   const { error } = await auth.signOut().catch((e: unknown) => ({ error: e }));
   if (error) await auth.signOut({ scope: "local" }).catch(() => ({ error: null }));

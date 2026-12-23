@@ -295,9 +295,6 @@ function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): Reject
 export const freshRejected = (list: readonly RejectedOp[], now: number): RejectedOp[] =>
   list.filter((r) => !(now - Date.parse(r.at) >= REJECTED_KEEP_MS));
 
-/** #5152: the card keeps what the person typed — after an erasing sign-out it is nowhere else */
-export const keepsTyped = (r: RejectedOp): boolean => !!(r.estimateEdit || r.clientEdit || r.expenseEdit);
-
 /** a refused change kept: one card per id, the newest; an expense's card keeps what an earlier refused edit of it changed too (#2009) */
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
   const list = freshRejected(prev, now);
@@ -324,6 +321,11 @@ export const rejectedMine = (list: readonly RejectedOp[], who: Owner | null, now
 /** the account of `userId` is deleted: what stays — other people's (one without an owner goes, as in the outbox) */
 export const rejectedOthers = (list: readonly RejectedOp[], userId: string | null): RejectedOp[] =>
   list.filter((r) => !!r.owner && r.owner.userId !== userId);
+
+/** #5152: after the person's erasing sign-out: other people's stay, and theirs refused after they were asked (`until`) — nobody told them
+ *  of those. One that cannot be dated goes */
+export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number): RejectedOp[] =>
+  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until);
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {

@@ -245,6 +245,7 @@ export const en: Dict = {
   "signout.title": "Before you sign out",
   "signout.queue": "Not sent: {n} — goes out when the network is back.",
   "signout.drafts": "Drafts: {n} — only on this device, they are erased when you sign out.",
+  "signout.refused": "Not accepted by the server: {n} — only on this device, erased when you sign out.",
   "signout.queuePhotos": "Not sent: {n}, photos among them: {k} — goes out when the network is back.",
   "signout.leave": "Sign out",
   "signout.wait": "Wait",

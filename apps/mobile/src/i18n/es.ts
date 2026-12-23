@@ -245,6 +245,7 @@ export const es: Dict = {
   "signout.title": "Antes de salir",
   "signout.queue": "Sin enviar: {n} — se enviará cuando haya red.",
   "signout.drafts": "Borradores: {n} — solo en este dispositivo, se borran al salir.",
+  "signout.refused": "No aceptado por el servidor: {n} — solo en este dispositivo, se borra al salir.",
   "signout.queuePhotos": "Sin enviar: {n}, de ellos fotos: {k} — se enviará cuando haya red.",
   "signout.leave": "Salir",
   "signout.wait": "Esperar",
