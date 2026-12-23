@@ -85,6 +85,20 @@ exports.run = async (h, { BASE }) => {
     h.expect(seen.every((v, i) => i === 0 || v <= seen[i - 1] + 1), `the ${nth} opening: only up, no jump back (${seen.slice(0, 12)})`);
   }
 
+  // the window crosses 820 (a rotation, a resize) under an open sheet: it stays — it does not come in again
+  await vis("showcase-sheet-fit").getByRole("button").first().click();
+  await watch("sheet-panel");
+  await frames();
+  await watch("sheet-panel");
+  const size = p.viewportSize();
+  await p.setViewportSize({ width: phone ? 900 : 390, height: size.height });
+  await p.waitForTimeout(700);
+  const kept = await p.evaluate(() => ((window.__in.stop = true), window.__in.f.map((x) => x.o)));
+  h.expect(kept.length > 0 && kept.every((o) => o === 1), `the open sheet stays whole across 820 (${kept.filter((o) => o !== 1).slice(0, 8)})`);
+  await p.setViewportSize(size);
+  await vis("sheet-close").click();
+  await p.getByTestId("sheet-panel").waitFor({ state: "detached", timeout: 5000 });
+
   // an ordinary launch (the device is marked by the first goto): every frame of the launch layer
   h.expect((await p.evaluate(() => localStorage.getItem("octo.brand.seen.v1"))) !== null, "the device is marked: the next launch is ordinary");
   await p.addInitScript(() => {

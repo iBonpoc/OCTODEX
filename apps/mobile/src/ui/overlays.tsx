@@ -188,7 +188,9 @@ export function Menu<K extends string>({
     if (!grows || !isOpen) return;
     grow.value = 0;
     grow.value = withTiming(1, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
-  }, [grows, isOpen, grow]);
+    // only an opening: a window resized across 820 does not grow an open menu again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, grow]);
   const growStyle = useAnimatedStyle(() => ({ opacity: grow.value, transform: [{ scale: menuScaleAt(grow.value) }] }));
   if (!at) return null;
   const open = visible && !!anchor;
@@ -546,12 +548,15 @@ export function Sheet({
   // they are still there (it was going out; an iOS Modal not dismissed yet) it is in place at once
   const enter = useSharedValue(1);
   const arriving = useRef(true);
+  // read at the moment it comes in: the window crossing 820 under an open sheet must not arm the way in again (`panelLife` stays)
+  const wideNow = useRef(wide);
+  wideNow.current = wide;
   const arrive = useCallback(() => {
     if (!arriving.current) return;
     arriving.current = false;
-    const way = sheetEntrance(reduce, wide);
+    const way = sheetEntrance(reduce, wideNow.current);
     enter.value = withTiming(0, { duration: way.duration, easing: Easing.bezier(...way.curve), reduceMotion: way.always ? ReduceMotion.Never : ReduceMotion.System });
-  }, [enter, reduce, wide]);
+  }, [enter, reduce]);
   const panelLife = useCallback(() => {
     // a net: a layout that is never told (an old browser) must not leave the sheet unseen
     const id = setTimeout(arrive, motion.durBase);
