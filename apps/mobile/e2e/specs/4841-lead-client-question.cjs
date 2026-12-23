@@ -146,7 +146,14 @@ exports.run = async (h) => {
   // С4. the visit: a «do not service» client — linked, said, and no form; «Вернуть» takes the link back
   await seed(refused, "do_not_service");
   await objCreate(p, "lead-screen", "lead-create-book");
+  // «не обслуживаем» is not the main answer and asks first; «Назад» writes nothing
   await tid(`lead-match-${refused.id}-pick`).click();
+  await tid("lead-refused-ask").waitFor({ timeout: 5000 });
+  await tid("lead-refused-back").click();
+  await tid("lead-refused-ask").waitFor({ state: "hidden", timeout: 5000 });
+  h.expect(!(await state()).client, "С4. «Назад»: nothing is linked");
+  await tid(`lead-match-${refused.id}-pick`).click();
+  await tid("lead-refused-yes").click();
   await leadIs(refused.id);
   await h.expectText(/не обслуживаем/, "the reason is said");
   d = await h.db();
