@@ -19,7 +19,8 @@ export interface FocusPlan {
 export function focusPlan(os: string, o: { autoFocus?: boolean; selectOnFocus?: boolean; readOnly?: boolean }): FocusPlan {
   const native = os !== "web";
   const want = !!o.autoFocus && !o.readOnly;
-  return { autoFocus: want && !native, focusAfterMs: want && native ? motion.durSlow : null, selectByHand: native && !!o.selectOnFocus, retryAfterMs: want && !native ? motion.durSlow : null };
+  // the slide starts at the sheet's first layout (#5132), a few frames after the field mounts: `durPress` over its time covers them
+  return { autoFocus: want && !native, focusAfterMs: want && native ? motion.durSlow + motion.durPress : null, selectByHand: native && !!o.selectOnFocus, retryAfterMs: want && !native ? motion.durSlow : null };
 }
 
 /** what has the focus on the web when the field looks again (#3928) */

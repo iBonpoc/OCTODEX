@@ -359,6 +359,12 @@ const releaseRule = {
   flick: component.sheetFlickVelocity,
 };
 
+/** runs `effect` for as long as the views it stands among are mounted (a Modal keeps and drops its content by its own time) */
+function Life({ effect }: { effect: () => () => void }) {
+  useEffect(effect, [effect]);
+  return null;
+}
+
 export function Sheet({
   visible,
   onClose,
@@ -514,27 +520,25 @@ export function Sheet({
   // iOS: the sheet is going out by the person's close — its body takes no touches meanwhile (a second answer must not be possible)
   const [goingOut, setGoingOut] = useState(false);
   // How it comes in (#5132, sheetEnter.ts): `enter` 1 → 0 from the panel's first layout of an opening — the way is the sheet's own
-  // height, known only then; until then the panel is not drawn. Opened again while it was still going out — it is in place at once
+  // height, known only then; until then the panel is not drawn. Armed anew only when the panel's views have gone: opened again while
+  // they are still there (it was going out; an iOS Modal not dismissed yet) it is in place at once
   const enter = useSharedValue(1);
   const arriving = useRef(true);
-  const openRef = useRef(open);
-  openRef.current = open;
   const arrive = useCallback(() => {
-    if (!arriving.current || !openRef.current) return;
+    if (!arriving.current) return;
     arriving.current = false;
     const way = sheetEntrance(reduce);
     enter.value = withTiming(0, { duration: way.duration, easing: Easing.bezier(...way.curve), reduceMotion: way.always ? ReduceMotion.Never : ReduceMotion.System });
   }, [enter, reduce]);
-  useEffect(() => {
-    if (!open) {
+  const panelLife = useCallback(() => {
+    // a net: a layout that is never told (an old browser) must not leave the sheet unseen
+    const id = setTimeout(arrive, motion.durBase);
+    return () => {
+      clearTimeout(id);
       arriving.current = true;
       enter.value = 1;
-      return;
-    }
-    // iOS: a Modal opened again before it was dismissed keeps its views and tells no new layout — the sheet must still show
-    const id = setTimeout(arrive, motion.durBase);
-    return () => clearTimeout(id);
-  }, [open, enter, arrive]);
+    };
+  }, [enter, arrive]);
   const session = useRef(0);
   const exitSpeed = useRef(0);
   const [asked, setAsked] = useState(0);
@@ -889,13 +893,14 @@ export function Sheet({
           testID="sheet-panel"
           onLayout={(e) => {
             sheetH.value = e.nativeEvent.layout.height;
-            arrive();
             onPanelTop?.(panelTopInWindow(e.nativeEvent.layout.y, kb));
+            arrive();
           }}
           style={[{ width: wide ? component.modalW + space[8] * 2 : "100%", maxWidth: "100%", maxHeight: wide ? "100%" : maxH }, // medium / large: the height the sheet wants, but it gives way when the keyboard takes room (the header never leaves the screen)
             !wide && height !== "fit" ? { flexBasis: maxH, flexShrink: 1 } : null, follow]}
           accessibilityViewIsModal
         >
+          <Life effect={panelLife} />
           <SheetInset.Provider value={{ l: wide ? space[4] : Math.max(insets.left, space[4]), r: sideR }}>
           {/* DS §6.1а (#4045): fields, rows and tiles in the sheet round by 24 − 16 = 8 */}
           <NestRadius r={NEST_OUTERS.sheet.r} pad={NEST_OUTERS.sheet.pad}>
