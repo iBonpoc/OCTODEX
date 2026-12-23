@@ -13,18 +13,19 @@ export const SIGNED_MEANWHILE_KEYS = { copy: "copy", reset: "reset", later: "lat
  *  `mayMake`: the person may make an estimate at that place (a tech — only where assigned): else a copy would be refused by the
  *  store and the edits lost — no window then, the card keeps only «Сбросить» (#2674 Б2) */
 export const canChooseSignedMeanwhile = (r: RejectedOp, mayMake: boolean): boolean =>
-  (r.reason === "estimate_signed_meanwhile" || r.reason === "estimate_changed_meanwhile") && !!r.estimateEdit && mayMake;
+  (r.reason === "estimate_signed_meanwhile" || r.reason === "estimate_changed_meanwhile" || r.reason === "estimate_not_saved") && !!r.estimateEdit && mayMake;
 
 
 /** the question; `signedOn` is the day the client signed (formatted by the caller; none known — the title says it without a day) */
-export function signedMeanwhileAsk(t: (key: string, params?: Record<string, unknown>) => string, signedOn: string, changed = false): ConfirmAsk {
+export function signedMeanwhileAsk(t: (key: string, params?: Record<string, unknown>) => string, signedOn: string, changed = false, notSaved?: { name: string; address: string; edits: boolean }): ConfirmAsk {
   return {
     testID: "rej-choice",
+    // #5152: not on the server at all — the window names the client and the address the new draft goes to (it may be another one)
     // #795: another phone saved or sent it first — not the client's signature
-    title: changed ? t("est.rej.changed.title") : signedOn ? t("est.rej.choice.title", { date: signedOn }) : t("est.rej.choice.titleNoDate"),
-    text: t(changed ? "est.rej.changed.text" : "est.rej.choice.text"),
+    title: notSaved ? t(notSaved.edits ? "est.rej.editsNotSaved" : "est.rej.notSaved") : changed ? t("est.rej.changed.title") : signedOn ? t("est.rej.choice.title", { date: signedOn }) : t("est.rej.choice.titleNoDate"),
+    text: notSaved ? t(notSaved.edits ? "est.rej.editsNotSaved.text" : "est.rej.notSaved.text", { name: notSaved.name, address: notSaved.address }) : t(changed ? "est.rej.changed.text" : "est.rej.choice.text"),
     actions: [
-      { key: SIGNED_MEANWHILE_KEYS.copy, label: t("est.rej.choice.copy"), tone: "primary", testID: "rej-choice-copy" },
+      { key: SIGNED_MEANWHILE_KEYS.copy, label: t(notSaved && !notSaved.edits ? "est.rej.notSaved.copy" : "est.rej.choice.copy"), tone: "primary", testID: "rej-choice-copy" },
       { key: SIGNED_MEANWHILE_KEYS.reset, label: t("est.rej.choice.reset"), testID: "rej-choice-reset" },
       { key: SIGNED_MEANWHILE_KEYS.later, label: t("est.rej.choice.later"), tone: "cancel", testID: "rej-choice-later" },
     ],
@@ -54,7 +55,7 @@ export function runSignedMeanwhileChoice(key: string | null, r: RejectedOp, d: C
     // online the copy is on the server at once, where the store's undo is too late. Taking the draft away is #2419 (delete a draft).
     // A second press finds no card (the store took it) → null above: one copy only
     // #795: a copy of an estimate changed elsewhere is no «send it to the client» — just the draft
-    const ofSigned = d.signedNumber && r.reason !== "estimate_changed_meanwhile";
+    const ofSigned = d.signedNumber && r.reason !== "estimate_changed_meanwhile" && r.reason !== "estimate_not_saved";
     d.toast(d.online ? (ofSigned ? d.t("est.rej.choice.copiedOf", { n: d.signedNumber }) : d.t("est.rej.choice.copied")) : d.t("offline.queued"));
     d.open(made.estimateId);
   } else if (key === SIGNED_MEANWHILE_KEYS.reset) {
