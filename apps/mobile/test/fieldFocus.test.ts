@@ -7,7 +7,7 @@ import { focusPlan } from "../src/ui/fieldFocus";
 describe("a field that opens in a sheet takes the focus (#691)", () => {
   it("iOS / Android: no own autoFocus — focus once the sheet is up, select all by hand", () => {
     for (const os of ["ios", "android"]) {
-      expect(focusPlan(os, { autoFocus: true, selectOnFocus: true })).toEqual({ autoFocus: false, focusAfterMs: motion.durSlow, selectByHand: true, retryAfterMs: null });
+      expect(focusPlan(os, { autoFocus: true, selectOnFocus: true })).toEqual({ autoFocus: false, focusAfterMs: motion.durSlow + motion.durPress, selectByHand: true, retryAfterMs: null });
     }
   });
   it("the web: the input's own autoFocus and select on focus, and one look again once the window is up (#3928)", () => {

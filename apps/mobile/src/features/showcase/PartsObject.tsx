@@ -121,6 +121,14 @@ export function PartsObject() {
         second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
       />
+      {/* #5093: what it is — a line of its own over the money line */}
+      <HeadSummary
+        testID="showcase-head-summary-about"
+        label={t("chg.estimatePlus")}
+        figure="$3,300"
+        about="vanity, toilet, tile"
+        note={[`${t("cl6.money.paid")}\u00a0$3,000`, `${t("c5093.issued")}\u00a0+$500`, `${t("w2b.client.left")}\u00a0$800`].join(" · ")}
+      />
       {/* #4093 п.б: a step that cannot be done yet stands greyed, the reason under the pair; no step left — the PDF the whole width */}
       <HeadSummary
         testID="showcase-head-summary-why"

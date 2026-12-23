@@ -24,6 +24,8 @@ exports.run = async (h) => {
   // sample the open sheet and its background in the page while it leaves
   const sampled = async (close) => {
     await openSheet("fit");
+    // the way in is over (reduced motion dissolves the sheet in too): else a cut on the way out would look like a fade
+    await p.waitForFunction(() => ["sheet-panel", "sheet-scrim"].every((id) => Number(getComputedStyle([...document.querySelectorAll(`[data-testid="${id}"]`)].pop()).opacity) === 1), null, { timeout: 3000 });
     await p.evaluate(() => {
       const el = [...document.querySelectorAll('[data-testid="sheet-panel"]')].pop();
       const sc = [...document.querySelectorAll('[data-testid="sheet-scrim"]')].pop();
@@ -156,6 +158,33 @@ exports.run = async (h) => {
       h.expect(/: 0$/.test(asked.trim()) || /\b0\b/.test(asked), `the late end of the exit asks the owner nothing (${asked.replace(/\n/g, " ")})`);
       const answered = await vis("showcase-sheet-self").innerText();
       h.expect(!/Ответов «Да»: [1-9]/.test(answered), "and no «Да» was answered");
+
+      // opened again before the Modal is gone (#5132): the views are still there and no new layout is told — in place at once,
+      // not after the net's durBase. The owner asked in the very commit that closes: in that moment it opens the sheet again
+      await openSheet("self");
+      await p.waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-testid="sheet-panel"]')).opacity) === 1, null, { timeout: 3000 });
+      await p.evaluate(() => {
+        const el = document.querySelector('[data-testid="sheet-panel"]');
+        const w = (window.__again = { done: false });
+        const mo = new MutationObserver(() => {
+          mo.disconnect();
+          document.querySelector('[data-testid="showcase-sheet-self"] [role="button"]').click();
+          // two frames for the styles to be written — well before the net of 220 ms
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            w.same = el.isConnected && document.querySelectorAll('[data-testid="sheet-panel"]').length === 1;
+            w.o = Number(getComputedStyle(el).opacity);
+            w.done = true;
+          }));
+        });
+        mo.observe(document.querySelector('[data-testid="showcase-self-asked"]'), { subtree: true, childList: true, characterData: true });
+      });
+      await vis("sheet-close").click();
+      await p.waitForFunction(() => window.__again.done, null, { timeout: 3000 });
+      const again = await p.evaluate(() => window.__again);
+      h.expect(again.same, "opened again before the window was gone: the same views");
+      h.expect(again.o === 1, `…and the sheet is there at once (opacity ${again.o})`);
+      await vis("sheet-close").click();
+      await gone("opened again, then closed");
     }
 
     // the owner will not close it: it comes straight back, and is asked once per press

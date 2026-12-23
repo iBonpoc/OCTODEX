@@ -1,0 +1,65 @@
+/**
+ * e2e 5146 п.12 (founder 23.12: «Нажимаю good, меня почему-то перематывает… в самый низ экрана и открывается селектор»), every view,
+ * by testID: the lines of an option come back drawn anew — nothing asked of them before runs again. A finger's hold opened a
+ * line's menu, a problem banner jumped to a line: switching to the other option and back opens no menu and moves no page.
+ */
+const { pressEscUntilClosed } = require("../sheet.cjs");
+
+exports.run = async (h) => {
+  const p = h.page;
+  const line = require("../estimateLine.cjs");
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const vis = (sel) => p.locator(sel).locator("visible=true");
+  // a finger, not a mouse: a hold let go in place is then the menu (rowGesture holdStill)
+  await p.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q) => (q === "(hover: hover) and (pointer: fine)" ? { ...real(q), matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : real(q));
+  });
+  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await tid("est-add-new").waitFor({ timeout: 8000 });
+  for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 10);
+  await line.addCustom(h, "No price", 0);
+  await line.addOption(h);
+  await tid("est-var-copy").waitFor({ timeout: 3000 });
+  const ids = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
+  const pick = async (i) => {
+    await tid(`est-var-total-${ids[i]}`).click();
+    await p.waitForFunction((name) => (document.querySelector('[data-testid="est-variants"]')?.textContent || "").includes(`«${name}»`), i ? "Better" : "Good", { timeout: 3000 });
+  };
+  const menu = vis('[data-testid="menu-items"]');
+  const noMenu = async (what) => h.expect(!(await menu.first().waitFor({ timeout: 1500 }).then(() => true, () => false)), what);
+
+  /* the menu of a hold */
+  const first = vis('[data-testid^="est-line-"]').first();
+  await first.scrollIntoViewIfNeeded();
+  const b = await first.boundingBox();
+  await p.mouse.move(b.x + b.width / 3, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.getByTestId("sort-folded").first().waitFor({ state: "attached", timeout: 3000 });
+  await p.mouse.up();
+  await menu.first().waitFor({ timeout: 3000 });
+  await pressEscUntilClosed(p, menu.first());
+  await pick(0);
+  await noMenu("«Good»: no line menu by itself");
+  await pick(1);
+  await noMenu("back to «Better»: the held line opens no menu again");
+
+  /* the jump of a banner */
+  if (h.layout.width < 820) await tid("est-problem-noPrice").getByRole("button").click();
+  else await tid("est-problem-noPrice").click({ position: { x: 60, y: 22 } });
+  await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
+  // the other option's lines, then these again — from the top of the page, where the switch is
+  await tid("est-variants").scrollIntoViewIfNeeded();
+  const other = (await tid("est-variants").innerText()).includes("«Good»") ? 1 : 0;
+  await pick(other);
+  await tid("est-variants").scrollIntoViewIfNeeded();
+  const at = async () => Math.round((await tid("est-variants").boundingBox()).y);
+  const y = await at();
+  await pick(1 - other);
+  const moved = await p.waitForFunction(([sel, from]) => {
+    const e = [...document.querySelectorAll(sel)].find((x) => x.offsetParent);
+    return e && Math.abs(e.getBoundingClientRect().y - from) > 40;
+  }, ['[data-testid="est-variants"]', y], { timeout: 1500 }).then(() => true, () => false);
+  h.expect(!moved, `switching back after a banner jump moves no page (${y} → ${await at()})`);
+  await noMenu("switching back after a banner jump: no menu");
+};

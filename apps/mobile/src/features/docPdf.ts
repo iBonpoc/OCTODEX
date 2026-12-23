@@ -9,8 +9,8 @@
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
+import { contractInvoices, creditText, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import type { PrintStyleName } from "@octo/design-tokens";
@@ -291,11 +291,13 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
   const pay = v.pay
-    ? (v.pay.paidCents > 0 ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
+    ? (showsPay(v) ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
+      // #5093: the credit is its own line, so the lines add up: the new total − paid − credit = left
+      creditRows(v, "client").map((x) => `<div>${esc(`${t(x.word)} ${creditText(x.cents, money)}`)}</div>`).join("") +
       // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
-      (v.pay.creditDueCents > 0
-        ? `<div class="b">${esc(t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>`
-        : `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>`)
+      `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>` +
+      (v.pay.creditDueCents > 0 ? `<div class="b">${esc(v.pay.earlierCredit || v.pay.next ? `${t(creditDueKey({ pending: v.pending, pay: v.pay }, "client"))} ${money(v.pay.creditDueCents)}` : t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>` : "") +
+      (creditThen(v) ? `<div class="s">${esc(t("c5093.then.client"))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
   const NUM = "\u0000";

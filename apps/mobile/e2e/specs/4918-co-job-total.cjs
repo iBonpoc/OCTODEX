@@ -2,7 +2,7 @@
  * e2e 4918 — the card «Доп. работы №N»: «Из чего сумма работы» (#4918 PR Б; CA B&P §7159 — the change in price and its effect
  * on the payment schedule), every view, by testID:
  * - approved (the demo's co-demo-1 of j4): the estimate, this one +$180.00, «Новая сумма работы» = the estimate + this one;
- *   nothing paid — no «Оплачено / Осталось» (the new total twice); «Как оплачивается разница: …» under the group;
+ *   nothing paid — no «Оплачено / Осталось» (the new total twice); «Разница учитывается …» under the group;
  * - a draft after it (seq 2): the approved one before it opens its own card; «Новая сумма работы, если согласуют», «Если
  *   согласуют, …» — the office's words, never the client's «согласуете»;
  * - the tech: no block (no sums).
@@ -27,7 +27,7 @@ exports.run = async (h) => {
   h.expect(/Новая сумма работы/.test(await tid("co-job-total-total").innerText()) && !/если/.test(await tid("co-job-total-total").innerText()), "approved: «Новая сумма работы», no «если»");
   // nothing paid yet: no «Оплачено / Осталось» — it would be the new total twice (design / crm review)
   for (const id of ["co-job-paid", "co-job-left", "co-job-credit"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `nothing paid: no ${id}`);
-  h.expect(/^Как оплачивается разница: /.test(await tid("co-job-total-how").innerText()), `how the difference is paid (${await tid("co-job-total-how").innerText()})`);
+  h.expect(/^Разница учитывается /.test(await tid("co-job-total-how").innerText()), `how the difference is paid (${await tid("co-job-total-how").innerText()})`);
   await h.shot("approved");
 
   // a draft after it — the store's state written from a page without the app (h.seed, CHECKS §9 №12)
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   const totalText = await tid("co-job-total-total").innerText();
   h.expect(/если согласуют/.test(totalText) && !/согласуете/.test(totalText), `the office's words: «если согласуют» (${totalText})`);
   const how = await tid("co-job-total-how").innerText();
-  h.expect(/^Если согласуют, разница оплачивается: /.test(how), `waiting: «Если согласуют, …» (${how})`);
+  h.expect(/^Если согласуют, разница будет учтена /.test(how), `waiting: «Если согласуют, …» (${how})`);
   await h.shot("draft");
   // the approved one before it opens its own card (an earlier part, not this screen)
   await tid("co-job-total-co-co-demo-1").click();
