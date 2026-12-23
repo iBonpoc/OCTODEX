@@ -100,10 +100,10 @@ export function parseRate(text: string): Parsed<number> {
     return v === null ? { state: "bad", over: true } : { state: "ok", value: v };
   });
 }
-/** #869: what a typed text does to a money or percent value that may be 0 when empty: a number → that number; empty → 0;
- *  unfinished («12,») or not a number → nothing (null), the value stays and the field says why */
-export function typedValue(p: Parsed<number>): number | null {
-  return p.state === "ok" ? p.value : p.state === "empty" ? 0 : null;
+/** #869: what a typed text does to the value: a number → that number; empty → `emptyValue` (a sum's 0, «no deposit» — null; none — a
+ *  quantity: empty is an error, #5065); unfinished («12,») or not a number → nothing (undefined), the value stays and the field says why */
+export function typedValue<V>(p: Parsed<V>, emptyValue: V | undefined): V | undefined {
+  return p.state === "ok" ? p.value : p.state === "empty" ? emptyValue : undefined;
 }
 export function parseQuantity(text: string): Parsed<string> {
   return parseWith<string>(cleanNumber(text, ""), (c) => {
@@ -112,12 +112,23 @@ export function parseQuantity(text: string): Parsed<string> {
     return v === null ? { state: "bad" } : { state: "ok", value: v };
   });
 }
+/** #5065: a quantity of a line (an order to a supplier, a part of a kit): zero is no quantity */
+export function parseQuantityAboveZero(text: string): Parsed<string> {
+  const p = parseQuantity(text);
+  return p.state === "ok" && Number(p.value) <= 0 ? { state: "bad" } : p;
+}
 export function parseWhole(text: string): Parsed<number> {
   return parseWith<number>(cleanNumber(text, ""), (c) => {
     if (c.includes(".")) return { state: "bad" };
     const n = Number(c);
     return Number.isSafeInteger(n) && n <= MAX_WHOLE ? { state: "ok", value: n } : { state: "bad" };
   });
+}
+
+/** #5065: a whole number with its ends («Действует, дней»: 1…180) — past them is an error, never a quiet cut to the end */
+export function parseWholeIn(text: string, min: number, max: number): Parsed<number> {
+  const p = parseWhole(text);
+  return p.state === "ok" && (p.value < min || p.value > max) ? { state: "bad" } : p;
 }
 
 /** on leaving the field: the US format — money `1,234.50` (the engine's `fmtUsd`), a percent without trailing zeros */

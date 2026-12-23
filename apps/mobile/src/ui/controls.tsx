@@ -487,7 +487,11 @@ export function Segmented<K extends string>({
 
   useEffect(() => {
     const l = layouts[value];
-    if (!l) return;
+    // #5065: no segment is the value (a sum of one's own among the quick ones) — the frame goes, it does not stay on the last chosen
+    if (!l) {
+      if (ready) width.value = 0;
+      return;
+    }
     if (reduce || width.value === 0) {
       left.value = l.x;
       width.value = l.w;
@@ -501,7 +505,7 @@ export function Segmented<K extends string>({
     const settle = { duration: motion.liquidSettle, easing: Easing.bezier(...motion.easeLiquid) };
     left.value = withSequence(withTiming(spanL, stretch), withTiming(l.x, settle));
     width.value = withSequence(withTiming(spanR - spanL, stretch), withTiming(l.w, settle));
-  }, [value, layouts, reduce, left, width]);
+  }, [value, layouts, ready, reduce, left, width]);
 
   const pill = useAnimatedStyle(() => ({ left: left.value, width: width.value }));
   const { h, pad } = component.segmented;
@@ -527,8 +531,9 @@ export function Segmented<K extends string>({
         alignSelf: full ? "stretch" : "flex-start",
       }}
     >
-      {ready ? (
+      {ready && layouts[value] ? (
         <Animated.View
+          testID={testID ? `${testID}-frame` : undefined}
           // the chosen: a framed cell, no fill (#4890 «Е»); `accent` is a no-op now
           style={[{ position: "absolute", top: pad, bottom: pad, borderRadius: radius.segment, backgroundColor: chosenBg, ...selectedFrame(c) }, pill]}
         />

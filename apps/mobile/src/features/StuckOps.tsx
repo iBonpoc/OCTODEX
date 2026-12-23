@@ -11,6 +11,7 @@ import { router, type Href } from "expo-router";
 import { useStore, type StuckOp } from "@/data/store";
 import type { RejectedOp } from "@/data/outboxRejected";
 import { rejectedHint, rejectedKeepUntil, rejectedLabel, rejectedOpens } from "@/features/attention";
+import { ExpenseRejected } from "@/features/ExpenseRejected";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
 import { useI18n } from "@/i18n";
 import { stuckKindKey } from "@/data/syncLink";
@@ -114,6 +115,7 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
           {r.estimateEdit && rejectedKeepUntil(r.at) != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(rejectedKeepUntil(r.at)!).toISOString()) })}` : ""}
         </T>
         {resave.info}
+        <ExpenseRejected r={r} />
         {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is a row «›», the buttons keep the choice and «Сбросить» */}
         {rejectedOpens(r, role) ? (
           <View testID={`rejected-open-${r.id}`}>

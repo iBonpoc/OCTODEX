@@ -4,15 +4,18 @@ import { FieldRow } from "@/ui/pairs";
 import { View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useI18n } from "@/i18n";
-import { Labeled, MoneyField } from "@/features/fields";
+import { Labeled, MoneyField, usePercentWords, useWrongNumbers, WholeField } from "@/features/fields";
+import { MarkupInput } from "@/features/CompanyMarkupField";
+import { FieldError, useRequiredForm } from "@/ui/requiredForm";
 import { Button, TextField } from "@/ui/controls";
+import { namedError } from "@/ui/floatLabelRule";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { NumberField } from "@/ui/numberField";
 import { DateField } from "@/ui/dateField";
 import { addDays, todayKey, type DayKey } from "@/features/calendar";
 import { formatBps, formatCents } from "@/ui/numberInput";
 import { T } from "@/ui/primitives";
-import { FieldGroup, FormMain, SectionTitle } from "@/ui/surfaces";
+import { FieldGroup, FormMain, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 
 /**
@@ -32,6 +35,11 @@ export function FieldsSection() {
   const [ft, setFt] = useState("12");
   const [inch, setInch] = useState("7 1/2");
   const [days, setDays] = useState(12);
+  // 150 % of a deposit: the row opens with the wrong number and its words (#5065)
+  const [deposit, setDeposit] = useState<number | null>(15000);
+  const form = useRequiredForm();
+  const nums = useWrongNumbers<"days" | "deposit">();
+  const percentWords = usePercentWords();
   const [fName, setFName] = useState("");
   const [fTouched, setFTouched] = useState(false);
   const [fEmail, setFEmail] = useState("");
@@ -110,6 +118,17 @@ export function FieldsSection() {
         <DateField label={t("ds.fields.due")} value={due} onChange={setDue} optional testID="showcase-due" />
         {/* two narrow fields in one row (#1990): the unit stays inside its own frame on a phone */}
         <T v="caption" tone="mut">{t("ds.fields.narrow")}</T>
+        {/* #5065: the narrow fields of «Новые сметы» — the wrong one in a red frame, the words under the whole row */}
+        <RowView style={{ gap: space[2], alignItems: "flex-start" }}>
+          <View style={{ flex: 1, minWidth: 0 }} testID="showcase-num-row-days">
+            <WholeField label={t("co.validDays")} suffix={t("co.validDaysUnit")} a11yLabel={t("co.validDaysA11y")} value={days} min={1} max={180} onChange={setDays} onBad={nums.on("days")} place={form.field("days")} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <MarkupInput label={t("company.depositPct")} bps={deposit} maxBps={10000} emptyWord={t("ue.none").toLowerCase()} onChange={setDeposit} onBad={nums.on("deposit")} place={form.field("deposit")} wordsBelow testID="showcase-num-row-deposit" />
+          </View>
+        </RowView>
+        {nums.wrong.days ? <FieldError text={namedError(t("co.validDays"), t("num.bad.wholeIn", { min: 1, max: 180 }))} testID="showcase-num-row-days-bad" /> : null}
+        {nums.wrong.deposit ? <FieldError text={namedError(t("company.depositPct"), percentWords(nums.wrong.deposit === "over", 10000))} testID="showcase-num-row-deposit-bad" /> : null}
         {/* FieldRow (#2350): a pair in one row while each keeps `component.pair.fieldMin`, a column on a narrower screen */}
         <FieldRow testID="showcase-num-narrow">
           <NumberField kind="qty" label={t("ds.fields.ft")} unit="ft" unitWord={t("ds.fields.qtyWord")} qty={ft} onChange={setFt} testID="showcase-num-ft" />

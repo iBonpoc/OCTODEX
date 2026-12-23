@@ -35,10 +35,10 @@ describe("#869 money text → cents (the fields' reading)", () => {
 
 describe("#869 what a typed text does to the value (the fields' hook, useParsedNumber)", () => {
   it("a number → the value; empty → 0; unfinished or bad → nothing (the value that stood stays, the screen is told)", () => {
-    expect(typedValue(parseCents("12,50"))).toBe(1250);
-    expect(typedValue(parseCents(""))).toBe(0);
-    for (const s of ["12,", "-5", "1e5", "1.500,5", "0,5000"]) expect(typedValue(parseCents(s)), s).toBeNull();
-    expect(typedValue(parseBpsUpTo("150", 10000))).toBeNull();
+    expect(typedValue(parseCents("12,50"), 0)).toBe(1250);
+    expect(typedValue(parseCents(""), 0)).toBe(0);
+    for (const s of ["12,", "-5", "1e5", "1.500,5", "0,5000"]) expect(typedValue(parseCents(s), 0), s).toBeUndefined();
+    expect(typedValue(parseBpsUpTo("150", 10000), 0)).toBeUndefined();
   });
 });
 
@@ -59,14 +59,32 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   it("MoneyField and PctField do not parse with the engine's en-US parsers", () => {
     expect(fields).not.toMatch(/parseMoneyToCents/);
     expect(fields).not.toMatch(/parsePctToBps/);
-    expect(fields).toMatch(/useParsedNumber\(\{ value: cents, toText: centsToText, parse: parseCents, onChange, onBad, onTyped, row: unit \}\)/);
+    expect(fields).toMatch(/useParsedNumber\(\{ value: cents, toText: centsToText, parse: parseCents, emptyValue: 0, onChange, onBad, onTyped, row: unit \}\)/);
     expect(fields).toMatch(/parseBpsUpTo\(s, maxBps\)/);
   });
-  it("the sheets that record money turn their button off while the field says its text is wrong", () => {
-    expect(src("features/ContractStatement.tsx")).toMatch(/disabled=\{progress <= 0 \|\| badAmount\}/);
-    // #4858 PR3б-2: and while no way is picked («Другое…» without its name)
-    expect(src("features/payments/PaySheet.tsx")).toMatch(/disabled=\{amount <= 0 \|\| badAmount( \|\| !pick\.ready)?\}/);
-    expect(src("features/payments/RefundSheet.tsx")).toMatch(/const valid = amount > 0 && amount <= max && !badAmount;/);
+  it("#5065: the sheets that record money ask their number before anything they do; the button is on and leads to the field (DS §11 п.3)", () => {
+    const pay = src("features/payments/PaySheet.tsx");
+    expect(pay).toMatch(/\.\.\.\(badAmount \|\| amount <= 0 \? \[\{ id: "pay-amount"/);
+    expect(pay).toMatch(/onPress=\{\(\) => form\.submit\(problems, record\)\}/);
+    const refund = src("features/payments/RefundSheet.tsx");
+    expect(refund).toMatch(/const valid = amount > 0 && amount <= max && !badAmount;/);
+    const credit = src("features/payments/CreditNoteSheet.tsx");
+    expect(credit).toMatch(/amount > 0 && amount <= max && !badAmount;/);
+    for (const s of [refund, credit]) {
+      expect(s.match(/setStep\("confirm"\)/g)).toHaveLength(1);
+      expect(s).toMatch(/form\.submit\(problems, \(\) => setStep\("confirm"\)\)/);
+    }
+    const bill = src("features/ContractStatement.tsx");
+    expect(bill).toMatch(/const progress = badAmount \|\| aboveRest \? 0 :/);
+    expect(bill).toMatch(/form\.submit\(problems, \(\) => \{\n\s*if \(taken\.current\) return;/);
+  });
+  it("#5065: every quantity and settings number says when its text is wrong", () => {
+    for (const p of ["app/catalog/[id].tsx", "app/purchase-order/[id].tsx", "app/company/[section].tsx", "app/auth/company.tsx"]) {
+      const s = src(p);
+      const fields = s.match(/<(MoneyField|PctField|QtyField|WholeField|MarkupInput)\b/g)?.length ?? 0;
+      expect(fields, p).toBeGreaterThan(0);
+      expect(s.match(/onBad=/g)?.length, p).toBe(fields);
+    }
   });
   it("#3325: the estimate's discount and deposit in % — a ceiling and the words under the row, no quiet cut; the $ fields say it too", () => {
     const s = src("app/estimate/new.tsx");
@@ -81,7 +99,7 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   });
   it("#5051: every form with a money or percent field asks it before «Сохранить» (the supplier's order has its rate in a row of its own)", () => {
     for (const p of ["app/catalog/[id].tsx", "features/lead/LeadParts.tsx", "features/ContractStatement.tsx", "features/payments/PaySheet.tsx", "features/payments/RefundSheet.tsx", "features/payments/CreditNoteSheet.tsx"]) {
-      const fields = src(p).match(/<(MoneyField|PctField)\b/g)?.length ?? 0;
+      const fields = src(p).match(/<(MoneyField|PctField|QtyField)\b/g)?.length ?? 0;
       expect(fields, p).toBeGreaterThan(0);
       expect(src(p).match(/onBad=/g)?.length, p).toBe(fields);
     }

@@ -145,6 +145,7 @@ describe("opOnForeignDeal: a change of another's deal is not made", () => {
     [{ k: "visit.pay", visitId: "v-other", jobId: "j-other" }],
     [{ k: "invoice.void", id: "i-2", jobId: "j-other", reason: "x" }],
     [{ k: "expense.add", id: "x-1", jobId: "j-other" }],
+    [{ k: "expense.update", id: "x-3", set: { jobId: "j-other" }, was: { jobId: null } }],
     [{ k: "payment.record", id: "p-1", invoiceId: "i-other" }],
     [{ k: "invoice.pay", invoiceId: "i-other" }],
     [{ k: "invoice.remind", invoiceId: "i-other" }],
@@ -155,6 +156,7 @@ describe("opOnForeignDeal: a change of another's deal is not made", () => {
     [{ k: "job.create", id: "j-new" }],
     [{ k: "co.save", id: "j-other", jobId: "j-mine" }],   // a change order's own id is not a job's
     [{ k: "expense.add", id: "x-2", jobId: null }],
+    [{ k: "expense.update", id: "x-2", set: { amountCents: 1200 }, was: { amountCents: 12000 } }],
     [{ k: "payment.record", id: "p-2", invoiceId: "i-mine" }],
     [{ k: "visit.inspection", jobId: "j-other" }],   // sales book an inspection on any job (T394) — not money
     [{ k: "activity.call", subjectId: "j-other" }],

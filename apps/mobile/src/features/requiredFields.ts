@@ -42,6 +42,7 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     e2e: "278-required-fields.cjs",
   },
   { file: "expense/new.tsx", route: "/expense/new", status: "done", fields: [{ id: "amount", errorKey: "form.req.amount" }], e2e: "278-required-fields.cjs" },
+  { file: "expense/[id].tsx", route: "/expense/[id]", status: "done", fields: [{ id: "amount", errorKey: "form.req.amount" }, { id: "vendor", errorKey: "exp.vendorOwnNeed" }], e2e: "2009-expense-edit.cjs" },
   {
     file: "suppliers/[id].tsx",
     route: "/suppliers/[id]",
@@ -72,12 +73,13 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   { file: "settings/delete-account.tsx", route: "/settings/delete-account", status: "todo", fields: [] },
   // #5051: the wrong numbers of the card go through the form (the press leads to the field); the name and the cost are not converted yet
   { file: "catalog/[id].tsx", route: "/catalog/[id]", status: "exempt", fields: [], why: "what is missing (the name, the cost) is said in one place at «Сохранить» (`catalog-need`, design review of #1728); only a text that is not a number leads to its field" },
-  { file: "company/[section].tsx", route: "/company/[section]", status: "todo", fields: [] },
+  { file: "company/[section].tsx", route: "/company/[section]", status: "exempt", fields: [], why: "#5065: only the wrong numbers of «Новые сметы» lead to their fields; the name (the button off) and the rows of contacts and licenses are still the old way" },
   { file: "team.tsx", route: "/team", status: "todo", fields: [] },
-  { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "exempt", fields: [], why: "#5051: only a tax rate that is not a rate leads to its field; the supplier, the lines and the date are still the old way (a disabled button)" },
+  { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "exempt", fields: [], why: "#5051, #5065: only a tax rate or a quantity that is not one leads to its field; the supplier, the lines and the date are still the old way (a disabled button)" },
   // #3717: a phone or an email — the words go under the phone (the first of the two)
   { file: "f/[token].tsx", route: "/f/[token]", status: "done", fields: [{ id: "phone", errorKey: "intake.needContact" }], e2e: "178-lead-intake-page.cjs" },
   { file: "estimate/templates.tsx", route: "/estimate/templates", status: "todo", fields: [] },
+  { file: "auth/company.tsx", route: "/auth/company", status: "exempt", fields: [], why: "#5065: the markup leads to its field; the name is still the old way (the button off)" },
   { file: "auth/sign-in.tsx", route: "/auth/sign-in", status: "todo", fields: [] },
   { file: "job/[id].tsx", route: "/job/[id]", status: "exempt", fields: [], why: "the note composer: «Добавить» is off while the note is empty — one optional input, not a form" },
   // the estimate editor is the exception of DS §12.8: its own rules (РС-4)

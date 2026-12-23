@@ -1,8 +1,11 @@
 /** unit:team — «Команда» и приглашение (wave 7-2, S21; docs/specs/13 §3.13, 19 §2 п.3–4). */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 import { makeSeed } from "../src/data/seed";
+import type { DbRole } from "../src/cloud/auth";
+import { appRoles } from "../src/cloud/repo";
 import type { DB, Member } from "../src/data/types";
-import { canDisable, dbRoleFor, INVITE_ROLES, inviteLink, isInviteToken, rememberInvite, takeInvite, teamErrorKey, teamList, teamState, validInviteEmail } from "../src/features/team";
+import { dbRoleFor, INVITE_ROLES, inviteLink, isInviteToken, rememberInvite, roleMay, takeInvite, teamErrorKey, teamList, teamMay, teamRole, teamState, validInviteEmail, type TeamAct } from "../src/features/team";
 
 const db = makeSeed() as DB;
 const NOW = Date.parse("2026-11-06T12:00:00Z");
@@ -59,17 +62,74 @@ describe("unit:team — the list and its states", () => {
   it("switch off: the owner/admin, not oneself, not a pending one, the owner only by the owner", () => {
     const me = db.members.find((m) => m.id === db.me)!;
     const other = db.members.find((m) => m.id !== db.me && !m.pending)!;
-    expect(canDisable(db, db.me, other)).toBe(true);
-    expect(canDisable(db, db.me, me)).toBe(false);
-    expect(canDisable(d, db.me, pending)).toBe(false);
+    expect(teamMay(db, "disable", other)).toBe(true);
+    expect(teamMay(db, "disable", me)).toBe(false);
+    expect(teamMay(d, "disable", pending)).toBe(false);
     const ownerOther = { ...other, isOwner: true };
     const asAdmin: DB = { ...db, members: db.members.map((m) => (m.id === db.me ? { ...m, isOwner: false } : m)) };
-    expect(canDisable(asAdmin, db.me, ownerOther)).toBe(false);
+    expect(teamMay(asAdmin, "disable", ownerOther)).toBe(false);
     // the last active owner stays
     const lone: DB = { ...db, members: db.members.map((m) => ({ ...m, isOwner: m.id === other.id })) };
-    expect(canDisable(lone, db.me, lone.members.find((m) => m.id === other.id)!)).toBe(false);
+    expect(teamMay(lone, "disable", lone.members.find((m) => m.id === other.id)!)).toBe(false);
     const tech = db.members.find((m) => m.id !== db.me && !m.roles.includes("director"));
-    if (tech) expect(canDisable(db, tech.id, other)).toBe(false);
+    if (tech) expect(teamMay({ ...db, me: tech.id }, "disable", other)).toBe(false);
+  });
+});
+
+/**
+ * #5068: «кто → кого», as the server answers (20261106110000_team_invitations.sql: set_member_status, invite_member,
+ * resend_invitation, revoke_invitation; memberships_update + tg_membership_guard, tg_membership_sign_guard).
+ */
+describe("unit:team — who does what to whom, as strict as the server (#5068)", () => {
+  const ROLES: DbRole[] = ["owner", "admin", "office", "sales", "tech", "subcontractor"];
+  const TABLE: Record<TeamAct, { owner: DbRole[]; admin: DbRole[] }> = {
+    disable: { owner: ROLES, admin: ["office", "sales", "tech", "subcontractor"] },
+    enable: { owner: ROLES, admin: ["office", "sales", "tech", "subcontractor"] },
+    edit: { owner: ROLES, admin: ["admin", "office", "sales", "tech", "subcontractor"] },
+    sign: { owner: ["owner", "admin", "office", "sales", "tech"], admin: [] },
+    invite: { owner: ["admin", "office", "sales", "tech", "subcontractor"], admin: ["admin", "office", "sales", "tech", "subcontractor"] },
+  };
+  // a person as the cloud gives them (repo.ts): owner and admin are one app role, `isOwner` tells them apart
+  const person = (id: string, r: DbRole, state: Partial<Member> = {}): Member => ({ id, name: id, initials: "P", kind: r === "subcontractor" ? "sub" : "employee", roles: appRoles(r), isOwner: r === "owner", ...state });
+  const STATE: Record<TeamAct, Partial<Member>> = { disable: {}, edit: {}, sign: {}, enable: { disabled: true, pending: true }, invite: { pending: true, isOwner: undefined } };
+
+  for (const act of Object.keys(TABLE) as TeamAct[])
+    for (const mine of ROLES)
+      it(`${act}: ${mine} → each role`, () => {
+        const want = mine === "owner" || mine === "admin" ? TABLE[act][mine] : [];
+        expect(ROLES.filter((r) => roleMay(mine, act, r))).toEqual(want);
+        // the same through two people; an invited owner does not exist
+        const targets = act === "invite" ? ROLES.filter((r) => r !== "owner") : ROLES;
+        const may = (r: DbRole) => { const x = person("x", r, STATE[act]); return teamMay({ me: "me", members: [person("me", mine), x] }, act, x); };
+        expect(targets.filter(may)).toEqual(want);
+      });
+
+  it("the server role is read back from the app's member, switched off too", () => {
+    for (const r of ROLES) {
+      expect(teamRole(person("x", r))).toBe(r);
+      expect(teamRole(person("x", r, { disabled: true, pending: true }))).toBe(r);
+    }
+    expect(teamRole(person("x", "admin", { pending: true, isOwner: undefined }))).toBe("admin");
+  });
+  it("«Пригласить» offers only the roles the owner and the admin may invite", () => {
+    for (const r of [...INVITE_ROLES.map((x) => dbRoleFor(x, "employee")), dbRoleFor("tech", "sub")])
+      for (const mine of ["owner", "admin"] as const) expect(roleMay(mine, "invite", r), `${mine} → ${r}`).toBe(true);
+  });
+  it("each action has its state: nobody switches themselves, an invited one is not edited, a deleted one is not touched", () => {
+    const me = person("me", "owner");
+    const at = (act: TeamAct, x: Member, by = me) => teamMay({ me: by.id, members: [by, ...(x.id === by.id ? [] : [x])] }, act, x);
+    expect(at("disable", me)).toBe(false);
+    expect(at("edit", me)).toBe(true);
+    expect(at("sign", me)).toBe(true);
+    expect(at("enable", person("x", "tech"))).toBe(false);
+    expect(at("disable", person("x", "tech", STATE.enable))).toBe(false);
+    expect(at("edit", person("x", "tech", STATE.invite))).toBe(false);
+    expect(at("invite", person("x", "tech"))).toBe(false);
+    for (const act of Object.keys(TABLE) as TeamAct[]) {
+      expect(at(act, person("x", "tech", { deleted: true, pending: true })), act).toBe(false);
+      // I am switched off myself
+      expect(at(act, person("x", "tech", STATE[act]), person("me", "owner", STATE.enable)), act).toBe(false);
+    }
   });
 });
 

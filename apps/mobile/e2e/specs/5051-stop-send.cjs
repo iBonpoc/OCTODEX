@@ -189,9 +189,8 @@ exports.run = async (h) => {
   await typeOver("statement-progress-amount", "150");
   await tid("statement-progress-pct-error").getByText("Не больше 100 %").waitFor({ timeout: 3000 });
   await press("statement-progress-issue");
-  await p.waitForFunction(() => document.activeElement?.tagName !== "INPUT", null, { timeout: 3000 });
+  await focusIn("statement-progress-amount"); // #5065: the button is on, the press leads to the field
   h.expect((await input("statement-progress-amount").inputValue()) === "150", "the wrong text stays, its error under it");
-  h.expect(await tid("statement-progress-issue").isDisabled(), "«Выставить» is off");
   h.expect(!((await h.db()).invoices ?? []).some((i) => i.jobId === "j3"), "nothing is billed by that press");
 
   // the payment: a wrong text, then a quick amount of the SAME sum — the field starts again with it, nothing is recorded meanwhile

@@ -22,10 +22,16 @@ exports.run = async (h) => {
   const issue = sheet.getByTestId("statement-progress-issue");
 
   // a percent above 100 (the sheet starts at 50 % = $1,500): an error under the field, not 100 %, and nothing to bill on the 50 %
-  h.expect(!(await issue.isDisabled()), "50 % of the contract can be billed");
+  /** #5065 (DS §11 п.3): the button is on — the press puts the cursor in the field, nothing is billed */
+  const refused = async (field, what) => {
+    await issue.click();
+    const el = await field.elementHandle();
+    await p.waitForFunction((n) => document.activeElement === n, el, { timeout: 4000 });
+    h.expect(!((await h.db())?.invoices ?? []).some((i) => i.jobId === "j3"), what);
+  };
   await sheet.getByTestId("statement-progress-amount").locator("input").fill("150");
   await sheet.getByTestId("statement-progress-pct-error").waitFor({ timeout: 5000 });
-  h.expect(await issue.isDisabled(), "«150 %»: «Выставить» is off — the 50 % that stood before is not billed");
+  await refused(sheet.getByTestId("statement-progress-amount").locator("input"), "«150 %»: the press leads to the field — the 50 % that stood before is not billed");
   const shown = await sheet.innerText();
   h.expect(!/\$3,000\.00/.test(shown), `150 % is not cut to the whole contract $3,000.00 (${shown.replace(/\n/g, " | ")})`);
 
@@ -34,10 +40,9 @@ exports.run = async (h) => {
   const usd = sheet.getByTestId("statement-progress-amount").locator("input");
   await usd.fill("100");
   await sheet.getByText("$100.00").first().waitFor({ timeout: 5000 });
-  h.expect(!(await issue.isDisabled()), "$100 can be billed");
   await usd.fill("-5");
   await sheet.getByTestId("statement-progress-usd-error").waitFor({ timeout: 5000 });
-  h.expect(await issue.isDisabled(), "«-5»: «Выставить» is off — neither $100 nor the balance is billed");
+  await refused(usd, "«-5»: neither $100 nor the balance is billed");
 
   // the decimal comma: $12.50
   await usd.fill("12,50");

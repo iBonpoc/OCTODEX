@@ -326,7 +326,7 @@ export function RowsSection() {
           <T v="heading">{t("row4317.ds.title")}</T>
           <T v="caption" tone="mut">{t("row4317.ds.hint")}</T>
           <ListGroup separate>
-            <GroupRow lead={{ icon: OBJECT_ICON.visit }} title={objectTitle("visit", t(OBJECT_WORD.visit), day(new Date().toISOString()))} subtitle={`${t("row4317.ds.sample")} · 1:30–3:30 PM · Alex`} status={{ status: "neutral", label: t("st.scheduled") }} />
+            <GroupRow lead={{ icon: OBJECT_ICON.visit }} title={objectTitle("visit", t(OBJECT_WORD.visit), day(new Date().toISOString()))} subtitle={`${t("row4317.ds.sample")} · 1:30–3:30 PM · Alex`} status={{ status: "info", label: t("st.scheduled") }} />
             <GroupRow lead={{ icon: OBJECT_ICON.job }} title={objectTitle("job", t(OBJECT_WORD.job), "JOB-0002")} subtitle={`${t("row4317.ds.sample")} · ${t("st.scheduled")}`} value={moneyWhole(68000)} />
             <GroupRow lead={{ icon: OBJECT_ICON.estimate }} title={objectTitle("estimate", t(OBJECT_WORD.estimate), "EST-0004")} subtitle={t("row4317.ds.sample")} status={{ status: "ok", label: t(OBJECT_WORD.estimate) }} />
             <GroupRow lead={{ icon: OBJECT_ICON.invoice }} title={objectTitle("invoice", t(OBJECT_WORD.invoice), "INV-0101")} subtitle={t("row4317.ds.sample")} value={moneyWhole(68000)} />

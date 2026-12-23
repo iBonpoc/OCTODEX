@@ -62,14 +62,46 @@ export function teamList(db: DB, now = Date.now()): Member[] {
   return db.members.filter((m) => !m.deleted).map((m, i) => ({ m, i })).sort((a, b) => order[teamState(a.m, now)] - order[teamState(b.m, now)] || a.i - b.i).map((x) => x.m);
 }
 
-/** who may be switched off by me: not myself, not the owner (unless I am the owner — the server checks the same) */
-export function canDisable(db: DB, me: string, target: Member): boolean {
-  if (target.id === me || target.pending) return false;
-  // the company keeps an active owner (the server checks the same)
-  if (target.isOwner && !db.members.some((m) => m.isOwner && !m.pending && m.id !== target.id)) return false;
-  const mine = db.members.find((m) => m.id === me);
-  if (!mine?.roles.includes("director")) return false;
-  return !target.isOwner || !!mine.isOwner;
+/** what is done to a person on «Команда»: switch off · bring back · title and HIS · the right to sign · an invitation (new, again, cancel) */
+export type TeamAct = "disable" | "enable" | "edit" | "sign" | "invite";
+
+/** the server role behind the app's member (cloud/repo appRoles joins owner and admin into «director») */
+export function teamRole(m: Pick<Member, "kind" | "roles" | "isOwner" | "pending">): DbRole {
+  if (m.isOwner) return "owner";
+  if (m.kind === "sub") return "subcontractor";
+  if (m.roles.includes("director")) return roleLabelKey("director", m) === "role.admin" ? "admin" : "owner";
+  return m.roles.includes("dispatcher") ? "office" : m.roles.includes("sales") ? "sales" : "tech";
+}
+
+/**
+ * #5068: who does what to whom, by the server's roles — as strict as the server: set_member_status, invite_member /
+ * resend_invitation / revoke_invitation, memberships_update with tg_membership_guard and tg_membership_sign_guard
+ * (20261106110000_team_invitations.sql). The whole table «кто → кого» is in test/team.test.ts.
+ */
+export function roleMay(mine: DbRole, act: TeamAct, target: DbRole): boolean {
+  if (mine !== "owner" && mine !== "admin") return false;
+  switch (act) {
+    case "disable":
+    case "enable":
+      return mine === "owner" || (target !== "owner" && target !== "admin");
+    case "edit":
+      return mine === "owner" || target !== "owner";
+    case "sign":
+      return mine === "owner" && target !== "subcontractor";
+    case "invite":
+      return target !== "owner";
+  }
+}
+
+/** the same for two people of the company: the role, and the state the action is for (nobody switches themselves). The last
+ *  active owner needs no check: an owner is switched only by another active owner */
+export function teamMay(db: Pick<DB, "members" | "me">, act: TeamAct, target: Member): boolean {
+  const mine = db.members.find((m) => m.id === db.me);
+  if (!mine || teamState(mine) !== "active" || target.deleted || !roleMay(teamRole(mine), act, teamRole(target))) return false;
+  const state = teamState(target);
+  if (act === "invite") return state === "pending" || state === "expired";
+  if (act === "enable") return state === "disabled" && target.id !== db.me;
+  return state === "active" && (act !== "disable" || target.id !== db.me);
 }
 
 /** the invitation link waits through sign-in / sign-up (the email confirmation may reopen the app) */

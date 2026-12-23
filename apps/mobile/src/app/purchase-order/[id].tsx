@@ -18,11 +18,11 @@ import { SupplierPicker } from "@/features/SupplierParts";
 import { canEditOrders, canReceive, fillCostsFromCatalog, isoDate, linesEditable, linesWithoutCost, packCost, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
 import { poHtml } from "@/features/poPdf";
 import { poTaxPpm } from "@/features/purchaseOrderRows";
-import { QtyField, RatePctField } from "@/features/fields";
+import { QtyField, RatePctField, useWrongNumbers } from "@/features/fields";
 import { DEFAULT_PO_TAX_PPM, orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
 import { keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
 import { useTypedRows } from "@/features/estimate/typedRows";
-import { useRequiredForm } from "@/ui/requiredForm";
+import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { companyForPortal } from "@/cloud/portal";
 import { Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
@@ -81,11 +81,16 @@ export default function PurchaseOrderScreen() {
   const [pickItem, setPickItem] = useState(false);
   const [askCancel, setAskCancel] = useState(false);
   const [receiving, setReceiving] = useState<Record<string, string> | null>(null);
+  // #5065: «Всё получено» puts the quantities — the fields start again with them, also when one held a wrong text of the same quantity
+  const [filled, setFilled] = useState(0);
   const [moreAt, setMoreAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const moreRef = useRef<ComponentRef<typeof View>>(null);
   const back = () =>
     router.canGoBack() ? router.back() : router.replace(canEditOrders(role) ? "/purchase-orders" : found?.jobId ? `/job/${found.jobId}` : "/");
-  const dirty = !!o && (isNew ? touched : touched && JSON.stringify(o) !== JSON.stringify(found));
+  // #5065: a quantity that is not one — the lines of the order, and of the sheet «Отметить получение»
+  const qtys = useWrongNumbers<string>();
+  const recv = useWrongNumbers<string>();
+  const dirty = !!o && (qtys.any || (isNew ? touched : touched && JSON.stringify(o) !== JSON.stringify(found)));
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the order has unsaved edits (`dirty` was
   // there, the back did not look at it); a save of a new order, «Отправить», «Отменить заказ» go on their own (`lift`)
   // #4661 PR-3: the question's «Сохранить» — the order's own save (a bad date — the form stays and says why)
@@ -93,6 +98,7 @@ export default function PurchaseOrderScreen() {
   // #5051: the tax rate as typed — the estimate's one rule (`typedRows`): a text that is not the rate stops «Сохранить» and «Отправить»
   const typed = useTypedRows();
   const form = useRequiredForm();
+  const recvForm = useRequiredForm();
   const done = () => {
     guard.lift();
     back();
@@ -153,10 +159,13 @@ export default function PurchaseOrderScreen() {
         : { label: t("po.noCost.remove"), icon: "trash" as const, onPress: () => removeLine(firstNoCost) };
   const title = found.number ? t("po.number", { number: found.number }) : isNew ? t("po.new") : t("po.noNumber");
 
+  const wrongQty = (w: Partial<Record<string, unknown>>, ls: PurchaseOrderLine[]): Problem[] => ls.filter((l) => w[l.id]).map((l) => ({ id: `qty-${l.id}`, text: t("est.row.needQty") }));
   const stopTyped = (did: "send" | "save"): boolean => {
-    const [tax] = typed.stop(did);
-    if (!tax) return false;
-    form.submit([{ id: "tax", text: `${stopText(t, did, "tax")}. ${keptRate(t, rate, tax.over)}` }], () => {});
+    // the lines come first (#5065)
+    const lines = wrongQty(qtys.wrong, o.lines);
+    const [tax] = typed.stop(lines.length ? undefined : did);
+    if (!tax && !lines.length) return false;
+    form.submit([...lines, ...(tax ? [{ id: "tax", text: `${stopText(t, did, "tax")}. ${keptRate(t, rate, tax.over)}` }] : [])], () => {});
     return true;
   };
   const save = () => {
@@ -285,7 +294,7 @@ export default function PurchaseOrderScreen() {
               {edit ? (
                 <>
                   <View style={{ width: component.qtyFieldW }} testID={`po-qty-${i}`}>
-                    <QtyField qty={l.qty} onChange={(q) => setLine(l.id, { qty: q })} />
+                    <QtyField qty={l.qty} a11yLabel={`${t("ue.qty")}: ${l.name}`} onBad={qtys.on(l.id)} place={form.field(`qty-${l.id}`)} onChange={(q) => setLine(l.id, { qty: q })} />
                   </View>
                   <T v="caption" tone="mut">{l.unit}</T>
                   <IconButton
@@ -298,6 +307,7 @@ export default function PurchaseOrderScreen() {
                 <T v="body" tabular>{`${found.status === "draft" || found.status === "cancelled" ? "" : `${found.lines.find((x) => x.id === l.id)?.receivedQty ?? l.receivedQty} / `}${l.qty} ${l.unit}`}</T>
               )}
             </RowView>
+            {edit && qtys.wrong[l.id] ? <FieldError text={t("est.row.needQty")} testID={`po-qty-${i}-bad`} /> : null}
           </View>
         ))}
         {edit ? (
@@ -405,16 +415,17 @@ export default function PurchaseOrderScreen() {
               <RowView>
                 <T v="body" style={{ flex: 1 }} numberOfLines={2}>{`${l.name} · ${l.qty} ${l.unit}`}</T>
                 <View style={{ width: component.qtyFieldW }}>
-                  <QtyField qty={receiving?.[l.id] ?? ""} onChange={(q) => setReceiving((r) => ({ ...(r ?? {}), [l.id]: q }))} />
+                  <QtyField key={filled} optional qty={receiving?.[l.id] ?? ""} a11yLabel={`${t("ue.qty")}: ${l.name}`} onBad={recv.on(l.id)} place={recvForm.field(`qty-${l.id}`)} onChange={(q) => setReceiving((r) => ({ ...(r ?? {}), [l.id]: q }))} />
                 </View>
               </RowView>
+              {recv.wrong[l.id] ? <FieldError text={t("num.bad.qty")} testID={`po-recv-${i}-bad`} /> : null}
             </View>
           ))}
           <View testID="po-recv-all">
-            <Button label={t("po.receiveAll")} variant="secondary" full onPress={() => setReceiving(Object.fromEntries(found.lines.map((l) => [l.id, l.qty])))} />
+            <Button label={t("po.receiveAll")} variant="secondary" full onPress={() => { setReceiving(Object.fromEntries(found.lines.map((l) => [l.id, l.qty]))); setFilled((n) => n + 1); }} />
           </View>
           <View testID="po-recv-save">
-            <Button label={t("po.receiveSave")} icon="check" full onPress={saveReceive} />
+            <Button label={t("po.receiveSave")} icon="check" full onPress={() => recvForm.submit(wrongQty(recv.wrong, found.lines).map((x) => ({ ...x, text: t("num.bad.qty") })), saveReceive)} />
           </View>
         </View>
       </Sheet>

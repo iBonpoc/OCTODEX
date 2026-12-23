@@ -4,13 +4,13 @@
  * Test data. e2e: 5051-stop-send.cjs.
  */
 import { describe, expect, it } from "vitest";
-import { finished, parseBps, parseBpsUpTo, parseCents, parseQuantity, parseRate, typedEvent, typedValue, valueBefore, type Parsed } from "../src/ui/numberInput";
+import { finished, parseBps, parseBpsUpTo, parseCents, parseQuantity, parseQuantityAboveZero, parseRate, parseWholeIn, typedEvent, typedValue, valueBefore, type Parsed } from "../src/ui/numberInput";
 import { nextTyped, SEEN_MS, stoppingRows, toldRows, wordsOf, type TypedRows } from "../src/features/estimate/typedRows";
 
 const pct100 = (s: string) => parseBpsUpTo(s, 10000);
 
 /** a field as features/fields.tsx drives it: each text in turn, the value the screen has after it */
-function type(start: number, texts: string[], parse: (s: string) => Parsed<number>, shown: string) {
+function type<V>(start: V, texts: string[], parse: (s: string) => Parsed<V>, shown: string, emptyValue?: V) {
   const from = valueBefore(start);
   let value = start;
   let text = shown;
@@ -18,8 +18,8 @@ function type(start: number, texts: string[], parse: (s: string) => Parsed<numbe
   for (const s of texts) {
     from.typing(text, s, value);
     text = s;
-    const v = typedValue(finished(s, parse));
-    const to = v !== null ? { v } : from.giveBack(value);
+    const v = typedValue(finished(s, parse), emptyValue);
+    const to = v !== undefined ? { v } : from.giveBack(value);
     if (to && to.v !== value) {
       value = to.v;
       from.returned(value);
@@ -51,6 +51,30 @@ describe("#5051 the value from before a wrong typing comes back (valueBefore)", 
     expect(from.giveBack(15)).toEqual({ v: 10 });
     expect(from.returned(10)).toBe(true);
     expect(from.returned(10)).toBe(false);
+  });
+});
+
+describe("#5065 the settings and the quantities: a wrong text does not change the number", () => {
+  const deposit = (s: string): Parsed<number | null> => pct100(s);
+  const days = (s: string) => parseWholeIn(s, 1, 180);
+  it("the company's deposit: «150» key by key over 10 % is 10 %, not 15; empty — no deposit; a wrong text after it — still none", () => {
+    expect(type<number | null>(1000, ["1", "15", "150"], deposit, "10", null)).toBe(1000);
+    expect(type<number | null>(1000, [""], deposit, "10", null)).toBeNull();
+    expect(type<number | null>(null, ["1", "15", "150"], deposit, "", null)).toBeNull();
+  });
+  it("«Действует, дней»: 1…180 whole — «200» is not 180, «45x» is not 45, empty and 0 are errors", () => {
+    expect(type(15, ["2", "20", "200"], days, "15")).toBe(15);
+    expect(type(15, ["4", "45", "45x"], days, "15")).toBe(15);
+    expect(type(15, [""], days, "15")).toBe(15);
+    expect(type(15, ["3", "30"], days, "15")).toBe(30);
+    for (const s of ["0", "181", "1.5", "-3"]) expect(days(s).state, s).toBe("bad");
+  });
+  it("the quantity of a line: «12x» gives back what was; zero and empty are no quantity; a decimal comma is read", () => {
+    expect(type("5", ["1", "12", "12x"], parseQuantityAboveZero, "5")).toBe("5");
+    expect(type("5", [""], parseQuantityAboveZero, "5")).toBe("5");
+    expect(type("5", ["0", "0,", "0,5"], parseQuantityAboveZero, "5")).toBe("0.5");
+    expect(parseQuantityAboveZero("0").state).toBe("bad");
+    expect(type("5", [""], parseQuantity, "5", "")).toBe(""); // «nothing has come»
   });
 });
 

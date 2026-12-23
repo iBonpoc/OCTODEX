@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n";
 import { attentionHref, buildAttention, type AttentionItem } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
 import { AttentionRows } from "@/features/AttentionCards";
+import { ExpenseRejected } from "@/features/ExpenseRejected";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
 import { subjectOf, withoutName } from "@/features/attentionPeople";
 import { telHref } from "@/features/contactLinks";
@@ -163,6 +164,7 @@ export default function Triage() {
             </T>
           ) : null}
           {cur.kind === "rejected" ? resave.info : null}
+          <ExpenseRejected r={curRej} />
           {/* #3064/#3065 (DS §7.5): a refused change opens its record by a row «›», the buttons keep one main + «Сбросить» */}
           {cur.kind === "rejected" && canOpen(role, attentionHref(cur)) ? (
             <View testID={`rejected-open-${cur.refId}`}>

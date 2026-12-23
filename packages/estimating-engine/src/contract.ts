@@ -47,6 +47,19 @@ export function progressAmount(contractCents: number, alreadyInvoiced: number, b
   return Math.max(0, Math.min(want, contractCents - alreadyInvoiced));
 }
 
+/**
+ * #5065: a progress invoice typed as a share of the contract, against what is left to bill. A share above the rest is `above` — an error
+ * on the screen, never a quiet cut to the rest (80 % of $3,000 with $1,500 billed went out as $1,500). Each invoice's share is rounded to
+ * a cent, so shares that make 100 % may pass the rest by up to half a cent each (50 % + 50 % of $100.01): that is the rest itself.
+ * `billsBefore` — how many invoices of the contract are out already.
+ */
+export function progressShare(contractCents: number, toInvoiceCents: number, bps: number, billsBefore: number): { cents: number; above: boolean } {
+  const want = roundCents(dec(contractCents).mul(bps).div(10000));
+  const rest = Math.max(0, toInvoiceCents);
+  const above = (want - rest) * 2 > billsBefore + 1;
+  return { cents: above ? 0 : Math.max(0, Math.min(want, rest)), above };
+}
+
 /** What is still owed on one invoice: total − paid, never below 0 (an overpayment owes nothing; PRD 18). The one rule for
  *  the invoice card, the reminder text and the invoice PDF (#1550, rule 8). */
 export const invoiceOwes = (invoice: Pick<InvoiceLike, "totalCents" | "paidCents">): number => Math.max(0, invoice.totalCents - invoice.paidCents);

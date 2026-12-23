@@ -46,7 +46,7 @@ export default function Money() {
   /**
    * Lists B (#2992): an expense is a row of its month's group (rule 12) — the category's icon (a camera when the receipt is in) ·
    * the vendor, «вид · день · работа · кто» · on the right −sum, under it «Без чека» (grey: not a status of the map §5, a fact).
-   * An expense has no screen to open yet: no tap, nothing is written from it.
+   * A tap opens the expense (#2009): to look at the receipt or to correct it.
    */
   const expenseRow = (x: Expense) => {
     const job = x.jobId ? db.jobs.find((j) => j.id === x.jobId) : undefined;
@@ -58,6 +58,7 @@ export default function Money() {
       <GroupRow
         key={x.id}
         testID={`expense-row-${x.id}`}
+        onPress={() => router.push(`/expense/${x.id}`)}
         title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
         // #3018 (founder #3017): 1 — the vendor · the kind; 2 — the work · the client; 3 — «Без чека» · who · the day; the sum on the right
         // #3038: 1 — the vendor + the sum; 2 — the kind · the work · the client; 3 — who; «Без чека» — the icon by the sum

@@ -23,6 +23,8 @@ export function opOnForeignDeal(db: DB, op: Op): boolean {
   if (k.startsWith("job.") || k.startsWith("co.") || k.startsWith("invoice.") || k === "visit.pay" || k === "expense.add") {
     return (k.startsWith("job.") && job(o.id)) || job(o.jobId) || (k.startsWith("invoice.") && (job(invoiceJob(o.id)) || job(invoiceJob(o.invoiceId))));
   }
+  // #2009: an own expense is not moved onto another person's job (its form does not offer one)
+  if (k === "expense.update") return job((o.set as { jobId?: unknown } | undefined)?.jobId);
   if (k === "payment.record") return job(invoiceJob(o.invoiceId));
   if (k === "jobLine.save") return job((o.line as { jobId?: unknown } | undefined)?.jobId);
   if (k === "jobLine.remove" || k === "jobLine.restore") return job(lineJob(o.id));

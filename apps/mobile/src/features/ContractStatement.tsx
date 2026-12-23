@@ -1,17 +1,19 @@
 import { foreignJob } from "@/features/foreignDeal";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
-import { progressAmount } from "@octo/estimating-engine";
+import { progressShare } from "@octo/estimating-engine";
 import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
+import { contractInvoices } from "@/features/contractKind";
 import { jobStatement } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
-import { MoneyField, PctField } from "./fields";
+import { MoneyField, PctField, usePercentWords } from "./fields";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { Button, Segmented, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
@@ -57,6 +59,16 @@ export function ContractStatement({
   const [cents, setCents] = useState(0);
   // #869: the amount field says its text is not a sum or a percent — nothing is billed on the value that stood before
   const [badAmount, setBadAmount] = useState(false);
+  // #5065 (DS §11 п.3): «Выставить» is on — a wrong amount: the press leads to the field
+  const form = useRequiredForm();
+  const [badOver, setBadOver] = useState(false);
+  const percentWords = usePercentWords();
+  const onBadAmount = useRef((bad: boolean, over: boolean) => {
+    setBadAmount(bad);
+    setBadOver(over);
+  }).current;
+  // one press — one invoice: the sheet still takes a second tap while it goes out (Android)
+  const taken = useRef(false);
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
   const job = db.jobs.find((j) => j.id === jobId);
@@ -71,7 +83,12 @@ export function ContractStatement({
   const parts = contractParts(db, jobId);
   const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";
-  const progress = mode === "pct" ? progressAmount(job.amountCents, st.invoiced, bps) : Math.min(cents, st.toInvoice);
+  // #5065: a typed sum or share above what is left to bill is an error at the field, not a quiet cut to the rest (it billed what nobody typed)
+  const share = progressShare(job.amountCents, st.toInvoice, bps, contractInvoices({ invoices }, jobId).length);
+  const aboveRest = !badAmount && (mode === "pct" ? share.above : cents > st.toInvoice);
+  const progress = badAmount || aboveRest ? 0 : mode === "pct" ? share.cents : cents;
+  const aboveText = t("inv.progressAbove", { max: money(st.toInvoice) });
+  const problems = progress > 0 ? [] : [{ id: "progress", text: aboveRest ? aboveText : mode === "pct" ? percentWords(badOver, 10000) : t("num.bad.money") }];
   const q = (msg: string) => (store.online ? msg : t("offline.queued"));
   // #865: an invoice the store refused (above the contract) says so, with no «Отменить»; a second tap on «Выставить
   // остаток» before the screen redraws is not a second invoice and does not replace the first one's «Отменить» (rule 5)
@@ -82,7 +99,15 @@ export function ContractStatement({
     return !!undo;
   };
 
-  const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => setSheet(true) };
+  // #5065: the share the sheet opens with no longer fits (less than half is left) — it opens on «Сумма» with the rest to the cent,
+  // not with a red error at a number nobody typed
+  const openOnRest = () => {
+    if (mode !== "pct" || !share.above) return;
+    setMode("fixed");
+    setCents(st.toInvoice);
+  };
+
+  const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => { taken.current = false; form.clearAll(); openOnRest(); setSheet(true); } };
 
   const row = (label: string, v: number, strong?: boolean, testID?: string, signed?: boolean) => (
     <View testID={testID}>
@@ -173,34 +198,42 @@ export function ContractStatement({
           <Segmented
             full
             value={mode}
-            onChange={setMode}
+            onChange={(m) => {
+              setMode(m);
+              form.clearAll();
+            }}
             testID="statement-progress-mode"
             items={[
               { key: "pct", label: t("ue.depositPct") },
               { key: "fixed", label: t("ue.depositUsd") },
             ]}
           />
-          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={setBadAmount} testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={setBadAmount} testID="statement-progress-usd" />}</View>
+          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} testID="statement-progress-usd" />}</View>
           <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("inv.progressTitle")} />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">
               {t("inv.amount")}
             </T>
-            <T v="title" tabular>
-              {money(progress)}
-            </T>
+            <View testID="statement-progress-sum">
+              <T v="title" tabular>
+                {progress > 0 ? money(progress) : "—"}
+              </T>
+            </View>
           </RowView>
           <Button
             label={t("inv.issue")}
             testID="statement-progress-issue"
             icon="check"
             full
-            disabled={progress <= 0 || badAmount}
-            onPress={() => {
-              issue("progress", progress, title.trim() ? `Progress: ${title.trim()}` : "Progress payment");
-              setSheet(false);
-              setTitle("");
-            }}
+            onPress={() =>
+              form.submit(problems, () => {
+                if (taken.current) return;
+                taken.current = true;
+                issue("progress", progress, title.trim() ? `Progress: ${title.trim()}` : "Progress payment");
+                setSheet(false);
+                setTitle("");
+              })
+            }
           />
         </View>
       </Sheet>
