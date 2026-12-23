@@ -195,6 +195,12 @@ async function walk(browser, BASE, width, theme) {
     note(`главная кнопка оплаты на выезде называется «${await take.last().innerText()}»`);
     const method = btn(/^Payment method/);
     if (await method.count()) note(`способ оплаты на выезде: ${await method.last().getAttribute("aria-label")}, ${await mainAt(method)}`);
+    // с 23.12 способ не выбран заранее («Choose»): касание «Take» без него просит выбрать
+    if (await method.count() && /Choose/.test(await method.last().getAttribute("aria-label"))) {
+      note("способ оплаты на выезде не выбран заранее — выбираю Check");
+      await tap(method);
+      await tap(page.getByRole("menuitem", { name: "Check" }).or(btn("Check")));
+    }
     await tap(take, 1500);
     await shot("visit-paid");
 
@@ -207,6 +213,8 @@ async function walk(browser, BASE, width, theme) {
     note(`на одном экране: «${(await text()).match(/Left \$[\d,.]+/)?.[0]}» и «Left to collect ${(await text()).match(/Left to collect \| (\$[\d,.]+)/)?.[1]}»`);
     await tap(btn(/^Deposit, INV-/), 1500);
     await shot("deposit");
+    // с 23.12 оплата на выезде закрывает и депозит: собирать тогда нечего
+    if (await btn(/^(Collect \$|Take payment)/).count()) {
     await tap(btn(/^(Collect \$|Take payment)/), 1500);
     await shot("take-payment");
     await tap(btn(/^Method/));
@@ -216,6 +224,7 @@ async function walk(browser, BASE, width, theme) {
     await tap(btn("Done"), 1500);
     await shot("deposit-paid");
 
+    } else note("депозит уже оплачен оплатой на выезде");
     step("закрыть работу");
     await tap(btn(/^Back( to |$)/), 1500);
     if (!(await btn("Yes, it's done").count())) { note("после «назад» со счёта нет «Yes, it's done»"); await shot("back-from-invoice"); }
