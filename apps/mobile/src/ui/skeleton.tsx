@@ -7,7 +7,7 @@
 import { useEffect, useReducer, useRef, type ReactNode } from "react";
 import { View, type DimensionValue } from "react-native";
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import { component, font, motion, radius, rhythm, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, font, motion, radius, rhythm, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { skeletonStep, type SkeletonPhase } from "./skeletonRules";
 import { Card, RowView } from "./surfaces";
@@ -139,26 +139,14 @@ function Group({ children, testID }: { children: ReactNode; testID: string }) {
   );
 }
 
-/** «Дальше» (`NowCard`, big): the kicker, the name and «работа · адрес», the three figures, the pair of buttons */
+/** «Дальше» (`NowCard`) in its low form — the kicker and one line, as on a day with no visits: what comes is not known yet, and a
+ *  block that only grows does not pull the screen back up */
 function Next({ testID }: { testID: string }) {
-  const cell = lineBox("title") + lineBox("micro") + space[2] * 2;
   return (
     <View testID={testID}>
       <Card>
         <Line v="micro" w="35%" />
-        <View>
-          <Line v="title" w="55%" />
-          <Line v="caption" w="80%" />
-        </View>
-        <View style={{ flexDirection: "row", gap: space[2], marginTop: space[1] }}>
-          {[0, 1, 2].map((i) => (
-            <Block key={i} flex={1} h={cell} />
-          ))}
-        </View>
-        <View style={{ flexDirection: "row", gap: space[2], marginTop: spaceHalf.tight }}>
-          <Block w={component.statTile.h} h={size.hitMin} />
-          <Block w={component.statTile.h} h={size.hitMin} />
-        </View>
+        <Line v="body" w="70%" />
       </Card>
     </View>
   );

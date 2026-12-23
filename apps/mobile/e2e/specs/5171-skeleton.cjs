@@ -87,11 +87,21 @@ exports.run = async (h) => {
   h.expect(next.y < action.y && action.y < day.y, "«Дальше», «Требует действия», «Сегодня у бригад» in this order");
   h.expect((await count("today-skeleton-tile")) === 4 && Math.abs(tile.height - 100) <= 2, `four low tiles (${tile.height})`);
   await h.shot("home");
+  /** where the blocks stand: «Дальше»'s height and the way from its top to the block under it */
+  const places = async (nextId, underId) => {
+    const [n, u] = [await box(nextId), await box(underId)];
+    return { h: n.height, y: n.y, step: u.y - n.y };
+  };
+  /** the screen does not jump: «Дальше» is as high as the real one of a day with no visits, the block under it stands where it stood */
+  const noJump = (was, is, screen) =>
+    h.expect(Math.abs(was.h - is.h) <= 2 && Math.abs(was.y - is.y) <= 2 && Math.abs(was.step - is.step) <= 2, `«${screen}»: no jump (skeleton ${JSON.stringify(was)}, loaded ${JSON.stringify(is)})`);
+  const officeWas = await places("today-skeleton-next", "today-skeleton-action");
 
-  // 2. the company read
+  // 2. the company read: a day with no visits
   company.release();
   await seen("today-attention").waitFor({ timeout: 8000 });
   await gone("today-skeleton");
+  noJump(officeWas, await places("today-next", "today-attention"), "Главная");
   await h.go("/clients");
   await h.expectText(/Maria Lopez/, "the company's client");
   h.expect((await count("clients-skeleton")) === 0, "no skeleton with data");
@@ -123,6 +133,8 @@ exports.run = async (h) => {
   const [tNext, tasks, tTile] = [await box("visits-skeleton-next"), await box("visits-skeleton-tasks"), await box("visits-skeleton-tile")];
   h.expect(tNext.y < tasks.y && tasks.y < tTile.y && (await count("visits-skeleton-tile")) === 2, "«Дальше», the tasks, two tiles");
   await h.shot("visits");
+  const techWas = await places("visits-skeleton-next", "visits-skeleton-tasks");
   company.release();
   await gone("visits-skeleton");
+  noJump(techWas, await places("visits-next", "visits-attention"), "Мой день");
 };
