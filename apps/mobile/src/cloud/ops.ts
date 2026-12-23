@@ -1296,8 +1296,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         const place = { ...(n.state?.trim() ? { address_state: n.state.trim().toUpperCase() } : {}), ...(n.zip?.trim() ? { address_zip: n.zip.trim() } : {}) };
         await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: n.address || n.city || "—", address_city: n.city || "—", ...place, stories: 1 }));
       }
-      await run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
-      return wake();
+      // only a lead with no client or with this one; nothing changed — nobody is woken
+      const { data: got } = await read(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).or(freeOrHis(op.customerId)).select("id"));
+      if (Array.isArray(got) && got.length) await wake();
+      return;
     }
     case "lead.convert": {
       if (op.needCustomer) await createCustomer(c, op, "active");

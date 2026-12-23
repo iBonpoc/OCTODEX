@@ -114,14 +114,14 @@ const SUBJECT_PATH: Record<Task["subjectType"], string> = { lead: "/lead", custo
 export const rejectedLabel = (r: Pick<RejectedOp, "what" | "labelKey">): DictKey => (r.labelKey ?? `att.rejected.${r.what}`) as DictKey;
 
 /** what to do about a refused change: «Открыть» → «Подключить» for who may open where it leads, else «ask the owner» */
-export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: RejectedOp["kind"]; reason?: RejectedOp["reason"]; estimateEdit?: RejectedOp["estimateEdit"] }, role: Role, mayCopy = true): DictKey =>
+export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: RejectedOp["kind"]; labelKey?: string; reason?: RejectedOp["reason"]; estimateEdit?: RejectedOp["estimateEdit"] }, role: Role, mayCopy = true): DictKey =>
   // #2657: the edits are kept right here — copy or reset them (not «open the estimate»: its edits are not there); who may not make the
   // copy (a tech where he is not assigned, #2674 Б2′) is told the office does
   r.reason === "estimate_signed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.choice.why" : "est.rej.choice.whyOffice") :
   // #795: another phone saved or sent it first — the edits kept here the same way
   r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.changed.why" : "est.rej.changed.whyOffice") :
   // #5152: the estimate is not on the server, all of it is kept here; no client or address to put it to — how to get one
-  r.reason === "estimate_not_saved" && r.estimateEdit ? (mayCopy ? "est.rej.notSaved.why" : role === "tech" ? "est.rej.notSaved.whyOffice" : "est.rej.notSaved.whyPlace") :
+  r.reason === "estimate_not_saved" && r.estimateEdit ? (mayCopy ? (r.labelKey === "est.rej.editsNotSaved" ? "est.rej.editsNotSaved.why" : "est.rej.notSaved.why") : role === "tech" ? "est.rej.notSaved.whyOffice" : "est.rej.notSaved.whyPlace") :
   // a refusal we can explain: its own words (outboxRejected REJECT_REASONS)
   r.reason ? rejectReasonKey(r.reason, r.kind) :
   // settings changed by someone else first: not «the module is off» — read again, make the change again (review #374 №3)

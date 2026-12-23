@@ -156,13 +156,13 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
   // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»
   const changed = op.k === "estimate.save" && hint === "row_version_conflict";
-  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged")) {
+  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted")) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
     };
     // #5152: one card per estimate (each save carries the whole of it); a new one is not on the server — its lead or client opens
-    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
+    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
     return changed
       ? { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.changedMeanwhile", reason: "estimate_changed_meanwhile", estimateEdit }
       : { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason: "estimate_signed_meanwhile", estimateEdit };
@@ -186,7 +186,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
   // #3639: a tech's late estimate or measurement on a property deleted meanwhile (22023 property_deleted): a card says why
-  if ((op.k === "estimate.add" || op.k === "estimate.save") && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
+  if (op.k === "estimate.add" && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   if (op.k === "module.op" && reason === "property_deleted") return { ...base, what: "module", href: `/module/${op.module}/draw`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   // «Доп. работы» are money: any refusal is a card on the job, never dropped silently (rule 6); a known reason says why
   // (a delete of a change order the server never had — 42501 «no such change order» — is gone already: no card)

@@ -6,6 +6,7 @@
  * Pure: test/rejectedEstimateCopy.test.ts.
  */
 import { reIdDoc } from "@/features/estimateDoc";
+import { joinAddress } from "@/features/addressLine";
 import { canServe } from "@/features/clients";
 import type { DB, EstimateDoc, ID } from "./types";
 
@@ -22,26 +23,21 @@ export interface RejectedEstimateEdit {
 }
 
 /**
- * #5152: where the copy of a refused estimate goes. Its own client and address when both are there; else (the lead's link was refused:
- * the address was never made, or the client was merged) — the client the lead has now, else the edits' own, at the lead's address or the
- * client's first. No such client, no address, or «не обслуживаем» — null: the edits stay on the card until there is one.
+ * #5152: where the copy of a refused estimate goes. The lead has a client on the server — only to him (never his lead's estimate at another
+ * client); no client — to the edits' own (merged — the card that is kept). The address: the edits' own, else the lead's, else the client's
+ * first — the window names it. No such client, no address, or «не обслуживаем» — null: the edits stay on the card until there is one.
  */
-export function copyPlaceOf(db: Pick<DB, "customers" | "properties" | "leads">, edit: Pick<RejectedEstimateEdit, "customerId" | "propertyId" | "leadId">): { customerId: ID; propertyId: ID; name: string } | null {
-  // merged — the card that is kept
+export function copyPlaceOf(db: Pick<DB, "customers" | "properties" | "leads">, edit: Pick<RejectedEstimateEdit, "customerId" | "propertyId" | "leadId">): { customerId: ID; propertyId: ID; name: string; address: string } | null {
   const live = (id: ID | undefined, left = 5): DB["customers"][number] | undefined => {
     const c = id ? db.customers.find((x) => x.id === id) : undefined;
     return c?.mergedIntoId && left > 0 ? live(c.mergedIntoId, left - 1) : c;
   };
-  const place = (customerId: ID | undefined, want: (ID | undefined)[]) => {
-    const c = live(customerId);
-    if (!c || !canServe(db, c.id)) return null;
-    const mine = db.properties.filter((p) => p.customerId === c.id);
-    const p = want.map((id) => mine.find((x) => x.id === id)).find(Boolean) ?? mine[0];
-    return p ? { customerId: c.id, propertyId: p.id, name: c.name } : null;
-  };
-  if (db.properties.some((p) => p.id === edit.propertyId && p.customerId === live(edit.customerId)?.id)) return place(edit.customerId, [edit.propertyId]);
   const lead = db.leads.find((l) => l.id === edit.leadId);
-  return place(lead?.customerId, [lead?.propertyId]) ?? place(edit.customerId, [edit.propertyId]);
+  const c = live(lead?.customerId ?? edit.customerId);
+  if (!c || !canServe(db, c.id)) return null;
+  const mine = db.properties.filter((p) => p.customerId === c.id);
+  const p = mine.find((x) => x.id === edit.propertyId) ?? mine.find((x) => x.id === lead?.propertyId) ?? mine[0];
+  return p ? { customerId: c.id, propertyId: p.id, name: c.name, address: joinAddress(p.address, p.place?.city || p.city.split(",")[0]) ?? "" } : null;
 }
 
 export function copyOfRejectedEstimate(edit: RejectedEstimateEdit, newId: () => string): Omit<RejectedEstimateEdit, "costs"> {

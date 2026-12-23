@@ -2321,7 +2321,7 @@ export function StoreProvider({
         // #5152: the client or the address of the edits may not be on the server (a refused link of a lead) — where the copy goes instead
         const place = rec.reason === "estimate_not_saved" ? copyPlaceOf(dbRef.current, rec.estimateEdit) : rec.estimateEdit;
         if (!place) return null;
-        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, customerId: place.customerId, propertyId: place.propertyId }, uid);
+        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid);
         const estimateId = uid();
         const saved = store.saveEstimate({ id: estimateId, ...copy });
         // not made (no right here): the card stays, it is the only place the edits are

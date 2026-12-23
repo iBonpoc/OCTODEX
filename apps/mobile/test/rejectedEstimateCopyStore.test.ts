@@ -79,7 +79,7 @@ function company(): DB {
   const d = makeSeed();
   const c = d.customers[0]!;
   void c;
-  return { ...d, me: "u1" };
+  return { ...d, me: "u1", costsVisible: true } as DB;
 }
 async function signedIn(over: Partial<DB> = {}): Promise<Root<P>> {
   Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });

@@ -39,9 +39,10 @@ export function useRejectedEstimateChoice(): { dialog: ReactNode; can: (r: Rejec
     // the estimate the card is about (href `/estimate/<id>`): the day the client signed, and its number for the copy's toast (Ж7)
     const est = db.estimates.find((e) => r.href.endsWith(`/${e.id}`));
     const at = est?.approval?.at;
-    const q = signedMeanwhileAsk((k, p) => t(k as never, p as never), at ? day(at) : "", r.reason === "estimate_changed_meanwhile", r.reason === "estimate_not_saved" && r.estimateEdit ? copyPlaceOf(db, r.estimateEdit)?.name : undefined);
+    const to = r.reason === "estimate_not_saved" && r.estimateEdit ? copyPlaceOf(db, r.estimateEdit) : null;
+    const q = signedMeanwhileAsk((k, p) => t(k as never, p as never), at ? day(at) : "", r.reason === "estimate_changed_meanwhile", to ? { ...to, edits: r.labelKey === "est.rej.editsNotSaved" } : undefined);
     return chooseSignedMeanwhile(ask, q, r, () => ({ ...latest.current(), signedNumber: est?.number }));
   };
-  const label = (r: RejectedOp) => t(r.reason === "estimate_not_saved" ? "est.rej.notSaved.open" : "est.rej.choice.open");
+  const label = (r: RejectedOp) => t(r.labelKey === "est.rej.notSaved" ? "est.rej.notSaved.open" : "est.rej.choice.open");
   return { dialog, can, mayCopy, label, choose };
 }

@@ -17,15 +17,15 @@ export const canChooseSignedMeanwhile = (r: RejectedOp, mayMake: boolean): boole
 
 
 /** the question; `signedOn` is the day the client signed (formatted by the caller; none known — the title says it without a day) */
-export function signedMeanwhileAsk(t: (key: string, params?: Record<string, unknown>) => string, signedOn: string, changed = false, notSavedTo?: string): ConfirmAsk {
+export function signedMeanwhileAsk(t: (key: string, params?: Record<string, unknown>) => string, signedOn: string, changed = false, notSaved?: { name: string; address: string; edits: boolean }): ConfirmAsk {
   return {
     testID: "rej-choice",
-    // #5152: not on the server at all — the window names the client the new draft goes to (it may be another one)
+    // #5152: not on the server at all — the window names the client and the address the new draft goes to (it may be another one)
     // #795: another phone saved or sent it first — not the client's signature
-    title: notSavedTo ? t("est.rej.notSaved") : changed ? t("est.rej.changed.title") : signedOn ? t("est.rej.choice.title", { date: signedOn }) : t("est.rej.choice.titleNoDate"),
-    text: notSavedTo ? t("est.rej.notSaved.text", { name: notSavedTo }) : t(changed ? "est.rej.changed.text" : "est.rej.choice.text"),
+    title: notSaved ? t(notSaved.edits ? "est.rej.editsNotSaved" : "est.rej.notSaved") : changed ? t("est.rej.changed.title") : signedOn ? t("est.rej.choice.title", { date: signedOn }) : t("est.rej.choice.titleNoDate"),
+    text: notSaved ? t(notSaved.edits ? "est.rej.editsNotSaved.text" : "est.rej.notSaved.text", { name: notSaved.name, address: notSaved.address }) : t(changed ? "est.rej.changed.text" : "est.rej.choice.text"),
     actions: [
-      { key: SIGNED_MEANWHILE_KEYS.copy, label: t(notSavedTo ? "est.rej.notSaved.copy" : "est.rej.choice.copy"), tone: "primary", testID: "rej-choice-copy" },
+      { key: SIGNED_MEANWHILE_KEYS.copy, label: t(notSaved && !notSaved.edits ? "est.rej.notSaved.copy" : "est.rej.choice.copy"), tone: "primary", testID: "rej-choice-copy" },
       { key: SIGNED_MEANWHILE_KEYS.reset, label: t("est.rej.choice.reset"), testID: "rej-choice-reset" },
       { key: SIGNED_MEANWHILE_KEYS.later, label: t("est.rej.choice.later"), tone: "cancel", testID: "rej-choice-later" },
     ],

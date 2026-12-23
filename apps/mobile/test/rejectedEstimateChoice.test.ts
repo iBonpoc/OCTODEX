@@ -154,10 +154,14 @@ describe("Б2′: право на копию — по назначению, а �
     expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/puede hacer/);
   });
   it("#5152: сметы на сервере нет — окно говорит, у какого клиента будет черновик; ни слова про «копию» и «правки другого»; некуда — подсказка, как исправить", () => {
-    const t = (k: string, p?: Record<string, unknown>) => (ru as Record<string, string>)[k]!.replace("{name}", String(p?.name ?? ""));
-    const q = signedMeanwhileAsk(t, "", false, "Sarah Mitchell");
+    const t = (k: string, p?: Record<string, unknown>) => (ru as Record<string, string>)[k]!.replace("{name}", String(p?.name ?? "")).replace("{address}", String(p?.address ?? ""));
+    const q = signedMeanwhileAsk(t, "", false, { name: "Sarah Mitchell", address: "1 Main St, Reno", edits: false });
     expect(q.title).toBe("Смета не сохранена на сервере");
-    expect(q.text).toContain("Sarah Mitchell");
+    expect(q.text).toContain("Sarah Mitchell, адрес: 1 Main St, Reno");
+    // правка сметы, которая на сервере есть: она на месте, пропали бы только правки
+    const e = signedMeanwhileAsk(t, "", false, { name: "Sarah Mitchell", address: "1 Main St, Reno", edits: true });
+    expect([e.title, e.actions[0]!.label]).toEqual(["Правки сметы не сохранены на сервере", "Сделать копию с правками"]);
+    expect(e.text).toContain("прежняя смета не изменилась");
     expect(q.actions[0]).toMatchObject({ key: "copy", label: "Сделать черновик", tone: "primary" });
     const r = { what: "estimate", href: "/lead/l1", reason: "estimate_not_saved", estimateEdit: {} } as never;
     expect(canChooseSignedMeanwhile(r, true)).toBe(true);

@@ -5557,7 +5557,10 @@ export const en: Dict = {
   "est.rej.notSaved.why": "Everything you entered is kept here. Make a new draft from it.",
   "est.rej.notSaved.whyPlace": "Everything you entered is kept here. Add an address to the client or lift the “Do not service” mark, then you can make a new draft from it.",
   "est.rej.notSaved.whyOffice": "Everything you entered is kept on this phone. To make a draft from it, ask the office to assign you to this property.",
-  "est.rej.notSaved.text": "Everything you entered is kept on this phone. The new draft will belong to {name}.",
+  "est.rej.notSaved.text": "Everything you entered is kept on this phone. The new draft will belong to {name}, address: {address}.",
+  "est.rej.editsNotSaved": "The estimate edits are not saved on the server",
+  "est.rej.editsNotSaved.why": "Your edits are kept here, they are not in the estimate. Make a copy from them or discard them.",
+  "est.rej.editsNotSaved.text": "Your edits are kept on this phone, the estimate itself has not changed. The copy is a new draft with your edits for {name}, address: {address}.",
   "est.rej.notSaved.open": "Make a draft…",
   "est.rej.notSaved.copy": "Make a draft",
   // visit payment refused by the server (#857 О1) — the tech hands it to the office

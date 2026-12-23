@@ -5557,7 +5557,10 @@ export const es: Dict = {
   "est.rej.notSaved.why": "Todo lo que escribió está guardado aquí. Haga con ello un nuevo borrador.",
   "est.rej.notSaved.whyPlace": "Todo lo que escribió está guardado aquí. Agregue una dirección al cliente o quite la marca «No atender» y podrá hacer un nuevo borrador.",
   "est.rej.notSaved.whyOffice": "Todo lo que escribió está guardado en este teléfono. Para hacer un borrador, pida a la oficina que le asigne esta propiedad.",
-  "est.rej.notSaved.text": "Todo lo que escribió está guardado en el teléfono. El nuevo borrador será del cliente {name}.",
+  "est.rej.notSaved.text": "Todo lo que escribió está guardado en el teléfono. El nuevo borrador será del cliente {name}, dirección: {address}.",
+  "est.rej.editsNotSaved": "Los cambios del presupuesto no se guardaron en el servidor",
+  "est.rej.editsNotSaved.why": "Sus cambios están guardados aquí, no están en el presupuesto. Haga una copia con ellos o descártelos.",
+  "est.rej.editsNotSaved.text": "Sus cambios están guardados en el teléfono, el presupuesto anterior no cambió. La copia es un nuevo borrador con sus cambios para {name}, dirección: {address}.",
   "est.rej.notSaved.open": "Hacer un borrador…",
   "est.rej.notSaved.copy": "Hacer un borrador",
   // visit payment refused by the server (#857 О1) — the tech hands it to the office

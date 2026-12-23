@@ -115,7 +115,12 @@ describe("#5152: two phones link one lead at once", () => {
     await applyOp({ ...link, activate: undefined }, "co-1", "u-1");
     expect(customers()).toEqual([]);
   });
-  it("a server before the function: the same, after the lead", async () => {
+  it("a server before the function: the lead taken by another stays his and nobody is woken; written — the same, after the lead", async () => {
+    await applyOp({ ...link }, "co-1", "u-1");
+    expect(calls.map((x) => x.table)).toEqual(["leads"]);
+    expect(calls[0]!.where).toContainEqual(["or", "customer_id.is.null,customer_id.eq.c-1"]);
+    calls.length = 0;
+    rowNow = { leads: [{ id: "l-1" }] };
     await applyOp({ ...link }, "co-1", "u-1");
     expect(calls.map((x) => x.table)).toEqual(["leads", "customers"]);
   });
