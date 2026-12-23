@@ -693,6 +693,7 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
     "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
     "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
     "ui/unsavedAsk.tsx": 1, // stays: the one unsaved question has three answers in a column (HIG Alerts, DS Б1 / §7.5; #4661 PR-3)
+    "ui/iconRow.tsx": 1, // stays: an object's row of actions is a wrapping ROW from the left edge, not a column (DS §12.2а п.8, founder 23.12, #5105)
     "ui/dateField.tsx": 1, // the quick days «Сегодня · Завтра · Без даты» are a choice, not actions — goes when they become ChoiceChips
   };
   type N = import("typescript").Node;

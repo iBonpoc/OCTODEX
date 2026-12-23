@@ -22,6 +22,14 @@ exports.run = async (h) => {
 
   await h.go("/client/c1");
   await expectOneAccent(h, "client card");
+  // DS §12.2а п.8 (founder 23.12, #5105): «Изменить» is a button of the row — the icon and the word side by side, from the left edge
+  const edit = await vis("client-act-edit").boundingBox();
+  const word = await vis("client-act-edit").getByText("Изменить", { exact: true }).boundingBox();
+  const row = await vis(`${S}-actions`).boundingBox();
+  const want = h.layout.width < 820 ? 40 : 36;
+  h.expect(Math.round(edit.height) === want, `the row's button is ${want} high (${edit.height})`);
+  h.expect(Math.abs(edit.x - row.x) < 1, `the row starts at the left edge (${edit.x} / ${row.x})`);
+  h.expect(word.x - edit.x > 24 && Math.abs(word.y + word.height / 2 - (edit.y + edit.height / 2)) < 3, `the icon, then the word, on one line (${word.x - edit.x})`);
   // #2626 п.2: the money card shows one job's figures («Оплачено» of that job); only the client's total is «Оплачено всего»
   const now = (await vis("client-sum").innerText()).replace(/\s+/g, " ");
   h.expect(/Bathroom remodel · осталось получить/.test(now) && /Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `the money card: the job's own «Оплачено» (${now.slice(0, 160)})`);

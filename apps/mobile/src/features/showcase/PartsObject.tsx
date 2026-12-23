@@ -1,7 +1,7 @@
 /**
  * Showcase section «Объект: шапка и действия» (Детали экранов): ObjectHeader (shut / open by «⌄» or a swipe), IconRow `row` / `inline`,
  * MainStep (in the content; «вторая + главная»; «итог + кнопка»; «контурная» — `main.outline`), SummaryLine, Collapsible; wave 3:
- * AccessNote (code; held back + pinned), ViewSteps (the visit's steps), IconRow with two-line captions. The compact bar
+ * AccessNote (code; held back + pinned), ViewSteps (the visit's steps), IconRow with long words (they wrap to the next line). The compact bar
  * `ObjectHeaderBar` is not shown: no screen uses it yet (#3571, registry UI_UNUSED).
  * Names and sums — demo data.
  */
@@ -54,7 +54,7 @@ export function PartsObject() {
     act("more", "more", t("ds.proto.more")),
   ];
   const inline: IconRowItem[] = [act("in-call", "phone", t("ds.proto.call")), act("in-sms", "message", t("ds.proto.sms"))];
-  // wave 3 (и): long captions take two lines under the circle, never «…»
+  // long words: the buttons that do not fit go to the next line, never «…»
   const longRow: IconRowItem[] = [
     act("w-call", "phone", t("ds.proto.call")),
     act("w-remind", "bell", t("ds.proto.remind")),
@@ -91,7 +91,7 @@ export function PartsObject() {
         labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) }}
       />
       <IconRow testID="showcase-icon-row" actions={row} />
-      {/* #4435 (DS §12.2а п.8): an object's row of one action («Изменить», the first) starts at the left edge, its own 64 — not a lone circle in the middle */}
+      {/* DS §12.2а п.8: an object's row of one action («Изменить», the first) stands at the left edge */}
       <IconRow testID="showcase-icon-row-one" actions={[act("one", "pencil", t("ds.proto.edit"))]} />
       {/* #4015: the one head's parts 3 and 4 — the contact row (call · SMS · route; the row opens the person) and the summary (the sum
           once, the steps as a pair the whole width: the second left, the main right) */}

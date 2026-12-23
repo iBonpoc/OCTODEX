@@ -41,7 +41,9 @@ const BRAND_MARKS = { google: require("../../assets/brand/google-g.png") } as co
 /** `outline` (review 27.11, #2935 п.3): no fill, a `hairline` edge in `dash` (≥ 3:1 on the bar's cell `surf2` and on the screen, contrast.test.ts),
  *  `ink` words — the second step beside the yellow one where the ground is itself `surf2` (the estimate bar's «Готово» by «Отправить»):
  *  a `secondary` there is the bar's own colour and reads as a bare word */
-type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+/** `plain` (DS §12.2а п.8, #5105): a cell of the card's tone (`surf` + the top highlight) with `ink` words — the object's row of
+ *  actions («Изменить · PDF»): a permanent action, not a step, so no accent */
+type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "plain";
 export function Button({
   label,
   onPress,
@@ -54,6 +56,8 @@ export function Button({
   style,
   accessibilityLabel,
   selected,
+  expanded,
+  accessibilityHint,
   testID,
   grow,
   shrink,
@@ -85,6 +89,10 @@ export function Button({
   variant?: BtnVariant;
   /** a quick choice that is the chosen one (DateField's «Завтра»): read as pressed / selected */
   selected?: boolean;
+  /** the button opens a panel under it («Связано»): the pressed look (`surf3`) while open, VoiceOver «развёрнуто» */
+  expanded?: boolean;
+  /** VoiceOver: why it cannot be done */
+  accessibilityHint?: string;
   /** "bar": a button of the pinned action bar (DS §8.9) — 44 high, a label in two lines grows it instead of being cut */
   size?: "sm" | "md" | "phone" | "bar";
   icon?: IconKey;
@@ -115,7 +123,7 @@ export function Button({
   const off = !!idle && variant === "primary";
   const bg = off
     ? c.surf2
-    : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
+    : variant === "primary" ? c.acc : variant === "plain" ? (expanded ? c.surf3 : c.surf) : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
   const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : c.ink;
   return (
     <Press
@@ -127,6 +135,8 @@ export function Button({
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : shrink ? { flexShrink: 1, minWidth: 0 } : undefined}
       accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
+      {...(expanded !== undefined ? ({ accessibilityState: { expanded, disabled: !!disabled }, "aria-expanded": expanded } as object) : null)}
       accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
       {...(busy.phase !== "idle" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
@@ -135,6 +145,8 @@ export function Button({
           minHeight: h,
           paddingHorizontal: space[4],
           borderRadius: radius.button,
+          // `plain` — narrower sides (and the small icon): three actions of a row stand in one line on 390 (DS §12.2а п.8)
+          ...(variant === "plain" ? { paddingHorizontal: space[3] } : null),
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: bg,
           // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
@@ -145,6 +157,8 @@ export function Button({
             ? accEdgeFrame(c, highContrast)
             : variant === "outline"
               ? { borderWidth: component.hairline, borderColor: c.dash }
+              : variant === "plain"
+              ? { borderWidth: 0, borderTopWidth: component.hairline, borderTopColor: c.hl }
               : { borderWidth: 0, borderColor: "transparent" }),
           flexDirection: "row",
           alignItems: "center",
@@ -159,7 +173,7 @@ export function Button({
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
       {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
         <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
-          <Icon name={icon} s={component.button.glyph} color={fg} />
+          <Icon name={icon} s={variant === "plain" ? sizes.iconSm : component.button.glyph} color={fg} />
         </View>
       ) : mark ? (
         <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0, opacity: spinner ? 0 : 1 }} accessibilityIgnoresInvertColors />
