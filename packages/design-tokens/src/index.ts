@@ -175,6 +175,9 @@ export const motion = {
   /** app-only: «Отменить» on a toast ignores taps this long after it shows — the second tap of a double tap
    *  must not undo what the first one made (reduced motion shows the toast at once, under the finger) */
   toastArmMs: 300,
+  /** app-only (DS §14.1, #5132): a tab press waits for the native side, and the stack stays without its slide, no longer than this, ms —
+   *  a guard, not a length anyone sees (both usually end within a frame or two) */
+  tabJumpGuardMs: 1000,
   /** app-only (DS Б8, #2214): toasts stand in a stack of at most this many, the newest on top; a fourth pushes the oldest out */
   toastStack: 3,
   /** app-only (spec 24 A4): delay between columns / bars growing one after another */

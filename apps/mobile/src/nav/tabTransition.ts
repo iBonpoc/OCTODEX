@@ -1,15 +1,6 @@
-import { motion } from "@octo/design-tokens";
-
 /**
- * How the bottom-bar sections change (founder 07.11: «Главная, План, Сообщения — без анимации, остальные выезжают
- * сбоку»; docs/specs/28 §: «смена раздела — мягкое появление, переход вглубь — выезд сбоку»).
- * A tab change is a short fade (motion.durFast); «Уменьшить движение» — no animation. Pushed screens keep the native
- * slide with the back swipe (app/_layout.tsx Stack, unchanged).
+ * The bottom tabs (and the side menu) change at once — no fade, no slide, on every device and with any motion setting
+ * (founder's decision #3215, #3383; DS §14.1; #5132). A press on a tab whose screen lives in the root Stack
+ * («Деньги», a module's tab) goes the same way through nav/tabJump.ts.
  */
-export function tabTransition(reduceMotion: boolean) {
-  if (reduceMotion) return { animation: "none" as const };
-  return {
-    animation: "fade" as const,
-    transitionSpec: { animation: "timing" as const, config: { duration: motion.durFast } },
-  };
-}
+export const tabTransition = { animation: "none" } as const;

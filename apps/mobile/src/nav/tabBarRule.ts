@@ -190,6 +190,12 @@ export function moduleTabUnder(state: NavState, tabs: readonly { tabId: string; 
   return tabs.find((tb) => tb.href === `/module/${String(p.key)}/${String(p.screen)}`)?.tabId;
 }
 
+/** the route on top of the app's own stack; unknown — undefined */
+export function appStackTop(state: NavState): { name: string; params?: object } | undefined {
+  const s = appStack(state);
+  return s?.routes?.[s.index ?? s.routes.length - 1];
+}
+
 /** the app's own stack (app/_layout: the one that has «(tabs)»), or undefined */
 function appStack(state: NavState): NavState {
   for (let s = state, depth = 0; s && depth < 4; depth++) {
