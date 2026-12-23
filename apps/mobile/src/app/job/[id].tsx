@@ -593,7 +593,7 @@ export default function JobScreen() {
                 <GroupRow
                   lead={{ icon: "receipt" }}
                   title={`${t("cn.title")} ${n.number}`}
-                  value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
+                  value={moneyWhole(n.status === "open" ? creditLeft(n) : n.refundPendingCents || n.amountCents)}
                   status={((c) => ({ status: c.status, label: t(c.label) }))(creditNoteChip(n))}
                   statusBelow
                   chevron

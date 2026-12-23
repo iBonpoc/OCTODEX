@@ -46,8 +46,11 @@ function everywhere(db: DB, co: ChangeOrder, waiting = false, withPage = true) {
   // the page is the server's: it never has a plus whose invoice is on its way (the demo's copy of it would not tell)
   // the same figures; the page may not know whether an EARLIER note was refunded or applied — then its word names both, never the wrong one
   if (withPage) {
-    expect(page.pay).toEqual({ ...card.pay, gone: page.pay!.gone });
-    expect(["any", card.pay!.gone]).toContain(page.pay!.gone);
+    const { gone, goneCents } = page.pay!;
+    expect(page.pay).toEqual({ ...card.pay, gone, goneCents });
+    expect(["any", card.pay!.gone]).toContain(gone);
+    // the page may also not say it at all (credit of it cannot be told from another job's), never another sum
+    expect([0, card.pay!.goneCents]).toContain(goneCents);
   }
   const total = card.rows.at(-1)!.cents;
   const four = { contract: total, paid: card.pay!.paidCents, credit: card.pay!.creditCents, remaining: card.pay!.leftCents };
@@ -180,7 +183,7 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     const fin = inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 });
     const one = change({ amountCents: -20_000 });
     const two = change({ id: "co2", seq: 2, amountCents: -10_000, approvedAt: "2026-11-21T00:00:00Z" });
-    const want = { paidCents: 100_000, creditCents: -30_000, leftCents: 0, creditDueCents: 10_000, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false, goneCents: expect.any(Number), gone: expect.any(String) };
+    const want = { paidCents: 100_000, creditCents: -30_000, leftCents: 0, creditDueCents: 10_000, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false, goneCents: 0, gone: "any" };
     const off = world({ jobs: [job({ amountCents: 70_000 })], invoices: [fin], changeOrders: [one, two] });
     expect(payOf(off, two)).toEqual(want);
     everywhere(off, two);
@@ -193,7 +196,7 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     const fin = inv({ kind: "final", totalCents: 100_000, paidCents: 100_000, paidAt: "2026-11-10T00:00:00Z" });
     const plus = change({ id: "co2", seq: 2, amountCents: 20_000, approvedAt: "2026-11-21T00:00:00Z" });
     const off = world({ jobs: [job({ amountCents: 100_000 })], invoices: [fin], changeOrders: [change({ amountCents: -20_000 }), plus] });
-    expect(payOf(off, plus)).toEqual({ paidCents: 100_000, creditCents: -20_000, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false, goneCents: expect.any(Number), gone: expect.any(String) });
+    expect(payOf(off, plus)).toEqual({ paidCents: 100_000, creditCents: -20_000, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false, goneCents: 0, gone: "any" });
     // С42: the minus' own card: as credit, not «taken off what is not billed yet»
     expect(changeOrderJobTotal(off, off.changeOrders![0]!, en, "office", TODAY)!.way).toMatchObject({ kind: "credit" });
     expect(jobFigures(off.jobs[0]!, off)).toMatchObject({ credit: -20_000, remaining: 20_000, coming: 20_000 });

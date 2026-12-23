@@ -147,6 +147,16 @@ describe("unit:creditNoteWay5144 — what is left of the earlier notes (#5139)",
     expect(pay({}, {})[0]).toBe(0);
     expect(pay({ refundedCents: 30_000 }, { refundedCents: 10_000 })).toEqual([40_000, "refunded"]);
   });
+  it("another job's credit paid here, or no note at all — nothing is said of what is gone (it would name a wrong sum)", () => {
+    const { db, co } = world();
+    db.invoices[0]!.creditedCents = 4_000;
+    db.creditApplications = [{ id: "a", creditNoteId: "of-another-job", invoiceId: "f", amountCents: 4_000, createdAt: "" }];
+    expect(changeOrderJobTotal(db, co, t)!.pay).toMatchObject({ goneCents: 0, creditDueCents: 10_000, earlierDueCents: 15_000 });
+    const none = world();
+    none.db.creditNotes = [];
+    none.db.changeOrders = none.db.changeOrders!.map((c) => ({ ...c, amountCents: Math.abs(c.amountCents) }));
+    expect(changeOrderJobTotal(none.db, none.db.changeOrders[1]!, t)!.pay?.goneCents ?? 0).toBe(0);
+  });
   it("waiting: the lines add up with what its approval would add", () => {
     const { db, co } = world("sent");
     const p = changeOrderJobTotal(db, co, t)!.pay!;
@@ -173,6 +183,8 @@ describe("unit:creditNoteWay5144 — what is left of the earlier notes (#5139)",
     expect(pay({ credit_notes_left_cents: 15_000 })).toMatchObject({ creditDueCents: 10_000, earlierDueCents: 15_000, creditCents: -40_000, leftCents: 0, goneCents: 15_000, gone: "any" });
     expect(pay({ credit_notes_left_cents: 15_000, credit_notes_left_next: true })).toMatchObject({ earlierDueCents: 15_000, earlierNext: true });
     expect(pay({}).earlierDueCents).toBe(0);
+    // an older server: the earlier note may all still wait — «already refunded» is not said
+    expect(pay({}).goneCents).toBe(0);
     expect(pay({ credit_notes_left_cents: "junk" }).earlierDueCents).toBe(0);
     expect(pay({ credit_notes_left_cents: 99_000 }).earlierDueCents).toBe(30_000);
   });

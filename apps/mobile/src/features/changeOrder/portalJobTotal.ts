@@ -4,6 +4,7 @@
  * data the one model reads, then the same `changeOrderJobTotal` as the PDF and the card, in the client's words. The server
  * gives no ids: change orders are told by their seq, invoices by their place. Pure: test/portalJobTotal.test.ts.
  */
+import { sumCents } from "@octo/estimating-engine";
 import type { ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import type { ChangeOrder, DB } from "@/data/types";
 import type { DictKey } from "@/i18n";
@@ -73,11 +74,19 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
     })),
     // refunded or credited — the model reads only what is left
     creditNotes: credit.map(({ usedCents, refundedCents = 0, ...n }) => ({ ...n, customerId: "", taxCents: 0, refundedCents, appliedCents: usedCents - refundedCents, status: "open", createdAt: "" })),
+    // more credit on the job's invoices than its own note gave: of the earlier notes or of another job — the page cannot tell, so it does
+    // not say what became of the rest
+    creditApplications: sumCents(invoices.map((i) => i.creditedCents)) > (d.status === "approved" ? (d.creditNote?.appliedCents ?? 0) : 0)
+      ? invoices.filter((i) => i.creditedCents > 0).map((i) => ({ id: `portal-ca-${i.id}`, creditNoteId: "portal-other", invoiceId: i.id, amountCents: i.creditedCents, createdAt: "" })) : [],
     pendingPayments: invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
   } as unknown as DB;
   const v = changeOrderJobTotal(db, co, t, "client", raw.companyToday);
   // the server gives one sum of the earlier notes, not whether it was refunded or applied: the word names both
-  if (v?.pay && v.pay.goneCents > 0 && raw.creditNotesCents > (raw.creditNotesLeftCents ?? 0)) v.pay.gone = "any";
+  if (v?.pay && v.pay.goneCents > 0) {
+    // an older server: what is left of them is not known — nothing is said (they may all still wait)
+    if (raw.creditNotesCents > 0 && raw.creditNotesLeftCents === undefined) v.pay.goneCents = 0;
+    if (v.pay.goneCents === 0 || raw.creditNotesCents > (raw.creditNotesLeftCents ?? 0)) v.pay.gone = "any";
+  }
   // its own invoice not on the list: the number the server named
   if (v?.way && v.way.kind === "new" && !v.way.pending && !v.way.number && raw.billedInvoiceNumber) return { ...v, way: { ...v.way, number: raw.billedInvoiceNumber } };
   return v;

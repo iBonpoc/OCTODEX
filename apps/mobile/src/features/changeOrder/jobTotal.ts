@@ -8,7 +8,7 @@
 import { sumCents } from "@octo/estimating-engine";
 import type { ChangeOrder, DB, ID } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import { creditWord, jobCreditCents, jobMoney, missingCredit } from "@/features/contractKind";
+import { contractInvoices, creditWord, jobCreditCents, jobMoney, missingCredit } from "@/features/contractKind";
 import { creditLeft } from "@/features/payments/creditNote";
 import { changeOrderTotal, type ContractPart } from "./contractParts";
 import { approvalNow, changeOrderPayWay, type PayWay } from "./payWay";
@@ -84,11 +84,15 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
   const othersLeft = sumCents(others.map(creditLeft));
   // as the job's own word (owedByJob): «в следующий счёт» only when it is chosen for all of it, nothing still on its way
   const othersNext = (coming: number) => coming === 0 && others.length > 0 && others.every((n) => n.autoCredit);
-  const refunded = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === co.jobId).map((n) => n.refundedCents));
-  // the credit of another job that paid here is netted in `credit`: then there may be nothing to say
-  const goneOf = (credit: number, due: number, earlierDue: number) => {
-    const goneCents = Math.max(0, sumCents([-credit, -due, -earlierDue]));
-    return { goneCents, gone: (refunded === 0 ? "applied" : goneCents === refunded ? "refunded" : "any") as CreditGone };
+  const notes = (db.creditNotes ?? []).filter((n) => n.jobId === co.jobId);
+  const refunded = sumCents(notes.map((n) => n.refundedCents));
+  const used = sumCents([refunded, ...notes.map((n) => n.appliedCents)]);
+  // another job's credit that paid here is netted in `credit`: then neither the sum nor the word would be true — nothing is said
+  const here = new Set(contractInvoices(db, co.jobId).map((i) => i.id));
+  const foreign = (db.creditApplications ?? []).some((a) => here.has(a.invoiceId) && !notes.some((n) => n.id === a.creditNoteId));
+  const goneOf = (credit: number, due: number, earlierDue: number): { goneCents: number; gone: CreditGone } => {
+    const goneCents = used > 0 && !foreign ? Math.max(0, sumCents([-credit, -due, -earlierDue])) : 0;
+    return { goneCents, gone: goneCents === 0 ? "any" : refunded === 0 ? "applied" : goneCents === refunded ? "refunded" : "any" };
   };
   if (co.status === "approved") {
     const missing = missingCredit(db, job);

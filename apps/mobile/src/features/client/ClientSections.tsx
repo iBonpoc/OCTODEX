@@ -716,7 +716,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
                     : day(n.createdAt)
                 }
                 figureRight
-                value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
+                value={moneyWhole(n.status === "open" ? creditLeft(n) : n.refundPendingCents || n.amountCents)}
                 status={((c) => ({ status: c.status, label: t(c.label) }))(creditNoteChip(n))}
                 onPress={() => router.push(`/credit-note/${n.id}`)}
               />
