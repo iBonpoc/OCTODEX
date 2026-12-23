@@ -619,6 +619,7 @@ export function Screen({
   footer,
   footerFlush,
   onScrollY,
+  place,
   onLeave,
   aside,
   side,
@@ -678,6 +679,8 @@ export function Screen({
   footerFlush?: boolean;
   /** #2363 q72: the page's offset as it scrolls (JS side) — the estimate folds its «Итого» into a capsule by it (`totalFold`) */
   onScrollY?: (y: number, max: number) => void;
+  /** #5172: the page opens at `y` (as soon as it is tall enough) and tells where it goes — a list a tab press took off (useKeptPlace) */
+  place?: { y: number; onY: (y: number) => void };
   /** #2381: asked before the screen's own way up («×», «‹», Esc) goes — `proceed` leaves; not called, the screen stays (an editor with
    *  unsaved edits asks «Сохранить изменения?»). The trail's crumbs and the tabs leave as before (the edits stay on the phone) */
   onLeave?: (proceed: () => void) => void;
@@ -1063,10 +1066,14 @@ export function Screen({
     const page = (scrollRef.current as unknown as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.();
     if (!page?.addEventListener) return;
     const mark = () => (userScrollAt.current = Date.now());
+    // #5172: a person who acts on the page before it grew tall enough is not thrown to the kept place afterwards
+    const stay = () => (toPlace.current = 0);
+    for (const k of ["pointerdown", "wheel", "keydown"] as const) page.addEventListener(k, stay, { passive: true });
     const kinds = ["wheel", "touchmove", "keydown"] as const;
     for (const k of kinds) page.addEventListener(k, mark, { passive: true });
     return () => {
       for (const k of kinds) page.removeEventListener(k, mark);
+      for (const k of ["pointerdown", "wheel", "keydown"] as const) page.removeEventListener(k, stay);
     };
   }, [scroll]);
   /** the veil under the open panel: where a finger went down on it; the web — its wheel scrolls the page on */
@@ -1100,6 +1107,14 @@ export function Screen({
   /** the last jump we made with scrollTo: scroll events of the jumps before it may still arrive and are older than it */
   const lastJump = useRef<{ y: number; at: number } | null>(null);
   const viewH = useRef(0);
+  /** #5172: the place still to go to; 0 — none, or the page was moved first */
+  const toPlace = useRef(place?.y ?? 0);
+  const goToPlace = () => {
+    const y = toPlace.current;
+    if (!y || !viewH.current || contentH.current - viewH.current < y - 1) return;
+    toPlace.current = 0;
+    scrollRef.current?.scrollTo({ y, animated: false });
+  };
   /** the browser's page: where it is scrolled to right now (a phone: unknown here — the scroll events tell) */
   const realTop = (): number | undefined => {
     if (Platform.OS !== "web") return undefined;
@@ -1184,6 +1199,8 @@ export function Screen({
   /** what the page's scroll tells JS: the place (fields, held rows), the clock's glass, the stuck strip */
   const onJsScroll = (y: number, max = Number.MAX_SAFE_INTEGER) => {
     onScrollY?.(y, max);
+    if (y > 0) toPlace.current = 0;
+    if (!toPlace.current) place?.onY(y);
     // a late event of an earlier jump (a held row's autoscroll makes one every 16 ms) is older than what we asked of the
     // scroll: the place is the last one asked, until the events catch up with it (else the held row lagged by a few steps)
     const jump = lastJump.current;
@@ -1310,11 +1327,14 @@ export function Screen({
               onContentSizeChange={(_w, h) => {
                 contentH.current = h;
                 fitFold();
+                goToPlace();
               }}
               onLayout={(e) => {
                 viewH.current = e.nativeEvent.layout.height;
                 fitFold();
+                goToPlace();
               }}
+              onTouchStart={() => (toPlace.current = 0)}
               onScrollBeginDrag={() => {
                 // a finger takes the page: a settle on its way stops where it is
                 cancelAnimation(snapY);
