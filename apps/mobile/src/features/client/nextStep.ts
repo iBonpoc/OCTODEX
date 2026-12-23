@@ -11,7 +11,7 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, contractToInvoiceCents, isContractKind, restInvoiceKind } from "@/features/contractKind";
+import { contractInvoices, contractToInvoiceCents, isContractKind, jobCreditCents, restInvoiceKind } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 
@@ -49,8 +49,9 @@ export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Inv
   const d = { invoices: invoices.filter(live), creditNotes };
   const st = contractStatement(job.amountCents, contractInvoices(d, job.id));
   const toInvoice = contractToInvoiceCents(d, job);
-  // «Осталось получить» = not invoiced yet + owed on the invoices: with a credit note the price − paid is too low (#5074)
-  return { ...st, toInvoice, remaining: sumCents([toInvoice, st.due]), restKind: restInvoiceKind(d, job.id) };
+  // «Осталось получить» = the price − paid + the job's credit notes (the price is already lower by them, #5074); the same before the
+  // note of an offline minus comes from the server
+  return { ...st, toInvoice, remaining: Math.max(0, sumCents([st.contract, -st.paid, jobCreditCents(d, job.id)])), restKind: restInvoiceKind(d, job.id) };
 }
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");

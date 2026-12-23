@@ -52,6 +52,12 @@ describe("unit:creditNoteToBill — #5074", () => {
     expect(contractInvoice(d, job, 80000)).not.toBeNull();
     expect(contractInvoice(d, job, 80001)).toBeNull();
   });
+  it("минус одобрен без сети: сумма уже $2,500, выставлено $3,000, кредит-ноты ещё нет — «Осталось получить» $2,500, как и после синхронизации", () => {
+    const low = { ...job, amountCents: 250000 };
+    expect(jobStatement(low, [{ ...billed, paidCents: 0 }], undefined).remaining).toBe(250000);
+    // the server's note, credited to the same invoice at once
+    expect(jobStatement(low, [{ ...billed, paidCents: 50000, creditedCents: 50000 }], [{ ...cn, refundedCents: 0, appliedCents: 50000 }]).remaining).toBe(250000);
+  });
   it("кредит-нота другой работы остаток не меняет", () => {
     expect(jobStatement(job, [billed], [{ ...cn, jobId: "j2" }]).toInvoice).toBe(30000);
   });
