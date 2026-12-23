@@ -6243,8 +6243,8 @@ export const es: Dict = {
   "c3400.newWork": "Presupuesto para un trabajo nuevo",
   // #5093 (spec 82 §15.9а): the credit of a job — its own line between «Оплачено» and «Остаток»
   "c5093.credit": "Crédito",
-  "c5093.due.office": "A favor del cliente por este trabajo adicional",
-  "c5093.due.officeIf": "A favor del cliente por este trabajo adicional, si lo aprueban",
+  "c5093.due.office": "Al cliente por este trabajo",
+  "c5093.due.officeIf": "Al cliente por este trabajo, si lo aprueban",
   "c5093.due.client": "Crédito a su favor por este trabajo adicional",
   "c5093.due.clientIf": "Crédito a su favor por este trabajo adicional, si lo aprueba",
   "c5053.remindedToday": "recordatorio enviado hoy",

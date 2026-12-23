@@ -91,7 +91,7 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
 /** the payments are said once something is paid or credited: else «what is left» is the new total twice (design / crm review) */
 export const showsPay = (v: JobTotalView): v is JobTotalView & { pay: NonNullable<JobTotalView["pay"]> } => !!v.pay && (v.pay.paidCents > 0 || v.pay.creditCents !== 0);
 
-/** «Причитается …»: with credit notes of earlier change orders in the job — «по этим доп. работам», or the sum reads as all the client is owed */
+/** «Причитается …»: with credit notes of earlier change orders in the job — «за эти доп. работы», or the sum reads as all the client is owed */
 export function creditDueKey(v: { pending: boolean; pay: { earlierCredit: boolean } }, reader: JobTotalReader): DictKey {
   if (v.pay.earlierCredit) return `c5093.due.${reader}${v.pending ? "If" : ""}` as DictKey;
   return `${reader === "office" ? "chg.tot" : "chg.p"}.creditDue${v.pending ? "If" : ""}` as DictKey;

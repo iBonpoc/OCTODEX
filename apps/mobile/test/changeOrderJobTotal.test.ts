@@ -80,11 +80,11 @@ describe("unit:changeOrderJobTotal", () => {
     const v = changeOrderJobTotal(db, { ...draft, amountCents: -20000 }, ru, "office")!;
     expect(v.pay).toMatchObject({ paidCents: job.amountCents, creditCents: -20000, leftCents: 0, creditDueCents: 20000 });
   });
-  it("#5093: «по этим доп. работам» only when earlier change orders of the job have credit notes too — else the plain words", () => {
+  it("#5093: «за эти доп. работы» only when earlier change orders of the job have credit notes too — else the plain words", () => {
     const pay = (earlierCredit: boolean) => ({ earlierCredit });
     expect(ru(creditDueKey({ pending: false, pay: pay(false) }, "office"))).toBe("Клиенту причитается");
     expect(ru(creditDueKey({ pending: true, pay: pay(false) }, "client"))).toBe("Вам будет причитаться, если согласуете");
-    expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Клиенту причитается по этим доп. работам, если согласуют");
-    expect(ru(creditDueKey({ pending: false, pay: pay(true) }, "client"))).toBe("Вам причитается по этим доп. работам");
+    expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Причитается за эти доп. работы, если согласуют");
+    expect(ru(creditDueKey({ pending: false, pay: pay(true) }, "client"))).toBe("Вам причитается за эти доп. работы");
   });
 });
