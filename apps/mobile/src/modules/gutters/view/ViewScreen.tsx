@@ -133,7 +133,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     [settings, mid, allEstimates, ownCompany],
   );
   // spec 79 (#3449): the drawing's checks, as the canvas counts them
-  const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt), [drawing, settings]);
+  const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt, rules.over), [drawing, settings, rules]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
   const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);

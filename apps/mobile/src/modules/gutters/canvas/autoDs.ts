@@ -196,6 +196,41 @@ export function commitAuto(made: Drawing, prev: Drawing, placed: boolean, o: Aut
   return placed || !o ? made : autoDownspouts(made, o, prev);
 }
 
+/**
+ * #5149: did the program itself put MORE downspouts on a line that was there before this action (it became longer, was joined, its house
+ * was drawn before each storey had its own)? A pipe is money — it never comes in silence. A line just drawn comes with its downspout
+ * (#1246): that is the drawing itself, nothing is said. `made` — the person's edit, `next` — what `commitAuto` made of it.
+ */
+export function putMore(prev: Drawing, made: Drawing, next: Drawing): boolean {
+  if (next === made || next.downspouts.length <= made.downspouts.length) return false;
+  const old = new Set(prev.runs.map((r) => r.id));
+  const count = (d: Drawing, ids: ReadonlySet<string>) => d.downspouts.filter((x) => ids.has(x.runId) && putUp(x)).length;
+  return chains(liveRuns(next)).some((c) => { const ids = new Set(c); return c.some((id) => old.has(id)) && count(next, ids) > count(made, ids); });
+}
+
+/** «Вернуть» on a toast about downspouts just put (`was` → `next`): nothing changed since — as it was; else only the ones put then come off,
+ *  the rest as it is now; already gone — the same drawing back (no empty step of «Назад») */
+export function takeBackPut(now: Drawing, was: Drawing, next: Drawing): Drawing {
+  if (now === next) return was;
+  const had = new Set(was.downspouts.map((x) => x.id));
+  const put = new Set(next.downspouts.filter((x) => !had.has(x.id)).map((x) => x.id));
+  return now.downspouts.some((x) => put.has(x.id)) ? { ...now, downspouts: now.downspouts.filter((x) => !put.has(x.id)) } : now;
+}
+
+/** «Вернуть» on «Downspout передвинут»: only the moved ones go back, on gutters that are still there — and never past the end of a gutter
+ *  made shorter since (review #5159) */
+export function takeBackMove(now: Drawing, was: Drawing, next: Drawing): Drawing {
+  if (now === next) return was;
+  const from = new Map(was.downspouts.map((x) => [x.id, x]));
+  const moved = new Set(next.downspouts.filter((x) => from.has(x.id) && from.get(x.id) !== x).map((x) => x.id));
+  const runs = new Map(now.runs.map((r) => [r.id, r]));
+  return { ...now, downspouts: now.downspouts.map((x) => {
+    const w = moved.has(x.id) ? from.get(x.id) : undefined;
+    const r = w && runs.get(w.runId);
+    return w && r ? { ...x, runId: w.runId, atIn: Math.min(w.atIn, runLengthIn(r)) } : x;
+  }) };
+}
+
 /** a chain short of downspouts (#1570): its gutters, how many it needs by the company's spacing, how many stand on it; #4028: the key
  *  «Так задумано» keeps on the chain's head (`holder`, the least id) — `need` is part of it: a chain that grew to need more speaks again */
 export interface ShortChain { runIds: string[]; need: number; have: number; key: string; holder: string }

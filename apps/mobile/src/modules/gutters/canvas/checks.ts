@@ -33,6 +33,7 @@
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
+import type { GutterRulesOverride } from "@octo/estimating-engine";
 import { roofFromFirst } from "./dsLength";
 import { inflowByChain, outletNowhere, runBelow } from "./water";
 import { alongLenIn, drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
@@ -144,10 +145,11 @@ export function waterChains(runs: readonly DrawnRun[]): DrawnRun[][] {
  * (joined ends are one node) and the downspouts on the runs; shortest distance from any downspout to every node (Dijkstra); on a
  * stretch between two nodes the farthest point is (du + dv + L) / 2. No downspout — null.
  */
-export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<DrawnDownspout, "runId" | "atIn">[]): { pathIn: number; runId: string } | null {
-  const ids = new Set(chain.map((r) => r.id));
-  const ds = downspouts.filter((x) => ids.has(x.runId));
-  if (!ds.length) return null;
+export const waterPath = (chain: readonly DrawnRun[], downspouts: readonly Pick<DrawnDownspout, "runId" | "atIn">[]): WaterPath => waterPaths(chain)(downspouts);
+export type WaterPath = { pathIn: number; runId: string } | null;
+
+/** the same for many places of the downspouts on ONE chain (`dsPlaces.ts` tries them one by one, #5149): its joins are found once */
+export function waterPaths(chain: readonly DrawnRun[]): (downspouts: readonly Pick<DrawnDownspout, "runId" | "atIn">[]) => WaterPath {
   // nodes: the runs' ends, joined ends one node — union-find, so ends joined through a third one are one node too (review 79-1 №2)
   const parent = new Map<string, string>();
   const find = (k: string): string => {
@@ -167,23 +169,31 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
     if (!index.has(root)) index.set(root, count++);
     return index.get(root)!;
   };
+  const lines = chain.map((r) => ({ id: r.id, L: runLengthIn(r), a: nodeOf(r, 0), b: nodeOf(r, 1) }));
+  const joints = count;
+  return (downspouts) => pathIn(lines, joints, downspouts);
+}
+
+function pathIn(lines: readonly { id: string; L: number; a: number; b: number }[], joints: number, downspouts: readonly Pick<DrawnDownspout, "runId" | "atIn">[]): WaterPath {
+  const ids = new Set(lines.map((r) => r.id));
+  const ds = downspouts.filter((x) => ids.has(x.runId));
+  if (!ds.length) return null;
+  let count = joints;
   // stretches: each run cut by its downspouts; a downspout is a node of its own with distance 0
   type Edge = { u: number; v: number; len: number; runId: string };
   const edges: Edge[] = [];
   const source = new Set<number>();
-  for (const r of chain) {
-    const L = runLengthIn(r);
-    const a = nodeOf(r, 0), b = nodeOf(r, 1);
-    const at = ds.filter((x) => x.runId === r.id).map((x) => Math.min(Math.max(x.atIn, 0), L)).sort((x, y) => x - y);
+  for (const { id, L, a, b } of lines) {
+    const at = ds.filter((x) => x.runId === id).map((x) => Math.min(Math.max(x.atIn, 0), L)).sort((x, y) => x - y);
     let prev = a, prevAt = 0;
     for (const t of at) {
       const n = t === 0 ? a : t === L ? b : count++;
       source.add(n);
-      if (n !== prev) edges.push({ u: prev, v: n, len: t - prevAt, runId: r.id });
+      if (n !== prev) edges.push({ u: prev, v: n, len: t - prevAt, runId: id });
       prev = n;
       prevAt = t;
     }
-    if (prev !== b) edges.push({ u: prev, v: b, len: L - prevAt, runId: r.id });
+    if (prev !== b) edges.push({ u: prev, v: b, len: L - prevAt, runId: id });
   }
   const far = new Array<number>(count).fill(Infinity);
   for (const s of source) far[s] = 0;
@@ -198,7 +208,7 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
       if (w >= 0 && far[u]! + e.len < far[w]!) far[w] = far[u]! + e.len;
     }
   }
-  let best = { pathIn: 0, runId: chain[0]!.id };
+  let best = { pathIn: 0, runId: lines[0]!.id };
   for (const e of edges) {
     const du = far[e.u]!, dv = far[e.v]!;
     // a stretch no downspout reaches (cannot be in one chain, kept safe): never an endless «path»
@@ -209,9 +219,12 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   return { pathIn: Math.round(best.pathIn), runId: best.runId };
 }
 
+/** the rules the drawing's estimate is counted by (`estimateRules`): what was sent before version 16 is not asked about by today's rule */
+export type CheckRules = Pick<GutterRulesOverride, "dsPerStory">;
+
 /** every hint of the drawing, «Оставить так» ones left out (`kept: true` — only those, for the sheet's folded group «Оставлено
  *  так»); `runPerDsFt` — the company's setting (40 by default) */
-export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, kept = false): DrawingHint[] {
+export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, kept = false, over?: CheckRules): DrawingHint[] {
   const ok = okOf(d);
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
@@ -224,8 +237,8 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
     if (!run || x.outletOnly || x.chain || x.install === false || run.attrs.install === false || !kind || !BOTTOM_BY_FT.has(kind) || bottomLenOf(x.bottom.lengthIn) > 0) continue;
     out.push({ code: "ds_bottom_no_len", key: `ds_bottom_no_len:${x.id}:${kind}`, runIds: [x.runId], downspoutId: x.id });
   }
-  // #5149: only what the engine counts (as above)
-  for (const x of d.downspouts) {
+  // #5149: only what the engine counts (as above); an estimate sent before 10 ft a storey never counted it to the ground — nothing is said
+  if (over?.dsPerStory !== false) for (const x of d.downspouts) {
     const run = byId.get(x.runId);
     if (!run || x.outletOnly || x.chain || x.install === false || run.attrs.install === false || !roofFromFirst(x, Number(run.attrs.story) || 1)) continue;
     out.push({ code: "ds_roof_first", key: `ds_roof_first:${x.id}`, runIds: [x.runId], downspoutId: x.id });
@@ -394,5 +407,5 @@ export function unmarkOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h
  * What the canvas and the review say (spec 79 §5.2): every hint, but «Нет downspout» while the drawing has no downspout at all — the
  * canvas's «Дальше: downspout» already says it (design / code review 79-2: the same thing twice); one rule for both screens.
  */
-export const shownHints = (d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40): DrawingHint[] =>
-  drawingChecks(d, runPerDsFt).filter((h) => h.code !== "no_ds" || d.downspouts.length > 0);
+export const shownHints = (d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, over?: CheckRules): DrawingHint[] =>
+  drawingChecks(d, runPerDsFt, false, over).filter((h) => h.code !== "no_ds" || d.downspouts.length > 0);

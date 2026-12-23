@@ -6,10 +6,11 @@
  *  - a closed line (round the house): at the corners, `edgeIn` from the corner, never the middle of a wall while a corner will do; more
  *    downspouts than corners — the rest in the middle of the longest stretches;
  *  - two storeys over one wall: a place already taken by another storey's downspout is stepped aside, so both marks are seen.
+ *  - the trying has an end (`MAX_STEPS`): a big drawing never holds the phone — past it the best places found so far. The NUMBER is never cut.
  * Pure functions.
  */
 import { isOpenEnd, pointOn, runLengthIn, sameStory, walkChain, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
-import { waterPath } from "./checks";
+import { waterPaths } from "./checks";
 
 export type Slot = { runId: string; atIn: number };
 export interface PlaceRule { spacingIn: number; edgeIn: number }
@@ -29,8 +30,23 @@ export function freeEnds(d: Pick<Drawing, "runs">, r: DrawnRun): (0 | 1)[] {
   });
 }
 
-/** the water's path in the line with these downspouts, inches (none — endless) */
-const pathOf = (runs: readonly DrawnRun[], at: readonly Slot[]): number => waterPath(runs, at)?.pathIn ?? Infinity;
+/**
+ * How much one press may try (#5149 review: a branching line of 15 gutters took more than a second on the interface's own thread). A step —
+ * one gutter or downspout met by one another while the water's way is measured, so a longer line gets fewer tries, not a longer wait.
+ */
+export const MAX_STEPS = 2_000_000;
+export interface Meter { steps: number; max: number }
+export const newMeter = (max = MAX_STEPS): Meter => ({ steps: 0, max });
+const spent = (m: Meter) => m.steps >= m.max;
+
+/** the water's path in the line with these downspouts, inches (none — endless); every measuring is counted */
+function measure(runs: readonly DrawnRun[], meter: Meter): (at: readonly Slot[]) => number {
+  const path = waterPaths(runs);
+  return (at) => {
+    meter.steps += (runs.length + at.length) ** 2;
+    return path(at)?.pathIn ?? Infinity;
+  };
+}
 
 /** `atIn` kept `edgeIn` off both ends of its gutter (a gutter shorter than twice that — its middle) */
 const offEnds = (L: number, atIn: number, edgeIn: number) => (L < 2 * edgeIn ? Math.round(L / 2) : Math.min(L - edgeIn, Math.max(edgeIn, Math.round(atIn))));
@@ -76,8 +92,9 @@ function fillGaps(line: Ruler, stand: readonly Slot[], k: number, closed: boolea
  * Where `want` downspouts of a line (`runs`, one chain) stand, beside the `standing` ones the program does not move. Fewer than the line
  * needs by its length (one was taken off by hand) — the usual places, the path is not asked for.
  */
-export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o: PlaceRule, standing: readonly Slot[]): Slot[] {
+export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o: PlaceRule, standing: readonly Slot[], meter: Meter = newMeter()): Slot[] {
   if (want <= 0 || !runs.length) return [];
+  const pathOf = measure(runs, meter);
   const ids = new Set(runs.map((r) => r.id));
   const byId = new Map(d.runs.map((r) => [r.id, r]));
   const pt = (s: Slot): P => pointOn(byId.get(s.runId)!, s.atIn);
@@ -86,7 +103,7 @@ export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o
   const close = (s: Slot, list: readonly Slot[]) => list.some((m) => { const p = pt(s), q = pt(m); return Math.hypot(p[0] - q[0], p[1] - q[1]) < 2 * o.edgeIn; });
   const total = runs.reduce((n, r) => n + runLengthIn(r), 0);
   const asked = (want + standing.length) * o.spacingIn >= total;
-  const good = (list: readonly Slot[]) => list.length === want && (!asked || pathOf(runs, [...standing, ...list]) <= o.spacingIn);
+  const good = (list: readonly Slot[]) => list.length === want && (!asked || pathOf([...standing, ...list]) <= o.spacingIn);
 
   // the free ends: the last drawn gutter's end first; one hidden under another storey's downspout — after the others
   const ends: Slot[] = [];
@@ -123,7 +140,9 @@ export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o
       const out: Slot[] = [];
       const left = [...free];
       while (out.length < want && left.length) {
-        const best = left.map((c, i) => ({ i, path: pathOf(runs, [...standing, ...out, c.slot]) })).reduce((a, b) => (b.path < a.path ? b : a));
+        // no tries left: the corners as they come round the house
+        if (spent(meter)) { out.push(...left.splice(0, want - out.length).map((c) => c.slot)); break; }
+        const best = left.map((c, i) => ({ i, path: pathOf([...standing, ...out, c.slot]) })).reduce((a, b) => (b.path < a.path ? b : a));
         out.push(left.splice(best.i, 1)[0]!.slot);
       }
       return [...out, ...fillGaps(line, [...standing, ...out], want - out.length, true, o.edgeIn)];
@@ -141,11 +160,12 @@ export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o
   }
   let best: Slot[] = [];
   for (const make of tries) {
+    if (best.length && spent(meter)) break;
     const list = make();
     if (good(list)) return list;
     if (list.length > best.length || !best.length) best = list;
   }
-  return asked || best.length < want ? shorten(runs, best, want, o, standing) : best;
+  return asked || best.length < want ? shorten(runs, best, want, o, standing, pathOf, meter) : best;
 }
 
 /** the old way of the rest (#1264): each goes to the gutter with the most length per downspout, at the middles of its parts */
@@ -170,24 +190,34 @@ function candidates(runs: readonly DrawnRun[], o: PlaceRule): Slot[] {
   });
 }
 
-/** a line that branches, or one with downspouts put by hand: the lacking ones and then one swap at a time, while the water's way gets shorter */
-function shorten(runs: readonly DrawnRun[], start: readonly Slot[], want: number, o: PlaceRule, standing: readonly Slot[]): Slot[] {
+/** a line that branches, or one with downspouts put by hand: the lacking ones and then one swap at a time, while the water's way gets shorter
+ *  and there are tries left */
+function shorten(runs: readonly DrawnRun[], start: readonly Slot[], want: number, o: PlaceRule, standing: readonly Slot[], pathOf: (at: readonly Slot[]) => number, meter: Meter): Slot[] {
   const all = candidates(runs, o);
   const grow = (list: Slot[]) => {
     while (list.length < want) {
       const free = all.filter((s) => ![...standing, ...list].some((m) => m.runId === s.runId && Math.abs(m.atIn - s.atIn) < o.edgeIn));
       if (!free.length) break;
-      list.push(free.reduce((a, s) => { const p = pathOf(runs, [...standing, ...list, s]); return p < a.p ? { s, p } : a; }, { s: free[0]!, p: Infinity }).s);
+      // no tries left: the number is still the rule's — a place on the gutter with the most length per downspout
+      if (spent(meter)) {
+        const load = (id: string) => runLengthIn(runs.find((r) => r.id === id)!) / (1 + [...standing, ...list].filter((m) => m.runId === id).length);
+        const top = free.reduce((a, s) => (load(s.runId) > load(a.runId) ? s : a)).runId;
+        const on = free.filter((s) => s.runId === top);
+        list.push(on[Math.floor(on.length / 2)]!);
+        continue;
+      }
+      list.push(free.reduce((a, s) => { const p = pathOf([...standing, ...list, s]); return p < a.p ? { s, p } : a; }, { s: free[0]!, p: Infinity }).s);
     }
     return list;
   };
   const swap = (list: Slot[]) => {
-    let path = pathOf(runs, [...standing, ...list]);
-    for (let round = 0; round < 2 * want && path > o.spacingIn; round++) {
+    let path = pathOf([...standing, ...list]);
+    for (let round = 0; round < 2 * want && path > o.spacingIn && !spent(meter); round++) {
       let to: Slot[] | null = null;
       for (let i = 0; i < list.length; i++) for (const s of all) {
+        if (spent(meter)) break;
         const next = list.map((x, j) => (j === i ? s : x));
-        const p = pathOf(runs, [...standing, ...next]);
+        const p = pathOf([...standing, ...next]);
         if (p < path) { path = p; to = next; }
       }
       if (!to) break;
@@ -196,7 +226,7 @@ function shorten(runs: readonly DrawnRun[], start: readonly Slot[], want: number
     return { list, path };
   };
   const a = swap(grow([...start]));
-  if (a.path <= o.spacingIn) return a.list;
+  if (a.path <= o.spacingIn || spent(meter)) return a.list;
   const b = swap(grow([]));
   return b.path < a.path ? b.list : a.list;
 }
@@ -206,26 +236,28 @@ function shorten(runs: readonly DrawnRun[], start: readonly Slot[], want: number
  * makes the water's path right (a corner or an end before the middle of a wall); one is not enough — all of them by the rule. An outlet with
  * no pipe stays (its water falls on the gutter below it), and so does the number. The same drawing back when nothing helps.
  */
-export function moveDownspouts(d: Drawing, runIds: readonly string[], o: PlaceRule): Drawing {
+export function moveDownspouts(d: Drawing, runIds: readonly string[], o: PlaceRule, meter: Meter = newMeter()): Drawing {
   const ids = new Set(runIds);
   const runs = d.runs.filter((r) => ids.has(r.id) && putUp(r.attrs));
+  const pathOf = measure(runs, meter);
   const here = d.downspouts.filter((s) => ids.has(s.runId) && putUp(s));
   const pipes = here.filter((s) => !s.outletOnly), fixed = here.filter((s) => s.outletOnly);
-  if (!pipes.length || pathOf(runs, here) <= o.spacingIn) return d;
+  if (!pipes.length || pathOf(here) <= o.spacingIn) return d;
   const put = (to: ReadonlyMap<string, Slot>): Drawing => ({ ...d, downspouts: d.downspouts.map((s) => { const x = to.get(s.id); return x && (x.runId !== s.runId || x.atIn !== s.atIn) ? { ...s, ...x } : s; }) });
   const byId = new Map(runs.map((r) => [r.id, r]));
   const far = (s: DrawnDownspout, x: Slot) => { const p = pointOn(byId.get(s.runId)!, s.atIn), q = pointOn(byId.get(x.runId)!, x.atIn); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
   const atEnd = (x: Slot) => { const L = runLengthIn(byId.get(x.runId)!); return Math.min(x.atIn, L - x.atIn) <= o.edgeIn; };
   let one: { id: string; x: Slot; cost: number } | null = null;
   for (const s of pipes) for (const x of candidates(runs, o)) {
+    if (spent(meter)) break;
     const rest = here.filter((y) => y !== s);
-    if (rest.some((y) => far(y, x) < 2 * o.edgeIn) || pathOf(runs, [...rest, x]) > o.spacingIn) continue;
+    if (rest.some((y) => far(y, x) < 2 * o.edgeIn) || pathOf([...rest, x]) > o.spacingIn) continue;
     const cost = far(s, x) + (atEnd(x) ? 0 : o.spacingIn);
     if (!one || cost < one.cost) one = { id: s.id, x, cost };
   }
   if (one) return put(new Map([[one.id, one.x]]));
-  const slots = placesFor(d, runs, pipes.length, o, fixed);
-  if (slots.length < pipes.length || pathOf(runs, [...fixed, ...slots]) > o.spacingIn) return d;
+  const slots = placesFor(d, runs, pipes.length, o, fixed, newMeter(meter.max));
+  if (slots.length < pipes.length || pathOf([...fixed, ...slots]) > o.spacingIn) return d;
   const to = new Map<string, Slot>();
   for (const s of pipes) {
     const i = slots.reduce((b, x, k) => (far(s, x) < far(s, slots[b]!) ? k : b), 0);
