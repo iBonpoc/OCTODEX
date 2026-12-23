@@ -3,8 +3,8 @@ import { router, type Href } from "expo-router";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { motion } from "@octo/design-tokens";
 import { getNavState } from "./go";
-import { appStackRoutes, tabLeave } from "./tabBarRule";
-import { createTabJump, movesStack } from "./tabJump";
+import { appStackRoutes, appStackTop, tabLeave } from "./tabBarRule";
+import { createTabJump, type Jump } from "./tabJump";
 
 function answer(cb: () => void) {
   "worklet";
@@ -22,6 +22,7 @@ const afterApplied = (cb: () => void) => {
 
 /** the root Stack listens to it (RootStack) */
 export const tabJump = createTabJump({
+  top: () => appStackTop(getNavState()),
   afterApplied,
   later: (cb, ms) => {
     const id = setTimeout(cb, ms);
@@ -31,7 +32,7 @@ export const tabJump = createTabJump({
 });
 
 /** the browser's Stack has no animation: straight there */
-const jump = (href: string, run: () => void) => (Platform.OS === "web" ? run() : tabJump.jump(run, movesStack(appStackRoutes(getNavState()), href)));
+const jump = (j: Jump) => (Platform.OS === "web" ? j.run() : tabJump.jump(j));
 
 /**
  * A bottom tab: from a card back down to the tabs (dismissTo — navigate would push a second copy of the tabs, review #274),
@@ -40,13 +41,11 @@ const jump = (href: string, run: () => void) => (Platform.OS === "web" ? run() :
  * nothing (e2e 134).
  */
 export function jumpToTab(href: Href) {
-  jump(href as string, () => {
-    if (tabLeave(appStackRoutes(getNavState())) === "dismissTo") router.dismissTo(href);
-    else router.navigate(href);
-  });
+  const how = () => tabLeave(appStackRoutes(getNavState()));
+  jump({ href: href as string, how, run: () => (how() === "dismissTo" ? router.dismissTo(href) : router.navigate(href)) });
 }
 
-/** An item of the side menu (820/1280): as openSection — back returns to where it was pressed — but at once (DS §14.1). */
+/** An item of the side menu (820/1280, the rail and the drawer over it): as openSection — back returns to where it was pressed — but at once (DS §14.1). */
 export function jumpToSection(href: string) {
-  jump(href, () => router.navigate(href as Href));
+  jump({ href, how: () => "navigate", run: () => router.navigate(href as Href) });
 }

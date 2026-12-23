@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { useTheme } from "@/theme/ThemeProvider";
 import { GuardedScreen } from "./RouteGuard";
 import { tabJump } from "./sectionJump";
+import { appearedTop } from "./tabJump";
 
 /**
  * The app's own stack: going deeper and back — the system's slide; while a tab is being changed — nothing (#5132, nav/tabJump.ts).
@@ -17,9 +18,8 @@ export function RootStack() {
       screenLayout={(props) => <GuardedScreen {...props} />}
       screenListeners={({ navigation, route }) => ({
         transitionEnd: (e: { data?: { closing?: boolean } }) => {
-          const s = navigation.getState();
-          // only the screen on top now: the end of an earlier change must not bring the slide back under the next one
-          if (!e.data?.closing && s?.routes[s.index]?.key === route.key) tabJump.settled();
+          const top = appearedTop(e, route.key, navigation.getState());
+          if (top) tabJump.settled(top);
         },
       })}
     />

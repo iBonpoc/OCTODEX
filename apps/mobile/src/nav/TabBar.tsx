@@ -13,7 +13,7 @@ import { useKeyboardHeight } from "@/ui/keyboard";
 import { QueueLine } from "@/ui/queueLine";
 import { appStackRoutes, formsAbove, litSection, moduleTabUnder, showsTabBar, stepsToForm, tabRouteKey, tabUnder } from "./tabBarRule";
 import { setNavState } from "./go";
-import { jumpToTab } from "./sectionJump";
+import { jumpToTab, tabJump } from "./sectionJump";
 import { emitTabReselect, reselectAction } from "./tabReselect";
 import { useTabBarHidden } from "./tabBarHide";
 import { useAuth } from "@/cloud/auth";
@@ -65,7 +65,8 @@ export function TabBar() {
   // DS §7.3 (З35): the lit tab pressed again — on its root the page goes to its top; from a card — the usual way back to the root
   const again = (id: string, href: Href) => {
     const how = reselectAction({ pressed: id, current: id, path: pathname, params, href: href as string });
-    if (how !== "top" || !emitTabReselect()) goHref(href);
+    // another tab pressed just before has not opened yet: this press is the last one and wins — a way back, not «to the top» (#5132)
+    if (how !== "top" || tabJump.busy() || !emitTabReselect()) goHref(href);
   };
   return (
     <>

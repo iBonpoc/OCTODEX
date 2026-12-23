@@ -18,9 +18,16 @@ describe("tab change", () => {
     expect(src("nav/TabBar.tsx")).not.toMatch(/router\.(navigate|dismissTo|push|replace)\(/);
     expect(src("nav/SideNav.tsx")).toMatch(/jumpToSection\(sectionHref\(id, role\)\)/);
     expect(src("nav/SideNav.tsx")).not.toMatch(/openSection\(/);
+    // the menu opened over the screen: the side menu from 820, the slide on a phone
+    expect(src("nav/NavMenu.tsx")).toMatch(/const openFromMenu = wide \? jumpToSection : openSection;/);
+    expect(src("nav/NavMenu.tsx")).not.toMatch(/openSection\(/);
+  });
+  it("the lit tab pressed while another one is opening goes back, not «to the top»", () => {
+    expect(src("nav/TabBar.tsx")).toMatch(/how !== "top" \|\| tabJump\.busy\(\) \|\| !emitTabReselect\(\)\) goHref\(href\)/);
   });
   it("the root stack drops its slide only by the jump's flag; a tile of «Ещё» keeps it", () => {
     expect(src("nav/RootStack.tsx")).toMatch(/instant \? \{ animation: "none" as const \} : null/);
+    expect(src("nav/RootStack.tsx")).toMatch(/const top = appearedTop\(e, route\.key, navigation\.getState\(\)\);\s+if \(top\) tabJump\.settled\(top\);/);
     expect(src("app/_layout.tsx")).toMatch(/<RootStack \/>/);
     expect(src("app/(tabs)/more.tsx")).toMatch(/openSection\(moreHref/);
     expect(src("nav/go.ts")).not.toMatch(/from "\.\/(sectionJump|tabJump)"/);

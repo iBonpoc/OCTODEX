@@ -22,6 +22,7 @@ import { openKey } from "./shell";
 import { roleHome, routeKey } from "./roles";
 import { usePersistentState } from "@/data/persist";
 import { openSection } from "./go";
+import { jumpToSection } from "./sectionJump";
 
 /**
  * The full menu as a drawer (docs/specs/13 v2 §2.3, §2.5): only on 820 — ☰ on the side rail opens it over the content.
@@ -110,9 +111,11 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
   const auth = useAuth();
   const current = useMenuCurrent();
   const me = db.members.find((m) => m.id === db.me);
+  // 820/1280: this is the side menu opened over the screen — at once, as its rail (DS §14.1, #5132); a phone goes deeper with the slide
+  const openFromMenu = wide ? jumpToSection : openSection;
   const go = (id: SectionId) => {
     onChoose();
-    openSection(sectionHref(id, role));
+    openFromMenu(sectionHref(id, role));
   };
   const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
   const canSwitch = useCanSwitch();
@@ -180,7 +183,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
             <Press
               onPress={() => {
                 onChoose();
-                openSection("/settings/profile");
+                openFromMenu("/settings/profile");
               }}
               visibleHeight={size.rowMax}
               accessibilityRole="button"
