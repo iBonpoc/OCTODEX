@@ -140,8 +140,8 @@ race no-show-moved "select 1 from public.leads where id = '$(le 96)' for update;
 # the two last visits of one lead: the second sees the first cancelled and takes the lead back
 race last-two "select public.cancel_visit('$(vi 97)', 'client_cancelled'); $(hold last-two)" "select public.cancel_visit('$(vi 99)', 'client_cancelled');" ok ok \
   "(select status = 'contacted' from public.leads where id = '$(le 97)')" & pids+=($!)
-# the whole job is cancelled while the same visit of it is
-race job-and-visit "$(at_write job-and-visit) select public.cancel_visit('$(vi 98)', 'client_cancelled');" "select public.cancel_job('$(vi 80)', 'T5118');" ok ok \
+# the whole job is cancelled while the same visit of it is: the visit's cancel holds the lead, the job's must not hold the visit meanwhile
+race job-and-visit "select 1 from public.leads where id = '$(le 98)' for update; $(hold job-and-visit) select public.cancel_visit('$(vi 98)', 'client_cancelled');" "select public.cancel_job('$(vi 80)', 'T5118');" ok ok \
   "(select j.status = 'cancelled' and v.status = 'cancelled' and l.status = 'contacted' from public.jobs j join public.visits v on v.job_id = j.id join public.leads l on l.id = v.lead_id where j.id = '$(vi 80)')" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
