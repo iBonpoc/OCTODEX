@@ -158,7 +158,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   ) : null;
   const statusLine =
     p.statusLine && p.subtitleAside ? (
-      <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
+      <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "center", gap: space[3], marginTop: -space[2] }}>
         {/* only the words fade under the pinned row; the button goes with the page (faded, it left a hole) */}
         <View style={{ flex: 1, minWidth: 0 }}>
           <HeaderFade>

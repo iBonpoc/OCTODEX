@@ -7,7 +7,7 @@
 import { cashOr, foreignJob } from "@/features/foreignDeal";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { component, space } from "@octo/design-tokens";
 import { dec, roundCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { uid } from "@/features/estimateDoc";
@@ -120,6 +120,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
                 subtitle={`${shownLineQty(l.quantity)}${foreign ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
                 right={foreign ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
+                minHeight={component.rowCompact}
               />
             </View>
           ))}

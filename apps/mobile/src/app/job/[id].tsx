@@ -717,7 +717,7 @@ export default function JobScreen() {
     <>
       {/* #4986 PR-3: another person's deal — its sums and invoices are not the salesman's (the server gives none; never «К оплате $0») */}
       {showMoney ? (
-        <View style={{ gap: space[3] }} testID="job-money">
+        <View style={{ gap: space[2] }} testID="job-money">
           {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
           {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
             <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
@@ -763,7 +763,7 @@ export default function JobScreen() {
         </View>
       ) : null}
       {showMoney ? (
-        <View style={{ gap: space[3] }}>
+        <View style={{ gap: space[2] }}>
           <SectionTitle title={t("jobs.expenses")} right={<View testID="job-add-expense">{titleAdd("job-add-expense-btn", t("c5105.receipt"), addExpense)}</View>} />
           {expenses.length ? (
             <ListGroup separate testID="job-expenses">
@@ -934,7 +934,7 @@ export default function JobScreen() {
         {look === "line" ? (
           <JobLine jobId={j.id} showMoney={showMoney} main={footerOn ? undefined : step?.main} add={create?.items ?? []} onAdd={onCreate} />
         ) : (
-          <View testID={`job-section-${current}`} style={{ gap: space[4] }}>
+          <View testID={`job-section-${current}`} style={{ gap: space[2] }}>
             {body}
           </View>
         )}

@@ -11,6 +11,7 @@
  */
 const { settle } = require("../settle.cjs");
 const { waited } = require("../sheet.cjs");
+const { pressUndo } = require("../gutters.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const w = h.layout.width;
@@ -121,6 +122,38 @@ async function review(h, { db, tid, vis, p, w }) {
     await h.go(path);
     await tid("job-screen").waitFor({ timeout: 8000 });
   };
+
+  // «Выставить остаток» → «Вернуть»: the row works again (it stayed dead after the undo)
+  await h.seed("octo.role.v1", "director");
+  await open("/job/j1?tab=money");
+  const invoicesOfJ1 = async () => (await h.db()).invoices.filter((i) => i.jobId === "j1").length;
+  const had = await invoicesOfJ1();
+  await tid("statement-bill-balance").click();
+  await pressUndo(p, "Счёт выставлен");
+  await tid("statement-bill-balance").waitFor({ timeout: 5000 });
+  await tid("statement-bill-balance").click();
+  await p.waitForFunction(([k, n]) => JSON.parse(localStorage.getItem(k)).db.invoices.filter((i) => i.jobId === "j1").length === n, [KEY, had + 1], { timeout: 8000 });
+  h.expect(true, `${w}: billed again after «Вернуть»`);
+  await restore();
+
+  // «⌄» → «Тип работы»: the picker stands in place of the contacts sheet (never a sheet over a sheet), then that one comes back
+  await open("/job/j1");
+  await tid("job-head-toggle").click();
+  await tid("job-type").click();
+  await tid("job-type-options").waitFor({ timeout: 5000 });
+  h.expect(await waited(p.getByTestId("job-head-details").first().waitFor({ state: "hidden", timeout: 5000 })), `${w}: one sheet at a time`);
+  await require("../sheet.cjs").pressEscUntilClosed(p, h.sheet());
+  h.expect(await waited(tid("job-head-details").waitFor({ timeout: 5000 })), `${w}: the contacts sheet is back`);
+
+  // a client with no phone, mail or second person: «＋ Добавить» is there still
+  await patch((d) => {
+    const cid = d.jobs.find((j) => j.id === "j1").customerId;
+    d.customers = d.customers.map((c) => (c.id === cid ? { ...c, phone: "", email: "", people: [], phones: [], emails: [] } : c));
+  });
+  await open("/job/j1");
+  await tid("job-head-toggle").click();
+  h.expect(await waited(tid("job-fold-add").waitFor({ timeout: 5000 })), `${w}: «＋ Добавить» with no contacts`);
+  await restore();
 
   // the overdue invoice: its own line under the sum, with the way to it
   await h.seed("octo.role.v1", "director");
