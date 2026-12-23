@@ -27162,7 +27162,8 @@ begin
   exception
     when sqlstate 'T4841' then return r;
     when sqlstate 'PT402' then return 'PT402';
-    when others then return 'no';
+    -- the function's own check apart: a guard further on would hide its loss
+    when others then return case when p_fn and sqlstate = '42501' and sqlerrm = 'lead not found or not allowed' then 'no: the function' else 'no' end;
   end;
 end $$;
 grant select on t4841_who, t4841_leads to authenticated;
@@ -27183,6 +27184,10 @@ begin
         if (left(a, 2) = 'ok') is distinct from (v_staff and t.kind <> 'foreign' and p_plan = 'paid') then
           raise exception 'FAILED: T4841 % · % · %: got «%»', w.who, t.kind, p_plan, a;
         end if;
+        -- (the other company's lead is the stranger's own: he is refused later, the client is not of his company)
+        if (not v_staff or t.kind = 'foreign') and not (w.who = 'stranger' and t.kind = 'foreign') and b <> 'no: the function' then
+          raise exception 'FAILED: T4841 % · % · %: refused not by the function''s own check: «%»', w.who, t.kind, p_plan, b;
+        end if;
         n := n + 1;
       end loop;
     end loop;
@@ -27191,7 +27196,7 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
   return n;
 end $$;
-select tst.ok(tst.t4841_matrix('paid') = 80, 'T4841 8 members × 5 leads × 2 places: the function writes exactly what the table lets');
+select tst.ok(tst.t4841_matrix('paid') = 80, 'T4841 8 members × 5 leads × 2 places: the function writes the lead, the client, its people and places exactly as the table lets');
 update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
 select tst.ok(tst.t4841_matrix('unpaid') = 80, 'T4841 an unpaid company: nobody, by the table and by the function');
 rollback;

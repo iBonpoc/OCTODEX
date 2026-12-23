@@ -8,6 +8,7 @@
 --     lead of the same client: first the client FOR KEY SHARE (it waits for a merge only), then the lead FOR UPDATE, then the client again
 --     FOR NO KEY UPDATE (t87 writes its people and language). The rights and the rows are read again after each wait.
 --     Known, as before: a DIRECT update of leads.customer_id against a merge of that client may still deadlock (40P01, the phone sends again).
+--     So may a link against cancel_visit / visit_no_show of the lead's visit (the visit, then the lead; t87_visit_follow_property goes the other way).
 --   * app.lead_existing_client — the same answer, the company's phones and emails read once instead of once per person (30 s → 0.1 s on
 --     6,000 clients). No index: one on app.phone_key would ask EXECUTE of every role that writes the table (CHECKS §9 №47).
 -- Rule 16: only create or replace. Rule 18: the revokes and the grant are said again.
