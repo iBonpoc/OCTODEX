@@ -24,13 +24,13 @@ import { visitPropertyId } from "@/data/selectors";
 import { peopleForLead } from "@/data/people";
 import { PeopleEditSheet } from "@/features/client/ClientSheets";
 import { useStore } from "@/data/store";
-import type { Estimate, Lead, Photo, Task, Visit } from "@/data/types";
+import type { Customer, Estimate, Lead, Photo, Task, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { ru } from "@/i18n/ru";
 import {
-  canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, leadClientMatch, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
-  MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type LeadClientAnswer, type LeadClientMatch, type ManualWinReason,
+  canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, clientOfAnswer, leadClientMatch, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
+  MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type FoundClient, type LeadClientAnswer, type LeadClientMatch, type ManualWinReason,
 } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { canSeeClientMoney, canServe, leadOfProspect, notServed } from "@/features/clients";
@@ -69,7 +69,7 @@ import { NowCard } from "@/ui/nowCard";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
 import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
-import { matchSigns, useLeadMatch } from "./useLeadMatch";
+import { FoundClientRow, useLeadMatch } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
 
@@ -496,8 +496,10 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           onPress={() => {
             const text = `${t("lead.wonManualNote")}: ${t(`lead.win.${winReason}` as DictKey)}${winText.trim() ? ` — ${winText.trim()}` : ""}`;
             const win = (a?: LeadClientAnswer) => {
+              // whose client he is now: said by the client's name when it is another one
+              const to = l.customerId ? undefined : clientOfAnswer(db, l, a);
               const undo = store.convertLead(l.id, text, a);
-              toast.show(undo === NO_UNDO ? t("leadMatch.refused") : q(t("lead.convertedToast", { name: l.name })), undo === NO_UNDO ? undefined : undo);
+              toast.show(undo === NO_UNDO ? t("leadMatch.refused") : q(to ? t("lead.linkedToast", { name: to.name }) : t("lead.convertedToast", { name: l.name })), undo === NO_UNDO ? undefined : undo);
             };
             setSheet(null);
             if (!unsure(win)) win(answer);
@@ -561,7 +563,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   );
 }
 
-const NO_MATCH: LeadClientMatch = { act: "none", ask: [], hints: [] };
+const NO_MATCH: LeadClientMatch = { act: "none", found: [], ask: [], hints: [] };
 /** clients / leads found by the same phone or email — first in the overview, when there are any (object-cards «Лид») */
 function LeadDups({ l }: { l: Lead }) {
   const store = useStore();
@@ -570,7 +572,12 @@ function LeadDups({ l }: { l: Lead }) {
   const toast = useToast();
   // #4841 «Это он»: a lead with no client of its own goes to the existing one (with «Вернуть»; the people of the lead are not moved)
   const thisIsHim = (c: { id: string; name: string }) =>
-    !l.customerId && role !== "tech" ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `lead-link-${c.id}`, onPress: () => { const undo = store.linkLeadToClient(l.id, c.id); if (undo !== NO_UNDO) toast.show(t(db.customers.find((x) => x.id === c.id)?.status === "archived" ? "leadMatch.linkedActive" : "lead.linkedToast", { name: c.name }), undo); } } : undefined;
+    l.customerId || role === "tech"
+      ? undefined
+      : () => {
+          const undo = store.linkLeadToClient(l.id, c.id);
+          if (undo !== NO_UNDO) toast.show(t(db.customers.find((x) => x.id === c.id)?.status === "archived" ? "leadMatch.linkedActive" : "lead.linkedToast", { name: c.name }), undo);
+        };
   // a tech sees only the duplicate leads he may see (canSeeLead, review #442) — one rule, unit-tested
   const dups = leadDuplicatesFor(db, role, l);
   // «do not service» (04 §4, §12): the client of this lead, or a client with the same phone / email
@@ -582,43 +589,23 @@ function LeadDups({ l }: { l: Lead }) {
   const match = useMemo(() => (role === "tech" ? NO_MATCH : leadClientMatch(db, l)), [db, l, role]);
   const shown = new Set(dups.customers.map((c) => c.id));
   const like = [...match.ask, ...match.hints].filter((f) => !shown.has(f.customer.id));
-  const signsOf = (id: string) => { const f = match.ask.find((x) => x.customer.id === id); return f ? matchSigns(f, t) : undefined; };
+  const foundOf = (c: Customer): FoundClient => [...match.found, ...match.ask].find((x) => x.customer.id === c.id) ?? { customer: c, signs: [] };
   return (
     <ListGroup title={t("proto.leads.dups")} testID="lead-dups">
-      {closed.map((c) => (
-        <GroupRow
-          key={c.id}
-          testID={`lead-noservice-${c.id}`}
-          lead={{ icon: "alert" }}
-          title={t("lead.noService", { name: c.name })}
-          subtitle={c.statusReason ? t("client.reason", { r: c.statusReason }) : t("lead.noServiceHint")}
-          status={{ status: "bad", label: t("client.st.doNotService") }}
-          verb={thisIsHim(c)}
-          onPress={() => router.push(`/client/${c.id}`)}
-        />
-      ))}
+      {closed.map((c) => <FoundClientRow key={c.id} f={foundOf(c)} testID={`lead-noservice-${c.id}`} pickID={`lead-link-${c.id}`} onPick={thisIsHim(c)} onOpen={() => router.push(`/client/${c.id}`)} />)}
       {clients.map((c) => (
-        <GroupRow
+        <FoundClientRow
           key={c.id}
+          f={foundOf(c)}
+          note={match.act === "link" && match.customer?.id === c.id ? t("lead.alreadyClientHint") : undefined}
           testID={`lead-dup-client-${c.id}`}
-          lead={{ initials: initials(c.name) }}
-          title={leadOfProspect(db, c) ? t("leadMatch.isLead", { name: c.name }) : t("lead.alreadyClient", { name: c.name })}
-          subtitle={match.act === "link" && match.customer?.id === c.id ? t("lead.alreadyClientHint") : signsOf(c.id) ?? t("leadMatch.contact")}
-          verb={thisIsHim(c)}
-          onPress={() => router.push(`/client/${c.id}`)}
+          pickID={`lead-link-${c.id}`}
+          onPick={thisIsHim(c)}
+          onOpen={() => router.push(`/client/${c.id}`)}
         />
       ))}
       {like.map((f) => (
-        <GroupRow
-          key={f.customer.id}
-          testID={`lead-like-${f.customer.id}`}
-          lead={{ initials: initials(f.customer.name) }}
-          title={t("leadMatch.like", { name: f.customer.name })}
-          subtitle={matchSigns(f, t)}
-          status={f.customer.status === "do_not_service" ? { status: "bad", label: t("client.st.doNotService") } : undefined}
-          verb={thisIsHim(f.customer)}
-          onPress={() => router.push(`/client/${f.customer.id}`)}
-        />
+        <FoundClientRow key={f.customer.id} f={f} testID={`lead-like-${f.customer.id}`} pickID={`lead-link-${f.customer.id}`} onPick={thisIsHim(f.customer)} onOpen={() => router.push(`/client/${f.customer.id}`)} />
       ))}
       {dups.leads.map((d) => (
         <GroupRow

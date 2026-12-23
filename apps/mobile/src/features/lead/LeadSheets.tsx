@@ -16,7 +16,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Labeled } from "@/features/fields";
 import { SelectField } from "@/ui/selectField";
 import { ActionRow } from "@/ui/multiValueField";
-import { isClosedLead, isOpenLead, isSnoozed, leadStatusView, missingForEstimate, type LeadClientAnswer, type MissingItem } from "@/features/leads";
+import { isClosedLead, isOpenLead, isSnoozed, leadStatusView, missingForEstimate, clientOfAnswer, type LeadClientAnswer, type MissingItem } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { bookStart, dayAtHour, snoozeUntil, SNOOZE_MONTHS, BOOK_DAYS } from "@/features/lead/bookRules";
 import { Button, ChoiceChips, IconButton, Stepper, Steps, TextField } from "@/ui/controls";
@@ -124,10 +124,12 @@ export function BookSheet({ l, visible, onClose, answer, unsure }: { l: Lead; vi
       onSave={(v) => {
         const visitId = uid();
         const book = (a?: LeadClientAnswer) => {
+          const to = l.customerId || store.role === "tech" ? undefined : clientOfAnswer(db, l, a);
           const undo = store.bookLead(l.id, { ...v, visitId }, a);
           // «не обслуживаем» set while the form was open: nothing is booked
           if (undo === NO_UNDO && a && "link" in a) return toast.show(t("leadMatch.refused")), null;
-          toast.show(q(t("lead.book.saved", { date: day(v.start), time: time(v.start) })), undo);
+          const saved = t("lead.book.saved", { date: day(v.start), time: time(v.start) });
+          toast.show(q(to ? `${saved} · ${t("lead.linkedToast", { name: to.name })}` : saved), undo);
           return visitId;
         };
         return unsure?.(book) ? null : book(answer);

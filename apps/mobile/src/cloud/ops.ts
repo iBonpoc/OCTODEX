@@ -486,6 +486,16 @@ async function read<R extends { error: { message: string; code?: string } | null
   return r;
 }
 
+/**
+ * #4841: a lead another phone has linked to someone else meanwhile stays his: the op is refused with a card (the same reason as
+ * link_lead_to_client), before a second client is made for it. The same client — a repeat of the op.
+ */
+async function leadIsFree(leadId: string, customerId: string) {
+  const { data } = await read(supabase.from("leads").select("customer_id").eq("id", leadId).maybeSingle());
+  const has = (data as { customer_id?: string | null } | null)?.customer_id;
+  if (has && has !== customerId) throw new PermanentError("the lead has a client already", 400, "22023", "lead_has_client");
+}
+
 /** people on a new visit: the same server function as «Назначить» (nobody → nothing to send) */
 async function assignPeople(visitId: string, ids: string[]) {
   if (ids.length) await run(supabase.rpc("assign_visit", { p_visit_id: visitId, p_user_ids: ids }));
@@ -1264,6 +1274,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // only a sent one: a retry after the server already voided it changes nothing (a void invoice is immutable)
       return run(supabase.from("invoices").update({ status: "void", void_reason: op.reason }).eq("id", op.id).eq("status", "sent"));
     case "lead.prospect": {
+      await leadIsFree(op.leadId, op.customerId);
       await createCustomer(c, op, "prospect");
       return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
     }
@@ -1285,11 +1296,12 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
     }
     case "lead.convert": {
+      await leadIsFree(op.leadId, op.customerId);
       if (op.needCustomer) await createCustomer(c, op, "active");
       else await run(supabase.from("customers").update({ status: "active" }).eq("id", op.customerId).eq("status", "prospect"));
       await run(
         supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
-          // #4841: a lead another phone has linked to someone else meanwhile stays his
+          // #4841: and not in the moment between the check above and this write
           .or(`customer_id.is.null,customer_id.eq.${op.customerId}`),
       );
       return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: op.customerId, body: op.note, visibility: "team" }));

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Customer, DB, Lead, Property } from "../src/data/types";
 import { CROWD, sameAddress } from "../src/features/clientDuplicates";
 import { clientPropertyFor, leadClientMatch, sameName, sharesName } from "../src/features/leads";
-import { cleanDrafts, draftCtx, draftTarget, findDraft } from "../src/features/estimateDraft";
+import { choiceStands, cleanDrafts, draftCtx, draftTarget, findDraft } from "../src/features/estimateDraft";
 import { leavesOrphans } from "../src/data/undoRefs";
 import { newDoc } from "../src/features/estimateDoc";
 
@@ -96,11 +96,13 @@ describe("a lead's estimate draft survives the lead getting its client", () => {
     expect(draftTarget({ customerId: "b", propertyId: "pb" }, has, now)).toEqual({ customerId: "b", propertyId: "pb" });
     expect(draftTarget({ customerId: "a", propertyId: "gone" }, has, now)).toEqual(now);
   });
-  it("the lead has got ANOTHER client since: the estimate is his; the person's own choice of another client stays", () => {
+  it("the lead has got ANOTHER client since: the estimate is his; a client the person chose knowing about it stays", () => {
     const has = { customer: () => true, property: () => true };
     const now = { customerId: "z", propertyId: "pz", leadClient: "z" };
-    expect(draftTarget({ customerId: "a", propertyId: "p1" }, has, now)).toEqual({ customerId: "z", propertyId: "pz" });
-    expect(draftTarget({ customerId: "a", propertyId: "p1", leadClient: "z" }, has, now)).toEqual({ customerId: "a", propertyId: "p1" });
+    const a = { customerId: "a", propertyId: "p1" };
+    for (const d of [a, { ...a, picked: true }, { ...a, picked: true, leadClient: "y" }, { ...a, leadClient: "z" }]) expect(draftTarget(d, has, now)).toEqual({ customerId: "z", propertyId: "pz" });
+    expect(draftTarget({ ...a, picked: true, leadClient: "z" }, has, now)).toEqual(a);
+    expect(choiceStands(a, undefined)).toBe(true);
   });
 });
 

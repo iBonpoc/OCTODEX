@@ -12,6 +12,7 @@ import { View } from "react-native";
 import { NO_UNDO } from "@/data/undo";
 import { useStore } from "@/data/store";
 import type { DB, Lead } from "@/data/types";
+import { joinAddress } from "@/features/addressLine";
 import { canServe, leadOfProspect } from "@/features/clients";
 import { leadClientMatch, type FoundClient, type LeadClientAnswer, type LeadClientMatch } from "@/features/leads";
 import { useI18n, type DictKey } from "@/i18n";
@@ -31,21 +32,34 @@ export function matchSigns(f: FoundClient, t: (k: DictKey) => string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** one client found for the lead, with «Это он» — the same row in the question and on the lead's card */
-export function FoundClientRow({ f, title, subtitle, onPick, onOpen, testID }: { f: FoundClient; title?: string; subtitle?: string; onPick?: () => void; onOpen?: () => void; testID: string }) {
+/** who he is, to tell two alike apart: his address and his last job */
+function whoIs(db: DB, customerId: string): string {
+  const at = db.properties.find((p) => p.customerId === customerId);
+  const last = db.jobs.filter((j) => j.customerId === customerId).at(-1);
+  // the street and the city: the state and the ZIP would push the job out of the line
+  return [at ? joinAddress(at.address, at.place?.city || at.city.split(",")[0]) : undefined, last?.title].filter(Boolean).join(" · ");
+}
+
+/**
+ * One client found for the lead: the name, why he is shown, and who he is (or what stops: «Не обслуживаем», «В архиве»), with «Это он» — the
+ * same row in the question and on the lead's card. `note` — instead of who he is.
+ */
+export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string }) {
   const { db } = useStore();
   const { t } = useI18n();
   const c = f.customer;
-  const ofLead = leadOfProspect(db, c);
-  const status = c.status === "do_not_service" ? { status: "bad" as const, label: t("client.st.doNotService") } : c.status === "archived" ? { status: "neutral" as const, label: t("client.st.archived") } : undefined;
+  const signs = f.signs.length ? matchSigns(f, t) : t("leadMatch.contact");
+  const refused = c.status === "do_not_service";
+  const archived = c.status === "archived";
   return (
     <GroupRow
       testID={testID}
-      lead={{ initials: initialsOf(c.name) }}
-      title={title ?? (ofLead ? t("leadMatch.isLead", { name: c.name }) : c.name)}
-      subtitle={subtitle ?? matchSigns(f, t)}
-      status={status}
-      verb={onPick ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `${testID}-pick`, onPress: onPick } : undefined}
+      lead={refused ? { icon: "alert" } : { initials: initialsOf(c.name) }}
+      title={c.name}
+      subtitle={leadOfProspect(db, c) ? `${t("leadMatch.isLead")} · ${signs.charAt(0).toLowerCase()}${signs.slice(1)}` : signs}
+      extraStatus={refused ? { status: "bad", label: t("client.st.doNotService") } : archived ? { status: "neutral", label: t("client.st.archived") } : undefined}
+      extra={(refused ? (c.statusReason ?? t("leadMatch.nothingNew")) : archived ? t("leadMatch.willActive") : note ?? whoIs(db, c.id)) || undefined}
+      verb={onPick ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: pickID ?? `${testID}-pick`, onPress: onPick } : undefined}
       onPress={onOpen}
     />
   );

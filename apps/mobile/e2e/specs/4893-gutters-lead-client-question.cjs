@@ -1,5 +1,5 @@
 /**
- * e2e 4841 (Gutters) — the estimate from a drawing of a lead that calls from an existing client's phone under another name: «Смета» on the
+ * e2e 4893 (#4841, #4893, Gutters) — the estimate from a drawing of a lead that calls from an existing client's phone under another name: «Смета» on the
  * canvas asks «Это он / Новый клиент» first; closed — the person stays, nothing is made; «Это он» — the estimate is his, no second client.
  * Every view, by testID.
  */

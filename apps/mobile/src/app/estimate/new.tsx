@@ -62,7 +62,7 @@ import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays"
 import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
-import { draftCtx, draftSnapshot, draftTarget, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
+import { draftCtx, draftSnapshot, choiceStands, draftTarget, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { barSteps, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
@@ -126,6 +126,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const his = !existing && draft?.customerId && db.customers.some((c) => c.id === draft.customerId && !c.mergedIntoId) && !db.properties.some((p) => p.id === draft.propertyId);
     return his && params.leadId ? { link: draft.customerId! } : undefined;
   });
+  /** the client is the person's own choice, made while the lead's client was `leadClient` */
+  const [picked, setPicked] = useState(!!draft?.picked);
+  const [leadClient, setLeadClient] = useState<string | undefined>(() => (draft?.picked ? draft.leadClient : params.leadId ? db.leads.find((l) => l.id === params.leadId)?.customerId : undefined));
+  const choose = (yes: boolean) => {
+    setPicked(yes);
+    if (params.leadId) setLeadClient(db.leads.find((l) => l.id === params.leadId)?.customerId);
+  };
   const [leadPlan, setLeadPlan] = useState(() =>
     !existing && !params.customerId && params.leadId ? store.leadEstimatePlan(params.leadId, draft ? { customerId: draft.customerId, propertyId: draft.propertyId } : undefined, answer) : null,
   );
@@ -244,6 +251,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       pendingAfterNew.current = null;
       return;
     }
+    choose(true);
     pickClient(made.customerId, made.propertyId);
     const next = pendingAfterNew.current;
     pendingAfterNew.current = null;
@@ -253,16 +261,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   }, [focused, estimateId]);
   // every CHANGE of a new estimate is kept on the phone; opening it (a template's lines and name) is not a change
   // (#859 №1); nothing worth keeping — no draft (#760)
-  const leadClient = params.leadId ? db.leads.find((l) => l.id === params.leadId)?.customerId : undefined;
   const keyOfDrafts = drafts.key;
   const setDrafts = drafts.setList;
   const held = { estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog };
   const [opened, setOpened] = useState(() => ({ snapshot: draftSnapshot(held), restored: !!draft }));
   useEffect(() => {
     if (!ctx) return;
-    const d: EstimateDraft = { ctx, at: new Date().toISOString(), estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, ...(notClients.length ? { notClients } : {}), ...(leadClient ? { leadClient } : {}), ...(isEditCtx(ctx) ? { baseSavedAt, ...(baseServer ? { baseServer } : {}) } : {}) };
+    const d: EstimateDraft = { ctx, at: new Date().toISOString(), estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, ...(notClients.length ? { notClients } : {}), ...(picked ? { picked } : {}), ...(leadClient ? { leadClient } : {}), ...(isEditCtx(ctx) ? { baseSavedAt, ...(baseServer ? { baseServer } : {}) } : {}) };
     setDrafts((list) => nextDrafts(list, d, opened, Date.now()), keyOfDrafts);
-  }, [ctx, estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, opened, setDrafts, keyOfDrafts, baseSavedAt, baseServer, notClients, leadClient]);
+  }, [ctx, estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, opened, setDrafts, keyOfDrafts, baseSavedAt, baseServer, notClients, leadClient, picked]);
   /** #2381: there are edits not saved («Отменить» shows only then — founder 21.11): this place's draft is on the phone */
   const dirty = !!ctx && !tplEdit && drafts.list.some((x) => x.ctx === ctx);
   const [dialog, ask] = useConfirm();
@@ -341,12 +348,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** the answer on the screen: whose estimate it is now. Nothing is written (#1112) — the lead gets the client at «Готово» */
   const showAnswer = (a: LeadClientAnswer | undefined, plan: LeadEstimatePlan | null) => {
     setAnswer(a);
+    choose(!!a && "link" in a);
     if (a && "not" in a) setNotClients(a.not);
     if (!plan) return;
     setLeadPlan(plan);
     if (plan.customerId !== customerId || plan.propertyId !== propertyId) pickClient(plan.customerId, plan.propertyId);
   };
-  const [asked, setAsked] = useState(() => !pendingLead);
+  const [asked, setAsked] = useState(() => !pendingLead || picked);
   const askedOnce = useRef(asked);
   useEffect(() => {
     if (askedOnce.current || !params.leadId) return;
@@ -1154,23 +1162,25 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
     // «не обслуживаем» set while the estimate was being made: the server refuses a new one — said now, the draft stays
     if (!existing && !canServe(db, customer.id)) return void toast.show(t("lead.noService", { name: customer.name }));
-    // #4841: another client may have come to the phone since the screen opened — asked again before anything is written. When the estimate
-    // turns out to be another client's (his tax, his Terms) — it is shown first and saved by the next press
+    // #4841: the lead may have got its client, or another client may have come to the phone, since the screen opened — asked again before
+    // anything is written. When the estimate turns out to be another client's (his tax, his Terms) — it is shown first, saved by the next press
     let ans = answer;
-    if (pendingLead && params.leadId) {
+    const leadNow = !existing && params.leadId ? db.leads.find((l) => l.id === params.leadId) : undefined;
+    if (leadNow && store.role !== "tech" && !(choiceStands({ customerId: customer.id, picked, leadClient }, leadNow.customerId) && (picked || leadNow.customerId))) {
       if (savingRef.current) return;
-      if (!(ans && "link" in ans)) {
+      if (!leadNow.customerId) {
         savingRef.current = true;
-        const r = await match.ask(params.leadId, notClients);
+        const r = await match.ask(leadNow.id, notClients);
         savingRef.current = false;
         if (!r.go) return;
         ans = r.answer;
       }
-      const plan = store.leadEstimatePlan(params.leadId, { customerId: customer.id, propertyId: property.id }, ans);
-      if (plan && plan.customerId !== customer.id) {
+      const plan = store.leadEstimatePlan(leadNow.id, { customerId: customer.id, propertyId: property.id }, ans);
+      const his = plan ? db.customers.find((c) => c.id === plan.customerId) : undefined;
+      // the lead's own prospect made meanwhile (an inspection booked) is the same person: no second press
+      if (plan && plan.customerId !== customer.id && !(pendingLead && his?.status === "prospect" && his.id === leadNow.customerId)) {
         showAnswer(ans, plan);
-        const name = plan.pending ? plan.customer.name : db.customers.find((c) => c.id === plan.customerId)?.name;
-        return void toast.show(t("leadMatch.switched", { name: name ?? "" }));
+        return void toast.show(t("leadMatch.switched", { name: (plan.pending ? plan.customer.name : his?.name) ?? "" }));
       }
       if (ans && "not" in ans) setNotClients(ans.not);
     }
@@ -1198,7 +1208,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const made = pendingLead && params.leadId ? store.leadEstimateTarget(params.leadId, { customerId: customer.id, propertyId: property.id }, ans) : null;
     // the rule's own match (nobody was asked, nobody picked) — the server checks it; a person's choice goes as it is
     const lead = params.leadId ? db.leads.find((l) => l.id === params.leadId) : undefined;
-    const byRule = !(ans && "link" in ans) && !!lead && leadClientMatch(db, lead).customer?.id === customer.id;
+    const byRule = !picked && !!lead && leadClientMatch(db, lead).customer?.id === customer.id;
     // #4841: the estimate goes to a client that exists already (found by the lead's phone / email, or chosen): the lead goes with it — no second client
     const linkUndo =
       !pendingLead && !existing && params.leadId && customer && db.leads.some((l) => l.id === params.leadId && !l.customerId) ? store.linkLeadToClient(params.leadId, customer.id, byRule) : null;
@@ -1980,7 +1990,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       <ClientPicker
         visible={clientPicker}
         onClose={() => setClientPicker(false)}
-        onPick={pickClient}
+        onPick={(cid, pid) => {
+          choose(true);
+          pickClient(cid, pid);
+        }}
         // #2887: «⊕ Новый клиент» — the form over this screen (it stays mounted: nothing typed is lost); the sheet goes first
         // not for the tech (no client form), not for an estimate of a lead (its client is made from the lead — crm-reviewer №6)
         onNew={store.role === "tech" || leadOf ? undefined : (typed) => {

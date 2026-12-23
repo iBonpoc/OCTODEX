@@ -115,6 +115,8 @@ export interface LeadClientMatch {
   act: "none" | "link" | "ask";
   /** link: the client */
   customer?: Customer;
+  /** every client with a phone or an email of the lead, and why */
+  found: FoundClient[];
   /** ask: the clients to choose from */
   ask: FoundClient[];
   /** «Похоже на клиента …» — never stops the action */
@@ -124,7 +126,7 @@ export interface LeadClientMatch {
 export type LeadClientAnswer = { link: string } | { not: string[] };
 
 export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lead, not: readonly string[] = []): LeadClientMatch {
-  const none: LeadClientMatch = { act: "none", ask: [], hints: [] };
+  const none: LeadClientMatch = { act: "none", found: [], ask: [], hints: [] };
   if (l.customerId) return none;
   const mine = leadPeopleOf(l);
   const phones = new Set(phonesOfPeople(mine).map(phoneKey).filter((p) => p.length === 10));
@@ -154,10 +156,13 @@ export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lea
   const crowd = (k: MatchSign) => weak.filter((x) => by(x, k)).length > CROWD;
   const hints = weak.filter((x) => x.signs.some((k) => !crowd(k)));
   const [one] = strong;
-  if (one && strong.length === 1 && isServable(one.customer) && (by(one, "email") || by(one, "name"))) return { act: "link", customer: one.customer, ask: [], hints: [...both, ...hints] };
+  if (one && strong.length === 1 && isServable(one.customer) && (by(one, "email") || by(one, "name"))) return { act: "link", customer: one.customer, found: strong, ask: [], hints: [...both, ...hints] };
   const ask = [...strong, ...both];
-  return { act: ask.length ? "ask" : "none", ask, hints };
+  return { act: ask.length ? "ask" : "none", found: strong, ask, hints };
 }
+/** the existing client an action with this answer takes the lead to; none — a new one */
+export const clientOfAnswer = (db: Pick<DB, "customers" | "properties">, l: Lead, answer?: LeadClientAnswer): Customer | undefined =>
+  answer && "link" in answer ? db.customers.find((c) => c.id === answer.link) : leadClientMatch(db, l, answer?.not).customer;
 const isServable = (c: Customer) => c.status !== "archived" && c.status !== "do_not_service";
 
 /** words that are no one's name: «Smith LLC» and «Jones LLC» have nothing in common */
