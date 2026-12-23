@@ -71,6 +71,7 @@ exports.run = async (h) => {
   const moved = (await tid("gpr-sup-tax-other").innerText()).replace(/\s+/g, " ");
   h.expect(/9\.5%/.test(moved) && /\$110\.25 → \$109\.50/.test(moved), `another tax: the prices are said (${moved})`);
   h.expect((await p.getByTestId("gpr-sup-tax-with").locator("visible=true").count()) === 0, "…and nothing is asked");
+  await stands(tid("gpr-sup-tax-set"));
   await h.shot("other");
   await tid("gpr-sup-tax-set").getByRole("button").click();
   await until(`(g) => g.every((x) => x.supplierId === "sup-sw" && x.vendorTaxBps === 950)`, "the supplier with his tax");
