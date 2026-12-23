@@ -8,6 +8,7 @@ import type { ChangeOrder, ChangeOrderLine, ChangeOrderStatus, DB, ID, Role } fr
 import type { DictKey } from "@/i18n";
 import type { StatusName } from "@octo/design-tokens";
 import { techVisitCounts } from "@/features/comms/comms";
+import { foreignJob } from "@/features/foreignDeal";
 import { companyToday } from "@/features/zone";
 
 /** how the client says yes in the sheet: by their word, by their signature here, or by the link they get (#3853) */
@@ -56,6 +57,10 @@ export function changeOrderWriter(d: Pick<DB, "jobs" | "visits" | "me" | "estima
 
 /** who sees the sums in the sheet: the office and sales (they price what they sell — spec 82 §7 «по праву на сметы»); not the tech */
 export const sheetShowsMoney = (role: Role): boolean => role !== "tech";
+
+/** #5093: who sees the money of THIS job (its statement, its change order's sums): not the tech — he reads no credit notes, so his figures
+ *  would be wrong — and not a salesman on another person's deal (#4986) */
+export const seesJobMoney = (d: Pick<DB, "jobs" | "estimates">, role: Role, jobId: ID): boolean => sheetShowsMoney(role) && !foreignJob(d, jobId);
 
 /**
  * an estimate line of the sheet → the change order's line as the server keeps it (the unit and the group stay on the phone).

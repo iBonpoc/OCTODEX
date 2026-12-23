@@ -55,6 +55,7 @@ import {
   clientTileKeys,
   clientToBill,
   jobFigures,
+  owedByJob,
   wholeFigures,
   type ClientNow,
   type ClientState,
@@ -70,6 +71,8 @@ import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
 import { estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
+import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import { creditText, creditWord } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
@@ -333,9 +336,9 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
   const moneyWhole = (cents: number) => (cents === 0 ? "$0" : whole(cents));
   const { db, r, office, now: n } = f;
   const step = main ? { label: main.label, onPress: main.onPress, testID: main.testID ?? "client-next", outline: main.outline } : undefined;
-  let label: string | undefined, figure: string | undefined, aside: string[] | undefined;
+  let label: string | undefined, figure: string | undefined, aside: string[] | undefined, note: string | undefined;
   const job = n?.kind === "working" || n?.kind === "scheduled" ? n.job : undefined;
-  const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, r.invoices) : null;
+  const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: r.invoices }) : null;
   const x = exact ? wholeFigures(exact) : null;
   const nameOf = (j: Job) => r.estimates.find((e) => e.id === j.estimateId)?.title || j.title || j.number || "";
   // the card opens the job it speaks of
@@ -344,8 +347,16 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
     // the job is named: the figure is this job's, not the client's whole debt
     opens = job;
     label = t("c5105.left", { job: nameOf(job!) });
-    figure = moneyWhole(x.remaining);
-    aside = [t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: moneyWhole(x.contract) }), t("c5105.paid", { sum: moneyWhole(x.paid) })];
+    // whole dollars that add up (#3631); to the cent when they cannot say it (#5093)
+    const m = x.exact ? money : moneyWhole;
+    figure = m(x.remaining);
+    const contract = hasApprovedChangeOrder(db, job!.id)
+      ? `${t("chg.estimatePlus")} ${m(x.contract)}`
+      : t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: m(x.contract) });
+    // #5093: with a credit — the sum − paid − credit = left; what the client is owed — a line under the figures
+    aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...(x.credit ? [`${t(creditWord(x.credit, "office"))} ${creditText(x.credit, m)}`] : [])];
+    const owed = owedByJob({ ...db, invoices: r.invoices }, job!);
+    note = owed.cents > 0 ? `${t(owed.word)} ${m(owed.cents)}` : undefined;
   } else if (office && f.m.owesCents > 0) {
     const jobId = dueJobOf(unpaidInvoices(r.invoices).map((u) => u.invoice));
     opens = r.jobs.find((j) => j.id === jobId);
@@ -357,7 +368,7 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
   const lateInvoice = late ? unpaidInvoices(r.invoices)[0]?.invoice : undefined;
   const jobId = opens?.id;
   const open = jobId ? { onPress: () => router.push(`/job/${jobId}`), testID: "client-sum-open" } : undefined;
-  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} open={open} main={step} row={lateWord && lateInvoice ? { label: lateWord, tone: "bad", onPress: () => router.push(`/invoice/${lateInvoice.id}`), testID: "client-sum-overdue" } : null} />;
+  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} note={note} open={open} main={step} row={lateWord && lateInvoice ? { label: lateWord, tone: "bad", onPress: () => router.push(`/invoice/${lateInvoice.id}`), testID: "client-sum-overdue" } : null} />;
 }
 
 /* ============================== Работы ============================== */
@@ -552,7 +563,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
         ]}
       />
       <GroupedList>
-        {/* #3867 (spec 82 §15.7): «Кредит клиента $X · N дн.» — the client's credit notes, the open ones first (the office's) */}
+        {/* #3867 (spec 82 §15.7): «Переплата клиента $X · N дн.» — the client's credit notes, the open ones first (the office's) */}
         <ListGroup separate title={t("cn.listTitle")} testID="client-credit-notes">
           {(f.office ? (db.creditNotes ?? []).filter((n) => n.customerId === c.id) : [])
             .sort((a, b) => (a.status === b.status ? b.createdAt.localeCompare(a.createdAt) : a.status === "open" ? -1 : 1))
