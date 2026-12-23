@@ -56,7 +56,7 @@ exports.run = async (h) => {
   const item = new RegExp(`Мастер опаздывает · ${me.name} → ${client}`);
   await plant(16);
   await h.go("/triage");
-  await h.expectText(/Требует внимания|Разбор/, "triage opened");
+  await h.expectText(/Требует действия|Разбор/, "triage opened");
   h.expect(!item.test(await h.text()), "16 min past the start: not late with the threshold 30");
   await plant(31);
   await h.go("/triage");

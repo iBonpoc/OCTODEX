@@ -26,8 +26,8 @@ exports.run = async (h) => {
     const groups = await p.locator('[data-testid^="invoice-list-group-"]:visible').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
     h.expect(groups[0] === "invoice-list-group-overdue", `${what}: the overdue group first (${groups.join(", ")})`);
   };
-  // Главная → the «Должны» tile (DS «Требует действия») → the invoices list on what is owed
-  await p.getByTestId("tile-owed").locator("visible=true").first().click();
+  // Главная → the «Должны» row of «Деньги» (#5124) → the invoices list on what is owed
+  await p.getByTestId("money-owed").locator("visible=true").first().click();
   await p.waitForURL(/\/invoice/, { timeout: 5000 });
   h.expect(path(h) === "/invoice" && p.url().includes("f=owed"), `«Должны» → /invoice?f=owed (${p.url()})`);
   await owedFirst("the owed list");
