@@ -22,10 +22,8 @@ describe("one design system", () => {
     expect(files).toContain(LIVE);
     expect(twins(files)).toEqual([]);
   });
-  it("every document of design/archive says in its first line that it is not a rule", () => {
-    const old = files.filter((f) => f.startsWith("design/archive/") && f.endsWith(".md"));
-    expect(old.length).toBeGreaterThan(0);
-    expect(old.filter((f) => !/не правил/i.test(fs.readFileSync(path.join(ROOT, f), "utf8").split("\n")[0]!))).toEqual([]);
+  it("old looks are not kept beside the live one: no design/archive (they are in git's history)", () => {
+    expect(files.filter((f) => f.startsWith("design/archive/"))).toEqual([]);
   });
   it("the check catches a twin (it does not pass idly)", () => {
     expect(twins([LIVE, "design/archive/x/GORIX-DS.md", "docs/old/CLAUDE.md", "docs/a.md"])).toEqual(["design/archive/x/GORIX-DS.md", "docs/old/CLAUDE.md"]);
