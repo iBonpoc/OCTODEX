@@ -459,6 +459,21 @@ describe("design system: tokens only", () => {
     expect(stale, `fixed — lower its number in PENDING:\n${stale.join("\n")}`).toEqual([]);
   });
 
+  // rule 29 (#5151 п.4): a warning line — the icon and the words in a status tone — is <StatusNote>, never put together by
+  // hand: the icon, the gap and where it stands drift from screen to screen. The old ones only go down.
+  it("a warning line is StatusNote, not an alert icon and a toned text put together", () => {
+    const LEFT: Record<string, number> = {
+      "app/f/[token].tsx": 1, // the client's page: a button would repeat «Отправить заявку» (#5174)
+    };
+    const found: Record<string, number> = {};
+    for (const f of outsideUi) {
+      const s = readFileSync(f, "utf8");
+      const n = [...s.matchAll(/<Icon name="alert"[^>]*\/>\s*(?:<\/?View[^>]*>\s*)?<T\b[^<>]*?\btone="(?:warn|bad)"/g)].length;
+      if (n) found[relative(ROOT, f)] = n;
+    }
+    expect(found).toEqual(LEFT);
+  });
+
   // 06 «Серия B» (B4): the old one-row ItemCard is gone — a list of objects is ListCard (compact for related objects),
   // a single hint is Card + ListRow. Nothing in src may bring it back (definition, import or use).
   it("no ItemCard anywhere in src (lists → ListCard, single hints → Card + ListRow)", () => {
