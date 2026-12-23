@@ -132,8 +132,8 @@ describe("«?» реестр (#890): тексты на трёх языках, с
     expect(routeExists("/job/j1/extra")).toBe(false);
   });
   it("resolveHelp отдаёт текст на языке; со ссылкой — {body, to}", () => {
-    expect(resolveHelp("jobs", tr(ru as Record<string, string>) as never)).toBe(ru["jobs.help"]);
-    expect(resolveHelp("jobs", tr(es as Record<string, string>) as never)).toBe(es["jobs.help"]);
+    expect(resolveHelp("estimateSignature", tr(ru as Record<string, string>) as never)).toBe(ru["est.sig.help"]);
+    expect(resolveHelp("estimateSignature", tr(es as Record<string, string>) as never)).toBe(es["est.sig.help"]);
   });
   it("красный до правки: сторож ловит экран без записи и битую ссылку (фикстуры на чистых функциях сторожа)", () => {
     const { "jobs.tsx": _jobs, ...withoutJobs } = SCREEN_HELP;
@@ -160,6 +160,30 @@ describe("«?» реестр (#890): тексты на трёх языках, с
       expect(typeof resolveHelp(id, t, HELP, (href) => canOpen("tech", href)), `${id} / tech`).toBe("string");
       expect(typeof resolveHelp(id, t, HELP, (href) => canOpen("director", href)), `${id} / director`).toBe("object");
     }
+  });
+  it("#5151: «?» экранов ведёт туда, где это настраивается или идёт дальше, и только роль, которой туда можно", () => {
+    const t = tr(ru as Record<string, string>) as never;
+    const href = (id: HelpId, role: "tech" | "dispatcher" | "director" | "sales") => {
+      const out = resolveHelp(id, t, HELP, (h) => canOpen(role, h));
+      return typeof out === "string" ? null : String(out.to.href);
+    };
+    const want: [HelpId, string, ("tech" | "dispatcher" | "director" | "sales")[]][] = [
+      ["jobs", "/plan", ["tech", "dispatcher", "director", "sales"]],
+      ["team", "/plan", ["director"]],
+      ["money", "/invoice", ["dispatcher", "director", "sales"]],
+      ["catalog", "/company/documents", ["dispatcher", "director"]],
+      ["purchaseOrders", "/jobs", ["dispatcher", "director"]],
+      ["suppliers", "/catalog", ["dispatcher", "director"]],
+      ["reports", "/invoice", ["dispatcher", "director"]],
+      ["company", "/company/profile", ["dispatcher", "director"]],
+      ["companyPayments", "/payments", ["dispatcher", "director"]],
+      ["triage", "/plan", ["dispatcher", "director", "sales"]],
+      ["calls", "/messages", ["tech", "dispatcher", "director", "sales"]],
+      ["messages", "/calls", ["tech", "dispatcher", "director", "sales"]],
+    ];
+    // `want` names the roles that reach the screen with the «?»; the catalog is open to all, its link — only where allowed
+    for (const [id, to, roles] of want) for (const role of roles) expect([id, role, href(id, role)]).toEqual([id, role, to]);
+    for (const role of ["tech", "sales"] as const) expect(href("catalog", role), role).toBeNull();
   });
   it("resolveHelp со ссылкой отдаёт {body, to} на языке (синтетическая запись)", () => {
     const reg = { x: { body: "jobs.help", to: { href: "/catalog", label: "cmk.help.toCatalog" } } } as never;

@@ -4,7 +4,8 @@ import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { motion } from "@octo/design-tokens";
 import { getNavState } from "./go";
 import { appStackRoutes, appStackTop, tabLeave } from "./tabBarRule";
-import { createTabJump, type Jump } from "./tabJump";
+import { createTabJump, landsOn, type Jump } from "./tabJump";
+import { armPlace } from "./keptPlace";
 
 function answer(cb: () => void) {
   "worklet";
@@ -32,7 +33,11 @@ export const tabJump = createTabJump({
 });
 
 /** the browser's Stack has no animation: straight there */
-const jump = (j: Jump) => (Platform.OS === "web" ? j.run() : tabJump.jump(j));
+const jump = (j: Jump) => {
+  // #5172: a list this press opens anew gets its search and place back
+  if (!landsOn(appStackTop(getNavState()), j.href)) armPlace(j.href);
+  return Platform.OS === "web" ? j.run() : tabJump.jump(j);
+};
 
 /**
  * A bottom tab: from a card back down to the tabs (dismissTo — navigate would push a second copy of the tabs, review #274),

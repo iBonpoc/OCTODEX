@@ -7333,6 +7333,14 @@ export const en: Dict = {
   "helpscr.to.leads": "Open Leads",
   "helpscr.to.intake": "Set up lead intake",
   "helpscr.to.schedule": "Working hours and arrival window",
+  // #5151 help links: where the «?» of a screen leads
+  "helpscr.to.catalog": "Open Catalog",
+  "helpscr.to.companyProfile": "Open Name and legal details",
+  "helpscr.to.markup": "Open the markup on materials",
+  "mod.gutters.help.toSettings": "Open Gutters settings",
+  "mod.gutters.help.toPrices": "Open Prices and price list",
+  "helpscr.to.messages": "Open Messages",
+  "helpscr.to.calls": "Open Calls",
   // #5105: client card
   "c5105.jobsN.one": "{n} job",
   "c5105.jobsN.few": "{n} jobs",

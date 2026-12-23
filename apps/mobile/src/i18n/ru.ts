@@ -7334,6 +7334,14 @@ export const ru = {
   "helpscr.to.leads": "Открыть «Лиды»",
   "helpscr.to.intake": "Настроить приём заявок",
   "helpscr.to.schedule": "Рабочие часы и окно прибытия",
+  // #5151 help links: where the «?» of a screen leads
+  "helpscr.to.catalog": "Открыть «Каталог»",
+  "helpscr.to.companyProfile": "Открыть «Название и реквизиты»",
+  "helpscr.to.markup": "Открыть наценку на материалы",
+  "mod.gutters.help.toSettings": "Открыть настройки Gutters",
+  "mod.gutters.help.toPrices": "Открыть «Цены и прайс»",
+  "helpscr.to.messages": "Открыть «Сообщения»",
+  "helpscr.to.calls": "Открыть «Звонки»",
   // #5105: карточки по одному шаблону (клиент)
   "c5105.jobsN.one": "{n} работа",
   "c5105.jobsN.few": "{n} работы",
