@@ -78,7 +78,7 @@ import { JobLine } from "@/features/job/JobLineView";
 import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
-import { creditLeft } from "@/features/payments/creditNote";
+import { creditLeft, creditNoteChip } from "@/features/payments/creditNote";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
 
@@ -594,7 +594,7 @@ export default function JobScreen() {
                   lead={{ icon: "receipt" }}
                   title={`${t("cn.title")} ${n.number}`}
                   value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
-                  status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                  status={((c) => ({ status: c.status, label: t(c.label) }))(creditNoteChip(n))}
                   statusBelow
                   chevron
                   onPress={() => router.push(`/credit-note/${n.id}`)}

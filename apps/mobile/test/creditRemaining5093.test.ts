@@ -44,7 +44,11 @@ function everywhere(db: DB, co: ChangeOrder, waiting = false, withPage = true) {
   const page = portalJobTotal({ ...localChangeOrderPortal(db, DEMO_CO_PREFIX + co.id, "x", true)! }, en)!;
   expect(pdf.pay).toEqual(card.pay);
   // the page is the server's: it never has a plus whose invoice is on its way (the demo's copy of it would not tell)
-  if (withPage) expect(page.pay).toEqual(card.pay);
+  // the same figures; the page may not know whether an EARLIER note was refunded or applied — then its word names both, never the wrong one
+  if (withPage) {
+    expect(page.pay).toEqual({ ...card.pay, gone: page.pay!.gone });
+    expect(["any", card.pay!.gone]).toContain(page.pay!.gone);
+  }
   const total = card.rows.at(-1)!.cents;
   const four = { contract: total, paid: card.pay!.paidCents, credit: card.pay!.creditCents, remaining: card.pay!.leftCents };
   expect(four.contract - four.paid - four.credit).toBe(four.remaining);
@@ -176,7 +180,7 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     const fin = inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 });
     const one = change({ amountCents: -20_000 });
     const two = change({ id: "co2", seq: 2, amountCents: -10_000, approvedAt: "2026-11-21T00:00:00Z" });
-    const want = { paidCents: 100_000, creditCents: -30_000, leftCents: 0, creditDueCents: 10_000, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false };
+    const want = { paidCents: 100_000, creditCents: -30_000, leftCents: 0, creditDueCents: 10_000, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false, goneCents: expect.any(Number), gone: expect.any(String) };
     const off = world({ jobs: [job({ amountCents: 70_000 })], invoices: [fin], changeOrders: [one, two] });
     expect(payOf(off, two)).toEqual(want);
     everywhere(off, two);
@@ -189,7 +193,7 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     const fin = inv({ kind: "final", totalCents: 100_000, paidCents: 100_000, paidAt: "2026-11-10T00:00:00Z" });
     const plus = change({ id: "co2", seq: 2, amountCents: 20_000, approvedAt: "2026-11-21T00:00:00Z" });
     const off = world({ jobs: [job({ amountCents: 100_000 })], invoices: [fin], changeOrders: [change({ amountCents: -20_000 }), plus] });
-    expect(payOf(off, plus)).toEqual({ paidCents: 100_000, creditCents: -20_000, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false });
+    expect(payOf(off, plus)).toEqual({ paidCents: 100_000, creditCents: -20_000, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, earlierDueCents: 20_000, earlierNext: false, next: false, goneCents: expect.any(Number), gone: expect.any(String) });
     // С42: the minus' own card: as credit, not «taken off what is not billed yet»
     expect(changeOrderJobTotal(off, off.changeOrders![0]!, en, "office", TODAY)!.way).toMatchObject({ kind: "credit" });
     expect(jobFigures(off.jobs[0]!, off)).toMatchObject({ credit: -20_000, remaining: 20_000, coming: 20_000 });
@@ -415,6 +419,11 @@ describe("unit:creditRemaining5093 — a random walk", () => {
         if (last && j.amountCents > 0) {
           const own = db.creditNotes.find((x) => x.changeOrderId === last.id);
           expect(everywhere(db, last).due).toBe(own ? creditLeft(own) : 0);
+          // #5144: what is gone + this one's + the earlier ones' = the credit issued (another job's credit here is netted in it)
+          const v = changeOrderJobTotal(db, last, en, "office", TODAY)?.pay;
+          const here = new Set(contractInvoices(db, j.id).map((i) => i.id));
+          const foreign = db.creditApplications.some((x) => here.has(x.invoiceId) && db.creditNotes.find((c) => c.id === x.creditNoteId)?.jobId !== j.id);
+          if (v && !foreign) expect(v.goneCents + v.creditDueCents + v.earlierDueCents).toBe(0 - v.creditCents);
         }
         const wait = nextCo(db, j.id, ri(4) ? -(1 + ri(2500)) : 1 + ri(1500));
         const before = { ...db, changeOrders: [...db.changeOrders, wait] } as W;

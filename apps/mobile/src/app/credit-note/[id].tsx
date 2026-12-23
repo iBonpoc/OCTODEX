@@ -13,7 +13,7 @@ import { useStore } from "@/data/store";
 import { companyForPortal } from "@/cloud/portal";
 import { docLanguageFor } from "@/data/people";
 import { useI18n } from "@/i18n";
-import { creditLeft, refundLines } from "@/features/payments/creditNote";
+import { creditLeft, creditNoteChip, refundLines } from "@/features/payments/creditNote";
 import { CreditNoteChoice, useCreditChoice } from "@/features/payments/CreditNoteChoice";
 import { creditNoteHtml, creditNoteMessage } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
@@ -51,8 +51,8 @@ export default function CreditNoteScreen() {
   const age = Math.max(0, Math.floor((Date.now() - Date.parse(n.createdAt)) / DAY_MS));
   // a refund by it that did not go through (С19.k): its own status, as «Требует внимания» says (crm review п.4)
   const failed = n.status === "open" && (db.notices ?? []).some((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId === n.id);
-  const status =
-    n.status !== "open" ? { name: "ok" as const, label: t("cn.st.closed") } : failed ? { name: "bad" as const, label: t("cn.st.failedHead") } : { name: "warn" as const, label: t("cn.st.waiting") };
+  const chip = creditNoteChip(n);
+  const status = failed ? { name: "bad" as const, label: t("cn.st.failedHead") } : { name: chip.status, label: t(chip.label) };
   const apps = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id);
   // a live credit only (a voided invoice voids its credits — they are not loaded)
   const invOf = (iid: string) => db.invoices.find((i) => i.id === iid);

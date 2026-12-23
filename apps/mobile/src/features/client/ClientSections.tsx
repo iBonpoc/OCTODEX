@@ -12,7 +12,7 @@ import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal"
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
-import { creditLeft } from "@/features/payments/creditNote";
+import { creditLeft, creditNoteChip } from "@/features/payments/creditNote";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -717,7 +717,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
                 }
                 figureRight
                 value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
-                status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                status={((c) => ({ status: c.status, label: t(c.label) }))(creditNoteChip(n))}
                 onPress={() => router.push(`/credit-note/${n.id}`)}
               />
             ))}

@@ -26,6 +26,9 @@ export type JobTotalRow = {
   number?: string;
 };
 
+/** what became of the credit that is no longer owed: money back, on other invoices, both (or not known which) */
+export type CreditGone = "refunded" | "applied" | "any";
+
 export type JobTotalView = {
   rows: JobTotalRow[];
   /** waiting / a draft: the new total is not in force yet («…, if approved») */
@@ -34,8 +37,9 @@ export type JobTotalView = {
    *  once it is approved (#5093). `rows`' total − paid − credit = left (`jobMoney`: the credit < 0 left the job, > 0 came from another).
    *  `creditDueCents` — what THIS change order's credit note still owes the client; `earlierCredit` — the job has credit notes of
    *  earlier change orders too: the words name whose credit it is; `next` — the office chose
-   *  «в следующий счёт» for it already; `earlierNext` — for all of the earlier ones; `earlierDueCents` (#5139) — what is left for the client of the earlier change orders' notes */
-  pay?: { paidCents: number; creditCents: number; leftCents: number; creditDueCents: number; earlierCredit: boolean; earlierDueCents: number; earlierNext: boolean; next: boolean };
+   *  «в следующий счёт» for it already; `goneCents` — of the credit issued, what is not owed any more, so the lines add up: gone + this one's + the earlier ones' = issued;
+   *  `earlierNext` — for all of the earlier ones; `earlierDueCents` (#5139) — what is left for the client of the earlier change orders' notes */
+  pay?: { paidCents: number; creditCents: number; leftCents: number; creditDueCents: number; earlierCredit: boolean; earlierDueCents: number; earlierNext: boolean; next: boolean; goneCents: number; gone: CreditGone };
   way: PayWay | null;
 };
 
@@ -80,6 +84,12 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
   const othersLeft = sumCents(others.map(creditLeft));
   // as the job's own word (owedByJob): «в следующий счёт» only when it is chosen for all of it, nothing still on its way
   const othersNext = (coming: number) => coming === 0 && others.length > 0 && others.every((n) => n.autoCredit);
+  const refunded = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === co.jobId).map((n) => n.refundedCents));
+  // the credit of another job that paid here is netted in `credit`: then there may be nothing to say
+  const goneOf = (credit: number, due: number, earlierDue: number) => {
+    const goneCents = Math.max(0, sumCents([-credit, -due, -earlierDue]));
+    return { goneCents, gone: (refunded === 0 ? "applied" : goneCents === refunded ? "refunded" : "any") as CreditGone };
+  };
   if (co.status === "approved") {
     const missing = missingCredit(db, job);
     const m = jobMoney(db, job, missing);
@@ -88,19 +98,23 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
     // the notes on their way of the other change orders (approved offline) — the same figure after the sync
     const comingLeft = sumCents([missing.noteCents, -missing.appliedCents, ...(own ? [] : [-mine.noteCents, mine.appliedCents])]);
     const due = own ? creditLeft(own) : sumCents([mine.noteCents, -mine.appliedCents]);
-    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + mine.earlierCents > 0, earlierDueCents: sumCents([othersLeft, comingLeft]), earlierNext: othersNext(comingLeft), next: !!own?.autoCredit };
+    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + mine.earlierCents > 0, earlierDueCents: sumCents([othersLeft, comingLeft]), earlierNext: othersNext(comingLeft), next: !!own?.autoCredit, ...goneOf(m.credit, due, sumCents([othersLeft, comingLeft])) };
   }
   const a = approvalNow(db, co, today);
   if (!a?.r.ok) return undefined;
   const appliedCents = sumCents(a.r.autoApplied.map((x) => x.cents));
   const m = jobMoney(db, job, { noteCents: sumCents([a.before.noteCents, a.r.creditCents]), appliedCents: sumCents([a.before.appliedCents, appliedCents]) });
-  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.r.creditCents, -appliedCents]), earlierCredit: earlier + a.before.noteCents > 0, earlierDueCents: sumCents([othersLeft, a.before.noteCents, -a.before.appliedCents]), earlierNext: othersNext(sumCents([a.before.noteCents, -a.before.appliedCents])), next: false };
+  const due = sumCents([a.r.creditCents, -appliedCents]);
+  return { ...goneOf(m.credit, due, sumCents([othersLeft, a.before.noteCents, -a.before.appliedCents])), paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + a.before.noteCents > 0, earlierDueCents: sumCents([othersLeft, a.before.noteCents, -a.before.appliedCents]), earlierNext: othersNext(sumCents([a.before.noteCents, -a.before.appliedCents])), next: false };
 }
 
 /** #5139: something of the earlier notes still waits for the company's choice */
 export const earlierWaits = (v: JobTotalView): boolean => !!v.pay && v.pay.earlierDueCents > 0 && !v.pay.earlierNext;
 /** what is left of the earlier change orders' notes, in the reader's words */
 export const earlierDueKey = (pay: { earlierNext: boolean }, reader: JobTotalReader): DictKey => `c5093.${pay.earlierNext ? "earlierNext" : "earlier"}.${reader}`;
+
+/** the word of what became of the rest of the credit */
+export const creditGoneKey = (pay: { gone: CreditGone }): DictKey => `c5093.gone.${pay.gone}`;
 
 /** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
 export const creditThen = (v: JobTotalView): boolean => !!v.pay && v.pay.leftCents > 0 && ((!v.pay.next && v.pay.creditDueCents > 0) || earlierWaits(v));

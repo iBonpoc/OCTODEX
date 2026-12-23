@@ -17,7 +17,10 @@ import { owedByJob } from "../src/features/client/nextStep";
 import { changeOrderJobTotal, creditThen, earlierDueKey } from "../src/features/changeOrder/jobTotal";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { changeOrderHtml, creditNoteHtml, creditNoteMessage } from "../src/features/docPdf";
-import { refundLines } from "../src/features/payments/creditNote";
+import { creditNoteChip, refundLines } from "../src/features/payments/creditNote";
+import { en } from "../src/i18n/en";
+import { es } from "../src/i18n/es";
+import { ru } from "../src/i18n/ru";
 import { tFor } from "../src/i18n/translate";
 
 const note = (x: Partial<CreditNote> = {}): CreditNote => ({ id: "n1", number: "CN-0001", customerId: "c", jobId: "j", changeOrderId: "c1", amountCents: 20_000, taxCents: 0, refundedCents: 15_000, appliedCents: 0, autoCredit: false, status: "open", createdAt: "2026-12-01T18:00:00Z", ...x });
@@ -50,6 +53,20 @@ describe("unit:creditNoteWay5144 — a refund by a credit note", () => {
       expect(sms).toContain(`, ${way[0]!.toLowerCase()}${way.slice(1)} $120.00`);
     }
     expect(creditNoteMessage(note({ refundedCents: 0, refundPendingCents: 0 }), co, "ru").text).toContain("Возврат $0.00");
+  });
+  it("the message reads down like the card: the total, what became of it, what is still theirs", () => {
+    const c = companyForPortal(makeSeed(), "Acme");
+    const n = note({ amountCents: 30_000, refundPendingCents: 12_000 });
+    expect(creditNoteMessage(n, c, "en").text).toMatch(/credit total \$300\.00\. Refunded \$30\.00, refund on its way \$120\.00, applied \$0\.00\. Still due to you \$150\.00\./);
+    expect(creditNoteMessage(n, c, "ru").text).toMatch(/всего \$300\.00\. Возвращено \$30\.00, возврат в пути \$120\.00, зачтено \$0\.00\. Вам ещё причитается \$150\.00\./);
+  });
+  it("the status: closed with a refund on its way is not «Закрыта»; arrived or not known — «Закрыта»", () => {
+    expect(creditNoteChip(note({ status: "closed", refundPendingCents: 5_000 }))).toEqual({ status: "info", label: "mny.refund.inTransit" });
+    for (const x of [0, undefined]) expect(creditNoteChip(note({ status: "closed", refundPendingCents: x }))).toEqual({ status: "ok", label: "cn.st.closed" });
+    expect(creditNoteChip(note({ refundPendingCents: 5_000 })).label).toBe("cn.st.waiting");
+  });
+  it("«credit it» is nowhere: the credit is refunded or applied to an invoice", () => {
+    for (const d of [ru, en, es]) for (const k of ["cn.doc.owed", "chg.creditNoteClient", "chg.creditNoteNoSum"] as const) expect(d[k]).not.toMatch(/credit it|or credit |acreditar|зачтёт$/i);
   });
   it("the client's page: the server's sum; junk or an older server — not known", () => {
     const page = (x: object) => fromServer({ status: "approved", lines: [], amount_cents: -20_000, tax_cents: 0, credit_note: { number: "CN-0001", amount_cents: 20_000, refunded_cents: 15_000, applied_cents: 0, remaining_cents: 5_000, ...x } })?.creditNote;
@@ -108,16 +125,39 @@ describe("unit:creditNoteWay5144 — what is left of the earlier notes (#5139)",
     expect(pay.creditDueCents + pay.earlierDueCents).toBe(owedByJob(db, db.jobs.find((j) => j.id === co.jobId)!).cents);
   });
   it("its own note is used up, the earlier one waits, something is left to pay — what becomes of the credit is still said", () => {
-    const base = { paidCents: 0, creditCents: 0, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, earlierDueCents: 15_000, earlierNext: false, next: false };
+    const base = { paidCents: 0, creditCents: 0, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, earlierDueCents: 15_000, earlierNext: false, next: false, goneCents: 0, gone: "any" as const };
     const v = (x: object) => ({ rows: [], pending: false, way: null, pay: { ...base, ...x } });
     expect(creditThen(v({}))).toBe(true);
     expect(creditThen(v({ earlierNext: true }))).toBe(false);
     expect(creditThen(v({ leftCents: 0 }))).toBe(false);
   });
+  it("the lines add up to the credit issued, whatever became of the notes: back, on other invoices, both", () => {
+    const pay = (one: Partial<CreditNote>, own: Partial<CreditNote> = {}) => {
+      const { db, co } = world();
+      Object.assign(db.creditNotes![0]!, { refundedCents: 0 }, one);
+      Object.assign(db.creditNotes![1]!, own);
+      const p = changeOrderJobTotal(db, co, t)!.pay!;
+      expect(p.goneCents + p.creditDueCents + p.earlierDueCents).toBe(-p.creditCents);
+      return [p.goneCents, p.gone];
+    };
+    expect(pay({ refundedCents: 15_000 })).toEqual([15_000, "refunded"]);
+    expect(pay({ appliedCents: 12_000 })).toEqual([12_000, "applied"]);
+    expect(pay({ refundedCents: 10_000, appliedCents: 5_000 })).toEqual([15_000, "any"]);
+    expect(pay({ refundedCents: 10_000 }, { appliedCents: 4_000 })).toEqual([14_000, "any"]);
+    expect(pay({}, {})[0]).toBe(0);
+    expect(pay({ refundedCents: 30_000 }, { refundedCents: 10_000 })).toEqual([40_000, "refunded"]);
+  });
+  it("waiting: the lines add up with what its approval would add", () => {
+    const { db, co } = world("sent");
+    const p = changeOrderJobTotal(db, co, t)!.pay!;
+    expect([p.goneCents, p.creditDueCents, p.earlierDueCents, -p.creditCents]).toEqual([15_000, 10_000, 15_000, 40_000]);
+  });
   it("the PDF says it in the client's language", () => {
     const { db, co } = world();
     const c = companyForPortal(db, "Acme");
     expect(changeOrderHtml(db, co, c, { lang: "ru" })).toContain("По прежним доп. работам вам причитается $150.00");
+    expect(changeOrderHtml(db, co, c, { lang: "ru" })).toContain("Уже возвращено или в пути $150.00");
+    expect(changeOrderHtml(db, co, c, { lang: "en" })).toContain("Already refunded or on its way $150.00");
     expect(changeOrderHtml(db, co, c, { lang: "en" })).toContain("Credit due to you for earlier extra work $150.00");
     expect(changeOrderHtml(db, co, c, { lang: "es" })).toContain("Crédito a su favor por trabajos adicionales anteriores $150.00");
   });
@@ -130,7 +170,7 @@ describe("unit:creditNoteWay5144 — what is left of the earlier notes (#5139)",
         invoices: [{ number: "INV-0001", kind: "final", total_cents: 100_000, paid_cents: 100_000, credited_cents: 0, pending_cents: 0, sent: true, paid_at: "2026-11-02T18:00:00Z" }], ...x },
     })!;
     const pay = (x: object) => portalJobTotal(raw(x), t)!.pay!;
-    expect(pay({ credit_notes_left_cents: 15_000 })).toMatchObject({ creditDueCents: 10_000, earlierDueCents: 15_000, creditCents: -40_000, leftCents: 0 });
+    expect(pay({ credit_notes_left_cents: 15_000 })).toMatchObject({ creditDueCents: 10_000, earlierDueCents: 15_000, creditCents: -40_000, leftCents: 0, goneCents: 15_000, gone: "any" });
     expect(pay({ credit_notes_left_cents: 15_000, credit_notes_left_next: true })).toMatchObject({ earlierDueCents: 15_000, earlierNext: true });
     expect(pay({}).earlierDueCents).toBe(0);
     expect(pay({ credit_notes_left_cents: "junk" }).earlierDueCents).toBe(0);

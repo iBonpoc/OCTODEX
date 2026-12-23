@@ -19,7 +19,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { creditDueKey, creditRows, creditThen, earlierDueKey, earlierWaits, payWayText, showsPay } from "./jobTotal";
+import { creditDueKey, creditGoneKey, creditRows, creditThen, earlierDueKey, earlierWaits, payWayText, showsPay } from "./jobTotal";
 import { creditText } from "@/features/contractKind";
 import { refundLines } from "@/features/payments/creditNote";
 import { portalJobTotal } from "./portalJobTotal";
@@ -225,8 +225,16 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                   <T v="body" w="semibold" style={{ flex: 1 }}>{t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}</T>
                   <T v="body" w="semibold" tabular>{money(jobTotal.pay.leftCents)}</T>
                 </RowView>
-                {/* its credit memo's card below says the same sum — not twice */}
-                {jobTotal.pay.creditDueCents > 0 && !memoBelow ? (
+                {jobTotal.pay.goneCents > 0 ? (
+                  <View testID="cop-job-credit-gone">
+                    <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                      <T v="body" style={{ flex: 1 }}>{t(creditGoneKey(jobTotal.pay))}</T>
+                      <T v="body" tabular>{money(jobTotal.pay.goneCents)}</T>
+                    </RowView>
+                  </View>
+                ) : null}
+                {/* its credit memo's card below says the same sum — not twice, unless the lines here would not add up without it */}
+                {jobTotal.pay.creditDueCents > 0 && (!memoBelow || jobTotal.pay.goneCents > 0 || jobTotal.pay.earlierDueCents > 0) ? (
                   <View testID="cop-job-due">
                     <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
                       <T v="body" w="semibold" style={{ flex: 1 }}>{t(creditDueKey(jobTotal, "client"))}</T>
@@ -287,25 +295,28 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         <View testID="cop-credit">
           <Card status={data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? "info" : "ok"}>
             <T v="caption" tone="mut">{`${t("cn.title")} ${data.creditNote.number}`}</T>
-            {data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? (
-              <View testID="cop-credit-owed">
-                <T v="body" w="semibold">{t("chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
-              </View>
-            ) : null}
-            {refundLines(data.creditNote).map((x) => (
-              <View key={x.word} testID={x.word === "mny.refund.inTransit" ? "cop-credit-on-way" : "cop-credit-refunded"}>
-                <T v="body">{`${t(x.word)}: ${money(x.cents)}`}</T>
+            {/* read down the column: the credit, what became of it, what is still theirs (crm review of #5192) */}
+            {[
+              { id: "cop-credit-total", label: t("cn.p.total"), cents: data.creditNote.amountCents },
+              ...refundLines(data.creditNote).map((x) => ({ id: x.word === "mny.refund.inTransit" ? "cop-credit-on-way" : "cop-credit-refunded", label: t(x.word), cents: x.cents })),
+              ...(data.creditNote.appliedCents > 0 ? [{ id: "cop-credit-applied", label: t("cn.doc.applied", { number: data.creditNote.appliedTo.join(", ") }), cents: data.creditNote.appliedCents }] : []),
+            ].map((x) => (
+              <View key={x.id} testID={x.id}>
+                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                  <T v="body" style={{ flex: 1 }}>{x.label}</T>
+                  <T v="body" tabular>{money(x.cents)}</T>
+                </RowView>
               </View>
             ))}
-            {data.creditNote.appliedCents > 0 ? (
-              <View testID="cop-credit-applied">
-                <T v="body">{`${t("cn.doc.applied", { number: data.creditNote.appliedTo.join(", ") })}: ${money(data.creditNote.appliedCents)}`}</T>
-              </View>
-            ) : null}
-            {data.creditNote.remainingCents > 0 && data.creditNote.autoCredit ? (
-              <View testID="cop-credit-next">
-                <T v="body">{`${t("cn.doc.next")}: ${money(data.creditNote.remainingCents)}`}</T>
-              </View>
+            <Divider />
+            <View testID={data.creditNote.remainingCents > 0 && data.creditNote.autoCredit ? "cop-credit-next" : "cop-credit-owed"}>
+              <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                <T v="heading" style={{ flex: 1 }}>{t(data.creditNote.remainingCents > 0 && data.creditNote.autoCredit ? "cn.doc.next" : "cn.p.left")}</T>
+                <T v="title" tabular>{money(data.creditNote.remainingCents)}</T>
+              </RowView>
+            </View>
+            {data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? (
+              <T v="caption" tone="mut">{t("c5093.then.client")}</T>
             ) : null}
           </Card>
         </View>

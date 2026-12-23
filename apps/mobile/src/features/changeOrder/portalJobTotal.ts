@@ -53,7 +53,7 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
       // #5139: what is left of them by the server; not known — nothing is said of it
       usedCents: raw.creditNotesCents - Math.min(raw.creditNotesCents, raw.creditNotesLeftCents ?? 0), autoCredit: raw.creditNotesLeftNext === true }] : []),
     // this change order's own (the page's `creditNote`); #5093: what is left of it is the server's `remaining_cents`
-    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents, usedCents: d.creditNote.amountCents - d.creditNote.remainingCents, autoCredit: d.creditNote.autoCredit }] : []),
+    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents, usedCents: d.creditNote.amountCents - d.creditNote.remainingCents, refundedCents: d.creditNote.refundedCents, autoCredit: d.creditNote.autoCredit }] : []),
   ];
   const db = {
     jobs: [{ id: JOB, title: "", status: "scheduled", amountCents: raw.contractTotalCents, ...(d.estimateNumber ? { estimateId: EST } : {}) }],
@@ -72,10 +72,12 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
       ...(i.paidAt ? { paidAt: i.paidAt } : {}),
     })),
     // refunded or credited — the model reads only what is left
-    creditNotes: credit.map(({ usedCents, ...n }) => ({ ...n, customerId: "", taxCents: 0, refundedCents: 0, appliedCents: usedCents, status: "open", createdAt: "" })),
+    creditNotes: credit.map(({ usedCents, refundedCents = 0, ...n }) => ({ ...n, customerId: "", taxCents: 0, refundedCents, appliedCents: usedCents - refundedCents, status: "open", createdAt: "" })),
     pendingPayments: invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
   } as unknown as DB;
   const v = changeOrderJobTotal(db, co, t, "client", raw.companyToday);
+  // the server gives one sum of the earlier notes, not whether it was refunded or applied: the word names both
+  if (v?.pay && v.pay.goneCents > 0 && raw.creditNotesCents > (raw.creditNotesLeftCents ?? 0)) v.pay.gone = "any";
   // its own invoice not on the list: the number the server named
   if (v?.way && v.way.kind === "new" && !v.way.pending && !v.way.number && raw.billedInvoiceNumber) return { ...v, way: { ...v.way, number: raw.billedInvoiceNumber } };
   return v;

@@ -40,16 +40,20 @@ exports.run = async (h) => {
   await h.shot("note");
 
   await h.go("/p/demo-co-5139-1");
-  h.expect(/Refunded: \$30\.00/.test(await flat("cop-credit-refunded")), "/p/ №1: refunded, in the client's language");
-  h.expect(/Refund on its way: \$120\.00/.test(await flat("cop-credit-on-way")), "/p/ №1: on its way");
+  h.expect(/Credit total \$300\.00/.test(await flat("cop-credit-total")), "/p/ №1: the credit first");
+  h.expect(/Refunded \$30\.00/.test(await flat("cop-credit-refunded")), "/p/ №1: refunded, in the client's language");
+  h.expect(/Refund on its way \$120\.00/.test(await flat("cop-credit-on-way")), "/p/ №1: on its way");
+  h.expect(/Still due to you \$150\.00/.test(await flat("cop-credit-owed")), "/p/ №1: what is still theirs — the last");
   await h.shot("page-refund");
 
   await h.go("/change-order/co-5139-2");
   h.expect((await flat("co-job-credit")).includes("$100.00"), "№2: its own $100.00");
+  h.expect(/Уже возвращено или в пути \$150\.00/.test(await flat("co-job-credit-gone")), "№2: what is gone — $150 + $100 + $150 = $400");
   h.expect(/По прежним доп\. работам клиенту причитается \$150\.00/.test(await flat("co-job-credit-earlier")), "№2: $150.00 of the earlier one, apart");
   await h.shot("change-order");
 
   await h.go("/p/demo-co-5139-2");
+  h.expect(/\$150\.00/.test(await flat("cop-job-credit-gone")) && /\$100\.00/.test(await flat("cop-job-due")), "/p/ №2: the lines add up to $400.00");
   h.expect(/Credit due to you for earlier extra work \$150\.00/.test(await flat("cop-job-due-earlier")), "/p/ №2: $150.00 of the earlier one");
   await h.shot("page-earlier");
 };

@@ -48,6 +48,11 @@ export function refundLines(n: Pick<CreditNote, "refundedCents" | "refundPending
   return [...(done > 0 ? [{ word: "mny.refund.refundedLabel" as const, cents: done }] : []), ...(way > 0 ? [{ word: "mny.refund.inTransit" as const, cents: way }] : [])];
 }
 
+/** the note's status in words, one rule of its card, the job and the client: nothing is left but a refund is still on its way — «Возврат в
+ *  пути», not «Закрыта» (the status in the database is `closed` all the same) */
+export const creditNoteChip = (n: Pick<CreditNote, "status" | "refundPendingCents">): { status: "warn" | "info" | "ok"; label: DictKey } =>
+  n.status === "open" ? { status: "warn", label: "cn.st.waiting" } : (n.refundPendingCents ?? 0) > 0 ? { status: "info", label: "mny.refund.inTransit" } : { status: "ok", label: "cn.st.closed" };
+
 /** what is left of a credit note to refund or credit */
 export const creditLeft = (n: Pick<CreditNote, "amountCents" | "refundedCents" | "appliedCents">): number => creditNoteRemaining(n).remainingCents;
 

@@ -10,7 +10,7 @@ import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, creditText, creditWord, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, earlierDueKey, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditDueKey, creditGoneKey, creditRows, creditThen, earlierDueKey, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { refundLines } from "@/features/payments/creditNote";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -304,6 +304,8 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
       creditRows(v, "client").map((x) => `<div>${esc(`${t(x.word)} ${creditText(x.cents, money)}`)}</div>`).join("") +
       // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
       `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>` +
+      // the credit issued = what is not owed any more + this one's + the earlier ones'
+      (v.pay.goneCents > 0 ? `<div>${esc(`${t(creditGoneKey(v.pay))} ${money(v.pay.goneCents)}`)}</div>` : "") +
       (v.pay.creditDueCents > 0 ? `<div class="b">${esc(v.pay.earlierCredit || v.pay.next ? `${t(creditDueKey({ pending: v.pending, pay: v.pay }, "client"))} ${money(v.pay.creditDueCents)}` : t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>` : "") +
       // #5139: what is left of the earlier change orders' notes, apart from this one's
       (v.pay.earlierDueCents > 0 ? `<div class="b">${esc(`${t(earlierDueKey(v.pay, "client"))} ${money(v.pay.earlierDueCents)}`)}</div>` : "") +

@@ -23,7 +23,7 @@ import { clientLink } from "@/features/sendEstimate";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { creditText } from "@/features/contractKind";
-import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, earlierDueKey, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditDueKey, creditGoneKey, creditRows, creditThen, earlierDueKey, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -260,6 +260,7 @@ export default function ChangeOrderScreen() {
                 <GroupRow compact testID="co-job-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} />
                 {creditRows(jobTotal, "office").map((x) => <GroupRow key={x.word} compact wrap testID="co-job-credited" lead={{ icon: "receipt" }} title={t(x.word)} value={creditText(x.cents, money)} />)}
                 <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
+                {jobTotal.pay.goneCents > 0 ? <GroupRow compact wrap testID="co-job-credit-gone" lead={{ icon: "receipt" }} title={t(creditGoneKey(jobTotal.pay))} value={money(jobTotal.pay.goneCents)} /> : null}
                 {jobTotal.pay.creditDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "clients" }} title={t(creditDueKey(jobTotal, "office"))} value={money(jobTotal.pay.creditDueCents)} /> : null}
                 {jobTotal.pay.earlierDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit-earlier" lead={{ icon: "clients" }} title={t(earlierDueKey(jobTotal.pay, "office"))} value={money(jobTotal.pay.earlierDueCents)} /> : null}
               </>
