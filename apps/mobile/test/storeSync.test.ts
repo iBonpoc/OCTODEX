@@ -2391,6 +2391,51 @@ describe("unit:storeSync — the payment on a visit is a payment with its receip
     expect(d.invoices.find((i) => i.id === fin.id)!.paidCents).toBe(fin.totalCents);
     expect(d.invoices.filter((i) => i.jobId === visit.jobId && (i as { kind?: string }).kind === "final")).toHaveLength(finals);
   });
+  it("#5089: the deposit is owed too — the visit takes both: a payment and a receipt per invoice, the op by parts; «Вернуть» takes both back", async () => {
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const seed = makeSeed();
+    const job = seed.jobs.find((j) => j.id === "j2")!;
+    job.amountCents = 37072;
+    seed.invoices = [...seed.invoices.filter((i) => i.jobId !== "j2"), { id: "dep-5089", customerId: "c2", jobId: "j2", kind: "deposit", totalCents: 3707, paidCents: 0, dueDate: "2026-12-23" }];
+    server.loads.splice(0).forEach((x) => x.resolve(seed));
+    await settle();
+    const v0 = valueOf(r) as unknown as V;
+    const before = v0.db.payments.length;
+    const undo = v0.payVisit("v2", "cash");
+    await settle();
+    const d = (valueOf(r) as unknown as V).db;
+    expect(d.payments.length).toBe(before + 2);
+    const mine = paymentsOn(d, "j2");
+    expect(mine.map((p) => p.amountCents).sort((a, b) => a - b)).toEqual([3707, 33365]);
+    expect(d.invoices.filter((i) => i.jobId === "j2").every((i) => i.paidCents === i.totalCents)).toBe(true);
+    expect((d.visits.find((x) => x.id === "v2") as unknown as { payment: { amountCents: number } }).payment.amountCents).toBe(37072);
+    undo();
+    await settle();
+    const back = (valueOf(r) as unknown as V).db;
+    expect(back.payments.length).toBe(before);
+    expect(back.invoices.filter((i) => i.jobId === "j2").map((i) => i.paidCents)).toEqual([0]);
+    // again, sent this time
+    v0.payVisit("v2", "cash");
+    await wait(1700);
+    await settle();
+    const op = server.sends.map((x) => x.op as unknown as { k: string; paymentId: string; amountCents: number; parts?: { paymentId: string; invoiceId?: string; amountCents: number }[] }).find((o) => o.k === "visit.pay")!;
+    expect(op.amountCents).toBe(37072);
+    expect(op.parts!.map((x) => [x.invoiceId, x.amountCents])).toEqual([["dep-5089", 3707], [undefined, 33365]]);
+    expect(op.parts![0]!.paymentId).toBe(op.paymentId);
+    expect(new Set(paymentsOn((valueOf(r) as unknown as V).db, "j2").map((p) => p.id))).toEqual(new Set(op.parts!.map((x) => x.paymentId)));
+  });
+  it("#4573: «Закрыть выезд» with nothing to pay writes no payment and no way of one", async () => {
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null })); // demo
+    await settle();
+    const before = (valueOf(r) as unknown as V).db.payments.length;
+    (valueOf(r) as unknown as { closeVisit: (id: string) => () => void }).closeVisit("v2");
+    await settle();
+    const d = (valueOf(r) as unknown as V).db;
+    const v = d.visits.find((x) => x.id === "v2") as unknown as { step: string; payment?: unknown };
+    expect([v.step, v.payment, d.payments.length]).toEqual(["paid", undefined, before]);
+  });
   it("«paid» (paidAt) only once the whole invoice is paid: a part leaves it as it was, the rest sets it (director's review of #1123 №2)", async () => {
     const r = (root = render(StoreProvider as (p: P) => unknown, { children: null })); // demo
     await settle();

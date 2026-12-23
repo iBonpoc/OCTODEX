@@ -79,7 +79,7 @@ const CREATES: Creates = {
   "chk.template.save": (o) => [o.template.id], "est.template.save": (o) => [o.template.id], "company.visitSettings": none,
   "supplier.save": (o) => [o.supplier.id], "supplier.tax": none,
   "po.save": (o) => [o.order.id, ...o.order.lines.map((l) => l.id)], "po.receive": none,
-  "visit.pay": (o) => [o.invoiceId, o.paymentId], "lead.reply": none,
+  "visit.pay": (o) => [o.invoiceId, o.paymentId, ...(o.parts ?? []).map((x) => x.paymentId)], "lead.reply": none,
   "lead.book": (o) => [o.customerId, o.contactId, o.propertyId, o.jobId, o.visitId],
   "visit.notified": none, "visit.inspection": (o) => [o.visitId], "visit.cancel": none, "visit.noShow": none, "visit.reschedule": none,
   "lead.visit": (o) => [o.jobId, o.visitId], "lead.add": (o) => [o.id], "visit.assign": none,

@@ -205,6 +205,8 @@ export interface Job {
   tagIds?: ID[];
   /** #865: the contract's tax as signed (server: the client's approval of the job's approved version, selection → tax) */
   contractTaxCents?: number;
+  /** #5095: a tech's phone only — what the job's credit notes (he reads none) billed back, from the server's ready sum (visit_dues) */
+  billedBackCents?: number;
   /** wave П-2a: tax of a job without an estimate (server: jobs.tax_enabled / tax_rate_bps); an exempt client → off */
   taxEnabled?: boolean;
   taxRateBps?: number;
@@ -458,7 +460,8 @@ export interface Visit {
   photos: Photo[];
   amountDueCents: number;
   signature?: string; // SVG path data
-  payment?: { method: PaymentMethod; amountCents: number; at: string };
+  /** the money taken on the visit — all its payments together (#5089); `methodLabel` — the name of an «Other» way */
+  payment?: { method: PaymentMethod; methodLabel?: string; amountCents: number; at: string };
   /** when the tech left (step «on the way»), phone time (docs/specs/03 П3c; server: visits.en_route_at). «Late» itself is computed (features/schedule.ts lateKind) */
   enRouteAt?: string;
   /** 3b-3 (17-job §11.1, server visits.all_day): the whole day, kept as 00:00–24:00 in the company zone; not «late», no time for the client */

@@ -36,7 +36,7 @@ export function visitStatus(
   };
   // #2055: «Подпись» with nothing to pay waits for «Закрыть выезд», not for a payment; a visit closed so took no money
   if (v.step === "signed" && dueCents !== undefined && !(dueCents > 0)) return { status: "info", label: "st.signedToClose" };
-  if (v.step === "paid" && v.payment && !(v.payment.amountCents > 0)) return { status: "ok", label: "st.done" };
+  if (v.step === "paid" && !((v.payment?.amountCents ?? 0) > 0)) return { status: "ok", label: "st.done" };
   return map[v.step];
 }
 
