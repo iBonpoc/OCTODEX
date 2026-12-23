@@ -26,6 +26,7 @@ export function HeadSummary({
   figure,
   about,
   note,
+  aside,
   main,
   second,
   filledBelow,
@@ -35,6 +36,7 @@ export function HeadSummary({
   reason,
   reasonTone,
   row,
+  open,
   testID,
 }: {
   label?: string;
@@ -42,6 +44,8 @@ export function HeadSummary({
   /** #5093: what it is («vanity, toilet, tile») — one quiet line of its own over the note, cut at its end; the note keeps its sums */
   about?: string;
   note?: string;
+  /** #5105 (the client's money card): short quiet lines at the right of the figure, its baseline («Смета $3,420» / «Оплачено $342») */
+  aside?: string[];
   main?: Step | null;
   second?: Step | null;
   filledBelow?: boolean;
@@ -58,6 +62,8 @@ export function HeadSummary({
    *  margin; a `tone` (warn: «Маржа не посчитана · строк без себестоимости: 4») — its icon and words (StatusNote, rule 2); `onPress`
    *  — the line is a link with «›» (to the lines without a cost), the zone 44. Only with the figure */
   row?: { label: string; tone?: Exclude<StatusName, "neutral">; onPress?: () => void; testID: string } | null;
+  /** #5105: the figure (its word and quiet lines with it) opens what it counts — «›» at the right, the whole block is the link */
+  open?: { onPress: () => void; testID: string } | null;
   testID: string;
 }) {
   const { wide } = useDevice();
@@ -65,20 +71,44 @@ export function HeadSummary({
   const parts = headSummaryParts({ figure, main, second, filledBelow, square: !!square });
   const pairMax = summaryPairMax({ wide, plate: parts.plate, formMax: layout.formMax });
   if (!parts.shown) return null;
+  const sum = (
+    <>
+      {/* the word over the whole width (a job's name is long); under it the figure and, at its right, the quiet lines */}
+      {label ? (
+        <T v="caption" tone="mut" numberOfLines={aside ? 2 : 1}>
+          {label}
+        </T>
+      ) : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: space[3] }}>
+        <View testID={`${testID}-figure`}>
+          <T v="figure" w="bold" tabular numberOfLines={1}>
+            {figure}
+          </T>
+        </View>
+        {aside?.length ? (
+          <View testID={`${testID}-aside`} style={{ alignItems: "flex-end", marginLeft: "auto" }}>
+            {aside.map((x) => (
+              <T key={x} v="caption" tone="mut" tabular numberOfLines={1}>
+                {x}
+              </T>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </>
+  );
   const body = (
       <View testID={testID} style={{ gap: space[3] }}>
         {parts.figure ? (
           <View>
-            {label ? (
-              <T v="caption" tone="mut" numberOfLines={1}>
-                {label}
-              </T>
-            ) : null}
-            <View testID={`${testID}-figure`}>
-              <T v="figure" w="bold" tabular numberOfLines={1}>
-                {figure}
-              </T>
-            </View>
+            {open ? (
+              <Press testID={open.testID} onPress={open.onPress} accessibilityRole="link" accessibilityLabel={[label, figure, ...(aside ?? [])].filter(Boolean).join(", ")} style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                <View style={{ flex: 1, minWidth: 0 }}>{sum}</View>
+                <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+              </Press>
+            ) : (
+              sum
+            )}
             {about ? (
               <T v="caption" tone="mut" numberOfLines={1}>
                 {about}

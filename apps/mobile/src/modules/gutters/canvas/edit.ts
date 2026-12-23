@@ -6,6 +6,7 @@
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
+import { dsStoriesDown } from "@octo/estimating-engine";
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
 import { deg1 } from "./cornerAngle";
@@ -920,7 +921,7 @@ export function restoreStories(now: Drawing, before: Drawing, after: Drawing): D
 export function dsHeightsChanged(before: Drawing, after: Drawing): number {
   const runStory = (d: Drawing, runId: string) => Number(d.runs.find((r) => r.id === runId)?.attrs.story) || 1;
   const stories = (d: Drawing, s: DrawnDownspout) =>
-    s.heightIn !== undefined ? -1 : ((st) => (s.bottom?.kind === "lower_roof" ? Math.max(st - 1, 0) : st))(Number(s.story) || runStory(d, s.runId));
+    s.heightIn !== undefined ? -1 : dsStoriesDown({ bottom: s.bottom ?? { kind: "none" } }, Number(s.story) || runStory(d, s.runId));
   return after.downspouts.filter((s) => {
     const was = before.downspouts.find((x) => x.id === s.id);
     return !!was && stories(before, was) !== stories(after, s);
