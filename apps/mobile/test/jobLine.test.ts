@@ -69,7 +69,7 @@ describe("jobLine (#3124 В1)", () => {
     if (!done.ok) throw new Error(done.error);
     expect(done.payments.find((x) => x.id === "pay1")).toMatchObject({ amountCents: 30_000, refundedCents: 4_200 });
     const line = jobLineOf({ ...d, payments: done.payments, invoices: done.invoices }, "j1", true);
-    expect(line.money).toMatchObject({ totalCents: 342_000, paidCents: 30_000 });
+    expect(line.money).toEqual({ totalCents: 342_000, paidCents: 30_000, dueCents: 312_000 }); // the final $3,078 + the $42 owed again
     // what came and what went back: the line reads $342 − $42, not $300 − $42
     expect([line.steps.find((s) => s.kind === "payment")?.cents, line.steps.find((s) => s.kind === "refund")?.cents]).toEqual([34_200, 4_200]);
   });
