@@ -89,9 +89,11 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
   if (inv.kind === "final" || inv.kind === undefined) {
     for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
     // #5140: the credit notes bill the job back (contractStatement), so that much was billed again — without the line the rows do not
-    // add up to the total. The word and the sign as everywhere (#5093); only under the job's sum, not in an invoice with no such rows
-    const credit = job ? jobCreditCents(db, job.id) : 0;
-    if (rows.length && credit > 0) rows.push({ cells: [esc(t(creditWord(-credit, "client"))), creditText(-credit, money)] });
+    // add up to the total. The word and the sign as everywhere (#5093). Never more than what the rows lack: a note may answer an
+    // invoice sent after this final, which is not among its rows
+    const lacks = st ? sumCents([inv.totalCents, -st.contract, ...prior.map((i) => i.totalCents)]) : 0;
+    const credit = job ? Math.min(jobCreditCents(db, job.id), lacks) : 0;
+    if (credit > 0) rows.push({ cells: [esc(t(creditWord(-credit, "client"))), creditText(-credit, money)] });
   }
   if (!rows.length) rows.push({ cells: [esc(inv.title || t(kindKey(inv))), money(inv.totalCents)] });
   return rows;

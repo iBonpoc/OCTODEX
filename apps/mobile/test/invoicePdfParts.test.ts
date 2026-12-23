@@ -118,6 +118,17 @@ describe("unit:invoicePdfParts — #5140: a final after a credit note adds up", 
     const { db, fin } = after({ note: { appliedCents: 50_000, status: "closed" }, more: [{ id: "p2", number: "INV-0002", totalCents: 50_000, paidCents: 50_000, creditedCents: 50_000 } as Invoice], final: { totalCents: 30_000 } });
     expect(table(invoiceHtml(db, fin, company(db), { lang: "en" }))).toEqual({ sum: 30_000, total: 30_000 });
   });
+  it("the note came after the final and its job's sum went up and down by a later invoice: the rows added up without the line — no line", () => {
+    // $3,000 + the final $300 paid; +$500 on its own invoice, then −$500 → a note of $500: the job is $3,300 again
+    const { db, fin } = after({ final: { totalCents: 30_000, paidCents: 30_000 }, more: [{ id: "late", number: "INV-0010", totalCents: 50_000, paidCents: 50_000, sentAt: "2026-12-05T18:00:00.000Z" } as Invoice], note: { createdAt: "2026-12-06T18:00:00.000Z" } });
+    const h = invoiceHtml(db, fin, company(db), { lang: "en" });
+    expect(h).not.toContain("Credit issued");
+    expect(table(h)).toEqual({ sum: 30_000, total: 30_000 });
+  });
+  it("the note after a paid final: the job's sum is lower, the final's is not — the line makes them agree", () => {
+    const { db, fin } = after({ final: { totalCents: 80_000, paidCents: 80_000 }, note: { createdAt: "2026-12-06T18:00:00.000Z" } });
+    expect(table(invoiceHtml(db, fin, company(db), { lang: "en" }))).toEqual({ sum: 80_000, total: 80_000 });
+  });
   it("no credit note, or a progress invoice — no such line", () => {
     const none = after({ note: null, final: { totalCents: 30_000 } });
     expect(invoiceHtml(none.db, none.fin, company(none.db), { lang: "en" })).not.toContain("Credit issued");
