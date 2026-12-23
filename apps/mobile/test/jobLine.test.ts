@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jobLineOf, unsignedWithoutJob } from "@/features/job/jobLine";
+import { applyRefund } from "@/features/payments/refund";
 import type { DB } from "@/data/types";
 
 // #3124 В1 (spec 74 §16): the line of one job from today's data — order, the current step, money for the office only
@@ -61,10 +62,16 @@ describe("jobLine (#3124 В1)", () => {
     expect(line.current?.kind).toBe("estimate");
   });
 
-  it("money for the office: total, paid net of refunds, due on open invoices (cents, via the engine)", () => {
-    const line = jobLineOf(base({ payments: [{ id: "pay1", invoiceId: "i1", customerId: "c1", amountCents: 34_200, refundedCents: 4_200, method: "card", at: "2026-11-03T09:00:00Z" }] as DB["payments"] }), "j1", true);
-    expect(line.money).toEqual({ totalCents: 342_000, paidCents: 30_000, dueCents: 307_800 });
-    expect(line.steps.some((s) => s.kind === "refund" && s.cents === 4_200)).toBe(true);
+  it("#5130 money for the office: a refund is taken off once — $342 came, $42 went back → paid $300; the steps add up to it", () => {
+    // the app's own path: the payment, then a refund of it (the cloud's rows have the same shape — amountCents is net)
+    const d = base();
+    const done = applyRefund({ payments: d.payments as DB["payments"], invoices: d.invoices as DB["invoices"] }, "pay1", 4_200, { mode: "demo", appRole: "director" });
+    if (!done.ok) throw new Error(done.error);
+    expect(done.payments.find((x) => x.id === "pay1")).toMatchObject({ amountCents: 30_000, refundedCents: 4_200 });
+    const line = jobLineOf({ ...d, payments: done.payments, invoices: done.invoices }, "j1", true);
+    expect(line.money).toMatchObject({ totalCents: 342_000, paidCents: 30_000 });
+    // what came and what went back: the line reads $342 − $42, not $300 − $42
+    expect([line.steps.find((s) => s.kind === "payment")?.cents, line.steps.find((s) => s.kind === "refund")?.cents]).toEqual([34_200, 4_200]);
   });
 
   it("the tech sees the same steps without any sum and no money block", () => {
