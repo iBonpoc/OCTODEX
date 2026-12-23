@@ -132,9 +132,9 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
     <Sheet visible={visible} onClose={() => close({ go: false })} onExited={settle} title={t("leadMatch.title")}>
       {open ? (
         <View testID="lead-match" style={{ gap: space[4] }}>
-          <T v="body" testID="lead-match-why">
-            {reasonText(reason!, open.lead.name, t)}
-          </T>
+          <View testID="lead-match-why">
+            <T v="body">{reasonText(reason!, open.lead.name, t)}</T>
+          </View>
           <ListGroup separate>
             {found.map((f) => (
               <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={reason?.said} onPick={only ? undefined : () => pick(f)} />
