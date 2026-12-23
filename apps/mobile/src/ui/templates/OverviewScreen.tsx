@@ -21,8 +21,10 @@ import { attentionRows, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction, TemplateHelp } from "./types";
 import { usePullRefresh } from "../pullRefresh";
 import { useI18n } from "@/i18n";
+import { useStore } from "@/data/store";
+import { LoadFailed } from "../emptyStates";
 import { useFirstLoad } from "../firstLoad";
-import { Skeleton, useSkeleton } from "../skeleton";
+import { Arrive, Skeleton } from "../skeleton";
 
 export interface OverviewScreenProps {
   /** the screen's name (the tests, VoiceOver, the tab) and its 30 title («Главная»), with or without `greeting` */
@@ -56,12 +58,12 @@ export interface OverviewScreenProps {
 export function OverviewScreen(p: OverviewScreenProps) {
   // #4557 (DS §14.6): «Главная» reads the server on a pull (phones), as the lists
   const onRefresh = usePullRefresh();
-  // #5132 (DS §13): the company is not read yet on this device — a skeleton, never zero tiles and «настройте компанию»; its shape is
-  // the screen's: the technician's «Мой день» has the tasks block (`attention`), the office's «Главная» has not
-  // (#5124: on the desktop it has the crews' column, `aside`)
+  // #5132 (DS §13): the company is not read yet on this device — a skeleton (a low «Дальше» and one block), then the error with
+  // «Повторить»; never zero tiles and «настройте компанию». The desktop with the crews' column (#5124) keeps the column's place
   const { t } = useI18n();
-  const firstLoad = useFirstLoad();
-  const load = useSkeleton(firstLoad && !p.preview);
+  const load = useFirstLoad(p.preview);
+  // no network on «Главная»: the home line above says it, with its «Повторить» (`CompanyWaiting`) — one block, not two
+  const saidAbove = useStore().link === "offline" && (p.home ?? true);
   const desktop = useDevice().device === "desktop";
   const layout = templateLayout("overview", {
     icons: !!p.headerIcons?.length,
@@ -99,11 +101,8 @@ export function OverviewScreen(p: OverviewScreenProps) {
       {p.children}
     </View>
   );
-  const body = load !== "content" ? (
-    load === "skeleton" ? (
-      <Skeleton shape={p.attention ? "day" : "overview"} columns={desktop && !!p.aside} label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} />
-    ) : null
-  ) : desktop && p.aside ? (
+  const content =
+    desktop && p.aside ? (
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: rhythm.blockGap }}>
         {column}
         <View testID={`${p.testID}-aside`} style={{ width: pageLayout.sidePanel, gap: rhythm.blockGap }}>
@@ -113,6 +112,17 @@ export function OverviewScreen(p: OverviewScreenProps) {
     ) : (
       column
     );
+  const body = (
+    <Arrive phase={load.phase} say={t("brand.boot.loading")}>
+      {load.phase === "content" ? (
+        content
+      ) : load.phase === "skeleton" ? (
+        <Skeleton shape="overview" columns={desktop && !!p.aside} label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} />
+      ) : load.phase === "failed" && !saidAbove ? (
+        <LoadFailed onRetry={load.retry} testID={`${p.testID}-load-failed`} />
+      ) : null}
+    </Arrive>
+  );
   const tail = (
     <>
       {p.create && p.onCreate ? <CreateButton create={p.create} onCreate={p.onCreate} testID={`${p.testID}-create`} /> : null}

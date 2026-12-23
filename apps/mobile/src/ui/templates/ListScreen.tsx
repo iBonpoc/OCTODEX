@@ -19,11 +19,11 @@ import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { shownGroups, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction, TemplateHelp } from "./types";
-import { EmptySearch } from "../emptyStates";
+import { EmptySearch, LoadFailed } from "../emptyStates";
 import { listEmptyKind } from "./listEmpty";
 import { usePullRefresh } from "../pullRefresh";
 import { useFirstLoad } from "../firstLoad";
-import { Skeleton, useSkeleton } from "../skeleton";
+import { Arrive, Skeleton } from "../skeleton";
 
 export interface ListScreenProps<T> {
   /** the menu word of the list, exactly — no number (DS §12.13 «Шапка», #2841: the number is in the chip «Все N» and the group titles) */
@@ -64,9 +64,8 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   const { device } = useDevice();
   // #4557 (DS §14.6): every list reads the server on a pull (phones)
   const onRefresh = usePullRefresh();
-  // #5132 (DS §13): the company is not read yet on this device — a skeleton, never «пусто»
-  const firstLoad = useFirstLoad();
-  const load = useSkeleton(firstLoad && !p.preview);
+  // #5132 (DS §13): the company is not read yet on this device — a skeleton, then the error with «Повторить»; never «пусто»
+  const load = useFirstLoad(p.preview);
   const aside = device === "desktop" && p.aside ? p.aside : undefined;
   const [opened, setOpened] = useState(false);
   const always = !!p.search.open;
@@ -104,9 +103,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
     </View>
   );
   // the screen: the chips are the strip that sticks under the folded header (DS «полоса разделов / сегмент прилипает»)
-  const body = load !== "content" ? (
-    load === "skeleton" ? <Skeleton shape="list" label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} /> : null
-  ) : layout.body.includes("empty") ? (
+  const content = layout.body.includes("empty") ? (
     <View testID={`${p.testID}-empty`}>
       {emptyKind === "search" ? (
         <EmptySearch q={p.search.value.trim()} testID={`${p.testID}-empty-search`} />
@@ -127,6 +124,17 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
         </ListGroup>
       ))}
     </GroupedList>
+  );
+  const body = (
+    <Arrive phase={load.phase} say={t("brand.boot.loading")}>
+      {load.phase === "content" ? (
+        content
+      ) : load.phase === "skeleton" ? (
+        <Skeleton shape="list" label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} />
+      ) : load.phase === "failed" ? (
+        <LoadFailed onRetry={load.retry} testID={`${p.testID}-load-failed`} />
+      ) : null}
+    </Arrive>
   );
   const rest = (
     <View style={{ gap: space[3] }}>

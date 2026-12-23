@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { motion } from "@octo/design-tokens";
-import { firstLoadRecords, firstLoadWaiting } from "../src/ui/firstLoadRule";
+import { firstLoadRecords, firstLoadState } from "../src/ui/firstLoadRule";
 import { skeletonStep } from "../src/ui/skeletonRules";
 
 const base = { delayMs: motion.spinnerDelayMs, minMs: motion.skeletonMinMs };
@@ -24,14 +24,20 @@ describe("#5132 skeleton: the delay and the minimum time on screen", () => {
 });
 
 describe("#5132 the company's first read: only when there is nothing to show", () => {
-  const first = { mode: "cloud" as const, online: true, failed: false, company: false, records: 0 };
-  it("signed in on a new device, not read yet", () => expect(firstLoadWaiting(first)).toBe(true));
-  it("not for data on the phone, the demo, no network or a failed read", () => {
-    expect(firstLoadWaiting({ ...first, company: true })).toBe(false);
-    expect(firstLoadWaiting({ ...first, records: 1 })).toBe(false);
-    expect(firstLoadWaiting({ ...first, mode: "demo" })).toBe(false);
-    expect(firstLoadWaiting({ ...first, online: false })).toBe(false);
-    expect(firstLoadWaiting({ ...first, failed: true })).toBe(false);
+  const first = { mode: "cloud" as const, online: true, failed: false, company: false, records: 0, waitedMs: 0, timeoutMs: motion.actionTimeoutMs };
+  it("signed in on a new device, not read yet — waiting", () => expect(firstLoadState(first)).toBe("waiting"));
+  it("not for data on the phone or the demo", () => {
+    expect(firstLoadState({ ...first, company: true, failed: true })).toBe("none");
+    expect(firstLoadState({ ...first, records: 1, online: false })).toBe("none");
+    expect(firstLoadState({ ...first, mode: "demo", waitedMs: 60_000 })).toBe("none");
+  });
+  it("a failed read or no network — the error at once, never an empty screen", () => {
+    expect(firstLoadState({ ...first, failed: true })).toBe("failed");
+    expect(firstLoadState({ ...first, online: false })).toBe("failed");
+  });
+  it("no answer for actionTimeoutMs — the error, not a skeleton for ever", () => {
+    expect(firstLoadState({ ...first, waitedMs: motion.actionTimeoutMs - 1 })).toBe("waiting");
+    expect(firstLoadState({ ...first, waitedMs: motion.actionTimeoutMs })).toBe("failed");
   });
 });
 
@@ -41,6 +47,6 @@ describe("#5132 records made before the first read", () => {
   it.each(Object.keys(empty) as (keyof typeof empty)[])("%s counts — then it is shown, no skeleton", (k) => {
     const records = firstLoadRecords({ ...empty, [k]: [{}] });
     expect(records).toBe(1);
-    expect(firstLoadWaiting({ mode: "cloud", online: true, failed: false, company: false, records })).toBe(false);
+    expect(firstLoadState({ mode: "cloud", online: true, failed: false, company: false, records, waitedMs: 0, timeoutMs: motion.actionTimeoutMs })).toBe("none");
   });
 });

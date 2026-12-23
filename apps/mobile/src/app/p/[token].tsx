@@ -1,6 +1,6 @@
 import { APP_NAME } from "@/config/product";
 import { joinAddress } from "@/features/addressLine";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { clientLink } from "@/features/sendEstimate";
@@ -8,7 +8,7 @@ import { invoiceOwes } from "@octo/estimating-engine";
 import { component, nestedRadius, radius, space } from "@octo/design-tokens";
 import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useStore } from "@/data/store";
-import { I18nOverride, useI18n, type DictKey } from "@/i18n";
+import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import { acceptPortal, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
@@ -24,7 +24,7 @@ import { companyToday } from "@/features/zone";
 import { Button, ReadOnly, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
-import { Skeleton, useSkeleton } from "@/ui/skeleton";
+import { Arrive, Skeleton, useSkeleton } from "@/ui/skeleton";
 import { Card, CardList, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
 import { PortalContractParts } from "@/features/changeOrder/PortalContractParts";
@@ -76,25 +76,32 @@ export default function ClientEstimatePage() {
   // #5132 (DS §13): the page from the server — a skeleton after `spinnerDelayMs`, then at least `skeletonMinMs` (asked here: the
   // waiting page must outlive the answer for that)
   const wait = useSkeleton(!local && !localCo && !!token && remote === undefined && !remoteCo && !error);
+  const lang = remoteCo?.lang ?? remote?.lang ?? browserLang();
+  // the data dissolves in after the skeleton; the client hears «Loading…» once, in their language (rule 7)
+  const wrap = (children: ReactNode) => (
+    <Arrive fill phase={wait} say={tFor(lang)("brand.boot.loading")}>
+      {children}
+    </Arrive>
+  );
   if (wait !== "content") {
-    return (
-      <I18nOverride lang={remoteCo?.lang ?? remote?.lang ?? browserLang()}>
+    return wrap(
+      <I18nOverride lang={lang}>
         <WaitingPage shown={wait === "skeleton"} back={back} />
-      </I18nOverride>
+      </I18nOverride>,
     );
   }
 
   // a change order's link: its own page, in the client's language (rule 7); an ended one — only who to call
   const co = localCo ?? remoteCo;
   if (co) {
-    return (
+    return wrap(
       <I18nOverride lang={co.lang}>
         {co.status === "revoked" || co.status === "closed" ? (
           <ChangeOrderGone data={co} back={back} />
         ) : (
           <ChangeOrderPortal data={co} token={token!} back={back} reload={localCo ? () => {} : load} />
         )}
-      </I18nOverride>
+      </I18nOverride>,
     );
   }
 
@@ -102,27 +109,27 @@ export default function ClientEstimatePage() {
   // …and after the company declined: only who declined and who to call (the server sends nothing else)
   // 7а-3: the company was closed by its owner — first, only its name (docs/specs/22 §3.5)
   if (data && (data.status === "closed" || data.status === "expired" || data.status === "declined")) {
-    return (
+    return wrap(
       <I18nOverride lang={data.lang}>
         <ExpiredPage data={data} back={back} />
-      </I18nOverride>
+      </I18nOverride>,
     );
   }
   if (!data || !data.doc || data.status === "revoked") {
     // rule 7: a revoked link speaks the client's language; with no answer at all (no network) the browser's — never the app's,
     // and never a raw «TypeError: Failed to fetch» (review «Лиды и клиенты» №13)
-    return (
+    return wrap(
       <I18nOverride lang={data?.lang ?? browserLang()}>
         <NoPage failed={!!error} unknown={data === null && !error} onRetry={load} back={back} company={data?.company?.name} />
-      </I18nOverride>
+      </I18nOverride>,
     );
   }
 
   // Rule 7: the page, its sheets and toasts speak the client's language, not the app's (or the browser's).
-  return (
+  return wrap(
     <I18nOverride lang={data.lang}>
       <PortalBody data={data} doc={data.doc} token={token!} back={back} setRemote={setRemote} officeNote={t("portalPreview.sign")} />
-    </I18nOverride>
+    </I18nOverride>,
   );
 }
 

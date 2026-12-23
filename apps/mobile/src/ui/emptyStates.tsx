@@ -13,7 +13,8 @@ import { Card, Empty } from "@/ui/surfaces";
  * - `EmptyFilter` — a filter gave nothing: «Nothing in this filter» + «Reset filter» (12.2);
  * - `EmptySearch` — a search gave nothing: «Nothing found for «…»» (12.3), and, when «All» has it, «Found in «All» · N → Show»;
  * - `NotFound` — the thing is gone or the link is old: «{Thing} not found» + why + the way back (no silent redirect);
- * - `PageNotFound` — an address that does not exist: «No such page» + «Home».
+ * - `PageNotFound` — an address that does not exist: «No such page» + «Home»;
+ * - `LoadFailed` — the read failed or did not answer (§13 «Ошибка», 12.4): what to do + «Try again» in the content's place.
  */
 export function EmptyFilter({ onReset, testID = "empty-filter" }: { onReset: () => void; testID?: string }) {
   const { t } = useI18n();
@@ -65,6 +66,23 @@ export function NotFound({ title, listLabel, onList, testID = "not-found" }: { /
       action={
         <View testID={`${testID}-back`}>
           <Button label={listLabel} variant="secondary" onPress={onList} />
+        </View>
+      }
+    />
+  );
+}
+
+export function LoadFailed({ onRetry, testID = "load-failed" }: { /** the read; its Promise keeps the button busy (DS §7.4) */ onRetry: () => Promise<unknown>; testID?: string }) {
+  const { t } = useI18n();
+  return (
+    <Empty
+      icon="alert"
+      title={t("load.failed.title")}
+      hint={t("load.failed.hint")}
+      testID={testID}
+      action={
+        <View testID={`${testID}-retry`}>
+          <Button label={t("load.failed.retry")} variant="secondary" waits onPress={onRetry} />
         </View>
       }
     />

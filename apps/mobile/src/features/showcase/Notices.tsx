@@ -7,7 +7,7 @@ import { Button, Segmented } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Empty, SectionTitle, SyncBadge } from "@/ui/surfaces";
-import { EmptyFilter, EmptySearch, NotFound, PageNotFound } from "@/ui/emptyStates";
+import { EmptyFilter, EmptySearch, LoadFailed, NotFound, PageNotFound } from "@/ui/emptyStates";
 import { DemoBadge } from "@/features/DemoBadgeView";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
@@ -56,6 +56,7 @@ export function NoticesSection() {
         <EmptySearch testID="showcase-state-search-filter" q="Roof" inFilter={{ onShowAll: () => setPressed(t("ui.emptySearch.showAll")) }} />
         <NotFound testID="showcase-state-notfound" title={t("ds.state.notFoundTitle")} listLabel={t("ds.state.notFoundBtn")} onList={() => setPressed(t("ds.state.notFoundBtn"))} />
         <PageNotFound testID="showcase-state-page" />
+        <LoadFailed testID="showcase-state-load-failed" onRetry={async () => setPressed(t("load.failed.retry"))} />
         <View testID="showcase-state-pressed">
           <T v="caption">{pressed ? t("ds.state.pressed", { name: pressed }) : t("ds.hap.none")}</T>
         </View>
@@ -249,7 +250,6 @@ function SkeletonSample() {
         items={[
           { key: "list", label: t("ds.skel.list") },
           { key: "overview", label: t("ds.skel.overview") },
-          { key: "day", label: t("ds.skel.day") },
           { key: "page", label: t("ds.skel.page") },
         ]}
       />
