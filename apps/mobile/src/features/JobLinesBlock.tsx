@@ -19,7 +19,7 @@ import { ButtonPair } from "@/ui/pairs";
 import { ToggleRow } from "@/ui/toggleRow";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
+import { Divider, Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { whenLate, type GuardedUndo } from "@/data/undo";
 import { canEditJobMoney } from "@/features/billRights";
 
@@ -125,6 +125,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
           ))}
           {/* #5105: the technician reads the lines, never the job's totals */}
           {foreign || store.role === "tech" ? null : (<>
+          <Divider />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>
             <T v="body" tabular>{money(totals.subtotal)}</T>

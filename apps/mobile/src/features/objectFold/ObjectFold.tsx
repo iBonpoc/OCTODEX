@@ -37,11 +37,14 @@ export function ObjectFold({
   peopleTitle,
   placesTitle,
   onAdd,
+  plainPeople,
   testID,
 }: {
   /** #5105 (the job): «Контакты · 2», «Адрес» in place of the common words */
   peopleTitle?: string;
   placesTitle?: string;
+  /** #5105 (DS §12.2а): another person without the initials' circle — the number stays whole */
+  plainPeople?: boolean;
   /** #5105: «＋ Добавить» — a phone, a mail or a person of the client, by the client card's own form */
   onAdd?: (what: "phone" | "email" | "person") => void;
   /** the client's (or the lead's) people — `peopleOf` / `leadPeopleOf` */
@@ -70,7 +73,7 @@ export function ObjectFold({
   const ways = (phone: string) => contactActions({ phone }, os);
   const addRef = useRef<ComponentRef<typeof View>>(null);
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const groups = foldGroups({ people: p.phones.length > 0 || !!p.email || p.others.length > 0, places: places.length > 0, links: hasLinks, facts: !!facts });
+  const groups = foldGroups({ people: p.phones.length > 0 || !!p.email || p.others.length > 0 || !!onAdd, places: places.length > 0, links: hasLinks, facts: !!facts });
   if (!groups.length) return null;
   return (
     <View testID={testID} style={{ gap: space[3] }}>
@@ -120,7 +123,7 @@ export function ObjectFold({
               <GroupRow
                 key={o.key}
                 testID={`${testID}-person-${o.key}`}
-                lead={{ initials: initials(o.name) }}
+                lead={plainPeople ? undefined : { initials: initials(o.name) }}
                 title={o.name}
                 subtitle={[t(`person.role.${o.role}` as DictKey), ph?.number].filter(Boolean).join(" · ")}
                 subtitleLines={2}

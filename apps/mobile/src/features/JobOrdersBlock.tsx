@@ -9,7 +9,7 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { canEditOrders, ordersOfJob, PO_DRAFT, PO_TONE, receivedCount } from "./purchaseOrders";
+import { canEditOrders, ordersOfJob, PO_TONE, receivedCount } from "./purchaseOrders";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -72,7 +72,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
           })}
         </ListGroup>
       ) : (
-        <T v="caption" tone="mut">{t("po.empty")}</T>
+        <T v="caption" tone="mut">{t("c5105.noOrders")}</T>
       )}
     </View>
   );

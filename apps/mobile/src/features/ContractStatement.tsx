@@ -103,7 +103,8 @@ export function ContractStatement({
   // остаток» before the screen redraws is not a second invoice and does not replace the first one's «Отменить» (rule 5)
   const issue = (kind: "progress" | "final", amount: number, name: string) => {
     const undo = store.issueInvoice(jobId, kind, amount, name);
-    if (undo) toast.show(q(t("inv.issued")), undo);
+    // «Вернуть» frees the button that billed the rest
+    if (undo) toast.show(q(t("inv.issued")), () => { setBalanceSent(false); return undo(); });
     else toast.show(t("inv.overContract.screen"));
     return !!undo;
   };
@@ -145,7 +146,7 @@ export function ContractStatement({
           const row = invoiceRow(i, what, sum, { status: chip.s, label: t(chip.l, chip.p) }, words);
           // #5105: «INV-0105 · $342», and how it was paid beside the date («Оплачен 15 дек. · карта»)
           const way = i.paidCents >= i.totalCents ? db.payments.filter((x) => x.invoiceId === i.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
-          const lines = way ? row.lines?.map((l, n) => (n === 0 ? { ...l, text: `${l.text} · ${paymentWayName(way, t).toLocaleLowerCase()}` } : l)) : row.lines;
+          const lines = way ? row.lines?.map((l, n) => (n === 0 ? { ...l, text: `${l.text} · ${way.method === "card" || way.method === "cash" || way.method === "check" ? paymentWayName(way, t).toLocaleLowerCase() : paymentWayName(way, t)}` } : l)) : row.lines;
           return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...row} lines={lines} title={[i.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => router.push(`/invoice/${i.id}`)} />;
         })}
       </ListGroup>
@@ -160,6 +161,8 @@ export function ContractStatement({
       ) : (
         <SectionTitle title={t("inv.statement")} />
       )}
+      {/* #5105: no contract money at all (a standalone invoice only) — no card of zeros over its row */}
+      {split && st.contract === 0 && st.invoiced === 0 && st.credit === 0 && owed.cents === 0 ? null : (
       <Card>
         {/* #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — above the figures */}
         {/* hidden with the sum (the job screen: its head says the sum, its «Сметы» lists the change orders — not twice) */}
@@ -186,7 +189,8 @@ export function ContractStatement({
         {st.credit !== 0 ? row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit") : null}
         {split ? (st.toInvoice > 0 ? row(t("c5105.notBilled"), st.toInvoice, false, "statement-to-invoice") : null) : null}
         {split || buttonSays ? null : <Divider />}
-        {buttonSays || (split && st.toInvoice === st.remaining) ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
+        {/* #5105: the job card's sum says what is left in whole dollars — the row stands only for cents it cannot say */}
+        {buttonSays || (split && (st.toInvoice === st.remaining || st.remaining % 100 === 0)) ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {/* what the client is owed by the credit notes: beside what is left, never out of it */}
         {owed.cents > 0 ? row(t(owed.word), owed.cents, false, "statement-owed") : null}
         {/* #5105: said once — not under the button that says it, nor under «Остаток» of the same sum */}
@@ -196,6 +200,7 @@ export function ContractStatement({
           </T>
         ) : null}
       </Card>
+      )}
       {invoices.length && !split ? (
         // #3022: the contract's invoices — each its own frame, the lists' row (#3017): «Депозит INV-0105 / Срок … / $342.00 · ✓ Оплачено»
         <ListGroup separate testID="statement-invoices">

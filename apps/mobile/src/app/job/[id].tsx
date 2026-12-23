@@ -39,10 +39,10 @@ import { contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from 
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
-import { JobTypeTags } from "@/features/JobTypeTags";
+import { JobPickSheets, JobTypeTags } from "@/features/JobTypeTags";
 import { jobChecklistVisit } from "@/features/checklist";
 import { ChecklistEditor } from "@/features/VisitChecklist";
-import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
+import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
@@ -163,6 +163,8 @@ export default function JobScreen() {
   // «⌄»: the contacts sheet (#5105); «＋ Добавить» closes it and opens the client's own form in its place (one sheet at a time)
   const [info, setInfo] = useState(false);
   const [addPeople, setAddPeople] = useState<PeopleFocus | undefined>();
+  // «Тип работы», «Метки», «Направление» of «⌄»: the picker stands in place of the contacts sheet, then that one comes back
+  const [pick, setPick] = useState<"type" | "tags" | "dir" | null>(null);
   // what to do once the contacts sheet has left the screen (one sheet at a time, as the client's card)
   const afterInfo = useRef<(() => void) | null>(null);
   // a row of «Связано» goes to another screen: the sheet does not stay over it
@@ -304,7 +306,10 @@ export default function JobScreen() {
       toast.show(t("inv.overContract.screen"));
       return;
     }
-    toast.show(store.online ? t("job3.done.invoiced") : t("offline.queued"), undo);
+    toast.show(store.online ? t("job3.done.invoiced") : t("offline.queued"), () => {
+      setRestSent(false);
+      return undo();
+    });
   };
   const canSchedule = office && servable && j.status !== "done";
   const schedule = () => router.push(`/job/schedule?jobId=${j.id}`);
@@ -313,8 +318,6 @@ export default function JobScreen() {
   const payCents = dueCents || (next ? visitDueCents(db, next) : 0);
   const restShown = office && j.status === "done" && rest > 0 && !restSent;
   const mine = !!next && isAssigned(next, db.me);
-  const nextWhen = next ? `${day(next.start)} ${visitWhen(next, time, t("plan5.allDay"), false)}` : "";
-  const nextWho = next ? (memberLabel(db.members.find((m) => m.id === next.techId), t) ?? t("sch.noTech")) : "";
 
   /**
    * The ONE main step by the state table of §2.5: the office closes a job whose visits are over («Нужен ещё выезд» beside it) →
@@ -341,7 +344,6 @@ export default function JobScreen() {
   // then the phone's SMS with the time of THIS visit; with no phone the step is still set and the toast says the SMS did not go
   // the one handler of «Выезжаю» for every card (features/card/useEnRoute): the question, the visit's step, the SMS to the client
   const enRouteFor = (v: Visit | undefined) => enRoute.run(v, { customerId: c?.id, tel });
-  const todayWhen = todayV ? `${day(todayV.start)} ${visitWhen(todayV, time, t("plan5.allDay"), false)}` : nextWhen;
   // the quiet line of a step on a visit of today: «Выезд сегодня в 1:30 PM»
   const todayReason = todayV ? (todayV.allDay ? t("c5105.visitTodayAll") : t("c5105.visitToday", { time: time(todayV.start) })) : "";
   const label = (a: MainAction0) => mainLabel(t as never, a, moneyWhole);
@@ -476,7 +478,8 @@ export default function JobScreen() {
       onContact={onFoldContact}
       peopleTitle={c ? `${t("proto.client.contacts")} · ${peopleOf(c).length}` : undefined}
       placesTitle={t("c5105.addr1")}
-      onAdd={c && office && !foreign ? (what) => leaveInfo(() => setAddPeople(what)) : undefined}
+      plainPeople
+      onAdd={c && store.role !== "tech" && !foreign ? (what) => leaveInfo(() => setAddPeople(what)) : undefined}
       // with the bottom bar (a phone) the client's row is gone — the client and the property are the «⌄» panel's «Связано» rows
       related={{ of: { type: "job", id: j.id }, hide: footerOn ? ["job", "property"] : ["customer", "property", "job"] }}
       facts={
@@ -484,13 +487,14 @@ export default function JobScreen() {
         <View testID="job-kind">
           <JobTypeTags
             job={j}
+            onPick={(k) => leaveInfo(() => setPick(k))}
             canEdit={!foreign && canEditJobLines(store.role)}
             group={(type, tags) => (
               <ListGroup>
                 <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
                 {type}
                 {tags}
-                <ServiceCategoryRow group value={j.serviceCategoryId} readOnly={foreign || !canChangeJobCategory(store.role)} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
+                <ServiceCategoryRow group onOpen={() => leaveInfo(() => setPick("dir"))} value={j.serviceCategoryId} readOnly={foreign || !canChangeJobCategory(store.role)} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
               </ListGroup>
             )}
           />
@@ -515,7 +519,7 @@ export default function JobScreen() {
     <HeadSummary
       testID="job-now"
       label={figs ? t("c5105.toGet") : undefined}
-      figure={figs ? figMoney(figs.remaining) : undefined}
+      figure={figs ? (figs.remaining === 0 ? "$0" : figMoney(figs.remaining)) : undefined}
       // #5093: the sum − paid − credit = left
       aside={figs ? [sumWord(figMoney(figs.contract)), t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }), ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : [])] : undefined}
       // #3867: what the client is owed stands beside the rest, never instead of it
@@ -937,7 +941,9 @@ export default function JobScreen() {
       </ObjectScreen>
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
-      {c ? <PeopleSheet visible={!!addPeople} focus={addPeople} customer={c} onClose={() => setAddPeople(undefined)} /> : null}
+      {c ? <PeopleSheet visible={!!addPeople} focus={addPeople} customer={c} onExited={() => setInfo(true)} onClose={() => setAddPeople(undefined)} /> : null}
+      <JobPickSheets job={j} sheet={pick === "dir" ? null : pick} onClose={() => setPick(null)} onExited={() => setInfo(true)} />
+      <ServiceCategorySheet value={j.serviceCategoryId} visible={pick === "dir"} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} onClose={() => setPick(null)} onExited={() => setInfo(true)} />
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
       <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && (!foreign && canWriteChangeOrder(db, store.role, j.id))} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} onCreditNote={setCreditOf} />
       {creditNote ? <CreditNoteChoice note={creditNote} visible={creditOpen} onClose={() => setCreditOpen(false)} /> : null}
