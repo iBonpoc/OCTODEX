@@ -1,6 +1,8 @@
 /**
  * #4704 (the founder 19.12): version 14 changed three DEFAULTS, not a formula — a corner 5 rivets (was 6 cut, 8 strip and prefab),
  * no waste (was 10 ft), a downspout strap with 2 anchors on any wall and its #8 screws (the masonry strap's too) of the downspout's colour. Tests that prove a
+ * (#5149: version 15 changed more defaults — the fasteners of end caps, outlets and section joints, the sealant points and the tube; they are
+ * passed back here too, with no point for a downspout bent on site.)
  * FORMULA (or a frozen output) pass this override and keep the numbers of version 13: if they still match, the formulas did not change.
  */
 import { DEFAULT_WALL_KITS, type WallKit } from "../../src/gutterKits.js";
@@ -14,7 +16,12 @@ const v13Strap = (k: WallKit): WallKit => uncoloured({ ...k, parts: k.parts.filt
 /** the defaults of version 13 that #4704 changed — everything else is the engine's own */
 export const V13_DEFAULTS: GutterRulesOverride = {
   wasteFt: 10,
-  joints: { corner_cut: { rivets: 6 }, corner_strip: { rivets: 8 }, corner_prefab: { rivets: 8 } },
+  joints: {
+    endcap: { rivets: 2 }, outlet: { rivets: 4 }, section: { rivets: 4 },
+    corner_cut: { rivets: 6, sealant: 2 }, corner_strip: { rivets: 8, sealant: 2 }, corner_prefab: { rivets: 8, sealant: 2 },
+  },
+  jointsPerSealantTube: 8,
+  bentDsSealant: 0,
   wallKits: {
     ds_strap: v13Strap(DEFAULT_WALL_KITS.ds_strap!),
     coil_strap: v13Strap(DEFAULT_WALL_KITS.coil_strap!),

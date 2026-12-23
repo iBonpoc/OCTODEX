@@ -1,5 +1,5 @@
 /**
- * e2e 2416 — the founder 22.11 (#2416, docs/notes/review-v2/q10-gutters-menu/after/FOUNDER-2026-11-22-feedback.md): «15–20 отрезков
+ * e2e 2416 — the founder 22.11 (#2416, docs/notes/review-v2/founder-answers-1.md): «15–20 отрезков
  * уложить на 1–2 страницы» — the measurement's one drawing («Документы → Чертёж», #2989) of a house of 20 gutters prints on at
  * most 2 pages, on Letter and on A4. Every view.
  * The measurement is put in before the app loads (h.seed: the whole stored state with it added); the document's HTML is read from

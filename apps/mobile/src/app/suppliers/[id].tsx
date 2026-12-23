@@ -14,7 +14,7 @@ import { useStore } from "@/data/store";
 import type { PaymentTerms, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
-import { applyTaxUndo, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, PAYMENT_TERMS, readSupplierTax } from "@/features/suppliers";
+import { applyTaxUndo, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, newSupplier, PAYMENT_TERMS, readSupplierTax } from "@/features/suppliers";
 import { FieldRow } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
 import { CostHistory } from "@/features/SupplierParts";
@@ -35,12 +35,12 @@ export default function SupplierScreen() {
   const { t, money } = useI18n();
   const toast = useToast();
   const found = (store.db.suppliers ?? []).find((x) => x.id === id);
-  const [s, setS] = useState<Supplier>(() => found ?? { id: uid(), name: "", active: true });
+  const [s, setS] = useState<Supplier>(() => found ?? newSupplier(uid()));
   const [ask, setAsk] = useState<{ n: number; pct: string } | null>(null);
   const undoRef = useRef<GuardedUndo | null>(null);
   // the rate the form was opened with: only a rate the person changed goes through the door (a sync may bring another one meanwhile)
   const openedTax = useRef(found?.taxBps);
-  const [taxText, setTaxText] = useState(() => (found?.taxBps === undefined ? "" : String(found.taxBps / 100)));
+  const [taxText, setTaxText] = useState(() => (s.taxBps === undefined ? "" : String(s.taxBps / 100)));
   const set = (p: Partial<Supplier>) => setS((x) => ({ ...x, ...p }));
   const back = () => (router.canGoBack() ? router.back() : router.replace("/suppliers"));
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the supplier differs from what opened (or

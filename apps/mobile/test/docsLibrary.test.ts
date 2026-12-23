@@ -1,5 +1,5 @@
 /**
- * The project library (docs/README.md; plan — docs/notes/2026-11-25-operating-model-design.md §16.4).
+ * The project library (docs/README.md).
  *   Cover: every top-level document and folder of docs/ is named on the cover — no document nobody can find.
  *   Section: every folder has a README.md, and every document directly in it is named there (docs/notes — README only).
  *   Header: a document has «Статус:» in its first lines (действует / черновик / заменён на …) and the date it was checked.

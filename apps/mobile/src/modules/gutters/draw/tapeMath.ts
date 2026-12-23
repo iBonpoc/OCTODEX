@@ -29,9 +29,6 @@ export const pullIn = (start: number, dx: number, tick: number, lo: number, hi: 
 export const tickFor = (w: number, span: number, min: number): number => Math.max(min, Math.floor(w / (span + 2)));
 /** the mark a tap lands on: the nearest one to the finger, inside the stops */
 export const tapAt = (at: number, fromCentrePx: number, tick: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(at + fromCentrePx / tick)));
-/** where a glide to a tapped mark is at share `s` (0…1) of its time: eased out, as the app's moves (`motion.durBase`) */
-export const glideAt = (from: number, to: number, s: number): number => from + (to - from) * (1 - Math.pow(1 - Math.min(1, Math.max(0, s)), 3));
-
 /** a text's width in its font sizes (digits and ′ ″ /, the app's sans): a little wide on purpose, so a label never touches */
 export const TEXT_EM = 0.62;
 export const textWidth = (s: string, fontSize: number): number => s.length * fontSize * TEXT_EM;
@@ -48,4 +45,7 @@ export const fitsIn = (x: number, textW: number, w: number): boolean => x - text
 /** #4909 п.10: a whole length at the tape's edge («25′ 7″», founder 09.11: at every inch; #1562: both ends of the inch shown) is
  *  moved inside to stand whole — also when its mark is just past the edge (the tape draws marks one step past it): the label says
  *  where the next inch is */
-export const clampIn = (x: number, textW: number, w: number): number => Math.min(Math.max(x, textW / 2), w - textW / 2);
+export function clampIn(x: number, textW: number, w: number): number {
+  "worklet"; // the side labels of a moving tape are placed on the UI thread (#5132)
+  return Math.min(Math.max(x, textW / 2), w - textW / 2);
+}

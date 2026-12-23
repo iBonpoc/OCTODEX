@@ -33,7 +33,8 @@ exports.run = async (h) => {
   await field("sup-name").fill("Zed Supply (test)");
   await field("sup-phone").fill("5550100199");
   await field("sup-account").fill("ACC-196");
-  await field("sup-tax").fill("10.25");
+  // #5147: a new supplier opens with the standard 10.25 %
+  h.expect((await field("sup-tax").inputValue()) === "10.25", "a new supplier opens with the 10.25 % tax");
   // «Очистить» in the tax field (#4797): empty is «not set», the cross goes with the text
   await p.getByTestId("sup-tax-clear").locator("visible=true").first().click();
   h.expect((await field("sup-tax").inputValue()) === "" && (await p.getByTestId("sup-tax-clear").locator("visible=true").count()) === 0, "the cross clears the tax and goes away");
