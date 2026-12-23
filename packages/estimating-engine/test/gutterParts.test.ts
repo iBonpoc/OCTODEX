@@ -1041,11 +1041,11 @@ describe("G2 (v43): elbows bent on site vs bought, angles, offset styles, a down
     it("an old one without a storey: the length of its gutter's storey, to the inch", () => {
       expect(q(parts({}, { story: 2 }), "ds.rect.3x4.alu.white")).toBe("20");
     });
-    it("storey 2 on a 1-storey gutter → 20 ft; the elbows do not change; its work is storey 2 (#5149)", () => {
+    it("storey 2 on a 1-storey gutter → 20 ft; the elbows and the labor line do not change", () => {
       const one = parts({}), two = parts({ story: 2 });
       expect(q(two, "ds.rect.3x4.alu.white")).toBe("20");
       expect(elbowParts(two)).toEqual(elbowParts(one));
-      expect([q(two, "labor.downspout.story1"), q(two, "labor.downspout.story2")]).toEqual([undefined, "1"]);
+      expect(q(two, "labor.downspout.story1")).toBe("1");
     });
     it("onto a lower roof: its own storey − 1; storey 1 of its own on a 2-storey gutter → the advice", () => {
       expect(downspoutLengthIn(ds({ id: "d", runId: "1", story: 3, bottom: { kind: "lower_roof" } }), 1, DEFAULT_GUTTER_RULES)).toBe(240);

@@ -1,7 +1,7 @@
 /**
  * #5149 — the founder's numbers of 16.11 (docs/specs/33-gutters-consumption.md §2.14 п.1, 2, 5, 8; §2.15 п.13), version 15: an end cap goes
  * on with a clip (no fasteners), an outlet 2, a section joint none (its screws are in the kit), a corner 5 and ONE sealant point, 20 points a
- * tube, a downspout bent on site one point; a downspout's work by its OWN storey. #4622 — an old Rain Chain's tear-off.
+ * tube, a downspout bent on site one point. #4622 — an old Rain Chain's tear-off.
  */
 import { describe, expect, it } from "vitest";
 import { computeGutterParts, GUTTER_PARTS_VERSION, type MeasuredChain, type MeasuredCorner, type MeasuredDownspout, type MeasuredRun, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
@@ -66,21 +66,16 @@ describe("#5149: fasteners and sealant by joint", () => {
     expect(q(p, "labor.bend")).toBe("3");
     expect(p.some((x) => x.attrs.part === "sealant")).toBe(false);
   });
+  it("a copper corner is soldered at one point too (§2.15 п.14; was 2)", () => {
+    const j = cornered(4, "cut");
+    const copper = <T extends object>(x: T) => ({ ...x, material: "copper", color: undefined });
+    const p = computeGutterParts({ ...j, runs: j.runs.map(copper), corners: j.corners.map(copper) }).parts;
+    expect(q(p, "labor.solder")).toBe("4");
+  });
   it("a company's own numbers stay as it saved them", () => {
     const own = { joints: { endcap: { rivets: 2 }, outlet: { rivets: 4 }, section: { rivets: 4 }, corner_prefab: { sealant: 2 } }, jointsPerSealantTube: 8 };
     expect(q(computeGutterParts(job({ downspouts: [ds({ id: "d", outletOnly: true })] }), own).parts, RIVET)).toBe("8");
     expect(q(computeGutterParts(cornered(5, "prefab"), own).parts, "sealant")).toBe("2"); // 10 points
-  });
-});
-
-describe("#5149: a downspout's work by its own storey", () => {
-  const labor = (dsStory: number | undefined, runStory: number) =>
-    computeGutterParts(job({ runs: [run({ id: "1", story: runStory })], downspouts: [ds({ id: "d", ...(dsStory ? { story: dsStory } : {}) })] })).parts.filter((p) => p.attrs.work === "downspout").map((p) => p.key);
-  it("a 2-storey downspout on a first-floor gutter → storey 2; none of its own → the gutter's", () => {
-    expect(labor(2, 1)).toEqual(["labor.downspout.story2"]);
-    expect(labor(undefined, 1)).toEqual(["labor.downspout.story1"]);
-    expect(labor(undefined, 2)).toEqual(["labor.downspout.story2"]);
-    expect(labor(1, 2)).toEqual(["labor.downspout.story1"]);
   });
 });
 
@@ -103,6 +98,16 @@ describe("#4622: an old Rain Chain comes off", () => {
     const { parts } = of(chain(), { runs: [run({ id: "1", install: false })] });
     expect(chainKeys(parts)).toEqual([]);
     expect([q(parts, "labor.tearoff_ds.story2"), q(parts, "labor.haul")]).toEqual(["20", "1"]);
+  });
+  it("a broken storey is the first, said; a chain with no gutter — nothing, no haul either", () => {
+    for (const story of [-3, 0, NaN, "abc"] as number[]) {
+      const { parts, advice } = of(chain({ install: false, story }));
+      expect(q(parts, "labor.tearoff_ds.story1"), String(story)).toBe("10");
+      expect(advice).toContainEqual({ code: "input_fixed", id: "c", field: "story" });
+    }
+    const broken = computeGutterParts(job({ runs: [run({ id: "1", story: -3 })], downspouts: [ds({ id: "d", install: false })] }));
+    expect(q(broken.parts, "labor.tearoff_ds.story1")).toBe("10");
+    expect(of(chain({ install: false, runId: "gone" })).parts.some((p) => p.kind === "labor" && p.attrs.work !== "install")).toBe(false);
   });
   it("no work line for putting a chain up (no price for it yet — the orchestrator's decision 23.12)", () => {
     const { parts } = of(chain());
