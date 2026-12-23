@@ -1,3 +1,5 @@
+> **Черновик бренда, не правила вида.** Цвета, шрифты и размеры — только `design/gorix-ds/GORIX-DS.md`; значения ниже ноябрьские.
+
 # GoRix: знак и логотип. Спецификация набора (черновик, 11.11.2026)
 
 Все файлы лежат в этой папке и сделаны вручную в SVG: чистые пути, без растров и внешних шрифтов. Предпросмотр: `preview.html` (снимки `preview-dark.png`, `preview-light.png`). В репозитории ничего не менялось. Генератор, по которому файлы можно пересобрать: `../tools/gen.py`, `../tools/preview.py`.
@@ -21,7 +23,7 @@
   - F-09: нет заставки, значок не бренд.
   - S-49: пустой бежевый кадр 250 мс, `public/index.html`. Против него сделан `splash/web-boot-snippet.html`.
   - Строка «до 1.0»: «Made with GoRix» с выключателем.
-  - **DS-22 в репозитории не нашёл**: ни в `docs/audit/*`, ни в `design/naryad-ds/*`. В `naryad-ds` бренда GoRix действительно нет.
+  - **DS-22 в репозитории не нашёл**: ни в `docs/audit/*`, ни в `design/gorix-ds/*`. В `naryad-ds` бренда GoRix действительно нет.
 - **Личный чат бренда** `session_015CqH69WWiSwHTpW9sTb2km` прочитан только для справки, две страницы, плюс `BOARD-archive.md`. Решения:
   - Имя **GoRix** с заглавными G и R выбрано. Домен gorix.app куплен. 10.11 чат советовал не менять имя на украинские слова, основатель этого не оспорил.
   - «rix» — кельтское «вождь». Помощник Rix и слоган «Go, boss.» **не утверждены**.
@@ -78,9 +80,9 @@
 ## 3. Файлы и куда они идут в сборке
 | Файл | Назначение | Куда в репозитории (будущий PR, спека 16 §6) |
 |---|---|---|
-| `brand/gorix-mark-acc.svg` | основной знак, жёлтый, только на тёмном | мастер → `design/naryad-ds/brand/` |
+| `brand/gorix-mark-acc.svg` | основной знак, жёлтый, только на тёмном | мастер → `design/gorix-ds/brand/` |
 | `brand/gorix-mark-ink-dark.svg` / `-ink-light.svg` / `-adaptive.svg` | знак в приложении (ink темы) | компонент `BrandMark` в `src/ui` (react-native-svg, путь из файла) |
-| `brand/gorix-mark-black.svg` / `-white.svg` | одноцветные: печать, плёнка, фото | `design/naryad-ds/brand/` |
+| `brand/gorix-mark-black.svg` / `-white.svg` | одноцветные: печать, плёнка, фото | `design/gorix-ds/brand/` |
 | `brand/gorix-logo-horizontal-{dark,light,black,white}.svg`, `gorix-logo-vertical-{dark,light}.svg`, `gorix-wordmark-{dark,light}.svg` | логотип со словом, слово в кривых (Onest Bold 700, SIL OFL; кернинг HarfBuzz; точка над i — круг) | сайт, страница клиента, магазины |
 | `brand/made-with-gorix.svg` | подпись в PDF сметы/счёта, цвет `light.mut` | `docPdf.ts` (направление «Сметы»), за выключателем компании |
 | `icon/app-icon-1024.svg` | мастер иконки, непрозрачный | PNG 1024 → `apps/mobile/assets/icon.png` (`expo.icon`) |
@@ -92,7 +94,7 @@
 | `splash/splash-screen-dark.svg` / `-light.svg` | макет кадра 390×844 | только для показа |
 | `splash/web-boot-snippet.html` | знак внутри `<div id="root">` в `public/index.html`: закрывает S-49, React сам заменит его при первом рендере | `apps/mobile/public/index.html` |
 | `motion/gorix-intro.svg`, `-loading.svg`, `-success.svg`, `-pending.svg` | эталоны анимаций (CSS) | переносятся в `BrandMark` на Reanimated с теми же числами |
-| `usage/usage-sheet.svg` | лист применения | `design/naryad-ds/brand/` |
+| `usage/usage-sheet.svg` | лист применения | `design/gorix-ds/brand/` |
 
 Важно для `app.json`:
 - Сейчас блока `splash` нет, `expo-splash-screen` не установлен. Ставить по правилу 17.
@@ -170,7 +172,7 @@
 3. Icon Composer (Mac, Xcode 26): собрать `.icon` из `ios-background` и `ios-foreground`, разметить виды «тёмный» и «моно», посмотреть Liquid Glass.
 4. `BrandMark` на Reanimated по §5 + модульный тест «reduce motion → конечный кадр» + e2e на 6 видах.
 5. `expo-splash-screen` — новая зависимость, проверка по правилу 17.
-6. Мастер-SVG в `design/naryad-ds/brand/`. Новых цветов нет, `mirror.test` не трогается.
+6. Мастер-SVG в `design/gorix-ds/brand/`. Новых цветов нет, `mirror.test` не трогается.
 7. Переименование OCTODEX → GoRix в `app.json`, манифесте, `index.html` — отдельная задача (CLAUDE.md).
 
 ## 9. Вопросы основателю

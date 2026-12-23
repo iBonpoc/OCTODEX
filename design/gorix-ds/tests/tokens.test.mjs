@@ -8,7 +8,7 @@ const rd = (p) => readFileSync(join(root, p), 'utf8');
 let failed = 0, checked = 0;
 const ok = (cond, msg) => { checked++; if (!cond) { failed++; console.error('FAIL', msg); } };
 
-// одна дизайн-система (#3241): документ GORIX-DS.md и токены; старые файлы папки — в design/archive/naryad-2026-11/
+// одна дизайн-система (#3241): документ GORIX-DS.md и токены
 for (const f of ['GORIX-DS.md', 'tokens/theme.css', 'tokens/status.css', 'tokens/foundation.css', 'tokens/icons.json', 'tokens/tokens.css', 'tokens/tokens.md']) ok(existsSync(join(root, f)), `нет файла ${f}`);
 
 const theme = rd('tokens/theme.css'), found = rd('tokens/foundation.css'), status = rd('tokens/status.css');
