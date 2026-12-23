@@ -72,7 +72,7 @@ import {
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
 import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
-import { creditText, creditWordOf } from "@/features/contractKind";
+import { creditText, creditWord } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
@@ -358,7 +358,7 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
     const paid = { value: m(x.paid), label: t("cl6.money.paid") };
     const left = { value: m(x.remaining), label: t("w2b.client.left") };
     // #5093: with a credit — four figures, the sum − paid − credit = left
-    return x.credit ? ([contract, paid, { value: creditText(x.credit, m), label: t(creditWordOf({ ...db, invoices: f.r.invoices }, j)) }, left] as const) : ([contract, paid, left] as const);
+    return x.credit ? ([contract, paid, { value: creditText(x.credit, m), label: t(creditWord(x.credit, "office")) }, left] as const) : ([contract, paid, left] as const);
   };
   // #5093: what the client is owed by the job's credit notes — a line under the figures, never one of them
   const owedLine = (j: Job) => {

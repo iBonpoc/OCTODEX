@@ -17,8 +17,8 @@ import { changeOrderJobTotal, creditDueKey, creditRows, creditThen } from "../sr
 import { coBillInvoices, seesJobMoney } from "../src/features/changeOrder/changeOrderSheetRule";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { jobFigures, jobStatement, owedByJob, wholeFigures } from "../src/features/client/nextStep";
-import { contractInvoices, creditText, creditWord, creditWordOf, jobCreditCents, missingCredit } from "../src/features/contractKind";
-import { changeOrderHtml } from "../src/features/docPdf";
+import { contractInvoices, creditText, jobCreditCents, missingCredit } from "../src/features/contractKind";
+import { changeOrderHtml, creditNoteHtml, creditNoteMessage } from "../src/features/docPdf";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, creditLeft, creditRefundSources } from "../src/features/payments/creditNote";
 import { tFor } from "../src/i18n/translate";
 
@@ -244,18 +244,29 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     expect(rows.reduce((n, x) => n + x.cents, 0)).toBe(v.pay!.creditCents);
     expect(html(db, wait)).toContain("Credit issued +$500.00");
   });
-  it("С47. слово по-русски говорит, куда ушла переплата, — по нотам работы, не наугад", () => {
-    const word = (d: DB, row = false) => tFor("ru")(creditWordOf(d, d.jobs[0]!, row));
-    expect(word(world({ creditNotes: [note()] }))).toBe("Переплата отложена");
-    expect(word(world({ creditNotes: [note({ refundedCents: 50_000, status: "closed" })] }))).toBe("Переплата возвращена");
-    // put on another job: neither given back nor waiting
-    const moved = world({ creditNotes: [note({ appliedCents: 50_000, status: "closed" })] });
-    expect([word(moved), word(moved, true)]).toEqual(["Переплата перенесена", "Переплата зачтена в другую работу"]);
-    // a part of each: no one of the words is true
-    expect(word(world({ creditNotes: [note({ refundedCents: 20_000 })] }))).toBe("Переплата клиента");
-    // the client's own words never claim what the page is not told
-    expect(tFor("ru")(creditWord(-1))).toBe("Ваша переплата");
-    for (const k of ["refunded", "kept", "moved", "movedRow", "yours", "issued"] as const) expect(tFor("en")(`c5093.${k}`)).toBe("Credit issued");
+  it("С47. в строке остатка слово одно — судьбу переплаты оно не угадывает: ждёт выбора, возврат в пути, зачёт в эту же работу и в чужую, чужая зачтена сюда", () => {
+    const rowOf = (d: DB, reader: "office" | "client") => creditRows(changeOrderJobTotal(d, d.changeOrders![0]!, tFor("ru"), reader, TODAY)!, reader).map((x) => tFor("ru")(x.word));
+    const states: Partial<DB>[] = [
+      { creditNotes: [note()] },
+      // all of it is told «refunded» by the server while the bank has not sent it yet
+      { creditNotes: [note({ refundedCents: 50_000 })] },
+      { creditNotes: [note({ refundedCents: 20_000 })] },
+      { creditNotes: [note({ appliedCents: 50_000 })] },
+      // one note put on this job, another waits: the balance of the two is only the second
+      { creditNotes: [note({ appliedCents: 30_000 }), note({ id: "n2", changeOrderId: "x", amountCents: 10_000 })], invoices: [inv({ creditedCents: 30_000, paidCents: 300_000 })] },
+      { creditNotes: [], invoices: [inv({ creditedCents: 50_000 })], changeOrders: [change({ amountCents: 10_000, billedInvoiceId: "i1" })] },
+    ];
+    for (const x of states) expect([rowOf(world(x), "office"), rowOf(world(x), "client")]).toEqual([["Переплата клиента"], ["Ваша переплата"]]);
+  });
+  it("С48. возврат мог ещё не дойти — «Возвращено» о ноте не пишем ни в документе, ни в письме (ru / en / es)", () => {
+    const n = note({ refundedCents: 50_000 });
+    const full = { ...makeSeed(), ...world({ creditNotes: [n] }) } as DB;
+    const said = { ru: ["Возврат", /Возвращен/], en: ["Refund", /Refunded/], es: ["Reembolso", /Reembolsad/] } as const;
+    for (const lang of ["ru", "en", "es"] as const) {
+      const text = creditNoteHtml(full, n, companyForPortal(full, "Acme"), { lang }) + creditNoteMessage(n, companyForPortal(full, "Acme"), lang).text;
+      expect(text).toContain(said[lang][0]);
+      expect(text).not.toMatch(said[lang][1]);
+    }
   });
   it("основатель 23.12: в русском интерфейсе нет слова «кредит» — оно читается как «дать в долг»", () => {
     expect(Object.entries(ruDict).filter(([, v]) => /кредит/iu.test(v)).map(([k]) => k)).toEqual([]);

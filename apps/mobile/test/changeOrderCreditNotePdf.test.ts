@@ -120,7 +120,7 @@ describe("unit:changeOrderCreditNotePdf", () => {
     expect(h).toMatch(/<section class="key">[\s\S]*Credit amount[\s\S]*−\$200\.00[\s\S]*From Extra work #2 · CO-0002[\s\S]*Includes \$16\.00 tax/);
     expect(h).toContain("<h2>How the credit is used</h2>");
     expect(h).toContain("Applied to INV-0009");
-    expect(h).toContain("Refunded");
+    expect(h).toContain("Refund");
     expect(h).toContain(`<dt class="g">Credit remaining</dt><dd class="g">$120.00</dd>`);
     expect(h).toContain("Owed to you");
     expect(h).toContain("Rosa &lt;Diaz&gt; &amp; Sons");
@@ -275,7 +275,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 how the difference is paid (th
     const wait: ChangeOrder = { ...co, status: "sent", approvedAt: undefined };
     expect(changeOrderPayWay(db, wait, "2026-12-20")).toMatchObject({ kind: "final", number: "INV-0010", pending: true, minus: false });
     expect(text(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" }))).toContain("If approved, the difference is paid: with the final invoice INV-0010");
-    expect(text(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "ru" }))).toContain("Если согласуете, разница оплачивается: в финальном счёте INV-0010");
+    expect(text(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "ru" }))).toContain("Если согласуете, разница будет учтена в финальном счёте INV-0010");
     // what is left counts this change order too: «if you approve», never a plain «Left to pay» (crm review #4918 PR Б)
     expect(text(changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" }))).toMatch(/Left to pay, if approved \$[\d,]+\.\d\d/);
     expect(text(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" }))).not.toContain("if approved $");
@@ -331,7 +331,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 how the difference is paid (th
     expect(text(changeOrderHtml(db, cut, companyForPortal(db, "Acme"), { lang: "en" }))).toContain("If approved, the difference is paid: taken off the amount not billed yet");
     // approved after the final was paid, no credit memo — the same
     expect(changeOrderPayWay(db, { ...cut, status: "approved", approvedAt: "2026-12-02T20:00:00Z" })).toMatchObject({ kind: "rest", pending: false });
-    expect(text(changeOrderHtml(db, { ...cut, status: "approved", approvedAt: "2026-12-02T20:00:00Z" }, companyForPortal(db, "Acme"), { lang: "ru" }))).toContain("вычитается из ещё не выставленной суммы");
+    expect(text(changeOrderHtml(db, { ...cut, status: "approved", approvedAt: "2026-12-02T20:00:00Z" }, companyForPortal(db, "Acme"), { lang: "ru" }))).toContain("вычетом из ещё не выставленной суммы");
   });
   it("#4945 review: a minus whose final is held whole by a payment on its way — all as credit, not «off the final»", () => {
     const { db, co, cust } = job();

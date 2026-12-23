@@ -9,7 +9,7 @@ import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, creditText, creditWordOf } from "@/features/contractKind";
+import { contractInvoices, creditText, creditWord } from "@/features/contractKind";
 import { jobStatement, owedByJob } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
 import { MoneyField, PctField, usePercentWords } from "./fields";
@@ -144,7 +144,7 @@ export function ContractStatement({
         {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
         {row(t("inv.paid"), st.paid, false, "statement-paid")}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
-        {st.credit !== 0 ? row(t(creditWordOf(db, job, true)), creditText(st.credit, money), false, "statement-credit") : null}
+        {st.credit !== 0 ? row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit") : null}
         <Divider />
         {row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {/* what the client is owed by the credit notes: beside what is left, never out of it */}

@@ -97,15 +97,14 @@ export const creditThen = (v: JobTotalView): boolean => !!v.pay && !v.pay.next &
 /**
  * The credit's lines on a change order: what is issued or applied already, and — while it waits — what its approval would add («Переплата,
  * если согласуете»): the client never signs under a sum he has got already. Together they are `pay.creditCents`.
- * `today` — the office's word of the credit there is already (`creditWordOf`: where the overpayment went).
  */
-export function creditRows(v: JobTotalView, reader: JobTotalReader, today?: DictKey): { word: DictKey; cents: number }[] {
+export function creditRows(v: JobTotalView, reader: JobTotalReader): { word: DictKey; cents: number }[] {
   if (!v.pay) return [];
   const asked = v.pending ? v.pay.creditDueCents : 0;
   const now = sumCents([v.pay.creditCents, asked]);
   return [
-    ...(now !== 0 ? [{ word: today ?? creditWord(now), cents: now }] : []),
-    ...(asked > 0 ? [{ word: creditWord(-asked, reader), cents: -asked }] : []),
+    ...(now !== 0 ? [{ word: creditWord(now, reader), cents: now }] : []),
+    ...(asked > 0 ? [{ word: creditWord(-asked, reader, true), cents: -asked }] : []),
   ];
 }
 

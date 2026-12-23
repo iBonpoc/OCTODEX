@@ -60,11 +60,11 @@ describe("unit:changeOrderJobTotal", () => {
   });
   it("how the difference is paid: the office reads «credit to the client», the client «в вашу пользу»; waiting — «если согласуют»", () => {
     const credit = { kind: "credit" as const, minus: true, pending: false, number: "CN-0002" };
-    expect(payWayText(credit, ru, "CN-0002", "office")).toBe("Как оплачивается разница: отложена клиенту (CN-0002)");
-    expect(payWayText(credit, ru, "CN-0002")).toBe("Как оплачивается разница: отложена вам (CN-0002)");
-    expect(payWayText({ kind: "final", minus: false, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница оплачивается: в финальном счёте INV-0010");
+    expect(payWayText(credit, ru, "CN-0002", "office")).toBe("Разница учитывается как переплата клиента (CN-0002)");
+    expect(payWayText(credit, ru, "CN-0002")).toBe("Разница учитывается как ваша переплата (CN-0002)");
+    expect(payWayText({ kind: "final", minus: false, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница будет учтена в финальном счёте INV-0010");
     expect(payWayText({ kind: "final", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice");
-    expect(payWayText({ kind: "finalCredit", minus: true, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница оплачивается: вычитается из финального счёта INV-0010, остальное отложено клиенту");
+    expect(payWayText({ kind: "finalCredit", minus: true, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница будет учтена вычетом из финального счёта INV-0010, остальное — как переплата клиента");
     expect(payWayText({ kind: "finalCredit", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice, the rest as credit to the client");
   });
   const inv = (o: Partial<DB["invoices"][number]>) => ({ customerId: "c4", jobId: "j4", dueDate: "2099-12-30", paidCents: 0, ...o }) as DB["invoices"][number];

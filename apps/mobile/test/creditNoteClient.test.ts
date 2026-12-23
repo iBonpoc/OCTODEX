@@ -30,7 +30,7 @@ describe("unit:creditNoteClient — #3867", () => {
     expect(es).toContain("Nota de crédito CN-0001");
     expect(es).toContain("−$200.00");
     expect(es).toContain("$16.00");
-    expect(es).toContain("Reembolsado");
+    expect(es).toContain("Reembolso");
     const en = creditNoteHtml(db, { ...note, autoCredit: true }, company, { lang: "en" });
     expect(en).toContain("Credit memo CN-0001");
     expect(en).toContain("Will be applied to your next invoice");
