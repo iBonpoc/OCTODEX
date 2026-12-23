@@ -2,6 +2,8 @@
  * The painter (docs/specs/33-gutters-canvas.md П20.1): draws a Scene with react-native-svg, nothing else. Every element
  * is memoised on plain props, so moving one point redraws that line and its labels only. Colours: themes[t].drawing
  * (founder О3 — storeys by colour on the canvas only, always with «эт N»), labels in ink on the overlay colour.
+ * #5149: `transform` and `strokeDasharray` are never `undefined` here — react-native-svg on iOS does not take a removed one back
+ * (the old turn or dashes stay on the node). No turn is «rotate(0 …)», no dashes are `NO_DASH`.
  */
 import { memo } from "react";
 import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
@@ -11,6 +13,7 @@ import { dsMarkPath, OUTLET } from "./dsMark";
 import { capLabelAt, capZoneHalf, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
 
 const FS = font.size.caption;
+const NO_DASH: number[] = [];
 
 const RunLine = memo(function RunLine({ r, color, halo }: { r: SceneRun; color: string; halo: string }) {
   const w = r.selected ? drawing.runWSel : drawing.runW;
@@ -21,7 +24,7 @@ const RunLine = memo(function RunLine({ r, color, halo }: { r: SceneRun; color: 
       <Line x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={color} strokeWidth={w} strokeLinecap="round" />
       {/* the face (founder 08.11): a thin dashed path on the side away from the house — a path, not a line (e2e counts lines) */}
       {/* just flipped (#3830 п.4): the face line in the ring's colour (`drawing.node`, no new colour), solid and as thick as the run — the eye finds the new side */}
-      <Path id={`face-${r.id}`} d={`M${r.face[0][0]} ${r.face[0][1]}L${r.face[1][0]} ${r.face[1][1]}`} stroke={r.flash ? halo : color} strokeWidth={r.flash ? drawing.runW : drawing.runW / 2} strokeDasharray={r.flash ? undefined : `${drawing.runW} ${drawing.runW}`} fill="none" />
+      <Path id={`face-${r.id}`} d={`M${r.face[0][0]} ${r.face[0][1]}L${r.face[1][0]} ${r.face[1][1]}`} stroke={r.flash ? halo : color} strokeWidth={r.flash ? drawing.runW : drawing.runW / 2} strokeDasharray={r.flash ? NO_DASH : `${drawing.runW} ${drawing.runW}`} fill="none" />
     </G>
   );
 });
@@ -38,7 +41,7 @@ const DsMark = memo(function DsMark({ d, color, fill, halo, tr = 0 }: { d: Scene
     <G id={`ds-${d.id}`}>
       <Path id={`mark-${d.id}`} d={dsMarkPath(d.kind, x, y, r, d.alongX)} fill={d.dim ? fill : color} stroke={d.selected || d.dim || d.lifted ? halo : fill} strokeWidth={d.selected || d.dim || d.lifted ? drawing.labelGap : drawing.runW / 2} strokeLinejoin="round" />
       {/* «D1» inside (founder 08.11): the number, not an arrow */}
-      {d.outlet ? null : <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={d.dim ? color : fill} textAnchor="middle" transform={tr ? `rotate(${tr} ${x} ${y})` : undefined}>
+      {d.outlet ? null : <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={d.dim ? color : fill} textAnchor="middle" transform={`rotate(${tr} ${x} ${y})`}>
         {d.text}
       </SvgText>}
     </G>
@@ -67,7 +70,7 @@ const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap;
   const zone = capZoneHalf(FS, s, sizes.hitMin);
   return (
     <G id={k.id}>
-      {k.lifted || k.target ? <Rect id={`${k.lifted ? "lift" : "target"}-${k.id}`} x={x - ring * s} y={y - ring * s} width={ring * s * 2} height={ring * s * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={k.lifted ? drawing.labelGap : drawing.runW / 2} strokeDasharray={k.target ? `${drawing.runW} ${drawing.runW}` : undefined} /> : null}
+      {k.lifted || k.target ? <Rect id={`${k.lifted ? "lift" : "target"}-${k.id}`} x={x - ring * s} y={y - ring * s} width={ring * s * 2} height={ring * s * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={k.lifted ? drawing.labelGap : drawing.runW / 2} strokeDasharray={k.target ? `${drawing.runW} ${drawing.runW}` : NO_DASH} /> : null}
       {/* a picked gutter's free end is a handle (#504): a ring round the end — a rect, not a circle (e2e count circles) */}
       {k.selected ? <Rect id={`handle-${k.id}`} x={x - ring} y={y - ring} width={ring * 2} height={ring * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
       {/* the finger's zone, unseen («Одна ДС» №4, #3443): a square of at least `hitMin` 44 round the end with the letter inside — the
@@ -75,7 +78,7 @@ const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap;
       <Rect id={`zone-${k.id}`} x={x - zone} y={y - zone} width={zone * 2} height={zone * 2} fill="none" stroke="none" />
       {/* a path, not a <line>: e2e count the gutters' lines */}
       <Path id={`bar-${k.id}`} d={`M${x - nx * half} ${y - ny * half}L${x + nx * half} ${y + ny * half}`} stroke={bar} strokeWidth={drawing.endCapW * s} strokeLinecap="round" fill="none" />
-      <SvgText x={lx} y={ly + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={color} textAnchor="middle" transform={tr ? `rotate(${tr} ${lx} ${ly})` : undefined}>
+      <SvgText x={lx} y={ly + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={color} textAnchor="middle" transform={`rotate(${tr} ${lx} ${ly})`}>
         {k.side}
       </SvgText>
     </G>
@@ -107,7 +110,7 @@ const CornerMark = memo(function CornerMark({ k, color, fill, halo }: { k: Scene
 const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: string; ink: string; tr?: number }) {
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
-    <G id={`lbl-${l.id}`} transform={tr ? `rotate(${tr} ${l.x} ${l.y})` : undefined}>
+    <G id={`lbl-${l.id}`} transform={`rotate(${tr} ${l.x} ${l.y})`}>
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
       {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275) */}
       <SvgText x={l.x} y={l.y + (l.kind === "corner" ? font.size.micro : FS) * 0.35} fontSize={l.kind === "corner" ? font.size.micro : FS} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
