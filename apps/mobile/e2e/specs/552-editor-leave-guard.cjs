@@ -25,7 +25,8 @@ exports.run = async (h) => {
   // the list's «＋»: one kind goes straight to the form; a menu of kinds — its item
   const create = async (list, item, form) => {
     await tid(`${list}-create`).click();
-    await waited(p.waitForFunction((args) => [args.item, args.form].some((x) => [...document.querySelectorAll(`[data-testid="${x}"]`)].some((e) => e.getClientRects().length > 0)), { item, form }, { timeout: 8000 }));
+    // what is shown, not what is only in the page: a menu that dissolves in is hidden for its first frame (#5132)
+    await p.getByTestId(item).or(p.getByTestId(form)).locator("visible=true").first().waitFor({ state: "visible", timeout: 8000 });
     if (await p.getByTestId(item).locator("visible=true").count()) await tid(item).click();
     await tid(form).waitFor({ state: "visible", timeout: 8000 });
   };
