@@ -63,14 +63,14 @@ exports.run = async (h) => {
   h.expect((await count('[data-testid="est-profit-wait-none"]')) === 1, "the bottom says what the profit waits for");
   await h.shot("empty");
   const places = () => p.evaluate(() => ["name", "qty", "price", "kind", "cost"].map((f) => { const e = [...document.querySelectorAll(`[data-testid^="est-${f}-none"]`)].find((x) => x.offsetParent); const r = e.getBoundingClientRect(); return `${f} ${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.height)}`; }).join(" · "));
-  // the way to the field scrolls the page: measure when it has stopped (three equal readings)
-  let was = await places();
-  for (let same = 0, i = 0; same < 3 && i < 40; i++) {
-    await p.waitForTimeout(80);
-    const now = await places();
-    same = now === was ? same + 1 : 0;
-    was = now;
-  }
+  // the way to the field scrolls the page: measure when it stands still (10 frames in a row)
+  await p.evaluate(() => new Promise((done) => {
+    const y = () => [...document.querySelectorAll('[data-testid="est-price-none"]')].find((x) => x.offsetParent).getBoundingClientRect().top;
+    let last = y(), still = 0;
+    const tick = () => { const now = y(); still = Math.abs(now - last) < 0.5 ? still + 1 : 0; last = now; if (still >= 10) done(); else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }));
+  const was = await places();
   await input("price", "none").fill("5");
   await p.waitForFunction(() => !document.querySelector('[data-testid="est-price-none-attention"]'), null, { timeout: 3000 });
   h.expect((await count('[data-testid="est-cost-none-attention"]')) === 1, "the price typed: only the cost is asked for");
