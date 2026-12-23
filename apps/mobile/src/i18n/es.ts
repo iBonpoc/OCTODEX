@@ -7281,4 +7281,6 @@ export const es: Dict = {
   "helpscr.to.leads": "Abrir Prospectos",
   "helpscr.to.intake": "Configurar la entrada de solicitudes",
   "helpscr.to.schedule": "Horario laboral y ventana de llegada",
+  // #5126 «Требует внимания»
+  "tr5126.callClient": "Llamar al cliente",
 };
