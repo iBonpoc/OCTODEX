@@ -409,7 +409,8 @@ jobs:
   numbers:
     name: Unique numbers (migrations, e2e, T)
     needs: [pause, changes]
-    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request' && needs.changes.outputs.lane != 'view'
+    # a look-only PR too: the picture guard below must see it; only the numbers step is skipped there
+    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -420,6 +421,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Numbers the PR adds are its own
+        if: needs.changes.outputs.lane != 'view'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -429,6 +431,13 @@ jobs:
       - name: How to fix
         if: failure()
         run: node scripts/failureHint.cjs --kind numbers
+      # #5107: a new picture outside the app's assets, the e2e references, the DS and docs/design is red (CHECKS §12)
+      - name: No new screenshots in git
+        if: success() || failure()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/imageGuard.cjs
 
   # Rule 22 (CLAUDE.md, #902): the PR refers to a «до-1.0» task inside a release epic. Skipped: documents-only PRs and the
   # label «починка-main» (scripts/rule22.cjs). Reads the PR live (not from the event), so a re-run after editing the body is enough.

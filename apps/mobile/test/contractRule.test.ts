@@ -2,7 +2,7 @@
  * #2061 (rule А, the lead 18.11): one rule for «which invoices of a job count against its contract» — deposit /
  * progress / final (no kind: an older final), as the server's app.job_contract_billed. Every place that says what is
  * still to invoice gives the same answer on the same invoices: the job screen's «Выставить остаток»
- * (contractToInvoiceCents), the limit of a new invoice (contractInvoice), the visit's «К оплате» (visitDueCents) and
+ * (contractToInvoiceCents), the limit of a new invoice (contractInvoice), the rest in the visit's «К оплате» (visitDueParts) and
  * the final invoice's PDF «less» lines. A standalone or recurring invoice is extra work: it never lowers any of them.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { makeSeed } from "../src/data/seed";
 import { contractInvoice, secondFinal } from "../src/features/contractInvoice";
 import { contractToInvoiceCents, restInvoiceKind } from "../src/features/contractKind";
-import { visitDueCents } from "../src/features/visitDue";
+import { visitDueParts } from "../src/features/visitDue";
 import { invoiceHtml } from "../src/features/docPdf";
 import { buildAttention } from "../src/features/attention";
 import { portalFromEstimate } from "../src/cloud/portal";
@@ -71,7 +71,7 @@ describe("#2061 one rule: the contract's own invoices", () => {
       if (left > 0) expect(contractInvoice(db, job, left)).not.toBeNull();
       expect(contractInvoice(db, job, left + 1)).toBeNull();
       // the visit's «К оплате» with no final yet bills the same rest
-      if (!invs.some((i) => i.kind === "final" || i.kind === undefined)) expect(visitDueCents(db, { jobId: JOB })).toBe(left);
+      if (!invs.some((i) => i.kind === "final" || i.kind === undefined)) expect(visitDueParts(db, { jobId: JOB }).find((p) => p.rest)?.amountCents ?? 0).toBe(left);
       // #2486: the «Договор» block (ContractStatement) and the client card («Ещё выставить») — the same number and kind
       const st = jobStatement(job, db.invoices, db.creditNotes);
       expect(st.toInvoice).toBe(left);

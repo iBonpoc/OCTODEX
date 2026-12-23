@@ -37,7 +37,9 @@ export default function NewJob() {
   const { t } = useI18n();
   const toast = useToast();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
-  const f = useVisitForm({ durationMin: scheduleSettingsOf(db.company).jobMin });
+  const [notifyId, setNotifyId] = useState<string | null>(null);
+  // #5092: as job/schedule — the visit just booked keeps its time in the form behind «Сообщить клиенту?»
+  const f = useVisitForm({ durationMin: scheduleSettingsOf(db.company).jobMin, exceptId: notifyId ?? undefined });
 
   const preset = db.customers.find((c) => c.id === params.customerId && servable(c));
   const [customerId, setCustomerId] = useState<ID | typeof NEW | undefined>(preset?.id);
@@ -62,7 +64,6 @@ export default function NewJob() {
   const [categoryId, setCategoryId] = useState<ID | undefined>();
   const dating = canDateNewJob(store.role);
   const [when, setWhen] = useState<"later" | "date">("later");
-  const [notifyId, setNotifyId] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   // one tap = one job: the button stays off once saved (a double tap made two clients and two jobs)
   const [saved, setSaved] = useState(false);

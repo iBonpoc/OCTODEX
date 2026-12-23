@@ -4109,7 +4109,7 @@ begin
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text,text)',
                         'portal_plan(text)',  -- #3371 PR-C: the link's page, signed in or not
-                        'record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'refund_record(uuid,bigint,text,text,text)',
+                        'record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'visit_dues(uuid)', 'refund_record(uuid,bigint,text,text,text)',
                         'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
                         'save_customer_people(uuid,jsonb)', 'save_customer_people(uuid,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
@@ -12859,8 +12859,8 @@ select tst.fails_like($q$select public.record_visit_payment('f1790000-0000-4000-
 :as_tech_a
 select tst.fails_like($q$select public.record_visit_payment('f1790000-0000-4000-8000-000000000002', '01810000-0000-4000-8000-0000000000a3', '21810000-0000-4000-8000-0000000000a3', 'bitcoin', null, 10000)$q$, '%not taken on a visit%', 'T181 an unknown method');
 :as_super
-select tst.ok(not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
-          and has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE'), 'T181 rights: authenticated, not anon');
+select tst.ok(not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE'), 'T181 rights: authenticated, not anon');
 -- security-check of PR-B: only an active tech, only on site; the money in hand is the phone's amount
 :as_super
 insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
@@ -21078,7 +21078,7 @@ rollback;
 -- T505 (spec 82 С7а, review п.6): the final $1,080.00 paid in full. +$450.00: a new progress invoice of $450.00 (the change
 -- order's billed_invoice_id), the paid final untouched; +$100.00 later: another one. The tech on his visit takes $450.00 —
 -- record_visit_payment pays the oldest unpaid change order invoice, then the next; nothing left — refused. The engine's
--- visitPayment the same numbers (packages/estimating-engine/test/contract.test.ts «a paid final and the change orders»).
+-- visitParts takes them by parts (T787); this call without the parts is an older app's.
 begin;
 select tst.co_fix('508', true, 108000);
 select tst.co_inv('508', 'final', 108000, 108000) as t505_fin \gset
@@ -25484,8 +25484,8 @@ select tst.ok((select r is null or coalesce(jsonb_typeof(r -> 'pay_ways'), 'null
   'T4858 a revoked link: no ways');
 reset role;
 -- rights: the new signatures — authenticated, not anon; the old ones are gone (one function per name)
-select tst.ok(has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
-          and not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
+select tst.ok(has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE')
+          and not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE')
           and has_function_privilege('authenticated', 'public.record_estimate_deposit(uuid,uuid,text,text)', 'EXECUTE')
           and not has_function_privilege('anon', 'public.record_estimate_deposit(uuid,uuid,text,text)', 'EXECUTE')
           and (select count(*) from pg_proc where proname in ('record_visit_payment', 'record_estimate_deposit') and pronamespace = 'public'::regnamespace) = 2,
@@ -26973,5 +26973,121 @@ select tst.ok(tst.co_err(format('select app.invoice_tax_split(%L, %L, gen_random
               'T786 a cent above the rest: refused');
 rollback;
 \echo 'T786 the rest to invoice counts the credit notes, as the phone ok'
+
+-- ================================================================ T787 (#5089, #5095): a visit takes everything the job owes
+-- The engine's visitParts and features/visitDue.ts the same numbers. А: the deposit $150.00 billed, not paid, the rest $350.00:
+-- $500.00 in hand → two payments, all or nothing. Б: the job $3,300.00, a stage $3,000.00 paid, a credit note $500.00: $800.00.
+create function tst.visit_parts(variadic p jsonb[]) returns jsonb language sql immutable as $$ select to_jsonb(p) $$;
+create function tst.vp(p_pay uuid, p_cents bigint, p_inv uuid default null) returns jsonb language sql immutable as $$
+  select jsonb_build_object('payment_id', p_pay, 'amount_cents', p_cents) || case when p_inv is null then '{}'::jsonb else jsonb_build_object('invoice_id', p_inv) end
+$$;
+grant execute on function tst.visit_parts(jsonb[]), tst.vp(uuid, bigint, uuid) to authenticated, anon;
+
+begin;
+select tst.co_fix('787', true, 50000);
+select tst.co_fix('788', true, 50000);
+select tst.co_inv('787', 'deposit', 15000) as t787_dep \gset
+select tst.co_inv('787', 'progress', 5000, 0, 'draft') as t787_draft \gset
+select tst.co_inv('788', 'deposit', 15000) as t787_other \gset
+select format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, %%s, null, %%L)', tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1')) as t787_call \gset
+
+-- what the tech is told to take
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((select jsonb_object_agg(coalesce(x ->> 'invoice_id', 'rest'), (x ->> 'amount_cents')::bigint) from jsonb_array_elements(public.visit_dues(tst.co_id('787', '01'))) x)
+              = jsonb_build_object(:'t787_dep', 15000, 'rest', 35000), 'T787 the tech: the deposit $150.00 and the rest $350.00 (a draft is not owed)');
+select tst.ok(public.visit_dues(tst.co_id('788', '01')) = '[]'::jsonb, 'T787 another company: nothing');
+reset role; select tst.co_as('787', '14'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = '[]'::jsonb, 'T787 a tech not on the visit: nothing');
+reset role; select tst.co_as('787', '12'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = '[]'::jsonb, 'T787 the office counts itself: nothing');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.visit_dues(uuid)', 'EXECUTE') and has_function_privilege('authenticated', 'public.visit_dues(uuid)', 'EXECUTE'),
+              'T787 visit_dues: authenticated, not anon');
+
+-- refusals: nothing is written by any of them
+reset role; select tst.co_as('787', '14'); set role authenticated;
+select tst.ok(tst.co_err(format(:'t787_call', 50000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000)))) like '42501%', 'T787 a tech not on the visit: refused');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok(tst.co_err(format(:'t787_call', 50000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_other'), tst.vp(tst.co_id('787', 'e2'), 35000)))) like '22023%', 'T787 an invoice of another job: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 5000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 5000, :'t787_draft')))) like '22023%', 'T787 a draft: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 50001, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15001, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000)))) like '22023%', 'T787 a cent above the deposit: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 50001, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35001)))) like '22023%', 'T787 a cent above the rest: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 50000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 34999)))) like '22023%', 'T787 the parts do not make the sum: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 7500, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 7500, :'t787_dep')))) like '22023%', 'T787 an invoice twice: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 35000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 20000), tst.vp(tst.co_id('787', 'e2'), 15000)))) like '22023%', 'T787 the rest twice: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 20000), tst.vp(tst.co_id('787', 'e2'), -5000, :'t787_dep')))) like '22023%', 'T787 a negative part: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e2'), 15000, :'t787_dep')))) like '22023%', 'T787 the first payment is not among the parts: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), jsonb_build_object('payment_id', tst.co_id('787', 'e2'))))) like '22023%', 'T787 a part without a sum: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, '[]'::jsonb)) like '22023%' and tst.co_err(format(:'t787_call', 15000, '{}'::jsonb)) like '22023%', 'T787 no parts, not a list: refused');
+reset role;
+select tst.ok((select count(*) from public.payments where company_id = tst.co_id('787', '01')) = 0
+          and (select count(*) from public.invoices where company_id = tst.co_id('787', '01') and kind = 'final') = 0
+          and (select status from public.visits where id = tst.co_id('787', '41')) = 'on_site', 'T787 after the refusals: no payment, no final, the visit is open');
+
+-- the whole sum: a payment per invoice, the final made, the visit completed; a replay writes nothing
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'other', null, 50000, 'Binance',
+         tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000))) as t787_r \gset
+select tst.ok((:'t787_r'::jsonb ->> 'status', :'t787_r'::jsonb ->> 'invoice_id', :'t787_r'::jsonb ->> 'amount_cents') = ('paid', :'t787_dep', '50000'), 'T787 paid $500.00');
+select tst.ok((select (j ->> 'status', j ->> 'amount_cents') = ('replay', '50000')
+                 from (select public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'other', null, 50000, 'Binance',
+                         tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000))) j) x), 'T787 a replay of the queue: the same answer');
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = '[]'::jsonb, 'T787 all taken: nothing more to take');
+reset role;
+select tst.ok((select array_agg((i.kind, p.amount_cents, p.method_label, p.visit_id = tst.co_id('787', '41'), p.received_by = tst.co_id('787', '13'), i.paid_cents = i.total_cents)::text order by i.kind)
+                 from public.payments p join public.invoices i on i.id = p.invoice_id where p.company_id = tst.co_id('787', '01'))
+              = array['(deposit,15000,Binance,t,t,t)', '(final,35000,Binance,t,t,t)'], 'T787 two payments, each closes its invoice');
+select tst.ok((select status from public.visits where id = tst.co_id('787', '41')) = 'completed', 'T787 the visit is completed');
+rollback;
+
+-- the client's ACH on its way is not to take; the office took the deposit meanwhile — refused as a whole; an older app's call as before
+begin;
+select tst.co_fix('787', true, 50000);
+select tst.co_inv('787', 'deposit', 15000) as t787_dep \gset
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+values (tst.co_id('787', 'f1'), tst.co_id('787', '01'), :'t787_dep', tst.co_id('787', '21'), 'ach', 15000, 'pending', 't787-ach');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((select jsonb_object_agg(coalesce(x ->> 'invoice_id', 'rest'), (x ->> 'amount_cents')::bigint) from jsonb_array_elements(public.visit_dues(tst.co_id('787', '01'))) x)
+              = jsonb_build_object(:'t787_dep', 0, 'rest', 35000), 'T787 the deposit is on its way: $0 of it to take');
+select tst.ok((select count(*) from public.payments) = 0, 'T787 the payment itself stays closed to the tech');
+reset role; reset request.jwt.claim.sub;
+update public.payments set status = 'succeeded' where id = tst.co_id('787', 'f1');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 50000, null, %L)', tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'),
+                                tst.visit_parts(tst.vp(tst.co_id('787', 'e2'), 35000), tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep')))) like '22023%', 'T787 the deposit paid meanwhile: refused');
+reset role;
+select tst.ok((select count(*) from public.invoices where job_id = tst.co_id('787', '31')) = 1, 'T787 …and the rest is not billed by the refused call');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 35000) ->> 'invoice_id')::uuid = tst.co_id('787', 'b1'), 'T787 an older app''s call: the rest, as before');
+rollback;
+
+-- Б (#5095): the credit note counts for the tech, the note itself stays closed
+begin;
+select tst.co_fix('787', true, 300000);
+select tst.co_inv('787', 'progress', 300000, 300000) as t787_stage \gset
+reset role; select tst.co_as('787', '12'); set role authenticated;
+select tst.ok((tst.cn_approve('787', 'a1', -50000, false, -50000) ->> 'credit_cents') = '50000', 'T787 the credit note $500.00');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 0)), 'T787 right after the note: the rest is 0 (the phone reads the note from it)');
+reset role; select tst.co_as('787', '12'); set role authenticated;
+select tst.ok((tst.cn_approve('787', 'a2', 80000, false, 80000) ->> 'contract_total_cents') = '330000', 'T787 the job $3,300.00');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((select count(*) from public.credit_notes) = 0, 'T787 the tech reads no credit note');
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 80000)), 'T787 to take $800.00, not $300.00');
+select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 80000) ->> 'amount_cents') = '80000', 'T787 $800.00 taken');
+rollback;
+
+-- an unpaid company (as T777): the tech's cash is recorded by parts too
+begin;
+select tst.co_fix('787', true, 50000);
+select tst.co_inv('787', 'deposit', 15000) as t787_dep \gset
+insert into public.company_plans (company_id, plan_key, status, source, read_only_since)
+  values (tst.co_id('787', '01'), 'company', 'read_only', 'manual', now() - interval '40 days')
+  on conflict (company_id) do update set status = 'read_only', read_only_since = now() - interval '40 days';
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 50000, null,
+                 tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000))) ->> 'status') = 'paid', 'T787 an unpaid company: the deposit and the rest are recorded');
+rollback;
+\echo 'T787 a visit takes everything the job owes, by parts; the tech sees the true sum ok'
 
 \echo 'ALL TESTS PASSED'
