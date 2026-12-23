@@ -12,3 +12,18 @@ exports.run = async (h) => {
   const hour = booked.match(/\d{1,2}:\d{2} [AP]M/)[0];
   h.expect((await h.sheet().innerText()).includes(hour), `the message names ${hour}`);
 };
+/** the same on «Новая работа» with «Назначить дату» */
+const schedule = exports.run;
+exports.run = async (h) => {
+  await schedule(h);
+  await h.go("/job/new?customerId=c1");
+  await h.page.getByTestId("job-new-title").locator("visible=true").locator("input").last().fill("Gate latch");
+  await h.page.getByRole("switch", { name: "Назначить дату" }).locator("visible=true").first().click();
+  await h.page.getByTestId("vf-tech").locator("visible=true").getByText("Alex Petrov").click();
+  const start = h.page.getByTestId("vf-start").locator("visible=true");
+  const booked = (await start.innerText()).trim();
+  await h.page.getByRole("button", { name: "Создать работу", exact: true }).last().click();
+  await h.page.getByTestId("vf-notify-channels").waitFor();
+  const behind = (await h.page.getByTestId("vf-start").first().innerText()).trim();
+  h.expect(behind === booked, `«Новая работа» keeps the booked time: ${booked} → ${behind}`);
+};
