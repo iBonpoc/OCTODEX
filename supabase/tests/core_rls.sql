@@ -23922,6 +23922,14 @@ insert into public.gutter_measurements (id, company_id, property_id) values ('9e
   on conflict (id) do update set property_id = excluded.property_id;
 select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000002' and property_id = 'd6910000-0000-4000-8000-000000000002'$q$) = 1,
   'T5195 …new with the address at once, and moved to his other one');
+-- the very same row again (the answer was lost), and taken off the address: neither is refused
+insert into public.gutter_measurements (id, company_id, property_id) values ('9e519500-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')
+  on conflict (id) do update set property_id = excluded.property_id;
+insert into public.gutter_measurement_elements (id, company_id, measurement_id, kind) values ('9e519500-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', '9e519500-0000-4000-8000-000000000002', 'run');
+update public.gutter_measurements set property_id = null where id = '9e519500-0000-4000-8000-000000000002';
+select tst.ok((select property_id is null from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000002')
+          and tst.cnt($q$select 1 from public.gutter_measurement_elements where measurement_id = '9e519500-0000-4000-8000-000000000002'$q$) = 1,
+  'T5195 a repeat passes, the drawing is saved, «Вернуть» takes the address off');
 -- the office's address on his own client is not his
 select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000003' where id = '9e519500-0000-4000-8000-000000000001'$q$,
   'this lead or property cannot be linked', 'T5195 not to the office''s address, though the client is his');
@@ -23946,6 +23954,26 @@ select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6
   'this lead or property cannot be linked', 'T5195 …and does not take it to his own address');
 select tst.fails_like($q$insert into public.gutter_measurements (id, company_id, lead_id, property_id) values ('9e519500-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '19519500-0000-4000-8000-000000000001', 'd6910000-0000-4000-8000-000000000002')
   on conflict (id) do update set property_id = excluded.property_id$q$, 'this lead or property cannot be linked', 'T5195 …nor by the whole row of the queue');
+-- the author cannot be changed to get past it
+update public.gutter_measurements set created_by = 'a6910000-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000003';
+select tst.fails_like($q$update public.gutter_measurements set created_by = 'a6910000-0000-4000-8000-000000000001', property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000003'$q$,
+  'this lead or property cannot be linked', 'T5195 …nor by naming himself its author');
+-- his client is merged into the office's: his address moved with it and still takes his measurement; the kept client stays unseen
+select public.add_customer('c5195000-0000-4000-8000-000000000001', 'b5195000-0000-4000-8000-000000000001', 'd5195000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T5195 Merged', null, null, null, '5195 Elm St', 'Pasadena');
+:as_owner_a
+select public.add_customer('c5195000-0000-4000-8000-000000000002', 'b5195000-0000-4000-8000-000000000002', null, 'ca000000-0000-0000-0000-000000000000', 'T5195 Kept');
+select public.merge_customers('c5195000-0000-4000-8000-000000000002', 'c5195000-0000-4000-8000-000000000001');
+:as_tech691
+update public.gutter_measurements set property_id = 'd5195000-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000002';
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000002' and property_id = 'd5195000-0000-4000-8000-000000000001'$q$) = 1
+          and tst.cnt($q$select 1 from public.customers where id = 'c5195000-0000-4000-8000-000000000002'$q$) = 0, 'T5195 after a merge: the address is still his, the kept client is not shown to him');
+-- the address alone in the trash, its client alive
+update public.gutter_measurements set property_id = null where id = '9e519500-0000-4000-8000-000000000002';
+:as_owner_a
+update public.properties set deleted_at = now() where id = 'd5195000-0000-4000-8000-000000000001';
+:as_tech691
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd5195000-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000002'$q$,
+  'this lead or property cannot be linked', 'T5195 a deleted address takes no measurement');
 -- another company, both ways
 select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('cb000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')$q$,
   'not allowed', 'T5195 nothing in a company not his');

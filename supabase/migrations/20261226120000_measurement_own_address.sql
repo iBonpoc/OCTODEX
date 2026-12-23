@@ -1,7 +1,8 @@
 -- #5195: a tech measures, adds a client right there («＋ Новый клиент», #4364, #4503) and links his measurement to that address.
 -- The address was saved, the link refused: the trigger let a tech link only to a property of his visits. Now also to a live address he
 -- added himself, and only for a measurement he made himself. Nothing else changes: who sees what, the office, the server, the lead's rule,
--- the one text of every refusal. The body is the one of 20261107180000 with this one branch (rule 16: no table or column is touched).
+-- the one text of every refusal. The body is the one of 20261107180000 with this one branch.
+-- rule16: only the body of one trigger function; no table, column or right is touched, an older phone build works as before
 create or replace function app.tg_gutter_measurement_refs()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
