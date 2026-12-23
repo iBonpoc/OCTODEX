@@ -46,6 +46,7 @@ export function useNewClientMatch(): { ask: (who: TypedClient, goes: boolean) =>
         ...(plan.left.length ? [t("newMatch.left", { list: plan.left.join(", ") })] : []),
       ];
     },
+    pickA11y: (c) => t("newMatch.sameA11y", { name: c.name }),
     pick: ({ who, goes }, c) => {
       // of what is true now: he may have been merged or marked while the question stood
       const s = latest.current;

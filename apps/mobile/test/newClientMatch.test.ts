@@ -44,12 +44,23 @@ describe("«Тот же клиент»", () => {
   });
   it("no city typed: the street when it is the only one, else a new address", () => {
     expect(plan({ address: "12 oak st" }).propertyId).toBe("p1");
-    expect(plan({ address: "12 Oak St" }, { db: base(db.customers, [oak, p("p2", "a", "12 Oak St", "Glendale", "91204")]) }).add).toBeTruthy();
+    expect(plan({ address: "12 Oak St" }, { goes: true, db: base(db.customers, [oak, p("p2", "a", "12 Oak St", "Glendale", "91204")]) }).add).toBeTruthy();
   });
   it("only the city typed: an estimate takes his first address, and one is made when he has none", () => {
-    expect(plan({ city: "Pasadena" }, { goes: true })).toMatchObject({ propertyId: "p1", add: undefined });
+    expect(plan({ city: "Pasadena" }, { goes: true })).toMatchObject({ propertyId: "p1", add: undefined, left: [] });
+    // another city: never his first address in silence — a new one for the estimate; his card only opens, the city is named
+    expect(plan({ city: "Reno, NV 89501" }, { goes: true })).toMatchObject({ propertyId: undefined, add: { address: "", city: "Reno, NV 89501" }, left: [] });
+    expect(plan({ city: "Reno, NV 89501" })).toMatchObject({ add: undefined, left: ["Reno, NV 89501"] });
+    expect(plan({ city: "Glendale" }, { goes: true, db: base(db.customers, [oak, p("p2", "a", "9 Elm St", "Glendale", "91204")]) })).toMatchObject({ propertyId: "p2", left: [] });
     expect(plan({ city: "Pasadena" }, { goes: true, db: base(db.customers) })).toMatchObject({ propertyId: undefined, add: { address: "", city: "Pasadena" } });
     expect(plan({ city: "Pasadena" }, { db: base(db.customers) }).add).toBeUndefined();
+  });
+  it("several units of one house: none is chosen for him", () => {
+    const units = [p("u4", "a", "12 Oak St", "Pasadena", "91101", { unit: "4" }), p("u5", "a", "12 Oak St", "Pasadena", "91101", { unit: "5" })];
+    const w = { address: "12 Oak St", city: "Pasadena, CA 91101" };
+    expect(plan(w, { goes: true, db: base(db.customers, units) })).toMatchObject({ propertyId: undefined, add: w });
+    expect(plan(w, { db: base(db.customers, units) })).toMatchObject({ propertyId: undefined, add: undefined, left: [] });
+    expect(plan(w, { goes: true, db: base(db.customers, [...units, oak]) })).toMatchObject({ propertyId: "p1", add: undefined });
   });
   it("another phone and email are named, never written; his own are not named", () =>
     expect(plan({ phones: ["+1 626 555 0101", "8185550199", ""], emails: ["M@example.com", "new@example.com"] }).left).toEqual(["(818) 555-0199", "new@example.com"]));

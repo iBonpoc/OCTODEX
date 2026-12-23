@@ -35,7 +35,7 @@ export function matchSigns(f: FoundClient, t: (k: DictKey) => string, said: read
  * seen whole. `note` — instead of who he is. `whole` — the question's card: nothing is cut, each thing on a line of its own. What a tech
  * may not read of the client is not here (matchFacts).
  */
-export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole, said, tail }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean; /** the signs the sentence over the card has said already */ said?: readonly MatchSign[]; /** #5119: what the answer does with the typed data — the last lines of the question's card */ tail?: readonly string[] }) {
+export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole, said, tail, pickA11y }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean; /** the signs the sentence over the card has said already */ said?: readonly MatchSign[]; /** #5119: what the answer does with the typed data — the last lines of the question's card */ tail?: readonly string[]; /** what «Тот же клиент» is to a screen reader; none — «link the lead» */ pickA11y?: string }) {
   const { db, role, mode } = useStore();
   const { t } = useI18n();
   const c = f.customer;
@@ -61,7 +61,7 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole,
       whole={full}
       lines={full ? told([...explain, matched, ...who, ...(tail ?? [])]).map((text) => ({ text })) : undefined}
       extra={(full ? "" : explain.length ? matched : who.join(" · ")) || undefined}
-      verb={onPick ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: pickID ?? `${testID}-pick`, onPress: onPick } : undefined}
+      verb={onPick ? { label: t("lead.thisIsHim"), a11y: pickA11y ?? t("lead.thisIsHimA11y", { name: c.name }), testID: pickID ?? `${testID}-pick`, onPress: onPick } : undefined}
       onPress={open}
       chevron={full && !!open}
     />
@@ -82,6 +82,8 @@ export interface MatchRule<S, R> {
   pickNew: (s: S, not: string[]) => R;
   /** the last lines of a client's card */
   tail?: (s: S, c: Customer) => readonly string[];
+  /** «Тот же клиент» for a screen reader; none — «link the lead to …» */
+  pickA11y?: (c: Customer) => string;
   /** closed without an answer; the screen has gone with the question open */
   closed: R;
   gone: R;
@@ -181,7 +183,7 @@ export function useMatchQuestion<S, R>(rule: MatchRule<S, R>) {
           </View>
           <ListGroup separate>
             {found.map((f) => (
-              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={why!.said} tail={rule.tail?.(open.about, f.customer)} onPick={only ? undefined : () => void pick(f)} onOpen={() => look(f)} />
+              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={why!.said} tail={rule.tail?.(open.about, f.customer)} pickA11y={rule.pickA11y?.(f.customer)} onPick={only ? undefined : () => void pick(f)} onOpen={() => look(f)} />
             ))}
           </ListGroup>
           {only ? (
@@ -190,7 +192,7 @@ export function useMatchQuestion<S, R>(rule: MatchRule<S, R>) {
               testID="lead-match-answers"
               second={newClient}
               // «не обслуживаем» is never the main answer
-              main={{ label: t("lead.thisIsHim"), variant: canServe(store.db, only.customer.id) ? undefined : "secondary", accessibilityLabel: t("lead.thisIsHimA11y", { name: only.customer.name }), testID: `lead-match-${only.customer.id}-pick`, onPress: () => void pick(only) }}
+              main={{ label: t("lead.thisIsHim"), variant: canServe(store.db, only.customer.id) ? undefined : "secondary", accessibilityLabel: rule.pickA11y?.(only.customer) ?? t("lead.thisIsHimA11y", { name: only.customer.name }), testID: `lead-match-${only.customer.id}-pick`, onPress: () => void pick(only) }}
             />
           ) : (
             <Button {...newClient} icon="plus" full />

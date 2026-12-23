@@ -32,12 +32,23 @@ export interface SameClientPlan {
   left: string[];
 }
 
-/** the typed address among the client's: the street with its city and ZIP; no city typed — the street, when it is the only one */
-function placeOf(mine: readonly Property[], who: TypedClient): Property | undefined {
+/**
+ * The typed address among the client's: the street with its city and ZIP; no city typed — the street alone; only the city — his address
+ * there. Several like it (units of one house) — none is chosen for him: `many`.
+ */
+function placeOf(mine: readonly Property[], who: TypedClient): { own?: Property; many?: boolean } {
   const line = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
-  if (who.city.trim()) return mine.find((p) => sameAddress(who, p)) ?? mine.find((p) => line(p.address) === line(who.address) && line(p.city) === line(who.city));
-  const same = mine.filter((p) => line(p.address) === line(who.address) || sameAddress({ address: who.address, city: p.city, place: p.place }, p));
-  return same.length === 1 ? same[0] : undefined;
+  const city = who.city.trim();
+  const at = (p: Property) =>
+    !who.address.trim() ? sameAddress({ address: p.address, unit: p.unit, city }, p) || line(p.city) === line(city)
+    : city ? sameAddress(who, p) || (line(p.address) === line(who.address) && line(p.city) === line(city))
+    : line(p.address) === line(who.address) || sameAddress({ address: who.address, city: p.city, place: p.place }, p);
+  const same = who.address.trim() || city ? mine.filter(at) : mine;
+  // nothing typed or only the city: his first there; a street: the one without a unit, else the only one
+  if (!who.address.trim()) return { own: same[0] };
+  const plain = same.filter((p) => !p.unit?.trim());
+  const own = same.length === 1 ? same[0] : plain.length === 1 ? plain[0] : undefined;
+  return { own, many: !own && same.length > 1 };
 }
 
 /**
@@ -57,12 +68,13 @@ export function sameClientPlan(db: DB, role: Role, who: TypedClient, customerId:
   ];
   const mine = db.properties.filter((p) => p.customerId === c.id);
   const typed = { address: who.address.trim(), city: who.city.trim() };
-  const own = typed.address ? placeOf(mine, who) : mine[0];
+  const { own, many } = placeOf(mine, who);
   // his card only opens: nothing is added to a client who is not served, to one that is only a lead, nor by a tech (he does not see every
   // address of a client, and cannot take a second one back)
   const quiet = !goes && (!canServe(db, c.id) || !!leadOfProspect(db, c) || role === "tech");
-  const add = own || (!typed.address && !goes) || quiet ? undefined : typed;
-  if (typed.address && !own && quiet) left.push([typed.address, typed.city].filter(Boolean).join(", "));
+  // his card only opens: a city alone is no address to keep, and one of several units needs no other
+  const add = own || quiet || (!goes && (!typed.address || many)) ? undefined : typed;
+  if (!own && !many && !add && (typed.address || typed.city)) left.push([typed.address, typed.city].filter(Boolean).join(", "));
   return { propertyId: own?.id, add, activate: c.status === "archived" && role !== "tech", left };
 }
 

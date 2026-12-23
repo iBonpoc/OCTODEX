@@ -48,8 +48,6 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
   const [dialog, confirmRefused] = useRefusedConfirm();
   const latest = useRef(store);
   latest.current = store;
-  /** the lead the question is about, as it was asked (it may be gone while the sheet is still drawn) */
-  const about = useRef<Lead | null>(null);
   /** the lead has its client already (linked meanwhile): said, and nothing is done with the old question */
   const saidLinked = (leadId: string): LeadMatchResult | undefined => {
     const name = linkedMeanwhile(latest.current.db, leadId);
@@ -57,22 +55,21 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
     toast.show(t("leadMatch.alreadyLinked", { name }));
     return { go: false, linked: true };
   };
-  const { ask: question, ...shown } = useMatchQuestion<string, LeadMatchResult>({
-    find: (id, not) => {
+  const { ask: question, ...shown } = useMatchQuestion<{ id: string; lead?: Lead }, LeadMatchResult>({
+    find: ({ id }, not) => {
       const { db, role } = latest.current;
       const lead = db.leads.find((l) => l.id === id);
       const match = lead && role !== "tech" ? leadClientMatch(db as DB, lead, not) : null;
-      if (!lead || match?.act !== "ask") return null;
-      about.current = lead;
-      return match.ask;
+      return match?.act === "ask" ? match.ask : null;
     },
-    over: saidLinked,
-    why: (_id, found) => {
-      const lead = about.current!;
+    over: ({ id }) => saidLinked(id),
+    // `lead` — as it was asked: it may be gone while the sheet is still drawn
+    why: ({ id, lead: was }, found) => {
+      const lead = latest.current.db.leads.find((l) => l.id === id) ?? was!;
       const reason = matchReason(lead, found);
       return { text: reasonText(reason, lead.name, t), said: reason.said };
     },
-    pick: async (id, c) => {
+    pick: async ({ id }, c) => {
       if (canServe(latest.current.db, c.id)) return { go: true, answer: { link: c.id } };
       // «не обслуживаем»: asked first; yes — the lead is his, and nothing new is made for him (the reason is on the lead's card too)
       if (!(await confirmRefused(c))) return undefined;
@@ -88,7 +85,7 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
     inside: dialog,
   });
   const ask = useCallback(
-    (leadId: string, not: readonly string[] = []) => question(leadId, not) ?? Promise.resolve<LeadMatchResult>(not.length ? { go: true, answer: { not: [...not] } } : { go: true }),
+    (leadId: string, not: readonly string[] = []) => question({ id: leadId, lead: latest.current.db.leads.find((l) => l.id === leadId) }, not) ?? Promise.resolve<LeadMatchResult>(not.length ? { go: true, answer: { not: [...not] } } : { go: true }),
     [question],
   );
   return { ask, ...shown };

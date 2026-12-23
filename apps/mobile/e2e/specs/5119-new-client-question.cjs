@@ -7,7 +7,9 @@
  * С12 ДАНО форма из сметы; КОГДА «Тот же клиент»; ТОГДА смета у него; «не обслуживаем» — форма на месте, ничего не записано.
  * С13 ДАНО мастер и телефон чужого ему клиента; КОГДА «Создать клиента»; ТОГДА вопроса нет.
  */
-const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
+const { sheetGone } = require("../sheet.cjs");
+const line = require("../estimateLine.cjs");
+const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -39,19 +41,29 @@ exports.run = async (h) => {
     await field("Pasadena, CA 91103").fill("Reno, NV 89501");
   };
   const create = () => tid("client-save").click();
+  /** the form over the list, in the app (a page load leaves the app on «back») */
+  const fromList = async () => {
+    await h.go("/clients");
+    await tid("clients-create").click();
+    const item = p.getByTestId("clients-create-new").locator("visible=true").first();
+    await item.or(tid("client-form")).first().waitFor({ timeout: 8000 });
+    if (await item.count()) await item.click();
+    await tid("client-form").waitFor({ timeout: 8000 });
+  };
+  const shot = async (name) => { await settle(p); await h.shot(name); };
   const dbWhen = (fn, what) => p.waitForFunction(fn.src, fn.arg, { timeout: 8000 }).catch(() => h.expect(false, what));
   const onClient = () => p.waitForURL(new RegExp(`/client/${client.id}`), { timeout: 8000 });
 
   // С8
   await fresh();
-  await h.go("/client/edit");
+  await fromList();
   await fill({ email: "zed@example.com" });
   await create();
   await tid("lead-match").waitFor({ timeout: 8000 });
   const text = await tid("lead-match").innerText();
-  for (const want of ["Такой телефон уже есть у клиента ниже", client.name, "Адрес добавим: 77 Nowhere Rd, Reno, NV 89501", "Не перенесём: zed@example.com", "Тот же клиент", "Новый клиент"]) h.expect(text.includes(want), `С8: «${want}» (${text})`);
+  for (const want of ["Такой телефон уже есть у клиента ниже", client.name, "«Тот же клиент» добавит адрес: 77 Nowhere Rd, Reno, NV 89501", "Не добавим клиенту: zed@example.com", "Тот же клиент", "Новый клиент"]) h.expect(text.includes(want), `С8: «${want}» (${text})`);
   h.expect(!/лид/i.test(text.split(client.name)[0]), "С8: the question does not speak of a lead");
-  await h.shot("question");
+  await shot("question");
   await tid("sheet-close").click();
   await sheetGone(p);
   h.expect((await field("Имя").inputValue()) === "Zed", "С8: the form is as it was");
@@ -59,7 +71,12 @@ exports.run = async (h) => {
   h.expect(db.customers.length === db0.customers.length && places(db) === places(db0), "С8: nothing written");
   await p.goBack();
   await tid("unsaved-discard").waitFor({ timeout: 8000 });
-  await pressEscUntilClosed(p, tid("unsaved-discard"));
+  // «Сохранить» of that question is the same save: it asks about the client too
+  await tid("unsaved-save").click();
+  await tid("lead-match").waitFor({ timeout: 8000 });
+  h.expect((await h.db()).customers.length === db0.customers.length, "С8: «Сохранить» on the way out asks first");
+  await tid("sheet-close").click();
+  await sheetGone(p);
 
   // С9: his card is looked at and the question comes back; then «Тот же клиент»
   await create();
@@ -74,7 +91,7 @@ exports.run = async (h) => {
   db = await h.db();
   h.expect(db.customers.length === db0.customers.length, "С9: no second client");
   h.expect(!JSON.stringify(db.customers.find((c) => c.id === client.id)).includes("zed@example.com"), "С9: the other email is not written to him");
-  await p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first().click();
+  h.expect(await line.undo(h), "С9: the toast has «Вернуть»");
   await dbWhen({ src: ([k, id, n]) => JSON.parse(localStorage.getItem(k)).db.properties.filter((x) => x.customerId === id).length === n, arg: [KEY, client.id, places(db0)] }, "С9: «Вернуть» takes the address back");
 
   // С10
@@ -93,17 +110,19 @@ exports.run = async (h) => {
   await fill();
   await create();
   await tid(`lead-match-${client.id}-pick`).waitFor({ timeout: 8000 });
-  await h.shot("archived");
+  await shot("archived");
   await tid(`lead-match-${client.id}-pick`).click();
   await onClient();
   await dbWhen({ src: ([k, id]) => JSON.parse(localStorage.getItem(k)).db.customers.find((c) => c.id === id).status === "active", arg: [KEY, client.id] }, "С11: active again");
+  h.expect(await line.undo(h), "С11: the toast has «Вернуть»");
+  await dbWhen({ src: ([k, id]) => JSON.parse(localStorage.getItem(k)).db.customers.find((c) => c.id === id).status === "archived", arg: [KEY, client.id] }, "С11: «Вернуть» — in the archive again");
   await fresh("do_not_service");
   await h.go("/client/edit");
   await fill();
   await create();
   await tid(`lead-match-${client.id}-pick`).waitFor({ timeout: 8000 });
   h.expect((await tid("lead-match").innerText()).includes("Two invoices unpaid."), "С11: the reason is said");
-  await h.shot("refused");
+  await shot("refused");
   await tid(`lead-match-${client.id}-pick`).click();
   await onClient();
   db = await h.db();
@@ -140,7 +159,10 @@ exports.run = async (h) => {
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go("/client/edit");
   await fill();
-  await create();
+  // pressed twice in one go: one client
+  await tid("client-save").evaluate((e) => { const b = e.closest("button, [role=button]") ?? e.querySelector("button, [role=button]") ?? e; b.click(); b.click(); });
   await dbWhen({ src: ([k, n]) => JSON.parse(localStorage.getItem(k)).db.customers.length === n, arg: [KEY, db0.customers.length + 1] }, "С13: made without a question");
+  await settle(p);
+  h.expect((await h.db()).customers.length === db0.customers.length + 1, "С13: two presses — one client");
   h.expect((await p.getByTestId("lead-match").locator("visible=true").count()) === 0, "С13: another's client is not named to a tech");
 };
