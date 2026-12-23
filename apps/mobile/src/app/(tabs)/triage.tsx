@@ -125,9 +125,9 @@ export default function Triage() {
       // #5126: «Напомнить» opens the send window of the record (nothing is said «sent» until it is); nothing to send — «Открыть»
       default: {
         const remind = remindHref(db, role, it);
-        if (remind) return <Button testID="triage-remind" label={t("triage.remind")} icon="bell" onPress={() => router.push(remind as Href)} />;
-        const href = attentionHref(it);
-        return canOpen(role, href) ? <Button testID="triage-open" label={t("lead.open")} icon="chevronRight" onPress={() => router.push(href as Href)} /> : null;
+        const href = remind ?? attentionHref(it);
+        if (!remind && !canOpen(role, href)) return null;
+        return <Button testID={remind ? "triage-remind" : "triage-open"} label={t(remind ? "triage.remind" : "lead.open")} icon={remind ? "bell" : "chevronRight"} onPress={() => router.push(href as Href)} />;
       }
     }
   };

@@ -6,6 +6,7 @@
 import type { DB, Role } from "@/data/types";
 import type { AttentionItem } from "./attention";
 import { canServe } from "./clients";
+import { isUniversal } from "./estimateDoc";
 import { canSeeClientLinkOf } from "./estimateSign";
 import { isForeign } from "./foreignDeal";
 
@@ -16,7 +17,8 @@ export function remindHref(db: DB, role: Role, it: Pick<AttentionItem, "kind" | 
   };
   if (it.kind === "estimate") {
     const e = db.estimates.find((x) => x.id === it.refId);
-    return e && !isForeign(e) && canServe(db, e.customerId) && canSeeClientLinkOf(db, role, e) && reachable(e.customerId) ? `/estimate/${e.id}?send=1` : undefined;
+    // an old estimate without a document has no send window on its card
+    return e && isUniversal(e) && !isForeign(e) && canServe(db, e.customerId) && canSeeClientLinkOf(db, role, e) && reachable(e.customerId) ? `/estimate/${e.id}?send=1` : undefined;
   }
   if (it.kind === "overdue") {
     const inv = db.invoices.find((x) => x.id === it.refId);
