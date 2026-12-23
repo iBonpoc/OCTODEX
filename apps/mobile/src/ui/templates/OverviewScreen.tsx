@@ -8,7 +8,8 @@
  */
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { rhythm } from "@octo/design-tokens";
+import { layout as pageLayout, rhythm } from "@octo/design-tokens";
+import { useDevice } from "@/theme/ThemeProvider";
 import { Collapsible } from "../collapsible";
 import { GroupedList, ListGroup } from "../groupedList";
 import { NowCard, type NowCardProps } from "../nowCard";
@@ -40,6 +41,9 @@ export interface OverviewScreenProps {
   summary?: SummaryItem[];
   details?: { title: string; children: ReactNode };
   children?: ReactNode;
+  /** #5124 (DS §12.10): the desktop's right column `layout.sidePanel` — «Сегодня у бригад» of the Home; the caller puts the same
+   *  block among its `children` below the desktop */
+  aside?: ReactNode;
   preview?: boolean;
   testID: string;
   /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
@@ -49,6 +53,7 @@ export interface OverviewScreenProps {
 export function OverviewScreen(p: OverviewScreenProps) {
   // #4557 (DS §14.6): «Главная» reads the server on a pull (phones), as the lists
   const onRefresh = usePullRefresh();
+  const desktop = useDevice().device === "desktop";
   const layout = templateLayout("overview", {
     icons: !!p.headerIcons?.length,
     create: !!p.create,
@@ -63,9 +68,9 @@ export function OverviewScreen(p: OverviewScreenProps) {
   // the same head for the live screen and the showcase preview (#2922: the showcase showed the old big greeting)
   const head = overviewHead(p.title, g);
   const avatar = g ? (g.onAvatar ? { initials: g.initials, onPress: g.onAvatar, label: g.avatarLabel, testID: "home-profile" } : null) : undefined;
-  const body = (
+  const column = (
     // DS §12.12 «Поля и ритм»: between blocks 20
-    <View style={{ gap: rhythm.blockGap }}>
+    <View style={desktop && p.aside ? { gap: rhythm.blockGap, flex: 1, minWidth: 0 } : { gap: rhythm.blockGap }}>
       {p.next ? (
         <NowCard {...p.next} main={layout.body.includes("main") ? p.next.main : undefined} testID={`${p.testID}-next`} />
       ) : null}
@@ -85,6 +90,17 @@ export function OverviewScreen(p: OverviewScreenProps) {
       {p.children}
     </View>
   );
+  const body =
+    desktop && p.aside ? (
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: rhythm.blockGap }}>
+        {column}
+        <View testID={`${p.testID}-aside`} style={{ width: pageLayout.sidePanel, gap: rhythm.blockGap }}>
+          {p.aside}
+        </View>
+      </View>
+    ) : (
+      column
+    );
   const tail = (
     <>
       {p.create && p.onCreate ? <CreateButton create={p.create} onCreate={p.onCreate} testID={`${p.testID}-create`} /> : null}

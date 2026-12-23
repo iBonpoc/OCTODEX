@@ -4,7 +4,7 @@
  * here, refused on another phone (no file here) — and a signed visit with one refused photo. The strip says how many and
  * to tap a photo; the viewer says why in plain words and offers «Повторить» only for a plain refusal of a file on this phone
  * (a too big file would be refused again: «удалите и снимите заново»); a signed visit shows its refused photos too;
- * «Требует внимания» has one reason per visit with its date, «Повторить» where a photo can be sent, «Отменить» brings the
+ * «Требует действия» has one reason per visit with its date, «Повторить» where a photo can be sent, «Отменить» brings the
  * mark back. #1558: «Повторить» makes the file anew first — «preparing», then the mark goes. Every view. Waits on what it checks; ids by testID.
  */
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
@@ -106,7 +106,7 @@ exports.run = async (h) => {
   h.expect(/Фото, которых нет в облаке/.test(await h.text()), "the card says what these photos are");
   h.expect((await vis("photo-add").count()) === 0, "no «Добавить фото» on a signed visit");
 
-  // ---- «Требует внимания»: one reason per visit with its date; «Повторить» only where a photo can be sent
+  // ---- «Требует действия»: one reason per visit with its date; «Повторить» only where a photo can be sent
   await h.go("/triage");
   await triageCount(2);
   await triageCount(1);

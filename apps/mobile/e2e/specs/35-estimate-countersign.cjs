@@ -1,7 +1,7 @@
 /**
  * E2b-1 (docs/specs/07 «E2b — экраны подписи»): after the client signs, the company signs, declines or changes it;
  * the client page shows each state in the client's language (English here, the app is Russian); revoke; expired link.
- * E2b-2: «Команда» → «Сотрудник» (title, HIS), «Моя подпись», «Требует внимания» → sign with the saved signature.
+ * E2b-2: «Команда» → «Сотрудник» (title, HIS), «Моя подпись», «Требует действия» → sign with the saved signature.
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
 const TOKEN = "demo0handyman0estimate0000000001";
@@ -97,7 +97,7 @@ exports.run = async (h) => {
   await h.go(`/p/${tokenOf("e35x")}`);
   await h.expectText(/This estimate has expired — contact/, "expired: who to call (client's language)");
   h.expect(!/Linda Alvarez/.test(await h.text()), "expired: nothing of the client");
-  // ...and the team sees «expired» in «Требует внимания» instead of «no reply»
+  // ...and the team sees «expired» in «Требует действия» instead of «no reply»
   await h.go("/triage");
   await h.expectText(/срок сметы истёк/, "attention: expired");
 
@@ -127,7 +127,7 @@ exports.run = async (h) => {
   const mine = db.memberSignatures.filter((x) => x.userId === db.me && !x.revokedAt);
   h.expect(mine.length === 1, "one current saved signature");
 
-  // 8. the client signs → «sign the contract» in «Требует внимания» → one tap with the saved signature
+  // 8. the client signs → «sign the contract» in «Требует действия» → one tap with the saved signature
   await h.go(`/p/${tokenOf("e35s")}`);
   await h.sign("Linda Alvarez");
   await h.go("/triage");

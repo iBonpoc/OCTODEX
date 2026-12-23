@@ -1,7 +1,7 @@
 /**
- * e2e 479 — #2048 (S11 job → invoice): a done job with part of its contract on no invoice is a reason in «Требует внимания»
+ * e2e 479 — #2048 (S11 job → invoice): a done job with part of its contract on no invoice is a reason in «Требует действия»
  * for the office, with the amount not invoiced; it opens the job; it goes when an invoice covers the contract.
- * С1 ДАНО работа выполнена, счёта нет, договор $500; КОГДА директор открывает «Требует внимания»; ТОГДА там «{клиент}: работа
+ * С1 ДАНО работа выполнена, счёта нет, договор $500; КОГДА директор открывает «Требует действия»; ТОГДА там «{клиент}: работа
  *    выполнена, счёт не выставлен» с названием работы и $500, нажатие открывает работу.
  * С2 ДАНО по этой работе выставлен счёт на $500; ТОГДА причины нет.
  * Every view; seeded from a page without the app (h.seed).
@@ -22,7 +22,7 @@ exports.run = async (h) => {
   await h.go("/triage");
   const row = p.getByText(new RegExp(`${cust.name} · Gutter clean 479: работа выполнена, счёт не выставлен`)).locator("visible=true").first();
   await row.waitFor({ timeout: 8000 });
-  h.expect(true, "С1 the reason is in «Требует внимания»");
+  h.expect(true, "С1 the reason is in «Требует действия»");
   // the amount in the reason's own card, not anywhere on the page
   const card = p.locator('[data-testid^="att-"], [data-testid^="list-card"]').filter({ hasText: /работа выполнена, счёт не выставлен/ }).locator("visible=true").first();
   h.expect(/\$500(\.00)?/.test(await card.innerText()), `С1 with the amount not invoiced in its card: ${(await card.innerText()).replace(/\s+/g, " ").slice(0, 120)}`);
@@ -43,6 +43,6 @@ exports.run = async (h) => {
   raw2.db.invoices = [...raw2.db.invoices, { id: "i479", customerId: cust.id, jobId: "j479", totalCents: 50000, paidCents: 0, dueDate: new Date(Date.now() + 7 * 864e5).toISOString(), kind: "final" }];
   await h.seed(KEY, raw2);
   await h.go("/triage");
-  await p.getByText(/Требует внимания|Нужно внимание/).locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByText(/Требует действия|Нужно внимание/).locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByText(/работа выполнена, счёт не выставлен/).locator("visible=true").count()) === 0, "С2 an invoice for the whole contract: no reason");
 };
