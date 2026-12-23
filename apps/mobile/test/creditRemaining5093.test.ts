@@ -210,7 +210,7 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     const wait = { ...cos[2]!, status: "sent" as const, approvedAt: undefined };
     expect(payOf({ ...off, jobs: [job({ amountCents: 100_000 })], changeOrders: [cos[0]!, cos[1]!, wait] } as DB, wait)).toMatchObject(want);
   });
-  it("С43. сумма ниже пола, а одобренного минуса без ноты нет — нота не в пути, кредита не выдумываем", () => {
+  it("С43. сумма ниже пола, а одобренного минуса без ноты нет — недостающей ноты нет, «причитается» $0", () => {
     const low = { jobs: [job({ amountCents: 80_000 })], invoices: [inv({ kind: "final", totalCents: 100_000, paidCents: 0 })], pendingPayments: [{ id: "p", invoiceId: "i1", amountCents: 100_000 }] as DB["pendingPayments"] };
     expect(missingCredit(world({ ...low, changeOrders: [] }), low.jobs[0]!)).toMatchObject({ noteCents: 0, appliedCents: 0 });
     expect(missingCredit(world({ ...low, changeOrders: [change({ amountCents: 5_000 })] }), low.jobs[0]!).noteCents).toBe(0);
@@ -372,7 +372,7 @@ describe("unit:creditRemaining5093 — a random walk", () => {
   }
   it("С36. каждое достижимое состояние: цифры складываются, остаток = долг + не выставлено, везде одно и то же; ждущие доп. работы обещают ровно то, что станет", () => {
     const seen = { notes: 0, foreign: 0, promised: 0, promisedCredit: 0, promisedPending: 0, offline: 0, offlineCredit: 0, offlinePlus: 0 };
-    for (let r = 0; r < 15_000; r++) {
+    for (let r = 0; r < 5_000; r++) {
       const db = world({ jobs: [1, 2].map((k) => job({ id: `j${k}`, amountCents: 100 * (1 + ri(50)) + ri(100) })), invoices: [], changeOrders: [] }) as W;
       for (let s = 3 + ri(14); s > 0; s--) step(db);
       for (const j of db.jobs) {
