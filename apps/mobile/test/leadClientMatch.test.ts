@@ -1,9 +1,10 @@
 /** unit:leadClientMatch — #4841: who of the clients a lead may be: linked by itself, asked «Это он / Новый клиент», only a hint, or no one */
 import { describe, expect, it } from "vitest";
-import type { Customer, Lead, Property } from "../src/data/types";
+import type { Customer, DB, Lead, Property } from "../src/data/types";
 import { CROWD, sameAddress } from "../src/features/clientDuplicates";
 import { clientPropertyFor, leadClientMatch, sameName, sharesName } from "../src/features/leads";
 import { cleanDrafts, draftCtx, draftTarget, findDraft } from "../src/features/estimateDraft";
+import { leavesOrphans } from "../src/data/undoRefs";
 import { newDoc } from "../src/features/estimateDoc";
 
 const c = (id: string, name: string, x: Partial<Customer> = {}): Customer => ({ id, name, phone: "", balanceCents: 0, status: "active", ...x }) as Customer;
@@ -16,7 +17,7 @@ const run = (customers: Customer[], l: Lead, properties: Property[] = [], not?: 
 };
 
 describe("linked by itself: one live client, sure", () => {
-  it("the same email, whatever the name", () => expect(run([c("a", "Bob Stone", { email: "M@x.com " })], lead({ phone: "", email: "m@x.com" }))).toMatchObject({ act: "link", link: "a" }));
+  it("the same email, whatever the name", () => expect(run([c("a", "Bob Stone", { email: "m@example.com " })], lead({ phone: "", email: "m@example.com" }))).toMatchObject({ act: "link", link: "a" }));
   it("the same phone and a name in common", () => expect(run([c("a", "Lopez, M.", { phone: "+1 626 555 0101" })], lead())).toMatchObject({ act: "link", link: "a" }));
 });
 describe("asked before the action", () => {
@@ -25,8 +26,8 @@ describe("asked before the action", () => {
     expect(sharesName("Lopez LLC", ["Stone LLC"])).toBe(false);
     expect(run([c("a", "Stone Co", { phone: "6265550101" })], lead({ name: "Lopez Co" }))).toMatchObject({ act: "ask" });
   });
-  it("two clients with the phone or the email", () => expect(run([c("a", "Maria Lopez", { phone: "6265550101" }), c("b", "Bob", { email: "m@x.com" })], lead({ email: "m@x.com" })).ask.map((x) => x[0])).toEqual(["a", "b"]));
-  it.each(["archived", "do_not_service"] as const)("a client %s, however sure", (status) => expect(run([c("a", "Maria Lopez", { phone: "6265550101", email: "m@x.com", status })], lead({ email: "m@x.com" }))).toMatchObject({ act: "ask", link: undefined, ask: [["a", "email+phone+name"]] }));
+  it("two clients with the phone or the email", () => expect(run([c("a", "Maria Lopez", { phone: "6265550101" }), c("b", "Bob", { email: "m@example.com" })], lead({ email: "m@example.com" })).ask.map((x) => x[0])).toEqual(["a", "b"]));
+  it.each(["archived", "do_not_service"] as const)("a client %s, however sure", (status) => expect(run([c("a", "Maria Lopez", { phone: "6265550101", email: "m@example.com", status })], lead({ email: "m@example.com" }))).toMatchObject({ act: "ask", link: undefined, ask: [["a", "email+phone+name"]] }));
   it("the address and the name together", () => expect(run([c("a", "Jose Lopez")], lead(at), [p("p1", "a", "12 Oak St")])).toMatchObject({ act: "ask", ask: [["a", "address+name"]] }));
 });
 describe("only a hint", () => {
@@ -54,6 +55,13 @@ describe("no one", () => {
     const many = Array.from({ length: CROWD + 1 }, (_, i) => c(`c${i}`, `Tenant${i} Unit`, { phone: "6265550101" }));
     expect(run(many, lead())).toMatchObject({ act: "none", ask: [], hints: [] });
     expect(run([...many, c("m", "Maria Lopez", { phone: "6265550101" })], lead())).toMatchObject({ act: "link", link: "m" });
+  });
+  it("the same with an email", () => {
+    const many = Array.from({ length: CROWD + 1 }, (_, i) => c(`c${i}`, `Tenant${i} Unit`, { email: "office@example.com" }));
+    expect(run(many, lead({ phone: "", email: "office@example.com" }))).toMatchObject({ act: "none", ask: [], hints: [] });
+  });
+  it("a trade or a small word is no one's name", () => {
+    for (const [a, b] of [["Stone Roofing", "Lopez Roofing"], ["Ana de la Cruz", "Juan de la Rosa"]]) expect(run([c("a", a!, { phone: "6265550101" })], lead({ name: b }))).toMatchObject({ act: "ask" });
   });
   it("many namesakes are not hints", () => expect(run(Array.from({ length: CROWD + 1 }, (_, i) => c(`c${i}`, "Maria Lopez")), lead()).hints).toEqual([]));
 });
@@ -87,5 +95,25 @@ describe("a lead's estimate draft survives the lead getting its client", () => {
     expect(draftTarget(draft(), has, now)).toEqual(now);
     expect(draftTarget({ customerId: "b", propertyId: "pb" }, has, now)).toEqual({ customerId: "b", propertyId: "pb" });
     expect(draftTarget({ customerId: "a", propertyId: "gone" }, has, now)).toEqual(now);
+  });
+  it("the lead has got ANOTHER client since: the estimate is his; the person's own choice of another client stays", () => {
+    const has = { customer: () => true, property: () => true };
+    const now = { customerId: "z", propertyId: "pz", leadClient: "z" };
+    expect(draftTarget({ customerId: "a", propertyId: "p1" }, has, now)).toEqual({ customerId: "z", propertyId: "pz" });
+    expect(draftTarget({ customerId: "a", propertyId: "p1", leadClient: "z" }, has, now)).toEqual({ customerId: "a", propertyId: "p1" });
+  });
+});
+
+describe("«Вернуть» of a made client", () => {
+  const db = (x: Partial<DB>) => ({ customers: [], properties: [], leads: [], estimates: [], jobs: [], visits: [], invoices: [], ...x }) as unknown as DB;
+  it("leavesOrphans: a made client something later stands on is not taken away", () => {
+    const prev = db({});
+    const next = db({ customers: [c("a", "Ann")], properties: [p("p1", "a", "1 A St")] });
+    expect(leavesOrphans(prev, next, db({}))).toBe(false);
+    expect(leavesOrphans(prev, next, db({ leads: [lead({ customerId: "a" })] }))).toBe(true);
+    expect(leavesOrphans(prev, next, db({ visits: [{ id: "v", propertyId: "p1" }] as never }))).toBe(true);
+    // it is still there after the undo (another action's), or nothing was made
+    expect(leavesOrphans(prev, next, db({ customers: next.customers, properties: next.properties, leads: [lead({ customerId: "a" })] }))).toBe(false);
+    expect(leavesOrphans(next, next, db({ leads: [lead({ customerId: "a" })] }))).toBe(false);
   });
 });

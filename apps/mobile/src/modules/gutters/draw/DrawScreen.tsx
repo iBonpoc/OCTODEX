@@ -1877,7 +1877,7 @@ function DrawCanvas() {
     }
     // by itself on the way out: never with a question over the screen left — then the lead's step «Сделать смету» asks (#4841)
     const asks = row ? leadToAsk(store.db, row.m) : null;
-    const unsure = !!asks && leadClientMatch(store.db, store.db.leads.find((l) => l.id === asks)!).act === "ask";
+    const unsure = !!asks && store.role !== "tech" && leadClientMatch(store.db, store.db.leads.find((l) => l.id === asks)!).act === "ask";
     if (row && !unsure && exitStep(store.db, row.m, { drawn: row.elements.some((e) => e.kind === "run"), money: money$ }) === "silent") {
       const r = estimateFromDrawing(store, row.m, row.elements);
       if (r.ok) {

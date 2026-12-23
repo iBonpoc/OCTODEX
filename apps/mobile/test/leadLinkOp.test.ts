@@ -16,7 +16,7 @@ const chain = (table: string): Record<string, unknown> => {
     update: (row: Record<string, unknown>) => { last = { table, op: "update", row, where: [] }; calls.push(last); return c; },
     then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => done.then(r, j),
   };
-  for (const k of ["select", "eq", "neq", "is", "in", "not", "order", "limit"]) c[k] = (...a: unknown[]) => { last?.where?.push([k, ...a]); return c; };
+  for (const k of ["select", "eq", "neq", "is", "in", "not", "or", "order", "limit"]) c[k] = (...a: unknown[]) => { last?.where?.push([k, ...a]); return c; };
   c.maybeSingle = () => done;
   c.single = () => done;
   return c;
@@ -68,6 +68,23 @@ describe("lead.link (a server before the function: the two writes as before)", (
   });
 });
 
+describe("#4841: what «Это он» writes on the server", () => {
+  const where = (table: string) => calls.filter((x) => x.table === table && x.op === "update").map((x) => x.where);
+  it("out of the archive — only from the archive: «не обслуживаем» set meanwhile is never taken off", async () => {
+    calls.length = 0;
+    await applyOp({ k: "customer.status", id: "c-1", status: "active", from: "archived" }, "co-1", "u-1");
+    expect(where("customers")).toEqual([[["eq", "id", "c-1"], ["eq", "status", "archived"]]]);
+    calls.length = 0;
+    await applyOp({ k: "customer.status", id: "c-1", status: "active" }, "co-1", "u-1");
+    expect(where("customers")).toEqual([[["eq", "id", "c-1"]]]);
+  });
+  it("a win never moves a lead another phone has linked to someone else", async () => {
+    calls.length = 0;
+    await applyOp({ k: "lead.convert", leadId: "l-1", needCustomer: false, customerId: "c-1", contactId: "k-1", propertyId: "p-1", noteId: "n-1", name: "Ana", phone: "(555) 010-0100", sourceId: "", address: "1 Main St", city: "Reno", note: "ok" }, "co-1", "u-1");
+    expect(where("leads")[0]).toContainEqual(["or", "customer_id.is.null,customer_id.eq.c-1"]);
+  });
+});
+
 describe("leadClientMatch (spec 04 S3, #4841)", () => {
   const world = () => {
     const db = makeSeed();
@@ -85,8 +102,8 @@ describe("leadClientMatch (spec 04 S3, #4841)", () => {
   });
   it("none: a phone nobody has; a lead that already has a client", () => {
     const { db, lead } = world();
-    expect(leadClientMatch(db, { ...lead, phone: "(555) 000-9999" })).toMatchObject({ act: "none" });
-    expect(leadClientMatch(db, { ...lead, customerId: "c-x" })).toMatchObject({ act: "none" });
+    expect(leadClientMatch(db, { ...lead, phone: "(555) 000-9999", name: "Zed Unrelated", address: undefined })).toEqual({ act: "none", ask: [], hints: [] });
+    expect(leadClientMatch(db, { ...lead, customerId: "c-x" })).toEqual({ act: "none", ask: [], hints: [] });
   });
   it("archived or «do not service»: found, but not linkable by itself", () => {
     const { db, client, lead: lead0 } = world();

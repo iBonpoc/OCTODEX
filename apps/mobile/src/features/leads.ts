@@ -161,7 +161,13 @@ export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lea
 const isServable = (c: Customer) => c.status !== "archived" && c.status !== "do_not_service";
 
 /** words that are no one's name: «Smith LLC» and «Jones LLC» have nothing in common */
-const NOT_A_NAME = new Set(["llc", "inc", "co", "corp", "ltd", "lp", "llp", "company", "and", "the", "of", "mr", "mrs", "ms", "dr"]);
+const NOT_A_NAME = new Set([
+  ...["llc", "inc", "co", "corp", "ltd", "lp", "llp", "company", "group", "and", "the", "of", "mr", "mrs", "ms", "dr", "jr", "sr"],
+  // the small words of a surname («de la Cruz» and «de la Rosa»), and what a business does («Stone Roofing» and «Lopez Roofing»)
+  ...["de", "la", "el", "del", "las", "los", "van", "von", "der", "da", "di", "du", "st", "san"],
+  ...["service", "services", "construction", "contractors", "contracting", "builders", "roofing", "plumbing", "electric", "electrical", "painting", "landscaping", "cleaning", "remodeling", "hvac"],
+  ...["property", "properties", "management", "realty", "rental", "rentals", "home", "homes", "apartments", "church", "hoa"],
+]);
 const nameTokens = (n: string | undefined) => (n ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 2 && !NOT_A_NAME.has(x));
 /** a first or a last name in common (case and punctuation aside) */
 export function sharesName(a: string | undefined, others: (string | undefined)[]): boolean {

@@ -41,6 +41,8 @@ export interface EstimateDraft {
   baseServer?: EstimateBase;
   /** #4841: a lead's estimate — the clients the person said «no» to («Новый клиент»): not asked about again */
   notClients?: string[];
+  /** #4841: the lead's client when the draft was last touched (none — it had none) */
+  leadClient?: string;
 }
 export const MAX_DRAFTS = 10;
 export const DRAFT_DAYS = 30;
@@ -59,11 +61,17 @@ export function draftCtx(p: { id?: string; editTemplate?: string; leadId?: strin
 const leadCtx = (ctx: string) => ctx.replace(/^new\|([^|]+)\|[^|]*\|[^|]*\|/, "new|$1|||");
 
 /**
- * #4841: whose estimate a lead's draft is when it is opened again. The client it names, while there is one (chosen by hand too); one that
- * was only to be made with the estimate — the lead's client of now (`now`): the lead got one meanwhile, or gets one at «Готово».
+ * #4841: whose estimate a lead's draft is when it is opened again. The client it names, while there is one (chosen by hand too). The lead's
+ * client of now (`now`) instead: when that one was only to be made with the estimate, or when the lead has got another client since the
+ * draft was last touched — an estimate never goes to one client while its lead is another's.
  */
-export function draftTarget(d: Pick<EstimateDraft, "customerId" | "propertyId">, has: { customer: (id: string) => boolean; property: (id: string, customerId: string) => boolean }, now: { customerId?: string; propertyId?: string }): { customerId?: string; propertyId?: string } {
+export function draftTarget(
+  d: Pick<EstimateDraft, "customerId" | "propertyId" | "leadClient">,
+  has: { customer: (id: string) => boolean; property: (id: string, customerId: string) => boolean },
+  { leadClient, ...now }: { customerId?: string; propertyId?: string; leadClient?: string },
+): { customerId?: string; propertyId?: string } {
   if (!d.customerId || !has.customer(d.customerId)) return now;
+  if (leadClient && leadClient !== d.customerId && leadClient !== d.leadClient) return now;
   const own = !!d.propertyId && has.property(d.propertyId, d.customerId);
   return { customerId: d.customerId, propertyId: own || now.customerId !== d.customerId ? d.propertyId : now.propertyId };
 }
@@ -132,6 +140,7 @@ export function cleanDraft(x: unknown): EstimateDraft | null {
     checkPrice: Array.isArray(d.checkPrice) ? d.checkPrice.filter((c) => typeof c === "string") : [],
     ...(Array.isArray(d.wantCatalog) && d.wantCatalog.some((c) => typeof c === "string") ? { wantCatalog: d.wantCatalog.filter((c) => typeof c === "string") } : {}),
     ...(Array.isArray(d.notClients) && d.notClients.some((c) => typeof c === "string") ? { notClients: d.notClients.filter((c) => typeof c === "string") } : {}),
+    ...(typeof d.leadClient === "string" ? { leadClient: d.leadClient } : {}),
     ...(typeof d.baseSavedAt === "string" ? { baseSavedAt: d.baseSavedAt } : {}),
     ...(d.baseServer && typeof d.baseServer.versionId === "string" && typeof d.baseServer.rowVersion === "number"
       ? { baseServer: { versionId: d.baseServer.versionId, rowVersion: d.baseServer.rowVersion } } : {}),

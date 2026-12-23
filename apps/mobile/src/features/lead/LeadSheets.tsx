@@ -8,6 +8,7 @@ import { uid } from "@/features/estimateDoc";
 import { useMemo, useState } from "react";
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
+import { NO_UNDO } from "@/data/undo";
 import { leadOfProspect } from "@/features/clients";
 import { useStore } from "@/data/store";
 import { LEAD_FUNNEL, LEAD_INTERESTS, type CallOutcome, type Lead, type LeadInterest } from "@/data/types";
@@ -104,7 +105,7 @@ export function NextStepSheet({
 }
 
 /** Estimate visit: date, start, length, tech, note. No "tomorrow 10:00" by default — the person picks. */
-export function BookSheet({ l, visible, onClose, answer }: { l: Lead; visible: boolean; onClose: () => void; /** #4841: «Это он» / «Новый клиент», asked before the form */ answer?: LeadClientAnswer }) {
+export function BookSheet({ l, visible, onClose, answer, unsure }: { l: Lead; visible: boolean; onClose: () => void; /** #4841: «Это он» / «Новый клиент», asked before the form */ answer?: LeadClientAnswer; /** another client came while the form was open: true — the form goes, the question comes, then `book` runs */ unsure?: (book: (a?: LeadClientAnswer) => void) => boolean }) {
   // the visit form (docs/specs/03 §7.1): date → person with the day's load → free slots → length → note
   const store = useStore();
   const { db } = store;
@@ -122,9 +123,14 @@ export function BookSheet({ l, visible, onClose, answer }: { l: Lead; visible: b
       init={{ durationMin: scheduleSettingsOf(db.company).inspectionMin, techId: initialTech, propertyId: l.propertyId }}
       onSave={(v) => {
         const visitId = uid();
-        const undo = store.bookLead(l.id, { ...v, visitId }, answer);
-        toast.show(q(t("lead.book.saved", { date: day(v.start), time: time(v.start) })), undo);
-        return visitId;
+        const book = (a?: LeadClientAnswer) => {
+          const undo = store.bookLead(l.id, { ...v, visitId }, a);
+          // «не обслуживаем» set while the form was open: nothing is booked
+          if (undo === NO_UNDO && a && "link" in a) return toast.show(t("leadMatch.refused")), null;
+          toast.show(q(t("lead.book.saved", { date: day(v.start), time: time(v.start) })), undo);
+          return visitId;
+        };
+        return unsure?.(book) ? null : book(answer);
       }}
     />
   );

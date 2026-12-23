@@ -21,7 +21,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { initialsOf } from "@/ui/peopleFieldRule";
 
-export type LeadMatchResult = { go: true; answer?: LeadClientAnswer } | { go: false; /** the reason and its «Вернуть» are on a toast already */ said?: true };
+export type LeadMatchResult = { go: true; answer?: LeadClientAnswer } | { go: false; /** the reason and its «Вернуть» are on a toast already */ said?: true; /** the screen has gone with the question open («Назад» of the browser): go nowhere from here */ gone?: true };
 
 /** «Тот же телефон · другое имя»: why this client is shown */
 export function matchSigns(f: FoundClient, t: (k: DictKey) => string): string {
@@ -70,7 +70,7 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
     r?.(result.current);
   }, []);
   useEffect(() => () => {
-    resolver.current?.({ go: false });
+    resolver.current?.({ go: false, gone: true });
     resolver.current = null;
   }, []);
   const ask = useCallback((leadId: string, not: readonly string[] = []): Promise<LeadMatchResult> => {
@@ -99,6 +99,9 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
     if (undo !== NO_UNDO) toast.show(t("leadMatch.stopped", { name: c.name }), undo);
     close({ go: false, said: true });
   };
+  const pickNew = () => {
+    if (open && visible) close({ go: true, answer: { not: [...open.not, ...open.match.ask.map((f) => f.customer.id)] } });
+  };
   const sheet = (
     <Sheet visible={visible} onClose={() => close({ go: false })} onExited={settle} title={t("leadMatch.title")}>
       {open ? (
@@ -115,7 +118,7 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
             variant="secondary"
             full
             testID="lead-match-new"
-            onPress={() => visible && close({ go: true, answer: { not: [...open.not, ...open.match.ask.map((f) => f.customer.id)] } })}
+            onPress={pickNew}
           />
         </View>
       ) : null}

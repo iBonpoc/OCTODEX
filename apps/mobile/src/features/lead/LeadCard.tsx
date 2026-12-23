@@ -112,6 +112,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     setAnswer(r.answer);
     setSheet(next);
   };
+  /** a client came to the phone while the form was open: asked once more, then what was filled in is written with the answer */
+  const unsure = (write: (a?: LeadClientAnswer) => void): boolean => {
+    const not = answer && "not" in answer ? answer.not : [];
+    if (role === "tech" || (answer && "link" in answer) || leadClientMatch(db, l, not).act !== "ask") return false;
+    void match.ask(l.id, not).then((r) => { if (r.go) write(r.answer); });
+    return true;
+  };
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   // a form starts fresh at each opening — a counter that grows at the opening, not a key that flips at the close (#1163)
   const openCall = useOpening(sheet === "call");
@@ -464,7 +471,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       <ReplySheet leadId={sheet === "reply" ? l.id : null} onClose={() => setSheet(null)} />
       <CallResultSheet key={`call-${openCall}`} l={l} visible={sheet === "call"} onClose={() => setSheet(null)} onAnswered={() => (isOpenLead(l) ? setSheet("next") : undefined)} />
       <NextStepSheet office={office} l={l} visible={sheet === "next"} onClose={() => setSheet(null)} onBook={() => void withClient("book")} onEstimate={makeEstimate} onCloseLead={() => setSheet("close")} />
-      <BookSheet key={`book-${openBook}`} l={l} visible={sheet === "book"} onClose={() => setSheet(null)} answer={answer} />
+      <BookSheet key={`book-${openBook}`} l={l} visible={sheet === "book"} onClose={() => setSheet(null)} answer={answer} unsure={unsure} />
       {match.sheet}
       <SnoozeSheet key={`snooze-${openSnooze}`} l={l} visible={sheet === "snooze"} onClose={() => setSheet(null)} />
       <StatusSheet
@@ -488,8 +495,12 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           testID="lead-make-client"
           onPress={() => {
             const text = `${t("lead.wonManualNote")}: ${t(`lead.win.${winReason}` as DictKey)}${winText.trim() ? ` — ${winText.trim()}` : ""}`;
-            toast.show(q(t("lead.convertedToast", { name: l.name })), store.convertLead(l.id, text, answer));
+            const win = (a?: LeadClientAnswer) => {
+              const undo = store.convertLead(l.id, text, a);
+              toast.show(undo === NO_UNDO ? t("leadMatch.refused") : q(t("lead.convertedToast", { name: l.name })), undo === NO_UNDO ? undefined : undo);
+            };
             setSheet(null);
+            if (!unsure(win)) win(answer);
           }}
         />
       </Sheet>
@@ -593,8 +604,6 @@ function LeadDups({ l }: { l: Lead }) {
           lead={{ initials: initials(c.name) }}
           title={leadOfProspect(db, c) ? t("leadMatch.isLead", { name: c.name }) : t("lead.alreadyClient", { name: c.name })}
           subtitle={match.act === "link" && match.customer?.id === c.id ? t("lead.alreadyClientHint") : signsOf(c.id) ?? t("leadMatch.contact")}
-          status={{ status: "warn", label: t("proto.leads.dupSign") }}
-          statusBelow
           verb={thisIsHim(c)}
           onPress={() => router.push(`/client/${c.id}`)}
         />

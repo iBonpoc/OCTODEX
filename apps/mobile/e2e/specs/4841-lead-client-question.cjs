@@ -22,12 +22,10 @@ exports.run = async (h) => {
   h.expect(!!client && !!refused && !!lead, "the demo has two clients no lead calls from, and a lead without a client");
   /** the lead as it was, now calling from this client's phone under his own name */
   const seed = async (c, status) => {
-    await p.evaluate(([lid, phone, cid, st]) => {
-      const box = JSON.parse(localStorage.getItem("octo.db.v5"));
-      box.db.leads = box.db.leads.map((l) => (l.id === lid ? { ...l, name: "Zed Unrelated", phone, email: undefined, address: "77 Nowhere Rd", city: "Reno", state: "NV", zip: "89501", people: undefined, contacts: undefined, phone2: undefined } : l));
-      if (st) box.db.customers = box.db.customers.map((x) => (x.id === cid ? { ...x, status: st } : x));
-      localStorage.setItem("octo.db.v5", JSON.stringify(box));
-    }, [lead.id, c.phone, c.id, status ?? null]);
+    const box = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    box.db.leads = box.db.leads.map((l) => (l.id === lead.id ? { ...l, name: "Zed Unrelated", phone: c.phone, email: undefined, address: "77 Nowhere Rd", city: "Reno", state: "NV", zip: "89501", people: undefined, contacts: undefined, phone2: undefined } : l));
+    if (status) box.db.customers = box.db.customers.map((x) => (x.id === c.id ? { ...x, status } : x));
+    await h.seed("octo.db.v5", box);
     await h.go(`/lead/${lead.id}`);
   };
   const state = async () => {
@@ -60,6 +58,13 @@ exports.run = async (h) => {
   await p.waitForURL(new RegExp(`/lead/${lead.id}`), { timeout: 8000 });
   let s = await state();
   h.expect(!s.client && s.customers === n.customers && s.estimates === n.estimates, `closed: nothing written (${JSON.stringify(s)})`);
+
+  // the browser's «Назад» with the question open: one screen back, the lead — not two
+  await openEstimate();
+  await tid("lead-match").waitFor({ timeout: 8000 });
+  await p.goBack();
+  await tid("lead-new-estimate").waitFor({ timeout: 8000 });
+  h.expect(new URL(p.url()).pathname === `/lead/${lead.id}`, `«Назад»: still on the lead (${p.url()})`);
 
   // «Новый клиент»: the builder goes on; the draft keeps the answer — not asked again
   await openEstimate();

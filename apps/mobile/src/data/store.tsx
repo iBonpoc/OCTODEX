@@ -500,7 +500,7 @@ interface StoreCtx {
    */
   bookLead: (id: ID, at: BookAt, answer?: LeadClientAnswer) => Undo;
   /** #4841 «Это он»: a lead without a client goes to the chosen existing client (no new one); «Вернуть» takes it back */
-  linkLeadToClient: (leadId: ID, customerId: ID) => Undo;
+  linkLeadToClient: (leadId: ID, customerId: ID, byRule?: boolean) => Undo;
   /** the office cancels a visit before the tech is on site; S4a / S9a roll the lead / job back (docs/specs/03 §4) */
   cancelVisit: (id: ID, reason: CancelReason, text?: string) => Undo;
   /** #2066 «Клиента нет дома»: the visit's own tech (or the office), at the door — before the work; no undo after it is sent */
@@ -2045,13 +2045,17 @@ export function StoreProvider({
     if (!customer || l.customerId || role === "tech") return null;
     const own = clientPropertyFor(d, customer.id, l);
     if (own) return { customer, propertyId: own.id, property: undefined as Property | undefined };
-    const propertyId = want?.propertyId ?? uid();
+    const propertyId = freshId(d.properties, want?.propertyId);
     const property = { id: propertyId, customerId: customer.id, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 } as Property;
     return { customer, propertyId, property };
   };
 
-  /** #4841: an answer that cannot go on: the client chosen for an estimate / a visit / a win is marked «do not service» (the server refuses) */
-  const answerStops = (d: DB, answer?: LeadClientAnswer) => !!answer && "link" in answer && !canServe(d, answer.link);
+  /** the id asked for a record to be made — never one that is there already (a second card with the id of another client) */
+  const freshId = (rows: readonly { id: ID }[], want?: ID): ID => (want && !rows.some((x) => x.id === want) ? want : uid());
+  /** #4841: an answer that cannot go on: the client chosen for an estimate / a visit / a win is marked «do not service» (the server refuses),
+   *  or is not there any more (merged on another phone) — nothing is written, never a new client in his place */
+  const answerStops = (d: DB, answer?: LeadClientAnswer) =>
+    !!answer && "link" in answer && (!canServe(d, answer.link) || !d.customers.some((c) => c.id === answer.link && !c.mergedIntoId));
 
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
@@ -2061,7 +2065,7 @@ export function StoreProvider({
     const undoActive = mutate(
       "customer.status",
       (d) => ({ ...d, customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...c, status: "active" as const, statusReason: undefined } : c)) }),
-      { k: "customer.status", id: plan.customer.id, status: "active" },
+      { k: "customer.status", id: plan.customer.id, status: "active", from: "archived" },
     );
     return undoTogether([undoLink, undoActive]);
   };
@@ -2085,12 +2089,12 @@ export function StoreProvider({
   };
 
   /** #4841 «Это он»: a lead without a client goes to the chosen one (the card's button); the same link as the automatic one */
-  const linkLeadToClient = (leadId: ID, customerId: ID): Undo => {
+  const linkLeadToClient = (leadId: ID, customerId: ID, byRule = false): Undo => {
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return NO_UNDO;
     const plan = leadLinkPlan(d0, l, undefined, { link: customerId });
-    return plan ? writeLeadLink(l, plan, true) : NO_UNDO;
+    return plan ? writeLeadLink(l, plan, !byRule) : NO_UNDO;
   };
 
   /**
@@ -2109,7 +2113,7 @@ export function StoreProvider({
     // #4841: an existing client (the rule's or the person's choice) — no new prospect
     const link = leadLinkPlan(d0, l, want, answer);
     if (link) return link.property ? { pending: true, customerId: link.customer.id, propertyId: link.propertyId, customer: link.customer, property: link.property } : { pending: false, customerId: link.customer.id, propertyId: link.propertyId };
-    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
+    const ids = { customerId: freshId(d0.customers, want?.customerId), contactId: uid(), propertyId: freshId(d0.properties, want?.propertyId) };
     return { pending: true, customerId: ids.customerId, propertyId: ids.propertyId, ...leadProspect(l, ids, d0) };
   };
 
@@ -2126,7 +2130,7 @@ export function StoreProvider({
     // #4841: an existing client (the rule's or the person's choice) — the lead goes to it (one «Вернуть»), no second client
     const link = leadLinkPlan(d0, l, want, answer);
     if (link) return { customerId: link.customer.id, propertyId: link.propertyId, undo: writeLeadLink(l, link, !!answer && "link" in answer) };
-    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
+    const ids = { customerId: freshId(d0.customers, want?.customerId), contactId: uid(), propertyId: freshId(d0.properties, want?.propertyId) };
     const now = new Date().toISOString();
     const undo = mutate(
       "lead.prospect",

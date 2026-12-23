@@ -286,7 +286,7 @@ export type Op =
   | { k: "customer.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "lead.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "customer.tags"; id: string; tagIds: string[] }
-  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string }
+  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string; /** #4841: only from this status — «Это он» takes a client out of the archive, never a «do not service» set meanwhile */ from?: CustomerStatus }
   /** step 17 C3 (docs/specs/04 §13): everything of dropId moves to keepId (public.merge_customers; a repeat changes nothing) */
   | { k: "customer.merge"; keepId: string; dropId: string }
   /** «not a duplicate»: one more id on the card's list (public.mark_not_duplicate; never the whole list — two devices) */
@@ -1288,7 +1288,9 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       if (op.needCustomer) await createCustomer(c, op, "active");
       else await run(supabase.from("customers").update({ status: "active" }).eq("id", op.customerId).eq("status", "prospect"));
       await run(
-        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)"),
+        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
+          // #4841: a lead another phone has linked to someone else meanwhile stays his
+          .or(`customer_id.is.null,customer_id.eq.${op.customerId}`),
       );
       return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: op.customerId, body: op.note, visibility: "team" }));
     }
@@ -1320,8 +1322,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return savePeople("save_customer_people", { p_customer_id: op.id, p_people: op.people }, op.base);
     case "customer.tags":
       return run(supabase.rpc("set_customer_tags", { p_customer_id: op.id, p_tag_ids: op.tagIds }));
-    case "customer.status":
-      return run(supabase.from("customers").update({ status: op.status, do_not_service_reason: op.status === "do_not_service" ? op.reason || "—" : null }).eq("id", op.id));
+    case "customer.status": {
+      const set = supabase.from("customers").update({ status: op.status, do_not_service_reason: op.status === "do_not_service" ? op.reason || "—" : null }).eq("id", op.id);
+      return run(op.from ? set.eq("status", op.from) : set);
+    }
     case "customer.merge":
       return run(supabase.rpc("merge_customers", { p_keep: op.keepId, p_drop: op.dropId }));
     case "customer.notDup":

@@ -435,6 +435,50 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       expect(x.d().visits.length).toBe(visits);
       expect(x.d().customers.length).toBe(x.n);
     });
+    it("an id that is already somebody's is never given to a new client or property", async () => {
+      const r = await demo();
+      const x = await unsure(r);
+      const p0 = x.d().properties.find((p) => p.customerId === x.client.id)!;
+      call(r, "updateLead", x.lead.id, { address: "77 Nowhere Rd", city: "Reno", zip: "89501" });
+      await settle();
+      const want = { customerId: x.client.id, propertyId: p0.id };
+      const a = call(r, "leadEstimateTarget", x.lead.id, want, { link: x.client.id }) as { propertyId: string; undo: () => unknown };
+      await settle();
+      expect(a.propertyId).not.toBe(p0.id);
+      a.undo();
+      await settle();
+      const b = call(r, "leadEstimateTarget", x.lead.id, want, { not: [x.client.id] }) as { customerId: string; propertyId: string };
+      await settle();
+      expect(b.customerId).not.toBe(x.client.id);
+      for (const rows of [x.d().customers, x.d().properties]) expect(new Set(rows.map((y) => y.id)).size).toBe(rows.length);
+    });
+    it("the client chosen is gone (merged on another phone): nothing is written, never a new one in his place", async () => {
+      const r = await demo();
+      const x = await unsure(r);
+      expect(call(r, "leadEstimateTarget", x.lead.id, undefined, { link: "gone" })).toBeNull();
+      call(r, "convertLead", x.lead.id, "Signed (test)", { link: "gone" });
+      await settle();
+      expect(x.d().customers.length).toBe(x.n);
+      expect(x.of().status).not.toBe("won");
+    });
+    it("signed in, «Это он» for an archived client: the link by hand, then «active» only from the archive", async () => {
+      const seed = makeSeed();
+      const client = seed.customers.find((c) => c.phone && !c.mergedIntoId)!;
+      client.status = "archived";
+      const lead = seed.leads.find((l) => !l.customerId && l.status !== "won")!;
+      Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+      const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+      await settle();
+      server.loads.splice(0).forEach((y) => y.resolve(seed));
+      await settle();
+      call(r, "linkLeadToClient", lead.id, client.id);
+      await settle();
+      const raw = storage.get("octo.outbox.v1")!;
+      expect(raw.indexOf('"k":"lead.link"')).toBeGreaterThan(-1);
+      expect(raw.indexOf('"k":"customer.status"')).toBeGreaterThan(raw.indexOf('"k":"lead.link"'));
+      expect(raw).toMatch(/"byHand":true/);
+      expect(raw).toMatch(/"status":"active","from":"archived"/);
+    });
     it("two leads of one person: the second goes to the first one's prospect; «Вернуть» of the first then takes nothing from under it", async () => {
       const r = await demo();
       const d = () => valueOf(r).db;

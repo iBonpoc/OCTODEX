@@ -511,6 +511,8 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   if (e) target = { customerId: e.customerId, propertyId: e.propertyId, undo: NO_UNDO, ...(e.leadId ? { leadId: e.leadId } : {}) };
   if (!target && x.m.leadId && db.leads.some((l) => l.id === x.m.leadId)) {
     const t = store.leadEstimateTarget(x.m.leadId, undefined, x.answer);
+    // #4841: the client the person chose cannot be used any more — stop, never the client of the measurement's address instead
+    if (!t && x.answer) return { ok: false, reason: "noClient" };
     // #4684 («Мост №4», iPhone 18.12: the route of the estimate led to the client's address, the measurement was at another): the
     // core gives the lead's property, else the client's FIRST one; a measurement drawn at another property of that client puts its
     // estimate there. A property of another client is never taken
