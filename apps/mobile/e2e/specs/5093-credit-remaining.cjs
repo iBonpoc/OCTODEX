@@ -130,6 +130,28 @@ exports.run = async (h) => {
   has(await flat("job-now"), ["$100.49", "Оплачено $100.50", "Переплата клиента +$1.49", "Остаток $1.48", "Клиенту причитается $1.49"], "cents, the head");
   await h.shot("cents-head");
 
+  // #5122 (money review): the job is paid off, the client owes on another invoice — the card turns to «К оплате» and still says
+  // what the client is owed; a due invoice of a deal this person does not see is «—», never a sum
+  const d = seeded(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), "own");
+  d.db.jobs = d.db.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: 280000, moneyHidden: false } : j));
+  d.db.invoices = d.db.invoices.map((i) => (i.id === "i5" ? { ...i, totalCents: 330000, paidCents: 330000 } : i));
+  d.db.payments = d.db.payments.map((x) => (x.id === "pay5" ? { ...x, amountCents: 330000 } : x));
+  const i5 = d.db.invoices.find((i) => i.id === "i5");
+  d.db.invoices.push({ ...i5, id: "i-5122", number: "INV-5122", jobId: undefined, estimateId: undefined, totalCents: 20000, paidCents: 0, creditedCents: 0, dueDate: "2099-01-01", status: "sent" });
+  await h.seed(KEY, d);
+  await h.go("/client/c1");
+  has(await flat("client-sum-figure"), ["$200"], "paid off job, another invoice due");
+  has(await flat("client-sum"), ["К оплате", "Клиенту причитается $500"], "paid off job, another invoice due");
+  await h.shot("due-owed-client");
+  d.db.invoices = d.db.invoices.map((i) => (i.id === "i-5122" ? { ...i, jobId: "j8" } : i));
+  d.db.jobs = d.db.jobs.map((j) => (j.id === "j8" ? { ...j, moneyHidden: true } : j));
+  await h.seed(KEY, d);
+  await h.seed("octo.role.v1", "sales");
+  await h.go("/client/c1");
+  const hiddenDue = await flat("client-sum");
+  h.expect(hiddenDue.includes("—") && !hiddenDue.includes("$200"), `the due invoice of another's deal: no sum (${hiddenDue})`);
+  await h.seed("octo.role.v1", "director");
+
   // the rights: the tech reads no credit notes — no statement on the approved estimate; another person's deal — no job money by a change order
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/e5");

@@ -247,7 +247,8 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
                   subtitle={debtSubtitle(inv, findJob(db, inv.jobId)?.title, t)}
                   subtitleLines={2}
                   // #5053: the last reminder stands right here — without it the client is reminded twice
-                  extra={when || undefined}
+                  // the whole line: cut, it lost the date of the overdue and the reminder
+                  lines={when ? [{ text: when, wrap: true }] : undefined}
                   figureRight
                   // whole dollars on an overview (rule 31); less than a dollar keeps its cents
                   value={cashOr(hidden, owesCents, owesCents < 100 ? money : moneyWhole)}
@@ -341,6 +342,11 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
   const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: r.invoices }) : null;
   const x = exact ? wholeFigures(exact) : null;
   const nameOf = (j: Job) => r.estimates.find((e) => e.id === j.estimateId)?.title || j.title || j.number || "";
+  // what the client is owed by the job's credit notes: said whether the card shows the job's figure or the debt (#5093, #5122)
+  const owedWords = () => {
+    const owed = x ? owedByJob({ ...db, invoices: r.invoices }, job!) : null;
+    return owed && owed.cents > 0 ? `${t(owed.word)} ${(x!.exact ? money : moneyWhole)(owed.cents)}` : undefined;
+  };
   // the card opens the job it speaks of
   let opens: Job | undefined;
   if (x && !(x.remaining === 0 && f.m.owesCents > 0)) {
@@ -355,13 +361,15 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
       : t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: m(x.contract) });
     // #5093: with a credit — the sum − paid − credit = left; what the client is owed — a line under the figures
     aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...(x.credit ? [`${t(creditWord(x.credit, "office"))} ${creditText(x.credit, m)}`] : [])];
-    const owed = owedByJob({ ...db, invoices: r.invoices }, job!);
-    note = owed.cents > 0 ? `${t(owed.word)} ${m(owed.cents)}` : undefined;
+    note = owedWords();
   } else if (office && f.m.owesCents > 0) {
     const jobId = dueJobOf(unpaidInvoices(r.invoices).map((u) => u.invoice));
     opens = r.jobs.find((j) => j.id === jobId);
     label = opens ? t("c5105.dueJob", { job: nameOf(opens) }) : t("c5105.due");
-    figure = f.m.owesCents < 100 ? money(f.m.owesCents) : moneyWhole(f.m.owesCents);
+    // the same rule as «Долг всего»: a deal whose sums this person does not see — «—»
+    const hidden = !!clientDebt(r.invoices, undefined, (i) => foreignJob(db, i.jobId))?.totalHidden;
+    figure = cashOr(hidden, f.m.owesCents, f.m.owesCents < 100 ? money : moneyWhole);
+    note = owedWords();
   }
   const late = showOverdue && office && f.overdue && figure ? f.overdue : null;
   const lateWord = late ? t("card.sign.overdueDays", { d: late.days }) : undefined;
