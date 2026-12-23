@@ -25,7 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space, z } from "@octo/design-tokens";
-import { dissolveIn, dissolveOut } from "./dissolve";
+import { dissolveOut, useReducedFadeIn } from "./dissolve";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
@@ -179,6 +179,7 @@ export function Menu<K extends string>({
   const last = useRef(anchor);
   if (anchor) last.current = anchor;
   const at = anchor ?? last.current;
+  const fadeIn = useReducedFadeIn(visible && !!anchor);
   if (!at) return null;
   const open = visible && !!anchor;
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
@@ -215,9 +216,9 @@ export function Menu<K extends string>({
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={title ?? a11yLabel ?? ""} />
       <Animated.View
         // reduced motion: it dissolves in and goes at once — a menu on its way out would still be there for the next press (§14.4)
-        entering={dissolveIn(reduce)}
+        entering={reduce ? undefined : FadeIn.duration(motion.durFast)}
         exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
-        style={fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }}
+        style={[fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }, fadeIn]}
         accessibilityRole="menu"
       >
         <Glass strong style={{ borderRadius: radius.inner, paddingVertical: space[2] }}>

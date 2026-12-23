@@ -8,29 +8,30 @@ import { describe, expect, it, vi } from "vitest";
 import { motion } from "@octo/design-tokens";
 import { segmentMove } from "../src/ui/segmentMove";
 
-vi.mock("react-native-reanimated", () => {
-  const fade = () => ({ duration: (ms: number) => ({ reduceMotion: (r: string) => ({ ms, r }) }) });
-  return { FadeIn: fade(), FadeOut: fade(), ReduceMotion: { Never: "never", System: "system" } };
-});
+vi.mock("react-native-reanimated", () => ({ FadeOut: { duration: (ms: number) => ({ reduceMotion: (r: string) => ({ ms, r }) }) }, ReduceMotion: { Never: "never", System: "system" } }));
 
 const SRC = join(__dirname, "../src");
 const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : /\.tsx?$/.test(n) ? [join(dir, n)] : []));
 
 describe("reduced motion keeps the dissolve (DS §14.5)", () => {
-  it("a dissolve is never skipped by the system setting, and is durFast with reduced motion", async () => {
-    const { dissolveIn, dissolveOut } = await import("../src/ui/dissolve");
-    expect(dissolveIn(false, motion.durBase)).toEqual({ ms: motion.durBase, r: "never" });
-    expect(dissolveIn(true, motion.durBase)).toEqual({ ms: motion.durFast, r: "never" });
+  it("the toast's way out is not skipped by the system setting", async () => {
+    const { dissolveOut } = await import("../src/ui/dissolve");
     expect(dissolveOut()).toEqual({ ms: motion.durFast, r: "never" });
   });
+  // a shared value, not a layout animation: on the web an entering one keeps its layer hidden for the first frame
+  it("the menus, the question's ground, the drawer and the input window dissolve in with reduced motion", () => {
+    for (const f of ["ui/overlays.tsx", "ui/confirmDialog.tsx", "nav/NavMenu.tsx", "modules/gutters/draw/InputWindow.tsx"]) expect(readFileSync(join(SRC, f), "utf8"), f).toMatch(/= useReducedFadeIn\(/);
+  });
   it("the toast goes out by a dissolve also with reduced motion", () => expect(readFileSync(join(SRC, "ui/overlays.tsx"), "utf8")).toMatch(/testID="toast"\s+exiting=\{dissolveOut\(\)\}/));
-  it("no fade is switched off by «reduced motion» (the way in of the menus, the question's ground, the drawer, the input window; the toast's way out)", () => {
+  it("no other fade is switched off by «reduced motion»", () => {
     // ui/surfaces.tsx is another direction's file: listed in #5132, not changed here
     const left = ["ui/surfaces.tsx"];
     // DS §14.2: with reduced motion the question goes at once — the answer is not waited for
     const bad = files(SRC)
       .filter((f) => !left.some((l) => f.endsWith(l)))
       .flatMap((f) => (readFileSync(f, "utf8").match(/(entering|exiting)=\{reduce \? undefined : Fade(In|Out)[^}]*\}/g) ?? []).map((m) => `${f.slice(SRC.length + 1)}: ${m}`))
+      // the way in of these layers dissolves by useReducedFadeIn (above)
+      .filter((m) => !/^(ui\/(confirmDialog|overlays)|nav\/NavMenu|modules\/gutters\/draw\/InputWindow)\.tsx: entering=\{reduce \? undefined : FadeIn\.duration\(motion\.dur(Fast|Base)\)\}/.test(m))
       // a layer over the screen (the question, a menu, the drawer, the input window) goes at once with reduced motion: leaving, it would take the next press (DS §14.4)
       .filter((m) => !/^(ui\/(confirmDialog|overlays)|nav\/NavMenu|modules\/gutters\/draw\/InputWindow)\.tsx: exiting=\{reduce \? undefined : FadeOut\.duration\(motion\.durFast\)\}/.test(m))
       // the sheet's ground: with reduced motion it dissolves together with the sheet (scrimFollow), its own FadeIn is off
