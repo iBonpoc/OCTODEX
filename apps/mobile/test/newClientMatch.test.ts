@@ -50,7 +50,7 @@ describe("«Тот же клиент»", () => {
     expect(plan({ city: "Pasadena" }, { goes: true })).toMatchObject({ propertyId: "p1", add: undefined, left: [] });
     // another city: never his first address in silence — a new one for the estimate; his card only opens, the city is named
     expect(plan({ city: "Reno, NV 89501" }, { goes: true })).toMatchObject({ propertyId: undefined, add: { address: "", city: "Reno, NV 89501" }, left: [] });
-    expect(plan({ city: "Reno, NV 89501" })).toMatchObject({ add: undefined, left: ["Reno, NV 89501"] });
+    expect(plan({ city: "Reno, NV 89501" })).toMatchObject({ add: undefined, left: ["Reno"] });
     expect(plan({ city: "Glendale" }, { goes: true, db: base(db.customers, [oak, p("p2", "a", "9 Elm St", "Glendale", "91204")]) })).toMatchObject({ propertyId: "p2", left: [] });
     expect(plan({ city: "Pasadena" }, { goes: true, db: base(db.customers) })).toMatchObject({ propertyId: undefined, add: { address: "", city: "Pasadena" } });
     expect(plan({ city: "Pasadena" }, { db: base(db.customers) }).add).toBeUndefined();

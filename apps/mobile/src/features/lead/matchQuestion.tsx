@@ -35,7 +35,7 @@ export function matchSigns(f: FoundClient, t: (k: DictKey) => string, said: read
  * seen whole. `note` — instead of who he is. `whole` — the question's card: nothing is cut, each thing on a line of its own. What a tech
  * may not read of the client is not here (matchFacts).
  */
-export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole, said, tail, pickA11y }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean; /** the signs the sentence over the card has said already */ said?: readonly MatchSign[]; /** #5119: what the answer does with the typed data — the last lines of the question's card */ tail?: readonly string[]; /** what «Тот же клиент» is to a screen reader; none — «link the lead» */ pickA11y?: string }) {
+export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole, said, pickA11y }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean; /** the signs the sentence over the card has said already */ said?: readonly MatchSign[]; /** what «Тот же клиент» is to a screen reader; none — «link the lead» */ pickA11y?: string }) {
   const { db, role, mode } = useStore();
   const { t } = useI18n();
   const c = f.customer;
@@ -59,7 +59,7 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole,
       subtitle={full ? undefined : (explain[0] ?? matched)}
       extraStatus={refused ? { status: "bad", label: t("client.st.doNotService") } : archived ? { status: "neutral", label: t("client.st.archived") } : undefined}
       whole={full}
-      lines={full ? told([...explain, matched, ...who, ...(tail ?? [])]).map((text) => ({ text })) : undefined}
+      lines={full ? told([...explain, matched, ...who]).map((text) => ({ text })) : undefined}
       extra={(full ? "" : explain.length ? matched : who.join(" · ")) || undefined}
       verb={onPick ? { label: t("lead.thisIsHim"), a11y: pickA11y ?? t("lead.thisIsHimA11y", { name: c.name }), testID: pickID ?? `${testID}-pick`, onPress: onPick } : undefined}
       onPress={open}
@@ -80,7 +80,7 @@ export interface MatchRule<S, R> {
   pick: (s: S, c: Customer) => R | undefined | Promise<R | undefined>;
   /** «Новый клиент»: `not` — everyone the person has said «no» to */
   pickNew: (s: S, not: string[]) => R;
-  /** the last lines of a client's card */
+  /** what «Тот же клиент» does with the typed data: said under his card, never among his own facts (#5199) */
   tail?: (s: S, c: Customer) => readonly string[];
   /** «Тот же клиент» for a screen reader; none — «link the lead to …» */
   pickA11y?: (c: Customer) => string;
@@ -174,6 +174,10 @@ export function useMatchQuestion<S, R>(rule: MatchRule<S, R>) {
   const found = open?.found ?? [];
   const only = matchAnswers(found.length) === "pair" ? found[0] : undefined;
   const why = open ? rule.why(open.about, found) : undefined;
+  const tailOf = (f: FoundClient) => (open && rule.tail?.(open.about, f.customer)) || [];
+  const row = (f: FoundClient) => (
+    <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={why!.said} pickA11y={rule.pickA11y?.(f.customer)} onPick={only ? undefined : () => void pick(f)} onOpen={() => look(f)} />
+  );
   const sheet = (
     <Sheet visible={visible} onClose={() => close(rule.closed)} onExited={settle} title={t("leadMatch.title")}>
       {open ? (
@@ -181,11 +185,21 @@ export function useMatchQuestion<S, R>(rule: MatchRule<S, R>) {
           <View testID="lead-match-why">
             <T v="body">{why!.text}</T>
           </View>
-          <ListGroup separate>
-            {found.map((f) => (
-              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={why!.said} tail={rule.tail?.(open.about, f.customer)} pickA11y={rule.pickA11y?.(f.customer)} onPick={only ? undefined : () => void pick(f)} onOpen={() => look(f)} />
-            ))}
-          </ListGroup>
+          {found.some((f) => tailOf(f).length) ? (
+            // each client's own consequences stand right under his card
+            found.map((f) => (
+              <View key={f.customer.id} style={{ gap: space[2] }}>
+                <ListGroup separate>{row(f)}</ListGroup>
+                {tailOf(f).length ? (
+                  <View testID={`lead-match-${f.customer.id}-tail`}>
+                    {tailOf(f).map((x) => <T key={x} v="body" tone="mut">{x}</T>)}
+                  </View>
+                ) : null}
+              </View>
+            ))
+          ) : (
+            <ListGroup separate>{found.map(row)}</ListGroup>
+          )}
           {only ? (
             // DS §7.3 «Решение в шторке — одна пара»: one client found — the two answers stand together under his card
             <ButtonPair

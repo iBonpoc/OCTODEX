@@ -61,7 +61,8 @@ exports.run = async (h) => {
   await create();
   await tid("lead-match").waitFor({ timeout: 8000 });
   const text = await tid("lead-match").innerText();
-  for (const want of ["Такой телефон уже есть у клиента ниже", client.name, "«Тот же клиент» добавит адрес: 77 Nowhere Rd, Reno, NV 89501", "Не добавим клиенту: zed@example.com", "Тот же клиент", "Новый клиент"]) h.expect(text.includes(want), `С8: «${want}» (${text})`);
+  for (const want of ["Такой телефон уже есть у клиента ниже", client.name, "Добавим ему адрес: 77 Nowhere Rd, Reno", "Не перенесём: zed@example.com", "Тот же клиент", "Новый клиент"]) h.expect(text.includes(want), `С8: «${want}» (${text})`);
+  h.expect(!/Nowhere|zed@/.test(await tid(`lead-match-${client.id}`).innerText()), "С8: what the answer does is not among the client's own lines");
   h.expect(!/лид/i.test(text.split(client.name)[0]), "С8: the question does not speak of a lead");
   await shot("question");
   await tid("sheet-close").click();
@@ -122,6 +123,8 @@ exports.run = async (h) => {
   await create();
   await tid(`lead-match-${client.id}-pick`).waitFor({ timeout: 8000 });
   h.expect((await tid("lead-match").innerText()).includes("Two invoices unpaid."), "С11: the reason is said");
+  const tail = await tid(`lead-match-${client.id}-tail`).innerText();
+  h.expect(tail === "Не перенесём: 77 Nowhere Rd, Reno", `С11: «do not service» — only what is left out (${tail})`);
   await shot("refused");
   await tid(`lead-match-${client.id}-pick`).click();
   await onClient();

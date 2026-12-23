@@ -10,7 +10,7 @@ import type { DB, ID } from "@/data/types";
 import { uid } from "@/features/estimateDoc";
 import { matchReasonOf, reasonText } from "@/features/lead/matchReason";
 import { useMatchQuestion } from "@/features/lead/matchQuestion";
-import { newClientMatch, sameClientPlan, type TypedClient } from "@/features/newClientMatch";
+import { newClientMatch, sameClientPlan, shortPlace, type TypedClient } from "@/features/newClientMatch";
 import { useI18n, type DictKey } from "@/i18n";
 import { useToast } from "@/ui/overlays";
 
@@ -42,7 +42,7 @@ export function useNewClientMatch(): { ask: (who: TypedClient, goes: boolean) =>
     tail: ({ who, goes }, c) => {
       const plan = sameClientPlan(latest.current.db as DB, latest.current.role, who, c.id, goes);
       return [
-        ...(plan.add ? [t("newMatch.add", { address: [plan.add.address, plan.add.city].filter(Boolean).join(", ") })] : []),
+        ...(plan.add ? [t("newMatch.add", { address: shortPlace(plan.add) })] : []),
         ...(plan.left.length ? [t("newMatch.left", { list: plan.left.join(", ") })] : []),
       ];
     },

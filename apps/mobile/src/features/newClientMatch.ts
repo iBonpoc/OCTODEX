@@ -19,6 +19,9 @@ export function newClientMatch(db: DB, role: Role, who: TypedClient, not: readon
   return [...strong, ...both];
 }
 
+/** an address as the found client's card reads: the street and the city, without the state and the ZIP */
+export const shortPlace = (p: { address: string; city: string }): string => [p.address, p.city.split(",")[0]!.trim()].filter(Boolean).join(", ");
+
 export interface SameClientPlan {
   /** nothing new for him: the reason is said, nothing is written */
   stop?: "refused" | "gone";
@@ -74,7 +77,7 @@ export function sameClientPlan(db: DB, role: Role, who: TypedClient, customerId:
   const quiet = !goes && (!canServe(db, c.id) || !!leadOfProspect(db, c) || role === "tech");
   // his card only opens: a city alone is no address to keep, and one of several units needs no other
   const add = own || quiet || (!goes && (!typed.address || many)) ? undefined : typed;
-  if (!own && !many && !add && (typed.address || typed.city)) left.push([typed.address, typed.city].filter(Boolean).join(", "));
+  if (!own && !many && !add && (typed.address || typed.city)) left.push(shortPlace(typed));
   return { propertyId: own?.id, add, activate: c.status === "archived" && role !== "tech", left };
 }
 
