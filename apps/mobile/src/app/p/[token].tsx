@@ -144,8 +144,8 @@ function portalFail(t: (k: DictKey) => string, e: unknown): string {
 function WaitingPage({ shown, back }: { shown: boolean; back?: () => void }) {
   const { t } = useI18n();
   return (
-    <Screen title={t("portal.document")} back={back}>
-      {shown ? <Skeleton shape="page" label={t("portal.loading")} testID="portal-skeleton" /> : null}
+    <Screen testID="portal-waiting" title={t("portal.document")} back={back}>
+      {shown ? <Skeleton shape="page" label={t("brand.boot.loading")} testID="portal-skeleton" /> : null}
     </Screen>
   );
 }

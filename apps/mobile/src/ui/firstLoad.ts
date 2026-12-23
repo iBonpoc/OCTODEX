@@ -3,9 +3,9 @@
  * server not answered. Then a screen has nothing to show and must not say «пусто». The rule — `firstLoadRule.ts`.
  */
 import { useStore } from "@/data/store";
-import { firstLoadWaiting } from "./firstLoadRule";
+import { firstLoadRecords, firstLoadWaiting } from "./firstLoadRule";
 
 export function useFirstLoad(): boolean {
   const { mode, online, syncError, db } = useStore();
-  return firstLoadWaiting({ mode, online, failed: !!syncError, company: !!db.company, records: db.customers.length + db.leads.length + db.jobs.length + db.estimates.length });
+  return firstLoadWaiting({ mode, online, failed: !!syncError, company: !!db.company, records: firstLoadRecords(db) });
 }

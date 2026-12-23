@@ -6,3 +6,8 @@
 export function firstLoadWaiting(s: { mode: "demo" | "cloud"; online: boolean; failed: boolean; company: boolean; records: number }): boolean {
   return s.mode === "cloud" && s.online && !s.failed && !s.company && s.records === 0;
 }
+
+/** the records the phone can hold before the first read — made by hand, each is shown (a task, a visit too) */
+export function firstLoadRecords(db: Record<"customers" | "leads" | "jobs" | "estimates" | "tasks" | "visits", readonly unknown[]>): number {
+  return db.customers.length + db.leads.length + db.jobs.length + db.estimates.length + db.tasks.length + db.visits.length;
+}

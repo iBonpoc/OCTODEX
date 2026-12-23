@@ -52,7 +52,8 @@ export interface OverviewScreenProps {
 export function OverviewScreen(p: OverviewScreenProps) {
   // #4557 (DS §14.6): «Главная» reads the server on a pull (phones), as the lists
   const onRefresh = usePullRefresh();
-  // #5132 (DS §13): the company is not read yet on this device — a skeleton, never zero tiles and «настройте компанию»
+  // #5132 (DS §13): the company is not read yet on this device — a skeleton, never zero tiles and «настройте компанию»; its shape is
+  // the screen's: the technician's «Мой день» has the tasks block (`attention`), the office's «Главная» has not
   const { t } = useI18n();
   const firstLoad = useFirstLoad();
   const load = useSkeleton(firstLoad && !p.preview);
@@ -71,7 +72,7 @@ export function OverviewScreen(p: OverviewScreenProps) {
   const head = overviewHead(p.title, g);
   const avatar = g ? (g.onAvatar ? { initials: g.initials, onPress: g.onAvatar, label: g.avatarLabel, testID: "home-profile" } : null) : undefined;
   const body = load !== "content" ? (
-    load === "skeleton" ? <Skeleton shape="overview" label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} /> : null
+    load === "skeleton" ? <Skeleton shape={p.attention ? "day" : "overview"} label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} /> : null
   ) : (
     // DS §12.12 «Поля и ритм»: between blocks 20
     <View style={{ gap: rhythm.blockGap }}>

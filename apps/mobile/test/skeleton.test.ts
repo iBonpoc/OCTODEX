@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { motion } from "@octo/design-tokens";
-import { firstLoadWaiting } from "../src/ui/firstLoadRule";
+import { firstLoadRecords, firstLoadWaiting } from "../src/ui/firstLoadRule";
 import { skeletonStep } from "../src/ui/skeletonRules";
 
 const base = { delayMs: motion.spinnerDelayMs, minMs: motion.skeletonMinMs };
@@ -32,5 +32,15 @@ describe("#5132 the company's first read: only when there is nothing to show", (
     expect(firstLoadWaiting({ ...first, mode: "demo" })).toBe(false);
     expect(firstLoadWaiting({ ...first, online: false })).toBe(false);
     expect(firstLoadWaiting({ ...first, failed: true })).toBe(false);
+  });
+});
+
+describe("#5132 records made before the first read", () => {
+  const empty = { customers: [], leads: [], jobs: [], estimates: [], tasks: [], visits: [] };
+  it("an empty phone has none", () => expect(firstLoadRecords(empty)).toBe(0));
+  it.each(Object.keys(empty) as (keyof typeof empty)[])("%s counts — then it is shown, no skeleton", (k) => {
+    const records = firstLoadRecords({ ...empty, [k]: [{}] });
+    expect(records).toBe(1);
+    expect(firstLoadWaiting({ mode: "cloud", online: true, failed: false, company: false, records })).toBe(false);
   });
 });

@@ -3254,6 +3254,7 @@ export const en: Dict = {
   "ds.skel.hint": "While there is nothing to show: the company's first load, a page from the server. Data on the phone is never covered.",
   "ds.skel.list": "List",
   "ds.skel.overview": "Home",
+  "ds.skel.day": "Technician",
   "ds.skel.page": "Page",
   "ds.skel.replay": "Play: 0.3 s of nothing, then the skeleton",
   "ds.note.toast": "Toast",

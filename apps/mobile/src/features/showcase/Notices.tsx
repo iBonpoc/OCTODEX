@@ -60,7 +60,7 @@ export function NoticesSection() {
           <T v="caption">{pressed ? t("ds.state.pressed", { name: pressed }) : t("ds.hap.none")}</T>
         </View>
       </View>
-      {/* DS §13 «Скелетон» (#5132): the three shapes, and the live clock — 300 ms of nothing, then at least 500 ms */}
+      {/* DS §13 «Скелетон» (#5132): the shapes, and the live clock — 300 ms of nothing, then at least 500 ms */}
       <SkeletonSample />
       {/* DS Б9, §15.3 (#957): the screen's state — one banner, the tone's icon + words, one action; «✕» only on info */}
       {/* DS §13 «Экран сбоя» (#1555): what the root's ErrorBoundary draws when the app itself fails */}
@@ -249,6 +249,7 @@ function SkeletonSample() {
         items={[
           { key: "list", label: t("ds.skel.list") },
           { key: "overview", label: t("ds.skel.overview") },
+          { key: "day", label: t("ds.skel.day") },
           { key: "page", label: t("ds.skel.page") },
         ]}
       />
