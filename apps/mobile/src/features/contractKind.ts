@@ -134,6 +134,25 @@ export const creditWord = (cents: number, reader: "client" | "office", asked = f
 /** its sum with the sign of what it does to the rest: «+$500» — more is left to collect, «−$500» — less */
 export const creditText = (cents: number, money: (c: number) => string): string => `${cents < 0 ? "+" : "−"}${money(Math.abs(cents))}`;
 
+/**
+ * #5140, #5161: what stands between the job's sum and a final invoice — the contract's invoices sent before it and the credit: the notes
+ * bill the job back, so that much was billed again. One rule of the invoice's screen and its PDF: the job's sum − `prior` + `creditCents` =
+ * the invoice. Never more than what the rows lack: a note may answer an invoice sent after this final, which is not among its rows.
+ * Another kind of invoice is not «the rest of the job» — nothing. A role that does not read the notes must not call it (`seesJobMoney`).
+ */
+export function finalLess(d: Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes">, inv: Invoice, job: Pick<Job, "id" | "amountCents">): { prior: Invoice[]; creditCents: number } {
+  if (inv.kind !== "final" && inv.kind !== undefined) return { prior: [], creditCents: 0 };
+  const prior = contractInvoices(d, job.id).filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
+  return { prior, creditCents: billedAgainCents(job.amountCents, [...prior, inv], jobCreditCents(d, job.id)) };
+}
+
+/** #5161: how much of the credit notes the invoices billed again — by it Σ the contract's invoices is above the job's sum. The client's page
+ *  (/p/) says it under the job's sum: the sum + the credit = what was invoiced. Never more than the notes; a standalone invoice is outside */
+export function billedAgainCents(jobCents: number, invoices: readonly { kind?: string; totalCents: number }[], creditCents: number): number {
+  const over = sumCents([-jobCents, ...invoices.filter((i) => isContractKind(i.kind)).map((i) => i.totalCents)]);
+  return Math.max(0, Math.min(creditCents, over));
+}
+
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
   sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.taxCents));
