@@ -1,5 +1,5 @@
 /**
- * e2e 5124 — «Требует действия» of the office's Home, every view:
+ * e2e 5143 (#5124) — «Требует действия» of the office's Home, every view:
  * - the phone and the tablet: one card, «1 из N · дальше <имя>», the arrows go one by one and stop at the ends (no loop);
  *   the desktop: the first card and up to four more as rows, no arrows;
  * - «Все N» is the number «Разбор» counts;
