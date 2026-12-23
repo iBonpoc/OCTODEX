@@ -123,7 +123,8 @@ export function JobLinesBlock({ job }: { job: Job }) {
               />
             </View>
           ))}
-          {foreign ? null : (<>
+          {/* #5105: the technician reads the lines, never the job's totals */}
+          {foreign || store.role === "tech" ? null : (<>
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>
             <T v="body" tabular>{money(totals.subtotal)}</T>

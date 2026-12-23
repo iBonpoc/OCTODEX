@@ -50,6 +50,19 @@ export function expenseJobDefault(o: ReturnType<typeof expenseJobOptions>, today
   return first && o.jobs.some((j) => j.key === first) ? first : "none";
 }
 
+/**
+ * `?jobId=` — «＋ Расход» of a job's card (#5105): that job stands chosen, in the list though it has no visit today (without it the
+ * cost went to another job). Another person's deal, a job not on this phone and a subcontractor's job with no visit of his today —
+ * as with no `?jobId=`.
+ */
+export function expenseJobAsked(db: Pick<DB, "jobs" | "properties" | "customers">, options: ReturnType<typeof expenseJobOptions>, asked: string | undefined, sub: boolean): { options: ReturnType<typeof expenseJobOptions>; jobId?: ID } {
+  const job = db.jobs.find((j) => j.id === asked);
+  if (!job || job.moneyHidden) return { options };
+  if (options.jobs.some((j) => j.key === job.id)) return { options, jobId: job.id };
+  if (sub) return { options };
+  return { jobId: job.id, options: { ...options, jobs: [...expenseJobChoices(db, [{ jobId: job.id }]), ...options.jobs] } };
+}
+
 /** may this person start a new expense at all (a subcontractor: only with a job of his today) */
 export const canStartExpense = (o: { jobs: unknown[]; allowNone: boolean }) => o.allowNone || o.jobs.length > 0;
 

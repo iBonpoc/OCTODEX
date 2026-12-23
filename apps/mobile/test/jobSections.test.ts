@@ -23,5 +23,7 @@ describe("вкладки карточки работы (#5105)", () => {
     expect(jobShortLine(1, "1 выезд", [], "tile")).toBe("1 выезд");
     expect(jobShortLine(0, "0 выездов", [], "tile")).toBe("tile");
     expect(jobShortLine(0, "0 выездов", [])).toBeUndefined();
+    // every visit is over — no «Ближайший выезд» says the job's name, the tail stays here
+    expect(jobShortLine(2, "2 выезда", ["Alex Petrov"], "tile", false)).toBe("tile · 2 выезда · Alex");
   });
 });

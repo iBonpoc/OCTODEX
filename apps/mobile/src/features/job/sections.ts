@@ -18,9 +18,10 @@ export function jobSectionKeys(see: { sums: boolean; invoices: boolean; orders: 
   return (NOW as JobSectionKey[]).filter((k) => k !== "money" || see.sums || see.invoices || see.orders);
 }
 
-/** «2 выезда · Alex, Dmitry» (the first names, each once); no visit yet — the tail of the job's name, so it is not lost */
-export function jobShortLine(visits: number, visitsWord: string, names: readonly string[], titleRest?: string): string | undefined {
+/** «2 выезда · Alex, Dmitry» (the first names, each once); with no visit ahead (`ahead` false, or none at all) nothing else on «Обзор»
+ *  says the tail of the job's name — it stands here, so it is not lost */
+export function jobShortLine(visits: number, visitsWord: string, names: readonly string[], titleRest?: string, ahead = true): string | undefined {
   if (!visits) return titleRest;
   const who = [...new Set(names.map((n) => n.trim().split(/\s+/)[0]).filter(Boolean))].join(", ");
-  return [visitsWord, who].filter(Boolean).join(" · ");
+  return [ahead ? undefined : titleRest, visitsWord, who].filter(Boolean).join(" · ");
 }

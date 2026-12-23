@@ -377,6 +377,7 @@ export default function JobScreen() {
     ...modules.map((a) => ({ key: `module:${a.module}:${a.id}`, label: t(a.labelKey), icon: a.icon, testID: `module-${a.module}-${a.id}` })),
   ];
   const create = { a11y: `${t("proto.job.create")}: ${j.title}`, items: createItems };
+  const addExpense = () => router.push(`/expense/new?jobId=${j.id}`);
   const onCreate = (k: string) => {
     // #4140: my visit on site / at work — the camera at once, the shot into the visit (2 taps, the job stays); else as before
     if (k === "photo") {
@@ -389,6 +390,8 @@ export default function JobScreen() {
     const a = modules.find((x) => `module:${x.module}:${x.id}` === k);
     if (a) return router.push(a.href as Href);
     const m = makes.find((x) => x.id === k);
+    // the cost of this job, not of the first visit today
+    if (m?.id === "expense") return addExpense();
     if (m?.href) router.push(m.href as never);
     else if (m?.act === "changeOrder") setChangeOrderOpen(true);
   };
@@ -513,7 +516,7 @@ export default function JobScreen() {
     { icon: "doc" as const, label: t("wo.title"), a11y: t("wo.title"), onPress: () => void workOrder(), testID: "job-pdf" },
   ];
   // under the name one short line — «2 выезда · Alex» (the status stands in the kind line over it)
-  const fact = jobShortLine(visits.length, tn("px1.visitsN" as never, visits.length, { n: visits.length }), crew, headRest);
+  const fact = jobShortLine(visits.length, tn("px1.visitsN" as never, visits.length, { n: visits.length }), crew, headRest, !!next);
   const words: RowWords = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso) => day(iso), time };
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
@@ -619,6 +622,7 @@ export default function JobScreen() {
   ) : null;
   /** the detailed row of a visit, as in every list (features/recordRows) */
   const visitLine = (v: Visit, testID: string) => <GroupRow key={v.id} testID={testID} {...visitRow(db, v, words, visitDueCents(db, v))} onPress={() => openVisit(v.id)} />;
+  const profitWords = `${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`;
   const overview = (
     <>
       {foreign ? <View testID="job-foreign"><StatusNote tone="info">{t("foreign.note")}</StatusNote></View> : null}
@@ -634,7 +638,7 @@ export default function JobScreen() {
       {/* #4259: «Связано», the team and «Тип работы · Метки · Направление» are in «⌄» (one panel on every object) */}
       {showMoney && (j.amountCents > 0 || expenses.length > 0) ? (
         <ListGroup separate testID="job-facts">
-          <GroupRow testID="job-profit" title={t("proto.job.profitNow")} value={`${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`} chevron onPress={() => open("money")} />
+          <GroupRow testID="job-profit" title={t("proto.job.profitNow")} value={profitWords} chevron onPress={() => open("money")} />
         </ListGroup>
       ) : null}
       {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here */}
@@ -677,6 +681,12 @@ export default function JobScreen() {
   const ordersShown = (canEditOrders(store.role) && !db.purchaseOrdersLegacy) || orders.length > 0;
   const moneySection = (
     <>
+      {/* «Прибыль сейчас ›» of «Обзор» leads here: the profit stands first, the expenses it is made of — below */}
+      {showMoney && (j.amountCents > 0 || expenses.length > 0) ? (
+        <ListGroup separate testID="job-money-profit">
+          <GroupRow title={t("proto.job.profitNow")} value={profitWords} />
+        </ListGroup>
+      ) : null}
       {/* #4986 PR-3: another person's deal — its sums and invoices are not the salesman's (the server gives none; never «К оплате $0») */}
       {showMoney ? (
         <View style={{ gap: space[3] }} testID="job-money">
@@ -746,7 +756,7 @@ export default function JobScreen() {
             </ListGroup>
           ) : null}
           <View testID="job-add-expense">
-            <ActionRow label={t("c5105.expense")} icon="plus" onPress={() => router.push("/expense/new")} />
+            <ActionRow label={t("c5105.expense")} icon="plus" onPress={addExpense} />
           </View>
         </View>
       ) : null}
@@ -758,7 +768,18 @@ export default function JobScreen() {
     // the photos of the job's visits, shown only (they are taken on the visit)
     <PhotoStrip photos={photos} />
   ) : (
-    <Empty icon="camera" title={t("job6.noPhotos")} />
+    // rule 33: the way to a photo — the same action as «＋» (the visit's camera); with no visit to take it on, the visit first
+    <Empty
+      icon="camera"
+      title={t("job6.noPhotos")}
+      action={
+        photoTarget.to !== "photos" ? (
+          <Button testID="job-files-add" label={t("path.photoAdd")} icon="camera" size="sm" variant="secondary" onPress={() => onCreate("photo")} />
+        ) : canSchedule ? (
+          <Button testID="job-files-add" label={t("c5105.addVisit")} icon="plus" size="sm" variant="secondary" onPress={schedule} />
+        ) : undefined
+      }
+    />
   );
 
   const items = filterJobHistory(jobHistory(db, j.id, store.role), filter);
@@ -804,8 +825,15 @@ export default function JobScreen() {
     </>
   );
 
-  /* ---------- the strip: what the role sees (#5105: five words, no counts — all seen at 390) ---------- */
-  const keys = jobSectionKeys({ sums: showMoney, invoices: !foreign, orders: ordersShown });
+  /* ---------- the strip: what the role sees; the counts as before (job.jpg «Выезды 2», «Счета 1» — now on «Деньги») ---------- */
+  // without the sums «Деньги» is what there is to take, the invoices and the orders: none of them — no tab
+  const keys = jobSectionKeys({ sums: showMoney, invoices: !foreign && (invoices.length > 0 || payCents > 0), orders: ordersShown });
+  const counts: Partial<Record<JobSectionKey, number>> = {
+    visits: visits.length,
+    money: foreign ? 0 : invoices.filter((i) => i.status !== "void").length,
+    files: photos.length,
+    history: filterJobHistory(jobHistory(db, j.id, store.role), "note").length,
+  };
   const asked = jobSectionOf(tab);
   const current: JobSectionKey = keys.includes(asked) ? asked : "overview";
   const body = current === "visits" ? visitsSection : current === "money" ? moneySection : current === "files" ? photosSection : current === "history" ? historySection : overview;
@@ -859,7 +887,7 @@ export default function JobScreen() {
         cardBar={cardBar}
         summary={look === "line" ? undefined : summary}
         actions={acts}
-        sections={look === "line" ? [] : keys.map((k) => ({ key: k, label: t(SECTION_LABEL[k]) }))}
+        sections={look === "line" ? [] : keys.map((k) => ({ key: k, label: t(SECTION_LABEL[k]), count: counts[k] || undefined }))}
         section={current}
         onSection={open}
         sectionsLabel={t("proto.job.sections")}

@@ -1218,14 +1218,20 @@ export function Screen({
   // the header then folds whole and never stays half folded; a page that does not scroll stays as it was
   const [foldPad, setFoldPad] = useState(0);
   const foldPadNow = useRef(0);
+  /** the room as it is drawn now (the state), for measuring the page as it is drawn */
+  const foldPadDrawn = useRef(0);
+  foldPadDrawn.current = foldPad;
   const fitFold = () => {
-    const r = settles && !kb ? foldRoom(kind, contentH.current, viewH.current, foldPadNow.current) : 0;
+    // #5105: the web tells a new content size by the content's box only — the bottom bar's room (padding) coming later was not told,
+    // and a page a little longer than the screen stayed without its fold's room (the header half folded). Measured as drawn there
+    const drawn = Platform.OS === "web" ? (scrollRef.current as unknown as { getScrollableNode?: () => { firstElementChild?: { offsetHeight?: number } } | null } | null)?.getScrollableNode?.()?.firstElementChild?.offsetHeight : undefined;
+    const r = settles && !kb ? foldRoom(kind, drawn ?? contentH.current, viewH.current, drawn === undefined ? foldPadNow.current : foldPadDrawn.current) : 0;
     if (r === foldPadNow.current) return;
     foldPadNow.current = r;
     setFoldPad(r);
   };  // the keyboard takes the room back (its own bottom); it gone — the room is fitted again
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(fitFold, [kb, settles]);
+  useEffect(fitFold, [kb, settles, footH]);
 
   const ease = Easing.bezier(...motion.easeOut);
   useAnimatedReaction(

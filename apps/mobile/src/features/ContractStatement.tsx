@@ -50,13 +50,14 @@ export function ContractStatement({
   hideContract?: boolean;
   /** the screen has its own one main button (LAYOUT-RULES П2): «Выставить остаток» here is secondary */
   quiet?: boolean;
-  /** #5105, the job card's «Деньги»: the invoices first as the detailed rows of every list, under the screen's own title; the card
-   *  without «Остаток» — it is said once, in the sum's card over the tabs (and on the button that bills it) */
+  /** #5105, the job card's «Деньги»: the invoices first as the detailed rows of every list, under the screen's own title, their sums
+   *  to the cent; «Остаток» is not said a third time (the sum's card over the tabs, the button that bills it) — but where no button
+   *  says it to the cent, its row stays */
   split?: boolean;
 }) {
   const store = useStore();
   const { db } = store;
-  const { t, tn, money, moneyWhole, day, time } = useI18n();
+  const { t, tn, money, day, time } = useI18n();
   const toast = useToast();
   const [sheet, setSheet] = useState(false);
   const [mode, setMode] = useState<"pct" | "fixed">("pct");
@@ -129,6 +130,8 @@ export function ContractStatement({
     </View>
   );
 
+  // the button «Выставить остаток $…» says the rest itself
+  const buttonSays = !!split && canBill(store.role) && !hasFinal && st.toInvoice > 0 && st.toInvoice === st.remaining;
   const words = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso: string) => day(iso), time };
   const detailed =
     split && invoices.length ? (
@@ -136,7 +139,7 @@ export function ContractStatement({
         {invoices.map((i) => {
           const chip = invoiceChip(i);
           const what = [invoiceTitle(i, t), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : null].filter(Boolean).join(" · ");
-          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...invoiceRow(i, what, moneyWhole(i.totalCents), { status: chip.s, label: t(chip.l, chip.p) }, words)} onPress={() => router.push(`/invoice/${i.id}`)} />;
+          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...invoiceRow(i, what, money(i.totalCents), { status: chip.s, label: t(chip.l, chip.p) }, words)} onPress={() => router.push(`/invoice/${i.id}`)} />;
         })}
       </ListGroup>
     ) : null;
@@ -162,12 +165,12 @@ export function ContractStatement({
         {row(t("inv.paid"), st.paid, false, "statement-paid")}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
         {st.credit !== 0 ? row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit") : null}
-        {split ? null : <Divider />}
-        {split ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
+        {buttonSays ? null : <Divider />}
+        {buttonSays ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {/* what the client is owed by the credit notes: beside what is left, never out of it */}
         {owed.cents > 0 ? row(t(owed.word), owed.cents, false, "statement-owed") : null}
-        {/* #5105: on the job's «Деньги» the rest is not said a third time — the sum's card and the button say it */}
-        {st.toInvoice > 0 && !(split && (st.toInvoice === st.remaining || (canBill(store.role) && !hasFinal))) ? (
+        {/* #5105: said once — not under the button that says it, nor under «Остаток» of the same sum */}
+        {st.toInvoice > 0 && !(split && st.toInvoice === st.remaining) ? (
           <T v="caption" tone="mut">
             {t("inv.toInvoice", { amount: money(st.toInvoice) })}
           </T>

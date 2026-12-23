@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canStartExpense, expenseJobDefault, expenseJobOptions } from "../src/features/expenseJobs";
+import { canStartExpense, expenseJobDefault, expenseJobOptions, expenseJobAsked } from "../src/features/expenseJobs";
 import { expenseHolds } from "../src/features/expenseEdit";
 
 const db = {
@@ -61,5 +61,22 @@ describe("#5079: a salesman's expense is not lost on another person's deal", () 
     // …and the next tap does not record another job's cost as «Общий расход» by itself
     expect(read("new.tsx")).not.toMatch(/setJobId\("none"\)/);
     expect(read("[id].tsx")).toMatch(/if \(undo === NO_UNDO && !expenseHolds\(x, edit\)\) \{[\s\S]{0,160}exp\.foreignEditRefused[\s\S]{0,40}return;[\s\S]*exp\.edited/);
+  });
+});
+
+describe("расход из карточки работы: ?jobId= (#5105)", () => {
+  const db = { jobs: [{ id: "a", number: "JOB-1", title: "A" }, { id: "b", number: "JOB-2", title: "B" }, { id: "f", number: "JOB-3", title: "F", moneyHidden: true }], properties: [], customers: [] } as never;
+  const today = expenseJobOptions(db, [{ jobId: "a" }], false);
+  it("работа без выезда сегодня стоит в списке и выбрана", () => {
+    const r = expenseJobAsked(db, today, "b", false);
+    expect(r.jobId).toBe("b");
+    expect(r.options.jobs.map((j) => j.key)).toEqual(["b", "a"]);
+  });
+  it("чужая сделка, неизвестная работа и субподрядчик без выезда там — как без ?jobId=", () => {
+    for (const [id, sub] of [["f", false], ["zz", false], ["b", true], [undefined, false]] as const) {
+      const r = expenseJobAsked(db, today, id, sub);
+      expect(r.jobId).toBeUndefined();
+      expect(r.options).toBe(today);
+    }
   });
 });

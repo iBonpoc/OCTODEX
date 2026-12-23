@@ -75,7 +75,8 @@ function Tabs<K extends string>({
   const [offset, setOffset] = useState(0);
   const ready = Object.keys(boxes).length === items.length && view > 0;
   // #3060: room after the last tab, so the row can stop on a whole tab at its end too (no sliver «4» at the left edge)
-  const gapW = chips ? spaceHalf.tight : fit ? space[1] : space[2];
+  // `fit` with counts («Выезды 2», «Деньги 1»): five words still whole at 390 (#5105)
+  const gapW = chips ? spaceHalf.tight : fit ? spaceHalf.hair : space[2];
   const tail = ready ? tailRoom(items.map((it) => boxes[it.key]).filter((x): x is { x: number; w: number } => !!x), view) : 0;
 
   // the selected pill to the middle (a remembered tab past the edge comes into view too)

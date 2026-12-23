@@ -1,13 +1,13 @@
 import { useRequiredForm } from "@/ui/requiredForm";
 import { useRef, useState } from "react";
 import { Image, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { radius, space, component } from "@octo/design-tokens";
 import { expenseAmountCents } from "@/features/expenseAmount";
 import { useStore } from "@/data/store";
 import { NO_UNDO } from "@/data/undo";
-import { canStartExpense, expenseJobDefault, expenseJobOptions, myVisitsToday } from "@/features/expenseJobs";
+import { canStartExpense, expenseJobAsked, expenseJobDefault, expenseJobOptions, myVisitsToday } from "@/features/expenseJobs";
 import { meIsSub } from "@/nav/sections";
 import type { ExpenseCategory } from "@/data/types";
 import { useI18n } from "@/i18n";
@@ -32,8 +32,9 @@ export default function NewExpense() {
   const [category, setCategory] = useState<ExpenseCategory>("materials");
   const todays = myVisitsToday(db);
   // a subcontractor: only a job of his today, never «Общий расход» (Р-8a: the server refuses it)
-  const opts = expenseJobOptions(db, todays, meIsSub(db));
-  const [jobId, setJobId] = useState<string>(expenseJobDefault(opts, todays));
+  const asked = expenseJobAsked(db, expenseJobOptions(db, todays, meIsSub(db)), useLocalSearchParams<{ jobId?: string }>().jobId, meIsSub(db));
+  const opts = asked.options;
+  const [jobId, setJobId] = useState<string>(asked.jobId ?? expenseJobDefault(opts, todays));
   const can = canStartExpense(opts);
   // #1558: the receipt made anew, or (not made yet) its original kept on this phone only — «preparing»
   const [picked, setPicked] = useState<PickedPhoto | undefined>();
