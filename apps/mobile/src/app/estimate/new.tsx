@@ -755,6 +755,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       open: (id) => latest.current.openRow(id),
       close: () => void latest.current.leaveRow(),
       change: (id, patch) => latest.current.patchLine(id, patch),
+      // #5146: spent asks — the counter stays, so the next one is a new number
+      menuAsked: () => setMenuAsk((m) => ({ id: "", n: m.n })),
+      revealed: () => setRevealRow((r) => ({ id: "", n: r.n })),
       action: (id, a) => latest.current.rowAction(id, a),
       bad: (id, field, bad) => {
         if (bad) return void badFields.current.add(`${id}:${field}`);
@@ -876,7 +879,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // the line each banner showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
   const [probLast, setProbLast] = useState<Record<LineProblem, string | null>>({ noPrice: null, noCost: null });
   // the line the banner opened scrolls into view (the banner stands under the lines: on a phone the line may be off the screen)
-  const [revealRow, setRevealRow] = useState<{ id: string; n: number }>({ id: "", n: 0 });
+  const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost" }>({ id: "", n: 0 });
   const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
   const showProblem = (k: LineProblem) => {
     const next = nextProblem(problems[k], probLast[k], docOrder);
@@ -885,8 +888,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setProbLast((s) => ({ ...s, [k]: x.lineId }));
     if (x.optionIndex !== cur) setCur(x.optionIndex);
     setOpenId(x.lineId);
-    setFocusRow({ id: x.lineId, field: k === "noPrice" ? "price" : "cost" });
-    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1 }));
+    // #5146 п.9: not `focusRow` — the cursor at the mount started the keyboard together with the scroll; the row does both in turn
+    setFocusRow(null);
+    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1, field: k === "noPrice" ? "price" : "cost" }));
   };
   const problemBanner = (k: LineProblem) => {
     const n = problems[k].length;
@@ -1628,6 +1632,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     onTouchOpen={openId === r.line.id ? markTouchInOpen : undefined}
                     menuAsk={menuAsk.id === r.line.id ? menuAsk.n : 0}
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
+                    revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}
                     problemHints={!barShown}
                     stopNote={lineStop?.id === r.line.id ? lineStop.text : undefined}
