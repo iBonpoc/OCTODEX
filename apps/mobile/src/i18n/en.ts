@@ -7311,8 +7311,10 @@ export const en: Dict = {
   "helpscr.to.schedule": "Working hours and arrival window",
   // #5151 help links: where the «?» of a screen leads
   "helpscr.to.catalog": "Open Catalog",
-  "helpscr.to.companyProfile": "Fill in name and legal details",
-  "helpscr.to.home": "Open Home",
+  "helpscr.to.companyProfile": "Open Name and legal details",
+  "helpscr.to.markup": "Open the markup on materials",
+  "mod.gutters.help.toSettings": "Open Gutters settings",
+  "mod.gutters.help.toPrices": "Open Prices and price list",
   "helpscr.to.messages": "Open Messages",
   "helpscr.to.calls": "Open Calls",
   // #5126 «Требует внимания»

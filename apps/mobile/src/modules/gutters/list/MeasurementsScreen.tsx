@@ -168,7 +168,7 @@ export default function MeasurementsScreen() {
       back={asTab ? undefined : back}
       // DS §12.2: «?» first on the right of the header
       // #5151: «Где настроить» — the first of the module's own places this role may open (the tech has none: words only)
-      help={links[0] ? { body: t("mod.gutters.list.help"), to: { href: links[0].href as Href, label: t(links[0].labelKey) } } : t("mod.gutters.list.help")}
+      help={links[0] ? { body: t("mod.gutters.list.help"), to: { href: links[0].href as Href, label: t(links[0].id === "settings" ? "mod.gutters.help.toSettings" : "mod.gutters.help.toPrices") } } : t("mod.gutters.list.help")}
       // #4297: the trial is over — nothing is saved, so nothing new is started here (the drawing would be lost, rule 6); the banner
       // over the list says why and what to do
       right={

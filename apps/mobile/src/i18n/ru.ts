@@ -7312,8 +7312,10 @@ export const ru = {
   "helpscr.to.schedule": "Рабочие часы и окно прибытия",
   // #5151 help links: where the «?» of a screen leads
   "helpscr.to.catalog": "Открыть «Каталог»",
-  "helpscr.to.companyProfile": "Заполнить название и реквизиты",
-  "helpscr.to.home": "Открыть «Главную»",
+  "helpscr.to.companyProfile": "Открыть «Название и реквизиты»",
+  "helpscr.to.markup": "Открыть наценку на материалы",
+  "mod.gutters.help.toSettings": "Открыть настройки Gutters",
+  "mod.gutters.help.toPrices": "Открыть «Цены и прайс»",
   "helpscr.to.messages": "Открыть «Сообщения»",
   "helpscr.to.calls": "Открыть «Звонки»",
   // #5126 «Требует внимания»

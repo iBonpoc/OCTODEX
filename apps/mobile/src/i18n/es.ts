@@ -7311,8 +7311,10 @@ export const es: Dict = {
   "helpscr.to.schedule": "Horario laboral y ventana de llegada",
   // #5151 help links: where the «?» of a screen leads
   "helpscr.to.catalog": "Abrir Catálogo",
-  "helpscr.to.companyProfile": "Completar nombre y datos legales",
-  "helpscr.to.home": "Abrir Inicio",
+  "helpscr.to.companyProfile": "Abrir Nombre y datos legales",
+  "helpscr.to.markup": "Abrir el margen de materiales",
+  "mod.gutters.help.toSettings": "Abrir ajustes de Gutters",
+  "mod.gutters.help.toPrices": "Abrir Precios y lista de precios",
   "helpscr.to.messages": "Abrir Mensajes",
   "helpscr.to.calls": "Abrir Llamadas",
   // #5126 «Требует внимания»

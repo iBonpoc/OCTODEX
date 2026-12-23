@@ -24,12 +24,12 @@ exports.run = async (h) => {
     ["/jobs", "Открыть «Календарь»", "/plan"],
     ["/team", "Открыть «Календарь»", "/plan"],
     ["/money", "Открыть «Счета»", "/invoice"],
-    ["/catalog", "Изменить в настройках", "/company/documents"],
+    ["/catalog", "Открыть наценку на материалы", "/company/documents"],
     ["/purchase-orders", "Открыть «Работы»", "/jobs"],
     ["/suppliers", "Открыть «Каталог»", "/catalog"],
     ["/reports", "Открыть «Счета»", "/invoice"],
-    ["/company", "Заполнить название и реквизиты", "/company/profile"],
-    ["/triage", "Открыть «Главную»", "/today"],
+    ["/company", "Открыть «Название и реквизиты»", "/company/profile"],
+    ["/triage", "Открыть «Календарь»", "/plan"],
     ["/messages", "Открыть «Звонки»", "/calls"],
     ["/calls", "Открыть «Сообщения»", "/messages"],
   ];
@@ -38,8 +38,8 @@ exports.run = async (h) => {
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.getByTestId("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
-  await leads("/module/gutters/list", "Настройки", "/module/gutters/settings");
-  await leads("/module/gutters/settings", "Цены и прайс", "/module/gutters/prices");
+  await leads("/module/gutters/list", "Открыть настройки Gutters", "/module/gutters/settings");
+  await leads("/module/gutters/settings", "Открыть «Цены и прайс»", "/module/gutters/prices");
   await leads("/module/gutters/prices", "Открыть «Каталог»", "/catalog");
 
   // a technician: the catalog's «?» is words only — the company's settings are not his
@@ -47,6 +47,6 @@ exports.run = async (h) => {
   await h.go("/catalog");
   await openHelp();
   await h.sheet().getByText(/Услуги, работа, материалы и комплекты/).waitFor({ timeout: 5000 });
-  h.expect((await h.sheet().getByText("Изменить в настройках", { exact: true }).count()) === 0, "tech: no way to the company's settings from the catalog");
+  h.expect((await h.sheet().getByText("Открыть наценку на материалы", { exact: true }).count()) === 0, "tech: no way to the company's settings from the catalog");
   await h.shot("help-links");
 };

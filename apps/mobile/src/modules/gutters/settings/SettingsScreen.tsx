@@ -34,7 +34,7 @@ export default function GutterSettingsScreen() {
       title={t(k("title"))}
       back={back}
       subtitle={t("mod.gutters.title")}
-      help={prices ? { body: t(k("intro")), to: { href: prices.href as Href, label: t(prices.labelKey) } } : t(k("intro"))}
+      help={prices ? { body: t(k("intro")), to: { href: prices.href as Href, label: t("mod.gutters.help.toPrices") } } : t(k("intro"))}
       form
     >
       <SettingsBody s={s} testID="gset-screen">

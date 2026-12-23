@@ -177,7 +177,7 @@ describe("«?» реестр (#890): тексты на трёх языках, с
       ["reports", "/invoice", ["dispatcher", "director"]],
       ["company", "/company/profile", ["dispatcher", "director"]],
       ["companyPayments", "/payments", ["dispatcher", "director"]],
-      ["triage", "/today", ["dispatcher", "director", "sales"]],
+      ["triage", "/plan", ["dispatcher", "director", "sales"]],
       ["calls", "/messages", ["tech", "dispatcher", "director", "sales"]],
       ["messages", "/calls", ["tech", "dispatcher", "director", "sales"]],
     ];
