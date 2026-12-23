@@ -1,4 +1,4 @@
-/** Every screen (all routes in src/app) at 390 / 820 / 1280 in dark and light: no horizontal overflow; screenshots in e2e/out. */
+/** Every screen (all routes in src/app) at 390 / 820 / 1280 in dark and light: nothing wider than the screen; screenshots in e2e/out. */
 const SCREENS = [
   "/today", "/figures/leads?period=month", "/triage", "/leads", "/visits", "/plan", "/messages", "/messages/c-c1", "/calls", "/tasks", "/clients", "/more", "/notifications", "/search?q=mitchell",
   "/lead/l1", "/lead/new", "/client/c1", "/client/files/c1", "/property/p1", "/client/edit?id=c1", "/client/edit", "/client/import", "/client/imports",
@@ -29,6 +29,7 @@ const NO_HEADER = [
 // lists B (#2992): /money (expenses), /catalog, /jobs are grouped rows now too
 const CARD_SCREENS = [{ path: "/figures/leads?period=month", reference: (p) => p.locator('[data-testid="list-card"]').first(), min: 1 }];
 const { checkCardAlignment } = require("../cardsAlignment.cjs");
+const layoutGuard = require("../layoutGuard.cjs");
 /** loops over all requested layouts itself (one browser context per layout) */
 exports.ownLayouts = true;
 exports.run = async (h, { browser, BASE, layouts, installClock }) => {
@@ -76,8 +77,9 @@ exports.run = async (h, { browser, BASE, layouts, installClock }) => {
         // waited for, not counted once after the fixed 700 ms: under load a screen draws its head later (#3781, CHECKS §9 №129)
         const head = NO_HEADER.includes(s) || (await p.locator('[data-testid="screen-head"]').first().waitFor({ state: "attached", timeout: 4000 }).then(() => true, () => false));
         if (!head) errs.push(`${s} ${width} ${theme}: no header (screen-head)`);
-        const over = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-        if (over) errs.push(`horizontal overflow ${s} ${width} ${theme}`);
+        // #5087: the guard's own measure — the page's scrollWidth alone does not see a block the screen's scroller cuts off
+        const over = layoutGuard.verdict(await p.evaluate(layoutGuard.collect, { only: "wide" }), layoutGuard.loadWhitelist());
+        if (over.length) errs.push(`horizontal overflow ${s} ${width} ${theme}: ${over.map((f) => `${f.testId || f.text} (${f.detail})`).join("; ")}`);
         const cards = CARD_SCREENS.find((x) => x.path === s);
         if (cards) {
           const fake = { page: p, layout: { width }, expect: (ok, msg) => { if (!ok) errs.push(`alignment ${s} ${width} ${theme}: ${msg}`); } };
