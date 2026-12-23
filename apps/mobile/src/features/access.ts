@@ -11,6 +11,8 @@
  * in the demo, where the phone holds the whole company. Pure, unit-tested: test/access.test.ts.
  */
 import type { DB, ID, Lead, Role } from "@/data/types";
+import type { RejectedOp } from "@/data/outboxRejected";
+import { copyPlaceOf } from "@/data/rejectedEstimateCopy";
 import type { Mode } from "@/data/store";
 import { techVisitCounts } from "./comms/comms";
 import { isAssigned } from "./schedule";
@@ -64,6 +66,12 @@ export const canMakeEstimateAt = (db: Pick<DB, "visits" | "jobs" | "leads">, w: 
 /** #2674 Б2′: «Сделать копию» из отказа — новая смета, и мастер делает её только там, где он назначен. В облаке `canMakeEstimateAt`
  *  у мастера всегда true (`free`: сервер решает сам), а карточки отказа бывают только в облаке — поэтому для окна проверяется назначение напрямую */
 export const canCopyRejectedEstimate = (db: Pick<DB, "visits" | "jobs" | "leads">, w: Who, propertyId: ID | undefined, now = Date.now()): boolean => w.role === "tech" ? isPropertyAssignee(db, w, propertyId, now) : true;
+/** the same for a card as a whole. #5152: an estimate not saved at all — only where its copy has a client and an address to go to */
+export function mayCopyRejected(db: Pick<DB, "visits" | "jobs" | "leads" | "customers" | "properties">, w: Who, r: Pick<RejectedOp, "reason" | "estimateEdit">, now = Date.now()): boolean {
+  if (!r.estimateEdit) return true;
+  const at = r.reason === "estimate_not_saved" ? copyPlaceOf(db, r.estimateEdit) : r.estimateEdit;
+  return !!at && canCopyRejectedEstimate(db, w, at.propertyId, now);
+}
 /** the price list is the office's to change (catalog_items_update — staff); the tech only reads it */
 export const canEditCatalog = (role: Role) => role !== "tech";
 

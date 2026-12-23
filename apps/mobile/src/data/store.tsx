@@ -82,13 +82,13 @@ import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
 import { publishFlow } from "@/features/publishLink";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
-import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
+import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
+import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -954,6 +954,15 @@ export function StoreProvider({
     setRejected((prev) => ids.reduce((l, id) => rejectedOthers(l, id), prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rejectedReady]);
+  // #5152: a card older than 30 days is not only hidden — it leaves the device on start, whoever's it is
+  useEffect(() => {
+    if (!rejectedReady) return;
+    setRejected((prev) => {
+      const fresh = freshRejected(prev, Date.now());
+      return fresh.length === prev.length ? prev : fresh;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectedReady]);
   const outboxReadyRef = useRef(outboxReady);
   outboxReadyRef.current = outboxReady;
   const forgetOnLoad = useRef<(string | null)[] | null>(null);
@@ -1186,6 +1195,27 @@ export function StoreProvider({
   // the repeat on start that only filters the shared outbox (#911): nothing else of the person signed in now changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onSharedForget(dropPersonOps), []);
+  // #5152: a sign-out that erases — the refused changes the person was asked about, the queue stays. Kept for the run: «Вернуть» of a card
+  // or a list still loading never brings them back
+  const erasedRejected = useRef<{ userId: string; until: number }[]>([]);
+  const dropErased = () =>
+    setRejected((prev) => {
+      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until), prev);
+      return kept.length === prev.length ? prev : kept;
+    });
+  useEffect(
+    () =>
+      onForgetRejected((userId, until) => {
+        erasedRejected.current.push({ userId, until });
+        dropErased();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  useEffect(() => {
+    if (rejectedReady && erasedRejected.current.length) dropErased();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectedReady, rejected]);
   useEffect(
     () =>
       onDeviceForgotten((_wiped, info) => {
@@ -2059,24 +2089,15 @@ export function StoreProvider({
 
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
-    const undoLink = writeLeadLinkOnly(l, plan, byHand);
-    // an archived client the person chose is a client again: a new request has come from it
-    if (!byHand || plan.customer.status !== "archived") return undoLink;
-    const undoActive = mutate(
-      "customer.status",
-      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...c, status: "active" as const, statusReason: undefined } : c)) }),
-      { k: "customer.status", id: plan.customer.id, status: "active", from: "archived" },
-    );
-    return undoTogether([undoLink, undoActive]);
-  };
-  const writeLeadLinkOnly = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand: boolean): Undo => {
     const now = new Date().toISOString();
     const language = requestLanguage(l);
+    // an archived client the person chose is a client again: a new request has come from it. One op with the link (#5152): refused — he stays archived
+    const activate = byHand && plan.customer.status === "archived";
     return mutate(
       "lead.link",
       (d) => ({
         ...d,
-        customers: d.customers.map((c) => (c.id === plan.customer.id ? withRequestLanguage(c, language, now) : c)),
+        customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...withRequestLanguage(c, language, now), ...(activate ? { status: "active" as const, statusReason: undefined } : {}) } : c)),
         properties: plan.property ? [...d.properties, plan.property] : d.properties,
         leads: d.leads.map((x) => (x.id === l.id ? { ...x, customerId: plan.customer.id, propertyId: plan.propertyId, lastActivityAt: now } : x)),
       }),
@@ -2084,6 +2105,7 @@ export function StoreProvider({
         k: "lead.link", leadId: l.id, customerId: plan.customer.id, propertyId: plan.propertyId,
         ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
         ...(byHand ? { byHand: true } : {}),
+        ...(activate ? { activate: true } : {}),
       },
     );
   };
@@ -2326,9 +2348,14 @@ export function StoreProvider({
         const rec = rejectedOps.find((x) => x.id === rid);
         const store = valueRef.current;
         if (!rec?.estimateEdit || !store) return null;
-        const copy = copyOfRejectedEstimate(rec.estimateEdit, uid);
+        // #5152: the client or the address of the edits may not be on the server (a refused link of a lead) — where the copy goes instead
+        const place = rec.reason === "estimate_not_saved" ? copyPlaceOf(dbRef.current, rec.estimateEdit) : rec.estimateEdit;
+        if (!place) return null;
+        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid);
         const estimateId = uid();
         const saved = store.saveEstimate({ id: estimateId, ...copy });
+        // not made (no right here): the card stays, it is the only place the edits are
+        if (!dbRef.current.estimates.some((e) => e.id === estimateId)) return null;
         const gone = dismissRejected(rid);
         return { estimateId, undo: undoTogether([saved, gone]) };
       },

@@ -72,7 +72,7 @@ interface AuthCtx {
   /** #2437 Б: `materialMarkupBps` — the owner's answer to «Ваша наценка на материалы» (written with the company) */
   createCompany: (name: string, materialMarkupBps?: number) => Promise<string | null>;
   /** #1662: `wipeDrafts` — «Выйти и стереть» in the sign-out window (the person's estimate drafts go too); otherwise kept */
-  signOut: (o?: { wipeDrafts?: boolean }) => Promise<void>;
+  signOut: (o?: { wipeDrafts?: boolean; askedAt?: number }) => Promise<void>;
   /** `prefer` (spec 42 §14, #1673): the company to open after this read — one just joined or created; ignored when the
    *  answer does not have it */
   reloadMemberships: (prefer?: string, why?: "joined" | "created") => Promise<unknown>;
@@ -532,7 +532,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             clearClosed();
           },
           undefined,
-          { wipeDrafts: o?.wipeDrafts === true }, // onPress={auth.signOut} passes the press event: never «wipe»
+          { wipeDrafts: o?.wipeDrafts === true, askedAt: o?.wipeDrafts === true ? o.askedAt : undefined }, // onPress={auth.signOut} passes the press event: never «wipe»
         );
       },
       reloadMemberships,
