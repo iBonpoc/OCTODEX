@@ -156,7 +156,7 @@ exports.run = async (h) => {
   const mine = new Set(box.db.jobs.filter((j) => j.customerId === client.id).map((j) => j.id));
   box.db.visits = box.db.visits.filter((v) => !mine.has(v.jobId));
   await h.seed(KEY, box);
-  await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
+  await h.seed("octo.role.v1", "tech");
   await h.go("/client/edit");
   await fill();
   // pressed twice in one go: one client
