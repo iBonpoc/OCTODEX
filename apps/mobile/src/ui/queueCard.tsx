@@ -58,7 +58,8 @@ function ActionCard({ item, width, primary, of, testID }: { item: QueueItem; wid
           {null}
         </Press>
         <View pointerEvents="box-none" style={{ flexGrow: 1, justifyContent: "space-between", gap: space[1] }}>
-          <View pointerEvents="none" style={{ alignSelf: "flex-start" }}>
+          {/* the pill's own side padding off, so its icon stands on the name's line */}
+          <View pointerEvents="none" style={{ alignSelf: "flex-start", marginLeft: -component.statusPill.padL }}>
             <StatusPill status={item.status.status} label={item.status.label} />
           </View>
           <View pointerEvents="box-none" style={{ flexDirection: stacked ? "column" : "row", alignItems: stacked ? "stretch" : "center", gap: space[2] }}>
@@ -67,7 +68,7 @@ function ActionCard({ item, width, primary, of, testID }: { item: QueueItem; wid
                 {item.name}
               </T>
               <T v="caption" tone="mut" numberOfLines={1}>
-                {item.line ?? " "}
+                {item.line ?? "\u00a0"}
               </T>
             </View>
             <Button size="bar" variant={primary ? "primary" : "secondary"} label={main.label} accessibilityLabel={main.a11y} onPress={main.onPress} testID={main.testID} />
