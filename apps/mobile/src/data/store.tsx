@@ -44,7 +44,7 @@ import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
-import { visitDueCents } from "@/features/visitDue";
+import { visitDueCents, visitDueParts } from "@/features/visitDue";
 import { withNewJob, type NewJobInput } from "@/features/newJob";
 import { lineChangeRefusal, lineSaveUndo, taxBefore, withJobLine, withJobTax, withoutJobLine, type JobTaxSet } from "@/features/jobLines";
 import { jobStatusAfterSchedule, jobStatusAfterStep, withJobDone } from "@/features/jobDone";
@@ -59,9 +59,9 @@ import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
 import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
-import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
+import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
+  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -420,7 +420,10 @@ interface StoreCtx {
   setCompanyMaterialMarkup: (bps: number) => Undo;
   signVisit: (visitId: ID, path: string) => Undo;
   /** methodLabel (#4858): the name of an «Other» way («Binance») — kept only for «other», trimmed */
+  /** the client pays on the visit: everything the job owes now (`visitDueParts`), a payment per invoice */
   payVisit: (visitId: ID, method: PaymentMethod, methodLabel?: string) => Undo;
+  /** «Закрыть выезд» with nothing to pay */
+  closeVisit: (visitId: ID) => Undo;
   /** "I replied" (no call/SMS from the app): stops the reply timer */
   replyLead: (id: ID) => Undo;
   /** call / SMS / email / marketplace from the card: history line + first response + new → in touch */
@@ -2566,50 +2569,42 @@ export function StoreProvider({
         const d0 = dbRef.current;
         const methodLabel = cleanMethodLabel(method, label);
         const v = d0.visits.find((x) => x.id === visitId);
-        if (!v) return NO_UNDO;
-        const invoiceId = uid();
-        const paymentId = uid();
-        // an inspection (no job) takes no payment
-        const customerId = v.jobId ? customerOfJob(d0, v.jobId) : "";
+        // the same parts the screen showed (features/visitDue.ts) — the money in the tech's hand; the server's record_visit_payment the
+        // same (#757, #5089): the job's invoices with a balance, then its rest — the final, or a new one for what is not billed
+        const due = v ? visitDueParts(d0, v) : [];
+        if (!v?.jobId || !due.length) return NO_UNDO; // nothing to take: `closeVisit`
+        const jobId = v.jobId;
+        const customerId = customerOfJob(d0, jobId);
         const now = new Date().toISOString();
-        // the amount is the same rule as the server's record_visit_payment (#757, audit A-17 / B-05): the job's final
-        // invoice takes its balance; with none, a new final invoice bills what is not yet billed (a deposit off)
-        const job = v.jobId ? findJob(d0, v.jobId) : undefined;
-        // #1193 п.1: the contract's own invoices (a standalone one is outside the contract) — as the server
-        // #3131: the invoices an approved change order made are marked — the final paid in full, the payment goes into them
-        const jobInvoices = v.jobId ? withChangeOrderMarks(contractInvoices(d0, v.jobId), d0.changeOrders) : [];
-        // the same amount the screen showed (features/visitDue.ts) — the money in the tech's hand
-        const plan = job ? visitPayment(job.amountCents, jobInvoices, undefined, jobCreditCents(d0, job.id)) : { amountCents: 0, into: "none" as const, overCents: 0 };
-        // the final invoice the engine counted (void ones never reach the phone: repo.ts loads live invoices only)
-        const finalInv =
-          plan.into === "final" ? jobInvoices.find((i) => i.kind === "final") : plan.into === "co" && plan.index != null ? jobInvoices[plan.index] : undefined;
-        const finalId = finalInv?.id ?? invoiceId;
         // the op always carries a new invoice id: the server uses it only when it makes the final invoice (no final yet)
+        const invoiceId = uid();
+        const parts = due.map((p) => ({ ...p, paymentId: uid() }));
+        const amountCents = sumCents(parts.map((p) => p.amountCents));
+        const paidBy = { method, ...(methodLabel ? { methodLabel } : {}) };
         return mutate(
           "visit.pay",
           (d) => {
-            const next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { method, amountCents: plan.amountCents, at: now } }));
-            if (!customerId || plan.into === "none" || plan.amountCents <= 0) return next;
+            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents, at: now } }));
             // paying does not close the job: «Работа выполнена?» goes to the office (S10, 17-job §4). The money is a
             // payment with its receipt, as «Принять оплату» (#1103: the invoice was marked paid with no payment — «Получено»
             // and the client's «Оплатил» stayed behind); its id is the op's: the server writes that payment (record_visit_payment)
-            const billed =
-              plan.into === "final" || plan.into === "co"
-                ? next
-                : withTaxSplit({ ...next, invoices: [...next.invoices, { id: invoiceId, customerId, jobId: v.jobId!, totalCents: plan.amountCents, paidCents: 0, dueDate: now, method, kind: "final" as const }] }, invoiceId);
-            return withPayment(
-              billed,
+            for (const p of parts) {
+              if (!p.invoice) next = withTaxSplit({ ...next, invoices: [...next.invoices, { id: invoiceId, customerId, jobId, totalCents: p.amountCents, paidCents: 0, dueDate: now, method, kind: "final" as const }] }, invoiceId);
               // the invoice's client, as the server writes it (record_visit_payment, #857 С4) — review of #1103 №3
-              { id: paymentId, invoiceId: finalId, customerId: finalInv?.customerId ?? customerId, amountCents: plan.amountCents, method, ...(methodLabel ? { methodLabel } : {}), at: goesAt(d, finalInv?.customerId ?? customerId, now), receivedBy: d.me },
-              modeRef.current === "demo",
-            );
+              const payer = p.invoice?.customerId ?? customerId;
+              next = withPayment(next, { id: p.paymentId, invoiceId: p.invoice?.id ?? invoiceId, customerId: payer, amountCents: p.amountCents, ...paidBy, at: goesAt(d, payer, now), receivedBy: d.me }, modeRef.current === "demo");
+            }
+            return next;
           },
-          plan.amountCents > 0 && customerId
-            ? { k: "visit.pay", visitId, jobId: v.jobId!, customerId, invoiceId, paymentId, amountCents: plan.amountCents, method, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}) }
-            : // nothing to pay: the visit still ends on the server (it stayed open there and the stores drifted)
-              { k: "visit.step", visitId, to: "done" },
+          {
+            k: "visit.pay", visitId, jobId, customerId, invoiceId, paymentId: parts[0]!.paymentId, amountCents, method, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
+            // only the rest — the call as it always was
+            ...(parts.length === 1 && parts[0]!.rest ? {} : { parts: parts.map((p) => ({ paymentId: p.paymentId, ...(p.rest ? {} : { invoiceId: p.invoice!.id }), amountCents: p.amountCents })) }),
+          },
         );
       },
+      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»)
+      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: undefined })), { k: "visit.step", visitId, to: "done" }),
       replyLead: (id) => touchLead(id, { kind: "reply" }),
       touchLead: (id, kind) => touchLead(id, { kind }),
       callResult: (id, outcome) => touchLead(id, { kind: "call", call: { outcome } }),

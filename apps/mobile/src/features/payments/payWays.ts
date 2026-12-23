@@ -95,8 +95,8 @@ export const togglePayWay = (ways: PayWay[], id: string): PayWay[] => ways.map((
 export const removePayWay = (ways: PayWay[], id: string): PayWay[] => ways.filter((w) => w.id !== id);
 
 /**
- * #4858 PR3б-2 (этап 0 — 7890215112 п.3, 7): «Способ ⌄» of a payment — «Принять оплату», the deposit, the visit. First the card (Tap to
- * Pay in «Принять оплату»), cash and a check — always; then the company's SWITCHED-ON ways in its order (its check is the «Чек» above;
+ * #4858 PR3б-2 (этап 0 — 7890215112 п.3, 7): «Способ ⌄» of a payment — «Принять оплату», the deposit, the visit. First the card, cash
+ * and a check — always (#4573: the card is one's own terminal, the app only writes it down — its name says so); then the company's SWITCHED-ON ways in its order (its check is the «Чек» above;
  * no list at all — Zelle, as the four ways were before); «Другое…» last, with a name typed (the server takes no «Other» without one).
  */
 export const PICK_OTHER = "other-new";
@@ -110,12 +110,12 @@ export interface PayPick {
   /** «Другое…»: typed under the field — its own group with the pencil (DS §9б.2) */
   own?: boolean;
 }
-export function payPicks(payment: Payment | undefined, t: (k: DictKey) => string, cardName?: string): PayPick[] {
+export function payPicks(payment: Payment | undefined, t: (k: DictKey) => string): PayPick[] {
   // a company that never saved its list: its old fields, and Zelle as the four ways were before; a saved list (even empty) — as it is
   const list = payWaysNow(payment).filter((w) => w.on && w.kind !== "check" && (w.kind !== "other" || !!cleanPayText(w.label, PAY_LABEL_MAX)));
   const own = !payment?.ways && !list.some((w) => w.kind === "zelle") ? [...list, { id: "zelle", kind: "zelle" as const, on: true }] : list;
   return [
-    { key: "card", method: "card", name: cardName ?? t("pay.card") },
+    { key: "card", method: "card", name: t("pay.cardOwn") },
     { key: "cash", method: "cash", name: t("pay.cash") },
     { key: "check", method: "check", name: t("pay.check") },
     // the key: the kind for the first way of a kind («zelle», as before — the same testID), `way:<id>` for an «Other» and a repeat
@@ -123,17 +123,22 @@ export function payPicks(payment: Payment | undefined, t: (k: DictKey) => string
     { key: PICK_OTHER, method: "other", name: t("pay.otherPick"), own: true },
   ];
 }
-/** the picked way as the store takes it; «Другое…» needs its name (`ready`); a key no longer in the list (the way was switched off
- *  meanwhile) is NOT quietly the card — nothing is ready until a way is picked again (crm-review) */
-export function pickedMethod(picks: PayPick[], key: string, otherName: string): { method: PaymentMethod; methodLabel?: string; ready: boolean } {
+/** the picked way as the store takes it, or what is missing: a way (`way`) or the name of «Другое…» (`name`) */
+export type PickedWay = { ready: true; method: PaymentMethod; methodLabel?: string } | { ready: false; missing: "way" | "name" };
+/** #4573: no way picked (or a key gone from the list — switched off meanwhile, crm-review) is NOT quietly the card: a payment that never
+ *  happened would be written. There is no method at all until a way is picked */
+export function pickedMethod(picks: PayPick[], key: string, otherName: string): PickedWay {
   const p = picks.find((x) => x.key === key);
-  if (!p) return { method: "card", ready: false };
+  if (!p) return { ready: false, missing: "way" };
   if (p.key === PICK_OTHER) {
     const name = cleanPayText(otherName, PAY_LABEL_MAX);
-    return name ? { method: "other", methodLabel: name, ready: true } : { method: "other", ready: false };
+    return name ? { method: "other", methodLabel: name, ready: true } : { ready: false, missing: "name" };
   }
   return { method: p.method, ...(p.methodLabel ? { methodLabel: p.methodLabel } : {}), ready: true };
 }
+/** #4573: the field the button leads to while nothing can be recorded (DS §11 п.3), or null — the same in all three places */
+export const payWayProblem = (w: PickedWay, t: (k: DictKey) => string): { id: "pay-way" | "pay-name"; text: string } | null =>
+  w.ready ? null : w.missing === "way" ? { id: "pay-way", text: t("pay.pickWay") } : { id: "pay-name", text: t("pay.otherNameWhy") };
 /** a payment's way in words (history, receipt, refund): the name of an «Other» it was taken by, else the method's word */
 export function paymentWayName(p: { method: PaymentMethod; methodLabel?: string }, t: (k: DictKey) => string): string {
   return p.method === "other" && p.methodLabel ? p.methodLabel : t(`pay.${p.method}` as DictKey);

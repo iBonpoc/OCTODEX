@@ -55,6 +55,10 @@ describe("due_date of an invoice made offline", () => {
     expect(rpcs).toEqual([{ fn: "record_visit_payment", args: { p_visit_id: "v-1", p_invoice_id: "i-2", p_payment_id: "p-2", p_method: "cash", p_due_date: "2026-11-05", p_expected_cents: 500 } }]);
     expect(rows.filter((r) => r.table === "invoices" || r.table === "payments")).toEqual([]);
   });
+  it("#5089: the money goes into several invoices — the parts go with the call (no invoice — the rest of the job)", async () => {
+    await applyOp({ k: "visit.pay", visitId: "v-1", jobId: "j-demo", customerId: "c-1", invoiceId: "i-2", paymentId: "p-2", amountCents: 500, method: "cash", dueDate: "2026-11-05", parts: [{ paymentId: "p-2", invoiceId: "dep", amountCents: 100 }, { paymentId: "p-3", amountCents: 400 }] }, "co-1", "u-1");
+    expect(rpcs[0]!.args).toMatchObject({ p_payment_id: "p-2", p_expected_cents: 500, p_parts: [{ payment_id: "p-2", amount_cents: 100, invoice_id: "dep" }, { payment_id: "p-3", amount_cents: 400 }] });
+  });
   it("a visit.pay queued by an older build (no dueDate, the whole contract): the server's call, no day, the amount as it was", async () => {
     await applyOp({ k: "visit.pay", visitId: "v-9", jobId: "j-demo", customerId: "c-1", invoiceId: "i-9", paymentId: "p-9", amountCents: 50000, method: "cash" }, "co-1", "u-1");
     expect(rpcs).toEqual([{ fn: "record_visit_payment", args: { p_visit_id: "v-9", p_invoice_id: "i-9", p_payment_id: "p-9", p_method: "cash", p_due_date: null, p_expected_cents: 50000 } }]);

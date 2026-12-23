@@ -249,12 +249,6 @@ export function changeOrderRevokeOp(co: ChangeOrder | undefined): { ok: false; r
 export const approvedChangeOrdersCents = (cos: readonly ChangeOrder[] | undefined, jobId: ID): number =>
   (cos ?? []).filter((c) => c.jobId === jobId && c.status === "approved").reduce((s, c) => s + c.amountCents, 0);
 
-/** the job's invoices as visitPayment reads them: the invoice an approved change order made is marked changeOrder */
-export function withChangeOrderMarks<T extends Pick<Invoice, "id">>(invoices: readonly T[], cos: readonly ChangeOrder[] | undefined): (T & { changeOrder?: boolean })[] {
-  const billed = new Set((cos ?? []).filter((c) => c.status === "approved" && c.billedInvoiceId).map((c) => c.billedInvoiceId!));
-  return invoices.map((i) => (billed.has(i.id) ? { ...i, changeOrder: true } : i));
-}
-
 /**
  * The title of a change order's new invoice in the client's language (#3866, spec 82 §14.3 Ф4, Ф5): «Доп. работы №N к смете
  * EST-…» / «Extra work #N to estimate EST-…» / «Trabajo adicional n.º N del presupuesto EST-…» — the server's own words in

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { visitPayment, acceptPayment, canIssue, clientMoney, contractStatement, invoiceOwes, invoicesOwe, invoiceTaxShare, progressAmount, progressShare } from "../src/contract.js";
+import { visitParts, acceptPayment, canIssue, clientMoney, contractStatement, invoiceOwes, invoicesOwe, invoiceTaxShare, progressAmount, progressShare } from "../src/contract.js";
 import { parseMoneyToCents } from "../src/custom.js";
 
 describe("contract statement", () => {
@@ -46,59 +46,46 @@ describe("clientMoney (client card: owes / paid total)", () => {
   });
 });
 
-// the same numbers as supabase/tests/core_rls.sql T179–T180 (test prices)
-describe("visitPayment (#757: B-02, B-05, A-17)", () => {
-  it("no invoice yet: a new final invoice for the whole contract", () => {
-    expect(visitPayment(50000, [])).toEqual({ amountCents: 50000, into: "new", overCents: 0 });
+// the same numbers as supabase/tests/core_rls.sql T179–T180, T787 (test prices)
+describe("visitParts — what a payment on a visit takes (#757, #3131, #5089, #5095)", () => {
+  const dep = (paidCents: number) => ({ kind: "deposit", totalCents: 15000, paidCents });
+  const fin = (paidCents: number) => ({ kind: "final", totalCents: 50000, paidCents });
+  it("no invoice yet: the whole contract, a new final", () => {
+    expect(visitParts(50000, [])).toEqual([{ into: "new", amountCents: 50000 }]);
   });
-  it("a deposit billed: the new final invoice takes the rest, not the whole contract", () => {
-    expect(visitPayment(50000, [{ kind: "deposit", totalCents: 15000, paidCents: 15000 }])).toEqual({ amountCents: 35000, into: "new", overCents: 0 });
+  it("the deposit paid: the rest", () => {
+    expect(visitParts(50000, [dep(15000)])).toEqual([{ into: "new", amountCents: 35000 }]);
   });
-  it("a final invoice issued: the payment goes into it, for its balance (no second final)", () => {
-    expect(visitPayment(50000, [{ kind: "final", totalCents: 50000, paidCents: 20000 }])).toEqual({ amountCents: 30000, into: "final", overCents: 0 });
+  it("#5089: the deposit billed, not paid — the deposit AND the rest", () => {
+    expect(visitParts(50000, [dep(0)])).toEqual([{ into: "invoice", index: 0, amountCents: 15000 }, { into: "new", amountCents: 35000 }]);
   });
-  it("all paid: nothing to take", () => {
-    expect(visitPayment(50000, [{ kind: "final", totalCents: 50000, paidCents: 50000 }])).toEqual({ amountCents: 0, into: "none", overCents: 0 });
+  it("#5089: part of the deposit paid — what is left of it", () => {
+    expect(visitParts(50000, [dep(10000)])[0]).toEqual({ into: "invoice", index: 0, amountCents: 5000 });
   });
-  it("a voided final does not count", () => {
-    expect(visitPayment(50000, [{ kind: "final", totalCents: 50000, paidCents: 0, void: true }])).toEqual({ amountCents: 50000, into: "new", overCents: 0 });
+  it("#5089: all billed, only the deposit is owed", () => {
+    expect(visitParts(15000, [dep(0)])).toEqual([{ into: "invoice", index: 0, amountCents: 15000 }]);
   });
-  it("a deposit billed but not paid: still off what the visit takes (the deposit is its own invoice)", () => {
-    expect(visitPayment(50000, [{ kind: "deposit", totalCents: 15000, paidCents: 0 }])).toEqual({ amountCents: 35000, into: "new", overCents: 0 });
+  it("a final issued: its balance, no second final; the rest above it is not taken", () => {
+    expect(visitParts(50000, [fin(20000)])).toEqual([{ into: "final", index: 0, amountCents: 30000 }]);
+    expect(visitParts(90000, [fin(20000)])).toEqual([{ into: "final", index: 0, amountCents: 30000 }]);
   });
-  // T181: the money in the tech's hand
-  it("less in hand than due: a partial payment of it", () => {
-    expect(visitPayment(40000, [], 15000)).toEqual({ amountCents: 15000, into: "new", overCents: 0 });
+  it("all paid (or overpaid): nothing; a void invoice does not count", () => {
+    expect(visitParts(50000, [fin(50000)])).toEqual([]);
+    expect(visitParts(50000, [fin(60000)])).toEqual([]);
+    expect(visitParts(50000, [{ ...fin(0), void: true }])).toEqual([{ into: "new", amountCents: 50000 }]);
   });
-  it("more in hand than due: refused — nothing recorded, the office takes it", () => {
-    expect(visitPayment(40000, [{ kind: "final", totalCents: 40000, paidCents: 15000 }], 50000)).toEqual({ amountCents: 0, into: "final", overCents: 25000 });
+  it("a stage, a change order's invoice and a standalone one are taken; a recurring one is not; a standalone never eats the contract's rest", () => {
+    const inv = [{ kind: "progress", totalCents: 45000, paidCents: 0 }, { kind: "standalone", totalCents: 7000, paidCents: 0 }, { kind: "recurring", totalCents: 9900, paidCents: 0 }];
+    expect(visitParts(50000, inv)).toEqual([{ into: "invoice", index: 0, amountCents: 45000 }, { into: "invoice", index: 1, amountCents: 7000 }, { into: "new", amountCents: 5000 }]);
   });
-  it("nothing due (the office closed it meanwhile) and money in hand: refused too", () => {
-    expect(visitPayment(40000, [{ kind: "final", totalCents: 40000, paidCents: 40000 }], 12000)).toEqual({ amountCents: 0, into: "none", overCents: 12000 });
+  it("#5089: money already on its way (ACH) is not taken a second time", () => {
+    expect(visitParts(50000, [{ ...dep(0), pendingCents: 15000 }])).toEqual([{ into: "new", amountCents: 35000 }]);
+    expect(visitParts(50000, [{ ...fin(0), pendingCents: 20000 }])).toEqual([{ into: "final", index: 0, amountCents: 30000 }]);
   });
-});
-
-// #3131 (spec 82 §5, С7а): the same numbers as supabase/tests/core_rls.sql T505 (test prices) — the final $1,080 paid in
-// full, change orders +$450 and +$100 billed by their own progress invoices (change_order_approve)
-describe("visitPayment: a paid final and the change orders' invoices (#3131)", () => {
-  const fin = { kind: "final", totalCents: 108000, paidCents: 108000 };
-  const co1 = { kind: "progress", totalCents: 45000, paidCents: 0, changeOrder: true };
-  const co2 = { kind: "progress", totalCents: 10000, paidCents: 0, changeOrder: true };
-  it("the oldest unpaid change order invoice takes the payment", () => {
-    expect(visitPayment(163000, [fin, co1, co2])).toEqual({ amountCents: 45000, into: "co", overCents: 0, index: 1 });
-  });
-  it("the first one paid: the next one", () => {
-    expect(visitPayment(163000, [fin, { ...co1, paidCents: 45000 }, co2], 10000)).toEqual({ amountCents: 10000, into: "co", overCents: 0, index: 2 });
-  });
-  it("more in hand than the change order owes: refused, as a final", () => {
-    expect(visitPayment(163000, [fin, co1, co2], 50000)).toEqual({ amountCents: 0, into: "co", overCents: 5000, index: 1 });
-  });
-  it("an unpaid final still comes first; a progress invoice not of a change order is never taken", () => {
-    expect(visitPayment(163000, [{ ...fin, paidCents: 100000 }, co1])).toEqual({ amountCents: 8000, into: "final", overCents: 0 });
-    expect(visitPayment(163000, [fin, { ...co1, changeOrder: false }])).toEqual({ amountCents: 0, into: "none", overCents: 0 });
-  });
-  it("all paid: nothing; a void change order invoice does not count", () => {
-    expect(visitPayment(163000, [fin, { ...co1, paidCents: 45000 }, { ...co2, void: true }])).toEqual({ amountCents: 0, into: "none", overCents: 0 });
+  it("#5095: a job $3,300, a stage $3,000 paid, a credit note $500 — $800 is owed, not $300", () => {
+    const stage = [{ kind: "progress", totalCents: 300000, paidCents: 300000 }];
+    expect(visitParts(330000, stage, 50000)).toEqual([{ into: "new", amountCents: 80000 }]);
+    expect(visitParts(330000, stage)).toEqual([{ into: "new", amountCents: 30000 }]);
   });
 });
 
