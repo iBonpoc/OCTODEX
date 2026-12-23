@@ -54,10 +54,10 @@ exports.run = async (h, { seed }) => {
 
   // «Главная»: in «Требует действия» too
   await h.go("/today");
-  // DS (#2350): the Home's «Требует действия» is tiles; a refused change keeps its own row above them (testID, rule 19)
-  const homeRow = p.getByTestId("home-rej-q-rej").locator("visible=true").first();
-  await homeRow.waitFor({ timeout: 10000 });
-  h.expect(/Расход не записан на сервере/.test(await homeRow.innerText()), "«Главная»: the refused expense has its row");
+  // #5124: the Home's «Требует действия» is one card at a time — a refused money change is the first
+  const homeCard = p.getByTestId("today-queue-card").locator("visible=true").first();
+  await homeCard.waitFor({ timeout: 10000 });
+  h.expect(/Расход не записан на сервере/.test(await homeCard.innerText()), "«Главная»: the refused expense is the first card");
 
   // «Открыть» on the top card of «Разобрать»: the record it was about (an expense without a job — the profile, where
   // its card is); the page changes, so the press is seen
