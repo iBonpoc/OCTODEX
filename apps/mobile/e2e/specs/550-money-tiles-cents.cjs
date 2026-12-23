@@ -2,7 +2,7 @@
  * e2e 550 — the tiles show money in whole dollars (#3029/#3030, founder 27.11: cents only inside documents; was #2888/#2672)
  * and the whole figure fits (
  * DS §4.5 «всегда с центами — везде»). Before: the tiles rounded to dollars («$1,840» for $1,839.60).
- * С1 ДАНО экраны с плитками сумм (Главная, Деньги, Отчёты) КОГДА открыт экран ТОГДА каждая сумма на экране
+ * С1 ДАНО экраны с плитками сумм (Деньги, Отчёты; «Главная» с #5124 без плиток — её суммы смотрит 3574) КОГДА открыт экран ТОГДА каждая сумма на экране
  *    с центами («$1,840.00»), ни одной «$1,840» без центов.
  * С2 ТОГДА каждая сумма плитки целиком в своей плитке: не обрезана многоточием и не вылезает за край (390 / 820 / 1280, обе темы).
  * By testID (rule 19): the tiles `money-tile-*`, `tile-*`, `rpt-*`; the figures are found by what they are.
@@ -12,7 +12,6 @@
 const { waited } = require("../sheet.cjs");
 
 const SCREENS = [
-  { path: "/today", ready: "tile-received" },
   { path: "/reports/collected?p=all", ready: null },
   { path: "/reports/sales?p=month", ready: null },
 ];

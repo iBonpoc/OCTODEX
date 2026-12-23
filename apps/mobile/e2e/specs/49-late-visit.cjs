@@ -1,7 +1,7 @@
 const { visitStep } = require("../visitScreen.cjs");
 /**
  * П3c (docs/specs/03 «П3c — этап 0»; story map S15, §5 «вычисляемые»): one rule «Опаздывает», start + 15 min.
- * Office side: «Требует внимания» and the notice «{tech} → {client}» · «не выехал · начало …» · «Опаздывает» (#3519);
+ * Office side: «Требует действия» and the notice «{tech} → {client}» · «не выехал · начало …» · «Опаздывает» (#3519);
  * the tech taps «Я в пути» → still late: «Опаздывает», «в пути с h:mm AM» (on the way does NOT clear it);
  * «На месте» → the item and the notice are gone. A visit tomorrow without people → «Завтра выезд без мастера»
  * (tomorrow of the company, П4a: noon of the next Los Angeles day, not the browser's calendar).
@@ -51,8 +51,8 @@ exports.run = async (h) => {
   // the whole list (Today shows the first people only): «Не назначено» tomorrow
   await h.go("/triage");
   const item = new RegExp(`Мастер опаздывает · ${me.name} → ${client.name}`);
-  await h.expectText(item, "the item «Мастер опаздывает» is in «Требует внимания»");
-  await h.expectText(new RegExp(`Завтра выезд без мастера · ${client2.name}`), "«Не назначено» tomorrow is in «Требует внимания»");
+  await h.expectText(item, "the item «Мастер опаздывает» is in «Требует действия»");
+  await h.expectText(new RegExp(`Завтра выезд без мастера · ${client2.name}`), "«Не назначено» tomorrow is in «Требует действия»");
 
   // the tech sees none of the office's items
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));

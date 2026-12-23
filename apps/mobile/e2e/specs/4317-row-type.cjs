@@ -1,7 +1,7 @@
 /**
  * e2e 4317 — «Строка объекта» (#4317, DS §12.18; founder 13.12.2026: «Я хочу крупно тип и номер работы»), the director, every view,
  * by testID, on the client David Kim (c2):
- * - a missed visit (its day over, nobody started) is not in «Впереди»: it is in «Требует внимания» with «Перенести», which opens it;
+ * - a missed visit (its day over, nobody started) is not in «Впереди»: it is in «Требует действия» with «Перенести», which opens it;
  * - a visit ahead says what it is: «Выезд · <день>», the job's name under it;
  * - «В работе»: «Работа JOB-…» is the title, the job's name in the line, the sum in whole dollars (rule 31: no «.00» on the overview).
  */
@@ -31,7 +31,7 @@ exports.run = async (h) => {
 
   const vis = (id) => p.getByTestId(id).locator("visible=true").first();
   await vis("client-ahead").waitFor({ timeout: 8000 });
-  // the missed visit: not ahead, in «Требует внимания» with its step
+  // the missed visit: not ahead, in «Требует действия» with its step
   h.expect((await p.getByTestId("client-ahead-v-e2e-missed").count()) === 0, "a missed visit is not in «Впереди»");
   const missed = vis("client-need-step-v-e2e-missed");
   await missed.waitFor({ timeout: 8000 });

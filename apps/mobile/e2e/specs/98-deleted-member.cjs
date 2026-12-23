@@ -2,7 +2,7 @@
  * Wave 7а-2b — a person who deleted their account (story map S22; docs/specs/19 §6.10–§6.11). Demo mode: the spec plants
  * a deleted person (the cloud read is cloud/repo.ts deletedMembers, unit deletedMember.test.ts; the server side is db T50).
  * - «Команда»: they are not on the team;
- * - a visit with only them: «Не назначено» in the Plan, «Выезд без мастера» in «Требует внимания», never «опаздывает»;
+ * - a visit with only them: «Не назначено» in the Plan, «Выезд без мастера» in «Требует действия», never «опаздывает»;
  *   «Когда и кто» on the visit names «Удалённый пользователь»;
  * - «Назначить»: they are not in the sheet and not kept — saving Ivan gives [Ivan] (before 7а-2b the hidden person stayed
  *   on the list and the server refused the whole change);
@@ -46,7 +46,7 @@ exports.run = async (h) => {
   await h.expectText(/Alex Petrov/, "the team is shown");
   h.expect(!(await h.text()).includes(GONE), "a deleted person is not on the team");
 
-  // «Требует внимания»: the visit is «без мастера», not late
+  // «Требует действия»: the visit is «без мастера», not late
   // DS (#2350): «Главная» — the day's crews (`crew-row`): the visit's row says «Без мастера», never «Опаздывает»
   await h.go("/today");
   const crew = p.getByTestId("crew-row").filter({ hasText: client }).locator("visible=true").first();
