@@ -319,6 +319,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   const tone = leadIconTone(lead);
   const leadColor = tone ? c.status[tone].text : c.ink;
   const lines2 = rowLines({ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole });
+  // `whole`: 0 — no limit of lines
+  if (whole) Object.assign(lines2, { name: 0, subtitle: 0 });
   const pad = { minHeight: compact ? component.rowCompact : component.listRow.h, paddingVertical: space[2], gap: space[3] };
   return (
     <RowView style={[pad, { paddingLeft: check ? 0 : space[4], paddingRight: padRight }]}>
@@ -369,7 +371,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
         {/* #3033 (founder 27.11: «имя в одной строке и сумма в другом углу»): with an icon-only status the sum and its icon stand in the
             name's own line, at the right end; lines 2–3 keep the whole width */}
         <View testID={ids?.title} style={titleNote ? { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space[2] } : top ? { flexDirection: "row", alignItems: "center", gap: space[2] } : undefined}>
-          <T v="body" w="semibold" tone={check?.done || quiet ? "mut" : "ink"} numberOfLines={whole ? undefined : lines2.name} style={[check?.done ? { textDecorationLine: "line-through" } : null, titleNote || top ? { flexShrink: 1 } : null]}>
+          <T v="body" w="semibold" tone={check?.done || quiet ? "mut" : "ink"} numberOfLines={lines2.name} style={[check?.done ? { textDecorationLine: "line-through" } : null, titleNote || top ? { flexShrink: 1 } : null]}>
             {title}
           </T>
           {titleNote ? (
@@ -413,7 +415,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                   </T>
                 </View>
               ) : subtitle ? (
-                <T v="caption" tone="mut" tabular numberOfLines={whole ? undefined : lines2.subtitle}>
+                <T v="caption" tone="mut" tabular numberOfLines={lines2.subtitle}>
                   {subtitle}
                 </T>
               ) : null}
