@@ -858,8 +858,8 @@
 удалить	docs/notes/3065-buttons/actionrow-pair-picker.png	101071	
 удалить	docs/notes/3065-buttons/actionrow-pair-showcase.png	127386	
 удалить	docs/notes/3065-buttons/actionrow-pair-terms.png	159343	
-удалить	docs/notes/3065-buttons/cards-checklist-pair-390-dark.png	161040	
-удалить	docs/notes/3065-buttons/cards-checklist-pair-390-light.png	147013	
+оставить (спросить «Встраивание компонентов»)	docs/notes/3065-buttons/cards-checklist-pair-390-dark.png	161040	
+оставить (спросить «Встраивание компонентов»)	docs/notes/3065-buttons/cards-checklist-pair-390-light.png	147013	
 удалить	docs/notes/3065-buttons/cards-lead-missing-pair-390-dark.png	162628	
 удалить	docs/notes/3065-buttons/cards-lead-missing-pair-390-light.png	135312	
 удалить	docs/notes/3065-buttons/cards-lead-status-pair-390-dark.png	111720	
@@ -1781,8 +1781,8 @@
 удалить после правки ссылки	docs/screens/img/client_imports.jpg	13836	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/clients.jpg	25272	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/company.jpg	30586	docs/screens/SCREEN-MAP.md
-удалить после правки ссылки	docs/screens/img/company_checklist_new.jpg	22304	docs/screens/SCREEN-MAP.md
-удалить после правки ссылки	docs/screens/img/company_checklists.jpg	22867	docs/screens/SCREEN-MAP.md
+оставить (спросить «Встраивание компонентов»)	docs/screens/img/company_checklist_new.jpg	22304	docs/screens/SCREEN-MAP.md
+оставить (спросить «Встраивание компонентов»)	docs/screens/img/company_checklists.jpg	22867	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/company_intake.jpg	14009	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/company_leads.jpg	25550	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/company_modules.jpg	21733	docs/screens/SCREEN-MAP.md
@@ -1791,7 +1791,7 @@
 удалить после правки ссылки	docs/screens/img/company_schedule.jpg	25784	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/estimate_e5.jpg	22083	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/estimate_new.jpg	26045	docs/screens/SCREEN-MAP.md
-удалить после правки ссылки	docs/screens/img/estimate_signature.jpg	16281	docs/screens/SCREEN-MAP.md
+оставить (спросить «Встраивание компонентов»)	docs/screens/img/estimate_signature.jpg	16281	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/estimate_templates.jpg	15617	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/estimates.jpg	26467	docs/screens/SCREEN-MAP.md
 удалить после правки ссылки	docs/screens/img/expense_new.jpg	15896	docs/screens/SCREEN-MAP.md
