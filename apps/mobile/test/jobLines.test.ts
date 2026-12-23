@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { makeSeed as demoSeed } from "../src/data/seed";
-import { jobClientExempt, lineChangeRefusal, lineSaveUndo, linesEditable, linesOf, nextLinePosition, percentToBps, shownLineQty, taxBefore, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
+import { jobClientExempt, jobRateText, lineChangeRefusal, lineSaveUndo, linesEditable, linesOf, nextLinePosition, percentToBps, rateOnSwitch, shownLineQty, taxBefore, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
 import type { DB, JobLineItem } from "../src/data/types";
 // #4199: the demo's j3 has its own lines now — these checks start from j3 WITHOUT lines (as the demo was), its amount as before
 const makeSeed = () => { const d = demoSeed(); return { ...d, jobLines: (d.jobLines ?? []).filter((l) => l.jobId !== "j3") }; };
@@ -74,6 +74,15 @@ describe("job lines in the app", () => {
     expect(percentToBps("0")).toBe(0);
     expect(percentToBps("100")).toBe(10_000);
     for (const bad of ["7..5", "1.2.3", "", ".", "abc", "101", "-1", "8.25.1"]) expect(percentToBps(bad)).toBeNull();
+  });
+  it("#5147: the tax switched on — 10.25 % when the job has no rate; its own rate stays; a typed non-rate is refused", () => {
+    expect(rateOnSwitch("0")).toEqual({ taxRatePpm: 102500, taxRateBps: 1025 });
+    expect(rateOnSwitch("8.88")).toEqual({ taxRatePpm: 88800, taxRateBps: 888 });
+    expect(rateOnSwitch("8.875")).toEqual({ taxRatePpm: 88750, taxRateBps: 888 });
+    expect(rateOnSwitch("abc")).toBeNull();
+    let d = withJobLine(makeSeed(), line({ id: "l1", jobId: "j3", quantity: "1", unitPriceCents: 10_000, taxable: true }));
+    d = withJobTax(d, "j3", { taxEnabled: true, ...rateOnSwitch(jobRateText({}))! });
+    expect(d.jobs.find((j) => j.id === "j3")!.amountCents).toBe(11_025);
   });
   it("«Отменить» is a step back: a new line → remove, an edit → the old line; the tax before", () => {
     const d0 = withJobLine(makeSeed(), line({ id: "l1", jobId: "j3", quantity: "2" }));

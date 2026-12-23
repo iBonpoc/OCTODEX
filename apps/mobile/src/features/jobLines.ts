@@ -4,7 +4,7 @@
  * Refused before the store: a job from an estimate (its lines are the estimate's, t20), a job that is done, and a change
  * that brings the total below what is already invoiced (engine jobLinesBelowInvoiced, db T69).
  */
-import { bpsFromPpm, dec, jobLineQty, jobLinesBelowInvoiced, jobLinesTotals, parsePctToPpm, ppmToPctText, roundCents, taxRatePpm } from "@octo/estimating-engine";
+import { DEFAULT_TAX_PPM, bpsFromPpm, dec, jobLineQty, jobLinesBelowInvoiced, jobLinesTotals, parsePctToPpm, ppmToPctText, roundCents, taxRatePpm } from "@octo/estimating-engine";
 import type { DB, ID, Job, JobLineItem } from "@/data/types";
 import { findJob } from "@/data/jobs";
 import { contractInvoices, jobCreditCents } from "@/features/contractKind";
@@ -97,6 +97,12 @@ export function taxBefore(before: Pick<DB, "jobs">, jobId: ID): JobTaxSet {
 export function percentToRate(s: string): { taxRatePpm: number; taxRateBps: number } | null {
   const p = parsePctToPpm(s.trim());
   return p === null ? null : { taxRatePpm: p, taxRateBps: bpsFromPpm(p) };
+}
+
+/** #5147: the job's tax is switched on: the rate in its field, or the standard one while the job has none (0); null — not a rate */
+export function rateOnSwitch(s: string): { taxRatePpm: number; taxRateBps: number } | null {
+  const r = percentToRate(s);
+  return r?.taxRatePpm === 0 ? { taxRatePpm: DEFAULT_TAX_PPM, taxRateBps: bpsFromPpm(DEFAULT_TAX_PPM) } : r;
 }
 
 /** a tax rate typed as percent ("8.25") → basis points; null when it is not a number (no throw on "7..5") */

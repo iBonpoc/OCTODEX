@@ -13,7 +13,7 @@ import { useStore } from "@/data/store";
 import { uid } from "@/features/estimateDoc";
 import type { Job, JobLineItem, Role } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { jobClientExempt, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
+import { jobClientExempt, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, rateOnSwitch, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -96,9 +96,10 @@ export function JobLinesBlock({ job }: { job: Job }) {
     done(t("job5.lines.removed"), store.removeJobLine(draft.id));
     setDraft(null);
   };
-  const setTax = (taxEnabled: boolean, rateText = rate) => {
-    // switched off: the rate stays as the job has it
-    const parsed = taxEnabled ? percentToRate(rateText) : { taxRateBps: job.taxRateBps ?? 0, ...(job.taxRatePpm !== undefined ? { taxRatePpm: job.taxRatePpm } : {}) };
+  /** the switch (`typed` absent) or the rate field's «Сохранить» — a typed 0 % stays 0 % */
+  const setTax = (taxEnabled: boolean, typed?: string) => {
+    // switched off: the rate stays as the job has it; on with no rate yet — the standard one (#5147)
+    const parsed = taxEnabled ? (typed === undefined ? rateOnSwitch(rate) : percentToRate(typed)) : { taxRateBps: job.taxRateBps ?? 0, ...(job.taxRatePpm !== undefined ? { taxRatePpm: job.taxRatePpm } : {}) };
     if (parsed === null) return toast.show(t("job5.lines.err.rate"));
     const set = { taxEnabled, ...parsed };
     if (refuse(withJobTax(db, job.id, set))) return;

@@ -45,7 +45,7 @@ import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/
 import { formatBps } from "@/ui/numberInput";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { ModeRow } from "@/ui/modeRow";
-import { isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxDiff } from "@/features/estimateTax";
+import { isPartialTax, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxDiff } from "@/features/estimateTax";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
@@ -369,7 +369,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [typingRow, setTypingRow] = useState<TotalsRow | null>(null);
   const keyboardUp = useKeyboardHeight() > 0;
   const typingOf = (row: TotalsRow) => (on: boolean) => setTypingRow((r) => (on ? row : r === row ? null : r));
-  const lastRate = lastTaxRatePpm(db.estimates, existing?.id);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   const setOption = (fn: (o: CustomOption) => CustomOption) =>
@@ -1683,7 +1682,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               mode={s.tax.enabled && !exempt ? "pct" : "off"}
               off="off"
               onMode={(k) => {
-                if (k === "pct") changeTax({ enabled: true, ratePpm: prefillTaxRatePpm(s.tax, lastRate) }); // #2456: the rate of the last estimate is put at once, seen and editable
+                if (k === "pct") changeTax({ enabled: true, ratePpm: prefillTaxRatePpm(s.tax) }); // #2456, #5147: the standard rate is put at once, seen and editable
                 else {
                   // #4416: the tax's toggle is a switch (a press anywhere flips it) — an old «по видам» setting turned off cannot be turned
                   // on as it was (on asks «Пересчитать» to the whole amount), so its off is said with «Вернуть» (rule 5); a plain tax — no toast
