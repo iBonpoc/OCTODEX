@@ -496,11 +496,9 @@ export const en: Dict = {
   "toast.photo": "Photo added",
   "toast.booked": "Estimate visit booked: {name}",
   "toast.assigned": "Assigned: {name}",
-  "toast.replied": "Reply sent: {name}",
   "toast.later": "Snoozed",
   "toast.step": "Step: {step}",
   "triage.remind": "Remind",
-  "toast.reminded": "Reminder sent: {name}",
   "triage.assign": "Assign technician",
   "inbox.send": "Send",
   "plan.day": "Day",
@@ -7295,4 +7293,6 @@ export const en: Dict = {
   "c5105.routeWhich": "Which address?",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Call the client",
+  // #5142
+  "s5142.copy": "Copy the text",
 };

@@ -6,6 +6,8 @@ let navState: NavState;
 export const setNavState = (s: unknown) => {
   navState = s as NavState;
 };
+/** the same state for a tab press that navigates a moment later (sectionJump) */
+export const getNavState = (): NavState => navState;
 
 /**
  * To a screen above or to a tab: if it is already below us in the stack we pop to it,

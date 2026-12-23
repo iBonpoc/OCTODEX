@@ -495,11 +495,9 @@ export const ru = {
   "toast.photo": "Фото добавлено",
   "toast.booked": "Выезд на оценку назначен: {name}",
   "toast.assigned": "Назначено: {name}",
-  "toast.replied": "Ответ отправлен: {name}",
   "toast.later": "Отложено",
   "toast.step": "Шаг: {step}",
   "triage.remind": "Напомнить",
-  "toast.reminded": "Напоминание отправлено: {name}",
   "triage.assign": "Назначить мастера",
   "inbox.send": "Отправить",
   "plan.day": "День",
@@ -7296,6 +7294,8 @@ export const ru = {
   "c5105.routeWhich": "Какой адрес?",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Позвонить клиенту",
+  // #5142
+  "s5142.copy": "Копировать текст",
 } as const;
 
 export type DictKey = keyof typeof ru;

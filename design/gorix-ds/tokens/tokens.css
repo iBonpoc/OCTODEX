@@ -146,6 +146,7 @@
   --motion-spinner-delay-ms: 300ms;
   --motion-action-timeout-ms: 10000ms;
   --motion-toast-arm-ms: 300ms;
+  --motion-tab-jump-guard-ms: 1000ms;
   --motion-toast-stack: 3;
   --motion-chart-stagger: 40ms;
   --motion-dur-brand: 1600ms;

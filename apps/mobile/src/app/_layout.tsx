@@ -1,4 +1,4 @@
-import { Stack, type ErrorBoundaryProps } from "expo-router";
+import { type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { LogBox, View } from "react-native";
 
@@ -18,7 +18,8 @@ import { ToastProvider } from "@/ui/overlays";
 import { HintsProvider } from "@/ui/hints";
 import { PushBridge } from "@/features/PushBridge";
 import { NoticeWatcher } from "@/features/notices";
-import { GuardedScreen, RouteGuard } from "@/nav/RouteGuard";
+import { RootStack } from "@/nav/RootStack";
+import { RouteGuard } from "@/nav/RouteGuard";
 import { NavMenuProvider } from "@/nav/NavMenu";
 import { SideNav } from "@/nav/SideNav";
 import { TabBar } from "@/nav/TabBar";
@@ -54,7 +55,7 @@ function Shell() {
           <View style={{ flex: 1, flexDirection: "row" }}>
             <SideNav />
             <View style={{ flex: 1 }}>
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} screenLayout={(props) => <GuardedScreen {...props} />} />
+              <RootStack />
               {/* the phone's bottom bar over every screen but forms (docs/specs/28); 820/1280: SideNav instead */}
               <TabBar />
               <RouteGuard />
