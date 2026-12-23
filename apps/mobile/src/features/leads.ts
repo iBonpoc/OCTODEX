@@ -78,7 +78,7 @@ export function responseMinutes(l: Lead): number | null {
 /* ---------- duplicates ---------- */
 /** Last 10 digits of a US number: "(818) 555-0170", "+1 818 555 0170" and "8185550170" match. */
 export const phoneKey = (p: string | undefined) => (p ?? "").replace(/\D/g, "").slice(-10);
-const emailKey = (e: string | undefined) => (e ?? "").trim().toLowerCase();
+export const emailKey = (e: string | undefined) => (e ?? "").trim().toLowerCase();
 export interface Duplicates {
   customers: Customer[];
   leads: Lead[];

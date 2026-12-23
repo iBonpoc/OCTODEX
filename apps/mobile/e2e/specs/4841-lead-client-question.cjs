@@ -54,6 +54,7 @@ exports.run = async (h) => {
   await tid("lead-match").waitFor({ timeout: 8000 });
   await tid(`lead-match-${client.id}`).waitFor({ timeout: 3000 });
   await h.shot("question");
+  await h.expectText(/У лида Zed Unrelated тот же телефон, что у клиента ниже/, "the reason is said first");
   // one client: the two answers are one pair under his card — on a phone in one row, «Новый клиент» on the left
   h.expect((await p.getByTestId(`lead-match-${client.id}`).getByRole("button").count()) === 0, "one client: no button inside his card");
   await tid("lead-match-answers").waitFor({ timeout: 3000 });

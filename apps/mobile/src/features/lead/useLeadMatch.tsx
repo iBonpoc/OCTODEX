@@ -14,7 +14,7 @@ import { useStore } from "@/data/store";
 import type { DB, Lead } from "@/data/types";
 import { joinAddress } from "@/features/addressLine";
 import { canServe, leadOfProspect } from "@/features/clients";
-import { leadClientMatch, type FoundClient, type LeadClientAnswer, type LeadClientMatch } from "@/features/leads";
+import { leadClientMatch, type FoundClient, type LeadClientAnswer, type LeadClientMatch, type MatchSign } from "@/features/leads";
 import { useI18n, type DictKey } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -23,12 +23,13 @@ import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { initialsOf } from "@/ui/peopleFieldRule";
 import { matchAnswers } from "./matchAnswers";
+import { matchReason, reasonText } from "./matchReason";
 
 export type LeadMatchResult = { go: true; answer?: LeadClientAnswer } | { go: false; /** the reason and its «Вернуть» are on a toast already */ said?: true; /** the screen has gone with the question open («Назад» of the browser): go nowhere from here */ gone?: true };
 
 /** «Тот же телефон · другое имя»: why this client is shown */
-export function matchSigns(f: FoundClient, t: (k: DictKey) => string): string {
-  const words = f.signs.map((s) => t(`leadMatch.${s}` as DictKey));
+export function matchSigns(f: FoundClient, t: (k: DictKey) => string, said: readonly MatchSign[] = []): string {
+  const words = f.signs.filter((s) => !said.includes(s)).map((s) => t(`leadMatch.${s}` as DictKey));
   if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name") && !f.signs.includes("nameLike")) words.push(t("leadMatch.otherName"));
   const s = words.join(" · ");
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -47,11 +48,11 @@ function whoIs(db: DB, customerId: string): string[] {
  * same row in the question and on the lead's card. `note` — instead of who he is. `whole` — the question's card: nothing is cut, the
  * address and the last job each on a line of its own.
  */
-export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean }) {
+export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole, said }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean; /** the signs the sentence over the card has said already */ said?: readonly MatchSign[] }) {
   const { db } = useStore();
   const { t } = useI18n();
   const c = f.customer;
-  const signs = f.signs.length ? matchSigns(f, t) : t("leadMatch.contact");
+  const signs = f.signs.length ? matchSigns(f, t, said) : t("leadMatch.contact");
   const refused = c.status === "do_not_service";
   const archived = c.status === "archived";
   const stops = refused ? (c.statusReason ?? t("leadMatch.nothingNew")) : archived ? t("leadMatch.willActive") : note;
@@ -61,7 +62,7 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole 
       testID={testID}
       lead={refused ? { icon: "alert" } : { initials: initialsOf(c.name) }}
       title={c.name}
-      subtitle={leadOfProspect(db, c) ? `${t("leadMatch.isLead")} · ${signs.charAt(0).toLowerCase()}${signs.slice(1)}` : signs}
+      subtitle={(leadOfProspect(db, c) ? [t("leadMatch.isLead"), signs.charAt(0).toLowerCase() + signs.slice(1)].filter(Boolean).join(" · ") : signs) || undefined}
       extraStatus={refused ? { status: "bad", label: t("client.st.doNotService") } : archived ? { status: "neutral", label: t("client.st.archived") } : undefined}
       whole={whole}
       lines={whole ? who.map((text) => ({ text })) : undefined}
@@ -126,14 +127,17 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
   const newClient = { label: t("leadMatch.new"), variant: "secondary" as const, testID: "lead-match-new", onPress: pickNew };
   const found = open?.match.ask ?? [];
   const only = matchAnswers(found.length) === "pair" ? found[0] : undefined;
+  const reason = open ? matchReason(open.lead, found) : undefined;
   const sheet = (
     <Sheet visible={visible} onClose={() => close({ go: false })} onExited={settle} title={t("leadMatch.title")}>
       {open ? (
         <View testID="lead-match" style={{ gap: space[4] }}>
-          <T v="body" tone="mut">{t("leadMatch.hint", { name: open.lead.name })}</T>
+          <T v="body" testID="lead-match-why">
+            {reasonText(reason!, open.lead.name, t)}
+          </T>
           <ListGroup separate>
             {found.map((f) => (
-              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole onPick={only ? undefined : () => pick(f)} />
+              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={reason?.said} onPick={only ? undefined : () => pick(f)} />
             ))}
           </ListGroup>
           {only ? (
