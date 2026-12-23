@@ -71,7 +71,7 @@ exports.run = async (h) => {
   await field("Pasadena, CA 91103").fill("Glendale, CA 91203");
   await tid("client-save").click();
   await tid("view-screen").waitFor({ timeout: 8000 });
-  await p.waitForFunction(async ([id]) => {
+  await p.waitForFunction(([id]) => {
     const s = JSON.parse(localStorage.getItem("octo.db.v5") || "null");
     const m = (s?.db?.moduleData?.gutters?.measurements || []).find((x) => x.id === id);
     const c = (s?.db?.customers || []).find((x) => x.name === "Ava Gutter");
