@@ -256,7 +256,7 @@ describe("M7c: правила и расходники компании → дв�
   it("высота этажа 12 ft — даунспот 12 ft; крюк по краям по умолчанию, выключается", () => {
     // 144″ of downspout; the estimate's line goes up to 20 ft (Д1, each downspout up to 10 ft) and says why
     const tall = parts({ rules: { storyFt: 12 } }).filter((x) => x.section === "downspouts" && x.unit === "ft");
-    expect(tall.reduce((s, x) => s + Number(x.qty), 0)).toBe(20);
+    expect(tall.reduce((s, x) => s + Number(x.qty), 0)).toBe(10); // #5149: exactly 10 ft a storey, whatever its height
     expect(tall[0]!.why?.params.lengthIn).toBe(144);
     expect(readRules({}).hangerExtra).toBe(true); // not set in the stored settings → the default: yes
     expect(qty(parts({}), (x) => x.attrs.part === "hanger")).toBe(2 * 21);

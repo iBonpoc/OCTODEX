@@ -126,15 +126,29 @@ export interface LeadClientMatch {
 /** what the person answered: this client, or a new one (none of these) */
 export type LeadClientAnswer = { link: string } | { not: string[] };
 
-export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lead, not: readonly string[] = []): LeadClientMatch {
-  const none: LeadClientMatch = { act: "none", found: [], ask: [], hints: [] };
-  if (l.customerId) return none;
-  const mine = leadPeopleOf(l);
-  const phones = new Set(phonesOfPeople(mine).map(phoneKey).filter((p) => p.length === 10));
-  const emails = new Set(mine.flatMap((p) => p.emails.map((e) => emailKey(e.address))).filter(Boolean));
+/** who is looked for among the clients: a lead, or a person typed by hand (#5119) */
+export interface MatchWho {
+  /** the names this person may go by; the lead's one name */
+  names: readonly (string | undefined)[];
+  phones: readonly string[];
+  emails: readonly string[];
+  address?: string;
+  city?: string;
+  zip?: string;
+}
+/**
+ * The signs, for anyone (#4841, #5119): `strong` — a phone or an email in common; `both` — the address and the name together; `hints` —
+ * one of the two alone. What to do with them is the caller's: a lead (`leadClientMatch`) is linked or asked about, a client made by hand
+ * is always asked about (`newClientMatch`).
+ */
+export function clientMatch(db: Pick<DB, "customers" | "properties">, who: MatchWho, not: readonly string[] = []): { strong: FoundClient[]; both: FoundClient[]; hints: FoundClient[] } {
+  const phones = new Set(who.phones.map(phoneKey).filter((p) => p.length === 10));
+  const emails = new Set(who.emails.map(emailKey).filter(Boolean));
+  const place = { address: who.address, city: who.city, zip: who.zip };
   const live = db.customers.filter((c) => !c.mergedIntoId && !not.includes(c.id));
-  const at = new Set((l.address ?? "").trim() ? db.properties.filter((p) => sameAddress(l, p)).map((p) => p.customerId) : []);
+  const at = new Set((who.address ?? "").trim() ? db.properties.filter((p) => sameAddress(place, p)).map((p) => p.customerId) : []);
   const names = (c: Customer) => [c.name, ...peopleOf(c).map((p) => p.name)];
+  const called = (rule: (a: string | undefined, others: (string | undefined)[]) => boolean, c: Customer) => who.names.some((n) => rule(n, names(c)));
   let found = live
     .map((customer) => {
       const people = peopleOf(customer);
@@ -143,8 +157,8 @@ export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lea
       if (people.some((p) => p.phones.some((x) => phones.has(phoneKey(x.number))))) signs.push("phone");
       if (at.has(customer.id)) signs.push("address");
       // alone — the whole name only; beside another sign a short one too («Maria», «M. Lopez»), and a part in common is said as such
-      if (signs.length ? agreesName(l.name, names(customer)) : sameName(l.name, names(customer))) signs.push("name");
-      else if (signs.length && sharesName(l.name, names(customer))) signs.push("nameLike");
+      if (called(signs.length ? agreesName : sameName, customer)) signs.push("name");
+      else if (signs.length && called(sharesName, customer)) signs.push("nameLike");
       return { customer, signs };
     })
     .filter((x) => x.signs.length);
@@ -156,9 +170,15 @@ export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lea
   const both = found.filter((x) => !strong.includes(x) && by(x, "address") && (by(x, "name") || by(x, "nameLike")));
   const weak = found.filter((x) => !strong.includes(x) && !both.includes(x));
   const crowd = (k: MatchSign) => weak.filter((x) => by(x, k)).length > CROWD;
-  const hints = weak.filter((x) => x.signs.some((k) => !crowd(k)));
+  return { strong, both, hints: weak.filter((x) => x.signs.some((k) => !crowd(k))) };
+}
+
+export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lead, not: readonly string[] = []): LeadClientMatch {
+  if (l.customerId) return { act: "none", found: [], ask: [], hints: [] };
+  const mine = leadPeopleOf(l);
+  const { strong, both, hints } = clientMatch(db, { names: [l.name], phones: phonesOfPeople(mine), emails: mine.flatMap((p) => p.emails.map((e) => e.address)), address: l.address, city: l.city, zip: l.zip }, not);
   const [one] = strong;
-  if (one && strong.length === 1 && isServable(one.customer) && (by(one, "email") || by(one, "name"))) return { act: "link", customer: one.customer, found: strong, ask: [], hints: [...both, ...hints] };
+  if (one && strong.length === 1 && isServable(one.customer) && (one.signs.includes("email") || one.signs.includes("name"))) return { act: "link", customer: one.customer, found: strong, ask: [], hints: [...both, ...hints] };
   const ask = [...strong, ...both];
   return { act: ask.length ? "ask" : "none", found: strong, ask, hints };
 }

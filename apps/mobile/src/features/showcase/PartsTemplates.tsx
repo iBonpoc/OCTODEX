@@ -176,6 +176,7 @@ export function PartsTemplates() {
         section={section}
         onSection={setSection}
         sectionsLabel={t("ds.tpl.sections")}
+        edit={{ icon: "pencil", a11y: t("ds.proto.edit"), onPress: said(t("ds.proto.edit")), testID: "tpl-object-edit" }}
         main={{ label: `${t("ds.proto.issue")} · $3,078.00`, onPress: said(t("ds.proto.issue")), reason: t("ds.proto.issueReason"), testID: "tpl-object-main" }}
         second={{ label: t("ds.proto.newEst"), onPress: said(t("ds.proto.newEst")), testID: "tpl-object-second" }}
         create={create}
