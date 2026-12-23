@@ -57,15 +57,16 @@ exports.run = async (h) => {
     await h.shot(`${c.which}-head`);
 
     // the statement in its invoices
-    await tid("job-screen-sections-invoices").scrollIntoViewIfNeeded();
-    await tid("job-screen-sections-invoices").click();
+    await tid("job-screen-sections-money").scrollIntoViewIfNeeded();
+    await tid("job-screen-sections-money").click();
     has(await flat("statement-paid"), [`${c.paid}.00`], `${c.which}, the statement`);
     has(await flat("statement-sum"), ["Сумма работы", `${c.sum}.00`], `${c.which}, the statement`);
     has(await flat("statement-credit"), [c.word, `${c.credit}.00`], `${c.which}, the statement`);
     // the sum stands on one line beside a long word («−» was left alone on 390)
     const sumH = await tid("statement-credit").getByText(new RegExp(`500\\.00$`)).last().evaluate((el) => el.getClientRects().length > 1 || el.getBoundingClientRect().height > 30);
     h.expect(!sumH, `${c.which}: the credit's sum is not broken into two lines`);
-    has(await flat("statement-remaining"), [`${c.left}.00`], `${c.which}, the statement`);
+    // #5105: «Остаток» is said once on the job card — the sum's card above (checked in the head), not in the statement again
+    h.expect((await p.getByTestId("statement-remaining").locator("visible=true").count()) === 0, `${c.which}: no «Остаток» row in the statement`);
     if (own) has(await flat("statement-owed"), ["Клиенту причитается", "$500.00"], "own, the statement");
     else h.expect((await p.getByTestId("statement-owed").count()) === 0, "other: nothing owed in the statement");
     await h.shot(`${c.which}-statement`);

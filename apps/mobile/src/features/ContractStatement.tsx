@@ -22,6 +22,7 @@ import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
 import { invoiceTitle } from "@/features/invoiceTitle";
+import { invoiceRow, type RowWords } from "@/features/recordRows";
 
 /**
  * One word of an invoice's status everywhere it is shown — its card, the list, the job's statement, the client's and the
@@ -42,16 +43,20 @@ export function ContractStatement({
   jobId,
   hideContract,
   quiet,
+  split,
 }: {
   jobId: string;
   /** the screen shows the contract sum already (its head, LAYOUT-RULES П7) */
   hideContract?: boolean;
   /** the screen has its own one main button (LAYOUT-RULES П2): «Выставить остаток» here is secondary */
   quiet?: boolean;
+  /** #5105, the job card's «Деньги»: the invoices first as the detailed rows of every list, under the screen's own title; the card
+   *  without «Остаток» — it is said once, in the sum's card over the tabs (and on the button that bills it) */
+  split?: boolean;
 }) {
   const store = useStore();
   const { db } = store;
-  const { t, money, day } = useI18n();
+  const { t, tn, money, moneyWhole, day, time } = useI18n();
   const toast = useToast();
   const [sheet, setSheet] = useState(false);
   const [mode, setMode] = useState<"pct" | "fixed">("pct");
@@ -124,9 +129,21 @@ export function ContractStatement({
     </View>
   );
 
+  const words = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso: string) => day(iso), time };
+  const detailed =
+    split && invoices.length ? (
+      <ListGroup separate testID="statement-invoices">
+        {invoices.map((i) => {
+          const chip = invoiceChip(i);
+          const what = [invoiceTitle(i, t), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : null].filter(Boolean).join(" · ");
+          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...invoiceRow(i, what, moneyWhole(i.totalCents), { status: chip.s, label: t(chip.l, chip.p) }, words)} onPress={() => router.push(`/invoice/${i.id}`)} />;
+        })}
+      </ListGroup>
+    ) : null;
+
   return (
     <View style={{ gap: space[2] }}>
-      <SectionTitle title={t("inv.statement")} />
+      {split ? detailed : <SectionTitle title={t("inv.statement")} />}
       <Card>
         {/* #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — above the figures */}
         {/* hidden with the sum (the job screen: its head says the sum, its «Сметы» lists the change orders — not twice) */}
@@ -145,17 +162,18 @@ export function ContractStatement({
         {row(t("inv.paid"), st.paid, false, "statement-paid")}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
         {st.credit !== 0 ? row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit") : null}
-        <Divider />
-        {row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
+        {split ? null : <Divider />}
+        {split ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {/* what the client is owed by the credit notes: beside what is left, never out of it */}
         {owed.cents > 0 ? row(t(owed.word), owed.cents, false, "statement-owed") : null}
-        {st.toInvoice > 0 ? (
+        {/* #5105: on the job's «Деньги» the rest is not said a third time — the sum's card and the button say it */}
+        {st.toInvoice > 0 && !(split && (st.toInvoice === st.remaining || (canBill(store.role) && !hasFinal))) ? (
           <T v="caption" tone="mut">
             {t("inv.toInvoice", { amount: money(st.toInvoice) })}
           </T>
         ) : null}
       </Card>
-      {invoices.length ? (
+      {invoices.length && !split ? (
         // #3022: the contract's invoices — each its own frame, the lists' row (#3017): «Депозит INV-0105 / Срок … / $342.00 · ✓ Оплачено»
         <ListGroup separate testID="statement-invoices">
           {invoices.map((i) => {

@@ -7265,7 +7265,7 @@ export const en: Dict = {
   "helpscr.visitsRest": "The rest of today’s visits in order, after the next one. Tap a visit to open it.",
   "helpscr.to.triage": "Open the queue",
   "helpscr.estimate": "An estimate: what we do, what makes up the price and what the client decided.\n\nThe main button is the next step: “Send to client” on a draft, “Remind” on a sent one. “Edit” and PDF are in the row under the title; the link, email, “Show client” and “Save as template” are in “⋯”. The client signs by the link; after the signature comes the job.\n\nA technician does not send estimates — the office does; a technician sees only their own.",
-  "helpscr.job": "A job is everything about one order: visits, estimates, invoices, expenses, supplier orders, photos and notes — as sections under the title.\n\nThe main button is the next step. Tap a section to open it; what “＋” on top can add depends on the role.\n\nThe office sees the job’s estimates, expenses and sums; a technician sees only “To pay” in Invoices.",
+  "helpscr.job": "A job is everything about one order. “Overview” — access, the next visit, line items, profit and change orders; “Visits”; “Money” — the estimate, invoices, expenses and supplier orders; “Files” — photos; “History” — notes and events.\n\nThe main button is the next step. What “＋” on top can add depends on the role.\n\nThe office sees the job’s estimate, expenses and sums; a technician sees only “To pay” in Money.",
   "helpscr.visit": "A visit is one trip to a property: time, address, who goes and what to do.\n\nThe main button is the next step: “On my way” → on site → work → “Finish” → client signature (on an overdue visit the office is first offered “Move”). “Route” opens the map, the phone icon calls the client.\n\n“Move” and cancel are for the office, in “⋯”; “Client not home” is marked by whoever is on the visit.",
   "helpscr.moneyEstimates": "All estimates of the company. Tap one to open it (on desktop — beside the list); the sum is on the right.\n\nOn top is the switch of the Money sections: estimates, invoices, payments. A technician sees only their own estimates and has no switch.",
   "helpscr.moneyInvoices": "Invoices by group: “Overdue” — past due (with “Remind all”), “Awaiting payment” — issued, not yet due, “Paid” — closed (in the owed view — this week’s payments, “All ›” opens every one). Tap an invoice to open it; the total on top (“Awaiting”, “Overdue”) filters the list when tapped.",
@@ -7307,6 +7307,12 @@ export const en: Dict = {
   "c5105.contacts": "Contacts and addresses",
   "c5105.contactsHide": "Hide contacts and addresses",
   "c5105.routeWhich": "Which address?",
+  "c5105.money": "Money",
+  "c5105.files": "Files",
+  "c5105.estInv": "Estimate and invoices",
+  "c5105.nextVisit": "Next visit",
+  "c5105.visit": "Visit",
+  "c5105.expense": "Expense",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Call the client",
   // #5142

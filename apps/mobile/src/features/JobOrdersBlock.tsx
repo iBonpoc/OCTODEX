@@ -10,10 +10,10 @@ import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { canEditOrders, ordersOfJob, PO_DRAFT, PO_TONE, receivedCount } from "./purchaseOrders";
-import { Button } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
-import { CardGrid, ListCard } from "@/ui/listCard";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { ActionRow } from "@/ui/multiValueField";
 import { SectionTitle } from "@/ui/surfaces";
 
 export function JobOrdersBlock({ job }: { job: Job }) {
@@ -36,40 +36,39 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   };
   return (
     <View style={{ gap: space[2] }} testID="job-orders">
-      <SectionTitle
-        title={t("po.jobBlock")}
-        right={office && job.status !== "done" ? (
-          <View testID="job-orders-make">
-            <Button label={t("po.order")} icon="truck" size="sm" variant="ghost" onPress={make} />
-          </View>
-        ) : undefined}
-      />
+      <SectionTitle title={t("po.jobBlock")} />
       {orders.length ? (
-        <CardGrid>
+        <ListGroup separate>
           {orders.map((o) => {
             const name = (db.suppliers ?? []).find((s) => s.id === o.supplierId)?.name ?? o.supplierName ?? t("po.noSupplier");
             return (
-              <ListCard
+              <GroupRow
                 key={o.id}
-                density="compact"
                 testID={`job-po-${o.id}`}
-                lead={{ kind: "icon", icon: "truck" }}
+                lead={{ icon: "truck" }}
                 title={name}
-                when={[
+                subtitle={[
                   o.number,
                   o.status === "draft" ? undefined : t("po.receivedOf", { done: receivedCount(o), n: o.lines.length }),
-                  // spec 37 §6: where to pick it up, on the card (the tech)
-                  o.fulfillment === "pickup" && o.status !== "draft" ? t("po.pickupAt", { where: [o.supplierName, o.supplierAddress].filter(Boolean).join(", ") }) : undefined,
                 ].filter(Boolean).join(" · ")}
-                status={{ tone: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey), draft: PO_DRAFT[o.status] }}
+                // spec 37 §6: where to pick it up, on the row (the tech) — the address is never cut
+                lines={o.fulfillment === "pickup" && o.status !== "draft" ? [{ text: t("po.pickupAt", { where: [o.supplierName, o.supplierAddress].filter(Boolean).join(", ") }), wrap: true }] : undefined}
+                status={{ status: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey), draft: PO_DRAFT[o.status] }}
+                statusBelow
+                chevron
                 onPress={() => router.push(`/purchase-order/${o.id}`)}
               />
             );
           })}
-        </CardGrid>
+        </ListGroup>
       ) : (
         <T v="caption" tone="mut">{t("po.empty")}</T>
       )}
+      {office && job.status !== "done" ? (
+        <View testID="job-orders-make">
+          <ActionRow label={t("po.order")} icon="plus" onPress={make} />
+        </View>
+      ) : null}
     </View>
   );
 }

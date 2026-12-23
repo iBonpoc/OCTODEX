@@ -16,7 +16,7 @@ exports.run = async (h) => {
   raw.db.invoices = raw.db.invoices.filter((i) => i.jobId !== "j3");
   await h.seed("octo.db.v5", raw);
   await h.go("/job/j3");
-  await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
+  await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
   // DS §12.13.0 part 4 (#4015 PR 6): the contract is the summary's one sum (said once — П7)
   const fig = (await p.getByTestId("job-now-figure").locator("visible=true").first().innerText()).trim();
   h.expect(fig === "$510", `#3574 whole dollars on the overview: the contract with its tax, the job's summary (${fig})`);

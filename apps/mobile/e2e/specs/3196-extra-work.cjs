@@ -72,7 +72,7 @@ exports.run = async (h) => {
   h.expect(after === before + co.amountCents, `the job's sum grew by the change order (${before} → ${after})`);
   // «Сейчас»: «Смета + доп. работы»; «Сметы»: the row «Доп. работы №1 · +$X · Одобрена» under the estimate
   h.expect(await waited(p.getByTestId("job-now").locator("visible=true").first().getByText("Смета + доп.", { exact: true }).first().waitFor({ timeout: 3000 })), "«Сейчас» says «Смета + доп.» (the trio's short «Смета + доп. работы»)");
-  await objSection(p, "job-screen", "estimates");
+  await objSection(p, "job-screen", "money");
   const row = tid(`job-co-${co.id}`);
   h.expect(await waited(row.waitFor({ timeout: 3000 })), "the row of the change order is in «Сметы»");
   h.expect(/Доп\. работы №\d/.test(await row.innerText()) && (await row.innerText()).includes("+$"), "the row reads «Доп. работы №N … +$X»");

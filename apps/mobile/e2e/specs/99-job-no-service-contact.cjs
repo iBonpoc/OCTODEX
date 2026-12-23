@@ -21,7 +21,8 @@ exports.run = async (h) => {
   };
   const visits = async () => {
     await objSection(p, "job-screen", "visits");
-    return p.getByRole("button", { name: /^(Ещё один выезд|Запланировать работу)$/ }).locator("visible=true").count();
+    // #5105: the row «＋ Выезд» (`job-schedule`) under the visits, or the main step «Запланировать работу»
+    return (await p.getByTestId("job-schedule").locator("visible=true").count()) + (await p.getByRole("button", { name: /^Запланировать работу$/ }).locator("visible=true").count());
   };
   const patch = (fn) => p.evaluate(fn);
 
@@ -76,7 +77,7 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go("/job/j1");
-  await objSection(p, "job-screen", "notes");
+  await objSection(p, "job-screen", "history");
   await h.expectText(/В пути/, "«В пути» is in the job's history");
   await h.shot("history");
 };

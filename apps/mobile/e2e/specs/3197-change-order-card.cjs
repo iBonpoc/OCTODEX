@@ -19,7 +19,7 @@ exports.run = async (h) => {
 
   // the demo's approved change order of j4 (seed): its row in «Сметы» opens the card
   await h.go("/job/j4");
-  await objSection(p, "job-screen", "estimates");
+  await objSection(p, "job-screen", "money");
   await tid("job-co-co-demo-1").click();
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect(p.url().includes("/change-order/co-demo-1"), "the row opens the card");

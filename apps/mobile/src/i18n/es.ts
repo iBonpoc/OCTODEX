@@ -7265,7 +7265,7 @@ export const es: Dict = {
   "helpscr.visitsRest": "El resto de las visitas de hoy en orden, después de la próxima. Toque una visita para abrirla.",
   "helpscr.to.triage": "Abrir la cola",
   "helpscr.estimate": "Un presupuesto: qué hacemos, de qué se compone el precio y qué decidió el cliente.\n\nEl botón principal es el siguiente paso: en un borrador «Enviar al cliente», en uno enviado «Recordar». «Editar» y el PDF están en la fila bajo el título; el enlace, el correo, «Mostrar al cliente» y «Guardar como plantilla» están en «⋯». El cliente firma por el enlace; tras la firma sigue el trabajo.\n\nEl técnico no envía presupuestos — lo hace la oficina; ve solo los suyos.",
-  "helpscr.job": "Un trabajo es todo sobre un pedido: visitas, presupuestos, facturas, gastos, pedidos a proveedores, fotos y notas — en secciones bajo el título.\n\nEl botón principal es el siguiente paso. Toque una sección para abrirla; lo que agrega «＋» arriba depende del rol.\n\nLa oficina ve los presupuestos, gastos y montos del trabajo; el técnico solo ve «Por pagar» en Facturas.",
+  "helpscr.job": "Un trabajo es todo sobre un pedido. «Resumen»: acceso, próxima visita, partidas, ganancia y adicionales; «Visitas»; «Dinero»: presupuesto, facturas, gastos y pedidos a proveedores; «Archivos»: fotos; «Historial»: notas y eventos.\n\nEl botón principal es el siguiente paso. Lo que agrega «＋» arriba depende del rol.\n\nLa oficina ve el presupuesto, los gastos y los montos del trabajo; el técnico solo ve «Por pagar» en Dinero.",
   "helpscr.visit": "Una visita es un viaje a una propiedad: hora, dirección, quién va y qué hacer.\n\nEl botón principal es el siguiente paso: «Voy en camino» → en el lugar → trabajo → «Terminar» → firma del cliente (en una visita vencida a la oficina se le ofrece primero «Mover»). «Ruta» abre el mapa, el teléfono llama al cliente.\n\n«Mover» y cancelar son de la oficina, en «⋯»; «El cliente no está» lo marca quien va a la visita.",
   "helpscr.moneyEstimates": "Todos los presupuestos de la empresa. Toque uno para abrirlo (en escritorio, junto a la lista); el monto está a la derecha.\n\nArriba está el selector de las secciones de Dinero: presupuestos, facturas, pagos. El técnico ve solo los suyos y no tiene selector.",
   "helpscr.moneyInvoices": "Facturas por grupo: «Vencido» — pasó la fecha (con «Recordar a todos»), «Por cobrar» — emitidas, aún no vencidas, «Pagado» — cerradas (en la vista de deudas — los pagos de la semana, «Todo ›» abre todos). Toque una factura para abrirla; el total de arriba («Por cobrar», «Vencido») filtra la lista al tocarlo.",
@@ -7307,6 +7307,12 @@ export const es: Dict = {
   "c5105.contacts": "Contactos y direcciones",
   "c5105.contactsHide": "Ocultar contactos y direcciones",
   "c5105.routeWhich": "¿Qué dirección?",
+  "c5105.money": "Dinero",
+  "c5105.files": "Archivos",
+  "c5105.estInv": "Presupuesto y facturas",
+  "c5105.nextVisit": "Próxima visita",
+  "c5105.visit": "Visita",
+  "c5105.expense": "Gasto",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Llamar al cliente",
   // #5142

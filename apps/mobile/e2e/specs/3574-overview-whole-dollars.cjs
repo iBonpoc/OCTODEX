@@ -49,7 +49,7 @@ exports.run = async (h) => {
   h.expect(!!owing, "the demo has a job of mine with an invoice owing a dollar or more");
   await h.seed("octo.role.v1", "tech"); // from a page without the app (CHECKS §9 №12), as spec 468
   await h.go(`/job/${owing.jobId}`);
-  await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
+  await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
   const inv = p.locator('[data-testid^="job-invoice-"]').locator("visible=true");
   await inv.first().waitFor({ timeout: 8000 });
   const invText = (await inv.allInnerTexts()).join(" | ");

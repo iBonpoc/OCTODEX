@@ -1,7 +1,7 @@
 /**
  * e2e 4085 — the job on the one head (DS §12.13.0, #4015 PR 6), every view, by testID. j2 (Bathroom remodel) with the director's
  * visit today, as spec 63:
- * - part 2: «Работа · JOB-…» over the name, the status and ONE fact under it — the next visit and who («Ближайший выезд: …»);
+ * - part 2 (#5105): «JOB-… · клиент» and the status over the name, ONE short line under it — how many visits and who;
  * - part 3: the client's row `job-contact` (the name, the job's address; ☎ · SMS · маршрут) — no row of icons, no «Клиент ›» link;
  * - part 4: the summary `job-now` — the contract once (whole dollars, an overview), «Оплачено … · Остаток …» on one quiet line, the
  *   step «Начать выезд» inside; 1280 — in the right column `job-screen-side`;
@@ -34,11 +34,12 @@ exports.run = async (h) => {
   await p.locator('[data-testid="job-contact"], [data-testid="job-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   const barOn = (await visCount("job-bar")) > 0;
   // part 2: the kind and number over the name; the status and one fact under it
-  h.expect(new RegExp(`Работа · ${job.number}`).test(await tid("screen-head-kicker").innerText()), `${w}: «Работа · ${job.number}» over the name`);
-  const sub = (await tid("job-screen-subtitle").innerText()).replace(/\n/g, " ");
-  h.expect(/Ближайший выезд/.test(sub), `${w}: the fact under the name is the next visit (${sub})`);
-  // part 3: the client's row with its circles; no row of icons, no «Фото» there
   const cust = db.customers.find((c) => c.id === (job.customerId ?? db.properties.find((x) => x.id === job.propertyId)?.customerId));
+  h.expect((await tid("screen-head-kicker").innerText()).trim() === `${job.number} · ${cust.name}`, `${w}: «${job.number} · ${cust.name}» over the name`);
+  const sub = (await tid("job-screen-subtitle").innerText()).replace(/\n/g, " ");
+  h.expect(/^1 выезд · \S+$/.test(sub.trim()), `${w}: the visits and who under the name (${sub})`);
+  h.expect((await visCount("job-ov-next-e2e4085")) === 1, `${w}: «Ближайший выезд» is on «Обзор»`);
+  // part 3: the client's row with its circles; no row of icons, no «Фото» there
   if (!barOn) h.expect((await tid("job-contact").innerText()).includes(cust.name), `${w}: the client's row names ${cust.name}`);
   for (const k of ["call", "sms", "map"]) h.expect((await visCount(`job-contact-${k}`)) === 1, `${w}: the row has «${k}»`);
   for (const id of ["job-call", "job-write", "job-route", "job-photo"]) h.expect((await visCount(id)) === 0, `${w}: no «${id}» on the page`);
@@ -75,9 +76,10 @@ exports.run = async (h) => {
   // the technician: the same head, no sum — only the step
   await h.seed("octo.role.v1", "tech");
   await h.go(`/job/${job.id}`);
-  await tid("job-now").waitFor({ timeout: 8000 });
+  // #5105: with the bar the technician has no sum's card at all (no figure, the step is the bar's)
+  await tid("job-next-start").waitFor({ timeout: 8000 });
   h.expect((await visCount("job-now-figure")) === 0, `${w}: tech — no sum in the summary`);
-  h.expect(!/\$\d/.test(await tid("job-now").innerText()), `${w}: tech — no dollars in the summary`);
+  h.expect((await visCount("job-now")) === 0 || !/\$\d/.test(await tid("job-now").innerText()), `${w}: tech — no dollars in the summary`);
   h.expect((await visCount("job-next-start")) === 1, `${w}: tech — «шаг выезда» (the summary, or the bottom bar on a phone)`);
   h.expect((await visCount("job-contact")) + (await visCount("job-bar")) === 1, `${w}: tech — the client's row (or the bottom bar on a phone)`);
   await h.shot("tech");
