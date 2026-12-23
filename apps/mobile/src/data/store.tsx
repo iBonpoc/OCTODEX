@@ -2059,6 +2059,17 @@ export function StoreProvider({
 
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
+    const undoLink = writeLeadLinkOnly(l, plan, byHand);
+    // an archived client the person chose is a client again: a new request has come from it
+    if (!byHand || plan.customer.status !== "archived") return undoLink;
+    const undoActive = mutate(
+      "customer.status",
+      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...c, status: "active" as const, statusReason: undefined } : c)) }),
+      { k: "customer.status", id: plan.customer.id, status: "active", from: "archived" },
+    );
+    return undoTogether([undoLink, undoActive]);
+  };
+  const writeLeadLinkOnly = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand: boolean): Undo => {
     const now = new Date().toISOString();
     const language = requestLanguage(l);
     // an archived client the person chose is a client again: a new request has come from it. One op with the link (#5152): refused — he stays archived
