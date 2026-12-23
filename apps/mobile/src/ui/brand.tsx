@@ -148,17 +148,17 @@ export function BrandWait({ size, home = false, testID }: { size: number; home?:
 }
 
 /**
- * The launch's mark (DS §18.2 «Запуск» v4.4, #1394): GR still, exactly as on the system splash; only the yellow dot
+ * The launch's mark (DS §18.2 «Запуск» v4.5, #5132, #1394): GR still, exactly as on the system splash; only the yellow dot
  * moves. `play`:
  * - "first" — the first launch after install: the dot shrinks away at its place while a whole one grows at the top end
  *   of the G (`durBrandEdge`, never half-clear — on light a half-clear yellow is a grey blot), drives along the G on the
  *   brand's «quick launch» way (v3/quick-calm.svg, `durBrandQuick`) at an even pace — the wait's symmetric curve, so the
- *   left arc is seen (the svg's .4 0 .2 1 crossed it within a frame, design-reviewer) — lands and bounces once;
- * - "bounce" — an ordinary launch: one soft bounce on its place (`durBrandBounce`: up, down, a light squash);
- * - null — still.
+ *   left arc is seen (the svg's .4 0 .2 1 crossed it within a frame, design-reviewer) — lands and bounces once
+ *   (`durBrandBounce`: up, down, a light squash);
+ * - null — an ordinary launch: still.
  * `onDone` — when the move is over (at once with reduced motion: nothing moves).
  */
-export function BrandLaunch({ size, play, onDone, testID }: { size: number; play: "first" | "bounce" | null; onDone?: () => void; testID?: string }) {
+export function BrandLaunch({ size, play, onDone, testID }: { size: number; play: "first" | null; onDone?: () => void; testID?: string }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const tone = useTone(size, false);
@@ -185,15 +185,11 @@ export function BrandLaunch({ size, play, onDone, testID }: { size: number; play
       );
       squash.value = withDelay(delay + D * (BOUNCE.up + BOUNCE.down), withSequence(withTiming(1, { duration: (D * BOUNCE.squash) / 2 }), withTiming(0, { duration: (D * BOUNCE.squash) / 2 })));
     };
-    let total = D;
-    if (play === "first") {
-      // a jump to the start is invisible: the moving dot is clear (rest 1) on that frame, the dot at its place shows
-      way.value = withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: motion.durBrandQuick, easing: Easing.bezier(...motion.easeInOut) }));
-      rest.value = withSequence(withTiming(1, { duration: 0 }), withTiming(0, { duration: motion.durBrandEdge }));
-      bounce(motion.durBrandQuick);
-      total = motion.durBrandQuick + D;
-    } else bounce(0);
-    const id = setTimeout(() => onDone?.(), total);
+    // a jump to the start is invisible: the moving dot is clear (rest 1) on that frame, the dot at its place shows
+    way.value = withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: motion.durBrandQuick, easing: Easing.bezier(...motion.easeInOut) }));
+    rest.value = withSequence(withTiming(1, { duration: 0 }), withTiming(0, { duration: motion.durBrandEdge }));
+    bounce(motion.durBrandQuick);
+    const id = setTimeout(() => onDone?.(), motion.durBrandQuick + D);
     return () => {
       clearTimeout(id);
       cancelAnimation(way);

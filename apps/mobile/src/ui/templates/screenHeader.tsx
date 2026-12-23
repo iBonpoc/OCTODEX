@@ -18,7 +18,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Platform, View, type ViewStyle } from "react-native";
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { component, motion, pastels, radius, size, space, spaceHalf, statusGlyph, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -125,7 +125,8 @@ export function HeaderScroll({
     (now, before) => {
       if (now === before) return;
       runOnJS(setStage)(now);
-      if (reduce) fade.value = withTiming(now > 0 ? 1 : 0, { duration: motion.durFast });
+      // only opacity follows `fade` (reducedFrame): the system setting must not skip the dissolve (DS §14.5)
+      if (reduce) fade.value = withTiming(now > 0 ? 1 : 0, { duration: motion.durFast, reduceMotion: ReduceMotion.Never });
     },
     [kind, reduce],
   );

@@ -13,6 +13,7 @@ import { Platform, StyleSheet, useColorScheme, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Animated, {
   Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -26,22 +27,22 @@ import { component, motion, space, themes, z } from "@octo/design-tokens";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { StaticThemeProvider } from "@/theme/ThemeProvider";
 import { BrandLaunch, BrandWait } from "@/ui/brand";
-import { BRAND_SEEN_KEY, bootStage, launchKind, type Launch } from "@/ui/brandRules";
+import { BRAND_SEEN_KEY, bootExit, bootNext, bootStage, launchKind, type Launch } from "@/ui/brandRules";
 import { Button } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 
 /**
- * The launch (DS §18.2 «Запуск» v4.4, #1394; before: #654, #1046). The system splash shows the GR mark 56 high in the
+ * The launch (DS §18.2 «Запуск» v4.5, #5132, #1394; before: #654, #1046). The system splash shows the GR mark 56 high in the
  * system's theme; this layer's first frame is the same mark in the same place, so the splash goes (a fade of `durBase`
  * on iOS and Android alike) and the mark never moves or changes size — only the yellow dot does:
  * - the first launch after install (no `BRAND_SEEN_KEY` on the device) — the dot drives along the G and bounces once;
- * - an ordinary launch — when the app is ready, the dot bounces once;
+ * - an ordinary launch — nothing moves: when the app is ready, the layer takes no more taps and dissolves in `durFast`;
  * - a load longer than `durBrandHold` — the wait: the dot drives round the G, «Загрузка…» under the mark in a place kept
  *   for it; once shown, the wait stays `durBrandWaitMin`; when all is ready the dot comes home in `durFast`, no bounce;
  *   after `actionTimeoutMs` — «Не получилось загрузить · Повторить».
- * When the app is up (`useBootDone`) the layer comes over it (before its first paint) and, after the dot's move, leaves:
- * the mark grows to `brandExitScale` in `durBase`, the layer fades in `durFast` after `brandExitFadeDelay` — over the
- * drawn first screen. Reduced motion: nothing moves, the exit is a fade of `durFast`.
+ * When the app is up (`useBootDone`) the layer comes over it (before its first paint) and leaves over the drawn first screen
+ * (`bootNext`, `bootExit`): a fade of `durFast`; only the first launch, after the dot's drive, grows the mark to
+ * `brandExitScale` in `durBase` and fades after `brandExitFadeDelay`. Reduced motion: nothing moves, the same fade.
  */
 
 /**
@@ -93,13 +94,13 @@ export function reload(): void {
   else Updates.reloadAsync().catch(() => {});
 }
 
-type Mark = { kind: "launch"; play: "first" | "bounce" | null } | { kind: "wait"; home: boolean };
+type Mark = { kind: "launch"; play: "first" | null } | { kind: "wait"; home: boolean };
 
 /** the mark in the centre of the screen, the words under it in their own place: the mark never moves */
 function BootBrand({ words, mark, stage, onPlayed, markStyle }: { words: boolean; mark: Mark; stage: "still" | "wait" | "failed"; onPlayed: () => void; markStyle: ReturnType<typeof useAnimatedStyle> }) {
   const t = useMemo(() => tFor(deviceDocLang()), []);
   const size = component.brand.wait;
-  const testID = mark.kind === "wait" ? "boot-wait" : mark.play === "first" ? "boot-first" : mark.play === "bounce" ? "boot-bounce" : "boot-still";
+  const testID = mark.kind === "wait" ? "boot-wait" : mark.play === "first" ? "boot-first" : "boot-still";
   return (
     <View testID="boot-brand" style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <View style={{ flex: 1 }} pointerEvents="none" />
@@ -131,23 +132,25 @@ function BootBrand({ words, mark, stage, onPlayed, markStyle }: { words: boolean
   );
 }
 
-/** the layer goes over the drawn first screen (DS §18.2 п.3): the mark grows to `brandExitScale` in `durBase`
- *  (`easeOut`); the layer holds `brandExitFadeDelay`, then fades in `durFast` (`easeIn`) — the growth is seen while the
- *  mark is whole. Reduced motion: a fade of `durFast`, no growth. It takes no taps: the first screen works at once */
-export function useBootLeave(leaving: boolean, onGone: () => void) {
+/** the layer goes over the drawn first screen (DS §18.2 п.3): a fade of `durFast` (`easeOut`), nothing grows. The first launch
+ *  after install: the mark grows to `brandExitScale` in `durBase` (`easeOut`); the layer holds `brandExitFadeDelay`, then fades in
+ *  `durFast` (`easeIn`) — the growth is seen while the mark is whole. Reduced motion: the fade alone, and the system setting must
+ *  not skip it (only opacity). It takes no taps: the first screen works at once */
+export function useBootLeave(leaving: boolean, kind: Launch | null, onGone: () => void) {
   const reduce = useReducedMotion();
   const o = useSharedValue(1);
   const k = useSharedValue(1);
   useEffect(() => {
     if (!leaving) return;
-    if (reduce) o.value = withTiming(0, { duration: motion.durFast });
+    const exit = bootExit(kind, reduce);
+    if (!exit.grow) o.value = withTiming(0, { duration: exit.ms, easing: Easing.bezier(...motion.easeOut), reduceMotion: ReduceMotion.Never });
     else {
       k.value = withTiming(motion.brandExitScale, { duration: motion.durBase, easing: Easing.bezier(...motion.easeOut) });
       o.value = withDelay(motion.brandExitFadeDelay, withTiming(0, { duration: motion.durFast, easing: Easing.bezier(...motion.easeIn) }));
     }
-    const id = setTimeout(onGone, reduce ? motion.durFast : motion.durBase);
+    const id = setTimeout(onGone, exit.ms);
     return () => clearTimeout(id);
-  }, [leaving, reduce, o, k, onGone]);
+  }, [leaving, kind, reduce, o, k, onGone]);
   const layer = useAnimatedStyle(() => ({ opacity: o.value }));
   const mark = useAnimatedStyle(() => ({ transform: [{ scale: k.value }] }));
   return { layer, mark };
@@ -163,7 +166,6 @@ export function BootRoot({ fontsReady, children }: { fontsReady: boolean; childr
   const [ready, setReady] = useState(false);
   const [kind, setKind] = useState<Launch | null>(null);
   const [played, setPlayed] = useState(false);
-  const [bounce, setBounce] = useState(false);
   const [home, setHome] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(false);
@@ -191,12 +193,13 @@ export function BootRoot({ fontsReady, children }: { fontsReady: boolean; childr
   if (stage !== "still" && waitShown.current === null) waitShown.current = Date.now();
   const waiting = waitShown.current !== null;
   // what comes after «ready»: from the wait — the dot home, then the exit; the first launch — the end of its drive and
-  // bounce; an ordinary launch — one bounce; reduced motion — the exit at once
+  // bounce; an ordinary launch and reduced motion — the exit at once
+  const next = bootNext({ ready, reduce, waiting, kind, played });
   useEffect(() => {
-    if (!ready || leaving) return;
-    if (reduce) return setLeaving(true);
-    if (kind === null) return setKind("normal");
-    if (waiting) {
+    if (leaving || next === "hold") return;
+    // the app was up before the device's mark was read: an ordinary launch, and it stays one
+    if (kind === null) setKind("normal");
+    if (next === "home") {
       const shown = waitShown.current ?? Date.now();
       const homeAt = Math.max(0, shown + motion.durBrandWaitMin - Date.now());
       const a = setTimeout(() => setHome(true), homeAt);
@@ -206,26 +209,22 @@ export function BootRoot({ fontsReady, children }: { fontsReady: boolean; childr
         clearTimeout(b);
       };
     }
-    if (kind === "first") {
-      if (played) setLeaving(true);
-      return;
-    }
-    if (!bounce) setBounce(true);
-    else if (played) setLeaving(true);
-  }, [ready, leaving, reduce, waiting, kind, played, bounce]);
+    setLeaving(true);
+  }, [leaving, next, kind]);
   const done = useCallback(() => setReady(true), []);
   const onPlayed = useCallback(() => setPlayed(true), []);
   const onGone = useCallback(() => setGone(true), []);
-  const leave = useBootLeave(leaving, onGone);
-  const mark: Mark = waiting ? { kind: "wait", home } : { kind: "launch", play: kind === "first" && !reduce ? "first" : bounce ? "bounce" : null };
+  const leave = useBootLeave(leaving, kind, onGone);
+  const mark: Mark = waiting ? { kind: "wait", home } : { kind: "launch", play: kind === "first" && !reduce ? "first" : null };
   return (
     <View style={{ flex: 1, backgroundColor: themes[name].bg }} onLayout={() => void splash()?.hideAsync().catch(() => {})}>
       {gone ? null : (
         <Animated.View
           testID={leaving ? "boot-leaving" : "boot-layer"}
           style={[StyleSheet.absoluteFill, { zIndex: ready ? z.over : z.under, backgroundColor: ready ? themes[name].bg : undefined }, leave.layer]}
-          // over the app before it leaves: no blind taps on a screen not seen yet; leaving — the first screen takes them
-          pointerEvents={leaving ? "none" : ready ? "auto" : "box-none"}
+          // over the app before it leaves: no blind taps on a screen not seen yet; leaving (from its very first frame) — the first
+          // screen takes them
+          pointerEvents={leaving || next === "leave" ? "none" : ready ? "auto" : "box-none"}
         >
           <StaticThemeProvider name={name}>
             <BootBrand words={fontsReady} mark={mark} stage={stage} onPlayed={onPlayed} markStyle={leave.mark} />

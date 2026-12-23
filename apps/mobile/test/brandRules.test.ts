@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { motion } from "@octo/design-tokens";
-import { BOUNCE, BRAND_SEEN_KEY, DOT, bootStage, dotTone, dotWay, gToMark, launchKind, pointOnWay } from "../src/ui/brandRules";
+import { BOUNCE, BRAND_SEEN_KEY, DOT, bootExit, bootNext, bootStage, dotTone, dotWay, gToMark, launchKind, pointOnWay } from "../src/ui/brandRules";
 
 describe("unit:brandRules — GoRix in the app (DS §18.2, #1156)", () => {
   it("the launch (v4.4, #1394): the drive along the G only on the first launch after install; any stored mark — ordinary", () => {
@@ -14,8 +14,31 @@ describe("unit:brandRules — GoRix in the app (DS §18.2, #1156)", () => {
   it("the bounce: up, down, the squash fill its whole time; the first launch fits 1200 with its exit", () => {
     expect(BOUNCE.up + BOUNCE.down + BOUNCE.squash).toBeCloseTo(1, 10);
     expect(motion.durBrandQuick + motion.durBrandBounce + motion.durBase).toBeLessThanOrEqual(motion.durBrandFirstMax);
-    // the ordinary launch stays short: the bounce and the exit together under the 1 s of Android's splash
-    expect(motion.durBrandBounce + motion.durBase).toBeLessThan(1000);
+  });
+
+  it("an ordinary launch (#5132): ready — it leaves at once by a fade of durFast, no bounce, no growth", () => {
+    const o = { ready: true, reduce: false, waiting: false, played: false } as const;
+    expect(bootNext({ ...o, kind: "normal" })).toBe("leave");
+    // the app was up before the device's mark was read
+    expect(bootNext({ ...o, kind: null })).toBe("leave");
+    expect(bootExit("normal", false)).toEqual({ grow: false, ms: motion.durFast });
+    expect(bootExit(null, false)).toEqual({ grow: false, ms: motion.durFast });
+  });
+
+  it("the first launch after install is as it was: the drive to its end, then the growth in durBase", () => {
+    const o = { ready: true, reduce: false, waiting: false, kind: "first" } as const;
+    expect(bootNext({ ...o, played: false })).toBe("hold");
+    expect(bootNext({ ...o, played: true })).toBe("leave");
+    expect(bootExit("first", false)).toEqual({ grow: true, ms: motion.durBase });
+  });
+
+  it("not ready — it stays; after a wait the dot comes home first; reduced motion — a fade, whatever the launch", () => {
+    for (const kind of ["first", "normal", null] as const) {
+      expect(bootNext({ ready: false, reduce: false, waiting: true, kind, played: true })).toBe("hold");
+      expect(bootNext({ ready: true, reduce: false, waiting: true, kind, played: false })).toBe("home");
+      expect(bootNext({ ready: true, reduce: true, waiting: true, kind, played: false })).toBe("leave");
+      expect(bootExit(kind, true)).toEqual({ grow: false, ms: motion.durFast });
+    }
   });
 
   it("the dot: yellow on a big mark; ink at 24 and less on light and on any screen with a yellow main button", () => {
