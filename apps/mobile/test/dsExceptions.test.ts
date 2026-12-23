@@ -54,7 +54,7 @@ function add(into: Record<string, number>, key: string, n: number) {
   if (n > 0) into[key] = (into[key] ?? 0) + n;
 }
 
-function entries(init: ts.Expression, into: Record<string, number>) {
+function entries(init: ts.Expression, into: Record<string, number>): void {
   if (ts.isAsExpression(init) || ts.isSatisfiesExpression(init)) return entries(init.expression, into);
   if (ts.isNewExpression(init)) return init.arguments?.[0] ? entries(init.arguments[0], into) : undefined;
   if (ts.isNumericLiteral(init)) return add(into, "max", Number(init.text));
