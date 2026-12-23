@@ -30,6 +30,8 @@ import {
  */
 type Common = {
   label: string;
+  /** #5146: the label may wrap (a narrow column) and says its height — a `SelectField labelAbove` beside it takes it as `labelHeight` */
+  onLabelHeight?: (h: number) => void;
   /** the sign inside the field: «ft», «ea» for a quantity; money and percent have theirs */
   unit?: string;
   /** read aloud with the label: «Цена, долларов» */
@@ -133,10 +135,13 @@ export function NumberField(props: NumberFieldProps) {
   return (
     <View style={{ gap: space[1] }}>
       {/* one line (#2426): a label in two lines would push its frame below the row's other frames — a long word is cut, the
-          screen reader reads the whole label from the field */}
-      <T v="caption" tone="mut" numberOfLines={1}>
-        {props.label}
-      </T>
+          screen reader reads the whole label from the field. `onLabelHeight` (#5146): it wraps, and the row gives its height to the
+          neighbours' labels, so the frames stay level */}
+      <View onLayout={props.onLabelHeight ? (e) => props.onLabelHeight?.(e.nativeEvent.layout.height) : undefined}>
+        <T v="caption" tone="mut" numberOfLines={props.onLabelHeight ? undefined : 1}>
+          {props.label}
+        </T>
+      </View>
       <TextField
         type={props.kind === "money" ? "money" : props.kind === "percent" ? "percent" : props.kind === "integer" ? "integer" : "number"}
         value={text}

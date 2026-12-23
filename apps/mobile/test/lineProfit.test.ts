@@ -15,7 +15,7 @@ import type { CustomLine } from "@octo/estimating-engine";
 import { portalFromEstimate } from "../src/cloud/portal";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, Estimate, EstimateDoc } from "../src/data/types";
-import { profitFacts } from "../src/features/estimate/lineProfitWords";
+import { bottomFacts, profitFacts } from "../src/features/estimate/lineProfitWords";
 import { docMoney, rowQtyLine, rowSum } from "../src/features/estimate/rowLine";
 import { DEFAULT_SETTINGS, linesFromCatalog } from "../src/features/estimateDoc";
 import { estimateHtml } from "../src/features/estimatePdf";
@@ -49,6 +49,22 @@ describe("unit:lineProfit — the words under a line", () => {
     expect(rowSum(0, true)).toBe("—");
     expect(rowQtyLine({ quantity: "24", unit: "ea", unitPriceCents: 0 }, true)).toBe("24 ea");
     expect(rowSum(0)).toBe("$0.00");
+  });
+});
+
+describe("bottomFacts — one text for the eye and the screen reader (code review of #5169)", () => {
+  const all = (l: CustomLine, o: { costsVisible: boolean; clientScreen?: boolean }) => bottomFacts(l, o, (k, p) => translate("ru", k, p ?? {}))?.facts ?? null;
+  const own = { costsVisible: true };
+  it("the profit, or what is missing", () => {
+    expect(all(line(), own)).toEqual(["Прибыль $30.00", "наценка 30%", "маржа 23.1%"]);
+    expect(all(line({ unitPriceCents: 0, unitCostCents: undefined }), own)).toEqual(["Нет цены", "Нет себестоимости"]);
+  });
+  it("no costs, or «Экран для клиента»: not a word of the profit or the cost", () => {
+    for (const o of [{ costsVisible: false }, { costsVisible: true, clientScreen: true }]) {
+      expect(all(line(), o)).toBeNull();
+      expect(all(line({ unitCostCents: undefined }), o)).toBeNull();
+      expect(all(line({ unitPriceCents: 0, unitCostCents: undefined }), o)).toEqual(["Нет цены"]);
+    }
   });
 });
 

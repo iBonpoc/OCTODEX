@@ -10,7 +10,7 @@ import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } f
 import type { CatalogItem, EstimateBase, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -787,10 +787,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setCur(doc.options.length);
     toast.show(t("est.var.copied", { name, from: option.name }));
   };
+  // what stands on the screen now — «Вернуть» is pressed later than the deletion, the person may have gone on
+  const shown = useRef({ options: doc.options, chosen: option.id });
+  shown.current = { options: doc.options, chosen: option.id };
   const removeOption = (id: string) => {
     if (doc.options.length < 2) return;
     if (!leaveRow()) return;
     const at = doc.options.findIndex((o) => o.id === id);
+    const wasChosen = option.id === id;
     // «Вернуть» puts back only this option at its place; the edits made since stay (DS §15.2)
     let removed: CustomOption | null = null;
     setDoc((d) => {
@@ -805,14 +809,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setCur(keep < 0 ? rest.cur : keep);
     // #5146: down to one — say what the client sees now
     toast.show(t(rest.options.length < 2 ? "est5146.var.oneLeft" : "est.var.deleted"), localUndo(() => {
-      const back = removed;
-      if (!back) return;
-      setDoc((d) => {
-        if (d.options.length >= MAX_OPTIONS || d.options.some((x) => x.id === back.id)) return d;
-        const i = Math.min(at, d.options.length);
-        return { ...d, options: [...d.options.slice(0, i), back, ...d.options.slice(i)] };
-      });
-      setCur(at);
+      const now = shown.current;
+      const r = removed && putOptionBack(now.options, removed, at, now.chosen, wasChosen);
+      if (!r) return;
+      const back = removed!;
+      // going to it leaves the open line first; a line with a wrong number keeps its option — the deleted one is back all the same
+      const go = wasChosen && latest.current.leaveRow();
+      // from the document as that line left it, not from `now`
+      setDoc((d) => ({ ...d, options: putOptionBack(d.options, back, at, now.chosen, wasChosen)?.options ?? d.options }));
+      setCur(go || !wasChosen ? r.cur : r.options.findIndex((o) => o.id === now.chosen));
     }));
   };
   /** «Из шаблона…» (the empty editor) and «⋯ → Добавить из шаблона…»: the open row settles first, then the list of templates */
@@ -1090,6 +1095,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (send) return "go";
     const loss = lossCheck(clean, seeCosts);
     if (!loss || !lossGrew(existing?.doc ? lossCheck(existing.doc, seeCosts) : null, loss)) return "go";
+    // #5146: the client looks at this screen — not a word and not a figure of the loss: first out of the mode, then the usual question
+    if (clientScreen) {
+      const out = await ask({
+        title: t("est5146.exit.q"),
+        actions: [{ key: "back", label: t("k1.back"), tone: "cancel", testID: "est-client-exit-back" }, { key: "exit", label: t("est5146.exit.go"), tone: "primary", testID: "est-client-exit-go" }],
+        testID: "est-client-exit-ask",
+      });
+      if (out !== "exit") return "stop";
+      toggleClientScreen(false);
+    }
     const k = await ask({
       title: t("est.loss.saveQ"),
       text: lossWords(loss, t, docMoney),

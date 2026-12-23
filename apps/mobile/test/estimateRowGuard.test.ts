@@ -24,7 +24,9 @@ describe("design system: the estimate line (DS §8.3)", () => {
     expect(src).toContain("<LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} open={open} />");
     const part = fs.readFileSync(path.join(__dirname, "..", "src", "features", "estimate", "LineProfit.tsx"), "utf8");
     expect(part).toContain("const own = costsVisible && !clientScreen;");
-    expect(part).toMatch(/const words = own && /);
+    expect(part).toContain("bottomFacts(line, { costsVisible, clientScreen }, t)");
+    const words = fs.readFileSync(path.join(__dirname, "..", "src", "features", "estimate", "lineProfitWords.ts"), "utf8");
+    expect(words).toContain("o.costsVisible && !o.clientScreen && !isHidden(l) ? profitFacts(");
     expect(part).not.toContain("unitCostCents");
   });
   it("the trash (#5146, founder 23.12, variant «Б»): none on a folded line — a quiet IconButton in the open line's head, `space[6]` from the sum, the zone 44", () => {

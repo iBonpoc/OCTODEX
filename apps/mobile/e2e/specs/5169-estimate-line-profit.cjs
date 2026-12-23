@@ -44,6 +44,10 @@ exports.run = async (h) => {
   h.expect((await tid("est-problems").boundingBox()).height <= 52, "one line over the buttons");
   h.expect((await tid("est-missing-none").boundingBox()).height < 24, "what is missing is one line");
   await h.shot("list");
+  // the folded line read aloud: the name, the sum, the profit or what is missing
+  const heard = (id) => tid(`est-line-${id}`).getAttribute("aria-label");
+  h.expect((await heard("full")) === "Line full, $130.00, Прибыль $30.00, наценка 30%, маржа 23.1%", `heard: the profit (${await heard("full")})`);
+  h.expect((await heard("none")) === "Line none, Нет цены, Нет себестоимости", `heard: what is missing (${await heard("none")})`);
 
   /* the way: no price first, then the cost of the same line, then the next line */
   await tid("est-problems").click({ position: { x: 60, y: 22 } });
@@ -58,9 +62,12 @@ exports.run = async (h) => {
   h.expect(fb.height <= 46 && ib.x + ib.width <= fb.x + fb.width && inp.x + inp.width <= ib.x, `the triangle is inside, at the right end, after the input (${Math.round(inp.x + inp.width)} ≤ ${Math.round(ib.x)}), the field ${Math.round(fb.height)}`);
   h.expect((await count('[data-testid="est-profit-wait-none"]')) === 1, "the bottom says what the profit waits for");
   await h.shot("empty");
+  const places = () => p.evaluate(() => ["name", "qty", "price", "kind", "cost"].map((f) => { const e = [...document.querySelectorAll(`[data-testid^="est-${f}-none"]`)].find((x) => x.offsetParent); const r = e.getBoundingClientRect(); return `${f} ${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.height)}`; }).join(" · "));
+  const was = await places();
   await input("price", "none").fill("5");
   await p.waitForFunction(() => !document.querySelector('[data-testid="est-price-none-attention"]'), null, { timeout: 3000 });
   h.expect((await count('[data-testid="est-cost-none-attention"]')) === 1, "the price typed: only the cost is asked for");
+  h.expect((await places()) === was, `the first digit moves no field (${was} → ${await places()})`);
   await p.keyboard.press("Enter");
   await focused("cost", "none");
   await input("cost", "none").fill("0");
@@ -82,10 +89,43 @@ exports.run = async (h) => {
   /* «Экран для клиента» and the technician: nothing of ours */
   await line.editorMenu(h, "est-menu-client");
   await tid("est-client-off").waitFor({ timeout: 3000 });
+  h.expect((await heard("full")) === "Line full, $130.00", `«Экран для клиента»: heard without the profit (${await heard("full")})`);
   h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"], [data-testid="est-problems"]')) === 0, "«Экран для клиента»: no profit, no missing cost");
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?id=e-5169");
   await tid("est-line-full").waitFor({ timeout: 8000 });
   h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"]')) === 0, "the technician: no profit, no missing cost");
   h.expect(!/прибыль|наценка|маржа|себестоимост/i.test(await vis('[data-testid^="est-line-"]').allInnerTexts().then((x) => x.join(" "))), "the technician: no such words in the lines");
+  h.expect(!/прибыль|себестоимост/i.test(await heard("full")), "the technician: nothing of it aloud");
+
+  /* long words are read whole (design review): the name, «кол-во × цена», a variant and its difference, «Себестоимость за ед.» */
+  await h.seed("octo.role.v1", "director");
+  const long = JSON.parse(JSON.stringify(doc));
+  const two = (id, x) => ({ ...L(`${id}1`, "186", 1450, 610), name: "Seamless gutter 6 in K-style · Aluminum .032 · Royal Brown", ...x });
+  long.options = [
+    { ...doc.options[0], id: "g", name: "Good", recommended: undefined, lines: [two("g", { unitPriceCents: 1000 })] },
+    { ...doc.options[0], id: "b", name: "Better with leaf guards and new downspouts", recommended: true, lines: [two("b"), { ...L("opt", "120", 860, 500), name: "Leaf guard upgrade", optional: true }] },
+  ];
+  raw.db.estimates.push({ ...base, id: "e-5169l", number: "EST-5170", title: "5170", status: "draft", approval: undefined, countersign: undefined, doc: long });
+  await h.seed("octo.db.v5", raw);
+  if (h.layout.width < 820) await p.setViewportSize({ width: 375, height: 844 });
+  await h.go("/estimate/new?id=e-5169l");
+  await tid("est-line-b1").waitFor({ timeout: 8000 });
+  const cut = (sel) => p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).flatMap((e) => [e, ...e.querySelectorAll("*")]).filter((x) => x.scrollHeight > x.clientHeight + 2 && getComputedStyle(x).webkitLineClamp !== "none" || (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis")).map((x) => x.textContent), sel);
+  const lost = await cut('[data-testid^="est-title-"], [data-testid^="est-times-"], [data-testid^="est-var-total-"]');
+  h.expect(!lost.length, `nothing cut in the lines and the variants (${lost.join(" / ")})`);
+  h.expect(/дороже Good/.test(await flat("est-var-rec-b")), "the variant says how much dearer it is");
+  const star = await tid("est-var-rec-b").locator("svg").first().boundingBox();
+  h.expect(star.width >= 11, `the star keeps its size (${star.width})`);
+  await h.shot("long");
+  await tid("est-line-b1").click();
+  await tid("est-cost-b1").waitFor({ timeout: 3000 });
+  await p.waitForFunction(() => {
+    const r = (x) => [...document.querySelectorAll(`[data-testid="${x}"]`)].find((e) => e.offsetParent)?.getBoundingClientRect();
+    const [a, b] = [r("est-kind-b1-button"), r("est-cost-b1")];
+    return a && b && Math.abs(a.bottom - b.bottom) <= 2;
+  }, null, { timeout: 3000 });
+  const label = vis("text=/^Себестоимость за ед\\.$/").first();
+  h.expect(await label.evaluate((x) => x.scrollWidth <= x.clientWidth + 1), "«Себестоимость за ед.» is whole");
+  await h.shot("long-open");
 };

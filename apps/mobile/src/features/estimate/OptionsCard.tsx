@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import { docMoney } from "./rowLine";
 import { View } from "react-native";
 import { component, rhythm, space } from "@octo/design-tokens";
-import type { CustomOption } from "@octo/estimating-engine";
+import { priceGap, type CustomOption } from "@octo/estimating-engine";
 import { useI18n, type DictKey } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -10,7 +10,6 @@ import { GroupRow } from "@/ui/groupedList";
 import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
 import { Card, RowView } from "@/ui/surfaces";
 import { MAX_OPTIONS, OPTION_NAME_MAX } from "@/features/estimateDoc";
-import { priceGap } from "./optionNote";
 
 /** the five steps of «?» and the closing «Общее для всех» (DS §8.10) — the e2e reads them by these ids */
 export const OPTION_HELP_STEPS = [1, 2, 3, 4, 5] as const;
@@ -41,12 +40,14 @@ export function OptionsCard(p: {
   const { t } = useI18n();
   const toast = useToast();
   const [help, setHelp] = useState(false);
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number; w: number; h: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  // whose menu it is — kept after it closes: the menu closes first and says what was picked a moment later (`menuPick`)
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const rowRefs = useRef(new Map<string, ComponentRef<typeof View>>());
   const full = p.options.length >= MAX_OPTIONS;
   const first = p.options[0]!;
-  const of = p.options.find((o) => o.id === menu?.id) ?? p.options.find((o) => o.id === p.curId) ?? first;
+  const of = p.options.find((o) => o.id === menuFor) ?? first;
 
   const items: MenuItem<MoreKey>[] = [
     { key: "recommend", label: t(of.recommended ? "est.var.recommendOff" : "est.var.recommend", { name: of.name }), icon: "star", selected: !!of.recommended, testID: "est-var-act-recommend" },
@@ -54,6 +55,8 @@ export function OptionsCard(p: {
     { key: "delete", label: t("est.var.delete", { name: of.name }), icon: "trash", destructive: true, testID: "est-var-act-delete" },
   ];
   const onMore = (k: MoreKey) => {
+    // never another option: its own is gone (deleted meanwhile) — nothing is done
+    if (of.id !== menuFor) return;
     const { id, name } = of;
     const on = !of.recommended;
     setMenu(null);
@@ -104,13 +107,14 @@ export function OptionsCard(p: {
                 title={o.name || "—"}
                 value={docMoney(p.totals[o.id] ?? 0)}
                 lines={under(o)}
+                whole
                 onPress={() => p.onPick(o.id)}
                 testID={`est-var-total-${o.id}`}
                 current={o.id === p.curId}
                 actions={
                   p.locked || p.clientScreen
                     ? []
-                    : [{ icon: "more", a11y: t("est.var.menu", { name: o.name }), testID: `est-var-more-${o.id}`, onPress: () => rowRefs.current.get(o.id)?.measureInWindow((x: number, y: number, w: number, h: number) => setMenu({ id: o.id, x: x + w, y, w: 0, h })) }]
+                    : [{ icon: "more", a11y: t("est.var.menu", { name: o.name }), testID: `est-var-more-${o.id}`, onPress: () => rowRefs.current.get(o.id)?.measureInWindow((x: number, y: number, w: number, h: number) => { setMenuFor(o.id); setMenu({ x: x + w, y, w: 0, h }); }) }]
                 }
               />
             </Card>

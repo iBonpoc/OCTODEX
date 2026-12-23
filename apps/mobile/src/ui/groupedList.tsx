@@ -252,6 +252,9 @@ export interface GroupRowProps {
   subtitleLines?: 1 | 2;
   /** #4639 (DS §4.3): with big system text the name takes 2 lines even beside a 2-line subtitle — «Lin…» beside three circles */
   nameWhole?: boolean;
+  /** #5146 (DS §8 «Сколько строк»): nothing is cut — the name, the subtitle and the quiet lines take the lines they need (an estimate's
+   *  line in the editor, a variant's card) */
+  whole?: boolean;
   /** 1280: the row whose record is open in the panel beside the list (`aria-current`, a tinted row; the focus returns to it, spec 06) */
   selected?: boolean;
   /** «›» at the right end: the row opens something (an estimate's discount, tax, deposit) */
@@ -284,7 +287,7 @@ export type RowVerb = { label: string; onPress: () => void; testID?: string; a11
  * The inside of a GroupRow — the lead, the title 15/600 over its line 13 `mut`, the figure or columns, a StatusPill and «›» — for a
  * row whose press is its owner's (an estimate's line: it opens in place, it is held to be carried). One look for every row (#2387).
  */
-export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, nameWhole, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "extraStatus" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "nameWhole" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
+export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, nameWhole, whole, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "extraStatus" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "nameWhole" | "whole" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
   /** a row that counts for nothing now (a hidden line, a line on the client's choice): the title and the figure `mut` */
   quiet?: boolean;
   padRight?: number;
@@ -317,7 +320,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   // #4168 (DS §8): 3 lines of text at most — the name 2 + the subtitle 1, or the name 1 + the subtitle 2; never 2 + 2
   const tone = leadIconTone(lead);
   const leadColor = tone ? c.status[tone].text : c.ink;
-  const lines2 = rowLines({ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole });
+  const lines2 = rowLines({ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole, whole });
   const pad = { minHeight: compact ? component.rowCompact : component.listRow.h, paddingVertical: space[2], gap: space[3] };
   return (
     <RowView style={[pad, { paddingLeft: check ? 0 : space[4], paddingRight: padRight }]}>
@@ -439,13 +442,15 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
               </>
             ) : x.icon ? (
               <RowView gap={spaceHalf.tight}>
-                <Icon name={x.icon} s={size.iconXs} color={c.mut} />
-                <T v="caption" tone="mut" tabular numberOfLines={2} style={{ flexShrink: 1 }}>
+                <View style={{ flexShrink: 0 }}>
+                  <Icon name={x.icon} s={size.iconXs} color={c.mut} />
+                </View>
+                <T v="caption" tone="mut" tabular numberOfLines={whole ? 0 : 2} style={{ flexShrink: 1 }}>
                   {x.text}
                 </T>
               </RowView>
             ) : (
-              <T v="caption" tone="mut" tabular numberOfLines={x.wrap ? 2 : 1}>
+              <T v="caption" tone="mut" tabular numberOfLines={whole ? 0 : x.wrap ? 2 : 1}>
                 {x.text}
               </T>
             )}
@@ -547,7 +552,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   );
 }
 
-export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
+export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
   /** the word step on a phone: under the text (#3519), from 820 at the right end */
@@ -561,7 +566,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
   const check = lead && "done" in lead ? lead : null;
-  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} extraStatus={extraStatus} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} nameWhole={nameWhole} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} />;
+  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} extraStatus={extraStatus} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} nameWhole={nameWhole} whole={whole} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} />;
   const tap = onPress || onLong ? (
     <Press
       onPress={onPress}

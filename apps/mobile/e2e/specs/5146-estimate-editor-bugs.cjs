@@ -91,6 +91,12 @@ exports.run = async (h) => {
     }), null, { timeout: 6000 });
   const jump = async (kind, id, field, reduce) => {
     await tid("est-problems").scrollIntoViewIfNeeded();
+    // from the end of the page: the line to go to is far
+    await p.evaluate(() => {
+      let e = [...document.querySelectorAll('[data-testid="est-totals"]')].find((x) => x.offsetParent);
+      while (e && !(e.scrollHeight > e.clientHeight + 50 && /(auto|scroll)/.test(getComputedStyle(e).overflowY))) e = e.parentElement;
+      if (e) e.scrollTop = e.scrollHeight;
+    });
     await still();
     const from = await scrollTop();
     await p.evaluate(() => {
@@ -123,5 +129,7 @@ exports.run = async (h) => {
     const noCost = await add("No cost", 25);
     for (let i = 0; i < 7; i++) await add(`Line ${i}`, 10, 4);
     await jump("noPrice", noPrice, "price", reduce);
+    // the next press goes on to the line without a cost — the same glide
+    await jump("noCost", noCost, "cost", reduce);
   }
 };

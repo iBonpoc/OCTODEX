@@ -3,7 +3,9 @@
  * - «⋯» in the header → «Показать клиенту»: the «расход» of a hidden line, the profit of the open row and the margin under
  *   the totals are gone; under the title — «Экран для клиента · выйти»;
  * - the options card keeps no owner's button («Копировать вариант», its «⋯»; v2: the card comes with a second option);
- * - «выйти» brings them back.
+ * - «выйти» brings them back;
+ * - «Готово» of an estimate in the red while the mode is on: no word and no figure of the loss — «Сначала выйдите…»; out — the usual
+ *   question, nothing saved before it is answered (code review of #5169).
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -78,4 +80,30 @@ exports.run = async (h) => {
   await tid("est-client-off").getByRole("button").click();
   await tid("est-var-copy").waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-var-more-"]')) === 2, "the option's owner's buttons are back");
+
+  // in the red ($100 at a cost of $140, and the hidden line at $30), the client looks at the screen: «Готово» says nothing of the loss
+  await vis('[data-testid^="est-line-"]').first().click();
+  await vis('[data-testid^="est-cost-"] input').first().fill("140");
+  await line.fold(h);
+  await tid("est-menu").getByRole("button").click();
+  await tid("est-menu-client").click();
+  await sheetGone(p);
+  await tid("est-client-off").waitFor({ timeout: 3000 });
+  await line.wholeBar(h);
+  await tid("ue-save").click();
+  await p.waitForFunction(() => document.querySelector('[data-testid="est-client-exit-ask"], [data-testid="est-loss-ask"]'), null, { timeout: 4000 });
+  h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "client screen: «Готово» does not ask about the loss");
+  await tid("est-client-exit-go").waitFor({ timeout: 3000 });
+  const neutral = await tid("est-client-exit-ask").innerText();
+  h.expect(!/\$|минус|убыт|прибыл|закуп/i.test(neutral), `the question is neutral (${neutral.replace(/\n/g, " | ")})`);
+  await h.shot("exit-first");
+  await tid("est-client-exit-back").click();
+  await p.getByTestId("est-client-exit-ask").waitFor({ state: "detached", timeout: 3000 });
+  h.expect((await count('[data-testid="est-client-off"]')) === 1 && /\/estimate\/new/.test(p.url()), "«Назад»: still the client's screen, nothing saved");
+  await line.wholeBar(h);
+  await tid("ue-save").click();
+  await tid("est-client-exit-go").click();
+  await tid("est-loss-ask").getByText(/\$70/).first().waitFor({ timeout: 4000 });
+  h.expect((await count('[data-testid="est-client-off"]')) === 0 && /\/estimate\/new/.test(p.url()), "out of the mode: the usual question, not saved yet");
+  await tid("est-loss-back").click();
 };

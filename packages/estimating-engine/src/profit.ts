@@ -45,6 +45,15 @@ const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents) && 
 /** A discount row: a price below zero with no cost of its own — it takes from the price and costs $0 (the decision of #5156) */
 const isDiscountRow = (l: CustomLine): boolean => l.unitCostCents === undefined && l.unitPriceCents < 0;
 
+/** The one rule «the cost is unknown» (#5146): nothing written as the cost, and the line is not a discount row. $0 written is a cost. */
+export const costUnknown = (l: CustomLine): boolean => l.unitCostCents === undefined && !isDiscountRow(l);
+
+/** What a variant says beside the first one — «на $90.00 дороже Good» (#5146): integer cents; null — the same sum. */
+export function priceGap(totalCents: number, baseCents: number): { dearer: boolean; cents: number } | null {
+  const d = totalCents - baseCents;
+  return d === 0 ? null : { dearer: d > 0, cents: Math.abs(d) };
+}
+
 /** The discount over the lines by their totals, in whole cents: the leftover cents go by the largest remainder, in order when equal. */
 function shareDiscount(discount: number, totals: number[], subtotal: number): number[] {
   if (discount === 0 || subtotal === 0) return totals.map(() => 0);

@@ -11,7 +11,7 @@
  * Pure: the document in, the ids out (test/lineProblems.test.ts).
  */
 import type { CustomLine } from "@octo/estimating-engine";
-import { activeLines } from "@octo/estimating-engine";
+import { activeLines, costUnknown } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { zeroQty } from "../estimateDoc";
 import { noPrice } from "../estimateRows";
@@ -24,7 +24,7 @@ export function lineProblems(l: CustomLine, o: ProblemOpts): LineProblem[] {
   if (zeroQty(l)) return [];
   const out: LineProblem[] = [];
   if (noPrice(l)) out.push("noPrice");
-  if (o.costsVisible && !o.clientScreen && l.unitCostCents === undefined && l.unitPriceCents >= 0) out.push("noCost");
+  if (o.costsVisible && !o.clientScreen && costUnknown(l)) out.push("noCost");
   return out;
 }
 

@@ -1,14 +1,12 @@
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import type { CustomLine } from "@octo/estimating-engine";
-import { isHidden, rowFigures } from "@/features/estimateRows";
+import { isHidden } from "@/features/estimateRows";
 import { useI18n } from "@/i18n";
 import { FactLine } from "@/ui/factLine";
 import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
-import { lineProblems } from "./lineProblems";
-import { profitFacts } from "./lineProfitWords";
-import { docMoney } from "./rowLine";
+import { bottomFacts } from "./lineProfitWords";
 
 /**
  * The bottom of an estimate line, folded and open (#5146, founder 23.12: «внизу каждой позиции хочу видеть, какая маржинальность,
@@ -19,13 +17,14 @@ import { docMoney } from "./rowLine";
 export function LineProfit({ line, costsVisible, clientScreen, open }: { line: CustomLine; costsVisible: boolean; clientScreen?: boolean; open: boolean }) {
   const { t } = useI18n();
   const own = costsVisible && !clientScreen;
-  const probs = lineProblems(line, { costsVisible, clientScreen });
-  const words = own && !isHidden(line) ? profitFacts(rowFigures(line, true), t, docMoney) : null;
-  const body = words ? (
-    <View testID={`est-profit-${line.id}`}>{words.loss ? <StatusNote tone="warn" facts={words.facts} /> : <FactLine facts={words.facts} v="caption" tone="mut" tabular />}</View>
-  ) : !probs.length ? null : !open ? (
+  const said = bottomFacts(line, { costsVisible, clientScreen }, t);
+  if (!said) return null;
+  const { probs, facts } = said;
+  const body = !probs.length ? (
+    <View testID={`est-profit-${line.id}`}>{said.loss ? <StatusNote tone="warn" facts={facts} /> : <FactLine facts={facts} v="caption" tone="mut" tabular />}</View>
+  ) : !open ? (
     <View testID={`est-missing-${line.id}`}>
-      <StatusNote tone="warn" facts={probs.map((k) => t(k === "noPrice" ? "est2.row.noPrice" : "est.prob.chipNoCost"))} ids={probs.map((k) => `est-${k === "noPrice" ? "noprice" : "nocost"}-${line.id}`)} />
+      <StatusNote tone="warn" facts={facts} ids={probs.map((k) => `est-${k === "noPrice" ? "noprice" : "nocost"}-${line.id}`)} />
     </View>
   ) : own && !isHidden(line) ? (
     <View testID={`est-profit-wait-${line.id}`}>

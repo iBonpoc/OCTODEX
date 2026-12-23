@@ -47,6 +47,19 @@ exports.run = async (h) => {
   h.expect((await count(`[data-testid="est-nocost-${a}"]`)) === 0, "a line with a cost has no cost chip");
   const both = (await tid("est-problems").innerText()).replace(/\s+/g, " ");
   h.expect(/Нет цены: 1\b/.test(both) && /· себестоимости: 1\b/.test(both), `the line names both troubles (${both})`);
+  // the line is whole and small: nothing cut with «…», and from 820 «Отправить» stays on the first screen under it
+  h.expect(await tid("est-problems").evaluate((el) => [...el.querySelectorAll("*")].every((x) => !(x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis"))), "the line is not cut with «…»");
+  if (h.layout.width >= 820) {
+    await p.evaluate(() => {
+      let e = document.querySelector('[data-testid^="est-line-"]') ?? document.body;
+      while (e && !(e.scrollHeight > e.clientHeight + 50)) e = e.parentElement;
+      if (e) e.scrollTop = 0;
+    });
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const send = await tid("est-bar-send").boundingBox();
+    const vh = await p.evaluate(() => innerHeight);
+    h.expect(send && send.y + send.height <= vh, `«Отправить» is on the first screen with the line (${send && Math.round(send.y + send.height)} ≤ ${vh})`);
+  }
   await h.shot("marked");
   // the technician: no cost chip, no cost banner; the price banner stays
   await h.seed("octo.role.v1", "tech");

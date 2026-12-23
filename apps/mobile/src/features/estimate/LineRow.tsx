@@ -19,6 +19,7 @@ import { lineMarks } from "@/features/estimateDoc";
 import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
+import { bottomFacts } from "./lineProfitWords";
 import { canHide, hiddenSpend, isHidden, rowActions, rowFigures, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
@@ -217,6 +218,8 @@ function LineRowView(p: LineRowProps) {
   const noCostNow = probs.includes("noCost");
   // the line over the buttons opened this one: «Далее» walks on to what is left to fill, until the line closes
   const [walked, setWalked] = useState(false);
+  // «Себестоимость за ед.» wraps in a narrow column (375, two columns at 820): «Вид» beside it stands level with it
+  const [costLabelH, setCostLabelH] = useState<number>();
   useEffect(() => {
     if (p.revealAt) setWalked(true);
   }, [p.revealAt]);
@@ -299,8 +302,8 @@ function LineRowView(p: LineRowProps) {
               </View>
             ) : null}
             <RowView style={{ justifyContent: "space-between" }}>
-              <View testID={`est-times-${l.id}`}>
-                <T v="caption" tone="mut" tabular numberOfLines={1}>
+              <View testID={`est-times-${l.id}`} style={{ flexShrink: 1 }}>
+                <T v="caption" tone="mut" tabular>
                   {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(l, docMoney)}
                 </T>
               </View>
@@ -317,7 +320,7 @@ function LineRowView(p: LineRowProps) {
             subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, noPriceNow)].filter(Boolean).join(" · ") || undefined}
             value={right}
             quiet={hidden || !!l.optional}
-            wrap
+            whole
             padRight={0}
             ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
             below={
@@ -329,8 +332,10 @@ function LineRowView(p: LineRowProps) {
           />
         );
   if (!open) {
+    // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
+    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, right === "—" ? null : right, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
     const body = (
-      <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length && longPressMenu(finePointer()) ? () => openMenuAt(rowRef) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={l.name || t("est.row.unnamed")} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
+      <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length && longPressMenu(finePointer()) ? () => openMenuAt(rowRef) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}
         <View onLayout={(e) => setHeadH?.(e.nativeEvent.layout.height)}>
           <RowView gap={0}>
@@ -425,11 +430,11 @@ function LineRowView(p: LineRowProps) {
       {/* #2426: one grid with the row above — «Вид» under «Кол-во · Ед.», the cost under «Цена» (`kindWidth`) */}
       <RowView style={{ alignItems: "flex-start" }}>
         <View style={{ width: kindWidth() }}>
-          <SelectField<LineGroup> labelAbove label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(`ue.group.${g}` as DictKey) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
+          <SelectField<LineGroup> labelAbove labelHeight={p.costsVisible && !p.clientScreen ? costLabelH : undefined} label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(`ue.group.${g}` as DictKey) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
         </View>
         {p.costsVisible && !p.clientScreen ? (
           <View style={{ flex: 1 }}>
-            <NumberField kind="money" label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
+            <NumberField kind="money" label={t("est.row.cost")} onLabelHeight={setCostLabelH} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
           </View>
         ) : null}
       </RowView>
