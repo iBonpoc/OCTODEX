@@ -3,7 +3,7 @@
 -- * public.visit_dues(company) — new, read only: what is to take on the jobs of the caller's visits. A tech reads no credit note and
 --   no payment taken by others, so his phone counted «К оплате» wrong (a credit note — too little; the client's ACH on its way — a
 --   second time). The server gives the ready sums: per sent invoice — its balance less the money on its way; per job without a
---   final — what is left to bill (net of the credit notes). The notes and the payments themselves stay closed.
+--   final — what is left to bill, net of the credit notes (below 0 — billed above the job, nothing to take). The notes and the payments themselves stay closed.
 -- * public.record_visit_payment = 20261220140000 + p_parts (default null): [{payment_id, amount_cents, invoice_id?}] — one payment per
 --   invoice, all or nothing; without invoice_id — the job's rest (the final, or a new one), as before. Without p_parts — the same
 --   as before to the letter: an older app and its queue.
@@ -27,7 +27,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       from public.invoices i join mine m on m.id = i.job_id and m.company_id = i.company_id
      where i.status = 'sent' and i.deleted_at is null and i.kind <> 'recurring' and i.paid_cents < i.total_cents
     union all
-    select m.id, null, greatest(0, coalesce(m.contract_total_cents, 0) - app.job_contract_billed(m.company_id, m.id))
+    -- not cut at 0: the phone counts on from it when an extra is signed on site before the next load
+    select m.id, null, coalesce(m.contract_total_cents, 0) - app.job_contract_billed(m.company_id, m.id)
       from mine m
      where not exists (select 1 from public.invoices f where f.company_id = m.company_id and f.job_id = m.id and f.kind = 'final'
                                                          and f.status = 'sent' and f.deleted_at is null)
@@ -78,7 +79,7 @@ begin
       raise exception 'visit payment: from 1 to 50 parts' using errcode = '22023';
     end if;
     select count(*) as n, count(distinct x.payment_id) as pays, count(x.invoice_id) as invs, count(distinct x.invoice_id) as uinvs,
-           coalesce(bool_and(x.amount_cents > 0), false) as pos, sum(x.amount_cents) as total, bool_or(x.payment_id = p_payment_id) as own,
+           bool_and(coalesce(x.amount_cents > 0, false)) as pos, sum(x.amount_cents) as total, bool_or(x.payment_id = p_payment_id) as own,
            sum(x.amount_cents) filter (where x.invoice_id is null) as rest
       into r from jsonb_to_recordset(p_parts) x(payment_id uuid, invoice_id uuid, amount_cents bigint);
     if r.pays <> r.n or r.invs <> r.uinvs or r.n - r.invs > 1 or not r.pos or r.total is distinct from p_expected_cents or r.own is not true then

@@ -27017,6 +27017,7 @@ select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.
 select tst.ok(tst.co_err(format(:'t787_call', 35000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 20000), tst.vp(tst.co_id('787', 'e2'), 15000)))) like '22023%', 'T787 the rest twice: refused');
 select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 20000), tst.vp(tst.co_id('787', 'e2'), -5000, :'t787_dep')))) like '22023%', 'T787 a negative part: refused');
 select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e2'), 15000, :'t787_dep')))) like '22023%', 'T787 the first payment is not among the parts: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), jsonb_build_object('payment_id', tst.co_id('787', 'e2'))))) like '22023%', 'T787 a part without a sum: refused');
 select tst.ok(tst.co_err(format(:'t787_call', 15000, '[]'::jsonb)) like '22023%' and tst.co_err(format(:'t787_call', 15000, '{}'::jsonb)) like '22023%', 'T787 no parts, not a list: refused');
 reset role;
 select tst.ok((select count(*) from public.payments where company_id = tst.co_id('787', '01')) = 0
@@ -27066,6 +27067,9 @@ select tst.co_fix('787', true, 300000);
 select tst.co_inv('787', 'progress', 300000, 300000) as t787_stage \gset
 reset role; select tst.co_as('787', '12'); set role authenticated;
 select tst.ok((tst.cn_approve('787', 'a1', -50000, false, -50000) ->> 'credit_cents') = '50000', 'T787 the credit note $500.00');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 0)), 'T787 right after the note: the rest is 0 (the phone reads the note from it)');
+reset role; select tst.co_as('787', '12'); set role authenticated;
 select tst.ok((tst.cn_approve('787', 'a2', 80000, false, 80000) ->> 'contract_total_cents') = '330000', 'T787 the job $3,300.00');
 reset role; select tst.co_as('787', '13'); set role authenticated;
 select tst.ok((select count(*) from public.credit_notes) = 0, 'T787 the tech reads no credit note');

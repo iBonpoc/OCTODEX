@@ -47,6 +47,7 @@ import { ChecklistCard, ChecklistEditor, MissingSheet } from "@/features/VisitCh
 import { OfficeLocation, TechLocation } from "@/features/LocationParts";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { Button, IconButton, TextField } from "@/ui/controls";
+import { NO_UNDO } from "@/data/undo";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { FigureRow, ProgressWords, TimerLine, TonePill } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
@@ -262,6 +263,8 @@ export default function VisitScreen() {
     if (!pick.ready) return;
     haptic();
     const undo = store.payVisit(v.id, pick.method, pick.methodLabel);
+    // a second press before the screen is drawn again: taken already — no second toast over the first one's «Вернуть»
+    if (undo === NO_UNDO) return;
     toast.show(queuedHint() ?? t("toast.paid", { amount: money(due) }), undo);
   };
   const close = () => {

@@ -24,7 +24,7 @@ export function visitDueParts(db: D, v: Pick<Visit, "jobId">): VisitDuePart[] {
   if (!job) return [];
   const invoices = db.invoices.filter((i) => i.jobId === job.id);
   const pendingOf = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
-  const parts = visitParts(job.amountCents, invoices.map((i) => ({ ...i, void: i.status === "void", pendingCents: pendingOf(i.id) })), job.billedBackCents ?? jobCreditCents(db, job.id));
+  const parts = visitParts(job.amountCents, invoices.map((i) => ({ ...i, void: i.status === "void", pendingCents: pendingOf(i.id) })), (job.billedBackCents ?? 0) + jobCreditCents(db, job.id));
   // the deposit is read first, whatever order the invoices came in
   return parts
     .map((p): VisitDuePart => ({ rest: p.into !== "invoice", ...(p.index === undefined ? {} : { invoice: invoices[p.index]! }), amountCents: p.amountCents }))
@@ -33,7 +33,8 @@ export function visitDueParts(db: D, v: Pick<Visit, "jobId">): VisitDuePart[] {
 
 export const visitDueCents = (db: D, v: Pick<Visit, "jobId">): number => sumCents(visitDueParts(db, v).map((p) => p.amountCents));
 
-/** a row of the server's public.visit_dues: what is to take of an invoice, or (invoice_id null) of the rest of the job */
+/** a row of the server's public.visit_dues: what is to take of an invoice, or (invoice_id null) of the rest of the job — below 0 when
+ *  more is billed than the job costs (nothing to take) */
 export interface VisitDueRow {
   job_id: string;
   invoice_id: string | null;
@@ -53,7 +54,8 @@ export function withVisitDues<T extends D>(db: T, rows: readonly VisitDueRow[] |
     if (r.invoice_id === null) {
       const job = db.jobs.find((j) => j.id === r.job_id);
       if (!job) continue;
-      const more = r.amount_cents - contractStatement(job.amountCents, contractInvoices(db, job.id)).toInvoice;
+      // not by `toInvoice`: it stops at 0, and after a credit note the job may be below what is billed
+      const more = r.amount_cents - (job.amountCents - contractStatement(job.amountCents, contractInvoices(db, job.id)).invoiced);
       if (more > 0) back.set(job.id, more);
     } else {
       const inv = db.invoices.find((i) => i.id === r.invoice_id);

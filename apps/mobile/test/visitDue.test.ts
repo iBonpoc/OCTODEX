@@ -43,6 +43,21 @@ describe("withVisitDues — a tech's phone counts by the server's ready sums (#5
     expect(visitDueCents(db(), { jobId: "k" })).toBe(30000);
     expect(visitDueCents(withVisitDues(db(), [{ job_id: "k", invoice_id: null, amount_cents: 80000 }]), { jobId: "k" })).toBe(80000);
   });
+  it("the job is below what is billed after the credit note (security-check): the stage $3,000 paid, −$500, then +$300 / +$100 — the server's $300 / $100, not $100 / $0", () => {
+    for (const [contract, rest] of [[280000, 30000], [260000, 10000]] as const) {
+      const d = withVisitDues({ ...db(), jobs: [job("k", contract)] }, [{ job_id: "k", invoice_id: null, amount_cents: rest }]);
+      expect(visitDueCents(d, { jobId: "k" })).toBe(rest);
+    }
+  });
+  it("the rest was 0 right after the credit note; +$800 signed on site before the next load — $800, not $300 (code-review)", () => {
+    const d = withVisitDues({ ...db(), jobs: [job("k", 250000)] }, [{ job_id: "k", invoice_id: null, amount_cents: 0 }]);
+    expect(visitDueCents(d, { jobId: "k" })).toBe(0);
+    expect(visitDueCents({ ...d, jobs: [{ ...d.jobs[0]!, amountCents: 330000 }] }, { jobId: "k" })).toBe(80000);
+  });
+  it("a credit note made on this phone counts with the server's, not instead of it", () => {
+    const d = withVisitDues(db(), [{ job_id: "k", invoice_id: null, amount_cents: 80000 }]);
+    expect(visitDueCents({ ...d, creditNotes: [{ jobId: "k", amountCents: 10000 }] as never }, { jobId: "k" })).toBe(90000);
+  });
   it("the sum follows what changes on the phone before the next load (the job's sum grew by an approved change order)", () => {
     const d = withVisitDues(db(), [{ job_id: "k", invoice_id: null, amount_cents: 80000 }]);
     expect(visitDueCents({ ...d, jobs: [{ ...d.jobs[0]!, amountCents: 340000 }] }, { jobId: "k" })).toBe(90000);
