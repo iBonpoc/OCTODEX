@@ -3,9 +3,8 @@
  * - «Получено» card with columns: 7 for Сегодня (last 7 days) and Неделя (Mon…Sun), 4–6 weeks for Месяц;
  *   every track is the same height (the value line sits above it); the current column carries its value;
  *   «▲ $X к вчерашнему дню» against the same span; the empty state; the card reads as one button with the chart;
- * - DS (#2350): the tiles 2×2 of «Требует действия» (leads · estimates / owed · received) side by side, the label on one line,
- *   nothing cut; they open their records (the old «Подписано» tile is the funnel's «Сметы подписаны» row — its sum is the row's
- *   quiet line); the period, «Получено» and the funnel are in the folded «Подробнее» (e2e/today.cjs);
+ * - #5124: «Деньги» is one frame of rows that open their records, a zero row is not drawn (the signed sum is the quiet line of the
+ *   funnel's «Сметы подписаны»); the period, «Получено» and the funnel are in the folded «Подробнее» (e2e/today.cjs);
  * - the funnel counts (leads and sent without money), no «Деньги получены» row (it was a repeat);
  * - one yellow on the screen at most (the current column is ink, not acc).
  * Motion: this spec asks for reduced motion itself (emulateMedia), so the columns stand at their height at once
@@ -57,9 +56,9 @@ exports.run = async (h) => {
   h.expect(curBar && bars.length === 1 && Math.abs(bars[0] / curBar.height - 0.4) < 0.05, `yesterday's bar is 40 % of today's (${bars[0]} / ${curBar && curBar.height})`);
   h.expect(/\$1,000(?![\d,])/.test(await chart.innerText()), "the current column carries its value (#3029: whole dollars)");
   await h.shot("known-money");
-  // today's money is the tile «Получено сегодня»: it opens its figure for today
-  h.expect(/\$1,000(?![.\d,])/.test((await vis(p, "tile-received").getAttribute("aria-label")) ?? ""), "the tile «Получено сегодня» says $1,000 (#3029: whole dollars)");
-  await vis(p, "tile-received").click();
+  // today's money is the row «Получено сегодня» of «Деньги»: it opens its figure for today
+  h.expect(/\$1,000(?![.\d,])/.test(await vis(p, "money-received").innerText()), "«Получено сегодня» says $1,000 (#3029: whole dollars)");
+  await vis(p, "money-received").click();
   await p.waitForURL(/\/figures\/received\?period=today/);
 
   // no money at all: only tracks and the empty line
@@ -73,42 +72,9 @@ exports.run = async (h) => {
   await h.expectText(/Появятся после первой оплаты/, "the empty state");
   h.expect((await chart.locator('[data-testid="chart-bar"], [data-testid="chart-bar-current"]').count()) === 0, "no bars, only tracks, when nothing came in");
 
-  // tiles 2×2 side by side, one-line labels, nothing cut, they open their records
-  const rows = [["tile-leads", "tile-estimates"], ["tile-owed", "tile-received"]];
-  const tileOk = async (id) => vis(p, id).evaluate((c) => {
-    const leaves = [...c.querySelectorAll("div")].filter((d) => !d.querySelector("div") && (d.textContent || "").trim());
-    // the label is the first leaf with letters (the icon cell has none); RN-web clips with overflow, «…» is not in innerText
-    const label = leaves.find((d) => /\p{L}/u.test(d.textContent || ""));
-    return { cut: leaves.some((d) => d.scrollWidth > d.clientWidth + 1), label: label ? label.getBoundingClientRect().height : 0, lh: label ? parseFloat(getComputedStyle(label).lineHeight) || 20 : 20 };
-  });
-  // a zero tile is not drawn (today.tsx: nothing came in → no «Получено сегодня»)
-  h.expect((await p.getByTestId("tile-received").locator("visible=true").count()) === 0, "no money today: no «Получено» tile");
-  const checkTiles = async (lang) => {
-    for (const [l, r] of rows) {
-      if (!(await p.getByTestId(r).locator("visible=true").count())) {
-        // the pair's right one is not drawn (zero): the left one keeps its place in the grid
-        const res = await tileOk(l);
-        h.expect(!res.cut && res.label <= res.lh * 1.5, `${lang} ${l}: one-line label, nothing cut (${JSON.stringify(res)})`);
-        continue;
-      }
-      const lb = await vis(p, l).boundingBox();
-      const rb = await vis(p, r).boundingBox();
-      h.expect(lb && rb && Math.abs(lb.y - rb.y) <= 1 && rb.x > lb.x, `${lang}: «${l}» and «${r}» side by side`);
-      for (const id of [l, r]) {
-        const res = await tileOk(id);
-        h.expect(!res.cut && res.label <= res.lh * 1.5, `${lang} ${id}: one-line label, nothing cut (${JSON.stringify(res)})`);
-      }
-    }
-  };
-  await checkTiles("ru");
-  // the same in Spanish on a phone (longer labels): one line each, amounts whole
-  if (h.layout.width === 390) {
-    await p.evaluate(() => localStorage.setItem("octo.lang.v1", JSON.stringify("es")));
-    await h.go("/today");
-    await checkTiles("es");
-    await p.evaluate(() => localStorage.setItem("octo.lang.v1", JSON.stringify("ru")));
-    await h.go("/today");
-  }
+  // #5124: «Деньги» is one frame of rows; a zero row is not drawn (nothing came in → no «Получено сегодня»)
+  h.expect((await p.getByTestId("money-received").locator("visible=true").count()) === 0, "no money today: no «Получено сегодня» row");
+  h.expect((await p.getByTestId("today-tiles").count()) === 0, "no tiles on «Главная»");
 
   // funnel: counts only, no repeat of «Получено»
   await todayUi.openDetails(p);
@@ -116,7 +82,7 @@ exports.run = async (h) => {
   for (const key of ["leads", "sent", "signed"]) {
     const row = (await vis(p, `today-f-${key}`).innerText()).replace(/\n/g, " ");
     h.expect(/\d+\s*$/.test(row), `«${key}» ends with its count (${row})`);
-    // the signed row's quiet line carries the signed sum (DS: the old «Подписано» tile); leads and sent are counts only
+    // the signed row's quiet line carries the signed sum (the old «Подписано» tile); leads and sent are counts only
     if (key !== "signed") h.expect(!/\$/.test(row), `«${key}» has no money (${row})`);
   }
   await expectOneAccent(h, "«Сегодня»");
@@ -124,7 +90,7 @@ exports.run = async (h) => {
   await vis(p, "today-f-signed").click();
   await p.waitForURL(/\/figures\/signed/);
   await h.go("/today");
-  await vis(p, "tile-owed").click();
+  await vis(p, "money-owed").click();
   await p.waitForURL(/\/invoice/);
   h.expect(new URL(p.url()).pathname === "/invoice" && p.url().includes("f=owed"), `«Должны» opens unpaid invoices (${p.url()})`);
   await h.go("/today");

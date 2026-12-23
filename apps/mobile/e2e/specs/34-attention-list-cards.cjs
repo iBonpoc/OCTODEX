@@ -1,9 +1,9 @@
 const { dueKey, todayKey } = require("../companyTime.cjs");
 /**
- * «Требует внимания» (step 10а, PR7 → DS §12.11 #2350 макет 1), every view (3 widths × 2 themes), by testID:
- * - «Главная»: «Требует действия» is the 2 × 2 tiles; «Должны» (`tile-owed`) = what every owed invoice still owes, with the count
- *   of the overdue ones (by the company's day) — and it opens exactly those debts (`/invoice?f=owed`); «Лиды без ответа» opens the leads;
- *   «Все ›» (`home-attention-all`) opens «Разбор»;
+ * «Требует действия» (step 10а, PR7 → DS §12.11 #2350 макет 1), every view (3 widths × 2 themes), by testID:
+ * - «Главная» (#5124): «Требует действия» is the queue, one card; «Все N» says the same number as «Разбор» counts; «Деньги» —
+ *   «Должны» (`money-owed`) = what every owed invoice still owes, with the count of the overdue ones (by the company's day), and it
+ *   opens exactly those debts (`/invoice?f=owed`); «Все N ›» (`home-attention-all`) opens «Разбор»;
  * - «Разбор»: the rest of the queue are cards that open their record;
  * - a technician never gets «Главная» of the office / «Разбор» (route guard → his visits, no tiles, no debts); no «…».
  */
@@ -16,34 +16,31 @@ exports.run = async (h) => {
   await h.go("/today");
   const db = await h.db();
   const today = todayKey(); // overdue = due before the company's today (П4b)
-  await tid("today-tiles").waitFor({ timeout: 8000 });
+  await tid("today-queue").waitFor({ timeout: 8000 });
 
   // «Должны»: every balance, the overdue ones counted
   const owes = (i) => Math.max(0, i.totalCents - i.paidCents);
   const owed = db.invoices.filter((i) => owes(i) > 0);
   const late = owed.filter((i) => dueKey(i.dueDate) < today);
   const sum = owed.reduce((s, i) => s + owes(i), 0);
-  const tile = (await tid("tile-owed").innerText()).replace(/\n/g, " | ");
-  // #3029/#3030: a tile is an overview — whole dollars (half up); the figure stands whole, not as a prefix of «$2,800.50»
+  const tile = (await tid("money-owed").innerText()).replace(/\n/g, " | ");
+  // #3029/#3030: an overview shows — whole dollars (half up); the figure stands whole, not as a prefix of «$2,800.50»
   const whole = (c) => (Math.abs(c) < 100 ? `$${(Math.abs(c) / 100).toFixed(2)}` : `$${Math.floor((Math.abs(Math.round(c)) + 50) / 100).toLocaleString("en-US")}`);
   h.expect(new RegExp(`${whole(sum).replace(/[$.]/g, "\\$&")}(?![.\\d])`).test(tile), `«Должны» = ${whole(sum)}: ${tile}`);
-  if (late.length) h.expect(new RegExp(`${late.length} просроч`).test(tile), `«${late.length} просроч.» on the tile: ${tile}`);
+  if (late.length) h.expect(new RegExp(`${late.length} просроч`).test(tile), `«${late.length} просроч.» on the row: ${tile}`);
   h.expect(!/…|\.\.\./.test(await tid("today-attention").innerText()), "no «…» in «Требует действия»");
   await h.shot("today");
 
   // each tile opens exactly what it counts
-  await tid("tile-owed").click();
+  await tid("money-owed").click();
   await p.waitForURL((u) => u.pathname === "/invoice" && u.searchParams.get("f") === "owed", { timeout: 5000 });
   h.expect(true, `«Должны» opens the debts (${p.url()})`);
-  await h.go("/today");
-  await tid("tile-leads").click();
-  await p.waitForURL(/\/leads/, { timeout: 5000 });
-  h.expect(true, `«Лиды без ответа» opens the leads (${p.url()})`);
-
   // «Все ›» → «Разбор»: the rest of the queue are cards that open their record
   await h.go("/today");
+  const n = Number((await tid("home-attention-all").innerText()).match(/\d+/)?.[0]);
   await tid("home-attention-all").click();
   await p.waitForURL(/\/triage/, { timeout: 5000 });
+  await h.expectText(new RegExp(`1 из ${n}(?!\\d)`), `«Все ${n}»: the same number on «Разбор»`);
   const rest = p.locator('[data-testid="list-card"]').locator("visible=true");
   await rest.first().waitFor({ timeout: 8000 });
   const u = p.url();
@@ -63,7 +60,7 @@ exports.run = async (h) => {
     h.expect(new URL(p.url()).pathname === "/visits", `tech ${path} → /visits (got ${p.url()})`);
     await tid("visits").waitFor({ timeout: 8000 });
     const body = await shownText();
-    h.expect((await shownCount('[data-testid="tile-owed"]')) === 0 && (await shownCount('[data-testid="today-tiles"]')) === 0, `tech: no office tiles after ${path}`);
+    h.expect((await shownCount('[data-testid="money-owed"]')) === 0 && (await shownCount('[data-testid="today-queue"]')) === 0, `tech: no office queue after ${path}`);
     h.expect(!/Должны/.test(body) && !body.includes(usd.format(sum / 100)), `tech sees no debts after ${path}`);
   }
 };

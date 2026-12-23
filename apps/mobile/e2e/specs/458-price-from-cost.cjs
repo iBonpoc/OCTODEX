@@ -2,7 +2,7 @@
  * e2e 458 — #1807 (53-0б-2, spec 53 §5.3б п.4): a material whose price the server counts from its cost. Every view.
  * - Sales without our costs opens it: the price is shown, not changed (read-only field), the words tell why with no number;
  *   a save (a rename) keeps the price.
- * - The office: a price the server replaced is a reason in «Требует внимания» — who sent what, what stayed — and it opens
+ * - The office: a price the server replaced is a reason in «Требует действия» — who sent what, what stayed — and it opens
  *   the item.
  * By testID and the store; waits on what it checks. Seeded from a page without the app (h.seed, CHECKS §9 №12).
  */
