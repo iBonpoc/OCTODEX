@@ -36,23 +36,23 @@ export function StorageReadError({ onRetry, onSalvage, notSaved }: { onRetry: ()
             )}
             {notSaved ? (
               // the copy was refused (full storage): «Продолжить» did nothing — say why and what to do
-              <View testID="storage-salvage-failed">
-                <StatusNote tone="bad" v="body" action={{ label: t("storage.readFailed.retry"), onPress: onSalvage, testID: "storage-salvage-retry" }}>
+              <View testID="storage-salvage-failed" style={{ alignSelf: "stretch" }}>
+                <StatusNote tone="bad" v="body" action={{ label: t("storage.readFailed.retry"), onPress: onSalvage, testID: "storage-salvage-retry" }} cancel={{ label: t("storage.corrupt.cancel"), onPress: () => setAsking(false), testID: "storage-salvage-cancel" }}>
                   {t("storage.corrupt.noSpace")}
                 </StatusNote>
               </View>
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space[2] }}>
-              <View testID="storage-salvage-cancel">
-                <Button variant="secondary" label={t("storage.corrupt.cancel")} onPress={() => setAsking(false)} />
-              </View>
-              {/* after a refused copy the same step is «Повторить» of the note above — one action, one place (rule 34) */}
-              {notSaved ? null : (
+            {/* after a refused copy the note above carries both steps: «Повторить» and «Отмена» (rule 34) */}
+            {notSaved ? null : (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space[2] }}>
+                <View testID="storage-salvage-cancel">
+                  <Button variant="secondary" label={t("storage.corrupt.cancel")} onPress={() => setAsking(false)} />
+                </View>
                 <View testID="storage-salvage-yes">
                   <Button variant="danger" label={t("storage.corrupt.confirmYes")} onPress={onSalvage} />
                 </View>
-              )}
-            </View>
+              </View>
+            )}
           </View>
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space[2] }}>
