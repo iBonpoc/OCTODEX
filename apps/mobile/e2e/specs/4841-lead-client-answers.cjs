@@ -44,6 +44,12 @@ exports.run = async (h) => {
     await tid("lead-act-client").click();
     await tid("lead-match").waitFor({ timeout: 8000 });
   };
+  /** a client's card reads: the name, the status, the reason or explanation, what matched, the address, the last job */
+  const inOrder = async (id, want, where) => {
+    const text = await tid(id).innerText();
+    const at = want.map((w) => text.indexOf(w));
+    h.expect(at.every((x, i) => x >= 0 && (!i || x > at[i - 1])), `${where}: lines in order ${JSON.stringify(want)} (${text.replace(/\n/g, " | ")})`);
+  };
   const bg = (id) => tid(id).evaluate((e) => getComputedStyle(e.querySelector("button, [role=button]") ?? e).backgroundColor);
 
   // «do not service»: address, last job, reason and what stops — on the card and in the question; not the main answer; asks first
@@ -52,6 +58,7 @@ exports.run = async (h) => {
     if (where === "question") await makeClient();
     const text = await tid(box2).innerText();
     for (const want of [street, job, reason, "Новые выезды, работы и сметы ему не назначаются"]) h.expect(text.includes(want), `«не обслуживаем» ${where}: «${want}» (${text})`);
+    await inOrder(where === "card" ? `lead-noservice-${client.id}` : `lead-match-${client.id}`, [client.name, "Не обслуживаем", reason, "Новые выезды", "Другое имя", street, job], `«не обслуживаем» ${where}`);
   }
   h.expect((await bg(`lead-match-${client.id}-pick`)) === (await bg("lead-match-new")), "«Тот же клиент» is not the main button");
   await h.shot("refused");
@@ -76,6 +83,7 @@ exports.run = async (h) => {
   await seed({ match: true, status: "archived" });
   const arch = await tid("lead-dups").innerText();
   for (const want of [street, job, "вернёт в активные"]) h.expect(arch.includes(want), `archived: «${want}» (${arch})`);
+  await inOrder(`lead-dup-client-${client.id}`, [client.name, "Неактивный", "вернёт в активные", "Другое имя", street, job], "archived card");
   await h.shot("archived");
 
   // linked while the client was looked at: said

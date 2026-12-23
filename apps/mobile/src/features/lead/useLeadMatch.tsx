@@ -52,7 +52,11 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole,
   const archived = c.status === "archived";
   const facts = matchFacts(db, { role, mode }, c);
   const stops = refused ? [facts.reason, t("leadMatch.noNew")] : archived && role !== "tech" ? [t("leadMatch.willActive")] : [];
-  const about = (refused || archived ? [...facts.who, ...stops] : note ? [note] : facts.who).filter((x): x is string => !!x);
+  // the order of the card: the name, the status, the reason or the explanation, what matched, the address, the last job
+  const told = (x: (string | undefined)[]) => x.filter((v): v is string => !!v);
+  const explain = told(refused || archived ? stops : [note]);
+  const who = refused || archived || !note ? facts.who : [];
+  const matched = (leadOfProspect(db, c) ? [t("leadMatch.isLead"), signs.charAt(0).toLowerCase() + signs.slice(1)].filter(Boolean).join(" · ") : signs) || undefined;
   const full = whole || refused || archived;
   const open = facts.mayOpen ? onOpen : undefined;
   return (
@@ -60,11 +64,11 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole,
       testID={testID}
       lead={refused ? { icon: "alert" } : { initials: initialsOf(c.name) }}
       title={c.name}
-      subtitle={(leadOfProspect(db, c) ? [t("leadMatch.isLead"), signs.charAt(0).toLowerCase() + signs.slice(1)].filter(Boolean).join(" · ") : signs) || undefined}
+      subtitle={full ? undefined : (explain[0] ?? matched)}
       extraStatus={refused ? { status: "bad", label: t("client.st.doNotService") } : archived ? { status: "neutral", label: t("client.st.archived") } : undefined}
       whole={full}
-      lines={full ? about.map((text) => ({ text })) : undefined}
-      extra={(full ? "" : about.join(" · ")) || undefined}
+      lines={full ? told([...explain, matched, ...who]).map((text) => ({ text })) : undefined}
+      extra={(full ? "" : explain.length ? matched : who.join(" · ")) || undefined}
       verb={onPick ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: pickID ?? `${testID}-pick`, onPress: onPick } : undefined}
       onPress={open}
       chevron={full && !!open}

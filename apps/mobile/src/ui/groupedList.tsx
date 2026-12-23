@@ -256,7 +256,7 @@ export interface GroupRowProps {
   /** #4639 (DS §4.3): with big system text the name takes 2 lines even beside a 2-line subtitle — «Lin…» beside three circles */
   nameWhole?: boolean;
   /** #4841 (DS §8): a record shown to DECIDE on (a question's one-off card, not a list) — the name, the lines and the third line wrap,
-   *  nothing is cut */
+   *  nothing is cut; `extraStatus` stands right under the name, before the lines */
   whole?: boolean;
   /** 1280: the row whose record is open in the panel beside the list (`aria-current`, a tinted row; the focus returns to it, spec 06) */
   selected?: boolean;
@@ -324,6 +324,16 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   const lines2 = rowLines({ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole });
   // `whole`: 0 — no limit of lines
   if (whole) Object.assign(lines2, { name: 0, subtitle: 0 });
+  /** #4841: a card to decide on (`whole`) says its state right under the name, before the reasons; a list's row — in line 3 */
+  const stateLine = extraStatus ? (
+    <View testID="row-extra-status" style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, flexShrink: 0 }}>
+      <Icon name={statusIcon[extraStatus.status]} s={size.iconXs} color={c.status[extraStatus.status].text} />
+      <T v="caption" w="semibold" tabular numberOfLines={1} style={{ color: c.status[extraStatus.status].text }}>
+        {extraStatus.label}
+      </T>
+    </View>
+  ) : null;
+  const lowState = whole ? undefined : extraStatus;
   const pad = { minHeight: compact ? component.rowCompact : component.listRow.h, paddingVertical: space[2], gap: space[3] };
   return (
     <RowView style={[pad, { paddingLeft: check ? 0 : space[4], paddingRight: padRight }]}>
@@ -405,6 +415,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
             </View>
           ) : null}
         </View>
+        {whole ? stateLine : null}
         {subtitle || refLine2 ? (
           <View testID={ids?.subtitle} style={refLine2 ? { flexDirection: "row", alignItems: "baseline", gap: space[2] } : undefined}>
             <View testID={ids?.subtitleInner} style={refLine2 ? { flex: 1, minWidth: 0 } : undefined}>
@@ -460,7 +471,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
             («⊗ Просрочен 9 дн  $1,840.00 · Сегодня 1:30 PM · …»): the name, the phone and the address keep the whole width */}
         {/* #3026 (founder 27.11: «не помещается сумма… не помещается уведомление»; design/crm review — B): a card with a mark keeps
             3 lines — line 3 is the sum and the mark, whole; the deeds then live in the object (Jobber, HCP: one mark in a list row) */}
-        {(low && !figureRight && (status || statusBelow) ? false : !!(extra || extraStatus)) || (low && (status || (value && !figureRight))) ? (
+        {(low && !figureRight && (status || statusBelow) ? false : !!(extra || lowState)) || (low && (status || (value && !figureRight))) ? (
           // the deeds keep at least 40 % of the line; less left after the sum and the status — they take their own line (never «С…»);
           // the sum first and never cut (#2672, design-review 27.11)
           <RowView gap={space[2]} style={{ flexWrap: "wrap", rowGap: 0 }}>
@@ -470,14 +481,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
               </T>
             ) : null}
             {low && status ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
-            {extraStatus && !(low && !figureRight && (status || statusBelow)) ? (
-              <View testID="row-extra-status" style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, flexShrink: 0 }}>
-                <Icon name={statusIcon[extraStatus.status]} s={size.iconXs} color={c.status[extraStatus.status].text} />
-                <T v="caption" w="semibold" tabular numberOfLines={1} style={{ color: c.status[extraStatus.status].text }}>
-                  {extraStatus.label}
-                </T>
-              </View>
-            ) : null}
+            {lowState && !(low && !figureRight && (status || statusBelow)) ? stateLine : null}
             {extra && !(low && !figureRight && (status || statusBelow)) ? (
               <T v="caption" tone="mut" numberOfLines={whole ? undefined : 1} style={{ flexShrink: 1, flexGrow: 1, flexBasis: whole ? "100%" : 0, minWidth: "40%" }}>
                 {extra}
@@ -556,7 +560,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   const [down, setDown] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const more = rowActions(swipe);
-  const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: [subtitle, ...(lines ?? []).map((x) => x.text), extraStatus?.label, extra].filter(Boolean).join(", ") || undefined, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
+  const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: [whole ? extraStatus?.label : undefined, subtitle, ...(lines ?? []).map((x) => x.text), whole ? undefined : extraStatus?.label, extra].filter(Boolean).join(", ") || undefined, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
   const check = lead && "done" in lead ? lead : null;
