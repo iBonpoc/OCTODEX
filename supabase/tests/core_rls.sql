@@ -23903,7 +23903,7 @@ select tst.ok((select created_by = 'a0000000-0000-0000-0000-000000000002' and st
 :as_tech691
 select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000005', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y', null, null, null, null, null, array['b6910000-0000-4000-8000-000000000005']::uuid[])$q$,
   'not allowed', 'T702 a person of another client is refused on the address');
--- T5195: his own measurement goes to the address he added himself («＋ Новый клиент» from the measurement, #4364)
+-- ---------------------------------------------------------------- T5195 (20261226120000): his own measurement goes to the address he added himself («＋ Новый клиент» from the measurement, #4364)
 :as_super
 insert into auth.users (id, email, raw_user_meta_data) values ('a5195000-0000-4000-8000-000000000001', 'tech5195@a.test', '{"full_name":"T5195 Tech"}');
 insert into public.memberships (company_id, user_id, role, status) values ('ca000000-0000-0000-0000-000000000000', 'a5195000-0000-4000-8000-000000000001', 'tech', 'active');
@@ -23981,6 +23981,7 @@ select tst.fails_like($q$insert into public.gutter_measurements (company_id, pro
 select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('cb000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')$q$,
   'this lead or property cannot be linked', 'T5195 another company does not link to the address');
 :as_tech691
+\echo 'T5195 a tech links his measurement to the address he added, and no further ok'
 -- T703: what a new client is
 select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000004', 'b6910000-0000-4000-8000-000000000004', null, 'ca000000-0000-0000-0000-000000000000', '   ')$q$,
   'a client needs a name', 'T703 no client without a name');
