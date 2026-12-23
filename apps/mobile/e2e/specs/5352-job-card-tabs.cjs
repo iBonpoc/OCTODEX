@@ -189,7 +189,12 @@ async function review(h, { db, tid, vis, p, w }) {
       h.expect(a.max >= 111, `${w}: j1 scrolls up to the fold (${a.max})`);
       await p.mouse.move(195, 500);
       await p.mouse.wheel(0, dy);
-      await p.waitForTimeout(400);
+      // the web lets the page go after a pause and then moves it: wait for an end (a page that stays half way fails below)
+      await p.waitForFunction(() => {
+        let sv = [...document.querySelectorAll('[data-testid="tabs-band"]')].find((x) => x.getClientRects().length);
+        while (sv && !/(auto|scroll)/.test(getComputedStyle(sv).overflowY)) sv = sv.parentElement;
+        return sv.scrollTop === 0 || sv.scrollTop >= 111;
+      }, null, { timeout: 3000 }).catch(() => {});
       await settle(p);
       const b = await state();
       h.expect(b.y === 0 || b.y >= 111, `${w}: let go at ${dy} — not left half folded (${b.y})`);
