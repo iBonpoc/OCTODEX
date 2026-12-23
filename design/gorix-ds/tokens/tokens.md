@@ -249,6 +249,7 @@
 | `motion.foldShift` | 12 |
 | `motion.foldScale` | 0.92 |
 | `motion.skeletonCycle` | 1800 |
+| `motion.skeletonMinMs` | 500 |
 | `motion.spring.damping` | 16 |
 | `motion.spring.stiffness` | 220 |
 | `motion.spring.mass` | 0.9 |

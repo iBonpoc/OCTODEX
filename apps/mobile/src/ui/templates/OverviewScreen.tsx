@@ -19,6 +19,9 @@ import { overviewHead } from "./overviewHead";
 import { attentionRows, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction, TemplateHelp } from "./types";
 import { usePullRefresh } from "../pullRefresh";
+import { useI18n } from "@/i18n";
+import { useFirstLoad } from "../firstLoad";
+import { Skeleton, useSkeleton } from "../skeleton";
 
 export interface OverviewScreenProps {
   /** the screen's name (the tests, VoiceOver, the tab) and its 30 title («Главная»), with or without `greeting` */
@@ -49,6 +52,10 @@ export interface OverviewScreenProps {
 export function OverviewScreen(p: OverviewScreenProps) {
   // #4557 (DS §14.6): «Главная» reads the server on a pull (phones), as the lists
   const onRefresh = usePullRefresh();
+  // #5132 (DS §13): the company is not read yet on this device — a skeleton, never zero tiles and «настройте компанию»
+  const { t } = useI18n();
+  const firstLoad = useFirstLoad();
+  const load = useSkeleton(firstLoad && !p.preview);
   const layout = templateLayout("overview", {
     icons: !!p.headerIcons?.length,
     create: !!p.create,
@@ -63,7 +70,9 @@ export function OverviewScreen(p: OverviewScreenProps) {
   // the same head for the live screen and the showcase preview (#2922: the showcase showed the old big greeting)
   const head = overviewHead(p.title, g);
   const avatar = g ? (g.onAvatar ? { initials: g.initials, onPress: g.onAvatar, label: g.avatarLabel, testID: "home-profile" } : null) : undefined;
-  const body = (
+  const body = load !== "content" ? (
+    load === "skeleton" ? <Skeleton shape="overview" label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} /> : null
+  ) : (
     // DS §12.12 «Поля и ритм»: between blocks 20
     <View style={{ gap: rhythm.blockGap }}>
       {p.next ? (

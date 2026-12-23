@@ -24,6 +24,7 @@ import { companyToday } from "@/features/zone";
 import { Button, ReadOnly, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
+import { Skeleton, useSkeleton } from "@/ui/skeleton";
 import { Card, CardList, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
 import { PortalContractParts } from "@/features/changeOrder/PortalContractParts";
@@ -72,6 +73,16 @@ export default function ClientEstimatePage() {
   }, [token, !!local, !!localCo]);
   const data = local ?? remote;
   const back = router.canGoBack() ? () => router.back() : undefined;
+  // #5132 (DS §13): the page from the server — a skeleton after `spinnerDelayMs`, then at least `skeletonMinMs` (asked here: the
+  // waiting page must outlive the answer for that)
+  const wait = useSkeleton(!local && !localCo && !!token && remote === undefined && !remoteCo && !error);
+  if (wait !== "content") {
+    return (
+      <I18nOverride lang={remoteCo?.lang ?? remote?.lang ?? browserLang()}>
+        <WaitingPage shown={wait === "skeleton"} back={back} />
+      </I18nOverride>
+    );
+  }
 
   // a change order's link: its own page, in the client's language (rule 7); an ended one — only who to call
   const co = localCo ?? remoteCo;
@@ -102,7 +113,7 @@ export default function ClientEstimatePage() {
     // and never a raw «TypeError: Failed to fetch» (review «Лиды и клиенты» №13)
     return (
       <I18nOverride lang={data?.lang ?? browserLang()}>
-        <NoPage loading={data === undefined && !error} failed={!!error} unknown={data === null && !error} onRetry={load} back={back} company={data?.company?.name} />
+        <NoPage failed={!!error} unknown={data === null && !error} onRetry={load} back={back} company={data?.company?.name} />
       </I18nOverride>
     );
   }
@@ -129,23 +140,29 @@ function portalFail(t: (k: DictKey) => string, e: unknown): string {
   return /fetch|network|timeout|abort/i.test(m) ? t("portal.offline") : t("portal.failed");
 }
 
+/** #5132: the page is on its way from the server — its skeleton; the words are for a screen reader, in the client's language (rule 7) */
+function WaitingPage({ shown, back }: { shown: boolean; back?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Screen title={t("portal.document")} back={back}>
+      {shown ? <Skeleton shape="page" label={t("portal.loading")} testID="portal-skeleton" /> : null}
+    </Screen>
+  );
+}
+
 /** #3846: the link is unknown (or revoked) — what it led to is not known (an estimate, extra work, an invoice): the title is the
  *  company's name when the server gave it, «Документ» otherwise — never «Смета» */
-function NoPage({ loading, failed, unknown, onRetry, back, company }: { loading: boolean; failed: boolean; unknown?: boolean; onRetry?: () => void; back?: () => void; company?: string }) {
+function NoPage({ failed, unknown, onRetry, back, company }: { failed: boolean; unknown?: boolean; onRetry?: () => void; back?: () => void; company?: string }) {
   const { t } = useI18n();
   return (
     <Screen title={company || t("portal.document")} back={back}>
-      {loading ? (
-        <Empty icon="clock" title={t("portal.loading")} />
-      ) : (
-        // #4828: a link the server does not know (yet) is NOT «no longer valid» — a client opens a link sent a moment ago: «not found or
-        // not ready», with «Refresh». A revoked link (the server answers `revoked`) says «no longer valid». No network: say so
-        <Empty
-          icon={unknown ? "clock" : "alert"}
-          title={failed ? t("portal.offline") : unknown ? t("estSend.portalNotReady") : t("est.portal.invalid")}
-          action={unknown && onRetry ? <Button label={t("estSend.portalRetry")} variant="secondary" onPress={onRetry} testID="portal-retry" /> : undefined}
-        />
-      )}
+      {/* #4828: a link the server does not know (yet) is NOT «no longer valid» — a client opens a link sent a moment ago: «not found
+          or not ready», with «Refresh». A revoked link (the server answers `revoked`) says «no longer valid». No network: say so */}
+      <Empty
+        icon={unknown ? "clock" : "alert"}
+        title={failed ? t("portal.offline") : unknown ? t("estSend.portalNotReady") : t("est.portal.invalid")}
+        action={unknown && onRetry ? <Button label={t("estSend.portalRetry")} variant="secondary" onPress={onRetry} testID="portal-retry" /> : undefined}
+      />
     </Screen>
   );
 }

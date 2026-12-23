@@ -161,6 +161,8 @@ export const motion = {
   foldScale: 0.92,
   /** DS §14.2 (Н-26): one pulse of a skeleton, ms */
   skeletonCycle: 1800,
+  /** DS §13 (#5132): a skeleton once shown stays at least this long, ms — data that comes right after does not blink it */
+  skeletonMinMs: 500,
   /** Reanimated spring roughly equal to the CSS spring curve above. */
   spring: { damping: 16, stiffness: 220, mass: 0.9 },
   toastUndoMs: 5000,

@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { motion, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { Button } from "@/ui/controls";
+import { Button, Segmented } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Empty, SectionTitle, SyncBadge } from "@/ui/surfaces";
@@ -15,6 +15,7 @@ import { CrashView } from "@/features/CrashScreen";
 import { SECTIONS } from "./registry";
 import { localUndo, TOO_LATE } from "@/data/undo";
 import { QueueLine } from "@/ui/queueLine";
+import { Skeleton, useSkeleton, type SkeletonShape } from "@/ui/skeleton";
 import { queueLine } from "@/ui/queueLineRules";
 import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
@@ -59,6 +60,8 @@ export function NoticesSection() {
           <T v="caption">{pressed ? t("ds.state.pressed", { name: pressed }) : t("ds.hap.none")}</T>
         </View>
       </View>
+      {/* DS §13 «Скелетон» (#5132): the three shapes, and the live clock — 300 ms of nothing, then at least 500 ms */}
+      <SkeletonSample />
       {/* DS Б9, §15.3 (#957): the screen's state — one banner, the tone's icon + words, one action; «✕» only on info */}
       {/* DS §13 «Экран сбоя» (#1555): what the root's ErrorBoundary draws when the app itself fails */}
       <Card>
@@ -220,6 +223,41 @@ export function NoticesSection() {
           <DemoBadge always />
         </View>
       </Card>
+    </View>
+  );
+}
+
+function SkeletonSample() {
+  const { t } = useI18n();
+  const [shape, setShape] = useState<SkeletonShape>("list");
+  const [waiting, setWaiting] = useState(false);
+  const phase = useSkeleton(waiting);
+  // the sample's «answer» comes after one pulse
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => setWaiting(false), motion.skeletonCycle);
+    return () => clearTimeout(id);
+  }, [waiting]);
+  return (
+    <View testID="showcase-skeleton" style={{ gap: space[3] }}>
+      <T v="heading">{t("ds.skel.title")}</T>
+      <T v="caption" tone="mut">{t("ds.skel.hint")}</T>
+      <Segmented<SkeletonShape>
+        testID="showcase-skeleton-shape"
+        value={shape}
+        onChange={setShape}
+        items={[
+          { key: "list", label: t("ds.skel.list") },
+          { key: "overview", label: t("ds.skel.overview") },
+          { key: "page", label: t("ds.skel.page") },
+        ]}
+      />
+      <Button label={t("ds.skel.replay")} variant="secondary" onPress={() => setWaiting(true)} testID="showcase-skeleton-play" />
+      {phase === "content" ? (
+        <Skeleton shape={shape} label={t("brand.boot.loading")} testID="showcase-skeleton-still" />
+      ) : phase === "skeleton" ? (
+        <Skeleton shape={shape} label={t("brand.boot.loading")} testID="showcase-skeleton-live" />
+      ) : null}
     </View>
   );
 }
