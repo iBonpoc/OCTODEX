@@ -63,6 +63,7 @@ import {
   clientDebt,
   unpaidInvoices,
   debtSubtitle,
+  dueJobOf,
   remindedWords,
 } from "@/features/client/nextStep";
 import { Button, StatusChip } from "@/ui/controls";
@@ -333,19 +334,27 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
   const job = n?.kind === "working" || n?.kind === "scheduled" ? n.job : undefined;
   const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, r.invoices) : null;
   const x = exact ? wholeFigures(exact) : null;
+  const nameOf = (j: Job) => r.estimates.find((e) => e.id === j.estimateId)?.title || j.title || j.number || "";
+  // the card opens the job it speaks of
+  let opens: Job | undefined;
   if (x && !(x.remaining === 0 && f.m.owesCents > 0)) {
     // the job is named: the figure is this job's, not the client's whole debt
-    label = t("c5105.left", { job: r.estimates.find((e) => e.id === job!.estimateId)?.title || job!.title || job!.number || "" });
+    opens = job;
+    label = t("c5105.left", { job: nameOf(job!) });
     figure = moneyWhole(x.remaining);
-    aside = [t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "w2b.job.contract", { sum: moneyWhole(x.contract) }), t("c5105.paid", { sum: moneyWhole(x.paid) })];
+    aside = [t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: moneyWhole(x.contract) }), t("c5105.paid", { sum: moneyWhole(x.paid) })];
   } else if (office && f.m.owesCents > 0) {
-    label = t("c5105.due");
+    const jobId = dueJobOf(unpaidInvoices(r.invoices).map((u) => u.invoice));
+    opens = r.jobs.find((j) => j.id === jobId);
+    label = opens ? t("c5105.dueJob", { job: nameOf(opens) }) : t("c5105.due");
     figure = f.m.owesCents < 100 ? money(f.m.owesCents) : moneyWhole(f.m.owesCents);
   }
   const late = showOverdue && office && f.overdue && figure ? f.overdue : null;
   const lateWord = late ? t("card.sign.overdueDays", { d: late.days }) : undefined;
   const lateInvoice = late ? unpaidInvoices(r.invoices)[0]?.invoice : undefined;
-  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} main={step} row={lateWord && lateInvoice ? { label: lateWord, tone: "bad", onPress: () => router.push(`/invoice/${lateInvoice.id}`), testID: "client-sum-overdue" } : null} />;
+  const jobId = opens?.id;
+  const open = jobId ? { onPress: () => router.push(`/job/${jobId}`), testID: "client-sum-open" } : undefined;
+  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} open={open} main={step} row={lateWord && lateInvoice ? { label: lateWord, tone: "bad", onPress: () => router.push(`/invoice/${lateInvoice.id}`), testID: "client-sum-overdue" } : null} />;
 }
 
 /* ============================== Работы ============================== */
@@ -834,7 +843,9 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { 
             testID={`client-person-${p.id}`}
             lead={{ initials: initials(p.name || c.name) }}
             title={p.name || c.name}
-            subtitle={[t(`person.role.${p.role}` as DictKey), p.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null, first?.number].filter(Boolean).join(" · ")}
+            subtitle={[t(`person.role.${p.role}` as DictKey), p.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null].filter(Boolean).join(" · ")}
+            // beside two circles the number was cut («(626) 555-…») — a line of its own
+            lines={first ? [{ text: first.number, wrap: true }] : undefined}
             actions={first ? [
               { icon: "phone", a11y: `${t("client.call")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-call-${p.id}-0`, onPress: () => dial(first.number, () => onCall(p, first.number)) },
               ...(first.label === "mobile" ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-sms-${p.id}-0`, onPress: () => onSms(p) }] : []),
@@ -872,8 +883,13 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { 
             compact
             testID={`client-address-${p.id}`}
             title={propertyTitle(p)}
-            // #5124: the gate code is not lost with the addresses of «Обзор» — by the same right as on the address's screen
-            subtitle={[p.city, p.label, p.gateCode ? (canSeeGateCode(db, f.role, p.id) ? t("proto.client.gateIs", { code: p.gateCode }) : t("proto.client.gateLater")) : null].filter(Boolean).join(" · ")}
+            subtitle={[p.city, p.label].filter(Boolean).join(" · ") || undefined}
+            // #5124: the gate code is not lost with the addresses of «Обзор» — by the same right as on the address's screen; a line of
+            // its own, never cut, and the words of the way in under it
+            lines={[
+              ...(p.gateCode ? [{ text: canSeeGateCode(db, f.role, p.id) ? t("proto.client.gateIs", { code: p.gateCode }) : t("proto.client.gateLater"), wrap: true, testID: `client-address-gate-${p.id}` }] : []),
+              ...(p.accessNotes?.trim() ? [{ text: `${t("proto.client.access")} · ${p.accessNotes.trim()}`, wrap: true, testID: `client-address-access-${p.id}` }] : []),
+            ]}
             wrap
             actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, testID: `client-address-route-${p.id}`, onPress: () => onRoute(p) }]}
             onPress={() => router.push(`/property/${p.id}`)}

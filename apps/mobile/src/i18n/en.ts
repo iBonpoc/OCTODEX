@@ -7288,4 +7288,9 @@ export const en: Dict = {
   "c5105.checklist": "checklist {n} of {m}",
   "c5105.addVisit": "Schedule a visit",
   "c5105.addAddress": "Address",
+  "c5105.total": "Total {sum}",
+  "c5105.dueJob": "{job} · to pay",
+  "c5105.contacts": "Contacts and addresses",
+  "c5105.contactsHide": "Hide contacts and addresses",
+  "c5105.routeWhich": "Which address?",
 };

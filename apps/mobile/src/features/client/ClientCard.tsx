@@ -10,10 +10,11 @@
  * Built on `ObjectScreen` (src/ui/templates) — nothing of its own. Business rules are only called.
  */
 import { useMemo, useState } from "react";
-import { Linking } from "react-native";
+import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
+import { visitPropertyId } from "@/data/selectors";
 import type { Customer, CustomerStatus, Person, Property } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
@@ -30,7 +31,7 @@ import { remindersOf } from "@/features/invoiceRemind";
 import { clientMain } from "@/features/card/mainAction";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { NotifySheet } from "@/features/VisitForm";
-import { clientSectionKeys, jobChain, payHintOf, remindedWords, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
+import { clientSectionKeys, jobChain, routeTargetOf, payHintOf, remindedWords, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
@@ -39,14 +40,15 @@ import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
-import { propertyMapQuery } from "@/features/properties";
+import { propertyMapQuery, propertyTitle } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
 import { StatusPicker } from "@/ui/listCard";
-import { useToast } from "@/ui/overlays";
+import { Sheet, useToast } from "@/ui/overlays";
+import { Icon } from "@/ui/primitives";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
-import { useFooterShown } from "@/ui/surfaces";
+import { ListRow, useFooterShown } from "@/ui/surfaces";
 import { ContactRow } from "@/ui/contactRow";
 import type { ContactAction } from "@/ui/listCardLayout";
 
@@ -88,7 +90,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const tags = tagsOf(db, c);
   const tel = cleanPhone(c.phone);
   const mail = mailtoHref(c.email);
-  const place = r.properties[0];
+  // «Маршрут»: one address — that one; several — the nearest visit's one, none ahead — the question «which»
+  const target = routeTargetOf(r.properties, f.nextVisit ? visitPropertyId(db, f.nextVisit) : undefined);
+  const place = target === "ask" ? undefined : target;
+  const [routing, setRouting] = useState(false);
+  const goRoute = () => (place ? route(place) : target === "ask" ? setRouting(true) : undefined);
+  // what the button says it leads to
+  const routeTo = place ? propertyMapQuery(place) : target === "ask" ? t("c5105.routeWhich") : undefined;
 
   /* ---------- contact ---------- */
   const callDone = (p?: Person) => setCalling({ ...(callPlaceForClient(db, role, c.id) ?? {}), customerId: c.id, contactId: (p ?? main)?.id });
@@ -102,7 +110,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const measure = useModulePress(measureActs);
   // #4259 (founder via #4093 «на экране оставить только значки»): the row of five words-and-icons became the contact row — the phone
   // (the name is the big title) and the circles ☎ · SMS · route; the mail and the addresses are in «⌄», «Замер» is in «＋»
-  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : place ? route(place) : undefined);
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : goRoute());
   const contact = (
     <ContactRow
       testID="client-contact"
@@ -110,7 +118,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       title={c.phone || main?.phones[0]?.number || c.email || t("w2b.client.noPhone")}
       initials={initials(c.name)}
       kind="person"
-      contact={{ phone: tel || undefined, addr: place ? propertyMapQuery(place) : undefined }}
+      contact={{ phone: tel || undefined, addr: routeTo }}
       onContact={onContact}
       onAddPhone={office ? () => router.push(`/client/edit?id=${c.id}`) : undefined}
     />
@@ -278,10 +286,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         id: "client-contact",
         name: c.name,
         phone: tel || undefined,
-        address: place ? propertyMapQuery(place) : undefined,
+        address: routeTo,
         onCall: call,
         onText: () => sms(),
-        onRoute: () => (place ? route(place) : undefined),
+        onRoute: goRoute,
         onFixPhone: () => (office ? router.push(`/client/edit?id=${c.id}`) : toast.show(t("w2b.client.noPhone"))),
         onFixAddress: () => (canServe(db, c.id) ? setNewProp(newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
       })}
@@ -310,7 +318,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} onAddAddress={office || canServe(db, c.id) ? () => setNewProp(newProperty(c.id)) : undefined} />,
           // #4259: one «⌄» on every object — the same panel in place and over the page (no separate contacts strip)
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
-          labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
+          labels: { expand: t("c5105.contacts"), collapse: t("c5105.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
         }}
         // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
         contact={barOn ? undefined : contact}
@@ -342,6 +350,15 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         options={statusOptions.map((x) => ({ key: x, tone: clientStatusChip[x].s, label: t(clientStatusChip[x].l), current: x === status, enabled: x !== "archived" || canArchive(db, c.id), reason: x === "archived" ? archiveWhy : undefined, form: x === "do_not_service", hint: t(`client.stHint.${x}` as DictKey) }))}
         onPick={(k) => chooseStatus(k as CustomerStatus)}
       />
+      <Sheet visible={routing} onClose={() => setRouting(false)} title={t("c5105.routeWhich")}>
+        <View testID="client-route-pick">
+          {r.properties.map((p) => (
+            <View key={p.id} testID={`client-route-pick-${p.id}`}>
+              <ListRow title={propertyTitle(p)} subtitle={[p.city, p.label].filter(Boolean).join(" · ") || undefined} left={<Icon name="home2" />} onPress={() => { setRouting(false); route(p); }} />
+            </View>
+          ))}
+        </View>
+      </Sheet>
       <PeopleSheet visible={sheet === "people"} customer={c} onClose={() => setSheet(null)} />
       <TagsSheet visible={sheet === "tags"} customer={c} onClose={() => setSheet(null)} />
       <StatusSheet visible={sheet === "status"} customer={c} preset="do_not_service" onClose={() => setSheet(null)} />

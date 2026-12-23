@@ -123,7 +123,7 @@ export function PartsObject() {
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
       />
       {/* #5105: the client's money card — two quiet lines at the figure's right */}
-      <HeadSummary testID="showcase-head-summary-aside" label={t("c5105.left")} figure="$3,078" aside={[t("c5105.estimate", { sum: "$3,420" }), t("c5105.paid", { sum: "$342" })]} />
+      <HeadSummary testID="showcase-head-summary-aside" open={{ onPress: () => {}, testID: "showcase-head-summary-open" }} label={t("c5105.left")} figure="$3,078" aside={[t("c5105.estimate", { sum: "$3,420" }), t("c5105.paid", { sum: "$342" })]} />
       {/* #5105: the detailed row of a visit — the description and the address wrap, never cut */}
       <ListGroup separate testID="showcase-row-detailed">
         <GroupRow

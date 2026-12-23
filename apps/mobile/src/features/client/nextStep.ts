@@ -221,6 +221,18 @@ export interface ClientNowInput {
   today: string;
 }
 
+/** #5105: where «Маршрут» leads — one address: that one; several: the nearest visit's one, else «ask» */
+export function routeTargetOf<T extends { id: string }>(properties: T[], visitPropertyId: string | undefined): T | "ask" | undefined {
+  if (properties.length < 2) return properties[0];
+  return properties.find((p) => p.id === visitPropertyId) ?? "ask";
+}
+
+/** #5105: the one job every unpaid invoice is of — «К оплате» names it and opens it; several jobs or none — no name */
+export function dueJobOf(invoices: { jobId?: string }[]): string | undefined {
+  const first = invoices[0]?.jobId;
+  return first && invoices.every((i) => i.jobId === first) ? first : undefined;
+}
+
 /** the invoices still owed (void left out), the earliest due first (so the overdue ones), one with no due date last; the balance is
  *  the engine's (`invoiceBalance`, rule 8) */
 export function unpaidInvoices(invoices: Invoice[]): { invoice: Invoice; owesCents: number }[] {

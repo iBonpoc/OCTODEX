@@ -7289,6 +7289,11 @@ export const ru = {
   "c5105.checklist": "чек-лист {n} из {m}",
   "c5105.addVisit": "Запланировать выезд",
   "c5105.addAddress": "Адрес",
+  "c5105.total": "Сумма {sum}",
+  "c5105.dueJob": "{job} · к оплате",
+  "c5105.contacts": "Контакты и адреса",
+  "c5105.contactsHide": "Скрыть контакты и адреса",
+  "c5105.routeWhich": "Какой адрес?",
 } as const;
 
 export type DictKey = keyof typeof ru;
