@@ -131,3 +131,17 @@ async function objHead(p, screen, head) {
 }
 
 module.exports = { objSection, objMore, objMoreHas, objMoreText, objCreate, objOpenHead, objHead };
+
+/** #5105: the client's «⌄» is a sheet — open it (contacts, addresses, facts are drawn only while it is open) */
+async function openClientInfo(p) {
+  await p.getByTestId("client-header-toggle").locator("visible=true").first().click();
+  await p.getByTestId("client-details").locator("visible=true").first().waitFor({ timeout: 8000 });
+}
+
+/** … and close it (Esc), waiting until it has left */
+async function closeClientInfo(p) {
+  await require("./sheet.cjs").pressEscUntilClosed(p);
+  await p.waitForFunction(() => !document.querySelector('[data-testid="client-details"]'), null, { timeout: 8000 });
+}
+module.exports.openClientInfo = openClientInfo;
+module.exports.closeClientInfo = closeClientInfo;

@@ -81,6 +81,8 @@ export function SelectorsSection() {
         <T v="heading">{t("ds.vtabs.title")}</T>
         <T v="caption" tone="mut">{t("ds.vtabs.hint")}</T>
         <ViewTabs testID="showcase-vtabs" label={t("cl6.tabs")} value={vtab} onChange={setVtab} items={VTABS.map(([k, l, n]) => ({ key: k, label: t(l), count: n }))} />
+        {/* #5105: `fit` — the five sections of a card, seen whole at 390 */}
+        <ViewTabs testID="showcase-vtabs-fit" look="fit" label={t("cl6.tabs")} value={vtab} onChange={setVtab} items={([["overview", "client.tab.overview"], ["jobs", "proto.client.sec.work"], ["estimates", "cl6.tab.estimates"], ["invoices", "cl6.tab.invoices"], ["history", "c5105.history"]] as const).map(([k, l]) => ({ key: k as string, label: t(l) }))} />
         <View testID="showcase-vtabs-picked">
           <T v="caption">{t("ds.vtabs.picked", { name: t(VTABS.find(([k]) => k === vtab)![1]) })}</T>
         </View>
