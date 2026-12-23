@@ -100,6 +100,13 @@ describe("unit:gutterSquareLength — «Не сходится»: a measured wall
     expect(drawn(d)).toEqual(drawn(d0));
     expect(lengthGap(d, "w0")!.gapIn).toBe(ft(25));
   });
+  it("an L: the first wall opposite is too short for it, the other is not and nobody measured it — it takes the change, no question", () => {
+    const c: P[] = [[0, 0], [ft(40), 0], [ft(40), ft(30)], [ft(30), ft(30)], [ft(30), ft(20)], [0, ft(20)]];
+    const d = setLength(ring(c), "w0", ft(18));
+    expect(square(d)).toBe(true);
+    expect(drawn(d)).toEqual([18, 30, 10, 10, 8, 20].map(ft));
+    expect(lengthGap(d, "w0")).toBeNull();
+  });
   it("sixteenths of the tape are not a gap", () => {
     expect(lengthGap(setLength(box(), "w0", 500.1875), "w0")).toBeNull();
   });

@@ -89,14 +89,18 @@ export function squareLength(d: Drawing, id: string, want: number, both = false)
   const r = ring[0]!.r;
   const by = want - drawnLengthIn(r);
   const all = ways(ring, by);
-  // the wall that takes it is chosen by what was measured, not by what fits: digits typed one by one (4 → 45) must not change two walls
-  const free = all.find((w) => ring[w.takes]!.r.lengthIn === undefined);
-  const way = both || Math.abs(by) < MEETS_IN ? all.find((w) => w.fits) : free?.fits ? free : undefined;
+  // a wall nobody measured takes it — the one that can (in an L the first may be too short, the other not); digits typed one by one (4 → 45)
+  // do not change two walls: the window counts each of them from the drawing before the first (`DrawScreen` `lenFrom`)
+  const way = all.find((w) => w.fits && (both || Math.abs(by) < MEETS_IN || ring[w.takes]!.r.lengthIn === undefined));
   const len = new Map<string, number | undefined>([[id, want]]);
   let runs = d.runs;
   if (way) {
     const taker = ring[way.takes]!.r;
-    if (taker.lengthIn !== undefined && Math.abs(by) >= MEETS_IN) len.set(taker.id, runLengthIn(taker) - gapAlong(ring, new Map([[id, want]])) * Math.sign(dot(ring[way.takes]!.u, ring[0]!.u)));
+    if (taker.lengthIn !== undefined && Math.abs(by) >= MEETS_IN) {
+      const now = runLengthIn(taker) - gapAlong(ring, new Map([[id, want]])) * Math.sign(dot(ring[way.takes]!.u, ring[0]!.u));
+      if (now < MIN_WALL_IN) return null; // other measured walls do not meet either: no length of this one closes the house
+      len.set(taker.id, now);
+    }
     const now = new Map(way.sides.map((s) => [s.r.id, s.forward ? { a: s.p, b: s.q } : { a: s.q, b: s.p }]));
     runs = runs.map((x) => (now.has(x.id) ? { ...x, ...now.get(x.id)! } : x));
   }
