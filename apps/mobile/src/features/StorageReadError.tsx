@@ -9,7 +9,7 @@ import { StatusNote } from "@/ui/statusNote";
 
 /**
  * The device did not give back what it keeps (A-01, #756): the store is not loaded and writes nothing, so the outbox on
- * the phone stays as it is. «Повторить» only reads again. A broken record (`onSalvage`): «Сохранить копию и продолжить»
+ * the phone stays as it is. «Повторить» under the title only reads again (under a refused copy it saves the copy again). A broken record (`onSalvage`): «Сохранить копию и продолжить»
  * — after a confirmation its copy is kept on the device and the app starts without it (review of #910 №1).
  * Rendered by StoreProvider instead of the app (no store here).
  */
@@ -29,12 +29,14 @@ export function StorageReadError({ onRetry, onSalvage, notSaved }: { onRetry: ()
         </T>
         {asking && onSalvage ? (
           <View testID="storage-salvage-confirm" style={{ alignItems: "center", gap: space[3] }}>
-            <T v="body" center>
-              {t("storage.corrupt.confirm")}
-            </T>
+            {notSaved ? null : (
+              <T v="body" center>
+                {t("storage.corrupt.confirm")}
+              </T>
+            )}
             {notSaved ? (
               // the copy was refused (full storage): «Продолжить» did nothing — say why and what to do
-              <View testID="storage-salvage-failed" style={{ alignSelf: "stretch" }}>
+              <View testID="storage-salvage-failed">
                 <StatusNote tone="bad" v="body" action={{ label: t("storage.readFailed.retry"), onPress: onSalvage, testID: "storage-salvage-retry" }}>
                   {t("storage.corrupt.noSpace")}
                 </StatusNote>

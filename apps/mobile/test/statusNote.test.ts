@@ -12,8 +12,8 @@ describe("StatusNote: a button under the words", () => {
     expect(note).toMatch(/<Button label=\{action\.label\} variant="secondary" onPress=\{action\.onPress\} testID=\{action\.testID\} \/>/);
   });
   it("without `action` the note is the line alone", () => expect(note).toMatch(/if \(!action\) return line;/));
-  it("the request page and the storage screen say their error with it", () => {
-    for (const f of ["app/f/[token].tsx", "features/StorageReadError.tsx"]) {
+  it("the storage screen says its error with it", () => {
+    for (const f of ["features/StorageReadError.tsx"]) {
       expect(src(f), f).toMatch(/<StatusNote tone="bad"[^\n]* action=\{\{/);
     }
   });

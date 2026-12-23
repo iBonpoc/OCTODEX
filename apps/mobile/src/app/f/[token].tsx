@@ -15,8 +15,7 @@ import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Banner } from "@/ui/banner";
 import { useToast } from "@/ui/overlays";
-import { StatusNote } from "@/ui/statusNote";
-import { T } from "@/ui/primitives";
+import { Icon, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Card, CardList, Empty, FieldGroup, FormMain, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { legalHref } from "@/features/legal";
@@ -91,7 +90,7 @@ function IntakeBody({ token, form: intake, lang, chosen, setLang, back, search, 
   const toast = useToast();
   const appNote = preview ?? "";
   const { t } = useI18n();
-  const { name: theme } = useTheme();
+  const { c, name: theme } = useTheme();
   // how long the page has been open, by this device's monotonic clock (a wrong phone time changes nothing)
   const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const opened = useRef(clock());
@@ -206,9 +205,10 @@ function IntakeBody({ token, form: intake, lang, chosen, setLang, back, search, 
           </View>
         </Card>
         {error ? (
-          <StatusNote tone="bad" testID="intake-error" action={{ label: t("intake.retry"), onPress: send, testID: "intake-error-retry" }}>
-            {error}
-          </StatusNote>
+          <View testID="intake-error" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+            <Icon name="alert" color={c.status.bad.text} />
+            <View style={{ flex: 1 }}><T v="caption" tone="bad">{error}</T></View>
+          </View>
         ) : null}
         {/* #3313: Cloudflare's own widget (Managed — mostly «Success» without a tap) in a card right above «Send» */}
         {siteKey ? (

@@ -534,7 +534,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
       ) : null}
       {status && !status.iconOnly && !(value && !cols?.length) && !low ? (
         // in a one-line row the pill stands in the middle of the row, not at its top (StatusPill is `flex-start` for columns; #3780)
-        <View style={{ alignSelf: subtitle || extra || extraStatus || lines?.length || below ? undefined : "center" }}>
+        <View style={{ alignSelf: subtitle || extra || extraStatus || lines?.length || below ? "flex-start" : "center" }}>
           <StatusPill status={status.status} label={status.label} draft={status.draft} />
         </View>
       ) : null}
