@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -12,9 +11,9 @@ import { meIsSub, menuGroups, moreHref, sectionHref, type Section, type SectionI
 import { showsSyncLine } from "@/data/syncLink";
 import { moreCounts } from "@/features/moreCounts";
 import { useTick } from "@/features/sheets";
-import { Avatar, StatusChip } from "@/ui/controls";
-import { Icon, Press, T } from "@/ui/primitives";
-import { Card, Divider, Screen, SyncBadge } from "@/ui/surfaces";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { Icon, T } from "@/ui/primitives";
+import { Screen, SyncBadge } from "@/ui/surfaces";
 import { moduleTabs } from "@/modules/registry";
 import { VersionLine } from "@/features/version";
 
@@ -24,7 +23,7 @@ const COMPANY: ReadonlySet<SectionId> = new Set<SectionId>(["team", "company"]);
 /**
  * «Ещё» — the fifth tab (founder 06.11, variant Б; docs/specs/13 v2 §2.3). Founder 07.11 «очень некрасивое меню» →
  * spec 25: grouped ROWS like iOS «Настройки» (as the «Наряд» prototype and rule 12: choice menus are rows), not tiles.
- * Row = icon · word · counter · chevron, 44 high. Counters from moreCounts (the same numbers as «Требует внимания»).
+ * Row = the shared GroupRow in a ListGroup (#5151): icon · word · counter · chevron. Counters from moreCounts (the same numbers as «Требует внимания»).
  * «Онлайн · всё сохранено» is quiet (no colour); colour only when there is something to say (SyncBadge).
  * On 820/1280 the same list in one column (component.menuListMax), like the side menu.
  */
@@ -54,36 +53,19 @@ export default function More() {
     const n = counts[s.id];
     const count = n ? t(n.label, { n: n.n }) : undefined;
     return (
-      <Press
+      <GroupRow
+        key={s.id}
+        compact
         testID={`more-${s.id}`}
+        title={t(s.label)}
+        lead={{ icon: s.icon }}
+        // a quiet counter is a mark on the right; only «Просрочено» is a status (icon + word, rule 2)
+        value={n?.bad ? undefined : count}
+        valueMark
+        status={n?.bad && count ? { status: "bad", label: count } : undefined}
+        chevron
         onPress={() => openSection(moreHref(s.id, role))}
-        visibleHeight={size.rowMin}
-        accessibilityRole="button"
-        // the name is exactly the word (e2e and VoiceOver find rows by it); the counter is the hint
-        accessibilityLabel={t(s.label)}
-        accessibilityHint={count}
-        style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: size.rowMin, paddingHorizontal: space[4] }}
-      >
-        <View style={{ width: component.avatar.sm, alignItems: "center" }}>
-          <Icon name={s.icon} s={size.iconMd} color={c.ink} />
-        </View>
-        <T v="body" style={{ flex: 1 }} numberOfLines={1}>
-          {t(s.label)}
-        </T>
-        {n && count ? (
-          n.bad ? (
-            // #3780 пачка 5: StatusChip keeps `alignSelf: flex-start` (a column puts it on the left); in this row it is centred, not on the divider
-            <View testID={`more-${s.id}-overdue`} style={{ alignSelf: "center" }}>
-              <StatusChip status="bad" label={count} soft />
-            </View>
-          ) : (
-            <T v="caption" tone="mut" tabular>
-              {count}
-            </T>
-          )
-        ) : null}
-        <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
-      </Press>
+      />
     );
   };
 
@@ -92,28 +74,17 @@ export default function More() {
     <Screen title={t("nav.more")} sync={false}>
       <View testID="more-screen" style={{ gap: space[4], width: "100%", maxWidth: wide ? component.menuListMax : undefined }}>
         {/* profile and the connection status (13 §2.3, like Jobber) */}
-        <Card>
-          <Press
+        <ListGroup>
+          <GroupRow
             testID="more-profile"
             // spec 26: the profile card opens «Профиль и аккаунт»; «Настройки приложения» is its own row below
             onPress={() => openSection("/settings/profile")}
-            visibleHeight={size.rowMax}
-            accessibilityRole="button"
-            accessibilityLabel={`${me?.name ?? auth.email ?? ""} · ${who}`}
-            style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: size.rowMax }}
-          >
-            <Avatar initials={me?.initials ?? "··"} />
-            <View style={{ flex: 1, gap: space[1] }}>
-              <T v="body" w="semibold" numberOfLines={1}>
-                {me?.name ?? auth.email ?? t("settings.title")}
-              </T>
-              <T v="caption" tone="mut" numberOfLines={1}>
-                {who}
-              </T>
-            </View>
-            <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
-          </Press>
-          <View testID="more-sync" style={{ marginTop: space[2] }}>
+            lead={{ initials: me?.initials ?? "··" }}
+            title={me?.name ?? auth.email ?? t("settings.title")}
+            subtitle={who}
+            chevron
+          />
+          <View testID="more-sync" style={{ paddingHorizontal: space[4], paddingVertical: space[2] }}>
             {showsSyncLine(online, queue.length, notSavedOnDevice) ? (
               <SyncBadge />
             ) : (
@@ -126,29 +97,11 @@ export default function More() {
               </View>
             )}
           </View>
-        </Card>
+        </ListGroup>
         {groups.map((g) => (
-          <View key={g.key} testID={`more-group-${g.key}`} style={{ gap: space[1] }}>
-            {g.title ? (
-              <View accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
-                <T v="caption" w="semibold" tone="mut">
-                  {t(g.title)}
-                </T>
-              </View>
-            ) : null}
-            <Card style={{ paddingHorizontal: 0, paddingVertical: space[1], gap: 0 }}>
-              {g.items.map((s, i) => (
-                <Fragment key={s.id}>
-                  {i > 0 ? (
-                    <View style={{ marginLeft: space[4] + component.avatar.sm + space[3] }}>
-                      <Divider />
-                    </View>
-                  ) : null}
-                  {row(s)}
-                </Fragment>
-              ))}
-            </Card>
-          </View>
+          <ListGroup key={g.key} testID={`more-group-${g.key}`} title={g.title ? t(g.title) : undefined}>
+            {g.items.map(row)}
+          </ListGroup>
         ))}
         {/* the version line lives here, at the bottom of the avatar's menu (design/gorix-ds/GORIX-DS.md §12.12 «Где строка версии и «Демо»», rule 11) */}
         <VersionLine testID="more-version" />

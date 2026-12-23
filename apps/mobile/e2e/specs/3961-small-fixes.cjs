@@ -63,8 +63,8 @@ exports.run = async (h) => {
   await vis("more-invoices").waitFor({ timeout: 8000 });
   const mid = await p.evaluate(() => {
     const box = (sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length); return e && e.getBoundingClientRect(); };
-    const row = box('[data-testid="more-invoices"]'), chip = box('[data-testid="more-invoices-overdue"]');
+    const row = box('[data-testid="more-invoices"]'), chip = box('[data-testid="more-invoices"] [aria-label^="Просрочено"]');
     return row && chip ? Math.abs(row.top + row.height / 2 - (chip.top + chip.height / 2)) : null;
   });
-  if (mid !== null) h.expect(mid <= 2, `5 «Просрочено» is centred in its row (off by ${mid})`);
+  h.expect(mid !== null && mid <= 2, `5 «Просрочено» is centred in its row (off by ${mid})`);
 };

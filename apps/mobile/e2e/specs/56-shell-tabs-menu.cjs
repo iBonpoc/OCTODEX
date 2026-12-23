@@ -65,7 +65,7 @@ exports.run = async (h) => {
   await setRole(h, "director");
   await h.go("/today");
   await openMenu();
-  await menu().getByRole("button", { name: "Счета", exact: true }).click();
+  await menu().getByRole("button", { name: /^Счета(,|$)/ }).click();
   await p.waitForTimeout(700);
   h.expect(path(h) === "/invoice", `Счета → /invoice (${p.url()})`);
   // DS: the list opens with the overdue group first
@@ -85,7 +85,7 @@ exports.run = async (h) => {
 
   // «Сметы» is a section of its own (founder 07.11, spec 31 §7а): its own screen, no Leads · Estimates · Invoices switch
   await openMenu();
-  await menu().getByRole("button", { name: "Сметы", exact: true }).click();
+  await menu().getByRole("button", { name: /^Сметы(,|$)/ }).click();
   await p.waitForTimeout(600);
   h.expect(path(h) === "/estimates", `Сметы → /estimates (${p.url()})`);
   await p.getByTestId("est-list-groups").locator("visible=true").first().waitFor({ timeout: 5000 });
@@ -95,7 +95,7 @@ exports.run = async (h) => {
   // a ☰ item opened from a tab goes on top: browser / system back returns (failed before: replace closed the app)
   await h.go("/today");
   await openMenu();
-  await menu().getByRole("button", { name: "Работы", exact: true }).click();
+  await menu().getByRole("button", { name: /^Работы(,|$)/ }).click();
   await p.waitForTimeout(700);
   h.expect(path(h) === "/jobs", `☰ → Работы (${path(h)})`);
   await p.goBack();
@@ -132,7 +132,7 @@ exports.run = async (h) => {
   // «Звонки»: a tile in «Ещё» on the phone, a place on the side menu on 820/1280
   if (phone) {
     await openMenu();
-    await menu().getByRole("button", { name: "Звонки", exact: true }).click();
+    await menu().getByRole("button", { name: /^Звонки(,|$)/ }).click();
   } else await place("Звонки").click();
   await p.waitForTimeout(600);
   h.expect(path(h) === "/calls", `«Звонки» → /calls (${path(h)})`);

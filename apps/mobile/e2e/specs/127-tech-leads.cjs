@@ -46,7 +46,7 @@ exports.run = async (h) => {
   if (m.phone) item = p.getByTestId("tab-leads").locator("visible=true");
   else {
     await m.open();
-    item = m.menu().getByRole("button", { name: "Лиды", exact: true });
+    item = m.menu().getByRole("button", { name: /^Лиды(,|$)/ });
   }
   h.expect((await item.count()) === 1, `the tech has «Лиды» ${m.phone ? "as a tab" : "in the menu"}`);
   if (m.phone) await h.shot("tabs-tech");
