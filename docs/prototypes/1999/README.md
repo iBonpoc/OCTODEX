@@ -50,7 +50,7 @@
 2. Код — 6 цифр, срок — 10 минут. Снимок 8 цифр оставлен только как проверка ширины.
 
 ## Снимки
-`before-390-light-local.png` — локальный шаблон сейчас (на хостинге шаблон задан в панели; по #1999 там тема «XXXXXXXX — your GoRix sign-in code», код, срок, «Never share»). После: `after-390-light-en`, `after-390-dark-en`, `after-390-light-es`, `after-390-light-ru`, `after-390-light-noimg` (в браузере — значок сломанной картинки; почта показывает тёмный квадрат со словом «GoRix»), `after-390-light-8digits`, `after-720-light-en`, `after-720-dark-en`. Тёмная на снимках — через `prefers-color-scheme` (так в iOS «Почте» и Outlook); Gmail-тёмная снимается на устройстве (проверка п.8).
+Снимок `before-390-light-local.png` удалён из git (#5107); на нём был локальный шаблон (на хостинге шаблон задан в панели; по #1999 там тема «XXXXXXXX — your GoRix sign-in code», код, срок, «Never share»). После: `after-390-light-en`, `after-390-dark-en`, `after-390-light-es`, `after-390-light-ru`, `after-390-light-noimg` (в браузере — значок сломанной картинки; почта показывает тёмный квадрат со словом «GoRix»), `after-390-light-8digits`, `after-720-light-en`, `after-720-dark-en`. Тёмная на снимках — через `prefers-color-scheme` (так в iOS «Почте» и Outlook); Gmail-тёмная снимается на устройстве (проверка п.8).
 
 ## Ревью дизайна (два независимых `design-reviewer`, 18.11)
 Каждый получил только правило §19.5, шаблон, тексты и снимки, без выводов автора. А — 13 находок (2 блокирующие), Б — 16 (4 блокирующие).
