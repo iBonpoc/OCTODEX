@@ -73,6 +73,8 @@ export interface RequiredForm {
    */
   submit: (problems: Problem[], ok: () => void, reveal?: (id: string) => void) => boolean;
   clearAll: () => void;
+  /** the cursor into a field WITHOUT scrolling the page: the caller moves it itself (#5146, the banner's jump to a line) */
+  focus: (id: string) => void;
 }
 
 /** the web would scroll the page by itself to the focused field — our own smooth scroll has already done it */
@@ -178,7 +180,8 @@ export function useRequiredForm(): RequiredForm {
     [ctxScroll, reduce],
   );
   const clearAll = useCallback(() => setErrors({}), []);
-  return useMemo(() => ({ field, errors, submit, clearAll }), [field, errors, submit, clearAll]);
+  const focus = useCallback((id: string) => focusNoScroll(inputs.current[id]), []);
+  return useMemo(() => ({ field, errors, submit, clearAll, focus }), [field, errors, submit, clearAll, focus]);
 }
 
 /** «что вписать» under a field that is not a TextField / SelectField (a source picker, a chip group): alert + text */
