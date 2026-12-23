@@ -106,8 +106,8 @@ describe("sealant by the joint's color", () => {
   });
   it("tubes round up per color; the company may keep one plain sealant", () => {
     const runs = [0, 1, 2, 3, 4].map((i) => run({ id: `r${i}`, lengthIn: 120, color: i % 2 ? "brown" : "white" }));
-    // 10 caps: white 6 points, brown 4 points — 8 a tube → 1 + 1; one plain line: 10 → 2
-    expect(part(computeGutterParts({ runs, corners: [], downspouts: [] }, { sealantByColor: true }).parts, "sealant").map((p) => [p.key, p.qty])).toEqual([["sealant.brown", "1"], ["sealant.white", "1"]]);
-    expect(part(computeGutterParts({ runs, corners: [], downspouts: [] }, { sealantByColor: false }).parts, "sealant").map((p) => [p.key, p.qty])).toEqual([["sealant", "2"]]);
+    // 10 caps: white 6 points, brown 4 points — 8 a tube (passed; #5149: the default is 20) → 1 + 1; one plain line: 10 → 2
+    expect(part(computeGutterParts({ runs, corners: [], downspouts: [] }, { sealantByColor: true, jointsPerSealantTube: 8 }).parts, "sealant").map((p) => [p.key, p.qty])).toEqual([["sealant.brown", "1"], ["sealant.white", "1"]]);
+    expect(part(computeGutterParts({ runs, corners: [], downspouts: [] }, { sealantByColor: false, jointsPerSealantTube: 8 }).parts, "sealant").map((p) => [p.key, p.qty])).toEqual([["sealant", "2"]]);
   });
 });

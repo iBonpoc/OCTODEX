@@ -17,14 +17,14 @@ import { readRules, toRulesOverride } from "@/modules/gutters/settings";
 /** #4334, #4335: the frozen output is of rivets and the wall's fasteners for the order only, the masonry anchor — the new defaults are tested apart (gutterJoinFasteners, gutterWallEstimate) */
 const OLD = { use: { dsJoin: "rivet", joinInEstimate: false, wallInEstimate: false, anchor: "masonry" } };
 import { SEQ_GOLDEN } from "./gutterSeqGoldenInputs";
-import { V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
+import { V13_BENT, V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
 
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterSeqMain.json", import.meta.url), "utf8")) as { out: Record<string, unknown> };
 const json = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const outOf = (d: Drawing) => {
   const n = partNos(d);
   // #4704: frozen with the v13 defaults (gutterV13Defaults) — the output to the letter proves the formulas did not change
-  const out = json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), { ...toRulesOverride(withV13(OLD)), wallKits: V13_WALL_KITS }));
+  const out = json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), { ...toRulesOverride(withV13(OLD)), wallKits: V13_WALL_KITS, ...V13_BENT }));
   return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: out };
 };
 const byId = (rows: readonly ElementRow[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));

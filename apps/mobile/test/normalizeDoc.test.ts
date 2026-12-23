@@ -1,5 +1,5 @@
 /**
- * Estimate editor (spec docs/audit/2026-11-12-estimate-editor-spec.md Р3, Р4, Р8): a document as it may be counted and
+ * Estimate editor (spec 2026-11-12-estimate-editor, in git Р3, Р4, Р8): a document as it may be counted and
  * shown — on every way in. A priced line marked hidden is visible again (the founder's #1100: a hidden line never changes
  * the client's total); sections within the limits; a line whose section is not there keeps it (only shown «без раздела»).
  * What leaves for the client (clientDoc), the rows the server keeps (versionRows), a copied option. Test prices.

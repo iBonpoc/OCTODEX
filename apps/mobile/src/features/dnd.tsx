@@ -8,7 +8,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { finePointer, holdConfig } from "@/ui/pointer";
 
 /**
- * Drag & drop per DS motion spec (docs/09-design-system.md «Анимации»):
+ * Drag & drop per DS motion spec (design/gorix-ds/GORIX-DS.md §14):
  * lift scale 1.05, tilt −2°, deep shadow, accent outline; target column highlighted; spring landing.
  * Start: mouse moves 5 px; finger long-press 230 ms (otherwise it is a scroll).
  */

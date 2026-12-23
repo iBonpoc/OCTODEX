@@ -25,15 +25,16 @@ exports.run = async (h) => {
   /** what the tape draws: the texts (content, colour, x against the centre, bold), anything in the old red, the lines in `tape.value` */
   const read = () =>
     tid("quick-length-tape").evaluate((el, [needle, value]) => {
-      const svg = el.querySelector("svg");
-      const box = svg.getBoundingClientRect();
+      // #5132: the strip, the side labels and the shade are layers of their own — every svg of the tape is read
+      const all = (sel) => [...el.querySelectorAll("svg")].flatMap((s) => [...s.querySelectorAll(sel)]);
+      const box = [...el.querySelectorAll("svg")].pop().getBoundingClientRect(); // the shade: as wide as the tape, stays in place
       const col = (n, a) => getComputedStyle(n)[a] || n.getAttribute(a);
-      const texts = [...svg.querySelectorAll("text")].map((t) => {
+      const texts = all("text").map((t) => {
         const r = t.getBoundingClientRect();
         return { s: t.textContent, fill: col(t, "fill"), dx: r.x + r.width / 2 - (box.x + box.width / 2), font: t.getAttribute("font-family") || getComputedStyle(t).fontFamily, l: r.left, r: r.right, t: r.top, b: r.bottom };
       });
-      const red = [...svg.querySelectorAll("line,path,rect")].filter((n) => needle.includes(col(n, "stroke")) || needle.includes(col(n, "fill"))).length;
-      const marks = [...svg.querySelectorAll("line")].filter((n) => col(n, "stroke") === value).map((n) => {
+      const red = all("line,path,rect").filter((n) => needle.includes(col(n, "stroke")) || needle.includes(col(n, "fill"))).length;
+      const marks = all("line").filter((n) => col(n, "stroke") === value).map((n) => {
         const r = n.getBoundingClientRect();
         return { dx: r.x + r.width / 2 - (box.x + box.width / 2), w: Number(n.getAttribute("stroke-width")) };
       });

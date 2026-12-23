@@ -5,7 +5,7 @@
 
 - **Статус:** Proposed — needs founder/tech review
 - **Дата:** 03.11.2026
-- **Связано:** `09-design-system.md` («Токены: всё через них»), ADR-002, Style Lab (`design/*.html`)
+- **Связано:** `09-design-system.md` (в git) («Токены: всё через них»), ADR-002, Style Lab (`design/*.html`)
 
 ## Контекст
 Правило основателя: ни одного «зашитого» цвета, размера, отступа, радиуса, шрифта, анимации; изменили токен — изменилось везде: веб, iPhone, Android, портал, PDF. Три уровня (primitive → semantic → component), темы (светлая/тёмная), стили (Copper Glass, Daylight…), плотность (`density.compact`), Reduce Motion / Reduce Transparency. Потребители: Next.js + Tailwind (веб, портал), React Native (Reanimated-пружины, blur), PDF смет/инвойсов/нарядов, email-шаблоны.

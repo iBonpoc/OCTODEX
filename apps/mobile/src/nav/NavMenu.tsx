@@ -4,6 +4,7 @@ import Animated, { FadeIn, FadeOut, SlideInLeft, SlideOutLeft, useReducedMotion 
 import { usePathname, useGlobalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
+import { useReducedFadeIn } from "@/ui/dissolve";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
 import { openCompanies, useCanSwitch } from "@/features/CompanySwitcher";
@@ -104,6 +105,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
+  const fadeIn = useReducedFadeIn(visible);
   const { width: winW } = useWindowDimensions();
   const { wide } = useDevice();
   const store = useStore();
@@ -121,7 +123,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
   const canSwitch = useCanSwitch();
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={() => onClose()} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
-      <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>
+      <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={[StyleSheet.absoluteFill, fadeIn]}>
         {/* a tap outside closes it; for the keyboard and screen readers: «Закрыть» in the menu and Esc */}
         <View
           testID="menu-scrim"
@@ -133,6 +135,8 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
         />
       </Animated.View>
       <Animated.View
+        // reduced motion: the drawer does not travel, it dissolves in (DS §14.5); it goes at once — a layer on its way out
+        // would take the next press (§14.4)
         entering={reduce ? undefined : SlideInLeft.duration(motion.durSlow)}
         exiting={reduce ? undefined : SlideOutLeft.duration(motion.durBase)}
         accessibilityViewIsModal
@@ -140,7 +144,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
         role="dialog"
         aria-label={t("nav.menu")}
         // the notch in landscape (docs/specs/32): the drawer runs to the edge and grows by it, its rows keep clear
-        style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: Math.min(component.panelW, winW - space[8] - insets.left) + insets.left }}
+        style={[{ position: "absolute", left: 0, top: 0, bottom: 0, width: Math.min(component.panelW, winW - space[8] - insets.left) + insets.left }, fadeIn]}
       >
         <Glass strong testID="menu-drawer" style={{ flex: 1, borderTopRightRadius: component.sheetRadius, borderBottomRightRadius: component.sheetRadius, paddingTop: insets.top + space[3], paddingBottom: insets.bottom + space[3], paddingLeft: insets.left }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space[4], minHeight: size.hitMin }}>

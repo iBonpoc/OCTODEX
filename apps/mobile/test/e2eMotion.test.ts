@@ -20,7 +20,7 @@ describe("e2e browser contexts", () => {
     expect(calls.length).toBeGreaterThan(0);
     for (const c of calls) expect(c).toMatch(/reducedMotion:\s*"reduce"/);
   });
-  // the specs that turn the animations on (a blink, a height mid-animation, #3928 the autoFocus hidden under a fading window, #5132 the sheet's and the launch's own way in and out), by name;
+  // the specs that turn the animations on (a blink, a height mid-animation, #3928 the autoFocus hidden under a fading window, #5132 the sheet's and the launch's own way in and out, the tape's glide), by name;
   // the list only grows by a bug of that kind
   const MOTION_ON = ["specs/3928-gutters-length-focus-motion.cjs", "specs/443-gutters-ds-blink.cjs", "specs/460-sheet-help-height.cjs", "specs/5132-sheet-boot-motion.cjs"];
   it("only the listed specs turn the animations on", () => {

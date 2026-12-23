@@ -45,7 +45,7 @@ import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/
 import { formatBps } from "@/ui/numberInput";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { ModeRow } from "@/ui/modeRow";
-import { isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxDiff } from "@/features/estimateTax";
+import { isPartialTax, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxDiff } from "@/features/estimateTax";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
@@ -369,7 +369,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [typingRow, setTypingRow] = useState<TotalsRow | null>(null);
   const keyboardUp = useKeyboardHeight() > 0;
   const typingOf = (row: TotalsRow) => (on: boolean) => setTypingRow((r) => (on ? row : r === row ? null : r));
-  const lastRate = lastTaxRatePpm(db.estimates, existing?.id);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   const setOption = (fn: (o: CustomOption) => CustomOption) =>
@@ -755,6 +754,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       open: (id) => latest.current.openRow(id),
       close: () => void latest.current.leaveRow(),
       change: (id, patch) => latest.current.patchLine(id, patch),
+      // #5146: spent asks — the counter stays, so the next one is a new number
+      menuAsked: () => setMenuAsk((m) => ({ id: "", n: m.n })),
+      revealed: () => setRevealRow((r) => ({ id: "", n: r.n })),
       action: (id, a) => latest.current.rowAction(id, a),
       bad: (id, field, bad) => {
         if (bad) return void badFields.current.add(`${id}:${field}`);
@@ -876,7 +878,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // the line each banner showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
   const [probLast, setProbLast] = useState<Record<LineProblem, string | null>>({ noPrice: null, noCost: null });
   // the line the banner opened scrolls into view (the banner stands under the lines: on a phone the line may be off the screen)
-  const [revealRow, setRevealRow] = useState<{ id: string; n: number }>({ id: "", n: 0 });
+  const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost" }>({ id: "", n: 0 });
   const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
   const showProblem = (k: LineProblem) => {
     const next = nextProblem(problems[k], probLast[k], docOrder);
@@ -885,8 +887,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setProbLast((s) => ({ ...s, [k]: x.lineId }));
     if (x.optionIndex !== cur) setCur(x.optionIndex);
     setOpenId(x.lineId);
-    setFocusRow({ id: x.lineId, field: k === "noPrice" ? "price" : "cost" });
-    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1 }));
+    // #5146 п.9: not `focusRow` — the cursor at the mount started the keyboard together with the scroll; the row does both in turn
+    setFocusRow(null);
+    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1, field: k === "noPrice" ? "price" : "cost" }));
   };
   const problemBanner = (k: LineProblem) => {
     const n = problems[k].length;
@@ -1628,6 +1631,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     onTouchOpen={openId === r.line.id ? markTouchInOpen : undefined}
                     menuAsk={menuAsk.id === r.line.id ? menuAsk.n : 0}
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
+                    revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}
                     problemHints={!barShown}
                     stopNote={lineStop?.id === r.line.id ? lineStop.text : undefined}
@@ -1678,7 +1682,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               mode={s.tax.enabled && !exempt ? "pct" : "off"}
               off="off"
               onMode={(k) => {
-                if (k === "pct") changeTax({ enabled: true, ratePpm: prefillTaxRatePpm(s.tax, lastRate) }); // #2456: the rate of the last estimate is put at once, seen and editable
+                if (k === "pct") changeTax({ enabled: true, ratePpm: prefillTaxRatePpm(s.tax) }); // #2456, #5147: the standard rate is put at once, seen and editable
                 else {
                   // #4416: the tax's toggle is a switch (a press anywhere flips it) — an old «по видам» setting turned off cannot be turned
                   // on as it was (on asks «Пересчитать» to the whole amount), so its off is said with «Вернуть» (rule 5); a plain tax — no toast
