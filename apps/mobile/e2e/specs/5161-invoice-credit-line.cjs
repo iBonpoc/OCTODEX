@@ -42,7 +42,8 @@ exports.run = async (h) => {
 
   await h.go("/invoice/e2e-fin");
   await tid("invoice-parts").waitFor({ timeout: 8000 });
-  await tid("invoice-parts").scrollIntoViewIfNeeded();
+  // the whole block above the bottom bar
+  await tid("invoice-parts-total").evaluate((e) => e.scrollIntoView({ block: "center" }));
   await h.shot("invoice");
   let sum = 0;
   for (const id of ["invoice-part-base", "invoice-part-co-e2e-co", "invoice-less-e2e-p1", "invoice-credit"]) sum += cents(await tid(id).innerText());
