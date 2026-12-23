@@ -45,7 +45,7 @@
 | `docs/audit/archive/2026-11-17-screens/`, `2026-11-18-wide/` (`.jpg`) | 25,3 | старые снимки всех экранов | `README.md` аудита и документы ссылаются на папки | Спросить (архив, #2680). Мой совет — удалить картинки, тексты оставить |
 | `docs/audit/archive/*.md` | 0,2 | старые аудиты | комментарий e2e `247-storage-errors.cjs`, `docsHeaderLeft.json` | Оставить |
 | `design/archive/styles-2026-11-03/` | 6,0 | 11 стилевых прототипов и ревью | `design/README.md`, PRD 15, архивные документы | Спросить (архив). Совет — удалить снимки `review/*.png` (~5 МБ) |
-| `design/archive/naryad-2026-11/`, `gorix-draft-2026-11-26/` | 2,5 | старые дизайн-системы | `GORIX-DS.md`, спеки; комментарии в `tokens.test.mjs` и коде | Оставить: мало весят |
+| `design/archive/naryad-2026-11/`, `gorix-draft-2026-11-26/` | 2,5 | старые дизайн-системы | `GORIX-DS.md`, спеки; комментарии в `tokens.test.mjs` и коде | Удалены 23.12 по слову основателя (#5087) |
 | `design/compare/founder-questions-ds1.html` | 7,3 | одна страница вопросов со снимками внутри | `design/README.md`, `docs/notes/README.md`, спека 69. Задача #2939 закрыта | Спросить. Совет — удалить и поправить строку в `design/README.md` |
 | `docs/prototypes/gutters-ref/` | 13,9 | справочные фото основателя и поставщика | комментарии `modules/gutters/settings.ts`; тест `gutterPaletteAll.test.ts` читает `README.md`; спеки 33 | Оставить. `README.md` удалять нельзя — упадёт тест |
 | `docs/notes/review-v2/` | 8,5 | решения основателя и снимки | много: комментарии кода, `.claude/agents/crm-reviewer.md`, `stand.yml`, спеки | Оставить |
