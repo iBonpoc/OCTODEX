@@ -11,11 +11,13 @@
  */
 import type { DictKey } from "@/i18n";
 import { docPageLabel, type DocOpts } from "@/features/docPdf";
+import { cutSheet as CUT } from "@octo/design-tokens";
 import { esc, mapLink, sheetPage } from "@/features/docSheet";
 import type { PortalData } from "@/cloud/portal";
 import { fmtLen, type LenFormat } from "../canvas/format";
-import type { Drawing } from "../geometry";
+import type { CornerChoice, Drawing } from "../geometry";
 import { blueprint } from "./blueprint";
+import { cutCards, cutCardsHtml, cutCols, cutCss, keyPlan } from "./cutSheet";
 import { sheetSvg } from "@/features/docPages";
 import { dsLine, PART_WORDS, partQty, partView, sizeText } from "../prices";
 import { bottomsText, dsNumbers, dsTotals, partGroups, type MeasureSpec } from "./spec";
@@ -46,7 +48,14 @@ export interface DrawingPdfInput {
   date: string;
   /** the company's format of lengths (#1092): feet-inches when not said */
   fmt?: LenFormat;
+  /** how the company makes a corner that says nothing itself (#5173: the crew's cards name it); none — cut on site */
+  corner?: CornerChoice["method"];
 }
+
+/** the client's list of gutters longer than this stands in two columns (#5173) */
+const RUNS_ONE_COLUMN = 12;
+/** a page's height for the blocks, and what the client's page has besides the drawing and the rows (head, who and where, headings), points */
+const PAGE_PT = 750, CLIENT_REST_PT = 260;
 
 export function drawingPdfHtml(x: DrawingPdfInput): string {
   const { t, spec } = x;
@@ -54,60 +63,61 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
   const fmt = x.fmt ?? "ftin";
   const len = (inches: number) => fmtLen(inches, fmt);
   // the drawing as on paper (#739): the same sheet as «Просмотр замера», in this document's language
-  const sheet = x.drawing.runs.length ? blueprint(x.drawing, t, { company: x.company.name, address: x.address ?? x.who, date: x.date, rough: x.rough, fmt }) : null;
+  // #5173 (founder 23.12): the crew's — a small plan and cards (view/cutSheet.ts). The client keeps the big sheet while the small plan
+  // would not save a page
+  const paper = !crew && x.drawing.runs.length ? blueprint(x.drawing, t, { company: x.company.name, address: x.address ?? x.who, date: x.date, rough: x.rough, fmt }) : null;
+  const small = x.drawing.runs.length ? keyPlan(x.drawing, t, fmt) : null;
+  const specRows = crew ? [] : pdfSpecRows(t, spec, fmt);
+  const two = spec.runs.length > RUNS_ONE_COLUMN;
+  const half = two ? Math.ceil(spec.runs.length / 2) : spec.runs.length;
+  const pages = (h: number) => Math.ceil((h + CLIENT_REST_PT + (half + specRows.length) * CUT.lineH) / PAGE_PT);
+  const plan = crew || (paper && small && pages(small.h) < pages((paper.h / paper.w) * CUT.sheetW)) ? small : null;
+  const sheet = plan ?? paper;
   const th = (k: DictKey, cls = "") => `<th${cls ? ` class="${cls}"` : ""}>${esc(t(k))}</th>`;
   // «эт N» only when the drawing has more than one storey (#1275, #1766)
   const story = spec.manyStories;
   const gutterOf = (r: MeasureSpec["runs"][number]) => `${esc(sizeText(r.size))} ${word(t, `mod.gutters.pr.prof.${r.profile}`, r.profile)}`;
-  const runs = spec.runs
-    .map(
-      (r) =>
-        `<tr><td>${r.n}</td>${crew ? `<td class="r">${esc(len(r.backIn))}</td><td class="r"><b>${esc(len(r.frontIn))}</b></td>` : `<td class="r">${esc(len(r.backIn))}</td>`}${story ? `<td>${esc(t("mod.gutters.story", { n: r.story }))}</td>` : ""}<td>${esc(gutterOf(r))}</td><td>${esc(r.color ? word(t, `mod.gutters.attr.c.${r.color}`, r.color) : "")}</td></tr>`,
-    )
-    .join("");
-  const runsTable = `<h2>${esc(t("mod.gutters.view.runs"))}</h2><table><tr>${th("mod.gutters.pdf.n")}${crew ? th("mod.gutters.pdf.wall", "r") + th("mod.gutters.pdf.face", "r") : th("mod.gutters.pdf.len", "r")}${story ? th("mod.gutters.pdf.story") : ""}${th("mod.gutters.pdf.gutter")}${th("mod.gutters.pdf.color")}</tr>${runs}</table>`;
-  const kindWord = (k: string) => t(k === "in" ? "mod.gutters.draw.cornerIn" : k === "out" ? "mod.gutters.draw.cornerOut" : "mod.gutters.draw.cornerBay");
-  const corners = crew && spec.corners.length
-    ? `<h2>${esc(t("mod.gutters.view.corners"))}</h2>${spec.corners
-        .map((c) => `<p><b>${esc(t("mod.gutters.view.cornerTitle", { k: kindWord(c.kind), deg: c.angleDeg }))}</b><br>${c.runs.map((r) => esc(t("mod.gutters.view.cornerRun", { n: r.n, back: len(r.backIn), front: len(r.frontIn) }))).join("<br>")}</p>`)
-        .join("")}`
-    : "";
+  const runCells = (r: (typeof spec.runs)[number]) =>
+    `<td>${r.n}</td><td class="r">${esc(len(r.backIn))}</td>${story ? `<td>${esc(t("mod.gutters.story", { n: r.story }))}</td>` : ""}<td>${esc(gutterOf(r))}</td><td>${esc(r.color ? word(t, `mod.gutters.attr.c.${r.color}`, r.color) : "")}</td>`;
+  const runHead = `${th("mod.gutters.pdf.n")}${th("mod.gutters.pdf.len", "r")}${story ? th("mod.gutters.pdf.story") : ""}${th("mod.gutters.pdf.gutter")}${th("mod.gutters.pdf.color")}`;
+  // #5173: a long list stands in two columns — thirty rows one under another took a page
+  const runs = spec.runs.slice(0, half).map((r, i) => {
+    const r2 = two ? spec.runs[half + i] : undefined;
+    return `<tr>${runCells(r)}${r2 ? runCells(r2) : two ? "<td></td>".repeat(story ? 5 : 4) : ""}</tr>`;
+  }).join("");
+  const runsTable = `<h2>${esc(t("mod.gutters.view.runs"))}</h2><table class="cut-s"><tr>${runHead}${two ? runHead : ""}</tr>${runs}</table>`;
+  // the crew: a card a gutter that is cut its own way — both lengths, the ends, the outlets (it was a table and a list of corners)
+  const cards = crew ? cutCards(x.drawing, t, x.corner) : [];
+  const cut = cards.length ? cutCardsHtml(cards, t, fmt, story) : "";
   const ds = spec.ds.length
     ? crew
-      ? `<h2>${esc(t("mod.gutters.view.ds"))}</h2><table>${dsTotals(spec.ds)
+      ? `<h2>${esc(t("mod.gutters.view.ds"))}</h2>${cutCols([{ cells: dsTotals(spec.ds)
           .map((g) => {
             // #1800 (founder 16.11: «водостоки — общее количество»): one row per kind — the supplier's name, which D's and
             // how many, the elbows, offsets and feet summed, the total length
             const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
             const what = [...v.props, `${dsNumbers(t, g.ns)} · ${partQty(t, { qty: String(g.ns.length), unit: "ea" }, fmt)}`].join(" · ");
             const how = [...(g.outlet ? [`${t("mod.gutters.pr.p.outlet")} ${sizeText(g.outlet)}`] : []), dsLine(t, { shape: g.shape, ...(g.bent ? { bent: true } : {}), elbows: g.elbows, offsets: g.offsets }), ...bottomsText((kind) => (PART_WORDS.has(kind) ? t(`mod.gutters.pr.p.${kind}` as DictKey) : word(t, `mod.gutters.attr.b.${kind}`, kind)), g.bottoms, fmt)].filter(Boolean).join(" · ");
-            return `<tr><td><b>${esc(v.title)}</b><br>${esc(what)}</td><td>${esc(how)}</td><td class="r">${esc(len(g.lengthIn))}</td></tr>`;
-          })
-          .join("")}</table>`
+            return { title: v.title, qty: len(g.lengthIn), lines: [what, how] };
+          }) }])}`
       : `<p>${esc(t("mod.gutters.pdf.dsCount", { n: spec.ds.length }))}</p>`
     : "";
   // #4160: an outlet only — its own rows for the crew: «O1 · Outlet 2×3 · Gutter № 1», and in words that there is no pipe to put
   const outlets = crew && spec.outlets.length
-    ? `<h2>${esc(t("mod.gutters.outlet.list"))}</h2><table>${spec.outlets
-        .map((o) => `<tr><td><b>${esc(t("mod.gutters.outlet.no", { n: o.n }))}</b> · ${esc(t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run }))}${o.screen ? ` · ${esc(t("mod.gutters.attr.outletScreen"))}` : ""}${o.splashOn ? ` · <b>${esc(t("mod.gutters.outlet.splashCrew", { n: o.splashOn }))}</b>` : ""}</td><td><b>${esc(t("mod.gutters.outlet.crew"))}</b></td></tr>`)
-        .join("")}</table>`
+    ? `<h2>${esc(t("mod.gutters.outlet.list"))}</h2>${cutCols([{ cells: spec.outlets.map((o) => ({
+        title: `${t("mod.gutters.outlet.no", { n: o.n })} · ${t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run })}`,
+        lines: [o.screen ? t("mod.gutters.attr.outletScreen") : ""],
+        strong: [t("mod.gutters.outlet.crew"), ...(o.splashOn ? [t("mod.gutters.outlet.splashCrew", { n: o.splashOn })] : [])],
+      })) }])}`
     : "";
+  // three groups (#1766, DS §8.14), three parts in a row (#5173: a part a row took two pages)
   const partsTable = crew && spec.parts.length
-    ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2><table>${partGroups(t, spec.parts, fmt)
-        .map(
-          // three groups (#1766, DS §8.14): the group's common properties once, then a row per part
-          (g) =>
-            `<tr class="grp"><td colspan="2">${esc([g.title, ...g.common].join(" · "))}</td></tr>${g.rows
-              .map((r) => `<tr><td><b>${esc(r.title)}</b>${r.props.length ? `<br>${esc(r.props.join(" · "))}` : ""}</td><td class="r">${esc(r.qty)}</td></tr>`)
-              .join("")}`,
-        )
-        .join("")}</table>`
+    ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2>${cutCols(partGroups(t, spec.parts, fmt).map((g) => ({ head: [g.title, ...g.common].join(" · "), cells: g.rows.map((r) => ({ title: r.title, qty: r.qty, lines: [r.props.join(" · ")] })) })))}`
     : "";
   // #4333 (founder 13.12): the client's document ends with the specification — what goes on the house, no prices (the crew's has
   // its full parts list above)
-  const specRows = crew ? [] : pdfSpecRows(t, spec, fmt);
   const specTable = specRows.length
-    ? `<h2>${esc(t("mod.gutters.pdf.spec"))}</h2><table>${specRows
+    ? `<h2>${esc(t("mod.gutters.pdf.spec"))}</h2><table class="cut-s cut-t"><colgroup><col><col><col></colgroup>${specRows
         // one line a row, the group named once in its first column (#2416: 15–20 gutters still on 1–2 pages)
         .map((r, i) => `<tr><td>${i === 0 || specRows[i - 1]!.group !== r.group ? `<b>${esc(t(`mod.gutters.pdf.specG.${r.group}` as DictKey))}</b>` : ""}</td><td>${esc([r.title, ...r.props].join(" · "))}</td><td class="r">${esc(r.qty)}</td></tr>`)
         .join("")}</table>`
@@ -121,12 +131,12 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .join("")}</table>`
     : "";
   // who and where under the head (the address a map link, DS §19.2б п.2); the drawing, then the tables — a module's pages (`.attach`)
-  const whoWhere = x.who || x.address ? `<section class="block"><h2>${esc(t("doc.job"))}</h2><div>${x.who ? `<b>${esc(x.who)}</b>` : ""}${x.who && x.address ? "<br>" : ""}${x.address ? mapLink([x.address]) : ""}</div></section>` : "";
+  const whoWhere = x.who || x.address ? `<section class="block">${crew ? "" : `<h2>${esc(t("doc.job"))}</h2>`}<div>${x.who ? `<b>${esc(x.who)}</b>` : ""}${x.who && x.address ? (crew ? " · " : "<br>") : ""}${x.address ? mapLink([x.address]) : ""}</div></section>` : "";
   // each table its own block of v7 (DS §19.2б п.2): a line and air between them, the heading kept with its table; a long
   // table runs on to the next sheet (`flow`), its head repeated
-  const tables = [runsTable + (crew ? "" : ds), corners, crew ? ds : "", chains, outlets, partsTable, specTable]
+  const tables = [crew ? cut : runsTable + ds, crew ? ds : "", chains, outlets, partsTable, specTable]
     .filter(Boolean)
-    .map((b) => `<section class="block flow">${b}</section>`)
+    .map((b) => `<section class="block flow${crew ? " cut-b" : ""}">${b}</section>`)
     .join("");
   return sheetPage({
     lang: x.opts?.lang ?? "en",
@@ -135,7 +145,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
     company: x.company,
     pageLabel: docPageLabel(t as never),
     family: crew ? "work" : "client",
-    blocks: [whoWhere, sheet ? `<div class="attach">${sheetSvg(sheet)}</div>` : "", tables ? `<div class="attach">${tables}</div>` : ""],
+    blocks: [whoWhere, cutCss, sheet ? `<div class="attach">${sheetSvg(sheet)}</div>` : "", tables ? `<div class="attach">${tables}</div>` : ""],
   });
 }
 

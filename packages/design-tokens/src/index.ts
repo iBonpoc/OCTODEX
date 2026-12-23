@@ -865,6 +865,18 @@ export const drawingPrint = {
 } as const;
 
 /**
+ * The crew's cut list (#5173, founder 23.12.2026: «скомпоновать… на 1–2 страницы»): one small plan and a card per different piece, two in
+ * a row. All in points of the paper (an SVG unit is a point), so the text is printed at its size: none below `minPt`. `plainFt` — a piece
+ * up to it is drawn in proportion, a longer one with a break mark; `planH` — the most the plan takes of the first page.
+ */
+export const cutSheet = {
+  sheetW: 504, planH: 218, cardW: 247, cardGap: 10, minPt: 8, font: 9, title: 11,
+  bodyH: 11, edge: 14, dimH: 13, laneH: 12, tick: 2.5, wallW: 1.8, faceW: 0.8, thinW: 0.5, capW: 2.4, outletH: 6, breakW: 5,
+  plainFt: 40, minLen: 84, padV: 3, padH: 5, numR: 6.5, dsR: 3, planPad: 22, planPadOne: 16, planBase: 72, planPer: 8, planSpots: 6, dotR: 2, planLenOff: 7, planRunW: 1.6, planMin: 26, chunk: 8,
+  blockTop: 7, blockPad: 5, footGap: 9, lineH: 19.5, specSidePct: 18,
+} as const;
+
+/**
  * The shop drawings of a module's measurement (#1349): an ANSI B sheet drawn in inches, printed 11 × 17 or reduced whole to
  * Letter. Text heights are cap heights in inches: the smallest (textSm) is 11 pt on the sheet — 7 pt on Letter;
  * lineweights are millimetres (by AIA layer); `band` is the one gray — the fill of the run's band.
@@ -896,5 +908,5 @@ export function statusGlyph(status: StatusName, draft?: boolean): "ok" | "info" 
 /** Estimate follow-up thresholds. Lead thresholds are company settings (apps/mobile/src/features/leadSettings.ts), not tokens. */
 export const timing = { estimateWarnDays: 2, estimateBadDays: 5 } as const;
 
-export const tokens = { font, space, spaceHalf, rhythm, radius, size, motion, z, component, breakpoint, layout, themes, highContrast, statusIcon, timing, print, drawing, drawingPrint, shopSheet } as const;
+export const tokens = { font, space, spaceHalf, rhythm, radius, size, motion, z, component, breakpoint, layout, themes, highContrast, statusIcon, timing, print, drawing, drawingPrint, cutSheet, shopSheet } as const;
 export type Tokens = typeof tokens;

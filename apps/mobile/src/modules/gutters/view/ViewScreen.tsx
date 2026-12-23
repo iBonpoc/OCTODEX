@@ -321,6 +321,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       rough,
       date: docDay(new Date().toISOString(), company.timezone),
       fmt,
+      corner: rules.corner,
     });
     (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave")));
   };

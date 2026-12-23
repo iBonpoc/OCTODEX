@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { component, drawing, drawingPrint, extraIcons, font, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
+import { component, cutSheet, drawing, drawingPrint, extraIcons, font, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
 
 /**
  * The founder's design system (design/gorix-ds/tokens/*.css, icons.json) is the source of truth.
@@ -90,6 +90,11 @@ describe("app tokens mirror the founder's DS css", () => {
       stampH: px("draw-print-stamp-h"), scalePx: px("draw-print-scale-px"), panelMin: px("draw-print-panel-min"), panelGap: px("draw-print-panel-gap"), insetFrac: px("draw-print-inset-frac"), insetW: px("draw-print-inset-w"), insetH: px("draw-print-inset-h"), insetSheetFrac: px("draw-print-inset-sheet-frac"),
       guardTickStep: px("draw-print-guard-tick-step"), guardTickW: px("draw-print-guard-tick-w"), guardTickLen: px("draw-print-guard-tick-len"), removeDash: px("draw-print-remove-dash"), removeGap: px("draw-print-remove-gap"), endCapLen: px("draw-print-end-cap-len"), endCapW: px("draw-print-end-cap-w"),
     });
+  });
+  it("the crew's cut list (#5173): every value mirrors --cut-*, no text below 8 pt", () => {
+    for (const [k, x] of Object.entries(cutSheet)) expect(parseFloat(v(`cut-${k.replace(/([A-Z])/g, (c) => `-${c.toLowerCase()}`)}`)), k).toBe(x);
+    expect(Math.min(cutSheet.font, cutSheet.title)).toBeGreaterThanOrEqual(cutSheet.minPt);
+    expect(cutSheet.minPt).toBeGreaterThanOrEqual(8);
   });
   it("the shop drawings' sheet (#1349)", () => {
     const n = (k: string) => parseFloat(v(k));
