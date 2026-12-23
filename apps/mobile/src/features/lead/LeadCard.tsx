@@ -359,6 +359,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     if (k === "unsnooze") return toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id));
     if (k === "reopen") return toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id));
     if (k === "missedIn") return toast.show(q(t("lead.call.inMissedToast")), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
+    if (k === "won") return void withClient("won");
     setSheet(k as SheetName);
   };
 
@@ -593,6 +594,7 @@ function LeadDups({ l }: { l: Lead }) {
           title={leadOfProspect(db, c) ? t("leadMatch.isLead", { name: c.name }) : t("lead.alreadyClient", { name: c.name })}
           subtitle={match.act === "link" && match.customer?.id === c.id ? t("lead.alreadyClientHint") : signsOf(c.id) ?? t("leadMatch.contact")}
           status={{ status: "warn", label: t("proto.leads.dupSign") }}
+          statusBelow
           verb={thisIsHim(c)}
           onPress={() => router.push(`/client/${c.id}`)}
         />

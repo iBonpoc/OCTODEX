@@ -1641,7 +1641,7 @@ export const ru = {
   "lead.linkedToast": "Лид привязан к клиенту {name}",
   // #4841: «Это он / Новый клиент» (features/lead/useLeadMatch)
   "leadMatch.title": "Это тот же человек?",
-  "leadMatch.hint": "Похоже, {name} уже есть. «Это он» — лид привяжется к нему, второй клиент не появится.",
+  "leadMatch.hint": "Лид: {name}. Похожий клиент уже есть. «Это он» — лид привяжется к нему, второй клиент не появится.",
   "leadMatch.new": "Новый клиент",
   "leadMatch.phone": "тот же телефон",
   "leadMatch.email": "тот же email",

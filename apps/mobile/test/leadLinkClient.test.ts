@@ -410,6 +410,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       const x = await unsure(r);
       const free = x.d().customers.find((c) => !c.mergedIntoId && c.id !== x.client.id && (c.status ?? "active") === "active" && canArchive(x.d(), c.id))!;
       call(r, "setCustomerStatus", free.id, "archived");
+      await settle();
       const st = () => x.d().customers.find((c) => c.id === free.id)!.status;
       expect(st()).toBe("archived");
       const undo = undoOf(call(r, "linkLeadToClient", x.lead.id, free.id));
