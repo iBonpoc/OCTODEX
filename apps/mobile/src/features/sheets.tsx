@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { Linking, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { assigneesOf, canPlan, dayVisits, hiddenAssignees, keepableAssignees } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { isoDayKey, todayKey } from "@/features/calendar";
-import { leadReplyDraft, sourceName } from "@/features/leads";
-import { smsWithBody } from "@/features/sms";
+import { leadRemindDraft, leadReplyDraft, sourceName } from "@/features/leads";
+import { copyText, openEmail, openSms } from "@/features/sendEstimate";
+import { openThen } from "@/features/sendOrder";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
@@ -14,6 +15,7 @@ import { ButtonPair } from "@/ui/pairs";
 import { OptionRows } from "@/ui/optionRow";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
+import { Banner } from "@/ui/banner";
 import { Divider, ListRow } from "@/ui/surfaces";
 
 /** «Назначить»: everyone on a visit (wave П3a). Each person's load on the visit's day, several ticks, «Снять всех». */
@@ -61,39 +63,65 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
   );
 }
 
-/** Reply to a lead with an editable template (auto-reply text from settings later). */
-export function ReplySheet({ leadId, onClose }: { leadId: ID | null; onClose: () => void }) {
-  const { db, touchLead, online } = useStore();
+/**
+ * Reply to a lead with an editable template (auto-reply text from settings later); `remind` — the same window with the reminder
+ * about the estimate. #5142: the phone's SMS / mail only opens — the toast says «check that it went», never «sent»; a window that did
+ * not open logs nothing, and the sheet stays with the reason and «Copy the text».
+ */
+export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onClose: () => void; /** the title of the estimate to remind about */ remind?: string }) {
+  const { db, touchLead, markReminded, undoTogether, online } = useStore();
   const { t } = useI18n();
   const toast = useToast();
   const lead = db.leads.find((l) => l.id === leadId);
   // #3211: the draft goes to the client — in the client's language (rule 7), not the app's
-  const [text, setText] = useState(() => (leadId ? leadReplyDraft(db, leadId) : ""));
-  useEffect(() => setText(leadId ? leadReplyDraft(db, leadId) : ""), [leadId]);
+  const draft = () => (!leadId ? "" : remind === undefined ? leadReplyDraft(db, leadId) : leadRemindDraft(db, leadId, remind));
+  const [text, setText] = useState(draft);
+  const [failed, setFailed] = useState(false);
+  // the sheet stays until the window opened: a second tap meanwhile must not open and log it twice
+  const busy = useRef(false);
+  useEffect(() => {
+    setText(draft());
+    setFailed(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft of this lead, once per opening
+  }, [leadId, remind]);
+  const send = () => {
+    if (!lead || busy.current) return;
+    busy.current = true;
+    const channel = lead.phone ? "sms" : "email";
+    setFailed(false);
+    void openThen(channel === "sms" ? openSms(lead.phone, text) : openEmail(lead.email ?? "", "", text),
+      () => {
+        busy.current = false;
+        const undo = touchLead(lead.id, channel);
+        const all = remind === undefined ? undo : undoTogether([undo, markReminded(lead.id)]);
+        onClose();
+        toast.show(online ? t("w6.msg.opened") : t("offline.queued"), all);
+      },
+      () => {
+        busy.current = false;
+        setFailed(true);
+      },
+    );
+  };
   return (
-    <Sheet visible={!!lead} onClose={onClose} title={lead ? `${t("inbox.reply")}: ${lead.name}` : ""}>
+    <Sheet visible={!!lead} onClose={onClose} title={lead ? `${remind === undefined ? t("inbox.reply") : t("lead.remind")}: ${lead.name}` : ""}>
       {lead ? (
-        <View style={{ gap: space[3] }}>
+        <View style={{ gap: space[3] }} testID="lead-reply">
           <T v="caption" tone="mut">
-            {sourceName(db, lead.sourceId)} · {lead.phone}
+            {sourceName(db, lead.sourceId)} · {lead.phone || lead.email}
           </T>
-          <T v="body" tone="mut">
-            “{lead.message}”
-          </T>
+          {lead.message ? (
+            <T v="body" tone="mut">
+              “{lead.message}”
+            </T>
+          ) : null}
           <TextField type="note" value={text} onChangeText={setText} />
-          <Button
-            label={t("inbox.send")}
-            icon="send"
-            full
-            disabled={!text.trim()}
-            onPress={() => {
-              // opens Messages with the text; the history gets "SMS" and the reply timer stops
-              Linking.openURL(smsWithBody(lead.phone, text)).catch(() => {});
-              const undo = touchLead(lead.id, "sms");
-              onClose();
-              toast.show(online ? t("toast.replied", { name: lead.name }) : t("offline.queued"), undo);
-            }}
-          />
+          {failed ? (
+            <Banner tone="warn" testID="lead-reply-failed" title={t("w6.msg.noApp")} action={{ label: t("s5142.copy"), icon: "copy", onPress: () => void copyText(text).then(() => toast.show(t("intake.set.copied"))) }} />
+          ) : null}
+          <View testID="lead-reply-send">
+            <Button label={t("inbox.send")} icon="send" full disabled={!text.trim()} onPress={send} />
+          </View>
         </View>
       ) : null}
     </Sheet>

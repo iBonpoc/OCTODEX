@@ -86,7 +86,7 @@ const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
 /** `?tab=` of the address; an unknown one is the overview (an old `?tab=tasks` too: the tasks are in «Обзор» now, #4692) */
 export const leadSectionOf = (s?: string): LeadSectionKey => (LEAD_SECTIONS.includes(s as LeadSectionKey) ? (s as LeadSectionKey) : "overview");
 
-type SheetName = "won" | "close" | "reply" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
+type SheetName = "won" | "close" | "reply" | "remind" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
 /** the panel beside the list on 1280 (spec 06): the lead's own content — «⋯» in the panel's header row, then «Сейчас», the sections strip and the open section */
@@ -210,12 +210,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     const plan = store.leadEstimatePlan(l.id);
     if (plan) router.push(plan.pending ? `/estimate/new?leadId=${l.id}` : `/estimate/new?customerId=${plan.customerId}&propertyId=${plan.propertyId}&leadId=${l.id}`);
   };
-  const remind = () => {
-    const e = estimates.find((x) => x.status === "sent");
-    Linking.openURL(smsHref(l.phone, t("lead.remindText", { name: l.name.split(" ")[0] ?? l.name, title: e?.title ?? "" }), Platform.OS) ?? "").catch(() => {});
-    store.touchLead(l.id, "sms");
-    toast.show(q(t("toast.reminded", { name: l.name })), store.markReminded(l.id));
-  };
+  // #5142: the reminder goes through the same window as a reply — nothing is marked until the SMS / mail opened
+  const remind = () => setSheet("remind");
   // #4473: the estimate's own steps — the module's («Сделать / Обновить смету» from its thing) for whom may make one here, then the
   // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
   const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
@@ -472,7 +468,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const sheets = (
     <>
       {enRoute.sheet}
-      <ReplySheet leadId={sheet === "reply" ? l.id : null} onClose={() => setSheet(null)} />
+      <ReplySheet leadId={sheet === "reply" || sheet === "remind" ? l.id : null} remind={sheet === "remind" ? estimates.find((x) => x.status === "sent")?.title ?? "" : undefined} onClose={() => setSheet(null)} />
       <CallResultSheet key={`call-${openCall}`} l={l} visible={sheet === "call"} onClose={() => setSheet(null)} onAnswered={() => (isOpenLead(l) ? setSheet("next") : undefined)} />
       <NextStepSheet office={office} l={l} visible={sheet === "next"} onClose={() => setSheet(null)} onBook={() => void withClient("book")} onEstimate={makeEstimate} onCloseLead={() => setSheet("close")} />
       <BookSheet key={`book-${openBook}`} l={l} visible={sheet === "book"} onClose={() => setSheet(null)} answer={answer} unsure={unsure} />
