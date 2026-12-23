@@ -5,12 +5,13 @@
  * language) and its card (the app's language): the caller gives its own `t`, the money is the same to the cent (rule 8).
  * The word «договор» is not written (spec 82 §0а). Declined — none. Pure: test/changeOrderJobTotal.test.ts.
  */
-import { contractStatement, sumCents } from "@octo/estimating-engine";
+import { sumCents } from "@octo/estimating-engine";
 import type { ChangeOrder, DB, ID } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import { contractInvoices } from "@/features/contractKind";
+import { creditWord, jobCreditCents, jobMoney, missingCredit } from "@/features/contractKind";
+import { creditLeft } from "@/features/payments/creditNote";
 import { changeOrderTotal, type ContractPart } from "./contractParts";
-import { changeOrderPayWay, type PayWay } from "./payWay";
+import { approvalNow, changeOrderPayWay, type PayWay } from "./payWay";
 
 type Tr = (k: DictKey, p?: Record<string, string | number>) => string;
 
@@ -29,8 +30,12 @@ export type JobTotalView = {
   rows: JobTotalRow[];
   /** waiting / a draft: the new total is not in force yet («…, if approved») */
   pending: boolean;
-  /** the payments beside it — only when this total is the job's sum today (nothing approved after it) */
-  pay?: { paidCents: number; leftCents: number; creditDueCents: number };
+  /** the payments beside it — only when this total is the job's sum today (nothing approved after it); a waiting one — what they are
+   *  once it is approved (#5093). `rows`' total − paid − credit = left (`jobMoney`: the credit < 0 left the job, > 0 came from another).
+   *  `creditDueCents` — what THIS change order's credit note still owes the client; `earlierCredit` — the job has credit notes of
+   *  earlier change orders too: the words name whose credit it is; `next` — the office chose
+   *  «в следующий счёт» for it already */
+  pay?: { paidCents: number; creditCents: number; leftCents: number; creditDueCents: number; earlierCredit: boolean; next: boolean };
   way: PayWay | null;
 };
 
@@ -60,15 +65,57 @@ export function changeOrderJobTotal(db: DB, co: ChangeOrder, t: Tr, reader: JobT
     // waiting: the new total is not in force yet — the line says so itself (crm / design review)
     { key: "total", kind: "total", label: totalLabel, name: totalLabel, cents: tot.total },
   ];
-  // an older change order's total is as of its approval: today's payments would not match it. Paid — money only: a credit
-  // memo applied to an invoice is not money paid (#3867), and the new total is already lower by it (never take it twice)
-  let pay: JobTotalView["pay"];
-  if (tot.latest) {
-    const moneyInvoices = contractInvoices(db, co.jobId).map((i) => ({ ...i, paidCents: Math.max(0, sumCents([i.paidCents, -(i.creditedCents ?? 0)])) }));
-    const st = contractStatement(tot.total, moneyInvoices);
-    pay = { paidCents: st.paid, leftCents: st.remaining, creditDueCents: Math.max(0, sumCents([st.paid, -tot.total])) };
-  }
+  // an older change order's total is as of its approval: today's payments would not match it
+  const pay = tot.latest ? payAround(db, co, tot.total, today) : undefined;
   return { rows, pending, ...(pay ? { pay } : {}), way: changeOrderPayWay(db, co, today) };
+}
+
+/** #5093: the payments beside the new total — the job's one rule; waiting — as its approval leaves them (one that cannot be approved, or
+ *  whose job is closed, promises nothing) */
+function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string): JobTotalView["pay"] {
+  const own = (db.creditNotes ?? []).find((n) => n.changeOrderId === co.id);
+  const earlier = jobCreditCents(db, co.jobId) - (own?.amountCents ?? 0);
+  const job = { id: co.jobId, amountCents: totalCents };
+  if (co.status === "approved") {
+    const missing = missingCredit(db, job);
+    const m = jobMoney(db, job, missing);
+    // no note yet: a minus approved offline — its part of what the server will send
+    const mine = missing.of[co.id] ?? { noteCents: 0, appliedCents: 0, earlierCents: missing.noteCents };
+    const due = own ? creditLeft(own) : sumCents([mine.noteCents, -mine.appliedCents]);
+    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + mine.earlierCents > 0, next: !!own?.autoCredit };
+  }
+  const a = approvalNow(db, co, today);
+  if (!a?.r.ok) return undefined;
+  const appliedCents = sumCents(a.r.autoApplied.map((x) => x.cents));
+  const m = jobMoney(db, job, { noteCents: sumCents([a.before.noteCents, a.r.creditCents]), appliedCents: sumCents([a.before.appliedCents, appliedCents]) });
+  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.r.creditCents, -appliedCents]), earlierCredit: earlier + a.before.noteCents > 0, next: false };
+}
+
+/** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
+export const creditThen = (v: JobTotalView): boolean => !!v.pay && !v.pay.next && v.pay.leftCents > 0 && v.pay.creditDueCents > 0;
+
+/**
+ * The credit's lines on a change order: what is issued or applied already, and — while it waits — what its approval would add («Переплата,
+ * если согласуете»): the client never signs under a sum he has got already. Together they are `pay.creditCents`.
+ */
+export function creditRows(v: JobTotalView, reader: JobTotalReader): { word: DictKey; cents: number }[] {
+  if (!v.pay) return [];
+  const asked = v.pending ? v.pay.creditDueCents : 0;
+  const now = sumCents([v.pay.creditCents, asked]);
+  return [
+    ...(now !== 0 ? [{ word: creditWord(now, reader), cents: now }] : []),
+    ...(asked > 0 ? [{ word: creditWord(-asked, reader, true), cents: -asked }] : []),
+  ];
+}
+
+/** the payments are said once something is paid or credited: else «what is left» is the new total twice (design / crm review) */
+export const showsPay = (v: JobTotalView): v is JobTotalView & { pay: NonNullable<JobTotalView["pay"]> } => !!v.pay && (v.pay.paidCents > 0 || v.pay.creditCents !== 0);
+
+/** «Причитается …»: with credit notes of earlier change orders in the job — «за эти доп. работы», or the sum reads as all the client is owed */
+export function creditDueKey(v: { pending: boolean; pay: { earlierCredit: boolean; next?: boolean } }, reader: JobTotalReader): DictKey {
+  if (v.pay.next) return reader === "office" ? "c5093.next" : "cn.doc.next";
+  if (v.pay.earlierCredit) return `c5093.due.${reader}${v.pending ? "If" : ""}` as DictKey;
+  return `${reader === "office" ? "chg.tot" : "chg.p"}.creditDue${v.pending ? "If" : ""}` as DictKey;
 }
 
 /** «How the difference is paid: …» — the phrase with a mark where the document's number goes (the PDF keeps the number
