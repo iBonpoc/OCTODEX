@@ -3,7 +3,7 @@
  * and a button exactly to where it is fixed; a «?» — where I am · what for · what to do · links «Где настроить» / «Связано».
  * The guard:
  * - a `Banner` / `StatusNote` of tone `warn` or `bad` with no `action` — only in the files listed, the list only shrinks
- *   (StatusNote has no action yet — #4344; the places — the inventory of #4341);
+ *   (StatusNote takes `action` since #5151 / #4344; the places left — the inventory of #4341);
  * - a screen's «?» (`help=` on `Screen` / `ListScreen` …) with no link (`to:`) — only in the files listed, only shrinks (#4345).
  * An `info` / `ok` note is information, not trouble: it needs no button.
  */

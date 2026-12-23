@@ -5,6 +5,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Icon, T } from "@/ui/primitives";
 import { Button } from "@/ui/controls";
+import { StatusNote } from "@/ui/statusNote";
 
 /**
  * The device did not give back what it keeps (A-01, #756): the store is not loaded and writes nothing, so the outbox on
@@ -33,20 +34,22 @@ export function StorageReadError({ onRetry, onSalvage, notSaved }: { onRetry: ()
             </T>
             {notSaved ? (
               // the copy was refused (full storage): «Продолжить» did nothing — say why and what to do
-              <View testID="storage-salvage-failed" style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-                <Icon name="alert" s={size.iconSm} color={c.status.bad.text} />
-                <T v="body" w="semibold" style={{ color: c.status.bad.text, flexShrink: 1 }}>
+              <View testID="storage-salvage-failed" style={{ alignSelf: "stretch" }}>
+                <StatusNote tone="bad" v="body" action={{ label: t("storage.readFailed.retry"), onPress: onSalvage, testID: "storage-salvage-retry" }}>
                   {t("storage.corrupt.noSpace")}
-                </T>
+                </StatusNote>
               </View>
             ) : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space[2] }}>
               <View testID="storage-salvage-cancel">
                 <Button variant="secondary" label={t("storage.corrupt.cancel")} onPress={() => setAsking(false)} />
               </View>
-              <View testID="storage-salvage-yes">
-                <Button variant="danger" label={t("storage.corrupt.confirmYes")} onPress={onSalvage} />
-              </View>
+              {/* after a refused copy the same step is «Повторить» of the note above — one action, one place (rule 34) */}
+              {notSaved ? null : (
+                <View testID="storage-salvage-yes">
+                  <Button variant="danger" label={t("storage.corrupt.confirmYes")} onPress={onSalvage} />
+                </View>
+              )}
             </View>
           </View>
         ) : (

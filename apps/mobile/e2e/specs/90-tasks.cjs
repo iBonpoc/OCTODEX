@@ -29,7 +29,7 @@ exports.run = async (h) => {
   // «Ещё» → «Задачи»
   await h.go("/today");
   await m.open();
-  await m.menu().getByRole("button", { name: "Задачи", exact: true }).locator("visible=true").click();
+  await m.menu().getByRole("button", { name: /^Задачи(,|$)/ }).locator("visible=true").click();
   await p.waitForTimeout(800);
   h.expect(path(h) === "/tasks", `«Задачи» → /tasks (${p.url()})`);
   await count(1, "the demo's one open task");

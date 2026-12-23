@@ -135,6 +135,8 @@ export function NoticesSection() {
           <StatusNote tone="info" testID="showcase-status-info">{t("ds.status.info")}</StatusNote>
           <StatusNote tone="warn" testID="showcase-status-warn">{t("ds.status.warn")}</StatusNote>
           <StatusNote tone="bad" v="body" testID="showcase-status-bad">{t("ds.status.bad")}</StatusNote>
+          {/* #4344: the way out next to the trouble (DS §13.2) */}
+          <StatusNote tone="warn" testID="showcase-status-action" action={{ label: t("storage.readFailed.retry"), onPress: () => toast.show(t("ds.note.toastText")), testID: "showcase-status-action-btn" }}>{t("ds.status.warn")}</StatusNote>
         </View>
       </Card>
       <Card>

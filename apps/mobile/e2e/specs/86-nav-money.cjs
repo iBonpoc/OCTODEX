@@ -14,7 +14,7 @@ const { menuApi } = require("../menu.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const m = menuApi(h);
-  const item = (name) => m.menu().getByRole("button", { name, exact: true }).locator("visible=true");
+  const item = (name) => m.menu().getByRole("button", { name: new RegExp(`^${name}(,|$)`) }).locator("visible=true");
 
   await h.go("/today");
   await setRole(h, "director");

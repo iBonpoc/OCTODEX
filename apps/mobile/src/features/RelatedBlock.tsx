@@ -1,12 +1,8 @@
-import { Fragment } from "react";
-import { ScrollView } from "react-native";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
 import { relatedOf, type RelatedKind, type RelatedOf } from "@/features/related";
-import { Button } from "@/ui/controls";
-import { T, type IconKey } from "@/ui/primitives";
-import { RowView } from "@/ui/surfaces";
+import type { IconKey } from "@/ui/primitives";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { relatedModuleRows } from "@/features/relatedRows";
 import { useModulePress } from "@/modules/ModulePlaces";
@@ -36,7 +32,6 @@ export const RELATED_ORDER: RelatedKind[] = ["customer", "property", "lead", "es
 export function RelatedBlock({
   of,
   action,
-  line,
   hide = [],
   ordered,
 }: {
@@ -44,7 +39,6 @@ export function RelatedBlock({
   /** #4259 (DS §12.13.0 «Что в «⌄»»): the one order client → property → lead → estimate → job → invoice (the object's «⌄») */
   ordered?: boolean;
   action?: { label: string; onPress: () => void; testID: string };
-  line?: boolean;
   hide?: RelatedKind[];
 }) {
   const { db, role } = useStore();
@@ -58,7 +52,7 @@ export function RelatedBlock({
   if (!links.length && !mods.length && !action) return null;
   const parts = links.map((l) => {
     const label = [t(WORD[l.kind]), l.text].filter(Boolean).join(" ");
-    return { l, label, shown: NAMED.includes(l.kind) && l.text ? l.text : label, go: () => router.push(l.href as never) };
+    return { l, shown: NAMED.includes(l.kind) && l.text ? l.text : label, go: () => router.push(l.href as never) };
   });
   // where the module's rows stand: right after the last of client · address · lead (the chain before the estimate)
   const before = new Set<RelatedKind>(["customer", "property", "lead"]);
@@ -67,9 +61,8 @@ export function RelatedBlock({
     <GroupRow key={`${a.module}-${a.id}`} testID={`related-module-${a.module}-${a.id}`} title={t(a.labelKey)} lead={{ icon: a.icon }} chevron onPress={() => press(a)} />
   ));
   // DS §7.5 / rule 12 (#3065): the parents are rows «›» of one group «Связано», not a line of chip-buttons
-  if (!line)
-    return (
-      <>
+  return (
+    <>
       <ListGroup title={t("job3.rel.title")} testID="related-line">
         {/* the module's rows after the lead (or the client · address), before the estimate's job and invoice — one flat list: every
             child of ListGroup is a row of its own */}
@@ -83,25 +76,6 @@ export function RelatedBlock({
       </ListGroup>
       {/* the choice sheet of a module's row — outside the group: every child of ListGroup is drawn as a row (code review) */}
       {ui}
-      </>
-    );
-  // the quiet line under a block (a visit's notes): small words with their icons, «·» between them, no plates (no module's rows here)
-  if (!links.length && !action) return null;
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} testID="related-line">
-      <RowView style={{ flexWrap: "nowrap", alignItems: "center" }}>
-        {parts.map(({ l, label, shown, go }, i) => (
-          <Fragment key={l.kind}>
-            {i > 0 ? (
-              <T v="caption" tone="mut">
-                ·
-              </T>
-            ) : null}
-            <Button testID={`related-${l.kind}`} label={shown} icon={ICON[l.kind]} size="sm" variant="ghost" accessibilityLabel={`${t("job3.rel.title")}: ${label}`} onPress={go} />
-          </Fragment>
-        ))}
-        {action ? <Button testID={action.testID} label={`${action.label} ›`} icon="plus" size="sm" variant="ghost" onPress={action.onPress} /> : null}
-      </RowView>
-    </ScrollView>
+    </>
   );
 }

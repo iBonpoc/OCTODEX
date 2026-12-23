@@ -12,7 +12,7 @@ exports.run = async (h) => {
   const plus = () => p.locator('[data-testid="fab-header"]:visible');
   const go = async (name) => {
     await m.open();
-    await m.menu().getByRole("button", { name, exact: true }).locator("visible=true").click(); await p.waitForTimeout(700);
+    await m.menu().getByRole("button", { name: new RegExp(`^${name}(,|$)`) }).locator("visible=true").click(); await p.waitForTimeout(700);
   };
 
   await h.go("/settings");

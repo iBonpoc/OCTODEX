@@ -532,7 +532,12 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
           <Icon name={statusIcon[status.status]} s={size.iconSm} color={c.status[status.status].text} />
         </View>
       ) : null}
-      {status && !status.iconOnly && !(value && !cols?.length) && !low ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
+      {status && !status.iconOnly && !(value && !cols?.length) && !low ? (
+        // in a one-line row the pill stands in the middle of the row, not at its top (StatusPill is `flex-start` for columns; #3780)
+        <View style={{ alignSelf: subtitle || extra || extraStatus || lines?.length || below ? undefined : "center" }}>
+          <StatusPill status={status.status} label={status.label} draft={status.draft} />
+        </View>
+      ) : null}
       {chevron ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : chevronColumn && value ? <View testID="row-chevron-place" style={{ width: size.iconSm, flexShrink: 0 }} /> : null}
     </RowView>
   );

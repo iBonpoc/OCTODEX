@@ -53,8 +53,10 @@ exports.run = async (h) => {
   await p.locator('[data-testid="storage-salvage-failed"]:visible').waitFor({ timeout: 3000 });
   h.expect((await outbox()) === '[{"id":"op2"},', "the copy refused: the broken record is not overwritten");
   await h.shot("salvage-confirm");
+  // #5151: one action, one place — the note's «Повторить» is the step now, no second button for it
+  h.expect((await p.locator('[data-testid="storage-salvage-yes"]').count()) === 0, "no second button for the same step");
   await p.evaluate(() => (Storage.prototype.setItem = window.__realSet));
-  await p.locator('[data-testid="storage-salvage-yes"]:visible').click();
+  await p.locator('[data-testid="storage-salvage-retry"]:visible').click();
   await p.locator('[data-testid="more-screen"]:visible').waitFor({ timeout: 5000 });
   const copies = await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.broken.octo.outbox.v1.")).map((k) => localStorage.getItem(k)));
   h.expect(copies.length === 1 && copies[0] === '[{"id":"op2"},', `the broken record is kept aside (${JSON.stringify(copies)})`);

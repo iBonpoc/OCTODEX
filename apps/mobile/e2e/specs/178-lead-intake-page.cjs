@@ -103,7 +103,8 @@ exports.run = async (h) => {
   failNext = true; // the first send meets a busy server
   await send().click();
   await h.expectText(/Revise la conexión y envíe de nuevo/, "a busy server: the page says what to do and keeps the form");
-  await send().click();
+  // #5151: the way out stands next to the trouble (StatusNote's button)
+  await p.getByTestId("intake-error-retry").click();
   await h.expectText(/Solicitud enviada/, "sent");
   await h.expectText(/Sunset Gutters recibió su solicitud/, "who got it");
   h.expect(await p.locator('[data-testid="intake-sent"]').count() === 1, "the sent state");
