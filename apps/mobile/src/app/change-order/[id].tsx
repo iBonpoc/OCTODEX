@@ -22,7 +22,8 @@ import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
-import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditDueKey, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { creditText } from "@/features/contractKind";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -251,16 +252,14 @@ export default function ChangeOrderScreen() {
                 {...(r.kind === "co" && r.id ? { chevron: true, onPress: () => router.push(`/change-order/${r.id}`) } : {})}
               />
             ))}
-            {/* the payments only once something is paid: else «what is left» is the new total twice (design / crm review);
-                waiting — what is left counts this change order too, «if they approve» */}
-            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? (
+            {/* the payments only once something is paid or credited: else «what is left» is the new total twice (design / crm review);
+                waiting — what is left counts this change order too, «if they approve»; #5093: total − paid − credit = left */}
+            {showsPay(jobTotal) ? (
               <>
                 <GroupRow compact testID="co-job-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} />
-                {jobTotal.pay.creditDueCents > 0 ? (
-                  <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.creditDueIf" : "chg.tot.creditDue")} value={money(jobTotal.pay.creditDueCents)} />
-                ) : (
-                  <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
-                )}
+                {jobTotal.pay.creditCents !== 0 ? <GroupRow compact testID="co-job-credited" lead={{ icon: "receipt" }} title={t("c5093.credit")} value={creditText(jobTotal.pay.creditCents, money)} /> : null}
+                <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
+                {jobTotal.pay.creditDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "clients" }} title={t(creditDueKey(jobTotal, "office"))} value={money(jobTotal.pay.creditDueCents)} /> : null}
               </>
             ) : null}
           </ListGroup>

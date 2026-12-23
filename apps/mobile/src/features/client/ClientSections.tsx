@@ -70,6 +70,7 @@ import {
 } from "@/features/client/nextStep";
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
+import { creditText } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
@@ -345,16 +346,17 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
   /** the card's name: the estimate's (the figures are its), else the job's */
   const jobName = (j: Job) => f.r.estimates.find((x) => x.id === j.estimateId)?.title || j.title;
   const figures = (j: Job) => {
-    const exact = f.office ? jobFigures(j, f.r.invoices) : null;
+    const exact = f.office ? jobFigures(j, f.r.invoices, db.creditNotes) : null;
     if (!exact) return undefined;
-    // whole dollars that add up (#3631): «Остаток» is the difference of the shown sums
+    // whole dollars that add up (#3631): «Остаток» is the difference of the shown sums; to the cent when they cannot say it (#5093)
     const x = wholeFigures(exact);
+    const m = x.exact ? money : moneyWhole;
     const e = f.r.estimates.find((e) => e.id === j.estimateId);
-    return [
-      { value: moneyWhole(x.contract), label: t(e ? "proto.client.stEstimate" : "w2b.job.contract") },
-      { value: moneyWhole(x.paid), label: t("cl6.money.paid") },
-      { value: moneyWhole(x.remaining), label: t("w2b.client.left") },
-    ] as const;
+    const contract = { value: m(x.contract), label: t(e ? "proto.client.stEstimate" : "w2b.job.contract") };
+    const paid = { value: m(x.paid), label: t("cl6.money.paid") };
+    const left = { value: m(x.remaining), label: t("w2b.client.left") };
+    // #5093: with a credit — four figures (two by two), the sum − paid − credit = left
+    return x.credit ? ([contract, paid, { value: creditText(x.credit, m), label: t("c5093.credit") }, left] as const) : ([contract, paid, left] as const);
   };
   if (f.role === "tech" && f.techVisit) {
     const v = f.techVisit;

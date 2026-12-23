@@ -1,0 +1,288 @@
+/**
+ * unit:creditRemaining5093 — #5093 (spec 82 §15.9а, С23–С36): «сумма · оплачено деньгами · кредит · остаток» of a job is ONE rule for the
+ * job's head, the client card, the statement and the change order (its card, its PDF, the client's page): the sum − paid − credit = left,
+ * left = the statement's; a waiting change order promises what its approval gives. Money in whole cents (rule 8).
+ */
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+import { approveChangeOrderCredit } from "@octo/estimating-engine";
+import { companyForPortal } from "../src/cloud/portal";
+import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
+import { makeSeed } from "../src/data/seed";
+import type { ChangeOrder, CreditNote, DB, Invoice, Job } from "../src/data/types";
+import { changeOrderJobTotal } from "../src/features/changeOrder/jobTotal";
+import { coBillInvoices } from "../src/features/changeOrder/changeOrderSheetRule";
+import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
+import { jobFigures, jobStatement, wholeFigures } from "../src/features/client/nextStep";
+import { contractInvoices, jobCreditCents } from "../src/features/contractKind";
+import { changeOrderHtml } from "../src/features/docPdf";
+import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, creditLeft, creditRefundSources } from "../src/features/payments/creditNote";
+import { tFor } from "../src/i18n/translate";
+
+const en = tFor("en");
+const TODAY = "2026-12-01";
+const sum = (x: number[]) => x.reduce((a, b) => a + b, 0);
+
+const job = (o: Partial<Job> = {}) => ({ id: "j1", customerId: "c", title: "Kitchen", status: "scheduled", amountCents: 330_000, ...o }) as Job;
+const inv = (o: Partial<Invoice> = {}) => ({ id: "i1", jobId: "j1", customerId: "c", kind: "progress", totalCents: 300_000, paidCents: 300_000, dueDate: "2099-01-01", sentAt: "2026-11-01T00:00:00Z", ...o }) as Invoice;
+const note = (o: Partial<CreditNote> = {}): CreditNote => {
+  const n = { id: "n1", number: "CN-0001", customerId: "c", jobId: "j1", changeOrderId: "co1", amountCents: 50_000, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, createdAt: "2026-11-20T00:00:00Z", ...o };
+  return { ...n, status: n.refundedCents + n.appliedCents >= n.amountCents ? "closed" : "open" } as CreditNote;
+};
+const change = (o: Partial<ChangeOrder> = {}) => ({ id: "co1", jobId: "j1", seq: 1, number: "CO-0001", lines: [], amountCents: -50_000, taxCents: 0, status: "approved", approvedAt: "2026-11-20T00:00:00Z", ...o }) as ChangeOrder;
+const world = (o: Partial<DB> = {}): DB =>
+  ({ jobs: [job()], customers: [{ id: "c", name: "Client" }], contacts: [], estimates: [], invoices: [inv()], payments: [], pendingPayments: [], creditNotes: [], creditApplications: [], changeOrders: [change()], ...o }) as unknown as DB;
+
+/** the four figures of every place; each adds up by itself, and all say the same */
+function everywhere(db: DB, co: ChangeOrder, waiting = false) {
+  const j = db.jobs.find((x) => x.id === co.jobId)!;
+  const card = changeOrderJobTotal(db, co, en, "office", TODAY)!;
+  const pdf = changeOrderJobTotal(db, co, en, "client", TODAY)!;
+  const page = portalJobTotal({ ...localChangeOrderPortal(db, DEMO_CO_PREFIX + co.id, "x", true)! }, en)!;
+  expect(pdf.pay).toEqual(card.pay);
+  expect(page.pay).toEqual(card.pay);
+  const total = card.rows.at(-1)!.cents;
+  const four = { contract: total, paid: card.pay!.paidCents, credit: card.pay!.creditCents, remaining: card.pay!.leftCents };
+  expect(four.contract - four.paid - four.credit).toBe(four.remaining);
+  if (!waiting) {
+    const st = jobStatement(j, db.invoices, db.creditNotes);
+    expect({ contract: st.contract, paid: st.paid, credit: st.credit, remaining: st.remaining }).toEqual(four);
+    expect(jobFigures(j, db.invoices, db.creditNotes)).toMatchObject(four);
+  }
+  return { ...four, due: card.pay!.creditDueCents };
+}
+
+describe("unit:creditRemaining5093 — the five cases of one $3,300 job, $3,000 paid, a credit note of $500", () => {
+  it("С23. ДАНО нота ждёт выбора. ТОГДА оплачено $3,000 · кредит −$500 · остаток $800, клиенту причитается $500 — везде одинаково", () => {
+    expect(everywhere(world({ creditNotes: [note()] }), change())).toEqual({ contract: 330_000, paid: 300_000, credit: -50_000, remaining: 80_000, due: 50_000 });
+  });
+  it("С24. ДАНО нота возвращена клиенту. ТОГДА те же цифры, но больше не причитается", () => {
+    expect(everywhere(world({ creditNotes: [note({ refundedCents: 50_000 })] }), change())).toEqual({ contract: 330_000, paid: 300_000, credit: -50_000, remaining: 80_000, due: 0 });
+  });
+  it("С25. ДАНО нота зачтена в счёт этой работы. ТОГДА кредит 0 (строки нет), оплачено — только деньги, остаток $300, и выписка складывается", () => {
+    const db = world({ creditNotes: [note({ appliedCents: 50_000 })], invoices: [inv(), inv({ id: "i2", totalCents: 50_000, paidCents: 50_000, creditedCents: 50_000 })] });
+    expect(everywhere(db, change())).toEqual({ contract: 330_000, paid: 300_000, credit: 0, remaining: 30_000, due: 0 });
+  });
+  it("С26. ДАНО нота зачтена в другую работу. ТОГДА у этой кредит −$500, остаток $800; у той — кредит $500 как оплата", () => {
+    const other = job({ id: "j2", amountCents: 90_000 });
+    const co2 = change({ id: "co2", jobId: "j2", amountCents: 10_000, seq: 1 });
+    const db = world({
+      jobs: [job(), other], changeOrders: [change(), co2], creditNotes: [note({ appliedCents: 50_000 })],
+      invoices: [inv(), inv({ id: "i2", jobId: "j2", totalCents: 50_000, paidCents: 50_000, creditedCents: 50_000 })],
+    });
+    expect(everywhere(db, change())).toEqual({ contract: 330_000, paid: 300_000, credit: -50_000, remaining: 80_000, due: 0 });
+    // the fifth case: a credit of another job — no money came, the block still stands on its credit
+    expect(everywhere(db, co2)).toEqual({ contract: 90_000, paid: 0, credit: 50_000, remaining: 40_000, due: 0 });
+  });
+  it("С27. ДАНО нота зачтена частью ($300 из $500), остальное возвращено; вторая нота $100 ждёт. ТОГДА кредит −$300, причитается $100", () => {
+    const co2 = change({ id: "co2", seq: 2, number: "CO-0002", amountCents: -10_000, approvedAt: "2026-11-25T00:00:00Z" });
+    const db = world({
+      jobs: [job({ amountCents: 320_000 })], changeOrders: [change(), co2],
+      creditNotes: [note({ appliedCents: 30_000, refundedCents: 20_000 }), note({ id: "n2", number: "CN-0002", changeOrderId: "co2", amountCents: 10_000 })],
+      invoices: [inv(), inv({ id: "i2", totalCents: 30_000, paidCents: 30_000, creditedCents: 30_000 })],
+    });
+    expect(everywhere(db, co2)).toEqual({ contract: 320_000, paid: 300_000, credit: -30_000, remaining: 50_000, due: 10_000 });
+  });
+  it("С28. ДАНО кредит зачтён в отдельный счёт этой работы. ТОГДА он вне суммы работы: кредит −$500, остаток $800", () => {
+    const db = world({ creditNotes: [note({ appliedCents: 50_000 })], invoices: [inv(), inv({ id: "s", kind: "standalone", totalCents: 50_000, paidCents: 50_000, creditedCents: 50_000 })] });
+    expect(everywhere(db, change())).toMatchObject({ paid: 300_000, credit: -50_000, remaining: 80_000 });
+  });
+});
+
+describe("unit:creditRemaining5093 — a waiting change order promises what its approval gives", () => {
+  const paidFinal = inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 });
+  it("С29. ДАНО оплачено $1,000, прежняя нота $500 возвращена. КОГДА ждёт минус $100. ТОГДА «причитается, если согласуют» $100, а не $600", () => {
+    const wait = change({ id: "co2", seq: 2, amountCents: -10_000, status: "sent", approvedAt: undefined });
+    const db = world({ jobs: [job({ amountCents: 50_000 })], invoices: [paidFinal], creditNotes: [note({ refundedCents: 50_000 })], changeOrders: [change(), wait] });
+    expect(everywhere(db, wait, true)).toEqual({ contract: 40_000, paid: 100_000, credit: -60_000, remaining: 0, due: 10_000 });
+  });
+  it("С30. ДАНО итоговый $1,000, весь платёж в пути. КОГДА ждёт минус $200. ТОГДА кредит −$200, причитается $200, остаток $1,000 (платёж ещё не пришёл)", () => {
+    const wait = change({ amountCents: -20_000, status: "sent", approvedAt: undefined });
+    const db = world({ jobs: [job({ amountCents: 100_000 })], invoices: [{ ...paidFinal, paidCents: 0 }], pendingPayments: [{ id: "p", invoiceId: "i1", amountCents: 100_000 }] as DB["pendingPayments"], changeOrders: [wait] });
+    expect(everywhere(db, wait, true)).toEqual({ contract: 80_000, paid: 0, credit: -20_000, remaining: 100_000, due: 20_000 });
+  });
+  it("С31. ДАНО неоплаченный этап $300 и оплаченный итоговый $780. КОГДА ждёт минус $500. ТОГДА $300 сразу гасят этап: кредит −$200, причитается $200", () => {
+    const wait = change({ amountCents: -50_000, status: "sent", approvedAt: undefined });
+    const db = world({ jobs: [job({ amountCents: 108_000 })], invoices: [inv({ totalCents: 30_000, paidCents: 0 }), inv({ id: "f", kind: "final", totalCents: 78_000, paidCents: 78_000 })], changeOrders: [wait] });
+    expect(everywhere(db, wait, true)).toEqual({ contract: 58_000, paid: 78_000, credit: -20_000, remaining: 0, due: 20_000 });
+  });
+  it("минус больше всей работы одобрить нельзя: про оплату не обещаем ничего", () => {
+    const wait = change({ amountCents: -400_000, status: "sent", approvedAt: undefined });
+    expect(changeOrderJobTotal(world({ changeOrders: [wait] }), wait, en, "office", TODAY)!.pay).toBeUndefined();
+  });
+});
+
+describe("unit:creditRemaining5093 — the client's page and the PDF", () => {
+  const page = (cn: Record<string, unknown>, prior = 0) =>
+    fromServer({
+      status: "approved", number: "CO-0001", seq: 1, amount_cents: -50_000, tax_cents: 0, lines: [], doc_language: "en", company: { name: "x" }, approved_at: "2026-11-20T00:00:00Z",
+      credit_note: { number: "CN-0001", amount_cents: 50_000, auto_credit: false, applied_to: [], ...cn },
+      job_total: { this_seq: 1, contract_total_cents: 58_000, change_orders: [{ seq: 1, number: "CO-0001", cents: -50_000, approved_at: "2026-11-20T00:00:00Z" }], credit_notes_cents: prior,
+        invoices: [{ kind: "progress", total_cents: 30_000, paid_cents: 30_000, credited_cents: 30_000, pending_cents: 0, sent: true }, { kind: "final", total_cents: 78_000, paid_cents: 78_000, credited_cents: 0, pending_cents: 0, sent: true }] },
+    })!;
+  it("С32. ДАНО на /p/ нота $500, зачтено $300. ТОГДА «причитается» $200 (остаток ноты с сервера); после возврата $200 — нет", () => {
+    expect(portalJobTotal(page({ refunded_cents: 0, applied_cents: 30_000, remaining_cents: 20_000 }), en)!.pay).toMatchObject({ paidCents: 78_000, creditCents: -20_000, leftCents: 0, creditDueCents: 20_000 });
+    expect(portalJobTotal(page({ refunded_cents: 20_000, applied_cents: 30_000, remaining_cents: 0 }), en)!.pay).toMatchObject({ paidCents: 78_000, creditCents: -20_000, leftCents: 0, creditDueCents: 0 });
+  });
+  // the paper reads the company and the client too — the demo's
+  const html = (db: DB, co: ChangeOrder) => {
+    const full = { ...makeSeed(), ...db } as DB;
+    return changeOrderHtml(full, co, companyForPortal(full, "Acme"), { lang: "en" });
+  };
+  it("PDF: оплачено, кредит со знаком минус, остаток и «причитается» — все строки; без кредита строки нет", () => {
+    const h = html(world({ creditNotes: [note()] }), change());
+    for (const line of ["Paid so far $3,000.00", "Credit −$500.00", "Left to pay $800.00", "Credit due to you $500.00"]) expect(h).toContain(line);
+    expect(html(world(), change())).not.toContain("Credit −");
+  });
+  it("PDF: денег не было, кредит чужой — «Paid so far $0.00» и «Credit $500.00» без минуса", () => {
+    const co = change({ amountCents: 10_000 });
+    const h = html(world({ jobs: [job({ amountCents: 90_000 })], changeOrders: [co], invoices: [inv({ totalCents: 50_000, paidCents: 50_000, creditedCents: 50_000 })] }), co);
+    for (const line of ["Paid so far $0.00", "Credit $500.00", "Left to pay $400.00"]) expect(h).toContain(line);
+  });
+});
+
+describe("unit:creditRemaining5093 — offline and whole dollars", () => {
+  it("С33. ДАНО минус $200 одобрен без сети, ноты с сервера ещё нет, итоговый $1,000 оплачен. ТОГДА те же цифры, что и после синхронизации", () => {
+    const co = change({ amountCents: -20_000 });
+    const off = world({ jobs: [job({ amountCents: 80_000 })], invoices: [inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 })], changeOrders: [co] });
+    const synced = { ...off, creditNotes: [note({ amountCents: 20_000 })] } as DB;
+    expect(everywhere(off, co)).toEqual({ contract: 80_000, paid: 100_000, credit: -20_000, remaining: 0, due: 20_000 });
+    expect(everywhere(off, co)).toEqual(everywhere(synced, co));
+    // «how the difference is paid» says the same: as credit, only the number is not known yet
+    expect(changeOrderJobTotal(off, co, en, "office", TODAY)!.way).toMatchObject({ kind: "credit" });
+  });
+  it("С34. ДАНО $100.49 · оплачено $100.50 · кредит −$1.49. ТОГДА не «Остаток $0»: цифры с центами и складываются", () => {
+    const f = jobFigures(job({ amountCents: 10_049 }), [inv({ totalCents: 10_050, paidCents: 10_050 })], [note({ amountCents: 149 })])!;
+    expect(wholeFigures(f)).toEqual({ contract: 10_049, paid: 10_050, credit: -149, remaining: 148, exact: true });
+  });
+  it("С35. целые доллары с кредитом: складываются; остаток не $0, когда он есть, и $0, когда его нет; кредит не пропадает", () => {
+    for (const contract of [10_049, 10_050, 33_333, 100_001])
+      for (let paid = 0; paid < contract + 9_000; paid += 77)
+        for (const credit of [-50_050, -9_049, -149, -30, 30, 149, 4_999]) {
+          const remaining = contract - paid - credit;
+          if (remaining < 0) continue;
+          const w = wholeFigures({ contract, paid, credit, remaining });
+          expect(w.contract - w.paid - w.credit).toBe(w.remaining);
+          expect(w.remaining === 0).toBe(remaining === 0);
+          expect(w.credit).not.toBe(0);
+          if (!w.exact) for (const x of [w.contract, w.paid, w.credit, w.remaining]) expect(Math.abs(x % 100)).toBe(0);
+        }
+  });
+});
+
+/* ---------- a random walk over the app's own functions: invoices, payments, a payment on its way, change orders, credit, refund ---------- */
+describe("unit:creditRemaining5093 — a random walk", () => {
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let q = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q;
+    return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
+  };
+  const ri = (n: number) => Math.floor(rnd() * n);
+  let n = 0;
+  const id = (p: string) => p + ++n;
+  const WHO = { mode: "demo" as const, appRole: "director" };
+  type W = { [K in "jobs" | "invoices" | "payments" | "pendingPayments" | "creditNotes" | "creditApplications" | "changeOrders"]-?: NonNullable<DB[K]> } & DB;
+  const pendingOf = (db: W, invoiceId: string) => sum(db.pendingPayments.filter((p) => p.invoiceId === invoiceId).map((p) => p.amountCents));
+  const pay = (db: W, i: Invoice, cents: number) => {
+    i.paidCents += cents;
+    db.payments.push({ id: id("p"), invoiceId: i.id, customerId: "c", amountCents: cents, method: "cash", at: "x" } as W["payments"][number]);
+  };
+  /** what the store's approval does with the money (store.approveChangeOrder) — `co` becomes approved */
+  function approve(db: W, co: ChangeOrder): boolean {
+    const j = db.jobs.find((x) => x.id === co.jobId)!;
+    const list = coBillInvoices(db, j.id, TODAY).map((i) => ({ ...i, pendingCents: pendingOf(db, i.id) }));
+    const m = approveChangeOrderCredit(j.amountCents, list, co.amountCents, jobCreditCents(db, j.id));
+    if (!m.ok) return false;
+    j.amountCents = m.contractCents;
+    if (m.bill.kind === "final") db.invoices.find((i) => i.jobId === j.id && i.kind === "final")!.totalCents = m.bill.totalCents;
+    if (m.bill.kind === "new") db.invoices.push(inv({ id: id("i"), jobId: j.id, totalCents: m.bill.totalCents, paidCents: 0 }));
+    if (m.creditCents > 0) {
+      db.creditNotes.push(note({ id: id("n"), jobId: j.id, changeOrderId: co.id, amountCents: m.creditCents, appliedCents: sum(m.autoApplied.map((a) => a.cents)) }));
+      for (const a of m.autoApplied) {
+        const i = db.invoices.find((x) => x.id === list[a.index]!.id)!;
+        i.paidCents += a.cents;
+        i.creditedCents = (i.creditedCents ?? 0) + a.cents;
+      }
+    }
+    db.changeOrders = [...db.changeOrders.filter((c) => c.id !== co.id), { ...co, status: "approved", approvedAt: `2026-11-20T00:00:${String(co.seq).padStart(2, "0")}Z` }];
+    return true;
+  }
+  const nextCo = (db: W, jobId: string, amountCents: number) => change({ id: id("co"), jobId, seq: db.changeOrders.filter((c) => c.jobId === jobId).length + 1, amountCents, status: "sent", approvedAt: undefined });
+  function step(db: W) {
+    const j = db.jobs[ri(2)]!;
+    const k = ri(9);
+    if (k <= 1) {
+      const st = jobStatement(j, db.invoices, db.creditNotes);
+      if (st.toInvoice <= 0) return;
+      const all = ri(2) > 0 && st.restKind === "final";
+      db.invoices.push(inv({ id: id("i"), jobId: j.id, kind: all ? "final" : "progress", totalCents: all ? st.toInvoice : 1 + ri(st.toInvoice), paidCents: 0 }));
+    } else if (k === 2) {
+      if (ri(3) === 0) db.invoices.push(inv({ id: id("i"), jobId: j.id, kind: "standalone", totalCents: 1 + ri(2000), paidCents: 0 }));
+    } else if (k <= 4) {
+      const open = db.invoices.filter((i) => i.totalCents > i.paidCents + pendingOf(db, i.id));
+      if (!open.length) return;
+      const i = open[ri(open.length)]!;
+      const left = i.totalCents - i.paidCents - pendingOf(db, i.id);
+      const cents = ri(2) ? left : 1 + ri(left);
+      if (ri(4) === 0) db.pendingPayments.push({ id: id("pp"), invoiceId: i.id, amountCents: cents } as W["pendingPayments"][number]);
+      else pay(db, i, cents);
+    } else if (k === 5) {
+      const p = db.pendingPayments.shift();
+      if (p && ri(3)) pay(db, db.invoices.find((x) => x.id === p.invoiceId)!, p.amountCents);
+    } else if (k === 6) approve(db, nextCo(db, j.id, ri(3) ? -(1 + ri(3000)) : 1 + ri(2000)));
+    else {
+      const cn = db.creditNotes.find((x) => x.status === "open");
+      if (!cn) return;
+      if (k === 7) {
+        const to = creditApplyTargets(db, cn);
+        if (!to.length) return;
+        const x = to[ri(to.length)]!;
+        const r = applyCreditToInvoice(db, cn.id, x.invoice.id, 1 + ri(x.maxCents), WHO, id("a"), "x");
+        if (r.ok) Object.assign(db, r);
+      } else {
+        const from = creditRefundSources(db, cn);
+        if (!from.length) return;
+        const x = from[ri(from.length)]!;
+        const r = applyCreditRefund(db, cn.id, x.payment.id, ri(2) ? x.maxCents : 1 + ri(x.maxCents), WHO);
+        if (r.ok) Object.assign(db, r);
+      }
+    }
+  }
+  it("С36. каждое достижимое состояние: цифры складываются, остаток = долг + не выставлено, везде одно и то же; ждущие доп. работы обещают ровно то, что станет", () => {
+    const seen = { notes: 0, foreign: 0, promised: 0, promisedCredit: 0, promisedPending: 0 };
+    for (let r = 0; r < 15_000; r++) {
+      const db = world({ jobs: [1, 2].map((k) => job({ id: `j${k}`, amountCents: 100 * (1 + ri(50)) + ri(100) })), invoices: [], changeOrders: [] }) as W;
+      for (let s = 3 + ri(14); s > 0; s--) step(db);
+      for (const j of db.jobs) {
+        const st = jobStatement(j, db.invoices, db.creditNotes);
+        const credited = sum(contractInvoices(db, j.id).map((i) => i.creditedCents ?? 0));
+        expect(st.contract - st.paid - st.credit).toBe(st.remaining);
+        expect(st.remaining).toBe(st.toInvoice + st.due);
+        expect(st.credit).toBe(credited - jobCreditCents(db, j.id));
+        if (st.credit < 0) seen.notes++;
+        if (st.credit > 0) seen.foreign++;
+        const last = db.changeOrders.filter((c) => c.jobId === j.id).sort((a, b) => a.seq! - b.seq!).at(-1);
+        if (last && j.amountCents > 0) {
+          const own = db.creditNotes.find((x) => x.changeOrderId === last.id);
+          expect(everywhere(db, last).due).toBe(own ? creditLeft(own) : 0);
+        }
+        const wait = nextCo(db, j.id, ri(4) ? -(1 + ri(2500)) : 1 + ri(1500));
+        const before = { ...db, changeOrders: [...db.changeOrders, wait] } as W;
+        const after = structuredClone(before);
+        if (!approve(after, wait)) continue;
+        const promised = everywhere(before, wait, true);
+        const became = changeOrderJobTotal(after, after.changeOrders.find((c) => c.id === wait.id)!, en, "office", TODAY)!.pay!;
+        expect({ paidCents: promised.paid, creditCents: promised.credit, leftCents: promised.remaining, creditDueCents: promised.due }).toEqual({ paidCents: became.paidCents, creditCents: became.creditCents, leftCents: became.leftCents, creditDueCents: became.creditDueCents });
+        seen.promised++;
+        if (promised.due > 0) seen.promisedCredit++;
+        if (promised.due > 0 && contractInvoices(db, j.id).some((i) => pendingOf(db, i.id) > 0)) seen.promisedPending++;
+      }
+    }
+    // the walk did reach what it is for
+    for (const [k, v] of Object.entries(seen)) expect(v, k).toBeGreaterThan(30);
+  }, 120_000);
+});

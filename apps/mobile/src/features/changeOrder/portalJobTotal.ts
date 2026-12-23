@@ -43,9 +43,9 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   };
   const credit = [
     // the earlier credit notes of the job — one sum is all the approval rule reads of them
-    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents }] : []),
-    // this change order's own (the page's `creditNote`)
-    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents }] : []),
+    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents, usedCents: 0 }] : []),
+    // this change order's own (the page's `creditNote`); #5093: what is left of it is the server's `remaining_cents`
+    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents, usedCents: d.creditNote.amountCents - d.creditNote.remainingCents }] : []),
   ];
   const db = {
     jobs: [{ id: JOB, title: "", status: "scheduled", amountCents: raw.contractTotalCents, ...(d.estimateNumber ? { estimateId: EST } : {}) }],
@@ -63,7 +63,8 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
       ...(i.dueDate ? { dueDate: i.dueDate } : {}),
       ...(i.paidAt ? { paidAt: i.paidAt } : {}),
     })),
-    creditNotes: credit.map((n) => ({ ...n, customerId: "", taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "" })),
+    // refunded or credited — the model reads only what is left
+    creditNotes: credit.map(({ usedCents, ...n }) => ({ ...n, customerId: "", taxCents: 0, refundedCents: 0, appliedCents: usedCents, autoCredit: false, status: "open", createdAt: "" })),
     pendingPayments: invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
   } as unknown as DB;
   const v = changeOrderJobTotal(db, co, t, "client", raw.companyToday);

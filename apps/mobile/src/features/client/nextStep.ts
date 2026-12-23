@@ -11,7 +11,7 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, contractToInvoiceCents, isContractKind, jobCreditCents, restInvoiceKind } from "@/features/contractKind";
+import { contractInvoices, contractToInvoiceCents, jobMoney, restInvoiceKind, type JobMoney } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 
@@ -49,9 +49,9 @@ export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Inv
   const d = { invoices: invoices.filter(live), creditNotes };
   const st = contractStatement(job.amountCents, contractInvoices(d, job.id));
   const toInvoice = contractToInvoiceCents(d, job);
-  // «Осталось получить» = the price − paid + the job's credit notes (the price is already lower by them, #5074); the same before the
-  // note of an offline minus comes from the server
-  return { ...st, toInvoice, remaining: Math.max(0, sumCents([st.contract, -st.paid, jobCreditCents(d, job.id)])), restKind: restInvoiceKind(d, job.id) };
+  // «Оплачено» (money only), «Кредит» and «Осталось получить» — by the one rule (#5093, #5074)
+  const { paid, credit, remaining } = jobMoney(d, job);
+  return { ...st, paid, credit, toInvoice, remaining, restKind: restInvoiceKind(d, job.id) };
 }
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");
@@ -149,33 +149,33 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
 }
 
 /**
- * «Тройка цифр» of the «Сейчас» card (DS §12.12 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»): the job's contract, what
- * is paid on it and what is left — by the engine's contract statement (rule 8) over the contract's own invoices (#2486: a
- * standalone or recurring one is outside it), the void invoices left out. A job without a sum — none.
+ * «Тройка цифр» of the job's head and the «Сейчас» card (DS §12.12 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»), with
+ * the credit when there is one: the same rule as the statement (`jobMoney`, #5093). A job without a sum — none. `creditNotes` is asked
+ * of every caller: without them what is left is told too low.
  */
-export function jobFigures(job: Job, invoices: Invoice[]): { contract: number; paid: number; remaining: number; credited: number } | null {
-  if (job.amountCents <= 0) return null;
-  const st = contractStatement(job.amountCents, contractInvoices({ invoices: invoices.filter(live) }, job.id));
-  // #3867 (spec 82 §15.5, code review К1 Б2): a credit of a credit note pays an invoice but is no money — «Оплачено» is money
-  // only; what is still owed counts the credit as paid (the statement's `remaining`)
-  const credited = sumCents(
-    invoices.filter((i) => i.jobId === job.id && isContractKind(i.kind) && i.status !== "void").map((i) => Math.min(i.creditedCents ?? 0, Math.min(i.paidCents, i.totalCents))),
-  );
-  return { contract: st.contract, paid: st.paid - credited, remaining: st.remaining, credited };
+export function jobFigures(job: Job, invoices: Invoice[], creditNotes: CreditNote[] | undefined): JobMoney | null {
+  return job.amountCents > 0 ? jobMoney({ invoices, creditNotes }, job) : null;
 }
 
 /**
- * The trio as an overview shows it — whole dollars (#3029), adding up (#3631): «Смета» and «Оплачено» rounded half up by the engine
- * (rule 8), «Остаток» the difference of the two shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar
- * left keeps its own cents (never «$0» while something is owed). Only the showing: the statement itself stays in exact cents.
+ * The figures as an overview shows them — whole dollars (#3029), adding up (#3631): each rounded half up by the engine (rule 8),
+ * «Остаток» the difference of the shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar left keeps its
+ * own cents (never «$0» while something is owed). With a credit (#5093) the rounding of three sums may eat the rest or the credit
+ * itself: then `exact` — all four to the cent. Only the showing: the statement itself stays in exact cents.
  */
-export function wholeFigures(f: { contract: number; paid: number; remaining: number; credited?: number }): { contract: number; paid: number; remaining: number } {
-  const whole = (c: number) => (Math.abs(c) < 100 ? c : dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber());
+export function wholeFigures(f: { contract: number; paid: number; remaining: number; credit?: number }): { contract: number; paid: number; credit: number; remaining: number; exact: boolean } {
+  const round = (c: number) => dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber();
+  const credit = f.credit ?? 0;
+  if (credit !== 0) {
+    const w = { contract: round(f.contract), paid: round(f.paid), credit: round(credit) };
+    const remaining = sumCents([w.contract, -w.paid, -w.credit]);
+    const kept = w.credit !== 0 && (w.paid === 0) === (f.paid === 0) && (f.remaining === 0 ? remaining === 0 : f.remaining >= 100 && remaining > 0);
+    return kept ? { ...w, remaining, exact: false } : { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
+  }
+  const whole = (c: number) => (Math.abs(c) < 100 ? c : round(c));
   const contract = whole(f.contract);
   const paid = whole(f.paid);
-  // a credit (#3867) settles part of the contract with no money: what is left is less by it
-  const remaining = f.remaining < 100 ? f.remaining : Math.max(0, contract - paid - whole(f.credited ?? 0));
-  return { contract, paid, remaining };
+  return { contract, paid, credit: 0, remaining: f.remaining < 100 ? f.remaining : Math.max(0, contract - paid), exact: false };
 }
 
 /**

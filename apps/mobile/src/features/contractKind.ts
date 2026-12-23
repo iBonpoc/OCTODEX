@@ -27,6 +27,45 @@ export function contractToInvoiceCents(d: Pick<DB, "invoices"> & Pick<Partial<DB
 export const jobCreditCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
   sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.amountCents));
 
+export interface JobMoney {
+  /** the job's sum (the approved change orders and their minuses are in it) */
+  contract: number;
+  /** money the client paid on the contract's invoices — a credit applied to them is not money (#3867) */
+  paid: number;
+  /** #5093: the credit as the figures show it: < 0 — the job's own credit notes not applied back to its invoices (the money left the job:
+   *  it waits for the choice, was refunded or paid another job); > 0 — a credit of another job that paid here; 0 — no line */
+  credit: number;
+  /** left to collect = contract − paid − credit, always */
+  remaining: number;
+  /** a minus approved offline: the credit note the server has not sent yet (0 — none). It is in `credit` already, so the figures are the
+   *  same before and after the note comes */
+  coming: number;
+}
+
+/**
+ * #5093 (spec 82 §15.9а): «сумма · оплачено · кредит · остаток» of a job — the ONE rule of the job's head, the client card, the
+ * statement and the change order (its card, its PDF, /p/). Left = the sum − what its invoices took (money and credit) + its credit
+ * notes (the sum is already lower by them, #5074). Only the contract's own live invoices count: a credit applied to a standalone one
+ * is outside the job's sum. `extra` — what an approval would add (a waiting change order): its credit note and what of it pays the
+ * job's invoices at once.
+ */
+export function jobMoney(
+  d: Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes">,
+  job: Pick<Job, "id" | "amountCents">,
+  extra: { noteCents: number; appliedCents: number } = { noteCents: 0, appliedCents: 0 },
+): JobMoney {
+  const own = contractInvoices(d, job.id).filter((i) => i.status !== "void");
+  const taken = contractStatement(job.amountCents, own).paid;
+  const applied = sumCents(own.map((i) => Math.min(i.creditedCents ?? 0, i.paidCents, i.totalCents)));
+  const paid = sumCents([taken, -applied]);
+  const left = sumCents([job.amountCents, -taken, -extra.appliedCents, jobCreditCents(d, job.id), extra.noteCents]);
+  const remaining = Math.max(0, left);
+  return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: Math.max(0, -left) };
+}
+
+/** the credit as every screen writes it: «−$500» left the job, «$500» came from another one (it pays as money does, no sign) */
+export const creditText = (cents: number, money: (c: number) => string): string => (cents < 0 ? `−${money(-cents)}` : money(cents));
+
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
   sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.taxCents));

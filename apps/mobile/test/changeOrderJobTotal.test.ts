@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
-import { changeOrderJobTotal, payWayText } from "../src/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditDueKey, payWayText } from "../src/features/changeOrder/jobTotal";
 import { makeSeed } from "../src/data/seed";
 import { tFor } from "../src/i18n/translate";
 import type { ChangeOrder, DB } from "../src/data/types";
@@ -35,7 +35,7 @@ describe("unit:changeOrderJobTotal", () => {
     // the card: no number under «this one» — the header says it
     expect(v.rows[1]!.number).toBeUndefined();
     expect(v.rows[2]!.name).toBe("Новая сумма работы");
-    expect(v.pay).toEqual({ paidCents: 0, leftCents: job.amountCents, creditDueCents: 0 });
+    expect(v.pay).toEqual({ paidCents: 0, creditCents: 0, leftCents: job.amountCents, creditDueCents: 0, earlierCredit: false });
     expect(v.pending).toBe(false);
   });
   it("a draft after it: the approved one before it, then this one; «если согласуют» to the office, «если согласуете» to the client", () => {
@@ -68,16 +68,23 @@ describe("unit:changeOrderJobTotal", () => {
     expect(payWayText({ kind: "finalCredit", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice, the rest as credit to the client");
   });
   const inv = (o: Partial<DB["invoices"][number]>) => ({ customerId: "c4", jobId: "j4", dueDate: "2099-12-30", paidCents: 0, ...o }) as DB["invoices"][number];
-  it("paid in part: paid — money only (a credit memo applied is not money paid, #3867), left = the new total − paid", () => {
+  it("paid in part: paid — money only (a credit memo applied is not money paid, #3867), the credit of another job pays too (#5093): left = the new total − paid − credit", () => {
     const { db, job, draft } = world();
     db.invoices = [inv({ id: "d", kind: "deposit", number: "INV-0001", totalCents: 50000, paidCents: 50000, creditedCents: 10000 })];
     const v = changeOrderJobTotal(db, draft, ru, "office")!;
-    expect(v.pay).toEqual({ paidCents: 40000, leftCents: job.amountCents + 9000 - 40000, creditDueCents: 0 });
+    expect(v.pay).toEqual({ paidCents: 40000, creditCents: 10000, leftCents: job.amountCents + 9000 - 50000, creditDueCents: 0, earlierCredit: false });
   });
   it("paid more than the new total (a minus after the money came): what is due to the client", () => {
     const { db, job, draft } = world();
     db.invoices = [inv({ id: "f", kind: "final", number: "INV-0010", totalCents: job.amountCents, paidCents: job.amountCents })];
     const v = changeOrderJobTotal(db, { ...draft, amountCents: -20000 }, ru, "office")!;
-    expect(v.pay).toMatchObject({ paidCents: job.amountCents, leftCents: 0, creditDueCents: 20000 });
+    expect(v.pay).toMatchObject({ paidCents: job.amountCents, creditCents: -20000, leftCents: 0, creditDueCents: 20000 });
+  });
+  it("#5093: «по этим доп. работам» only when earlier change orders of the job have credit notes too — else the plain words", () => {
+    const pay = (earlierCredit: boolean) => ({ earlierCredit });
+    expect(ru(creditDueKey({ pending: false, pay: pay(false) }, "office"))).toBe("Клиенту причитается");
+    expect(ru(creditDueKey({ pending: true, pay: pay(false) }, "client"))).toBe("Вам будет причитаться, если согласуете");
+    expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Клиенту причитается по этим доп. работам, если согласуют");
+    expect(ru(creditDueKey({ pending: false, pay: pay(true) }, "client"))).toBe("Вам причитается по этим доп. работам");
   });
 });

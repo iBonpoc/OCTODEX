@@ -10,7 +10,7 @@ import { View } from "react-native";
 import { component, font, rhythm, size, space, spaceHalf, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ProgressBar } from "./controls";
-import { NumberTrio, ProgressWords } from "./figures";
+import { NumberTrio, ProgressWords, type Figures } from "./figures";
 import { ButtonPair } from "./pairs";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
@@ -47,7 +47,7 @@ export interface NowCardProps {
   /** a round icon at the end of the pair («Позвонить») */
   icon?: IconAction;
   /** «тройка цифр» under the lines (DS Главная: «4 ч на месте · 0 из 4 чек-лист · Alex мастер») */
-  trio?: readonly [{ value: string; label: string }, { value: string; label: string }, { value: string; label: string }];
+  trio?: Figures;
   /** «Работа · 3 из 5 · 62 %» */
   progress?: { caption: string; value: number; max: number; label?: string };
   /** inside an object: the whole card opens, with «›» */

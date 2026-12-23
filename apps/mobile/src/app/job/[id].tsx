@@ -29,7 +29,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
+import { contractToInvoiceCents, creditText, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -109,7 +109,7 @@ export default function JobScreen() {
   const { id, co } = useLocalSearchParams<{ id: string; co?: string }>();
   const store = useStore();
   const { db } = store;
-  const { t, moneyWhole, day, time, duration } = useI18n();
+  const { t, money, moneyWhole, day, time, duration } = useI18n();
   const help = useHelp("job");
   const toast = useToast();
   const makeWorkOrder = useWorkOrder();
@@ -484,25 +484,31 @@ export default function JobScreen() {
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
   /* ---------- DS §12.13.0 part 4: the sum once — the contract; what came in and what is left on one quiet line; the step as a pair ---------- */
-  const exact = showMoney ? jobFigures(j, invoices) : null;
-  // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums)
+  const exact = showMoney ? jobFigures(j, invoices, db.creditNotes) : null;
+  // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
   const figs = exact ? wholeFigures(exact) : null;
-  const owedToClient = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft));
+  const figMoney = figs?.exact ? money : moneyWhole;
+  // the open credit notes and the one of a minus approved offline (the server's note is on its way, #5093)
+  const owedToClient = sumCents([exact?.coming ?? 0, ...(db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft)]);
   const e0 = estimates[0];
   const workOrder = () => makeWorkOrder(j.id);
   const summary = (
     <HeadSummary
       testID="job-now"
       label={figs ? t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") : undefined}
-      figure={figs ? moneyWhole(figs.contract) : undefined}
+      figure={figs ? figMoney(figs.contract) : undefined}
       note={
         figs
           ? [
-              headRest,
+              figs.credit ? undefined : headRest,
               // #4102 п.6а: nothing came in — «Не оплачено», not «Оплачено $0»
-              figs.paid > 0 ? `${t("cl6.money.paid")} ${moneyWhole(figs.paid)}` : t("ds4102.notPaid"),
-              // #3867 (design review п.2): an open credit note — the client is owed, not «Остаток $0»
-              owedToClient > 0 ? `${t("cn.owedToClient")} ${moneyWhole(owedToClient)}` : `${t("w2b.client.left")} ${moneyWhole(figs.remaining)}`,
+              figs.paid > 0 ? `${t("cl6.money.paid")} ${figMoney(figs.paid)}` : t("ds4102.notPaid"),
+              // #5093: the sum − paid − credit = left; what the client is owed (#3867) stands beside it, never instead of it
+              figs.credit ? `${t("c5093.credit")} ${creditText(figs.credit, figMoney)}` : undefined,
+              `${t("w2b.client.left")} ${figMoney(figs.remaining)}`,
+              owedToClient > 0 ? `${t("cn.owedToClient")} ${moneyWhole(owedToClient)}` : undefined,
+              // with the credit's sums the title's tail stands last: the two lines may cut words, never money
+              figs.credit ? headRest : undefined,
             ]
               .filter(Boolean)
               .join(" · ")

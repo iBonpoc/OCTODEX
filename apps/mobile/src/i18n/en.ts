@@ -6241,6 +6241,12 @@ export const en: Dict = {
   "c3400.due": "due {date}",
   "c3400.overdueSince": "overdue since {date}",
   "c3400.newWork": "An estimate for new work",
+  // #5093 (spec 82 §15.9а): the credit of a job — its own line between «Оплачено» and «Остаток»
+  "c5093.credit": "Credit",
+  "c5093.due.office": "Due to the client for this extra work",
+  "c5093.due.officeIf": "Due to the client for this extra work, if approved",
+  "c5093.due.client": "Credit due to you for this extra work",
+  "c5093.due.clientIf": "Credit due to you for this extra work, if approved",
   "c5053.remindedToday": "last reminder today",
   "c5053.remindedOne": "last reminder yesterday",
   "proto.client.owes": "owes {amount}",

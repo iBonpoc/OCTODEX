@@ -2,7 +2,7 @@
 import { translate } from "../src/i18n/translate";
 import { cashOr } from "../src/features/foreignDeal";
 import { describe, expect, it } from "vitest";
-import type { Estimate, Invoice, Job } from "../src/data/types";
+import type { CreditNote, Estimate, Invoice, Job } from "../src/data/types";
 import {
   clientMainStep,
   clientNextStep,
@@ -64,18 +64,19 @@ describe("the «Сейчас» card's three figures (DS §12.12: Смета · �
     const j = job("j1", { amountCents: 342_000 });
     const paid = inv("dep", { totalCents: 34_200, paidCents: 34_200 });
     const voided = inv("v", { totalCents: 99_000, paidCents: 99_000, status: "void" } as Partial<Invoice>);
-    expect(jobFigures(j, [paid, voided, inv("other", { jobId: "j2", paidCents: 50_000 })])).toEqual({ contract: 342_000, paid: 34_200, remaining: 307_800, credited: 0 });
+    expect(jobFigures(j, [paid, voided, inv("other", { jobId: "j2", paidCents: 50_000 })], [])).toEqual({ contract: 342_000, paid: 34_200, credit: 0, remaining: 307_800, coming: 0 });
   });
-  it("a job without a sum has no figures", () => expect(jobFigures(job("j1", { amountCents: 0 }), [])).toBeNull());
+  it("a job without a sum has no figures", () => expect(jobFigures(job("j1", { amountCents: 0 }), [], [])).toBeNull());
   it("#3867 (С19.g, code review К1 Б2): a credit of a credit note pays an invoice but is no money — «Оплачено» is money only", () => {
     // the job $1,080.00 took −$500.00: the sum $580.00; the progress $300.00 paid by the credit note, the final $780.00 by money
     const j = job("j1", { amountCents: 58_000 });
     const pr = inv("pr", { kind: "progress", totalCents: 30_000, paidCents: 30_000, creditedCents: 30_000 });
     const fin = inv("fin", { kind: "final", totalCents: 78_000, paidCents: 78_000 });
-    const f = jobFigures(j, [pr, fin])!;
-    expect(f.paid).toBe(78_000);
-    expect(f.credited).toBe(30_000);
-    expect(wholeFigures(f).remaining).toBe(0);
+    // #5093: $300.00 of the $500.00 note paid the progress, $200.00 is still the client's: the credit −$200.00, nothing left to collect
+    const note = { id: "n", jobId: "j1", amountCents: 50_000, appliedCents: 30_000, refundedCents: 0 } as CreditNote;
+    const f = jobFigures(j, [pr, fin], [note])!;
+    expect(f).toEqual({ contract: 58_000, paid: 78_000, credit: -20_000, remaining: 0, coming: 0 });
+    expect(wholeFigures(f)).toEqual({ contract: 58_000, paid: 78_000, credit: -20_000, remaining: 0, exact: false });
   });
 });
 

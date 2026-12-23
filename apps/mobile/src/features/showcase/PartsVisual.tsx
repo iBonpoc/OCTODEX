@@ -87,6 +87,8 @@ export function PartsVisual() {
         {/* progress in words, the trio without cells, the warm access pill */}
         <ProgressWords testID="showcase-vis-words" caption={t("px2.cv.workCap")} value={t("px2.cv.ofPct", { n: 3, m: 5, p: 60 })} />
         <NumberTrio testID="showcase-vis-trio-plain" look="plain" items={[{ value: "$3,420", label: t("px2.cv.estimate") }, { value: "$342", label: t("px2.cv.deposit") }, { value: "$3,078", label: t("px2.cv.work") }]} />
+        {/* #5093: four figures — two by two */}
+        <NumberTrio testID="showcase-vis-trio-four" look="plain" items={[{ value: "$3,300", label: t("proto.client.stEstimate") }, { value: "$3,000", label: t("cl6.money.paid") }, { value: "−$500", label: t("c5093.credit") }, { value: "$800", label: t("w2b.client.left") }]} />
         <TonePill testID="showcase-vis-tone-pill" tone="warn" icon="key" label={t("px2.cv.code", { code: "4512" })} />
         <ButtonPair
           main={{ label: t("ds.vis.finish"), icon: "check", onPress: said(t("ds.vis.finish")) }}
