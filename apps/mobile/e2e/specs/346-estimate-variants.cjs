@@ -159,9 +159,27 @@ exports.run = async (h) => {
   h.expect((await count(`[data-testid="${openLine}"]`)) === 1 && /\$170\.00\b/.test(await tid(`est-var-total-${better}`).innerText()), "the open line stays open, its $170 is in «Premium»");
   await line.fold(h);
 
-  // down to one: the block goes, the toast says what the client sees; who is left — «Premium» with its $170
+  // recommended another one before «Вернуть»: one mark only — the server takes one, two would refuse the whole save
+  await act(good, "delete");
+  await act(better, "recommend");
+  await line.undo(h);
+  await tid(`est-var-total-${good}`).waitFor({ timeout: 3000 });
+  h.expect((await count('[data-testid^="est-var-rec-"]')) === 1 && (await count(`[data-testid="est-var-rec-${better}"]`)) === 1, "one mark, on the one recommended last");
+  // its place is taken: «Вернуть» says so
   await act(good, "delete");
   await p.waitForFunction((id) => !document.querySelector(`[data-testid="est-var-total-${id}"]`), good, { timeout: 3000 });
+  await tid("est-var-copy").getByRole("button").click();
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-var-total-"]').length === 3, null, { timeout: 3000 });
+  const extra = (await totalIds()).find((x) => x !== better && x !== third);
+  await line.undo(h);
+  await toastSays(/Уже не вернуть/);
+  h.expect((await totalIds()).length === 3 && !(await totalIds()).includes(good), "three stay, nothing in silence");
+  await tid(`est-var-total-${better}`).click();
+  await chosen("Premium");
+
+  // down to one: the block goes, the toast says what the client sees; who is left — «Premium» with its $170
+  await act(extra, "delete");
+  await p.waitForFunction((id) => !document.querySelector(`[data-testid="est-var-total-${id}"]`), extra, { timeout: 3000 });
   await act(third, "delete");
   await toastSays(/клиент увидит обычную смету/);
   h.expect((await count('[data-testid="est-variants"]')) === 0, "one left: no variants block");

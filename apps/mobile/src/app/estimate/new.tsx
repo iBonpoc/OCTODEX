@@ -865,7 +865,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       const take = wasChosen && !now.open;
       const back = removed;
       const r = back && putOptionBack(now.options, back, at, now.chosen, take);
-      if (!r) return;
+      if (!r) return void toast.show(t("common.undoLate")); // three are there again: say so, never in silence
       setDoc((d) => ({ ...d, options: putOptionBack(d.options, back, at, now.chosen, take)?.options ?? d.options }));
       setCur(r.cur);
     }));

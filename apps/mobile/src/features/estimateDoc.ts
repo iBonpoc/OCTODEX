@@ -66,10 +66,10 @@ export function newDoc(defaultDepositBps?: number | null): EstimateDoc {
 
 /** The name a new option takes: the first of Good / Better / Best no other option has, else «Option N». */
 export function nextOptionName(options: Pick<CustomOption, "name">[]): string {
-  const taken = new Set(options.map((o) => o.name.trim()));
-  const free = OPTION_NAMES.find((n) => !taken.has(n));
+  const taken = new Set(options.map((o) => o.name.trim().toLowerCase())); // as the rename asks: «good» and «Good» are one name
+  const free = OPTION_NAMES.find((n) => !taken.has(n.toLowerCase()));
   if (free) return free;
-  for (let i = options.length + 1; ; i++) if (!taken.has(`Option ${i}`)) return `Option ${i}`;
+  for (let i = options.length + 1; ; i++) if (!taken.has(`option ${i}`)) return `Option ${i}`;
 }
 
 /**
@@ -105,7 +105,11 @@ export function withoutOption(options: CustomOption[], id: string): { options: C
 export function putOptionBack(options: CustomOption[], back: CustomOption, at: number, chosen: string, take: boolean): { options: CustomOption[]; cur: number } | null {
   if (options.length >= MAX_OPTIONS || options.some((o) => o.id === back.id)) return null;
   const i = Math.min(at, options.length);
-  const next = [...options.slice(0, i), back, ...options.slice(i)];
+  // what was done meanwhile stands: another one recommended — the mark stays there (the server takes one only); its name taken — a free one
+  const { recommended, ...plain } = back;
+  const taken = options.some((o) => o.name.trim().toLowerCase() === back.name.trim().toLowerCase());
+  const put: CustomOption = { ...plain, ...(taken ? { name: nextOptionName(options) } : {}), ...(recommended && !options.some((o) => o.recommended) ? { recommended } : {}) };
+  const next = [...options.slice(0, i), put, ...options.slice(i)];
   return { options: next, cur: Math.max(0, next.findIndex((o) => o.id === (take ? back.id : chosen))) };
 }
 
