@@ -372,7 +372,7 @@ describe("unit:creditRemaining5093 — a random walk", () => {
   }
   it("С36. каждое достижимое состояние: цифры складываются, остаток = долг + не выставлено, везде одно и то же; ждущие доп. работы обещают ровно то, что станет", () => {
     const seen = { notes: 0, foreign: 0, promised: 0, promisedCredit: 0, promisedPending: 0, offline: 0, offlineCredit: 0, offlinePlus: 0 };
-    for (let r = 0; r < 5_000; r++) {
+    for (let r = 0; r < 10_000; r++) {
       const db = world({ jobs: [1, 2].map((k) => job({ id: `j${k}`, amountCents: 100 * (1 + ri(50)) + ri(100) })), invoices: [], changeOrders: [] }) as W;
       for (let s = 3 + ri(14); s > 0; s--) step(db);
       for (const j of db.jobs) {
