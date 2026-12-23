@@ -47,8 +47,9 @@ const helpNoLink = (src: string) =>
   elements(src, /<\w*Screen\b/g).filter((el) => {
     if (!/\bhelp=/.test(el) || /\bto:/.test(el)) return false;
     if (!/\bhelp=\{help\}/.test(el)) return true;
-    const id = /const help = useHelp\("(\w+)"\)/.exec(src)?.[1];
-    return !(id && (HELP as Record<string, { to?: unknown }>)[id]?.to);
+    // every id the call may pick (`useHelp(calls ? "calls" : "messages")`) must have it
+    const ids = [...(/const help = useHelp\(([^)]*)\)/.exec(src)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    return !(ids.length && ids.every((id) => (HELP as Record<string, { to?: unknown }>)[id]?.to));
   }).length;
 
 const count = (fn: (src: string) => number) => {
@@ -62,6 +63,8 @@ const count = (fn: (src: string) => number) => {
 
 /** #4341 inventory, 13.12.2026 — only shrinks (the `StatusNote` places wait for its `action`, #4344) */
 const NO_ACTION: Record<string, number> = {
+  // #5146: under a folded estimate line — the way out is the line itself: a press opens it at its empty price / cost
+  "features/estimate/LineProfit.tsx": 2,
   "app/(tabs)/plan.tsx": 1,
   "app/auth/company.tsx": 1,
   "app/auth/invite.tsx": 3,
@@ -88,24 +91,10 @@ const NO_ACTION: Record<string, number> = {
   "features/lead/SourcePicker.tsx": 1,
   "features/payments/PaySheet.tsx": 1,
 };
-/** #4341 inventory: every screen «?» is words only — only shrinks (`help` with links, #4345) */
+/** #4341 inventory: screen «?» still words only — only shrinks (`help` with links, #4345).
+ *  «Моя подпись» is left: an estimate-zone screen (#5151 п.3 keeps off the estimate's files in this pass) */
 const HELP_NO_LINK: Record<string, number> = {
-  "app/(tabs)/triage.tsx": 1,
-  "app/catalog/index.tsx": 1,
-  "app/company/index.tsx": 1,
-  "app/company/payments.tsx": 1,
   "app/estimate/signature.tsx": 1,
-  "app/jobs.tsx": 1,
-  "app/money.tsx": 1,
-  "app/purchase-orders/index.tsx": 1,
-  "app/reports/index.tsx": 1,
-  "app/suppliers/index.tsx": 1,
-  "app/team.tsx": 1,
-  "features/comms/CommsScreen.tsx": 1,
-  "features/comms/MessagesScreen.tsx": 1,
-  "modules/gutters/list/MeasurementsScreen.tsx": 1,
-  "modules/gutters/prices/PricesScreen.tsx": 1,
-  "modules/gutters/settings/SettingsScreen.tsx": 1,
 };
 
 describe("the way out next to the trouble (DS §13.2, rule 33, #4341)", () => {
@@ -135,5 +124,7 @@ describe("a screen's «?» leads where it is set (DS Б7, rule 33, #4341)", () =
     expect(noAction(`<StatusNote tone="info">x</StatusNote>`)).toBe(0);
     expect(helpNoLink(`<Screen title="A" help={t("a")}>`)).toBe(1);
     expect(helpNoLink(`<ListScreen help={{ body: t("a"), to: [{ href: "/company" }] }}>`)).toBe(0);
+    expect(helpNoLink(`const help = useHelp(x ? "calls" : "messages"); <Screen help={help}>`)).toBe(0);
+    expect(helpNoLink(`const help = useHelp(x ? "calls" : "estimateSignature"); <Screen help={help}>`)).toBe(1);
   });
 });

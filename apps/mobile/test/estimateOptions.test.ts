@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CustomLine, CustomOption } from "@octo/estimating-engine";
-import { MAX_OPTIONS, cloneOption, nextOptionName, recommend, withoutOption } from "../src/features/estimateDoc";
+import { MAX_OPTIONS, cloneOption, nextOptionName, recommend, putOptionBack, withoutOption } from "../src/features/estimateDoc";
 
 // «Варианты для клиента» (DS §8.10, spec 39 §11.2.6): the copy, the name, «recommended», removing one
 const line = (o: Partial<CustomLine> & { id: string }): CustomLine => ({ name: o.id, group: "material", quantity: "1", unit: "ea", unitPriceCents: 1000, ...o });
@@ -71,5 +71,27 @@ describe("removing an option", () => {
   it("the last option stays", () => {
     const one = [opt("a", "Good")];
     expect(withoutOption(one, "a").options).toBe(one);
+  });
+});
+
+describe("putOptionBack — «Вернуть» of a deleted variant (code review of #5169)", () => {
+  const o = (id: string) => ({ id, name: id, lines: [] });
+  it("at its place; the chosen one stays chosen, though its number moved", () => {
+    const r = putOptionBack([o("b"), o("c")], o("a"), 0, "b", false)!;
+    expect([r.options.map((x) => x.id), r.cur]).toEqual([["a", "b", "c"], 1]);
+  });
+  it("it was the chosen one: chosen again", () => expect(putOptionBack([o("a"), o("c")], o("b"), 1, "c", true)?.cur).toBe(1));
+  it("another one recommended meanwhile: one mark only, on that one (the server takes one, estimate_options_one_recommended_idx)", () => {
+    const r = putOptionBack([{ ...o("a"), recommended: true }, o("c")], { ...o("b"), recommended: true }, 1, "a", false)!;
+    expect(r.options.filter((x) => x.recommended).map((x) => x.id)).toEqual(["a"]);
+    expect(putOptionBack([o("a")], { ...o("b"), recommended: true }, 1, "a", false)!.options[1]!.recommended).toBe(true);
+  });
+  it("its name taken meanwhile: a free one, never two alike for the client", () => {
+    const r = putOptionBack([{ ...o("b"), name: "good" }, { ...o("c"), name: "Best" }], { ...o("a"), name: "Good" }, 0, "b", false)!;
+    expect(new Set(r.options.map((x) => x.name.toLowerCase())).size).toBe(3);
+  });
+  it("there already, or three already — nothing", () => {
+    expect(putOptionBack([o("a")], o("a"), 0, "a", false)).toBeNull();
+    expect(putOptionBack([o("a"), o("b"), o("c")], o("d"), 0, "a", true)).toBeNull();
   });
 });

@@ -34,6 +34,7 @@ export function SelectField<K extends string>({
   disabled,
   field,
   labelAbove,
+  labelHeight,
   bare,
   onOpen,
   expanded,
@@ -60,6 +61,8 @@ export function SelectField<K extends string>({
   /** the label over the field, as a number field has it (a row of narrow fields, DS §8.3 «Кол-во · Ед. · Цена»); the
    *  field itself shows only the value */
   labelAbove?: boolean;
+  /** #5146: with `labelAbove` — the height of a neighbour's label that wrapped (`NumberField onLabelHeight`): the frames stay level */
+  labelHeight?: number;
   /** the field shows only its value and has no label of its own (the row names it: a part's count row «Elbow A · 75° ⌄ · − n +», DS §9б.2) —
    *  the label is still read aloud */
   bare?: boolean;
@@ -118,9 +121,11 @@ export function SelectField<K extends string>({
       {/* a form field's label is `caption` (DS §4.1: «Подписи полей форм — caption, а не micro»): one size with NumberField / TextField
           beside it in a row, so their frames stand on one line (#2426) */}
       {labelAbove && !bare ? (
-        <T v="caption" tone="mut" numberOfLines={1}>
-          {label}
-        </T>
+        <View style={{ minHeight: labelHeight, justifyContent: "flex-end" }}>
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {label}
+          </T>
+        </View>
       ) : null}
       <View ref={(n) => { ref.current = n; rowRef?.(n); }} collapsable={false}>
         <Press

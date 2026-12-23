@@ -228,7 +228,7 @@ export default function GutterPricesScreen() {
 
   // #3983 (#2125 п.10, #2600): what the screen is — under «?» in the header (DS §12.2), not a paragraph before the list; the column 560
   return (
-    <Screen title={t(k("title"))} back={back} subtitle={t("mod.gutters.title")} help={t(k("intro"))} form>
+    <Screen title={t(k("title"))} back={back} subtitle={t("mod.gutters.title")} help={{ body: t(k("intro")), to: { href: "/catalog", label: t("helpscr.to.catalog") } }} form>
       <View style={{ gap: space[4] }} testID="gpr-screen">
         {/* the screen's state — ONE banner, the most urgent (DS Б9, §15.3; #1426): off → read only; not staff → ask; missing → the
             number and «Создать позиции сразу»; all there → said once, with the sample prices still to set */}

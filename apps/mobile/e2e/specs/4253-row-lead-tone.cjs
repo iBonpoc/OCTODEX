@@ -1,6 +1,6 @@
 /**
  * e2e 4253 — a hint row's leading icon in a status tone (DS §8 «Тон ведущего значка», #4253). Every view.
- * - the showcase's hint row «Без цены в смете: 2» (`lead={{ icon: "warn", tone: "warn" }}`): the icon is drawn in the warn tone, not
+ * - the showcase's hint row «Нет цены в смете: 2» (`lead={{ icon: "warn", tone: "warn" }}`): the icon is drawn in the warn tone, not
  *   in the ink of the plain rows next to it; the circle under it stays the plain one (`surf2`) — same as a plain icon row;
  * - the row says its tone in words (rule 2): the title is there, the hint whole on at most 2 lines.
  * Finds things by testID; waits on what it checks.
@@ -27,6 +27,6 @@ exports.run = async (h) => {
   h.expect(warn.paint !== plain.paint, `the hint's icon is in its tone, not the ink of a plain row (${JSON.stringify({ warn, plain })})`);
   h.expect(warn.bg === plain.bg, `the circle stays the plain surf2 — no tone plate (${JSON.stringify({ warn, plain })})`);
   const said = await tid("showcase-row-warn").innerText();
-  h.expect(/Без цены в смете: 2/.test(said), `the tone in words — the title (${said})`);
+  h.expect(/Нет цены в смете: 2/.test(said), `the tone in words — the title (${said})`);
   await h.shot("hint-row");
 };

@@ -12,6 +12,7 @@ import {
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "./controls";
+import { FactLine } from "./factLine";
 import { Menu } from "./overlays";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import {
@@ -47,6 +48,9 @@ type BannerBase = {
   wordsInMenu?: boolean;
   /** #4403: a quiet word at the compact line's end, before «›» («1 из 2» — which of the lines the press opens) */
   count?: string;
+  /** #5146: the title in parts — «Нет цены: 1», «Нет себестоимости: 3»: where they do not fit in the line (375, a large text) the next
+   *  one takes a line of its own, a count is never cut with «…» (`FactLine`); `title` is what is said */
+  facts?: string[];
   testID?: string;
 };
 /** only an info banner may be closed; only info and warn may be put away by a decision (§15.3): the type says it */
@@ -80,6 +84,7 @@ export function Banner({
   compact = false,
   wordsInMenu = false,
   count,
+  facts,
   dismiss,
   onClose,
   closeLabel,
@@ -166,10 +171,12 @@ export function Banner({
   const box = {
     flexDirection: "row",
     alignItems: compact ? "center" : "flex-start",
-    gap: space[3],
+    // (the facts need the room: «Нет цены: 1 · себестоимости: 2» is one line on 375 too)
+    gap: facts ? space[2] : space[3],
     ...(compact
       ? {
           minHeight: size.hitMin,
+          ...(facts ? { paddingVertical: space[1] } : null),
           paddingLeft: space[3],
           paddingRight: space[1],
         }
@@ -184,7 +191,7 @@ export function Banner({
       <View testID={testID ? `${testID}-icon` : undefined}>
         <Icon
           name={statusIcon[tone]}
-          s={size.iconMd}
+          s={facts ? size.iconSm : size.iconMd}
           color={c.status[tone].text}
         />
       </View>
@@ -198,9 +205,13 @@ export function Banner({
         }
       >
         {unseen(toneWord)}
-        <T v="body" w="semibold" numberOfLines={compact ? 1 : undefined}>
-          {title}
-        </T>
+        {facts ? (
+          <FactLine facts={facts} said={title} v="body" w="semibold" />
+        ) : (
+          <T v="body" w="semibold" numberOfLines={compact ? 1 : undefined}>
+            {title}
+          </T>
+        )}
         {hint && compact ? unseen(hint) : null}
         {hint && !compact ? (
           <T v="caption" tone="mut">

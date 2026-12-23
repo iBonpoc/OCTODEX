@@ -220,6 +220,8 @@ export function ButtonsSection() {
             <GroupRow title={t("ds.btn.colC")} lead={{ icon: "note" }} chevron onPress={press} />
           </ListGroup>
           {/* the rare dangerous action — the last row of its own group, a red word (ActionRow inGroup) */}
+          {/* #5146: a row that leads on — «›», one look with the switch row above it */}
+          <ActionRow next label={t("est.row.openInCatalog")} onPress={press} />
           <ListGroup>
             <View testID="showcase-btn-column-danger">
               <ActionRow inGroup tone="acc" icon="plus" label={t("chg.ov.add")} onPress={press} />

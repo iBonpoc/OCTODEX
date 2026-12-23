@@ -156,6 +156,9 @@ export default function JobScreen() {
       setCreditOpen(true);
     }
   }, [creditOf, toastShown, db.creditNotes]);
+  // the one-press guard of the rest lets go once the job's invoices changed — billed, or taken back by «Вернуть»
+  const billed = db.invoices.filter((i) => i.jobId === id).length;
+  useEffect(() => setRestSent(false), [billed]);
   const [filter, setFilter] = useState<JobHistoryFilter>("all");
   const [noteText, setNoteText] = useState("");
   const [focusNote, setFocusNote] = useState(false);
@@ -306,10 +309,7 @@ export default function JobScreen() {
       toast.show(t("inv.overContract.screen"));
       return;
     }
-    toast.show(store.online ? t("job3.done.invoiced") : t("offline.queued"), () => {
-      setRestSent(false);
-      return undo();
-    });
+    toast.show(store.online ? t("job3.done.invoiced") : t("offline.queued"), undo);
   };
   const canSchedule = office && servable && j.status !== "done";
   const schedule = () => router.push(`/job/schedule?jobId=${j.id}`);
@@ -494,7 +494,7 @@ export default function JobScreen() {
                 <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
                 {type}
                 {tags}
-                <ServiceCategoryRow group onOpen={() => leaveInfo(() => setPick("dir"))} value={j.serviceCategoryId} readOnly={foreign || !canChangeJobCategory(store.role)} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
+                <ServiceCategoryRow group value={j.serviceCategoryId} readOnly={foreign || !canChangeJobCategory(store.role)} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} onOpen={() => leaveInfo(() => setPick("dir"))} />
               </ListGroup>
             )}
           />

@@ -1,5 +1,5 @@
 import { seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
@@ -80,6 +80,9 @@ export function ContractStatement({
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
   const job = db.jobs.find((j) => j.id === jobId);
+  // the one-press guard of «Выставить остаток» lets go once the job's invoices changed — billed, or taken back by «Вернуть»
+  const billed = db.invoices.filter((i) => i.jobId === jobId).length;
+  useEffect(() => setBalanceSent(false), [billed]);
   // #4986 PR-3: another person's deal of a salesman — its contract, invoices and parts are not his (no sums, nothing to bill); #5093: nor the tech's
   if (!job || !seesJobMoney(db, store.role, jobId)) return null;
   const invoices = db.invoices.filter((i) => i.jobId === jobId).sort((a, b) => (a.sentAt ?? a.dueDate).localeCompare(b.sentAt ?? b.dueDate));
@@ -103,8 +106,7 @@ export function ContractStatement({
   // остаток» before the screen redraws is not a second invoice and does not replace the first one's «Отменить» (rule 5)
   const issue = (kind: "progress" | "final", amount: number, name: string) => {
     const undo = store.issueInvoice(jobId, kind, amount, name);
-    // «Вернуть» frees the button that billed the rest
-    if (undo) toast.show(q(t("inv.issued")), () => { setBalanceSent(false); return undo(); });
+    if (undo) toast.show(q(t("inv.issued")), undo);
     else toast.show(t("inv.overContract.screen"));
     return !!undo;
   };

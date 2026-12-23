@@ -47,6 +47,16 @@ describe("«?» — next to its words, with the way to where it is set (DS Б7)"
     for (const [f, n] of Object.entries(found)) expect(n, `${f}: a «?» among the header's actions — put it right after its words (DS Б7)`).toBeLessThanOrEqual(LEGACY_CORNER[f] ?? 0);
     for (const [f, n] of Object.entries(LEGACY_CORNER)) expect(found[f] ?? 0, `${f}: fewer «?» in the corner now — lower LEGACY_CORNER to ${found[f] ?? 0}`).toBe(n);
   });
+  it("#5146: «?» right after the words — a title that takes the rest of the row (`flex: 1`) pushes it to the far side", () => {
+    for (const f of files) {
+      const lines = readFileSync(f, "utf8").split("\n");
+      lines.forEach((l, i) => {
+        if (!/<HelpButton\b/.test(l)) return;
+        const before = lines.slice(Math.max(0, i - 4), i).join("\n");
+        expect(before, `${relative(ROOT, f)}:${i + 1}: the title before «?» must not stretch`).not.toMatch(/<T [^>]*style=\{\{ flex: 1 \}\}/);
+      });
+    }
+  });
   it("the way to a setting is a link (`to`), never the old words «Где настроить» (`where`)", () => {
     const src = readFileSync(join(ROOT, "ui", "overlays.tsx"), "utf8");
     expect(src).toMatch(/to\?: \{ href: Href; label\?: string \}/);

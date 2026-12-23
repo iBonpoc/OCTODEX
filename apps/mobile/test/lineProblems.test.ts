@@ -1,13 +1,13 @@
 import { lineMarks } from "../src/features/estimateDoc";
 /**
  * #4403: which lines of the editor are marked and counted — the chip, the banners and the «next» step read this one rule.
- * «Без цены» = a line the client sees priced $0; «Нет себестоимости» = a counted line with no cost, only for who sees costs;
+ * «Без цены» = a line the client sees priced $0; «Нет себестоимости» = a line with no cost, only for who sees costs;
  * quantity 0 is not a problem (the line never reaches the client).
  */
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
 import type { EstimateDoc } from "../src/data/types";
-import { docProblems, marksBeside, nextProblem, lineProblems } from "../src/features/estimate/lineProblems";
+import { docProblems, marksBeside, nextProblem, lineProblems, problemQueue, type LineProblem } from "../src/features/estimate/lineProblems";
 
 const line = (id: string, x: Partial<CustomLine> = {}) => ({ id, group: "material", name: id, quantity: "10", unit: "ft", unitPriceCents: 500, unitCostCents: 300, ...x }) as CustomLine;
 const doc = (...options: CustomLine[][]) => ({ options: options.map((lines, i) => ({ id: `o${i}`, name: "", lines })) }) as unknown as EstimateDoc;
@@ -31,29 +31,36 @@ describe("unit:lineProblems — the lines marked in the editor (#4403)", () => {
     expect(lineProblems(line("t", { unitCostCents: undefined }), { costsVisible: true, clientScreen: true })).toEqual([]);
     expect(lineProblems(line("p", { unitPriceCents: 0 }), { costsVisible: false })).toEqual(["noPrice"]);
   });
-  it("an add-on the client has not taken has no cost problem", () => {
-    expect(lineProblems(line("o", { unitCostCents: undefined, optional: true, selected: false }), own)).toEqual([]);
-    expect(lineProblems(line("o", { unitCostCents: undefined, optional: true, selected: true }), own)).toEqual(["noCost"]);
+  it("#5146: an add-on the client has not taken has a cost to fill too — every line says its profit", () => {
+    expect(lineProblems(line("o", { unitCostCents: undefined, optional: true, selected: false }), own)).toEqual(["noCost"]);
   });
+  it("a discount row (a price below zero) asks for no cost — the engine counts it as $0 (#5156)", () => expect(lineProblems(line("d", { unitPriceCents: -500, unitCostCents: undefined }), own)).toEqual([]));
+  it("$0 written as the cost is a cost, not «нет себестоимости»", () => expect(lineProblems(line("f", { unitCostCents: 0 }), own)).toEqual([]));
   it("docProblems: every option, in the order of the document, with the option's place", () => {
     const d = doc([line("a"), line("b", { unitPriceCents: 0 })], [line("c", { unitCostCents: undefined }), line("d", { unitPriceCents: 0 })]);
     const r = docProblems(d, own);
     expect(r.noPrice).toEqual([{ lineId: "b", optionId: "o0", optionIndex: 0 }, { lineId: "d", optionId: "o1", optionIndex: 1 }]);
     expect(r.noCost.map((x) => x.lineId)).toEqual(["c"]);
   });
-  it("nextProblem: by id in the document order — a fixed line does not make the step skip the next one (crm-review)", () => {
-    const pl = (id: string) => ({ lineId: id, optionId: "o0", optionIndex: 0 });
+  it("#5146 problemQueue: the lines with no price first (they stop the send), then no cost only; a line with neither stands once", () => {
+    const d = doc([line("a", { unitCostCents: undefined }), line("b", { unitPriceCents: 0, unitCostCents: undefined }), line("c"), line("d", { unitPriceCents: 0 })]);
+    expect(problemQueue(docProblems(d, own)).map((x) => [x.lineId, x.kind])).toEqual([["b", "noPrice"], ["d", "noPrice"], ["a", "noCost"]]);
+    expect(problemQueue(docProblems(d, { costsVisible: false })).map((x) => x.lineId)).toEqual(["b", "d"]);
+  });
+  it("nextProblem: the next after the last shown — a fixed line does not make the step skip the next one (crm-review)", () => {
+    const st = (id: string, kind: LineProblem = "noPrice") => ({ lineId: id, optionId: "o0", optionIndex: 0, kind });
     const order = ["a", "b", "c", "d"];
     expect(nextProblem([], null, order)).toBeNull();
-    expect(nextProblem([pl("a"), pl("b"), pl("c")], null, order)).toEqual({ line: pl("a"), place: 1 });
-    // A shown and fixed: the list is [B, C] — the next is B (by place it was C), «1 из 2»
-    expect(nextProblem([pl("b"), pl("c")], "a", order)).toEqual({ line: pl("b"), place: 1 });
-    // B shown, not fixed: the next is C, «2 из 3»
-    expect(nextProblem([pl("a"), pl("b"), pl("c")], "b", order)).toEqual({ line: pl("c"), place: 3 });
+    expect(nextProblem([st("a"), st("b"), st("c")], null, order)).toEqual(st("a"));
+    // A shown and fixed: the queue is [B, C] — the next is B (by place it was C)
+    expect(nextProblem([st("b"), st("c")], st("a"), order)).toEqual(st("b"));
+    expect(nextProblem([st("a"), st("b"), st("c")], st("b"), order)).toEqual(st("c"));
+    // after the last unpriced line — the first with no cost, though it stands above in the document
+    expect(nextProblem([st("c"), st("a", "noCost")], st("c"), order)).toEqual(st("a", "noCost"));
     // the last shown: round to the first
-    expect(nextProblem([pl("a"), pl("c")], "c", order)).toEqual({ line: pl("a"), place: 1 });
+    expect(nextProblem([st("b"), st("a", "noCost")], st("a", "noCost"), order)).toEqual(st("b"));
     // the shown line was deleted (not in the document): from the first
-    expect(nextProblem([pl("b")], "zz", order)).toEqual({ line: pl("b"), place: 1 });
+    expect(nextProblem([st("b")], st("zz"), order)).toEqual(st("b"));
   });
   it("#4415: a line from a measurement at $0 — «Без цены» once (the row's chip), the module's other marks stay", () => {
     const fromModule = line("m", { unitPriceCents: 0, source: { module: "gutters", key: "k.outlet", noPrice: true } });
