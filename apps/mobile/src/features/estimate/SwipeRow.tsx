@@ -148,6 +148,9 @@ export function SwipeRow({
       onSwipeableCloseStartDrag={swipes.touched}
       onSwipeableWillOpen={() => {
         swipes.touched();
+        // #5146 п.2: the person opened the row again — a new press is meant. `onSwipeableClose` never comes when a new drag
+        // cuts the closing spring short, and the buttons stayed dead until the row was closed by hand
+        lock.release();
         if (ref.current) swipes.opened(ref.current);
       }}
       onSwipeableClose={() => {
