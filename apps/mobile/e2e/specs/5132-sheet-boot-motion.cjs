@@ -91,9 +91,10 @@ exports.run = async (h, { BASE }) => {
   await frames();
   await watch("sheet-panel");
   const size = p.viewportSize();
+  const wasWide = (await p.getByTestId("sheet-panel").boundingBox()).width;
   await p.setViewportSize({ width: phone ? 900 : 390, height: size.height });
-  await p.waitForTimeout(700);
-  const kept = await p.evaluate(() => ((window.__in.stop = true), window.__in.f.map((x) => x.o)));
+  await p.waitForFunction((w) => document.querySelector('[data-testid="sheet-panel"]').getBoundingClientRect().width !== w, wasWide, { timeout: 5000 });
+  const kept = (await frames()).map((x) => x.o);
   h.expect(kept.length > 0 && kept.every((o) => o === 1), `the open sheet stays whole across 820 (${kept.filter((o) => o !== 1).slice(0, 8)})`);
   await p.setViewportSize(size);
   await vis("sheet-close").click();
