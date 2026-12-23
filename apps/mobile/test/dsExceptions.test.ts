@@ -7,6 +7,7 @@
  * number of the task that holds the founder's «да». A `// ds-allow` in the app must carry its reason and that number too.
  * After an exception is removed: `GEN=1 npx vitest run test/dsExceptions.test.ts` rewrites the debt (it never adds).
  */
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
@@ -19,7 +20,8 @@ const FILE = join(__dirname, "dsExceptions.json");
 /** the guards of the view and their lists of exceptions */
 const LISTS: Record<string, string[]> = {
   "designSystem.test.ts": ["RULE29_MODAL", "RULE29_STYLED_PRESS", "UI_OWN_STYLED_PRESS", "PENDING", "LISTCARD_LEFT", "ALLOWED", "SUBMIT_ROWS", "DEBT", "BUTTON_COLUMNS_LEFT"],
-  "choiceControls.test.ts": ["CHECKED_ALLOWED", "CHECKED_LEGACY", "TOGGLE_LEGACY"],
+  "choiceControls.test.ts": ["CHECKED_ALLOWED", "CHECKED_LEGACY", "TOGGLE_LEGACY", "PLACES"],
+  "brandGuard.test.ts": ["PLACES"],
   "chipsLabel.test.ts": ["NOWRAP_CHOICE", "LEGACY_MAX"],
   "nestedRadius.test.ts": ["FIXED_LEFT", "ALLOWED", "MODULE_LEFT"],
   "radiusRoles.test.ts": ["NOT_YET", "BY_NAME"],
@@ -31,10 +33,10 @@ const LISTS: Record<string, string[]> = {
   "solutionNear.test.ts": ["NO_ACTION", "HELP_NO_LINK"],
 };
 /** a list with such a name in those files is an exception list: it must stand in `LISTS` */
-const LOOKS_LIKE_A_LIST = /(^|_)(ALLOWED|LEFT|LEGACY|EXEMPT|DEBT|PENDING|EXCEPTIONS)($|_)|^(NOT_YET|NO_[A-Z]+)$/;
+const LOOKS_LIKE_A_LIST = /(^|_)(ALLOWED|LEFT|LEGACY|EXEMPT|DEBT|PENDING|EXCEPTIONS|PLACES)($|_)|^(NOT_YET|NO_[A-Z]+)$/;
 const WHITELIST = "e2e/layoutWhitelist.json";
 /** the debt of 23.12.2026: lower it with the debt, never raise it — a new exception goes to `approved` */
-const DEBT_MAX = 389;
+const DEBT_MAX = 401;
 
 type Counts = Record<string, Record<string, number>>;
 interface Approved { list: string; key: string; count?: number; reason: string; task: number }
@@ -89,6 +91,8 @@ function read(): { now: Counts; unlisted: string[] } {
       ts.forEachChild(n, walk);
     };
     walk(src);
+    // a line added after the declaration would not be seen: the list is written where it stands, nowhere else
+    for (const name of names) if (new RegExp(`\\b${name}(\\[[^\\]]*\\]\\s*=[^=]|\\.(add|push|set|unshift|splice)\\()`).test(src.text)) unlisted.push(`${file}:${name} is changed after it is declared`);
     for (const name of names) if (!found.has(name)) unlisted.push(`${file}:${name} is gone — take it out of LISTS`);
   }
   const white = JSON.parse(readFileSync(join(APP, WHITELIST), "utf8")) as { kind: string; testId: string }[];
@@ -135,14 +139,28 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
       Object.entries(keys).filter(([key, n]) => (now[list]?.[key] ?? 0) < n).map(([key, n]) => `${list} «${key}»: ${now[list]?.[key] ?? 0} < ${n}`),
     );
     expect(stale, "removed an exception — GEN=1 npx vitest run test/dsExceptions.test.ts, and lower DEBT_MAX").toEqual([]);
-    expect(size(debt)).toBeLessThanOrEqual(DEBT_MAX);
+    expect(size(debt), "the debt and DEBT_MAX go down together").toBe(DEBT_MAX);
   });
 
-  it("a `ds-allow` carries its reason and the task with the approval: `// ds-allow: <why> (#N)`", () => {
-    const bad = sources(join(APP, "src")).flatMap((f) =>
-      readFileSync(f, "utf8").split("\n").flatMap((l, i) => (l.includes("ds-allow") && !/ds-allow: \S.*\(#\d+\)/.test(l) ? [`${relative(APP, f)}:${i + 1}`] : [])),
-    );
+  it("a `ds-allow` carries its reason and task — `// ds-allow: <why> (#N)` — and stands in `approved` (list «ds-allow», key — the file)", () => {
+    const bad = sources(join(APP, "src")).flatMap((f) => {
+      const file = relative(APP, f).split("\\").join("/");
+      const lines = readFileSync(f, "utf8").split("\n").filter((l) => l.includes("ds-allow"));
+      const unsigned = lines.filter((l) => !/ds-allow: \S.*\(#\d+\)/.test(l)).length;
+      return unsigned || lines.length > allowed("ds-allow", file) ? [`${file}: ${lines.length} ds-allow, ${unsigned} unsigned, approved ${allowed("ds-allow", file)}`] : [];
+    });
     expect(bad).toEqual([]);
+  });
+
+  it("the debt never gains a line against origin/main (a swap of one for another is an exception too)", () => {
+    let base: { debt: Counts };
+    try {
+      base = JSON.parse(execFileSync("git", ["show", "origin/main:apps/mobile/test/dsExceptions.json"], { cwd: APP, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+    } catch {
+      return; // no origin/main here, or the file is new: DEBT_MAX holds
+    }
+    const grown = Object.entries(debt).flatMap(([list, keys]) => Object.entries(keys).filter(([key, n]) => n > (base.debt[list]?.[key] ?? 0)).map(([key]) => `${list} «${key}»`));
+    expect(grown).toEqual([]);
   });
 
   it("every exception written in DS §8.0 names a task", () => {

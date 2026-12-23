@@ -290,6 +290,20 @@
     },
     "chipsLabel.test.ts:LEGACY_MAX": {
       "max": 41
+    },
+    "choiceControls.test.ts:PLACES": {
+      "PctUsdField": 1,
+      "OptionTiles": 3
+    },
+    "brandGuard.test.ts:PLACES": {
+      "ui/brand.tsx": 1,
+      "features/boot.tsx": 1,
+      "ui/emptyStates.tsx": 1,
+      "app/auth/company.tsx": 1,
+      "app/settings/index.tsx": 1,
+      "nav/SideNav.tsx": 1,
+      "features/showcase/Brand.tsx": 1,
+      "features/showcase/registry.ts": 1
     }
   },
   "approved": []
