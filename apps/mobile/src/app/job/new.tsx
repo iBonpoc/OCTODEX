@@ -1,5 +1,6 @@
+import { startAllowed } from "@/features/schedule";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { haptics } from "@/ui/haptics";
@@ -7,6 +8,7 @@ import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ID } from "@/data/types";
 import { DocLanguageField } from "@/features/client/DocLanguageField";
+import { useNewClientMatch } from "@/features/client/useNewClientMatch";
 import { useI18n, type DictKey, type DocLang } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { Labeled } from "@/features/fields";
@@ -72,7 +74,10 @@ export default function NewJob() {
   const typed = [name, phone, email, address, city, title, description].some((x) => x.trim().length > 0);
   const dirty = !saved && (typed || customerId !== preset?.id || (customerId === NEW && !!lang) || !!jobTypeId || !!categoryId || when === "date");
   // #4661 PR-3: the question's «Сохранить» is this form's own «Создать» (a missing field — the form stays)
-  const guard = useLeaveGuard({ dirty, back, save: () => save() });
+  const guard = useLeaveGuard({ dirty, back, save: () => void save() });
+  // #5119: a client typed here who may be there already is asked about first (as «＋ Клиент»); one press — one question, one job
+  const match = useNewClientMatch();
+  const busy = useRef(false);
 
   const newClient = customerId === NEW;
   const newAddress = newClient || propertyId === NEW;
@@ -102,14 +107,34 @@ export default function NewJob() {
   const dateOk = when === "later" || !f.past;
   const ok = clientOk && addressOk && titleOk && dateOk && !saved;
 
-  const save = () => {
-    if (!ok) return;
+  const save = async () => {
+    if (!ok || busy.current) return;
+    busy.current = true;
+    // closed, or nothing may be made for him (said): nothing is written and the form stays as it was
+    const answer = newClient ? await match.ask({ names: [name.trim()], phones: [phone.trim()], emails: [email.trim()], address: address.trim(), city: city.trim() }, true) : undefined;
+    if (answer?.go === "no") {
+      busy.current = false;
+      return;
+    }
+    // the question may have stood long (his card was looked at): a time that has passed meanwhile is never booked — all goes back
+    if (dating && when === "date" && !startAllowed(f.value.start)) {
+      if (answer?.go === "same") answer.undo?.();
+      toast.show(t("lead.book.past"));
+      busy.current = false;
+      return;
+    }
+    // `busy` stays: a second press before the screen knows it is saved makes no second job
     setSaved(true);
     haptics.success();
     const undos: GuardedUndo[] = [];
     let cid = client?.id;
     let pid = newAddress ? undefined : (propertyId as ID);
-    if (newClient) {
+    if (answer?.go === "same") {
+      // «Тот же клиент»: the job is his. Kept here, not in the form: after «Вернуть» the form must not hold an address that is gone
+      if (answer.undo) undos.push(answer.undo);
+      cid = answer.customerId;
+      pid = answer.propertyId;
+    } else if (newClient) {
       const sourceId = db.sources.find((x) => x.active && x.name === "Referral")?.id ?? db.sources[0]?.id ?? "";
       // #5046: a picked language goes with the client (add_customer takes it)
       const r = store.addCustomer({ name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, sourceId, address: address.trim(), city: city.trim(), ...(lang ? { language: lang } : {}) });
@@ -131,6 +156,7 @@ export default function NewJob() {
         setNotifyId(null);
         setCreatedId(null);
         setSaved(false);
+        busy.current = false;
         router.replace("/job/new");
       });
     if (dating && when === "date") {
@@ -252,7 +278,7 @@ export default function NewJob() {
       )}
 
       {missing ? <StatusChip status="neutral" label={t(missing)} soft /> : null}
-      <Button label={t("job3.new.create")} icon="check" variant="primary" full disabled={!ok} onPress={save} />
+      <Button label={t("job3.new.create")} icon="check" variant="primary" full disabled={!ok} onPress={() => void save()} />
 
       <Sheet visible={picker} onClose={() => setPicker(false)} title={t("job3.new.pick")}>
         <View style={{ gap: space[3] }}>
@@ -289,6 +315,7 @@ export default function NewJob() {
           </SheetScroll>
         </View>
       </Sheet>
+      {match.sheet}
       <NotifySheet
         visitId={notifyId}
         onClose={() => {
