@@ -135,6 +135,9 @@ export interface MeasuredDownspout {
    * writes it only when it differs). Elbows and labor do not depend on it
    */
   story?: number;
+  /** #5149: onto the lower roof (`bottom` lower_roof) — the storey whose roof it lands on: its length is down to there; none (an old drawing, not
+   *  known) — the 1st storey's, as before */
+  roofStory?: number;
   /**
    * The elbows are bent on site (`field`) or ready-made (`ready`) — one for the whole downspout (spec 33-gutters-consumption §2.1).
    * Unset: `bendOf` decides (a plain rectangular one with no elbows of its own is bent on site). Old phones do not know it.
@@ -663,10 +666,18 @@ class Acc {
 /** Downspout length (inches) by the rules. */
 export function downspoutLengthIn(ds: MeasuredDownspout, story: number, rules: GutterRules): number {
   if (ds.heightIn !== undefined) return ds.heightIn + rules.dsExtensionIn;
-  story = dsStoryOf(ds, story);
-  // onto the lower roof: from this eave down to the roof one story below
-  const stories = ds.bottom.kind === "lower_roof" ? Math.max(story - 1, 0) : story;
-  return stories * rules.storyHeightIn + rules.dsExtensionIn;
+  return dsStoriesDown(ds, dsStoryOf(ds, story)) * rules.storyHeightIn + rules.dsExtensionIn;
+}
+
+/** onto a lower roof (#5149): the storey whose roof it lands on — said on the drawing (`roofStory`), else the 1st, as it was always counted */
+export function roofStoryOf(ds: Pick<MeasuredDownspout, "roofStory">, story: number): number {
+  const r = ds.roofStory;
+  return typeof r === "number" && Number.isInteger(r) && r >= 1 && r < story ? r : Math.min(1, story);
+}
+
+/** how many storeys a downspout from storey `story` goes down: to the ground — all of them, onto a lower roof — down to that roof */
+export function dsStoriesDown(ds: Pick<MeasuredDownspout, "roofStory"> & { bottom?: Pick<MeasuredDownspout["bottom"], "kind"> }, story: number): number {
+  return ds.bottom?.kind === "lower_roof" ? story - roofStoryOf(ds, story) : story;
 }
 
 /** a downspout's storey: its own (G2) when it is a whole number 1…4, else its gutter's */

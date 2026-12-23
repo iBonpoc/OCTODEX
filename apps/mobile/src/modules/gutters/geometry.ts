@@ -181,6 +181,20 @@ export function houseSides(d: Pick<Drawing, "runs">): (r: DrawnRun) => "L" | "R"
   return (r) => r.houseSide ?? auto.get(r.id) ?? "R";
 }
 
+/**
+ * #5149: the corners of an OPEN line are outside or inside only by the side the house is on, and two walls do not say that side: round the
+ * house's corner and in the valley of two roofs they are drawn the same. The program takes the outside one; it is shown and turned over by one
+ * press. «out» / «in» — what is counted now; null — no corner, corners of both kinds, or a closed line (its shape says the side).
+ */
+export function openLineCorners(d: Pick<Drawing, "runs">, runId: string): "out" | "in" | null {
+  const ids = chainOf(d, runId);
+  const runs = d.runs.filter((r) => ids.has(r.id));
+  const ends = runs.flatMap((r) => [r.a, r.b]);
+  if (!ends.some((p) => ends.filter((q) => dist(p, q) <= 1).length === 1)) return null;
+  const outward = new Set(findCorners(d).filter((c) => ids.has(c.runs[0].id)).map((c) => !!c.outward));
+  return outward.size === 1 ? (outward.has(true) ? "out" : "in") : null;
+}
+
 /** twice the signed area of a polygon (shoelace); > 0 — its inside is on the left of the walk (the same `cross` as above) */
 function signedArea(ps: readonly P[]): number {
   let s = 0;

@@ -1,7 +1,7 @@
 /**
  * e2e 391 — #4156 (founder 10.12: «если я нажал на гаттерс и я нажимаю кнопку этажности, то он должен меняться»; it replaces #1608),
  * before it #1569 (founder 14.11: «переключал этажи 1 → 4 → 1 — высветило „водостоков стало пять“, не понял почему»). A corner of two
- * short gutters has one automatic downspout; the gutter just drawn stays picked, and the story button goes 1 → 2 → 3 → 4 → 1: both
+ * short gutters has one automatic downspout; a gutter is pressed, and the story button goes 1 → 2 → 3 → 4 → 1: both
  * gutters of the corner go together, no downspout comes or goes, one toast «Этаж N · gutter: 2» that grows (no «Downspout стало»);
  * the series is one «Назад»; «Вернуть» takes a press back. Nothing picked — «Эт» is the storey of the next lines (a toast says so):
  * a gutter drawn with the button on 2 is on story 2.
@@ -45,9 +45,13 @@ exports.run = async (h) => {
   await waitStored((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === 2, KEY, "two gutters");
   await dsCount(1, "a corner of two gutters has ONE downspout");
 
-  // #4156 (founder 10.12; it replaces #1608): the story button four times with the gutter just drawn picked — it and the gutter joined to it
+  // #4156 (founder 10.12; it replaces #1608): the story button four times with a gutter pressed — it and the gutter joined to it
   // by the corner go 2 → 3 → 4 → 1 together, the button says the picked one's storey, the one downspout stays; one toast that grows
   h.expect((await tid("draw-selected").count()) === 1, "the gutter just drawn is picked");
+  // #5149: drawn, not pressed — «Эт» would be the storey of the next lines (e2e 5149-gutters-draw-bugs С2); the founder's «если я нажал на
+  // гаттерс» is a press: the first gutter is tapped
+  const first = await svg().locator('[id^="face-"]').first().boundingBox();
+  await p.mouse.click(first.x + first.width * 0.4, first.y + first.height / 2);
   const story = tid("draw-story").getByRole("button");
   const runs = () => els().then((xs) => xs.filter((e) => e.kind === "run"));
   const runsOn = (n, what) => waitStored(([k, want]) => { const r = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run"); return r.length >= 2 && r.slice(0, 2).every((e) => Number(e.attrs?.story ?? 1) === want); }, [KEY, n], what);

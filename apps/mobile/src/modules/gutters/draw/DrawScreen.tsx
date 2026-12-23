@@ -110,7 +110,7 @@ import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estim
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
-import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../geometry";
+import { cornerChoiceOf, cornerCut, findCorners, capSide, chainOf, houseSides, openLineCorners, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import { localUndo, type GuardedUndo } from "@/data/undo";
 import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
@@ -299,6 +299,9 @@ function DrawCanvas() {
   const [planSource, setPlanSource] = useState(false);
   /** the gutter just drawn: its length by hand at once (просьба основателя 08.11) */
   const [quickRun, setQuickRun] = useState<string | null>(null);
+  /** #5149: the gutter picked by being drawn, not by a tap: «Эт» after it is the storey of the next lines (the founder's «если я нажал на
+   *  гаттерс» #4156 is a press); a tap on it, a drag of it or its window — and it is picked as any other */
+  const [drawnPick, setDrawnPick] = useState<string | null>(null);
   // #3919: the unit picked in a length window — the next length windows of this canvas open in it; leaving the canvas (or another
   // measurement) gives the company's format back; never stored (the unit's setting is the company's)
   const [lenUnit, setLenUnit] = useState<LenUnit | null>(null);
@@ -643,6 +646,8 @@ function DrawCanvas() {
   }, [settled]);
   /** a stroke just ended and no finger has touched down since: on the web the lift of a drag is also a tap on the spot — not a tap on an end cap (it turned the new line's face, #854) */
   const liftTap = useRef(false);
+  /** the touch drew a gutter: its lift is not a tap (#5149) */
+  const strokeTap = useRef(false);
   /** what the line being drawn is held by (`drawSnap`): a tick on entering a snap, none while it stays */
   const lineSnap = useRef<string | null>(null);
   // where the finger touched down: the pan activates only after it has moved a little
@@ -897,23 +902,30 @@ function DrawCanvas() {
           }
         }
         liftTap.current = true;
+        setDrawnPick(null);
         return;
       }
       // a line drawn over a gutter from one end to the other makes no second gutter on it (#1256): say so
+      let refused = false;
       if (next === d && g.kind === "line") {
         const b = endByKey(g.a, plan(...pt(e)), endKey ?? null);
         const why = e.canceled ? null : lineRefused(d, g.a, b, Number(cur.current.story) || 1, tolIn());
         if (why) {
           haptics.warning();
           toast.show(t(why === "dup" ? "mod.gutters.draw.dupRun" : "mod.gutters.draw.overlapRun"));
+          refused = true;
         }
       }
+      // #5149: on the web the lift of a quick stroke is a tap on the spot too — on another gutter's length it opened THAT gutter's window over the
+      // new one's, and the digits went to it. A stroke that drew a gutter (or was refused) is never that tap
+      strokeTap.current = next !== d || refused;
       if (next !== d) {
         commit(next, d);
         // a new gutter, or one that grew straight on from its free end (founder 09.11): its length sheet
         const grown = next.runs.length === d.runs.length ? next.runs.find((r, i) => r !== d.runs[i])?.id : undefined;
         const got = next.runs.some((r) => r.id === id) ? id : grown;
         setSelected(got ?? id);
+        setDrawnPick(got ?? null);
         if (got) setQuickRun(got);
         quickGrew.current = !!grown && got === grown;
       }
@@ -925,10 +937,13 @@ function DrawCanvas() {
     simultaneousWith: [canvas.pinch, canvas.pan, canvas.rot],
     onBegin: () => {
       liftTap.current = false;
+      strokeTap.current = false;
     },
     onActivate: (e) => {
       dropSheetTimer(); // a tap after a downspout was put: its sheet does not open over what the tap does
       if (Date.now() - canvas.multiAt.current < MULTI_TAP_MS) { lastTap.current = null; return; } // the fingers of a pinch / two-finger pan lifting are not a tap (a pinch that ended over a length label opened its sheet)
+      if (strokeTap.current) { lastTap.current = null; return; }
+      setDrawnPick(null); // a tap is the person's own pick
       if (!holdIsTap(hold.current)) return; // a touch that picked something up (a hold) is not a tap: the release does not flip a cap or open a menu (#1272)
       const { drawing: d, tool: tl } = cur.current;
       const p = plan(...pt(e));
@@ -1529,6 +1544,7 @@ function DrawCanvas() {
   };
   /** a series of «Эт» on one picked thing (#4156): the drawing before the first press, the drawing after the last, its toast */
   const storySeries = useRef<{ id: string; before: Drawing; after: Drawing; toast: number } | null>(null);
+  useEffect(() => { if (sheet) setDrawnPick(null); }, [sheet]);
   // «Эт» (#4156, founder 10.12; it replaces #1608): a picked gutter — it and its chain through corners go one storey up (1→2→3→4→1);
   // a picked downspout — its own «Этаж» (the key goes when it is its gutter's). Presses in a row on the same thing are ONE step of «Назад»
   // and one toast «Этаж N · Вернуть» that takes the whole series back; the series ends when the pick changes, the toast is gone or another
@@ -1536,7 +1552,7 @@ function DrawCanvas() {
   // the storey of the next lines only, said by a toast with no «Вернуть» (nothing on the drawing changed — rule 5 is not about it).
   /** what «Эт» shows (#4156): the storey of the picked gutter or downspout, else of the next lines — and says which (design-review (д)) */
   const storyShown: { n: Story; say: DictKey } = (() => {
-    const r = sel && "a" in sel && !capPicked ? sel : undefined;
+    const r = sel && "a" in sel && !capPicked && sel.id !== drawnPick ? sel : undefined;
     if (r) return { n: storyOf(r.attrs.story), say: "mod.gutters.draw.storyPickedRun" };
     const s = sel && !("a" in sel) ? sel : undefined;
     if (s) return { n: storyOf(dsStoryShown(s, storyOf(drawing.runs.find((x) => x.id === s.runId)?.attrs.story))), say: "mod.gutters.draw.storyPickedDs" };
@@ -1545,13 +1561,14 @@ function DrawCanvas() {
   const nextStory = () => {
     const d = cur.current.drawing;
     const id = cur.current.selected;
-    const run = id && !capPicked ? d.runs.find((r) => r.id === id) : undefined;
+    const drawn = !!id && !capPicked && id === drawnPick;
+    const run = id && !capPicked && !drawn ? d.runs.find((r) => r.id === id) : undefined;
     const ds = id && !run && !capPicked ? d.downspouts.find((s) => s.id === id) : undefined;
     if (!run && !ds) {
       const n = nextStoryOf(story);
       setStoryN(n);
       storySeries.current = null;
-      const what = cur.current.pickedCorner ? "mod.gutters.draw.storyNewNotCorner" : capPicked ? "mod.gutters.draw.storyNewNotCap" : "mod.gutters.draw.storyNew";
+      const what = cur.current.pickedCorner ? "mod.gutters.draw.storyNewNotCorner" : capPicked ? "mod.gutters.draw.storyNewNotCap" : drawn ? "mod.gutters.draw.storyNewNotDrawn" : "mod.gutters.draw.storyNew";
       toast.show(t(what, { n }));
       return;
     }
@@ -2016,6 +2033,14 @@ function DrawCanvas() {
   // #4874 (rule 33: the fix next to the finding): «Нет downspout — воде некуда уйти» too — its row on «Проверка чертежа» picks the chain's gutter
   // and shows the place, the plate under it «Поставить downspout» puts them as the company's rule wants (the same `loadChain`, one «Назад»)
   const loadable = useMemo(() => (selected && canSave ? hints.find((h) => (h.code === "ds_load" || h.code === "no_ds") && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
+  /** the corner of the picked gutter's open line: which side the program counts (`openLineCorners`) */
+  const openCorner = useMemo(() => {
+    const kind = selected && canSave && !capPicked && settled.runs.some((r) => r.id === selected) ? openLineCorners(settled, selected) : null;
+    const line = kind && chainOf(settled, selected!);
+    const all = line ? findCorners(settled).filter((c) => line.has(c.runs[0].id)) : [];
+    const f = all.find((c) => c.runs.some((r) => r.id === selected)) ?? all[0];
+    return kind && f ? { id: f.id, kind, text: t("mod.gutters.draw.openCorner", { kind: t(`mod.gutters.attr.ck.${kind}`) }) } : null;
+  }, [selected, canSave, capPicked, settled, t]);
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
   const loadNow = () => {
     if (!loadable) return;
@@ -2394,7 +2419,13 @@ function DrawCanvas() {
                 <PlateStat icon="plus" text={t("mod.gutters.check.ds_loadPut")} />
               </SummaryPlate>
             ) : null}
-            
+            {/* #5149: an open line does not say which side the house is on — what its corner is counted as is in sight, a press opens the
+                corner's window (Outside / Inside: the caps' hands and the splash guard follow) */}
+            {summary?.kind === "selected" && openCorner && !flat ? (
+              <SummaryPlate testID="draw-open-corner" onPress={() => setCornerSheet(openCorner.id)} label={openCorner.text}>
+                <PlateStat icon={openCorner.kind === "out" ? "cornerOut" : "cornerIn"} text={openCorner.text} />
+              </SummaryPlate>
+            ) : null}
           </View>
         ) : null}
         </View>

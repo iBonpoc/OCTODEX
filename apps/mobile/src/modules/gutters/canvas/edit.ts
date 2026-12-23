@@ -3,8 +3,9 @@
  * out. Tolerances come from the screen (a finger is ~22 px whatever the zoom) and are passed in as inches.
  * Prilipanie (snapping) is geometry.ts: to the ends of other lines first, else the direction to 45° steps.
  */
-import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
+import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runBelow, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
+import { dsStoriesDown, dsStoryOf } from "@octo/estimating-engine";
 import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
@@ -822,6 +823,18 @@ const closeEnd = (r: DrawnRun, end: 0 | 1): DrawnRun => {
 /** the drawing as the finger sees it: with the downspouts layer off the downspouts are not there to pick, move or tap (#930 review) */
 export const withoutDs = (d: Drawing, hidden: boolean): Drawing => (hidden && d.downspouts.length ? { ...d, downspouts: [] } : d);
 
+/**
+ * #5149: onto which roof a downspout lands — the storey of the gutter under it on the drawing (`runBelow`: a lower roof has its gutter at its
+ * edge). Written when «Onto lower roof» is picked and only when it is not the 1st (the count's own default); nothing under it — nothing written,
+ * the window shows the 1st and it is changed there.
+ */
+function roofUnder(d: Pick<Drawing, "runs">, s: Pick<DrawnDownspout, "runId" | "atIn" | "story" | "bottom">): { roofStory?: number } {
+  if (s.bottom?.kind !== "lower_roof") return {};
+  const own = Number(d.runs.find((r) => r.id === s.runId)?.attrs.story) || 1;
+  const roof = Number(runBelow(d, s)?.attrs.story) || 1;
+  return roof > 1 && roof < dsStoryOf(s, own) ? { roofStory: roof } : {};
+}
+
 /** a downspout on the nearest line under the finger (none if no line is near) */
 export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs: Omit<DrawnDownspout, "id" | "runId" | "atIn">, ch?: Choices): Drawing {
   const n = nearestRun(d, p, tolIn);
@@ -833,7 +846,7 @@ export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs:
   const atIn = Math.min(L, Math.max(0, Math.round(projectOnRun(r, p).atIn)));
   // the colour of its gutter by default (founder 09.11), unless it is copper or zinc
   const paint = MILL_ONLY.has(attrs.material) || MILL_ONLY.has(r.attrs.material) ? {} : { finish: r.attrs.finish ?? (r.attrs.color ? "painted" : "mill"), ...(r.attrs.color ? { color: r.attrs.color } : {}) };
-  return { ...d, downspouts: [...d.downspouts, { ...attrs, ...paint, id, runId: n.runId, atIn } as DrawnDownspout] };
+  return { ...d, downspouts: [...d.downspouts, { ...attrs, ...paint, ...roofUnder(d, { ...attrs, runId: n.runId, atIn }), id, runId: n.runId, atIn } as DrawnDownspout] };
 }
 
 /** remove a line (with its downspouts) or a downspout */
@@ -920,7 +933,7 @@ export function restoreStories(now: Drawing, before: Drawing, after: Drawing): D
 export function dsHeightsChanged(before: Drawing, after: Drawing): number {
   const runStory = (d: Drawing, runId: string) => Number(d.runs.find((r) => r.id === runId)?.attrs.story) || 1;
   const stories = (d: Drawing, s: DrawnDownspout) =>
-    s.heightIn !== undefined ? -1 : ((st) => (s.bottom?.kind === "lower_roof" ? Math.max(st - 1, 0) : st))(Number(s.story) || runStory(d, s.runId));
+    s.heightIn !== undefined ? -1 : ((st) => dsStoriesDown(s, st))(Number(s.story) || runStory(d, s.runId));
   return after.downspouts.filter((s) => {
     const was = before.downspouts.find((x) => x.id === s.id);
     return !!was && stories(before, was) !== stories(after, s);
@@ -959,7 +972,9 @@ export function setDsAttrs(d: Drawing, id: string, patch: Partial<DsAttrs>, ch?:
   const s = d.downspouts.find((x) => x.id === id);
   if (!s) return d;
   const { id: _id, runId, atIn, ...was } = s;
-  const attrs = changeDs(was, patch, ch);
+  // the roof it lands on is found once, when that bottom is picked; another bottom has none
+  const onto = patch.bottom && patch.bottom.kind !== was.bottom?.kind ? { roofStory: undefined, ...roofUnder(d, { ...s, ...patch }) } : {};
+  const attrs = changeDs(was, { ...onto, ...patch }, ch);
   // changed by hand it is the user's own now (no more `auto`): the program does not move it or count it as its own
   return attrs === was ? d : { ...d, downspouts: d.downspouts.map((x) => (x.id === id ? { ...attrs, auto: undefined, id, runId, atIn } : x)) };
 }
