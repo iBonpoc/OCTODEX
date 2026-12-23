@@ -1,12 +1,12 @@
 const { sheetGone, waited } = require("../sheet.cjs");
-const { objMore, objHead } = require("../objectScreen.cjs");
+const { objMore, objHead, openClientInfo, closeClientInfo } = require("../objectScreen.cjs");
 /**
  * Spec 56 wave 4 — the client (§3а.3, §3а.5, §3а.6), every view, by testID:
  * - «Контакты клиента»: no chips and no segments left (no radio, tablist or checkbox in the sheet); the phone's label menu changes its
  *   kind; «⊕ Добавить телефон» adds a row; «⊖» removes it (its undo toast over the sheet — the separate PR); «Сделать основным» moves a number up and
  *   the saved primary is the first one;
  * - the client form: «Источник» is a SelectField row; «Счета на другой адрес» shows and hides the address fields under it;
- * - the client card (DS, #4259 PR5; #4822): «Клиент · CLT-0001 · ◷ Активный» over the name, the first tag «VIP» one line under it; «⋯ → Контакты» opens the sheet.
+ * - the client card (DS, #4259 PR5; #4822): «Клиент · CLT-0001 · ◷ Активный» over the name, the tag «VIP» (#5105: a mark, «+N» for the rest) and the facts under it; «⋯ → Контакты» opens the sheet.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -15,13 +15,14 @@ exports.run = async (h) => {
   const gone = (id) => p.waitForFunction((id) => ![...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout: 4000 });
 
   // the card (#4259 PR5, DS §12.13.0; #4822 п.2): the status in the kind line over the name «Клиент · CLT-0001 · ◷ Активный», the
-  // first tag the line under the name «VIP» (never all the tags: they are in «⋯ → Метки»; never «Клиент» there: the kind line says
+  // first tag under the name «VIP» with «+N» (never all the tags: a tap on it opens them; never «Клиент» there: the kind line says
   // it, #3023); each one line, never wrapped
   const lines = () => objHead(p, "client-screen", "client-header");
   await h.go("/client/c1");
   const one = await lines();
   h.expect(/Активный/.test(one.status) && one.row && one.above && !one.statusUnder, `«◷ Активный» in the kind line over the name (${JSON.stringify(one)})`);
-  h.expect(/VIP/.test(one.fact ?? "") && !/Клиент|Активный/.test(one.fact ?? "") && one.factUnder, `«VIP» under the name (#3023: no «Клиент», the status not twice) (${JSON.stringify(one)})`);
+  const tag = () => vis("client-tags").innerText();
+  h.expect(/VIP/.test(await tag()) && !/Клиент|Активный/.test(one.fact ?? "") && one.factUnder, `«VIP» under the name (#3023: no «Клиент», the status not twice) (${JSON.stringify(one)})`);
   // #4589 (DS §3.1 п.10): the pressable status wears the capsule 32 (`statusPill.hMenu`) — one line is up to 34; a second line is 50+
   const ONE_LINE = 34;
   h.expect(one.lineH > 0 && one.lineH <= ONE_LINE && one.factH > 0 && one.factH <= ONE_LINE, `one line each (kind line ${one.lineH}, fact ${one.factH})`);
@@ -33,10 +34,12 @@ exports.run = async (h) => {
   await h.seed("octo.db.v5", raw);
   await h.go("/client/c1");
   const many = await lines();
-  h.expect(/VIP/.test(many.fact ?? "") && !/Pool|Solar/.test(many.fact ?? "") && many.factH <= ONE_LINE && many.lineH <= ONE_LINE, `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
+  h.expect(/VIP/.test(await tag()) && !/Pool|Solar/.test(await tag()) && many.factH <= ONE_LINE && many.lineH <= ONE_LINE, `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
 
   // «⋯ → Контакты» opens the sheet; the panel says «Контакты · 2» with Tom
+  await openClientInfo(p);
   h.expect(/Контакты · 2[\s\S]*Tom Mitchell/.test(await p.getByTestId("client-people").first().innerText()), "the panel's «Контакты · 2»");
+  await closeClientInfo(p);
   await objMore(p, "client-screen", "client-act-people");
   await h.sheet().getByTestId("people-sheet").waitFor({ timeout: 5000 });
   const sheet = h.sheet();

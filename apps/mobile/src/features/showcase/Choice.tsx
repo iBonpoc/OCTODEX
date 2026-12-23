@@ -4,7 +4,9 @@ import { View } from "react-native";
 import { localUndo } from "@/data/undo";
 import { useI18n } from "@/i18n";
 import { Button, StatusChip } from "@/ui/controls";
+import { FactLine } from "@/ui/factLine";
 import { MetaLine } from "@/ui/metaLine";
+import { StatusNote } from "@/ui/statusNote";
 import { SelectField } from "@/ui/selectField";
 import { DoneCircle, DoneMark } from "@/ui/doneCircle";
 import { FracKeys, type FracKey } from "@/ui/fracKeys";
@@ -212,6 +214,10 @@ export function ChoiceSection() {
           tagsLabel={t("ds.ch.meta.title")}
           moreLabel={(n) => t("cw4.moreTags", { n })}
         />
+        {/* #5146: the facts that must be read whole — what does not fit goes to a line of its own (the bottom of an estimate line) */}
+        <T v="caption" tone="mut">{t("ds.ch.facts.hint")}</T>
+        <FactLine testID="showcase-fact-line" facts={[t("est5146.pf.profit", { v: "$30.00" }), t("est5146.pf.markup", { p: "30" }), t("est5146.pf.margin", { p: "23.1" })]} v="caption" tone="mut" tabular />
+        <StatusNote tone="warn" testID="showcase-fact-line-loss" facts={[t("est5146.pf.loss", { v: "$30.00" }), t("est5146.pf.markup", { p: "−15.8" }), t("est5146.pf.margin", { p: "−18.8" })]} />
       </Card>
       <Card>
         <T v="heading">{t("ds.ch.done.title")}</T>

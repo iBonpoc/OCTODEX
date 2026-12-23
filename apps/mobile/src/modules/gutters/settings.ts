@@ -619,6 +619,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
 
 /** the first version of the parts rule with the founder's 16.11 norms (#5149) */
 export const NORMS_5149 = 15;
+/** the first version of 10 ft of downspout a storey (#5149, the founder 23.12) */
+export const DS_PER_STORY = 16;
 /** the default norms before it: fasteners and sealant points a joint, points a tube */
 const NORMS_BEFORE_5149 = {
   joints: {
@@ -632,10 +634,12 @@ const NORMS_BEFORE_5149 = {
  * are what they were then — a finished estimate and its invoices never change by themselves. The company's own saved numbers win, as ever.
  */
 export function rulesOfVersion(raw: unknown, version: unknown): GutterRulesOverride {
-  if (Number(version) >= NORMS_5149) return toRulesOverride(raw);
+  if (Number(version) >= DS_PER_STORY) return toRulesOverride(raw);
+  // before 10 ft a storey: the downspouts as they were signed — the feet, the sticks, the joints
+  if (Number(version) >= NORMS_5149) return { ...toRulesOverride(raw), dsPerStory: false };
   const use = obj(obj(raw).use), own = obj(use.joints);
   const joints = { ...own, ...Object.fromEntries(Object.entries(NORMS_BEFORE_5149.joints).map(([k, j]) => [k, { ...j, ...obj(own[k]) }])) };
-  return { ...toRulesOverride({ ...obj(raw), use: { ...use, joints, pointsPerTube: use.pointsPerTube ?? NORMS_BEFORE_5149.pointsPerTube } }), bentDsSealant: 0 };
+  return { ...toRulesOverride({ ...obj(raw), use: { ...use, joints, pointsPerTube: use.pointsPerTube ?? NORMS_BEFORE_5149.pointsPerTube } }), bentDsSealant: 0, dsPerStory: false };
 }
 
 /**

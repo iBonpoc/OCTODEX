@@ -15,12 +15,13 @@ import { layout as screenLayout, space } from "@octo/design-tokens";
 import { IconRow, type IconRowItem } from "../iconRow";
 import { MainStep, type MainStepTotal } from "../mainStep";
 import { ObjectHeader, objectHeadSub, type ObjectHeaderProps } from "../objectHeader";
+import { Sheet } from "../overlays";
 import { Card, Screen, useFooterShown } from "../surfaces";
 import { ViewTabs } from "../viewTabs";
 import { T } from "../primitives";
-import { CreateButton, MoreButton, TemplateFrame } from "./parts";
+import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { SECOND_KEY, moreItems, objectColumns, objectContactShown, objectStepPlace, templateLayout } from "./templateRules";
-import type { CreateAction, MainAction, MoreAction, TemplateHelp } from "./types";
+import type { CreateAction, IconAction, MainAction, MoreAction, TemplateHelp } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
 import { useDevice } from "@/theme/ThemeProvider";
 
@@ -55,7 +56,7 @@ export interface ObjectScreenProps<S extends string> {
   /** what the strip is of — read with the group («Разделы клиента») */
   sectionsLabel: string;
   /** the strip's look: DS §12.12 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
-  sectionsLook?: "plain" | "chips";
+  sectionsLook?: "plain" | "chips" | "fit";
   /**
    * the two lines right of the rule, when the screen says them itself (DS §12.12 макет 3 «Клиент · VIP / ◷ Активный», макет 4
    * «Sarah Mitchell / 8:30–12:30 · Alex»): a string `line2` is the quiet 13 line — no plate; default — `objectHeadSub(header)`
@@ -67,6 +68,9 @@ export interface ObjectScreenProps<S extends string> {
   /** #3012: the status from the header and `subtitle` as ONE line under the name («✓ Оплачено · $342.00») — the screen asks for it
    *  (the invoice). A screen with its own status in `lead` (the visit's pill) does not: its status would be said twice (#3013 review) */
   statusLine?: boolean | "stack";
+  /** #5105: what stands before the fact line of `statusLine` (the client's tag as a `MetaTag`, pressable) — the line wraps and
+   *  stands close under the name (`null` — this kind of line with no tag now) */
+  factsLead?: ReactNode;
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
   lead?: ReactNode;
   /** DS §12.13.0 part 3 (#4015): the person's row (`ContactRow`) right under the header — instead of the quick actions row */
@@ -86,6 +90,8 @@ export interface ObjectScreenProps<S extends string> {
   onMore: (key: string) => void;
   create?: CreateAction;
   onCreate?: (key: string) => void;
+  /** #5124 (founder 23.12): «Изменить» as the pencil of the top bar — «＋» · ✎ · «⋯»; it stays when the header folds */
+  edit?: IconAction;
   back: () => void;
   /** the showcase frame instead of the Screen */
   preview?: boolean;
@@ -127,7 +133,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const below = place === "bar";
   // 820/1280 (no footer): the step stands first UNDER the strip — the strip still never moves between the sections
   const underStrip = place === "underStrip";
-  const right = <ObjectRight create={p.create} onCreate={p.onCreate} items={items} onMore={onMore} testID={p.testID} />;
+  const right = <ObjectRight create={p.create} onCreate={p.onCreate} edit={p.edit} items={items} onMore={onMore} testID={p.testID} />;
   // the selected pill stays one object while the section is the same (03 §2.5: the strip's items memoised)
   const tabs = useMemo(
     () => (p.sections.length ? <ViewTabs testID={`${p.testID}-sections`} items={p.sections} value={p.section} onChange={p.onSection} label={p.sectionsLabel} look={p.sectionsLook} /> : null),
@@ -143,18 +149,23 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // #4822 (founder 19.12, DS §12.13.0 п.2): the status stands in the kind line over the name («Смета · EST-0001 · ◷ Отправлена»);
   // under the name only the fact line, quiet 13 («$895.86 · маржа 63%»)
   const status = p.header.status ? objectHeadSub(p.header).line2 : undefined;
+  const factWords = p.subtitle ? (
+    <T v="caption" w="medium" tone="mut">
+      {p.factsLead ? p.subtitle : upFirst(p.subtitle)}
+    </T>
+  ) : null;
   const statusLine =
-    p.statusLine && p.subtitle ? (
-      <View testID={`${p.testID}-subtitle`}>
-        <View testID={`${p.testID}-subtitle-text`}>
-          <T v="caption" w="medium" tone="mut">
-            {upFirst(p.subtitle)}
-          </T>
+    p.statusLine && (p.subtitle || p.factsLead) ? (
+      <View testID={`${p.testID}-subtitle`} style={p.factsLead !== undefined ? { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[2], rowGap: space[1], marginTop: -space[2] } : undefined}>
+        {p.factsLead}
+        <View testID={`${p.testID}-subtitle-text`} style={p.factsLead ? { flexShrink: 1 } : undefined}>
+          {factWords}
         </View>
       </View>
     ) : null;
+  const sheet = p.header.detailsSheet;
   // #5029: a phone's shut header draws nothing under the fact line — the empty block must not add a second gap before the first card
-  const headEmpty = !open && !p.header.toggleInRow && !p.actions?.length && !p.lead && !p.header.link && !p.header.address && !p.header.actions?.length;
+  const headEmpty = (!open || !!sheet) && !p.header.toggleInRow && !p.actions?.length && !p.lead && !p.header.link && !p.header.address && !p.header.actions?.length;
   const top = (
     <View style={{ gap: space[4] }}>
       {statusLine}
@@ -180,6 +191,12 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       {p.summary ? (aside ? null : p.summary) : null}
       {p.now ?? null}
       {p.summary || below || underStrip ? null : step}
+      {/* #5105: the «⌄» of a client — a sheet over the page, nothing under it moves (a modal: it takes no room here) */}
+      {sheet ? (
+        <Sheet visible={open} onClose={() => setOpen(false)} onExited={sheet.onExited} title={sheet.title}>
+          <View testID={`${p.header.testID}-details`}>{p.header.details}</View>
+        </Sheet>
+      ) : null}
     </View>
   );
   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name
@@ -190,7 +207,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
     // the status is in the kind line now (#4822): right of the rule only what the object is, its tags and the sum
     sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
     expand: p.header.details
-      ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, inRow: p.header.toggleInRow, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
+      ? { open: sheet ? false : open, sheet: !!sheet, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, inRow: p.header.toggleInRow, panel: sheet ? undefined : p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
       : undefined,
   };
   const bar = place === "cardBar" ? p.cardBar : below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
@@ -206,7 +223,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
  * «＋» · «⋯» of the object's row: once the header has folded (DS «С 112 — строка «← Sarah Mitchell ⌄ · ⋯», «＋» уходит в «⋯»»)
  * the «＋» items move to the top of «⋯» and the «＋» circle leaves the row.
  */
-function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: CreateAction; onCreate?: (k: string) => void; items: MoreAction; onMore: (k: string) => void; testID: string }) {
+function ObjectRight({ create, onCreate, edit, items, onMore, testID }: { create?: CreateAction; onCreate?: (k: string) => void; edit?: IconAction; items: MoreAction; onMore: (k: string) => void; testID: string }) {
   const folded = useHeaderStage() === 2;
   const plusKeys = useMemo(() => new Set((create?.items ?? []).map((i) => i.key)), [create]);
   const merged = useMemo(() => (folded && create && onCreate ? [...create.items, ...items] : items), [folded, create, onCreate, items]);
@@ -214,6 +231,7 @@ function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: Cre
   return (
     <>
       {create && onCreate && !folded ? <CreateButton create={create} onCreate={onCreate} testID={`${testID}-create`} /> : null}
+      {edit ? <HeaderIcons icons={[edit]} /> : null}
       <MoreButton items={merged} onMore={pick} testID={`${testID}-more`} />
     </>
   );

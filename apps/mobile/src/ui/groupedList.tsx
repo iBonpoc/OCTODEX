@@ -255,8 +255,9 @@ export interface GroupRowProps {
   subtitleLines?: 1 | 2;
   /** #4639 (DS §4.3): with big system text the name takes 2 lines even beside a 2-line subtitle — «Lin…» beside three circles */
   nameWhole?: boolean;
-  /** #4841 (DS §8): a record shown to DECIDE on (a question's one-off card, not a list) — the name, the lines and the third line wrap,
-   *  nothing is cut; `extraStatus` stands right under the name, before the lines */
+  /** #5146 (DS §8 «Сколько строк»): nothing is cut — the name, the subtitle and the quiet lines take the lines they need (an estimate's
+   *  line in the editor, a variant's card). #4841: also a record shown to DECIDE on (a question's one-off
+   *  card, not a list) — `extraStatus` stands right under the name, before the lines */
   whole?: boolean;
   /** 1280: the row whose record is open in the panel beside the list (`aria-current`, a tinted row; the focus returns to it, spec 06) */
   selected?: boolean;
@@ -276,11 +277,13 @@ export interface GroupRowProps {
    *  `secondary` Button with its word (40, the zone 44), never an icon; the contact ways (call, SMS) stay icons (`actions`). From 820
    *  it stands at the right end of the row; on a phone under the row's text, so the word and the phone both stay whole */
   verb?: RowVerb;
+  /** #5146: the chosen one of a few whose look is the card's frame — said to the screen reader, the row drawn as ever */
+  current?: boolean;
   testID?: string;
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
-export type RowLine = { text: string; address?: boolean; testID?: string };
+export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** #5105, #5146: the line wraps whole instead of a cut (an address is never cut on a detailed row) */ wrap?: boolean };
 /** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
 export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
@@ -323,9 +326,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   // #4168 (DS §8): 3 lines of text at most — the name 2 + the subtitle 1, or the name 1 + the subtitle 2; never 2 + 2
   const tone = leadIconTone(lead);
   const leadColor = tone ? c.status[tone].text : c.ink;
-  const lines2 = rowLines({ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole });
-  // `whole`: 0 — no limit of lines
-  if (whole) Object.assign(lines2, { name: 0, subtitle: 0 });
+  const lines2 = rowLines({ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole, whole });
   /** #4841: a card to decide on (`whole`) says its state right under the name, before the reasons; a list's row — in line 3 */
   const stateLine = extraStatus ? (
     <View testID="row-extra-status" style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, flexShrink: 0 }}>
@@ -446,8 +447,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
           </View>
         ) : null}
         {lines?.map((x, i) => (
-          <View key={i} testID={x.testID} style={x.address ? { flexDirection: "row", minWidth: 0 } : undefined}>
-            {x.address && x.text.indexOf(", ") > 0 ? (
+          <View key={i} testID={x.testID} style={x.address && !x.wrap ? { flexDirection: "row", minWidth: 0 } : undefined}>
+            {x.address && !x.wrap && x.text.indexOf(", ") > 0 ? (
               <>
                 <T v="caption" tone="mut" tabular numberOfLines={1} style={{ flexShrink: 1 }}>
                   {x.text.slice(0, x.text.indexOf(", "))}
@@ -456,8 +457,17 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                   {x.text.slice(x.text.indexOf(", "))}
                 </T>
               </>
+            ) : x.icon ? (
+              <RowView gap={spaceHalf.tight}>
+                <View style={{ flexShrink: 0 }}>
+                  <Icon name={x.icon} s={size.iconXs} color={c.mut} />
+                </View>
+                <T v="caption" tone="mut" tabular numberOfLines={whole ? 0 : 2} style={{ flexShrink: 1 }}>
+                  {x.text}
+                </T>
+              </RowView>
             ) : (
-              <T v="caption" tone="mut" tabular numberOfLines={whole ? undefined : 1}>
+              <T v="caption" tone="mut" tabular numberOfLines={x.wrap || whole ? undefined : 1}>
                 {x.text}
               </T>
             )}
@@ -557,7 +567,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   );
 }
 
-export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
+export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
   /** the word step on a phone: under the text (#3519), from 820 at the right end */
@@ -586,7 +596,8 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
       accessibilityActions={more.map((a) => ({ name: a.key, label: a.label }))}
       onAccessibilityAction={onAction}
       testID={testID}
-      {...({ "aria-current": selected ? "true" : undefined } as object)}
+      {...({ "aria-current": selected || current ? "true" : undefined } as object)}
+      accessibilityState={current === undefined ? undefined : { selected: current }}
       containerStyle={{ flex: 1, minWidth: 0 }}
     >
       {main}

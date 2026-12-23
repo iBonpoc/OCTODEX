@@ -5,6 +5,7 @@
  */
 const { waited } = require("../sheet.cjs");
 
+const { openClientInfo } = require("../objectScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
   // the save writes the store's state a moment later (CHECKS §9 №3/№15, #3779): wait for what is checked, never for seconds; the
@@ -75,6 +76,7 @@ exports.run = async (h) => {
   // the card (DS: the header's panel) shows the billing address among its facts and the new phone among the contacts
   await h.go("/client/c2");
   // #3023: «Для счетов» — the value, then its name under it
+  await openClientInfo(p);
   await p.getByTestId("client-for-invoices").first().waitFor({ state: "attached", timeout: 8000 });
   const rows = (await p.getByTestId("client-for-invoices").first().innerText()).replace(/\s+/g, " ");
   h.expect(/PO Box 4512, Sherman Oaks, CA 91413\s*Адрес для счетов/.test(rows), `billing row (${rows})`);
@@ -89,6 +91,7 @@ exports.run = async (h) => {
   const ce = (await h.db()).customers.find((x) => x.id === "c2");
   h.expect(ce.taxExempt === true && ce.taxExemptNote === "RC-4512", `tax exempt saved: ${JSON.stringify([ce.taxExempt, ce.taxExemptNote])}`);
   await h.go("/client/c2");
+  await openClientInfo(p);
   await p.getByTestId("client-for-invoices").first().waitFor({ state: "attached", timeout: 8000 });
   h.expect(/Без налога · RC-4512\s*Налог/.test(await p.getByTestId("client-for-invoices").first().innerText()), "«Без налога» with the certificate on the card («Для счетов»)");
 

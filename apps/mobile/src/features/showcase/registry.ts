@@ -65,7 +65,7 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
   { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
   { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
-  { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "StatusChip", "DoneCircle", "DoneMark", "FracKeys"] },
+  { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "FactLine", "StatusChip", "DoneCircle", "DoneMark", "FracKeys"] },
   // #3388 (founder «да» 02.12.2026, #3429): the rows of choice windows — a value (ChoiceList) and do-now actions (ActionList)
   { id: "choice-windows", screen: "choice", ds: "§9в", title: "ds.cw.title", tokenGroups: [], components: ["ChoiceRow", "ChoiceList", "ChoiceGroup", "ActionList", "PeopleField", "PeoplePicker", "StatusMenu"] },
   { id: "fields", screen: "fields", ds: "§9", title: "ds.scr.fields", tokenGroups: [], components: ["NumberField", "NumberBar", "TextField", "FieldGroup", "FormMain", "DateField", "FieldRow"] },
@@ -79,7 +79,7 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "tokens-text", screen: "base", ds: "§4", title: "ds.sec.text", tokenGroups: ["font"], components: [] },
   { id: "tokens-layout", screen: "spacing", ds: "§5", title: "ds.sec.layout", tokenGroups: ["space", "spaceHalf", "radius", "size", "breakpoint", "layout", "z", "component"], components: [] },
   { id: "tokens-motion", screen: "motion", ds: "§14", title: "ds.sec.motion", tokenGroups: ["motion", "timing"], components: [] },
-  { id: "parts-object", screen: "parts", ds: "§12.11", title: "ds.sec.protoObject", tokenGroups: [], components: ["ObjectHeader", "ContactRow", "HeadSummary", "IconRow", "MainStep", "SummaryLine", "Collapsible", "AccessNote", "ViewSteps", "StepLine"] },
+  { id: "parts-object", screen: "parts", ds: "§12.11", title: "ds.sec.protoObject", tokenGroups: [], components: ["ObjectHeader", "ContactRow", "HeadSummary", "MetaTag", "IconRow", "MainStep", "SummaryLine", "Collapsible", "AccessNote", "ViewSteps", "StepLine"] },
   // the visual language (DS §12.12, founder 21.11, #2350): the parts by its numbers, as the screens use them
   { id: "parts-visual", screen: "parts", ds: "§12.12", title: "ds.sec.visual", tokenGroups: ["rhythm"], components: ["NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "TimeStack", "HatchPlate", "ProgressBar", "Segmented"] },
   { id: "parts-lists", screen: "parts", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "WeekStrip", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "SwipeRow", "GroupHead", "GroupRowBody", "GroupHairline", "FoldRow", "FoldFact", "FilterBar", "ChoiceChips", "StatTile", "StatGrid", "StatusPill", "NowCard", "QueueCard", "ModeRow", "ModeToggle"] },
@@ -93,7 +93,7 @@ export const SECTIONS: ShowcaseSection[] = [
  * the guard fails on a component that is neither in a section, nor here, nor in UI_NOT_SHOWN.
  */
 export const UI_PENDING: readonly string[] = [
-  "Columns", "Meter", "TagChip", "Avatar", "MetaTag", "Steps",
+  "Columns", "Meter", "TagChip", "Avatar", "Steps",
   "MultiChips", "FilterRow", "HintsProvider", "ListCard", "CardGrid", "ListCardHeader", "StatusPicker",
   "ListPanel", "Glass", "Menu", "T", "Card", "RowView", "Grid", "SectionTitle", "ListRow", "CardList",
   "Divider", "Screen",

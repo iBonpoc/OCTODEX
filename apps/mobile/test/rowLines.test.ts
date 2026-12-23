@@ -28,5 +28,7 @@ describe("rowLines — 3 lines of text at most (#4168)", () => {
   it("#4639: big system text — the name is never cut to one line beside a 2-line subtitle", () => {
     expect(rowLines({ subtitleLines: 2, nameWhole: true })).toEqual({ name: 2, subtitle: 2 });
     expect(rowLines({ nameWhole: true })).toEqual({ name: 2, subtitle: 1 });
+    // #5146: an estimate's line and a variant are read whole — no limit (0), whatever else is asked
+    expect(rowLines({ whole: true, subtitleLines: 2, wrap: true })).toEqual({ name: 0, subtitle: 0 });
   });
 });

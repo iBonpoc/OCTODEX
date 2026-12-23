@@ -45,6 +45,7 @@ import { pullControl } from "./pullRefreshBox";
 import { useI18n, type DictKey } from "@/i18n";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { HelpButton, Menu, Scrim } from "./overlays";
+import { selectedFrame } from "./fill";
 import type { IconAction } from "./templates/types";
 import { backLabel, type BackKind } from "./templates/templateRules";
 import { useHints } from "./hints";
@@ -84,6 +85,7 @@ export function Card({
   accessibilityLabel,
   inner,
   record,
+  selected,
   containerStyle,
 }: {
   children: ReactNode;
@@ -97,6 +99,8 @@ export function Card({
   inner?: boolean;
   /** #4661 (DS §8.3а, «Дизайн-аудит GoRix»): a list's record — its own card `radius.inner` 14 (a block stays `radius.card` 22) */
   record?: boolean;
+  /** DS «Выделение выбранного» (#4890, #5146): the chosen record of a few — the frame `selectedFrame`, the ground unchanged */
+  selected?: boolean;
 }) {
   const { c } = useTheme();
   // DS §6.1а (#4045): a card inside another surface rounds by that one's nested radius; its nested ones — by its radius − its padding
@@ -120,6 +124,7 @@ export function Card({
     // #4661 (founder 18.12, «Дизайн-аудит GoRix»): a card lying on the flat ground has NO shadow — the shadow is only what floats
     // (a menu, a toast, a sheet, a lifted row); the card stands out by `surf` on `bg` and its `hl` top line
   };
+  if (selected) Object.assign(base, selectedFrame(c), { borderTopColor: c.acc });
   const edge =
     status && status !== "neutral" ? (
       <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: component.statusEdge, backgroundColor: c.status[status].fill }} />
@@ -936,7 +941,9 @@ export function Screen({
       state={kind === "editor" ? (head?.kind === "editor" && head.state ? head.state : subtitle) : undefined}
       stateStatus={head?.kind === "editor" ? head.stateStatus : undefined}
       chevron={
-        objHead?.expand
+        objHead?.expand?.sheet
+          ? { open: false, label: objHead.expand.expandLabel, onPress: () => objHead.expand!.onToggle(true) }
+          : objHead?.expand
           ? {
               open: panelOpen,
               label: panelOpen ? objHead.expand.collapseLabel : objHead.expand.expandLabel,

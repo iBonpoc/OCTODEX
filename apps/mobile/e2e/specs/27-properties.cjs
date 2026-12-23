@@ -1,13 +1,13 @@
-const { objCreate, objMore, objSection } = require("../objectScreen.cjs");
+const { objCreate, objMore } = require("../objectScreen.cjs");
 /**
- * Properties inside a client (wave C2, docs/specs/04 §7.3): DS (#2350) «＋ → Объект» of the client, its section «Объекты», the property card
+ * Properties inside a client (wave C2, docs/specs/04 §7.3): DS (#2350) «＋ → Объект» of the client, «Адреса» of the header's «⌄» (#5124), the property card
  * (address, now at the property, access notes + gate code, people of the property), and "‹ Client" above it.
  */
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/client/c1");
-  // DS: the client's properties are the section «Объекты» of the strip; «＋» of the header makes one (#2350)
-  await p.getByTestId("client-screen-sections-places").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // #5124: the client's addresses are in the header's «⌄»; «＋» of the header makes one
+  await p.getByTestId("client-header-toggle").locator("visible=true").first().waitFor({ timeout: 8000 });
 
   // + property
   await objCreate(p, "client-screen", "client-create-property");
@@ -27,15 +27,15 @@ exports.run = async (h) => {
   h.expect(pr && pr.customerId === "c1" && pr.unit === "3" && pr.kind === "multi_family" && pr.label === "Сдаётся", `property saved: ${JSON.stringify(pr)}`);
   h.expect(pr.city === "Pasadena, CA 91105", `city line: ${pr.city}`);
   await h.go("/client/c1");
-  // «Объекты» lists the client's three properties, the new one with its unit
-  await objSection(p, "client-screen", "places");
-  const row = p.getByTestId(`client-property-${pr.id}`).locator("visible=true").first();
+  // «Адреса» lists the client's three properties, the new one with its unit
+  await p.getByTestId("client-header-toggle").locator("visible=true").first().click();
+  const row = p.getByTestId(`client-address-${pr.id}`).locator("visible=true").first();
   await row.waitFor({ timeout: 5000 });
-  h.expect(/77 Maple Dr, #3/.test(await row.innerText()), "the new property in the client's «Объекты»");
-  h.expect(/Объекты[\s\S]*3/.test(await p.getByTestId("client-screen-sections-places").locator("visible=true").first().innerText()), "«Объекты 3» on the strip");
+  h.expect(/77 Maple Dr, #3/.test(await row.innerText()), "the new property in the client's «Адреса»");
+  h.expect(/3 адреса/.test(await p.getByTestId("client-screen-subtitle").locator("visible=true").first().innerText()), "«3 адреса» under the name");
 
   // the property card
-  await row.getByRole("button").first().click();
+  await row.click();
   await p.waitForTimeout(400);
   h.expect(p.url().includes(`/property/${pr.id}`), "card opens the property");
   await h.expectText(/На объекте/, "now at the property");

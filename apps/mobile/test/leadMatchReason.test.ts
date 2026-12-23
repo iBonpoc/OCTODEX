@@ -1,7 +1,7 @@
 /** unit:leadMatchReason — #4841: the question says first WHY it is asked — by the sign, with the lead's name (founder 23.12). */
 import { describe, expect, it } from "vitest";
 import type { Customer, Lead } from "../src/data/types";
-import { matchReason, reasonText } from "../src/features/lead/matchReason";
+import { matchReason, matchReasonOf, reasonText } from "../src/features/lead/matchReason";
 import type { FoundClient, MatchSign } from "../src/features/leads";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
@@ -38,5 +38,12 @@ describe("why the question is asked", () => {
   });
   it("archived or «do not service»: the same reason", () => {
     expect(say(ru, found("a", ["phone"], { status: "archived" }))).toBe(say(ru, found("a", ["phone"])));
+  });
+  it("#5119 a client made by hand: the same signs, no word of a lead", () => {
+    const by = (dict: Record<string, string>, ...f: FoundClient[]) =>
+      reasonText(matchReasonOf({ phones: ["626-555-0142"], emails: ["mark@example.com"] }, f), undefined, (k, v) => Object.entries(v ?? {}).reduce((s, [n, x]) => s.replace(`{${n}}`, String(x)), dict[k]!));
+    expect(by(ru, found("a", ["phone"]))).toBe(`Такой телефон уже есть у клиента ниже: ${phone}. Это один человек?`);
+    expect(by(ru, found("a", ["phone"]), found("b", ["address", "name"]))).toBe("Есть похожие клиенты. Это кто-то из них?");
+    for (const d of [ru, en, es]) for (const s of [["phone"], ["email"], ["address", "name"], ["address", "nameLike"]] as MatchSign[][]) expect(by(d, found("a", s))).not.toMatch(/лид|\blead\b|undefined|\{/i);
   });
 });

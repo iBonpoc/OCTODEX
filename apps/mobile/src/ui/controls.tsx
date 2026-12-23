@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
   Easing,
 } from "react-native-reanimated";
-import { component, spaceHalf, font, motion, radius, space, statusGlyph, type StatusName, size as sizes } from "@octo/design-tokens";
+import { component, spaceHalf, font, motion, radius, space, statusGlyph, statusIcon, type StatusName, size as sizes } from "@octo/design-tokens";
 import { segmentMove } from "./segmentMove";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle, selectedFrame } from "./fill";
@@ -657,14 +657,17 @@ export function Avatar({ initials, s = component.avatar.md, sub }: { initials: s
 }
 
 /* ---------- MetaTag: a neutral count or fact (not a status — rule 2); its own icon (spec 06 §0a) ---------- */
-export function MetaTag({ label, icon }: { label: string; icon?: IconKey }) {
+/** `field` (#5105, DS §12.13.0): the tag of a record's head — the field's frame `bdField`, so it reads as a thing and not as a word of
+ *  the line; `menu` — «⌄»: a tap on it (the screen's `Press`) opens the tags */
+export function MetaTag({ label, icon, field, menu }: { label: string; icon?: IconKey; field?: boolean; menu?: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: c.bd }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: field ? c.bdField : c.bd }}>
       {icon ? <Icon name={icon} s={sizes.iconXs} color={c.mut} /> : null}
-      <T v="caption" w="medium" style={{ color: icon ? c.ink : c.mut }}>
+      <T v="caption" w="medium" numberOfLines={1} style={{ color: icon ? c.ink : c.mut }}>
         {label}
       </T>
+      {menu ? <Icon name="chevronDown" s={sizes.iconXs} color={c.mut} /> : null}
     </View>
   );
 }
@@ -760,6 +763,7 @@ export function TextField({
   plate,
   float,
   invalid,
+  attention,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -815,6 +819,11 @@ export function TextField({
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
   invalid?: boolean;
+  /** #5146 (founder 23.12: «окошко подсвечивалось оранжевым, что туда нужно что-то ввести»): the field waits for a value — the frame
+   *  `status.warn.text` and the warn triangle inside, at the right end; the height does not change (DS §11 п.2а). The words are only for
+   *  the screen reader, after the field's name («Просто значок оставить, надпись убрать»). Not an error: nothing is refused; an error
+   *  wins. The caller gives it only while the field is empty, so it goes with the first digit */
+  attention?: string;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
@@ -846,6 +855,8 @@ export function TextField({
   };
   const shownError = error ?? field?.error;
   const badFrame = !!shownError || !!invalid;
+  const asks = badFrame || ro ? undefined : attention;
+  const toned = badFrame ? c.status.bad.text : asks ? c.status.warn.text : undefined;
   const tid = testID ?? field?.testID;
   useEffect(() => {
     if (!focusNow) return;
@@ -895,11 +906,11 @@ export function TextField({
       { scale: 1 + (upPose.scale - 1) * lift.value },
     ],
   }));
-  const focusFrame = isFloat && focused && !badFrame;
+  const focusFrame = isFloat && focused && !toned;
   const fw = focusFrame ? component.floatField.focusW : 1;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
   const [labelW, setLabelW] = useState(0);
-  const frameColor = badFrame ? c.status.bad.text : focusFrame ? c.ink : c.bdField;
+  const frameColor = toned ? toned : focusFrame ? c.ink : c.bdField;
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
@@ -910,8 +921,8 @@ export function TextField({
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
-        borderTopColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? c.hl : c.bdField,
+        borderColor: isFloat ? "transparent" : toned ? toned : plate ? "transparent" : c.bdField,
+        borderTopColor: isFloat ? "transparent" : toned ? toned : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -1029,7 +1040,7 @@ export function TextField({
         // digit already typed (#2469)
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
         submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
-        accessibilityLabel={a11yLabel ?? label ?? placeholder}
+        accessibilityLabel={[a11yLabel ?? label ?? placeholder, asks].filter(Boolean).join(". ")}
         aria-invalid={badFrame ? true : undefined}
         style={{
           flex: 1,
@@ -1049,6 +1060,12 @@ export function TextField({
         } as object}
       />
       {suffix ? <T tone="mut">{suffix}</T> : null}
+      {/* its own place in the row: the input ends before it, a long number never runs under it */}
+      {asks ? (
+        <View testID={tid ? `${tid}-attention` : undefined} aria-hidden style={{ alignSelf: multi ? "flex-start" : "center" }}>
+          <Icon name={statusIcon.warn} s={sizes.iconSm} color={c.status.warn.text} />
+        </View>
+      ) : null}
       {(action ? (Array.isArray(action) ? action : [action]) : []).map((a, i, all) => (
         <Press
           key={a.testID ?? a.label}
