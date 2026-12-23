@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -77,23 +77,30 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
   const draft = () => (!leadId ? "" : remind === undefined ? leadReplyDraft(db, leadId) : leadRemindDraft(db, leadId, remind));
   const [text, setText] = useState(draft);
   const [failed, setFailed] = useState(false);
+  // the sheet stays until the window opened: a second tap meanwhile must not open and log it twice
+  const busy = useRef(false);
   useEffect(() => {
     setText(draft());
     setFailed(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft of this lead, once per opening
   }, [leadId, remind]);
   const send = () => {
-    if (!lead) return;
+    if (!lead || busy.current) return;
+    busy.current = true;
     const channel = lead.phone ? "sms" : "email";
     setFailed(false);
     void openThen(channel === "sms" ? openSms(lead.phone, text) : openEmail(lead.email ?? "", "", text),
       () => {
+        busy.current = false;
         const undo = touchLead(lead.id, channel);
         const all = remind === undefined ? undo : undoTogether([undo, markReminded(lead.id)]);
         onClose();
         toast.show(online ? t("w6.msg.opened") : t("offline.queued"), all);
       },
-      () => setFailed(true),
+      () => {
+        busy.current = false;
+        setFailed(true);
+      },
     );
   };
   return (

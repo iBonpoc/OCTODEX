@@ -56,7 +56,9 @@ exports.run = async (h) => {
   await tid("lead-reply-failed").waitFor({ timeout: 5000 });
   h.expect(!/Ответ отправлен/.test(await screen()), "no «Ответ отправлен»");
   await open(true);
-  await tid("lead-reply-send").click();
+  // a double tap opens and logs once
+  await tid("lead-reply-send").locator('[role="button"]').first().evaluate((b) => { b.click(); b.click(); });
   await p.getByText("проверьте, что ушло").first().waitFor({ timeout: 5000 });
+  h.expect((await p.evaluate(() => window.__opened.length)) === 1, "opened once");
   h.expect(!/Ответ отправлен/.test(await screen()), "still not «sent»");
 };
