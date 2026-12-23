@@ -22,8 +22,8 @@ import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
-import { changeOrderJobTotal, creditDueKey, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
-import { creditText } from "@/features/contractKind";
+import { changeOrderJobTotal, creditDueKey, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { creditWord } from "@/features/contractKind";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -257,12 +257,17 @@ export default function ChangeOrderScreen() {
             {showsPay(jobTotal) ? (
               <>
                 <GroupRow compact testID="co-job-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} />
-                {jobTotal.pay.creditCents !== 0 ? <GroupRow compact testID="co-job-credited" lead={{ icon: "receipt" }} title={t("c5093.credit")} value={creditText(jobTotal.pay.creditCents, money)} /> : null}
+                {jobTotal.pay.creditCents !== 0 ? <GroupRow compact testID="co-job-credited" lead={{ icon: "receipt" }} title={t(creditWord(jobTotal.pay.creditCents))} value={money(Math.abs(jobTotal.pay.creditCents))} /> : null}
                 <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
                 {jobTotal.pay.creditDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "clients" }} title={t(creditDueKey(jobTotal, "office"))} value={money(jobTotal.pay.creditDueCents)} /> : null}
               </>
             ) : null}
           </ListGroup>
+          {creditThen(jobTotal) ? (
+            <View testID="co-job-credit-then">
+              <T v="caption" tone="mut">{t("c5093.then.office")}</T>
+            </View>
+          ) : null}
           {/* the document's number never breaks at its hyphen («INV-» / «0102»): a word joiner after it, as the PDF's .nw */}
           {jobTotal.way ? (
             <View testID="co-job-total-how">

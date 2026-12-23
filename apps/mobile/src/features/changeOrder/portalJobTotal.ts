@@ -21,7 +21,9 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   if (!raw || (d.status !== "sent" && d.status !== "approved")) return null;
   const seq = raw.thisSeq ?? d.seq;
   const approved = raw.changeOrders.map(
-    (c, k): ChangeOrder => ({ id: c.seq !== undefined && c.seq === seq ? THIS : coId(c.seq, k), jobId: JOB, seq: c.seq, number: c.number, lines: [], amountCents: c.cents, taxCents: 0, status: "approved", ...(c.approvedAt ? { approvedAt: c.approvedAt } : {}) }),
+    (c, k): ChangeOrder => ({ id: c.seq !== undefined && c.seq === seq ? THIS : coId(c.seq, k), jobId: JOB, seq: c.seq, number: c.number, lines: [], amountCents: c.cents, taxCents: 0, status: "approved",
+      // the page is the server's: nothing is on its way, a plus has its invoice (the credit note that has not come yet is the phone's, #5093)
+      billedInvoiceId: "portal-billed", ...(c.approvedAt ? { approvedAt: c.approvedAt } : {}) }),
   );
   const mine = approved.find((c) => c.id === THIS);
   // the app loads live invoices only (sent; a draft is not loaded — DB.invoices): the PDF and the card never see a draft, nor does

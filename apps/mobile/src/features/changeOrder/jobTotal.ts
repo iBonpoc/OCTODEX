@@ -11,7 +11,7 @@ import type { DictKey } from "@/i18n";
 import { jobCreditCents, jobMoney } from "@/features/contractKind";
 import { creditLeft } from "@/features/payments/creditNote";
 import { changeOrderTotal, type ContractPart } from "./contractParts";
-import { approvalNow, changeOrderPayWay, type PayWay } from "./payWay";
+import { approvalNow, changeOrderPayWay, comingNotes, type PayWay } from "./payWay";
 
 type Tr = (k: DictKey, p?: Record<string, string | number>) => string;
 
@@ -69,24 +69,28 @@ export function changeOrderJobTotal(db: DB, co: ChangeOrder, t: Tr, reader: JobT
   return { rows, pending, ...(pay ? { pay } : {}), way: changeOrderPayWay(db, co, today) };
 }
 
-/** #5093: the payments beside the new total — the job's one rule; waiting — as its approval leaves them (one that cannot be approved
- *  promises nothing) */
+/** #5093: the payments beside the new total — the job's one rule; waiting — as its approval leaves them (one that cannot be approved, or
+ *  whose job is closed, promises nothing) */
 function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string): JobTotalView["pay"] {
   const own = (db.creditNotes ?? []).find((n) => n.changeOrderId === co.id);
-  const earlierCredit = jobCreditCents(db, co.jobId) - (own?.amountCents ?? 0) > 0;
+  const earlier = jobCreditCents(db, co.jobId) - (own?.amountCents ?? 0);
   const job = { id: co.jobId, amountCents: totalCents };
   if (co.status === "approved") {
     const m = jobMoney(db, job);
-    // no note yet: a minus approved offline — what the server will send
-    const due = own ? creditLeft(own) : co.amountCents < 0 ? m.coming : 0;
-    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit };
+    // no note yet: a minus approved offline — its part of what the server will send
+    const coming = comingNotes(db, co);
+    const due = own ? creditLeft(own) : sumCents([coming.own.noteCents, -coming.own.appliedCents]);
+    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + coming.earlierCents > 0 };
   }
   const a = approvalNow(db, co, today);
-  if (!a?.ok) return undefined;
-  const appliedCents = sumCents(a.autoApplied.map((x) => x.cents));
-  const m = jobMoney(db, job, { noteCents: a.creditCents, appliedCents });
-  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.creditCents, -appliedCents]), earlierCredit };
+  if (!a?.r.ok) return undefined;
+  const appliedCents = sumCents(a.r.autoApplied.map((x) => x.cents));
+  const m = jobMoney(db, job, { noteCents: sumCents([a.before.noteCents, a.r.creditCents]), appliedCents: sumCents([a.before.appliedCents, appliedCents]) });
+  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.r.creditCents, -appliedCents]), earlierCredit: earlier + a.before.noteCents > 0 };
 }
+
+/** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
+export const creditThen = (v: JobTotalView): boolean => !!v.pay && v.pay.leftCents > 0 && v.pay.creditDueCents > 0;
 
 /** the payments are said once something is paid or credited: else «what is left» is the new total twice (design / crm review) */
 export const showsPay = (v: JobTotalView): v is JobTotalView & { pay: NonNullable<JobTotalView["pay"]> } => !!v.pay && (v.pay.paidCents > 0 || v.pay.creditCents !== 0);

@@ -9,7 +9,7 @@ import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, creditText } from "@/features/contractKind";
+import { contractInvoices, creditWord } from "@/features/contractKind";
 import { jobStatement } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
 import { MoneyField, PctField, usePercentWords } from "./fields";
@@ -79,7 +79,7 @@ export function ContractStatement({
   // «оплачено» and lower the rest; a standalone or recurring one stays in the list below as extra work. The rest and its
   // kind are the job screen's «Счёт на остаток» (contractToInvoiceCents / restInvoiceKind): one final per job, an older
   // final with no kind counts as one
-  const st = jobStatement(job, invoices, db.creditNotes);
+  const st = jobStatement(job, invoices, db.creditNotes, db);
   const parts = contractParts(db, jobId);
   const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";
@@ -116,7 +116,7 @@ export function ContractStatement({
         {label}
       </T>
       <T v={strong ? "title" : "body"} tabular>
-        {signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : creditText(v, money)}
+        {signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)}
       </T>
     </RowView>
     </View>
@@ -137,11 +137,12 @@ export function ContractStatement({
               </View>
             ))
           : null}
-        {hideContract ? null : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
+        {/* #5093: with a credit the rows must add up here, so the sum stands first even where the head says it */}
+        {hideContract ? (st.credit !== 0 ? row(t("inv.contract"), st.contract, false, "statement-sum") : null) : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
         {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
         {row(t("inv.paid"), st.paid, false, "statement-paid")}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
-        {st.credit !== 0 ? row(t("c5093.credit"), st.credit, false, "statement-credit") : null}
+        {st.credit !== 0 ? row(t(creditWord(st.credit)), Math.abs(st.credit), false, "statement-credit") : null}
         <Divider />
         {row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {st.toInvoice > 0 ? (

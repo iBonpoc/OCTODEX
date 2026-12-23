@@ -2,8 +2,9 @@
  * #1193 п.1: which invoices of a job are the contract's — its own module, so the job's lines (jobLines.ts) and the
  * contract's invoices (contractInvoice.ts) read the same rule without importing each other.
  */
-import { contractStatement, sumCents } from "@octo/estimating-engine";
+import { changeOrderFloorCents, contractStatement, sumCents } from "@octo/estimating-engine";
 import type { DB, ID, Invoice, Job } from "@/data/types";
+import type { DictKey } from "@/i18n";
 
 /** #1193 п.1: an invoice of the contract — deposit, progress or final (no kind: an older final); a standalone or
  *  recurring one is extra work outside the contract (the director 12.11) — the server's app.job_contract_billed the same */
@@ -37,34 +38,59 @@ export interface JobMoney {
   credit: number;
   /** left to collect = contract − paid − credit, always */
   remaining: number;
-  /** a minus approved offline: the credit note the server has not sent yet (0 — none). It is in `credit` already, so the figures are the
-   *  same before and after the note comes */
+  /** a minus approved offline: what the client is owed by the credit notes the server has not sent yet (0 — none). They are in `credit`
+   *  already, so the figures are the same before and after the notes come */
   coming: number;
+}
+
+/** what the job's money is read from; `pendingPayments` and `changeOrders` — for the credit note that has not come yet */
+export type JobMoneyDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "pendingPayments" | "changeOrders">;
+
+/** credit notes on their way from the server: their sum and what of it pays the job's unpaid deposit / progress invoices at once */
+export interface MissingCredit {
+  noteCents: number;
+  appliedCents: number;
+}
+
+/**
+ * #5093: the credit notes the server will make of the minuses approved offline. An approval leaves the job's sum at or above «the floor −
+ * the credit notes» (the engine's changeOrderFloorCents: the invoices, of the final only what is paid or on its way); a sum below it is
+ * the notes not here yet. A plus approved offline after such a minus raises the sum but not the floor (its own invoice is on its way too):
+ * it is taken off first. Known by a final paid in full before it and no `billedInvoiceId`; with a final paid in part the phone
+ * cannot tell, and until the sync the rest is told low by that plus at most.
+ */
+export function missingCredit(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): MissingCredit {
+  const own = contractInvoices(d, job.id)
+    .filter((i) => i.status !== "void")
+    .map((i) => ({ ...i, kind: i.kind ?? "final", pendingCents: sumCents((d.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)) }));
+  const cos = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved");
+  const lastMinus = cos.filter((c) => c.amountCents < 0 && !(d.creditNotes ?? []).some((n) => n.changeOrderId === c.id)).map((c) => c.approvedAt ?? "").sort().at(-1);
+  const paidAt = own.find((i) => i.kind === "final")?.paidAt;
+  const plus = lastMinus && paidAt ? cos.filter((c) => c.amountCents > 0 && !c.billedInvoiceId && (c.approvedAt ?? "") > lastMinus && Date.parse(paidAt) < Date.parse(c.approvedAt!)).map((c) => c.amountCents) : [];
+  const noteCents = Math.max(0, sumCents([changeOrderFloorCents(own), -jobCreditCents(d, job.id), -job.amountCents, ...plus]));
+  const owed = sumCents(own.filter((i) => i.kind !== "final").map((i) => Math.max(0, sumCents([i.totalCents, -i.paidCents, -i.pendingCents]))));
+  return { noteCents, appliedCents: Math.min(noteCents, owed) };
 }
 
 /**
  * #5093 (spec 82 §15.9а): «сумма · оплачено · кредит · остаток» of a job — the ONE rule of the job's head, the client card, the
  * statement and the change order (its card, its PDF, /p/). Left = the sum − what its invoices took (money and credit) + its credit
  * notes (the sum is already lower by them, #5074). Only the contract's own live invoices count: a credit applied to a standalone one
- * is outside the job's sum. `extra` — what an approval would add (a waiting change order): its credit note and what of it pays the
- * job's invoices at once.
+ * is outside the job's sum. `extra` — the credit notes not in `d`: by default the ones on their way (`missingCredit`); a waiting change
+ * order gives what its approval would make.
  */
-export function jobMoney(
-  d: Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes">,
-  job: Pick<Job, "id" | "amountCents">,
-  extra: { noteCents: number; appliedCents: number } = { noteCents: 0, appliedCents: 0 },
-): JobMoney {
+export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, extra: MissingCredit = missingCredit(d, job)): JobMoney {
   const own = contractInvoices(d, job.id).filter((i) => i.status !== "void");
   const taken = contractStatement(job.amountCents, own).paid;
   const applied = sumCents(own.map((i) => Math.min(i.creditedCents ?? 0, i.paidCents, i.totalCents)));
   const paid = sumCents([taken, -applied]);
-  const left = sumCents([job.amountCents, -taken, -extra.appliedCents, jobCreditCents(d, job.id), extra.noteCents]);
-  const remaining = Math.max(0, left);
-  return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: Math.max(0, -left) };
+  const remaining = Math.max(0, sumCents([job.amountCents, -taken, -extra.appliedCents, jobCreditCents(d, job.id), extra.noteCents]));
+  return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: sumCents([extra.noteCents, -extra.appliedCents]) };
 }
 
-/** the credit as every screen writes it: «−$500» left the job, «$500» came from another one (it pays as money does, no sign) */
-export const creditText = (cents: number, money: (c: number) => string): string => (cents < 0 ? `−${money(-cents)}` : money(cents));
+/** the credit's word, the sum beside it with no sign: «Кредит выдан» — left this job (what is left to collect grows), «Кредит зачтён» —
+ *  another job's credit paid here (it falls) */
+export const creditWord = (cents: number): DictKey => (cents < 0 ? "c5093.issued" : "c5093.applied");
 
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>

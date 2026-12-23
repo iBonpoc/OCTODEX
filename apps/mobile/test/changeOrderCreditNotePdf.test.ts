@@ -221,7 +221,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     db.creditNotes = [];
     const h = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
     expect(h).toContain("Paid so far $500.00");
-    expect(h).toContain("Credit $100.00");
+    expect(h).toContain("Credit applied $100.00");
     expect(h).toContain(`Left to pay ${fmtUsd(total - 60000)}`);
     db.invoices = [];
     const none = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
@@ -239,7 +239,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     const due = 100000 - (base + 10000 - 200000);
     db.creditNotes = [{ ...db.creditNotes![0]!, changeOrderId: cut.id, amountCents: due, refundedCents: 0, appliedCents: 0, status: "open" }];
     const h = changeOrderHtml(db, cut, companyForPortal(db, "Acme"), { lang: "en" });
-    for (const line of ["Paid so far $1,000.00", `Credit −${fmtUsd(due)}`, "Left to pay $0.00", `Credit due to you ${fmtUsd(due)}`]) expect(h).toContain(line);
+    for (const line of ["Paid so far $1,000.00", `Credit issued ${fmtUsd(due)}`, "Left to pay $0.00", `Credit due to you ${fmtUsd(due)}`]) expect(h).toContain(line);
   });
   it("no number yet (made offline): «This extra work», never a second «#1»; a stale «sent» copy in the store does not count the later ones", () => {
     const { db, co, base } = three();

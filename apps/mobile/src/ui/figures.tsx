@@ -1,6 +1,6 @@
 /**
  * The figures of DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами»):
- * - NumberTrio — «тройка цифр» (four of them stand two by two, #5093): three cells `surf2` (radius 14) 8 apart, the figure 17/700 over its word 12/600 `mut`.
+ * - NumberTrio — «тройка цифр» (four of them stand two by two on the phone, #5093): three cells `surf2` (radius 14) 8 apart, the figure 17/700 over its word 12/600 `mut`.
  * - FigureRow — a row «цифры справа»: a card from `figureRow.h` 64, an icon in a square 40 (radius 13) on the cell, the name 15/700 and
  *   a line 12/600 `mut`; on the right columns «word 12 / value 15/700» (`colW` 64 at least each but the last; a wider value widens the column, the text beside it is cut), or a StatusPill, or «›».
  * - TimerLine — «таймер»: the iOS-like dial `timer` 24 (founder 02.12.2026, #2528), «1:12:40» 17/700 tabular, «с 8:34» 13 `mut`; on the right a round 32 («⌃»).
@@ -13,7 +13,7 @@ import { type ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 import { component, pastels, radius, rhythm, size, space, spaceHalf, type StatusName } from "@octo/design-tokens";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { IconButton } from "./controls";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { StatusPill } from "./statusPill";
@@ -23,12 +23,13 @@ import type { IconAction } from "./templates/types";
 
 /** «4 ч на месте · 12 мин в дороге · Alex мастер» */
 export function NumberTrio({ items, testID, look = "cells" }: {
-  /** four — two by two (#5093: «Смета · Оплачено · Кредит · Остаток»): in one row on 390 a sum would be cut */
+  /** four (#5093: «Смета · Оплачено · Кредит выдан · Остаток») — two by two on the phone, where one row would cut a sum; one row from 820 */
   items: Figures;
   testID?: string;
   /** DS §12.12 макет 3 «Клиент» (`.num3`): `plain` — no cells, the word 12/600 `mut` over the figure 22, left-aligned */
   look?: "cells" | "plain";
 }) {
+  const { wide } = useDevice();
   const row = (from: number, to: number) => (
     <View style={{ flexDirection: "row", gap: rhythm.cardGap }}>
       {items.slice(from, to).map((f, i) => (look === "plain" ? <PlainFig key={i} f={f} /> : <TrioCell key={i} f={f} />))}
@@ -36,7 +37,7 @@ export function NumberTrio({ items, testID, look = "cells" }: {
   );
   return (
     <View testID={testID} style={{ gap: rhythm.cardGap }}>
-      {items.length === 4 ? <>{row(0, 2)}{row(2, 4)}</> : row(0, 3)}
+      {items.length === 4 && !wide ? <>{row(0, 2)}{row(2, 4)}</> : row(0, items.length)}
     </View>
   );
 }

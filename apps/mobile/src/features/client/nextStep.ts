@@ -9,9 +9,9 @@
 import type { DictKey } from "@/i18n";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
-import type { CreditNote, Estimate, Invoice, Job, Role } from "@/data/types";
+import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, contractToInvoiceCents, jobMoney, restInvoiceKind, type JobMoney } from "@/features/contractKind";
+import { contractInvoices, contractToInvoiceCents, jobMoney, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 
@@ -43,14 +43,15 @@ const live = (i: Invoice) => i.status !== "void";
  * standalone or recurring invoice is extra work and never lowers what is left. `toInvoice` is `contractToInvoiceCents`
  * itself and `restKind` is `restInvoiceKind` — the same answers as the job screen's «Счёт на остаток». One function for the
  * client card (the next step, «Ещё выставить») and the «Договор» block (ContractStatement). #5074: `creditNotes` is asked of every
- * caller (the job's own are picked here): without them the rest is told too low.
+ * caller (the job's own are picked here): without them the rest is told too low. `more` (the db) — for who shows the money, not only
+ * what is left to bill: a minus approved offline whose credit note is on its way (#5093).
  */
-export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Invoice[], creditNotes: CreditNote[] | undefined) {
+export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Invoice[], creditNotes: CreditNote[] | undefined, more: Pick<JobMoneyDb, "pendingPayments" | "changeOrders"> = {}) {
   const d = { invoices: invoices.filter(live), creditNotes };
   const st = contractStatement(job.amountCents, contractInvoices(d, job.id));
   const toInvoice = contractToInvoiceCents(d, job);
   // «Оплачено» (money only), «Кредит» and «Осталось получить» — by the one rule (#5093, #5074)
-  const { paid, credit, remaining } = jobMoney(d, job);
+  const { paid, credit, remaining } = jobMoney({ ...d, pendingPayments: more.pendingPayments, changeOrders: more.changeOrders }, job);
   return { ...st, paid, credit, toInvoice, remaining, restKind: restInvoiceKind(d, job.id) };
 }
 /** the newest first: what the person touched last is what he is on */
@@ -150,11 +151,11 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
 
 /**
  * «Тройка цифр» of the job's head and the «Сейчас» card (DS §12.12 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»), with
- * the credit when there is one: the same rule as the statement (`jobMoney`, #5093). A job without a sum — none. `creditNotes` is asked
- * of every caller: without them what is left is told too low.
+ * the credit when there is one: the same rule as the statement (`jobMoney`, #5093). A job without a sum — none. The db is asked
+ * whole: without the credit notes or the payments on their way what is left is told too low.
  */
-export function jobFigures(job: Job, invoices: Invoice[], creditNotes: CreditNote[] | undefined): JobMoney | null {
-  return job.amountCents > 0 ? jobMoney({ invoices, creditNotes }, job) : null;
+export function jobFigures(job: Job, d: Pick<DB, "invoices" | "creditNotes" | "pendingPayments" | "changeOrders">): JobMoney | null {
+  return job.amountCents > 0 ? jobMoney(d, job) : null;
 }
 
 /**

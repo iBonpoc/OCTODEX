@@ -1,8 +1,8 @@
 /**
  * e2e 5093 — «сумма · оплачено · кредит · остаток» of a job after a credit note is the same everywhere (spec 82 §15.9а), every view, by testID,
  * on demo j1 / c1: the job's head, the client's «Сейчас», the job's statement, the change order and the client's page of it.
- * - its own note (С23): $3,300.00, paid $3,000.00, a credit note of $500.00 waits — «Кредит −$500», left $800, the client is owed $500;
- * - another job's note (С26): $2,500.00 paid by money, $500.00 by a credit of another job — «Кредит $500» with no minus, left $400.
+ * - its own note (С23): $3,300.00, paid $3,000.00, a credit note of $500.00 waits — «Кредит выдан $500», left $800, the client is owed $500;
+ * - another job's note (С26): $2,500.00 paid by money, $500.00 by a credit of another job — «Кредит зачтён $500», left $400.
  */
 const KEY = "octo.db.v5";
 
@@ -43,8 +43,8 @@ exports.run = async (h) => {
 
   await h.go("/today");
   for (const c of [
-    { which: "own", sum: "$3,300", paid: "$3,000", credit: "−$500", left: "$800" },
-    { which: "other", sum: "$3,400", paid: "$2,500", credit: "$500", left: "$400" },
+    { which: "own", sum: "$3,300", paid: "$3,000", word: "Кредит выдан", en: "Credit issued", credit: "$500", left: "$800" },
+    { which: "other", sum: "$3,400", paid: "$2,500", word: "Кредит зачтён", en: "Credit applied", credit: "$500", left: "$400" },
   ]) {
     const own = c.which === "own";
     await h.seed(KEY, seeded(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), c.which));
@@ -52,35 +52,41 @@ exports.run = async (h) => {
     // the job's head: whole dollars; what the client is owed stands beside «Остаток», not instead of it
     await h.go("/job/j1");
     const head = await flat("job-now");
-    has(head, [c.sum, `Оплачено ${c.paid}`, `Кредит ${c.credit}`, `Остаток ${c.left}`, ...(own ? ["Клиенту $500"] : [])], `${c.which}, the job's head`);
-    h.expect(own || !head.includes("Клиенту"), `${c.which}: nothing owed to the client (${head})`);
+    has(head, [c.sum, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`, `Остаток ${c.left}`, ...(own ? ["Вернуть клиенту $500"] : [])], `${c.which}, the job's head`);
+    h.expect(own || !/клиенту/i.test(head), `${c.which}: nothing owed to the client (${head})`);
     await h.shot(`${c.which}-head`);
 
     // the statement in its invoices
     await tid("job-screen-sections-invoices").scrollIntoViewIfNeeded();
     await tid("job-screen-sections-invoices").click();
     has(await flat("statement-paid"), [`${c.paid}.00`], `${c.which}, the statement`);
-    has(await flat("statement-credit"), ["Кредит", `${c.credit}.00`], `${c.which}, the statement`);
+    has(await flat("statement-sum"), ["Сумма работы", `${c.sum}.00`], `${c.which}, the statement`);
+    has(await flat("statement-credit"), [c.word, `${c.credit}.00`], `${c.which}, the statement`);
     has(await flat("statement-remaining"), [`${c.left}.00`], `${c.which}, the statement`);
     await h.shot(`${c.which}-statement`);
 
-    // the client's «Сейчас»: four figures, two by two
+    // the client's «Сейчас»: four figures, two by two on the phone, one row from 820
     await h.go("/client/c1");
-    has(await flat("client-now-trio"), [c.sum, `Оплачено ${c.paid}`, `Кредит ${c.credit}`, `Остаток ${c.left}`], `${c.which}, the client card`);
+    has(await flat("client-now-trio"), [`Смета + доп. ${c.sum}`, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`, `Остаток ${c.left}`], `${c.which}, the client card`);
+    const y = async (word) => (await tid("client-now-trio").getByText(word, { exact: true }).first().boundingBox()).y;
+    h.expect((Math.abs((await y("Оплачено")) - (await y("Остаток"))) < 2) === (h.layout.width >= 820), `${c.which}: one row from 820, two on the phone`);
     await whole("client-now-trio", `${c.which}, the client card`);
     await h.shot(`${c.which}-client`);
 
     // the change order: the office's card, then the client's page in the client's language
     await h.go("/change-order/co-5093");
     has(await flat("co-job-paid"), [`${c.paid}.00`], `${c.which}, the change order`);
-    has(await flat("co-job-credited"), ["Кредит", `${c.credit}.00`], `${c.which}, the change order`);
+    has(await flat("co-job-credited"), [c.word, `${c.credit}.00`], `${c.which}, the change order`);
     has(await flat("co-job-left"), [`${c.left}.00`], `${c.which}, the change order`);
     if (own) has(await flat("co-job-credit"), ["Клиенту причитается", "$500.00"], "own, the change order");
+    if (own) has(await flat("co-job-credit-then"), ["вернуть клиенту или зачесть"], "own, the change order: what becomes of the credit");
     else h.expect((await p.getByTestId("co-job-credit").locator("visible=true").count()) === 0, "another job's note: nothing due by this change order");
     await h.shot(`${c.which}-change-order`);
 
     await h.go("/p/demo-co-5093");
-    has(await flat("cop-job-pay"), [`Paid ${c.paid}.00`, `Credit ${c.credit}.00`, `Left to pay ${c.left}.00`, ...(own ? ["Credit due to you $500.00"] : [])], `${c.which}, the client's page`);
+    has(await flat("cop-job-pay"), [`Paid ${c.paid}.00`, `${c.en} ${c.credit}.00`, `Left to pay ${c.left}.00`, ...(own ? ["Credit due to you $500.00"] : [])], `${c.which}, the client's page`);
+    // the credit memo's own card says what becomes of it — not twice
+    h.expect((await p.getByTestId("cop-job-credit-then").locator("visible=true").count()) === 0, `${c.which}: no second line about the credit`);
     await h.shot(`${c.which}-page`);
   }
 
@@ -92,17 +98,27 @@ exports.run = async (h) => {
   await h.seed(KEY, raw);
   await h.go("/p/demo-co-5093");
   const page = await flat("cop-job-pay");
-  has(page, ["Credit −$500.00", "Left to pay $800.00"], "refunded, the client's page");
+  has(page, ["Credit issued $500.00", "Left to pay $800.00"], "refunded, the client's page");
   h.expect(!page.includes("Credit due"), `refunded: nothing due (${page})`);
   await h.go("/p/demo-co-5093-w");
-  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit −$600.00", "Left to pay, if approved $0.00", "Credit due to you for this extra work, if approved $100.00"], "waiting, the client's page");
+  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit issued $600.00", "Left to pay, if approved $0.00", "Credit due to you for this extra work, if approved $100.00"], "waiting, the client's page");
   await h.shot("waiting-page");
   await h.go("/change-order/co-5093-w");
   has(await flat("co-job-credit"), ["Причитается за эти доп. работы, если согласуют", "$100.00"], "waiting, the office's card");
   await whole("co-job-credit", "waiting, the office's card");
   await h.go("/job/j1");
   const head = await flat("job-now");
-  h.expect(head.includes("Остаток $800") && !head.includes("Клиенту"), `refunded: the head (${head})`);
+  h.expect(head.includes("Остаток $800") && !/клиенту/i.test(head), `refunded: the head (${head})`);
+
+  // cents that whole dollars cannot say: all of the head to the cent, what the client is owed too
+  const c = seeded(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), "own");
+  c.db.jobs = c.db.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: 10049 } : j));
+  c.db.invoices = c.db.invoices.map((i) => (i.id === "i5" ? { ...i, totalCents: 10050, paidCents: 10050 } : i));
+  c.db.creditNotes = c.db.creditNotes.map((n) => ({ ...n, amountCents: 149 }));
+  await h.seed(KEY, c);
+  await h.go("/job/j1");
+  has(await flat("job-now"), ["$100.49", "Оплачено $100.50", "Кредит выдан $1.49", "Остаток $1.48", "Вернуть клиенту $1.49"], "cents, the head");
+  await h.shot("cents-head");
 };
 
 exports.seeded = seeded;

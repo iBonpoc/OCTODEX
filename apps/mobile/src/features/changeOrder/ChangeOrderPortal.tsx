@@ -19,8 +19,8 @@ import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { creditDueKey, payWayText, showsPay } from "./jobTotal";
-import { creditText } from "@/features/contractKind";
+import { creditDueKey, creditThen, payWayText, showsPay } from "./jobTotal";
+import { creditWord } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
@@ -214,8 +214,8 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                 {jobTotal.pay.creditCents !== 0 ? (
                   <View testID="cop-job-credited">
                     <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                      <T v="body" style={{ flex: 1 }}>{t("c5093.credit")}</T>
-                      <T v="body" tabular>{creditText(jobTotal.pay.creditCents, money)}</T>
+                      <T v="body" style={{ flex: 1 }}>{t(creditWord(jobTotal.pay.creditCents))}</T>
+                      <T v="body" tabular>{money(Math.abs(jobTotal.pay.creditCents))}</T>
                     </RowView>
                   </View>
                 ) : null}
@@ -234,6 +234,12 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
               </View>
             ) : null}
           </Card>
+          {/* what becomes of the credit; its own card below says it once it is there */}
+          {creditThen(jobTotal) && !(approved && data.creditNote) ? (
+            <View testID="cop-job-credit-then">
+              <T v="caption" tone="mut">{t("c5093.then.client")}</T>
+            </View>
+          ) : null}
           {/* the document's number never breaks at its hyphen (a word joiner after it, as the PDF's .nw) */}
           {jobTotal.way ? (
             <View testID="cop-job-how">
