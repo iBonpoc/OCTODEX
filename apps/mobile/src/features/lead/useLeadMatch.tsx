@@ -6,6 +6,7 @@
  * to it (with «Вернуть») and the reason is said. A tech is never asked (he cannot change a lead's client).
  *   const match = useLeadMatch(); … const r = await match.ask(leadId); if (r.go) store.bookLead(id, at, r.answer); … {match.sheet}
  */
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { space } from "@octo/design-tokens";
 import { View } from "react-native";
@@ -69,6 +70,7 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole,
       extra={(stops ?? (whole ? "" : who.join(" · "))) || undefined}
       verb={onPick ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: pickID ?? `${testID}-pick`, onPress: onPick } : undefined}
       onPress={onOpen}
+      chevron={whole && !!onOpen}
     />
   );
 }
@@ -84,13 +86,39 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
   const [visible, setVisible] = useState(false);
   const resolver = useRef<((r: LeadMatchResult) => void) | null>(null);
   const result = useRef<LeadMatchResult>({ go: false });
+  /** a card pressed: the sheet goes and the client opens — the question waits, neither closed nor answered (founder 23.12) */
+  const peek = useRef<string | null>(null);
+  const away = useRef<{ lead: string; not: readonly string[] } | null>(null);
+  const asked = useRef(open);
+  asked.current = open;
   /** the answer is given once the sheet has gone: the next sheet or screen never meets a leaving one (#743) */
   const settle = useCallback(() => {
+    if (peek.current && asked.current) {
+      const id = peek.current;
+      peek.current = null;
+      away.current = { lead: asked.current.lead.id, not: asked.current.not };
+      return router.push(`/client/${id}`);
+    }
     const r = resolver.current;
     resolver.current = null;
     setOpen(null);
     r?.(result.current);
   }, []);
+  // back from the client: asked anew of what is true now — linked meanwhile or no match any more, then nothing was begun and the old
+  // question is not shown
+  useFocusEffect(
+    useCallback(() => {
+      const was = away.current;
+      if (!was) return;
+      away.current = null;
+      const { db, role } = latest.current;
+      const lead = db.leads.find((l) => l.id === was.lead);
+      const match = lead && role !== "tech" ? leadClientMatch(db as DB, lead, was.not) : null;
+      if (!lead || match?.act !== "ask") return settle();
+      setOpen({ lead, match, not: was.not });
+      setVisible(true);
+    }, [settle]),
+  );
   useEffect(() => () => {
     resolver.current?.({ go: false, gone: true });
     resolver.current = null;
@@ -121,6 +149,11 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
     if (undo !== NO_UNDO) toast.show(t("leadMatch.stopped", { name: c.name }), undo);
     close({ go: false, said: true });
   };
+  const look = (f: FoundClient) => {
+    if (!open || !visible) return;
+    peek.current = f.customer.id;
+    setVisible(false);
+  };
   const pickNew = () => {
     if (open && visible) close({ go: true, answer: { not: [...open.not, ...open.match.ask.map((f) => f.customer.id)] } });
   };
@@ -137,7 +170,7 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
           </View>
           <ListGroup separate>
             {found.map((f) => (
-              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={reason?.said} onPick={only ? undefined : () => pick(f)} />
+              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} whole said={reason?.said} onPick={only ? undefined : () => pick(f)} onOpen={() => look(f)} />
             ))}
           </ListGroup>
           {only ? (

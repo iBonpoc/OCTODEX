@@ -69,6 +69,7 @@ import { NowCard } from "@/ui/nowCard";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
 import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
+import { matchReason, reasonText } from "./matchReason";
 import { FoundClientRow, useLeadMatch } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
@@ -105,6 +106,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const hiddenClient = !!own && !!leadOfProspect(db, own);
   // #4841: a lead without a client gets one with the visit and with «Сделать клиентом» — the question «Тот же клиент / Новый клиент» comes first
   const match = useLeadMatch();
+  const waits = role !== "tech" && leadClientMatch(db, l).act === "ask";
   const [answer, setAnswer] = useState<LeadClientAnswer | undefined>();
   const withClient = async (next: "book" | "won") => {
     const r = await match.ask(l.id);
@@ -405,8 +407,10 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ) : (
       <View style={{ gap: space[6] }}>
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
+        {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
+        {waits ? <LeadDups l={l} /> : null}
         <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
-        <LeadDups l={l} />
+        {waits ? null : <LeadDups l={l} />}
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on. On top of «Обзор» (#2990, founder 27.11: a linked
             measurement was two buttons under every event — not seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
@@ -590,13 +594,18 @@ function LeadDups({ l }: { l: Lead }) {
   const shown = new Set(dups.customers.map((c) => c.id));
   const like = [...match.ask, ...match.hints].filter((f) => !shown.has(f.customer.id));
   const foundOf = (c: Customer): FoundClient => [...match.found, ...match.ask].find((x) => x.customer.id === c.id) ?? { customer: c, signs: [] };
+  // the question waits: its title and its reason over the same cards, each seen whole
+  const reason = match.act === "ask" ? matchReason(l, match.ask) : undefined;
+  const inAsk = (id: string) => match.ask.some((f) => f.customer.id === id);
+  const shownAs = (id: string) => (inAsk(id) ? { whole: true, said: reason?.said } : {});
   return (
-    <ListGroup title={t("proto.leads.dups")} testID="lead-dups">
-      {closed.map((c) => <FoundClientRow key={c.id} f={foundOf(c)} testID={`lead-noservice-${c.id}`} pickID={`lead-link-${c.id}`} onPick={thisIsHim(c)} onOpen={() => router.push(`/client/${c.id}`)} />)}
+    <ListGroup title={t(reason ? "leadMatch.title" : "proto.leads.dups")} note={reason ? reasonText(reason, l.name, t) : undefined} testID="lead-dups">
+      {closed.map((c) => <FoundClientRow key={c.id} f={foundOf(c)} whole said={shownAs(c.id).said} testID={`lead-noservice-${c.id}`} pickID={`lead-link-${c.id}`} onPick={thisIsHim(c)} onOpen={() => router.push(`/client/${c.id}`)} />)}
       {clients.map((c) => (
         <FoundClientRow
           key={c.id}
           f={foundOf(c)}
+          {...shownAs(c.id)}
           note={match.act === "link" && match.customer?.id === c.id ? t("lead.alreadyClientHint") : undefined}
           testID={`lead-dup-client-${c.id}`}
           pickID={`lead-link-${c.id}`}
@@ -605,7 +614,7 @@ function LeadDups({ l }: { l: Lead }) {
         />
       ))}
       {like.map((f) => (
-        <FoundClientRow key={f.customer.id} f={f} testID={`lead-like-${f.customer.id}`} pickID={`lead-link-${f.customer.id}`} onPick={thisIsHim(f.customer)} onOpen={() => router.push(`/client/${f.customer.id}`)} />
+        <FoundClientRow key={f.customer.id} f={f} {...shownAs(f.customer.id)} testID={`lead-like-${f.customer.id}`} pickID={`lead-link-${f.customer.id}`} onPick={thisIsHim(f.customer)} onOpen={() => router.push(`/client/${f.customer.id}`)} />
       ))}
       {dups.leads.map((d) => (
         <GroupRow

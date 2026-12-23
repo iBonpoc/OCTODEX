@@ -52,6 +52,14 @@ exports.run = async (h) => {
 
   // С5. «Тот же клиент»: the estimate and the lead are his
   await tid("draw-estimate-make").getByRole("button").click();
+  // the client looked at from the question and «Назад»: the same question over the same drawing, nothing made
+  await tid(`lead-match-${client.id}`).click();
+  await p.waitForURL(new RegExp(`/client/${client.id}`), { timeout: 8000 });
+  await sheetGone(p);
+  await p.goBack();
+  await tid("lead-match").waitFor({ timeout: 8000 });
+  s = await mine();
+  h.expect(!s.client && !s.made.length && /\/draw/.test(p.url()), "looked at the client: still asked on the canvas");
   await tid(`lead-match-${client.id}-pick`).click();
   await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
   for (let i = 0; i < 40 && !(s = await mine()).made.length; i++) await settle(p, { quietMs: 100, maxMs: 400 });

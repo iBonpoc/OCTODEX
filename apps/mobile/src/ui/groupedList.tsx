@@ -49,8 +49,10 @@ const opensInPlace = (r: ReactNode) => isValidElement(r) && !!(r.type as { chevr
 export type GroupHelp = string | { body: string; to: { href: Href; label?: string } };
 
 /** One group: its title (and «Все ›»), the rows in one card with inset hairlines between them. */
-export function ListGroup({ title, count, all, help, children, inset = component.listRow.inset, bare, separate, testID }: {
+export function ListGroup({ title, note, count, all, help, children, inset = component.listRow.inset, bare, separate, testID }: {
   title?: string;
+  /** #4841 (DS §12.12): why the group is here — a sentence under the title, above the cards («У лида тот же телефон…») */
+  note?: string;
   /** DS Б7 (#890): the group's «?» right after its title — what the group is, by what rule a record gets into it (an entry of features/help) */
   help?: GroupHelp;
   /** #2363 F08: the number of the group beside its title — the same CountPill as «Позиции 7» and «Выезды сегодня 6» */
@@ -74,6 +76,7 @@ export function ListGroup({ title, count, all, help, children, inset = component
     <ChevronColumn.Provider value={rows.some(opensInPlace)}>
     <View style={{ gap: rhythm.headGap }} testID={testID}>
       {title || all || count != null ? <GroupHead title={title ?? ""} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} help={help} helpTestID={testID ? `${testID}-help` : undefined} /> : null}
+      {note ? <T v="body">{note}</T> : null}
       {bare ? (
         <View style={{ gap: rhythm.cardGap }}>{rows}</View>
       ) : separate ? (

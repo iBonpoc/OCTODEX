@@ -46,7 +46,8 @@ exports.run = async (h) => {
   // the card says why; nothing is linked by itself
   await seed(client);
   await tid(`lead-dup-client-${client.id}`).waitFor({ timeout: 8000 });
-  await h.expectText(/Тот же телефон · другое имя/, "the card says the sign");
+  await h.expectText(/тот же телефон, что у клиента ниже/, "the card says the sign");
+  await h.expectText(/Другое имя/, "and what the sentence did not say");
   await h.shot("card");
 
   // С1. the estimate: asked first; closed — back on the lead, nothing written
