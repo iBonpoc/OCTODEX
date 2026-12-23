@@ -10,6 +10,7 @@ OUT="$(mktemp -d "${TMPDIR:-/tmp}/lead-races.XXXXXX")"; trap 'rm -rf "$OUT"' EXI
 CO=ca000000-0000-0000-0000-000000000000
 OWNER=a0000000-0000-0000-0000-000000000001; SALES=a4842000-0000-4000-8000-000000000001; STRANGER=b0000000-0000-0000-0000-000000000001
 cu() { echo "c4842000-0000-4000-8000-0000000000$1"; }; pr() { echo "d4842000-0000-4000-8000-0000000000$1"; }; le() { echo "1e484200-0000-4000-8000-0000000000$1"; }
+vi() { echo "f4842000-0000-4000-8000-0000000000$1"; }
 
 {
   cat <<'SQL'
@@ -58,6 +59,21 @@ SQL
       select tst.t37_estimate('$(cu $k)', '$(pr $k)', 'race$k', false) as e \gset
       set session_replication_role = replica; update public.estimates set lead_id = '$(le $k)' where id = :'e'; set session_replication_role = origin;"
   done
+  # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
+  for k in 91 92 93 94 96 97 98; do
+    echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
+      insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values ('$(pr $k)', '$CO', '$(cu $k)', '$k Race St', 'Pasadena', 1);
+      insert into public.leads (id, company_id, source_id, contact_name, phone) values ('$(le $k)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T5118 race $k', '+132355842$k');
+      insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(vi $k)', '$CO', '$(le $k)', '$(pr 11)', 'inspection', now() + interval '1 day');
+      update public.leads set status = 'inspection_scheduled' where id = '$(le $k)';"
+  done
+  # …and a lead with its own place, where the visit goes to
+  echo "insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id)
+    values ('$(le 95)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T5118 race 95', '+13235584295', '$(cu 94)', '$(pr 94)');"
+  # two open visits of one lead; a job whose visit names the lead too
+  echo "insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(vi 99)', '$CO', '$(le 97)', '$(pr 11)', 'inspection', now() + interval '2 days');
+    insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('$(vi 80)', '$CO', 'T5118 race 98', '$(cu 98)', '$(pr 98)', 'draft');
+    set session_replication_role = replica; update public.visits set job_id = '$(vi 80)' where id = '$(vi 98)'; update public.jobs set status = 'scheduled' where id = '$(vi 80)'; set session_replication_role = origin;"
 } | "${P[@]}" >/dev/null
 
 as() { echo "select set_config('request.jwt.claim.sub', '$1', false);"; }
@@ -108,8 +124,27 @@ race switched-off "select 1 from public.leads where id = '$(le 61)' for update; 
 race stranger "select 1 from public.customers where id = '$(cu 81)' for update; select 1 from public.leads where id = '$(le 81)' for update;
     select pg_advisory_xact_lock_shared(4841, hashtext('stranger')); select pg_sleep(3);" \
   "set lock_timeout = '1s'; $(link 81 81)" ok 'lead not found or not allowed' "(select customer_id is null from public.leads where id = '$(le 81)')" "$STRANGER" & pids+=($!)
+# T5118: the lead is being written (linked; by an older app directly), then its visit — while the office cancels that visit or the client is
+# not there: one order of locks, the second waits, both go through
+cancelled() { echo "(select v.status = '$2' and v.property_id = '$(pr "$1")' and l.customer_id = '$(cu "$1")' and l.status = 'contacted' from public.visits v join public.leads l on l.id = v.lead_id where v.id = '$(vi "$1")')"; }
+race cancel-second "$(at_write cancel-second) $(link 91 91)" "select public.cancel_visit('$(vi 91)', 'client_cancelled');" ok ok "$(cancelled 91 cancelled)" & pids+=($!)
+race no-show-second "$(at_write no-show-second) update public.leads set customer_id = '$(cu 92)', property_id = '$(pr 92)' where id = '$(le 92)';" \
+  "select public.visit_no_show('$(vi 92)');" ok ok "$(cancelled 92 no_show)" & pids+=($!)
+# …the other way round: the cancel holds, the link waits
+race cancel-first "$(at_write cancel-first) select public.cancel_visit('$(vi 93)', 'client_cancelled');" "$(link 93 93)" ok ok "$(cancelled 93 cancelled)" & pids+=($!)
+# the visit goes to another lead while the cancel waits for its lead: «again», nothing written
+race visit-moved "select 1 from public.leads where id = '$(le 94)' for update; update public.visits set lead_id = '$(le 95)', property_id = '$(pr 94)' where id = '$(vi 94)'; $(hold visit-moved)" \
+  "select public.cancel_visit('$(vi 94)', 'client_cancelled');" ok 40001 "(select status = 'scheduled' and lead_id = '$(le 95)' from public.visits where id = '$(vi 94)')" & pids+=($!)
+race no-show-moved "select 1 from public.leads where id = '$(le 96)' for update; update public.visits set lead_id = '$(le 95)', property_id = '$(pr 94)' where id = '$(vi 96)'; $(hold no-show-moved)" \
+  "select public.visit_no_show('$(vi 96)');" ok 40001 "(select status = 'scheduled' and lead_id = '$(le 95)' from public.visits where id = '$(vi 96)')" & pids+=($!)
+# the two last visits of one lead: the second sees the first cancelled and takes the lead back
+race last-two "select public.cancel_visit('$(vi 97)', 'client_cancelled'); $(hold last-two)" "select public.cancel_visit('$(vi 99)', 'client_cancelled');" ok ok \
+  "(select status = 'contacted' from public.leads where id = '$(le 97)')" & pids+=($!)
+# the whole job is cancelled while the same visit of it is: the visit's cancel holds the lead, the job's must not hold the visit meanwhile
+race job-and-visit "select 1 from public.leads where id = '$(le 98)' for update; $(hold job-and-visit) select public.cancel_visit('$(vi 98)', 'client_cancelled');" "select public.cancel_job('$(vi 80)', 'T5118');" ok ok \
+  "(select j.status = 'cancelled' and v.status = 'cancelled' and l.status = 'contacted' from public.jobs j join public.visits v on v.job_id = j.id join public.leads l on l.id = v.lead_id where j.id = '$(vi 80)')" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841 the races of link_lead_to_client: no deadlock ok'
+echo 'T4841, T5118 the races of a lead, its client and its visits: no deadlock ok'

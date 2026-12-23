@@ -60,6 +60,7 @@ import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
+import { estimateRules } from "../estimateVersion";
 import { LinkSheet } from "../draw/LinkSheet";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import type { LeadClientAnswer } from "@/features/leads";
@@ -125,12 +126,16 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const settings = store.db.company?.modules?.gutters?.settings;
   // #1092: the company's format of lengths — the sheet, the lists, the parts and the PDFs follow it
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
-  const rules = useMemo(() => ({ over: toRulesOverride(settings), corner: readRules(settings).corner }), [settings]);
+  // #5149: a sent or signed estimate — counted by its version here, on the crew's sheet and in the order
+  const { estimates: allEstimates, company: ownCompany } = store.db;
+  const rules = useMemo(
+    () => ({ over: (mid ? estimateRules({ estimates: allEstimates, company: ownCompany }, mid) : undefined) ?? toRulesOverride(settings), corner: readRules(settings).corner }),
+    [settings, mid, allEstimates, ownCompany],
+  );
   // spec 79 (#3449): the drawing's checks, as the canvas counts them
   const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt), [drawing, settings]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
-  const calc = useMemo(() => (measured ? computeGutterParts(measured, rules.over) : null), [measured, rules]);
-  const parts = useMemo<PartQty[]>(() => calc?.parts ?? [], [calc]);
+  const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
   const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
@@ -192,7 +197,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const writeEstimate = (silent: boolean, link?: LinkDone, answer?: LeadClientAnswer) => {
     if (!m) return;
     // #4472: one way to make it — the canvas's way out makes it the same (estimateInput.ts)
-    const r = estimateFromDrawing(store, m, elements ?? [], parts, answer);
+    const r = estimateFromDrawing(store, m, elements ?? [], measured ? computeGutterParts(measured, toRulesOverride(settings)).parts : [], answer);
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
@@ -326,10 +331,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const tt = tFor(docLang);
     // whose and where — or «Черновик · без адреса» (#2159), in the document's language
     const dw = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
+    // #5149: the client's paper says what their estimate says — a draft not updated yet too
+    const over = kind === "client" && measured ? estimateRules(store.db, m.id, true) : undefined;
     const html = drawingPdfHtml({
       kind,
       drawing,
-      spec,
+      spec: over && measured ? measureSpec(drawing, computeGutterParts(measured, over).parts, { rules: over, m: measured }) : spec,
       t: tt,
       opts: { lang: docLang },
       company,

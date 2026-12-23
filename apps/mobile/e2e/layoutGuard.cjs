@@ -3,10 +3,12 @@
  * every spec. `h.go` (e2e/h.cjs) calls `after()` once the screen is quiet; the page is measured in the browser (`collect`, plain
  * measurements, no verdicts), and `verdict` — a pure function, tested on synthetic measurements (test/layoutGuard.test.ts) — turns them
  * into findings:
- *   hscroll     the page scrolls sideways
+ *   hscroll     the page scrolls sideways, or a block reaches past the screen's side (#5087: the screen's own scroller cuts it off, so the
+ *               page's scrollWidth does not change) — not the content of a horizontal scroller, nor what a box inside the screen clips
  *   ellipsis    a text cut with «…» (one line: text-overflow; several: line-clamp) — except the whitelist (testID + reason + task number)
  *   overlap     two buttons/links/fields cover each other (neither inside the other)
- *   underbar    after scrolling to the end, the last content sits under a fixed bottom bar (tab bar, action bar)
+ *   underbar    after scrolling to the end, the last content sits under a bottom bar: the tab bar however it is positioned (#5087), a
+ *               fixed/sticky bar, or an absolute one with something to press (the action bar of Screen `footer`)
  *   hit         a pressable whose VISIBLE size is under the smallest button (32): the touch zone 44 of a 40 button is a hitSlop the DOM does not show
  *   field       an input whose height is not the token's (phone 44 / wide 40)
  *   (an element hidden by an ancestor's overflow — a folded card head, a sidebar scrolled inside its rail — is not measured; the tab bar and
@@ -54,6 +56,7 @@ function verdict(m, whitelist = []) {
   const allowed = (kind, testId) => whitelist.some((e) => e.kind === kind && e.testId === testId);
   const add = (kind, testId, text, detail) => { if (!allowed(kind, testId)) out.push({ kind, testId: testId || "", text: String(text || "").slice(0, 40), detail }); };
   if (m.scrollW > m.vw + TOL) add("hscroll", "", "", `the page is ${m.scrollW}px wide in ${m.vw}px`);
+  for (const e of m.wide || []) add("hscroll", e.testId, e.text, `a block at ${Math.round(e.x)}…${Math.round(e.r)} of ${m.vw}`);
   for (const e of m.ellipsis || []) add("ellipsis", e.testId, e.text, "cut with «…»");
   const it = m.interactive || [];
   for (let i = 0; i < it.length; i++) {
@@ -82,8 +85,8 @@ function verdict(m, whitelist = []) {
   return out;
 }
 
-/** runs in the page: plain measurements, no verdicts */
-async function collect() {
+/** runs in the page: plain measurements, no verdicts. `{ only: "wide" }` — just the width of the screen (08-layouts: no scrolling) */
+async function collect(opts) {
   const vis = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return false;
@@ -114,7 +117,54 @@ async function collect() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const inView = (r) => r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
-  const out = { vw, vh, scrollW: document.documentElement.scrollWidth, ellipsis: [], interactive: [], texts: [] };
+  // #5087: blocks that reach past the screen's side. Every Screen's scroller is overflow-x hidden, so such a block is cut off and the page
+  // does not scroll. Excused: the content of a horizontal scroller, what a box that itself ends inside the screen clips (a card), and a box
+  // that shows nothing (the measuring layer of FitText). Only the outermost block of a subtree is named.
+  const past = (el, r, right) => {
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.overflowX === "visible") continue;
+      if (cs.touchAction === "none") return false; // a pan surface (the drawing canvas): its content is meant to be larger and follows the finger
+      // (CSS makes both axes auto when one is: a horizontal scroller is one that does not scroll down)
+      if (/(auto|scroll)/.test(cs.overflowX) && (!/(auto|scroll)/.test(cs.overflowY) || n.scrollHeight <= n.clientHeight + 4)) return false;
+      // a backdrop layer (the ground gradient, sized to the window, clipped to the screen beside the side menu): nothing to press either way
+      if (cs.pointerEvents === "none" && getComputedStyle(el).pointerEvents === "none") return false;
+      const q = n.getBoundingClientRect();
+      if (right ? q.right < vw - 1 : q.left > 1) return false;
+    }
+    return right ? r.right > vw + 1 : r.left < -1;
+  };
+  // Wholly past the screen's side: a closed panel or a page beside is placed there (absolute / fixed / moved); what the layout itself
+  // pushed there (a button at the end of a too wide row) is not.
+  const parked = (el) => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const q = n.getBoundingClientRect();
+      if (q.right > 0 && q.left < vw) return false;
+      const cs = getComputedStyle(n);
+      if (cs.position === "absolute" || cs.position === "fixed" || cs.transform !== "none") return true;
+    }
+    return false;
+  };
+  // Only what a person can see or press counts: an empty box that paints nothing (a measuring layer, a layout wrapper) cuts nothing off.
+  const seen = (el) => {
+    if (el.matches('button, a[href], [role="button"], input, textarea, select, img, svg, canvas, video, iframe')) return true;
+    if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return true;
+    const cs = getComputedStyle(el);
+    return cs.backgroundImage !== "none" || !/^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor) || ["Top", "Right", "Bottom", "Left"].some((s) => parseFloat(cs[`border${s}Width`]) > 0);
+  };
+  const wide = [];
+  const wideEls = [];
+  for (const el of document.querySelectorAll("body *")) {
+    if (el.ownerSVGElement) continue;
+    const r = el.getBoundingClientRect();
+    if (r.right <= vw + 1 && r.left >= -1) continue;
+    if (r.bottom <= 0 || r.top >= vh || ((r.right <= 0 || r.left >= vw) && parked(el))) continue;
+    if (!vis(el) || !seen(el) || wideEls.some((w) => w.contains(el)) || !(past(el, r, true) || past(el, r, false))) continue;
+    wideEls.push(el);
+    wide.push({ x: r.left, r: r.right, testId: tid(el), text: lab(el) });
+  }
+  if (opts && opts.only === "wide") return { vw, vh, scrollW: document.documentElement.scrollWidth, wide };
+  const out = { vw, vh, scrollW: document.documentElement.scrollWidth, wide, ellipsis: [], interactive: [], texts: [] };
   const leaf = [...document.querySelectorAll("body *")].filter((el) => el.children.length === 0 && el.textContent.trim() && vis(el) && clipFrac(el) >= 0.5);
   for (const el of leaf) {
     const cs = getComputedStyle(el);
@@ -132,19 +182,37 @@ async function collect() {
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, w: r.width, h: r.height, text: lab(el), testId: tid(el), field: /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName), tag: el.tagName, fixed: !!el.closest('[data-testid="tab-bar"],[data-testid="side-nav"]') || (() => { for (let n = el; n && n !== document.body; n = n.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(n).position)) return true; return false; })(), contains: els.map((o, k) => (o !== el && el.contains(o) ? k : -1)).filter((k) => k >= 0) };
   });
-  // the end of the longest scroll area against a fixed bottom bar
-  const bars = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && vis(el)).map((el) => ({ el, r: el.getBoundingClientRect() })).filter((b) => b.r.bottom >= vh - 1 && b.r.height < vh / 3 && b.r.width > vw / 2);
-  const areas = [...document.querySelectorAll("body *")].filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 4 && vis(el)).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth);
-  if (bars.length && areas.length) {
+  // the end of the longest scroll area against the bar at the bottom
+  const boxed = (el) => ({ el, r: el.getBoundingClientRect() });
+  const atBottom = (b) => b.r.bottom >= vh - 1 && b.r.height < vh / 3 && b.r.width > vw / 2;
+  const all = [...document.querySelectorAll("body *")];
+  const fixedBars = all.filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && vis(el)).map(boxed).filter(atBottom);
+  // #5087: the app's tab bar is `position: relative` in an absolute wrapper, and the action bar of Screen `footer` is absolute: neither is
+  // fixed/sticky. The tab bar is named by its testID (with the queue's line beside it); its wrapper is left out (its top is a see-through
+  // fade). An absolute bar counts only with something to press in it (a fade or a backdrop is not a bar).
+  const tabBars = [...document.querySelectorAll('[data-testid="tab-bar"]')].filter(vis);
+  const lines = tabBars.flatMap((t) => [...t.parentElement.querySelectorAll('[data-testid="queue-line"]')].filter(vis));
+  const pressable = 'button, a[href], [role="button"], [role="tab"], input';
+  const absoluteBars = all.filter((el) => getComputedStyle(el).position === "absolute" && vis(el) && !el.querySelector('[data-testid="tab-bar"]') && [...el.querySelectorAll(pressable)].some(vis));
+  const laidBars = [...[...tabBars, ...lines].map(boxed).filter((b) => b.r.top > vh / 2 && b.r.width > vw / 2), ...absoluteBars.map(boxed).filter(atBottom)];
+  const areas = all.filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 4 && vis(el)).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth);
+  if (areas.length) {
     const area = areas[0];
-    const before = area.scrollTop;
-    area.scrollTop = area.scrollHeight;
-    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-    const bar = bars[0];
-    const inside = [...area.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent.trim() && vis(el) && !bar.el.contains(el));
-    const lastBottom = Math.max(0, ...inside.map((el) => el.getBoundingClientRect().bottom));
-    out.underbar = { lastBottom, barTop: bar.r.top, barTestId: tid(bar.el) };
-    area.scrollTop = before;
+    const q = area.getBoundingClientRect();
+    const layer = (el) => el.closest('[aria-modal="true"]'); // a sheet's buttons are not a bar over the page under the sheet
+    const bars = [...fixedBars, ...laidBars.filter((b) => !area.contains(b.el) && !b.el.contains(area) && layer(b.el) === layer(area) && b.r.left < q.right && b.r.right > q.left)].sort((a, b) => a.r.top - b.r.top);
+    if (bars.length) {
+      const before = area.scrollTop;
+      area.scrollTop = area.scrollHeight;
+      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+      const bar = bars[0];
+      // only what is seen, as everywhere in the guard (#4803): not a folded block, a card turned away in a carousel or a faded layer
+      const faded = (el) => { for (let n = el; n && n !== area; n = n.parentElement) if (getComputedStyle(n).opacity === "0") return true; return false; };
+      const inside = [...area.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent.trim() && vis(el) && !faded(el) && clipFrac(el) >= 0.5 && !bar.el.contains(el));
+      const lastBottom = Math.max(0, ...inside.map((el) => el.getBoundingClientRect().bottom));
+      out.underbar = { lastBottom, barTop: bar.r.top, barTestId: tid(bar.el) };
+      area.scrollTop = before;
+    }
   }
   return out;
 }
