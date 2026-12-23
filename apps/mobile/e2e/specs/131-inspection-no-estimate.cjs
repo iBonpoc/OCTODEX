@@ -1,5 +1,5 @@
 /**
- * e2e 131: «Выезд на оценку прошёл — сметы нет» in «Требует внимания» (S15; docs/specs/03 §5.2, §13), every view.
+ * e2e 131: «Выезд на оценку прошёл — сметы нет» in «Требует действия» (S15; docs/specs/03 §5.2, §13), every view.
  * The spec plants a lead «booked» whose inspection was done three days ago (always at least one working day behind us —
  * two days in a row are never both closed by default) and no estimate.
  * - director: the card «<лид>: выезд на оценку прошёл — сметы нет» → opens the lead; one card for the lead;

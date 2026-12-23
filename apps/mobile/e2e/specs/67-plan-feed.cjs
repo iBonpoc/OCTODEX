@@ -4,7 +4,7 @@ const { addDays, atMinute, todayKey, weekday } = require("../companyTime.cjs");
  * Wave 5 «План» — what was the Лента (docs/specs/13-app-structure.md §3.2) is the Week of DS (#2350, BUILD-SPEC §2.2: «День ·
  * Неделя · Месяц», a kept «Лента» opens as the Week): visits, tasks with a time, events and days off in one list by the company's
  * days; a run of empty days is one row «… · свободно»; done ones hidden until «Показывать выполненные»; «Не назначено» (today
- * and tomorrow) for the office only — the same rule as «Требует внимания» — a row under the day that opens its sheet. A tech
+ * and tomorrow) for the office only — the same rule as «Требует действия» — a row under the day that opens its sheet. A tech
  * sees his own and the company's, not a colleague's day off. One yellow per screen (rule 2).
  */
 const { expectOneAccent } = require("../accent.cjs");
