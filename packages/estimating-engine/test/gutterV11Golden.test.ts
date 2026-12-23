@@ -8,6 +8,8 @@
  * 3 coil lines of K 5″/6″ without «blankIn»; no part, quantity, reason or advice changes); #4406's `coil_blank_missing` is gone with it.
  * #4704 (version 14): frozen with the v13 defaults — the engine counts the goldens with the defaults #4704 changed passed back
  * (`V13_DEFAULTS`: 10 ft of waste, corner rivets 6/8/8, the strap kits without anchors and colour); a match proves the formulas did not change.
+ * #5149 (version 16, the founder 23.12: 10 ft of downspout a storey): the downspout lines' reason is `ds_per_story` in the frozen output; their
+ * feet here are the same (no part, quantity or advice changes).
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -22,9 +24,9 @@ type Part = { key: string; unit: string; qty: string };
 const flexByPiece = (out: { parts: Part[] }) => ({ ...out, parts: out.parts.map((p) => (p.key.startsWith("bottom.flex.") ? { ...p, unit: "ea", qty: "1" } : p)) });
 
 describe("unit:gutterV11Golden — no estimate changes without the switch (#4197 PR-2b)", () => {
-  it("the frozen parts are version 11's, the engine is 15 (#4704, #5149: new defaults, the goldens run on the v13 ones)", () => {
+  it("the frozen parts are version 11's, the engine is 16 (#4704, #5149: new defaults, the goldens run on the v13 ones)", () => {
     expect(frozen.version).toBe("11");
-    expect(GUTTER_PARTS_VERSION).toBe("15");
+    expect(GUTTER_PARTS_VERSION).toBe("16");
     expect(Object.keys(frozen.parts).sort()).toEqual(Object.keys(GOLDEN).sort());
   });
   for (const [name, input] of Object.entries(GOLDEN)) {

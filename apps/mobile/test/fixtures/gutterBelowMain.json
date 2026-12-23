@@ -195,14 +195,13 @@
       },
       "qty": "30",
       "why": {
-       "rule": "ds_round_up",
+       "rule": "ds_per_story",
        "params": {
         "downspouts": 3,
         "lengthIn": 360,
         "stepFt": 10,
         "ft": 30
-       },
-       "setting": "dsRoundUpFt"
+       }
       }
      },
      {
@@ -731,16 +730,15 @@
        "finish": "painted",
        "color": "white"
       },
-      "qty": "60",
+      "qty": "40",
       "why": {
-       "rule": "ds_round_up",
+       "rule": "ds_per_story",
        "params": {
         "downspouts": 4,
         "lengthIn": 516,
         "stepFt": 10,
-        "ft": 60
-       },
-       "setting": "dsRoundUpFt"
+        "ft": 40
+       }
       }
      },
      {
@@ -759,15 +757,15 @@
        "color": "white",
        "stickIn": "120"
       },
-      "qty": "5",
+      "qty": "4",
       "why": {
        "rule": "ds_sticks",
        "params": {
         "downspouts": 4,
-        "lengthIn": 516,
+        "lengthIn": 480,
         "stickIn": 120,
         "shared": 1,
-        "sticks": 5
+        "sticks": 4
        },
        "setting": "dsStickIn"
       }
@@ -876,13 +874,13 @@
        "finish": "painted",
        "color": "white"
       },
-      "qty": "16",
+      "qty": "12",
       "why": {
        "rule": "rivets_per_joints",
        "params": {
-        "dsJoints": 8,
+        "dsJoints": 6,
         "perDsJoint": 2,
-        "rivets": 16
+        "rivets": 12
        },
        "setting": "joints"
       }
@@ -1225,14 +1223,13 @@
       },
       "qty": "10",
       "why": {
-       "rule": "ds_round_up",
+       "rule": "ds_per_story",
        "params": {
         "downspouts": 1,
         "lengthIn": 120,
         "stepFt": 10,
         "ft": 10
-       },
-       "setting": "dsRoundUpFt"
+       }
       }
      },
      {
@@ -1730,14 +1727,13 @@
       },
       "qty": "30",
       "why": {
-       "rule": "ds_round_up",
+       "rule": "ds_per_story",
        "params": {
         "downspouts": 2,
         "lengthIn": 360,
         "stepFt": 10,
         "ft": 30
-       },
-       "setting": "dsRoundUpFt"
+       }
       }
      },
      {
@@ -2277,14 +2273,13 @@
       },
       "qty": "30",
       "why": {
-       "rule": "ds_round_up",
+       "rule": "ds_per_story",
        "params": {
         "downspouts": 2,
         "lengthIn": 360,
         "stepFt": 10,
         "ft": 30
-       },
-       "setting": "dsRoundUpFt"
+       }
       }
      },
      {
@@ -2824,14 +2819,13 @@
       },
       "qty": "30",
       "why": {
-       "rule": "ds_round_up",
+       "rule": "ds_per_story",
        "params": {
         "downspouts": 2,
         "lengthIn": 360,
         "stepFt": 10,
         "ft": 30
-       },
-       "setting": "dsRoundUpFt"
+       }
       }
      },
      {
