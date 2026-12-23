@@ -1,17 +1,16 @@
 /**
- * #4454 (rule 33): from 820 the problem banners of the estimate editor are one line (their words only for the screen reader) — the
- * open line says what to do under the field with the problem. Not on a phone (the full banner says it), a signed estimate, the
- * client's screen.
+ * #4454 (rule 33): «Нет цены» is one line (#5146, its words only for the screen reader) — from 820 the line it opens says what to do
+ * under «Цена». Not on a phone, a signed estimate, the client's screen. Nothing about the cost (#5146: the row's mark says it).
  */
 import { describe, expect, it } from "vitest";
 import { rowProblemHints } from "../src/features/estimate/lineProblems";
 
 describe("#4454: what to do — under the field of the open line", () => {
-  it("С1: from 820, no price → the no-price words under «Цена»; no cost → the no-cost words under «Себестоимость»", () => {
-    expect(rowProblemHints(["noPrice", "noCost"], { wide: true, fromBanner: true })).toEqual({ price: "est.prob.rowPriceHint", cost: "est.prob.rowCostHint" });
-    expect(rowProblemHints(["noCost"], { wide: true, fromBanner: true })).toEqual({ cost: "est.prob.rowCostHint" });
+  it("С1: from 820, no price → the no-price words under «Цена»; the cost is not said", () => {
+    expect(rowProblemHints(["noPrice", "noCost"], { wide: true, fromBanner: true })).toEqual({ price: "est.prob.rowPriceHint" });
+    expect(rowProblemHints(["noCost"], { wide: true, fromBanner: true })).toEqual({});
   });
-  it("С2: a phone → nothing (the full banner under the list says it — not twice)", () => {
+  it("С2: a phone → nothing (the line over the buttons says the action)", () => {
     expect(rowProblemHints(["noPrice", "noCost"], { wide: false, fromBanner: true })).toEqual({});
   });
   it("С3: a signed estimate or «Экран для клиента» → nothing", () => {

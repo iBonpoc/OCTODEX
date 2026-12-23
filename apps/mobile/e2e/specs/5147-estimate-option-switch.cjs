@@ -20,11 +20,11 @@ exports.run = async (h) => {
   for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 10);
   await line.addCustom(h, "No price", 0);
   await line.addOption(h);
-  await tid("est-var-copy").waitFor({ timeout: 3000 });
+  await tid("est-variants").waitFor({ timeout: 3000 });
   const ids = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
   const pick = async (i) => {
     await tid(`est-var-total-${ids[i]}`).click();
-    await p.waitForFunction((name) => (document.querySelector('[data-testid="est-variants"]')?.textContent || "").includes(`«${name}»`), i ? "Better" : "Good", { timeout: 3000 });
+    await p.waitForFunction((name) => (document.querySelector('[data-testid="est-items-head"]')?.textContent || "").includes(`· ${name}`), i ? "Better" : "Good", { timeout: 3000 });
   };
   const menu = vis('[data-testid="menu-items"]');
   const noMenu = async (what) => h.expect(!(await menu.first().waitFor({ timeout: 1500 }).then(() => true, () => false)), what);
@@ -45,12 +45,11 @@ exports.run = async (h) => {
   await noMenu("back to «Better»: the held line opens no menu again");
 
   /* the jump of a banner */
-  if (h.layout.width < 820) await tid("est-problem-noPrice").getByRole("button").click();
-  else await tid("est-problem-noPrice").click({ position: { x: 60, y: 22 } });
+  await tid("est-problem-noPrice").click({ position: { x: 60, y: 22 } });
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
   // the other option's lines, then these again — from the top of the page, where the switch is
   await tid("est-variants").scrollIntoViewIfNeeded();
-  const other = (await tid("est-variants").innerText()).includes("«Good»") ? 1 : 0;
+  const other = (await tid("est-items-head").innerText()).includes("· Good") ? 1 : 0;
   await pick(other);
   await tid("est-variants").scrollIntoViewIfNeeded();
   const at = async () => Math.round((await tid("est-variants").boundingBox()).y);

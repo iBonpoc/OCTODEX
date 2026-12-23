@@ -25,6 +25,6 @@ describe("«Новая строка» on the number bar — one place (#4590)", 
     const users = files(src).filter((f) => /nextLabel=\{/.test(readFileSync(f, "utf8")));
     expect(users.map((f) => f.slice(src.length + 1))).toEqual(["features/estimate/LineRow.tsx"]);
     const row = readFileSync(join(src, "features/estimate/LineRow.tsx"), "utf8");
-    expect(row).toMatch(/kind="money" label=\{t\("est\.row\.price"\)\}[^\n]*nextLabel=\{t\("e4590\.nextLine"\)\}/);
+    expect(row).toMatch(/kind="money" label=\{t\("est\.row\.price"\)\}[^\n]*nextLabel=\{[^\n]*t\("e4590\.nextLine"\)\}/);
   });
 });

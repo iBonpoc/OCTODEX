@@ -22,10 +22,12 @@ describe("design system: the estimate line (DS §8.3)", () => {
     for (const bad of ["est.row.profit", "marginPct", "unitCostCents", "figures.", "est.row.cost"]) expect(folded, bad).not.toContain(bad);
     expect(folded).toContain("hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen })");
   });
-  it("the trash (#2387, founder 21.11 «корзина — всегда»): a quiet IconButton on the folded line (by the «⠿» at the edge, zones 44 meet, `space[6]` from the sum) AND in the open line's head (the same place, #2421), the zone 44", () => {
+  it("the trash (#5146, founder 23.12, variant «Б»): none on a folded line — a quiet IconButton in the open line's head, `space[6]` from the sum, the zone 44", () => {
     expect(size.hitMin).toBe(44);
-    expect(folded).toMatch(/testID=\{`est-row-trash-\$\{l\.id\}`\} style=\{\{ marginLeft: space\[6\], width: size\.hitMin, alignItems: "center" \}\}>\s*<IconButton bare icon="trash"/);
-    // the open line's head is its folded face (#2421): its trash stands where the folded one stood
+    expect(src).not.toMatch(/est-row-trash/);
+    expect(folded).not.toMatch(/icon="trash"/);
+    // its column stays empty on a folded line: nothing moves when the line opens (#2421)
+    expect(folded).toMatch(/<View style=\{\{ marginLeft: space\[6\], width: size\.hitMin \}\} \/>/);
     expect(src).toMatch(/testID=\{`est-trash-\$\{l\.id\}`\} style=\{\{ marginLeft: space\[6\], width: size\.hitMin, alignItems: "center" \}\}>\s*<IconButton bare icon="trash"/);
     void component;
   });

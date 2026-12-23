@@ -274,7 +274,7 @@ export interface GroupRowProps {
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
-export type RowLine = { text: string; address?: boolean; testID?: string };
+export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey };
 /** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
 export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
@@ -435,6 +435,13 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                   {x.text.slice(x.text.indexOf(", "))}
                 </T>
               </>
+            ) : x.icon ? (
+              <RowView gap={spaceHalf.tight}>
+                <Icon name={x.icon} s={size.iconXs} color={c.mut} />
+                <T v="caption" tone="mut" tabular numberOfLines={2} style={{ flexShrink: 1 }}>
+                  {x.text}
+                </T>
+              </RowView>
             ) : (
               <T v="caption" tone="mut" tabular numberOfLines={1}>
                 {x.text}

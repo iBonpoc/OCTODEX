@@ -803,7 +803,7 @@ export const ru = {
   "ue.addonChip": "доп. опция",
   // C4 (spec 33 П23.7): marks of a line a module wrote
   "ue.src.module": "Из замера",
-  "ue.src.noPrice": "Без цены",
+  "ue.src.noPrice": "Нет цены",
   "ue.src.gone": "Нет в замере",
   "ue.src.hint": "Позицию записал замер. «Перенести изменения в смету» пересчитает количество, цену и название, пока вы их не измените; изменённое останется как есть.",
   "ue.check.blocked": "Нельзя отправить",
@@ -988,7 +988,6 @@ export const ru = {
   "est.row.sum": "Сумма {total}",
   "est.row.profit": "прибыль {profit}",
   "est.row.loss": "в минус",
-  "est.row.more": "Ещё",
   "est.row.needName": "Впишите, что делаем",
   "est.row.needQty": "Впишите количество больше нуля",
   "est.row.needPrice": "Цена — число, не меньше нуля",
@@ -1016,7 +1015,7 @@ export const ru = {
   "est2.view.full": "Подробно",
   "est2.view.label": "Вид списка",
   "est2.row.trash": "Удалить позицию",
-  "est2.row.noPrice": "Без цены",
+  "est2.row.noPrice": "Нет цены",
   "est2.row.spend": "расход {spend}",
   "est2.row.sumSpend": "Сумма {total} · ваш расход {spend}",
   "est2.row.optionalNote": "на выбор клиента, в итог не входит",
@@ -5835,8 +5834,8 @@ export const ru = {
   "est.var.nameTaken": "Вариант «{name}» уже есть — выберите другое название",
   "est.var.step1": "1. Составьте смету как обычно",
   "est.var.step1Text": "Это первый вариант, например «Good».",
-  "est.var.step2": "2. «Вариант — копия»",
-  "est.var.step2Text": "Делает полную копию текущего списка позиций — например «Better». Переименуйте её в «Ещё».",
+  "est.var.step2": "2. «Добавить вариант»",
+  "est.var.step2Text": "Делает полную копию текущего списка позиций — например «Better». Переименуйте её в «⋯».",
   "est.var.step3": "3. Переключитесь и поменяйте",
   "est.var.step3Text": "В копии замените материал, уберите или добавьте позиции. Остальные варианты не меняются.",
   "est.var.step4": "4. Отметьте рекомендуемый",
@@ -6903,27 +6902,21 @@ export const ru = {
   // #4102 п.6а: the job's summary when nothing came in yet — not «Оплачено $0»
   "ds4102.notPaid": "Не оплачено",
   // #4134: the estimate without prices — the banner, the total, the line («Одна ДС» №17)
-  "est.np.title": "Без цены в смете: {n}",
+  "est.np.title": "Нет цены в смете: {n}",
   "est.np.hint": "Смету не отправить, пока у позиций нет цены. Деталь не нужна — поставьте количество 0.",
   "est.np.tech": "Цены ставит офис.",
   "est.np.action": "Поставить цены",
-  "est.np.total": "Без цены",
-  "est.np.part": "без цены: {n} — не в сумме",
-  "est.np.line": "Без цены",
+  "est.np.total": "Нет цены",
+  "est.np.part": "нет цены: {n} — не в сумме",
+  "est.np.line": "Нет цены",
   // #4495: an estimate line as a card that opens (EstimateView, FoldRow) — the client's language on /p/ and on site
   "estc.details": "Детали",
   "estc.qty": "Кол-во",
   "estc.price": "Цена",
   "estc.open": "Показать подробности",
   "estc.close": "Скрыть подробности",
-  "est.prob.noPriceTitle": "Позиций без цены: {n}",
-  "est.prob.noPriceHint": "Клиент увидит $0.00. Деталь не нужна — поставьте количество 0.",
   "est.prob.chipNoCost": "Нет себестоимости",
-  "est.prob.noCostTitle": "Без себестоимости: {n}",
-  "est.prob.noCostHint": "Маржа не посчитана, пока у позиций нет себестоимости.",
   "est.prob.rowPriceHint": "Поставьте цену — без неё смету не отправить. Деталь не нужна — количество 0.",
-  "est.prob.rowCostHint": "Укажите себестоимость — без неё прибыль сметы не посчитана.",
-  "est.prob.noCostAction": "Указать себестоимость",
   "est.prob.step": "{label} · {i} из {n}",
   // #4186 (DS А12, З26): no access to the camera
   "cam4186.title": "Нужен доступ к камере",
@@ -7281,6 +7274,12 @@ export const ru = {
   "tr5126.callClient": "Позвонить клиенту",
   // #5142
   "s5142.copy": "Копировать текст",
+  // #5146: the approved look of the estimate editor
+  "est5146.noPrice": "Нет цены: {n} · поставить",
+  "est5146.var.dearer": "на {sum} дороже {name}",
+  "est5146.var.cheaper": "на {sum} дешевле {name}",
+  "est5146.var.oneLeft": "Остался один вариант, клиент увидит обычную смету",
+  "ue.next": "Далее",
 } as const;
 
 export type DictKey = keyof typeof ru;

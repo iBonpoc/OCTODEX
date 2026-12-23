@@ -98,8 +98,7 @@ exports.run = async (h) => {
       window.__on = (e) => window.__ys.push(Math.round(e.target.scrollTop));
       document.addEventListener("scroll", window.__on, true);
     });
-    if (h.layout.width < 820) await tid(`est-problem-${kind}`).getByRole("button").click();
-    else await tid(`est-problem-${kind}`).click({ position: { x: 60, y: 22 } });
+    await tid(`est-problem-${kind}`).click({ position: { x: 60, y: 22 } });
     await p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), `est-${field}-${id}`, { timeout: 4000 });
     await still();
     const to = await scrollTop();
@@ -124,6 +123,5 @@ exports.run = async (h) => {
     const noCost = await add("No cost", 25);
     for (let i = 0; i < 7; i++) await add(`Line ${i}`, 10, 4);
     await jump("noPrice", noPrice, "price", reduce);
-    await jump("noCost", noCost, "cost", reduce);
   }
 };

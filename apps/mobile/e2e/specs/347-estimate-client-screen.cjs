@@ -73,8 +73,8 @@ exports.run = async (h) => {
   await tid("est-menu-client").click();
   await tid("est-client-off").waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-var-total-"]')) === 2, "client screen: the options are still there to pick");
-  h.expect((await count('[data-testid="est-var-copy"]')) + (await count('[data-testid="est-var-more"]')) === 0, "client screen: no «Копировать вариант» / «⋯» of the option (the owner's buttons)");
+  h.expect((await count('[data-testid="est-var-copy"]')) + (await count('[data-testid^="est-var-more-"]')) === 0, "client screen: no «Копировать вариант» / «⋯» of the option (the owner's buttons)");
   await tid("est-client-off").getByRole("button").click();
   await tid("est-var-copy").waitFor({ timeout: 3000 });
-  h.expect((await count('[data-testid="est-var-more"]')) === 1, "the option's owner's buttons are back");
+  h.expect((await count('[data-testid^="est-var-more-"]')) === 2, "the option's owner's buttons are back");
 };
