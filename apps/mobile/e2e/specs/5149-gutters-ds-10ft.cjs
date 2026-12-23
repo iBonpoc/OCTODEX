@@ -3,7 +3,8 @@
  * A house 40 × 30 of one storey with 4 downspouts bent on site: the plate says 40′ (it was 50); the window — «В смету: 10 ft», a typed
  * 14 ft — 20; the review — 40′ on the right, 10′ each; a typed
  * 14 ft — «20′ · длина 14′». From the 1st storey «Onto lower roof» is not offered; one drawn so is said in «Проверка чертежа», its row opens the downspout.
- * The same drawing with a SIGNED estimate of version 15: the card's sum and the review are that estimate's — 80′, not 40.
+ * The same drawing with a SIGNED estimate of version 15: all as it was then — the card's bigger sum, 46′ in the review, 50′ on the canvas's
+ * plate, no «В смету» in the window.
  */
 const { attrKeys, enableGutters, showSection } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
@@ -65,8 +66,11 @@ exports.run = async (h) => {
   const today = await signed("16");
   await says("view-house-ds-0", "[^\\d]40′", "signed by today's rule: 40′");
   const before = await signed("15");
-  await says("view-house-ds-0", "[^\\d]80′", "signed before 10 ft a storey: 80′, as in the estimate");
+  await says("view-house-ds-0", "[^\\d]46′", "signed before 10 ft a storey: 46′, as it said then");
   h.expect(today > 0 && before > today, `the card's sum is the signed estimate's count (${before} against ${today}; ${await tid("view-total").first().innerText()})`);
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await says("draw-summary", "140′.*50′", "the plate of a signed older estimate: 50′, as then");
   await signed(null);
 
   await h.go(`/module/gutters/draw?m=${M}`);

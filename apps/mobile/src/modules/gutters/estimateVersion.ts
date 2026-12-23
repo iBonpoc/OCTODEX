@@ -1,12 +1,12 @@
 /**
- * #5149: an estimate that was sent or signed is counted by the parts rule that wrote ITS lines — everywhere: the measurement's card and review,
- * the crew's sheet, the client's drawing, the supplier's order and the invoice's «Materials» say its number. Today's rule is for a new
- * estimate, for a draft after «Обновить смету» and for a measurement without a sent estimate. Pure — no cloud client (purchase.ts, the invoice's pages).
+ * #5149: what was sent or signed never changes by itself: its measurement — the card, the review, the canvas, the crew's sheet, the client's
+ * drawing, the supplier's order, the invoice's «Materials» — is counted by the parts rule that wrote ITS lines, and says what it said then
+ * (before version 16 — 46′ in the review, 50 ft ordered, 80 ft in the estimate: coordinator 23.12). Today's rule, one number everywhere, is for
+ * a new estimate, a draft after «Обновить смету» and a measurement without a sent estimate. Pure — no cloud client (purchase.ts, the invoice's pages).
  */
-import { computeGutterParts, dec, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import type { GutterRulesOverride } from "@octo/estimating-engine";
 import type { DB, Estimate } from "@/data/types";
 import { rulesOfVersion } from "./settings";
-import { stickKey } from "./view/spec";
 
 const KEY = "gutters";
 type Src = { module?: unknown; measurementId?: unknown; engineVersion?: unknown; at?: unknown; gone?: unknown };
@@ -36,18 +36,4 @@ export function estimateRules(db: Pick<DB, "estimates" | "company">, measurement
   const of = (...st: Estimate["status"][]) => lastWritten(mine.filter((e) => st.includes(e.status)), measurementId);
   const est = of("approved", "awaiting_countersign") ?? of("sent") ?? (draft ? of("draft") : undefined);
   return est ? rulesOfVersion(db.company?.modules?.[KEY]?.settings, linesVersion(est, measurementId)) : undefined;
-}
-
-/**
- * The parts by those rules. Before 10 ft a storey the sticks were cut from the common length and came out fewer than the estimate's feet
- * (50 against 80 ft): the order says the estimate's number too — never less than its line. By today's rules — the engine's as they are.
- */
-export function partsByRules(m: MeasurementInput, over: GutterRulesOverride): PartQty[] {
-  const parts = computeGutterParts(m, over).parts;
-  if (over.dsPerStory !== false) return parts;
-  const feet = new Map(parts.filter((p) => p.section === "downspouts" && !p.attrs.part && !p.attrs.stickIn).map((p) => [stickKey(p.attrs), Number(p.qty)]));
-  return parts.map((p) => {
-    const need = p.attrs.stickIn && p.section === "downspouts" ? Math.ceil(((feet.get(stickKey(p.attrs)) ?? 0) * 12) / Number(p.attrs.stickIn)) : 0;
-    return need > Number(p.qty) ? { ...p, qty: dec(need).toString() } : p;
-  });
 }

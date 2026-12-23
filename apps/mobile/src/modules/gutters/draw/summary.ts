@@ -18,15 +18,17 @@ export type Summary =
 /** the gutters' total, whole feet (every run's length: typed wins over drawn) */
 export const gutterFeet = (d: Pick<Drawing, "runs">): number => Math.round(d.runs.reduce((s, r) => s + runLengthIn(r), 0) / 12);
 
-/** the downspouts' feet: the estimate's lines (`ds.*`, 10 ft a storey — #5149), not the supplier's sticks */
-export function pipeFeet(parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[]): number {
+/** the downspouts' feet: the estimate's lines (`ds.*`, 10 ft a storey — #5149), not the supplier's sticks; `sticks` —
+ *  by the rule of an estimate sent before it (`dsPerStory` off): the sticks, as the plate said then */
+export function pipeFeet(parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[], sticks = false): number {
+  if (sticks) return parts.filter((p) => p.key.startsWith("dsstick.")).reduce((s, p) => s + (Number(p.qty) * (Number(p.attrs.stickIn) || 120)) / 12, 0);
   return parts.filter((p) => p.key.startsWith("ds.")).reduce((s, p) => s + Number(p.qty), 0);
 }
 
 /** `hideNext`: the downspout tool is on (or a line is being drawn): the hint «Дальше: водостоки» is not said — the user is doing it */
-export function summaryOf(d: Drawing, parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[], picked: { text: string; dsIcon: IconKey | null } | null, hideNext = false): Summary | null {
+export function summaryOf(d: Drawing, parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[], picked: { text: string; dsIcon: IconKey | null } | null, hideNext = false, sticks = false): Summary | null {
   if (picked) return { kind: "selected", text: picked.text, dsIcon: picked.dsIcon };
   if (!d.runs.length) return null;
   if (!d.downspouts.length) return hideNext ? null : { kind: "nextDs", gutterFt: gutterFeet(d) };
-  return { kind: "total", gutterFt: gutterFeet(d), dsCount: d.downspouts.filter((x) => !x.outletOnly).length /* #4160: an outlet only has no pipe */, pipeFt: Math.round(pipeFeet(parts)) };
+  return { kind: "total", gutterFt: gutterFeet(d), dsCount: d.downspouts.filter((x) => !x.outletOnly).length /* #4160: an outlet only has no pipe */, pipeFt: Math.round(pipeFeet(parts, sticks)) };
 }

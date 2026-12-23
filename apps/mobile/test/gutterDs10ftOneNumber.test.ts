@@ -22,7 +22,7 @@ import { matchAttrs } from "../src/modules/gutters/prices";
 import { gutterPurchaseLines, purchaseLinesOf } from "../src/modules/gutters/purchase";
 import { readRules, toRulesOverride } from "../src/modules/gutters/settings";
 import { houseCards } from "../src/modules/gutters/view/houseRows";
-import { estimateRules, lastWritten, linesVersion, partsByRules } from "../src/modules/gutters/estimateVersion";
+import { estimateRules, lastWritten, linesVersion } from "../src/modules/gutters/estimateVersion";
 import { drawingPdfHtml } from "../src/modules/gutters/view/drawingPdf";
 import { pdfSpecRows } from "../src/modules/gutters/view/pdfSpec";
 import { dsTotals, measureSpec } from "../src/modules/gutters/view/spec";
@@ -41,7 +41,7 @@ const house = (W: number, H: number, story: number, ds: Record<string, unknown> 
 };
 const numbers = (d: ReturnType<typeof house>, over = toRulesOverride(undefined)) => {
   const m = toMeasurement(d, { method: readRules(undefined).corner });
-  const parts = partsByRules(m, over);
+  const parts = computeGutterParts(m, over).parts;
   const pipe = parts.find((p) => p.key.startsWith("ds."))! as PartQty;
   const item = { id: "ds", kind: "material", name: "ds", unit: "ft", priceCents: 850, costCents: 850, vendorTaxBps: 0, markupBps: 0, attributes: matchAttrs(pipe) } as unknown as CatalogItem;
   const lines = linesFromParts(parts, [item], (p) => p.key, () => "l", "r", "m") as ModuleLine[];
@@ -92,11 +92,11 @@ const src = (engineVersion?: string, x: Partial<Line> = {}): Line => ({ module: 
 const est = (id: string, status: string, ...lines: Line[]) => ({ id, status, doc: { options: [{ id: "o", lines: lines.map((source) => ({ source })) }] } });
 const dbOf = (...estimates: ReturnType<typeof est>[]) => ({ company: { modules: { gutters: { settings: {} } } }, estimates }) as never;
 
-describe("unit:gutterDs10ftOneNumber — an estimate sent or signed before 10 ft a storey is counted by ITS version everywhere", () => {
-  it("signed or sent of version 14, 15 or none: 80 ft and $680 in the card, the review, the crew's sheet, the client's drawing and the order — as in the estimate", () => {
+describe("unit:gutterDs10ftOneNumber — an estimate sent or signed before 10 ft a storey is counted by ITS version", () => {
+  it("signed or sent of version 14, 15 or none: the numbers of then — $680, 46′ in the review and the papers, 50 ft ordered (all places — gutterV15AsMain5149)", () => {
     for (const s of ["approved", "awaiting_countersign", "sent"]) for (const v of ["14", "15", undefined]) {
-      const { window: _w, real: _r, ...x } = numbers(house(40, 30, 1), estimateRules(dbOf(est("e", s, src(v))), "m")!);
-      expect(x, `${s} ${v}`).toEqual({ estimate: 80, order: 80, plate: 80, review: 80, crew: 80, client: 80, cents: 68000 });
+      const { plate: _p, ...x } = numbers(house(40, 30, 1), estimateRules(dbOf(est("e", s, src(v))), "m")!);
+      expect(x, `${s} ${v}`).toEqual({ estimate: 80, order: 50, review: 46, crew: 46, client: 46, window: 0, real: 46, cents: 68000 });
     }
     expect(numbers(house(40, 30, 1), estimateRules(dbOf(est("e", "approved", src("16"))), "m")!)).toMatchObject(all(40));
   });
@@ -120,7 +120,7 @@ describe("unit:gutterDs10ftOneNumber — an estimate sent or signed before 10 ft
   it("a line kept by hand after its part was gone does not say the version", () => {
     expect(linesVersion(est("e", "approved", src("15", { gone: true }), src("16")) as never, "m")).toBe("16");
   });
-  it("the job's supplier order is counted by the job's estimate: 80 ft of version 15, 40 of 16", () => {
+  it("the job's supplier order is counted by the job's estimate: 50 ft of version 15, 40 of 16", () => {
     const c = [[0, 0], [480, 0], [480, 360], [0, 360]];
     const elements = [
       ...c.map((a, i) => ({ id: `r${i}`, measurementId: "m", kind: "run", geom: { a, b: c[(i + 1) % 4] }, attrs: { story: 1 } })),
@@ -129,7 +129,7 @@ describe("unit:gutterDs10ftOneNumber — an estimate sent or signed before 10 ft
     const pipe = computeGutterParts(toMeasurement(house(40, 30, 1), { method: "cut" })).parts.find((p) => p.key.startsWith("ds."))!;
     const item = { id: "ds", kind: "material", name: "ds", unit: "ft", priceCents: 850, attributes: matchAttrs(pipe) };
     const ft = (v: string) => gutterPurchaseLines({ id: "j", estimateId: "e" } as never, { ...(dbOf(est("e", "approved", src(v))) as object), catalog: [item] } as never, { elements }).find((l) => l.catalogItemId === "ds")!.qty;
-    expect([ft("15"), ft("16")]).toEqual(["80", "40"]);
+    expect([ft("15"), ft("16")]).toEqual(["50", "40"]);
   });
   it("an empty or a 0 length is not typed, a broken inch is rounded as the engine does: the window, the review and the estimate agree", () => {
     for (const heightIn of [null, 0]) expect(numbers(house(40, 30, 1, { heightIn }))).toMatchObject(all(40));

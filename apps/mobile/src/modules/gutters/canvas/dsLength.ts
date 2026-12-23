@@ -22,7 +22,8 @@ export const roofFromFirst = (ds: Pick<DsAttrs, "story" | "heightIn" | "bottom">
 export function dsLengthLine(ds: Pick<DsAttrs, "story" | "heightIn" | "bottom">, runStory: number, over?: GutterRulesOverride): DsLengthLine {
   const rules = over ? resolveGutterRules(over) : DEFAULT_GUTTER_RULES;
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  const orderFt = downspoutOrderIn({ ...ds, id: "", runId: "", shape: "rect", size: "", material: "" } as MeasuredDownspout, runStory) / 12;
+  // an estimate before 10 ft a storey: the window said no feet of it (0 — not said)
+  const orderFt = !rules.dsPerStory ? 0 : downspoutOrderIn({ ...ds, id: "", runId: "", shape: "rect", size: "", material: "" } as MeasuredDownspout, runStory) / 12;
   const typed = typedHeightIn(ds);
   if (typed !== undefined) return { own: true, ft: r1(typed / 12), stories: 0, orderFt, noRoof: false };
   const stories = dsStoriesDown(ds, dsStoryOf(ds, runStory));

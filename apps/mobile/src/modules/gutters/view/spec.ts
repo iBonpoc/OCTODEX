@@ -7,7 +7,7 @@
  */
 import { outletOf } from "../draw/outletPick";
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, downspoutOrderIn, dsRoundedIn, typedHeightIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasuredDownspout, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, downspoutOrderIn, typedHeightIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasuredDownspout, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -59,8 +59,8 @@ export interface SpecDs {
   bottomIn?: number;
   /** the downspout's length the engine counts for it (#1766: the fact, not only the drawing's numbers), inches */
   lengthIn: number;
-  /** #5149: the downspout of the estimate (`downspoutOrderIn`, 10 ft a storey), inches; in the client's paper of an older estimate (`dsPerStory` off) — the
-   *  length, as that paper said it */
+  /** #5149: the downspout of the estimate (`downspoutOrderIn`, 10 ft a storey), inches; by the rule of an older estimate (`dsPerStory` off) — the
+   *  length, as its papers said it */
   orderIn: number;
   /** the length the person typed, when the estimate takes another (14 ft → 20): said beside it. By the storeys — nothing to say (coordinator 23.12:
    *  «10′ · length 11′ 6″» reads as a pipe too short) */
@@ -129,8 +129,9 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   // #495 а PR-2: a rain chain is no pipe — no size, elbows or bottom on the crew's list of downspouts (its mark stays on the drawing, its
   // Rain Chain and adapter are the estimate's lines)
   const ordered = (md: MeasuredDownspout, runStory: number): Pick<SpecDs, "orderIn" | "typedIn"> => {
-    // before 10 ft a storey: the length with the bends, rounded as that estimate rounded it
-    const orderIn = rules.dsPerStory ? downspoutOrderIn(md, runStory) : dsRoundedIn(downspoutLengthIn(md, runStory, rules) + fieldBendOf(md, rules).addedIn, rules.dsRoundUpFt);
+    // before 10 ft a storey the papers said the length with the bends — they still do
+    if (!rules.dsPerStory) return { orderIn: downspoutLengthIn(md, runStory, rules) + fieldBendOf(md, rules).addedIn };
+    const orderIn = downspoutOrderIn(md, runStory);
     const typed = typedHeightIn(md);
     return { orderIn, ...(typed !== undefined && typed !== orderIn ? { typedIn: typed } : {}) };
   };

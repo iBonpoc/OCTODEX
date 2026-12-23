@@ -10,7 +10,7 @@
  * Parts the client pays for (`both`) stay the estimate's lines (a hand-changed quantity is kept). A part without an item is left out,
  * as the core does. Each line notes where its number comes from, in the supplier's language (en, rule 7): the runs, the waste, the corners.
  */
-import { type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DB, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
@@ -18,7 +18,7 @@ import { fmtLen } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { findPriced, partView } from "./prices";
-import { linesVersion, partsByRules } from "./estimateVersion";
+import { linesVersion } from "./estimateVersion";
 import { readRules, rulesOfVersion } from "./settings";
 
 const en = tFor("en");
@@ -106,6 +106,6 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     if (!d.runs.length) return [];
     const m = toMeasurement(d, { method });
     const over = rulesOfVersion(settings, linesVersion(est, id));
-    return purchaseLinesOf(partsByRules(m, over), m, db.catalog, over.splashCoilIn ?? 0);
+    return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, over.splashCoilIn ?? 0);
   });
 }
