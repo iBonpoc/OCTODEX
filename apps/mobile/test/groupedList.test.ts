@@ -90,7 +90,7 @@ describe("StatusPill (DS §12.12 «Плашка статуса», 21.11)", () =>
     expect(s).toMatch(/alignItems: "flex-end", flexShrink: 0, gap: spaceHalf\.hair/);
     // the side pill is drawn only when there is no bare sum to stand under
     // (#3017/#3033: not when the status goes to line 3 with titleNote, nor when it is an icon only)
-    expect(s).toMatch(/status && !status\.iconOnly && !\(value && !cols\?\.length\) && !low \? <StatusPill/);
+    expect(s).toMatch(/status && !status\.iconOnly && !\(value && !cols\?\.length\) && !low \? \([\s\S]{0,300}?<StatusPill/);
   });
   it("#3519 (DS §5.5): the verb is a WORD (a secondary Button), a neighbour of the row's press; on a phone under the words; statusBelow puts the sum and the pill last", () => {
     const s = src("groupedList.tsx");
