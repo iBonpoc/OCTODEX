@@ -1,5 +1,5 @@
 /**
- * e2e 5149 — a downspout the program adds to a line that was there is said (#5149, #5159). Every view.
+ * e2e 5209 — a downspout the program adds to a line that was there is said (#5149, #5159). Every view.
  * A gutter drawn: its downspout comes with it, nothing is said; its length typed 60′: «Downspout стало 2 · Вернуть»; «Вернуть» — one again, the
  * typed 60′ stays.
  * Two lines made longer one after the other: two toasts, the lower one's «Вернуть» takes back ITS line's, the other line stays (review #5159).
