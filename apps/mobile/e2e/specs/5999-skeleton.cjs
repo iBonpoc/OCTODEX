@@ -76,7 +76,7 @@ exports.run = async (h) => {
   h.expect((await count("clients-skeleton")) === 0, "no skeleton with data");
 
   // 3. the copy is on the phone: the server read again, held — the data at once, no skeleton
-  await p.waitForFunction((k) => (localStorage.getItem(k) || "").includes("Maria Lopez"), `octo.cloud.v1.${CO}.${UID}`, { timeout: 8000 }).catch(() => {});
+  await p.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith("octo.cloud") && localStorage.getItem(k).includes("Maria Lopez")), null, { timeout: 8000 });
   company = gate();
   await h.go("/clients");
   await h.expectText(/Maria Lopez/, "the phone's copy at once");
