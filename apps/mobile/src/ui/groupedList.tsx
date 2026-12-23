@@ -283,7 +283,7 @@ export interface GroupRowProps {
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
-export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** two lines instead of a cut */ wrap?: boolean };
+export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** #5105, #5146: the line wraps whole instead of a cut (an address is never cut on a detailed row) */ wrap?: boolean };
 /** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
 export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
@@ -447,8 +447,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
           </View>
         ) : null}
         {lines?.map((x, i) => (
-          <View key={i} testID={x.testID} style={x.address ? { flexDirection: "row", minWidth: 0 } : undefined}>
-            {x.address && x.text.indexOf(", ") > 0 ? (
+          <View key={i} testID={x.testID} style={x.address && !x.wrap ? { flexDirection: "row", minWidth: 0 } : undefined}>
+            {x.address && !x.wrap && x.text.indexOf(", ") > 0 ? (
               <>
                 <T v="caption" tone="mut" tabular numberOfLines={1} style={{ flexShrink: 1 }}>
                   {x.text.slice(0, x.text.indexOf(", "))}
@@ -467,7 +467,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                 </T>
               </RowView>
             ) : (
-              <T v="caption" tone="mut" tabular numberOfLines={whole ? 0 : x.wrap ? 2 : 1}>
+              <T v="caption" tone="mut" tabular numberOfLines={x.wrap || whole ? undefined : 1}>
                 {x.text}
               </T>
             )}
