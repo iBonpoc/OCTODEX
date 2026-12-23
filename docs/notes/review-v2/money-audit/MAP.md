@@ -1,6 +1,6 @@
 # Экран «Деньги» — итоговая карта (#2435, 23.11.2026)
 
-Основа: `inventory.md` (код origin/main 14fcdbe), `research.md` (Jobber, HCP, QuickBooks, Invoice2go, Stripe — с URL), совет из 4 независимых (`council-crm.md`, `council-design.md`, `council-contractor.md`, `council-novice.md`). Главный вопрос M1 — **единогласно 4:0**.
+Основа: `inventory.md` (в git) (код origin/main 14fcdbe), `research.md` (Jobber, HCP, QuickBooks, Invoice2go, Stripe — с URL), совет из 4 независимых (`council-crm.md`, `council-design.md`, `council-contractor.md`, `council-novice.md`). Главный вопрос M1 — **единогласно 4:0**.
 
 ## Почему сейчас так
 Вкладка «Деньги» открывает обзор `/finance` без переключателя — так намеренно решили в #2363 (`finance.tsx:24-29`, e2e 521 проверяет отсутствие сегмента). Сегмент «Сметы · Счета · Оплаты» есть только на трёх отдельных страницах; «Все ›» ведёт на счета — поэтому он «появляется». Это не ошибка кода, а решение, которое пересматриваем.
