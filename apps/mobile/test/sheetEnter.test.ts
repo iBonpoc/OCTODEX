@@ -46,6 +46,7 @@ describe("reduced motion: the dissolves really run (Reanimated skips them by def
     ["ui/overlays.tsx", /p\.value = withTiming\(1, \{[^}]*reduceMotion: reduce \? ReduceMotion\.Never/, "the toast"],
     ["ui/overlays.tsx", /enter\.value = withTiming\(0, \{[^}]*reduceMotion: way\.always \? ReduceMotion\.Never/, "the sheet"],
     ["ui/confirmDialog.tsx", /reduce \? FadeIn\.duration\(motion\.durFast\)\.reduceMotion\(ReduceMotion\.Never\)/, "the dialog"],
+    ["ui/confirmDialog.tsx", /fade\.value = withTiming\(0, \{ duration: motion\.durFast, reduceMotion: ReduceMotion\.Never \}/, "the dialog's way out"],
     ["ui/templates/screenHeader.tsx", /if \(reduce\) fade\.value = withTiming\([^;]*reduceMotion: ReduceMotion\.Never/, "the header's fold"],
     ["features/boot.tsx", /if \(!exit\.grow\) o\.value = withTiming\(0, \{[^;]*reduceMotion: ReduceMotion\.Never/, "the launch layer"],
   ])("%s %s (%s)", (f, re) => expect(src(f)).toMatch(re));

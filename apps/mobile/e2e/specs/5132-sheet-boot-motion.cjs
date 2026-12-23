@@ -3,7 +3,7 @@
  * - animations on: the phone sheet rises from its own height (never from the window's), over several frames, never seen at its place
  *   before it starts; from 820 the window comes from under the bottom edge; opened a second time — the same;
  * - animations on, an ordinary launch: the dot does not bounce, the mark does not grow, the leaving layer takes no taps and fades;
- * - reduced motion: the sheet, the question and the launch layer dissolve over several frames, and nothing shifts.
+ * - reduced motion: the sheet, the question (in and out) and the launch layer dissolve over several frames, and nothing shifts.
  */
 exports.run = async (h, { BASE }) => {
   const p = h.page;
@@ -20,7 +20,10 @@ exports.run = async (h, { BASE }) => {
         const el = [...document.querySelectorAll(`[data-testid="${id}"]`)].pop();
         if (el) {
           const r = el.getBoundingClientRect();
-          w.f.push({ top: r.top, h: r.height, o: Number(getComputedStyle(el).opacity) });
+          // what is seen: its own opacity and that of every layer it stands in
+          let o = 1;
+          for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+          w.f.push({ top: r.top, h: r.height, o });
         }
         if (!w.stop) requestAnimationFrame(tick);
       };
@@ -64,7 +67,14 @@ exports.run = async (h, { BASE }) => {
   // an ordinary launch (the device is marked by the first goto): every frame of the launch layer
   h.expect((await p.evaluate(() => localStorage.getItem("octo.brand.seen.v1"))) !== null, "the device is marked: the next launch is ordinary");
   await p.addInitScript(() => {
-    const w = (window.__boot = { ids: [], leave: [], gone: false });
+    const w = (window.__boot = { ids: [], leave: [], seen: false });
+    // the layer was on the screen (told by the page itself, not by a frame: a busy machine may give it none)
+    new MutationObserver((_, o) => {
+      if (document.querySelector('[data-testid="boot-layer"],[data-testid="boot-leaving"]')) {
+        w.seen = true;
+        o.disconnect();
+      }
+    }).observe(document, { childList: true, subtree: true });
     const tick = () => {
       const brand = document.querySelector('[data-testid="boot-brand"]');
       if (brand) for (const e of brand.querySelectorAll('[data-testid^="boot-"]')) if (!w.ids.includes(e.dataset.testid)) w.ids.push(e.dataset.testid);
@@ -72,14 +82,15 @@ exports.run = async (h, { BASE }) => {
       if (l) {
         const mark = l.querySelector('[data-testid="boot-still"],[data-testid="boot-wait"]');
         w.leave.push({ o: Number(getComputedStyle(l).opacity), pe: getComputedStyle(l).pointerEvents, h: mark ? mark.getBoundingClientRect().height : 0 });
-      } else if (w.leave.length) { w.gone = true; return; }
+      } else if (w.leave.length) return;
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   const launch = async () => {
     await p.goto(new URL("/today", BASE).toString(), { waitUntil: "commit" });
-    await p.waitForFunction(() => window.__boot && window.__boot.gone, null, { timeout: 15000 });
+    // the layer has come and gone; a way out that no frame caught leaves `leave` empty — the next launch is tried
+    await p.waitForFunction(() => window.__boot && window.__boot.seen && !document.querySelector('[data-testid="boot-layer"],[data-testid="boot-leaving"]'), null, { timeout: 15000 });
     return p.evaluate(() => window.__boot);
   };
   // on the web the fade shares its thread with the first screen's own work, which can swallow its frames in one launch:
@@ -113,5 +124,11 @@ exports.run = async (h, { BASE }) => {
   await vis("showcase-confirm").getByRole("button").first().click();
   const d = await frames();
   h.expect(dissolved(d.map((x) => x.o)), `reduced motion: the question dissolves in (${d.slice(0, 12).map((x) => x.o.toFixed(2))})`);
+  await watch("confirm-dialog");
+  await p.waitForFunction(() => window.__in.f.length > 0, null, { timeout: 3000 });
   await vis("showcase-confirm-back").getByRole("button").first().click();
+  await p.getByTestId("confirm-dialog").waitFor({ state: "detached", timeout: 5000 });
+  const out = await p.evaluate(() => { window.__in.stop = true; return window.__in.f; });
+  h.expect(dissolved(out.map((x) => x.o)), `reduced motion: the question dissolves out (${out.slice(-12).map((x) => x.o.toFixed(2))})`);
+  await p.getByTestId("showcase-confirm-answer").waitFor({ timeout: 3000 });
 };
