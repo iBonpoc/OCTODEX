@@ -27,8 +27,9 @@ export default function ScheduleJob() {
   const { t, money, day, time } = useI18n();
   const toast = useToast();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const f = useVisitForm({ durationMin: scheduleSettingsOf(db.company).jobMin, allowAllDay: true, day: onDay && /^\d{4}-\d{2}-\d{2}$/.test(onDay) ? onDay : undefined });
   const [notifyId, setNotifyId] = useState<string | null>(null);
+  // #5092: the visit just booked does not count as busy — the form behind «Сообщить клиенту?» keeps its time
+  const f = useVisitForm({ exceptId: notifyId ?? undefined, durationMin: scheduleSettingsOf(db.company).jobMin, allowAllDay: true, day: onDay && /^\d{4}-\d{2}-\d{2}$/.test(onDay) ? onDay : undefined });
 
   const job = db.jobs.find((j) => j.id === jobId);
   const property = db.properties.find((p) => p.id === job?.propertyId);
