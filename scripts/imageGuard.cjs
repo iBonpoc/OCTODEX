@@ -42,7 +42,7 @@ function approvedProblems(added, sizeOf, texts) {
 }
 
 function main() {
-  const git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
   let base = process.env.BASE_SHA;
   if (!base) {
     try {
@@ -57,11 +57,13 @@ function main() {
   const head = process.env.HEAD_SHA || "HEAD";
   const added = git("diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", `${base}...${head}`).split("\0").filter(Boolean);
   const bad = decide(added);
-  const approved = added.some((p) => p.startsWith(APPROVED) && PICTURE.test(p));
+  // a swapped picture is checked like a new one: the limit is on the file, not on the first commit of it
+  const changed = git("diff", "--name-only", "--no-renames", "--diff-filter=AMT", "-z", `${base}...${head}`).split("\0").filter((p) => p.startsWith(APPROVED) && PICTURE.test(p));
+  const approved = changed.length > 0;
   const texts = approved
     ? git("ls-tree", "-r", "--name-only", "-z", head).split("\0").filter((f) => LINKS_FROM.test(f)).map((f) => git("show", `${head}:${f}`))
     : [];
-  const wrong = approvedProblems(added, (p) => Number(git("cat-file", "-s", `${head}:${p}`)), texts);
+  const wrong = approvedProblems(changed, (p) => Number(git("cat-file", "-s", `${head}:${p}`)), texts);
   if (!bad.length && !wrong.length) return console.log("сторож картинок: новые картинки в порядке");
   for (const p of bad) console.log(`::error file=${p}::картинка вне разрешённых папок: ${p}`);
   for (const w of wrong) console.log(`::error::${w}`);

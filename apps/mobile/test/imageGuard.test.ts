@@ -73,4 +73,29 @@ describe("image guard (#5107)", () => {
     expect(r.stdout).toContain("docs/снимок.png");
     fs.rmSync(dir, { recursive: true, force: true });
   });
+
+  it("approved/ in the run: documents over 1 MiB are read, and a swapped picture is checked again", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "img-"));
+    const git = (...a: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd: dir, encoding: "utf8" }).trim();
+    const put = (f: string, body: string) => {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), body);
+    };
+    const commit = () => (git("add", "-A"), git("commit", "-qm", "c"), git("rev-parse", "HEAD"));
+    const run = (base: string) => spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8", env: { ...process.env, BASE_SHA: base, HEAD_SHA: "HEAD" } });
+    git("init", "-q");
+    put("design/gorix-ds/GORIX-DS.md", "approved/1/a.webp\n" + "x".repeat(2 * 1024 * 1024));
+    const base = commit();
+    put("docs/design/approved/1/a.webp", "small");
+    const added = commit();
+    const ok = run(base);
+    expect(ok.stderr).toBe("");
+    expect(ok.status).toBe(0);
+    put("docs/design/approved/1/a.webp", "x".repeat(MAX_APPROVED + 1));
+    commit();
+    const big = run(added);
+    expect(big.status).toBe(1);
+    expect(big.stdout).toContain("300");
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 });
