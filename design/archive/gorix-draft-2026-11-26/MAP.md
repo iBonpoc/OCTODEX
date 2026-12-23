@@ -1,3 +1,5 @@
+> **АРХИВ, НЕ ПРАВИЛО.** Действующая дизайн-система одна: `design/gorix-ds/GORIX-DS.md` (правило 32). Этот файл хранится только как история; размеры, цвета и слова отсюда не брать.
+
 # Карта переезда: «Наряд» → GoRix
 
 Источник — `design/naryad-ds/DESIGN-SYSTEM.md` 1.47.0 (26.11.2026). Куда ушёл каждый раздел. Обозначения: **GoRix §N** — `design/gorix/GORIX-DS.md`; **gutters** — `design/gorix/modules/gutters.md`; **estimate** — `design/gorix/modules/estimate.md`; **журнал** — `design/gorix/CHANGELOG.md`; **Issues** — очередь дел GitHub (правило 21); **архив** — остаётся только в Наряде, в GoRix не переносится; **остаётся в Наряде** — правило действует по Наряду до отдельного переноса (GoRix §0).
