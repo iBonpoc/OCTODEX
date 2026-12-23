@@ -41,6 +41,7 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     ],
     e2e: "278-required-fields.cjs",
   },
+  { file: "visit/[id].tsx", route: "/visit/[id]", status: "exempt", fields: [], why: "one value, «Способ» of the payment (#4573): bound in usePayWay (payments/PayMethodField.tsx), the same for the sheet and the deposit; e2e 230" },
   { file: "expense/new.tsx", route: "/expense/new", status: "done", fields: [{ id: "amount", errorKey: "form.req.amount" }], e2e: "278-required-fields.cjs" },
   { file: "expense/[id].tsx", route: "/expense/[id]", status: "done", fields: [{ id: "amount", errorKey: "form.req.amount" }, { id: "vendor", errorKey: "exp.vendorOwnNeed" }], e2e: "2009-expense-edit.cjs" },
   {

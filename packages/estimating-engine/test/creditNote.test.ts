@@ -1,7 +1,7 @@
 /** The credit note — «Кредит-нота» (spec 82 §15, #3867). Scenario numbers are the spec's §15.9; the db tests T602–T616 the same. */
 import { describe, it, expect } from "vitest";
 import { approveChangeOrder, approveChangeOrderCredit } from "../src/changeOrder.js";
-import { canIssue, contractStatement, visitPayment } from "../src/contract.js";
+import { canIssue, contractStatement, visitParts } from "../src/contract.js";
 import {
   autoApplyOrder,
   creditApplyLimit,
@@ -137,6 +137,6 @@ describe("what is left to bill after a credit note (the server's app.job_contrac
     expect(canIssue(70000, inv, 40000, 20000)).toBe(true);
     expect(canIssue(70000, inv, 40001, 20000)).toBe(false);
     expect(canIssue(30000, inv, 1, 20000)).toBe(false); // the final after the minus alone: still none
-    expect(visitPayment(70000, inv, undefined, 20000)).toMatchObject({ amountCents: 40000, into: "new" });
+    expect(visitParts(70000, inv, 20000)).toEqual([{ into: "new", amountCents: 40000 }]);
   });
 });

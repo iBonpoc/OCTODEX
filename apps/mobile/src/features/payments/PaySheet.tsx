@@ -13,8 +13,8 @@ import { MoneyField } from "@/features/fields";
 import type { PortalData } from "@/cloud/portal";
 import { bigAmount, quickAmounts, quickChosen, recordedCents, type QuickKey } from "@/features/payments/payAmount";
 import { Button, Segmented, TextField } from "@/ui/controls";
-import { PayMethodField } from "@/features/payments/PayMethodField";
-import { paymentWayName, PICK_OTHER, payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
+import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
+import { paymentWayName } from "@/features/payments/payWays";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ButtonPair } from "@/ui/pairs";
 import { Icon, T } from "@/ui/primitives";
@@ -24,8 +24,6 @@ import { StatusNote } from "@/ui/statusNote";
 import { useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/** #4858 PR3б-2: the way is «Способ ⌄» (`PayMethodField`): Tap to Pay first (as Collect Payment of Jobber; prototype — recorded as a
- *  card payment), cash, a check, the company's switched-on ways, «Другое…» with its name (was a segment of four, DS А1) */
 /** the ways a transfer or a check has a number of (optional) */
 const HAS_REF = new Set<PaymentMethod>(["check", "zelle", "venmo", "cash_app", "paypal", "other"]);
 const QUICK_LABEL: Record<QuickKey, DictKey> = { all: "w2m.pay.all", half: "w2m.pay.half", deposit: "w2m.pay.deposit" };
@@ -33,7 +31,7 @@ const QUICK_LABEL: Record<QuickKey, DictKey> = { all: "w2m.pay.all", half: "w2m.
 /**
  * «Принять оплату» — the sheet (DS §12.12 «Шторка», BUILD-SPEC §2.10, design/gorix-ds/GORIX-DS.md §12.11 №11; ideas #2217, #2212).
  * Step 1, the sum: the one value large (22/700 tabular, the system number keyboard — no keyboard of our own), under it the quick
- * amounts «Весь остаток · Половина · Задаток» in one row; the way (Tap to Pay first); the number only for a check or Zelle; ONE
+ * amounts «Весь остаток · Половина · Задаток» in one row; the way (#4573: none picked beforehand; a card is one's own terminal); the number only for a check or Zelle; ONE
  * button with the sum. Step 2, the receipt — at once, in the same sheet (#2212): «Оплата записана», the sum, the way · number · day,
  * what is left; «Отправить клиенту» (in the CLIENT's language, rule 7) and «Готово» side by side; «Отменить оплату» stays (rule 5).
  * `fixed` — the sum is not typed (sales: only the whole deposit, #868).
@@ -68,8 +66,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const form = useRequiredForm();
   // one press — one payment: a second tap before the receipt is drawn finds the press taken
   const taken = useRef(false);
-  const [way, setWay] = useState("card");
-  const [otherName, setOtherName] = useState("");
+  const way = usePayWay(db.company?.payment, form);
   const [ref, setRef] = useState("");
   /** step 2: the payment just written (its receipt), and how to take it back */
   const [done, setDone] = useState<{ before: Set<string>; undo: () => unknown } | null>(null);
@@ -81,8 +78,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
       form.clearAll();
       setAmount(startCents);
       setDone(null);
-      setOtherName("");
-      setWay("card");
+      way.reset();
       setRef("");
     }
     wasOpen.current = visible;
@@ -91,19 +87,18 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const chosen = badAmount ? null : quickChosen(amount, quick);
   const shown = recordedCents(amount, balanceCents);
   const number = inv.number ?? "";
-  const picks = payPicks(db.company?.payment, t, t("proto.money.pay.tap"));
-  const pick = pickedMethod(picks, way, otherName);
-  const tap = pick.method === "card";
+  const { pick } = way;
+  const hasRef = pick.ready && HAS_REF.has(pick.method);
 
   const problems: Problem[] = [
     ...(badAmount || amount <= 0 ? [{ id: "pay-amount", text: t("num.bad.money") }] : []),
-    ...(pick.ready ? [] : [{ id: "pay-name", text: t("pay.otherNameWhy") }]),
+    ...way.problems,
   ];
   const record = () => {
-    if (taken.current) return;
+    if (taken.current || !pick.ready) return;
     taken.current = true;
     const before = new Set(db.payments.map((p) => p.id));
-    const undo = store.recordPayment(inv.id, amount, pick.method, HAS_REF.has(pick.method) ? ref : undefined, undefined, pick.methodLabel);
+    const undo = store.recordPayment(inv.id, amount, pick.method, hasRef ? ref : undefined, undefined, pick.methodLabel);
     // online the receipt below says it; offline the toast says it waits for the network (rule 6) — «Отменить» on both
     if (!store.online) toast.show(t("offline.queued"), undo);
     setDone({ before, undo });
@@ -196,12 +191,12 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
         <View testID="pay-record">
           <Button
             // no sum in the words while the field has none: the one that stood before is not what would be recorded
-            label={badAmount || amount <= 0 ? t("inv.takePayment") : t(tap ? "proto.money.pay.byCard" : "proto.money.pay.record", { amount: money(shown) })}
-            icon={tap ? "wallet" : "check"}
+            label={badAmount || amount <= 0 ? t("inv.takePayment") : t("proto.money.pay.record", { amount: money(shown) })}
+            icon="check"
             size="bar"
             full
-            // nothing to fix here: no sum of one's own (`fixed`), or the picked way is gone from the company's list
-            disabled={(!!fixed && amount <= 0) || (!pick.ready && way !== PICK_OTHER)}
+            // nothing to fix here: no sum of one's own (`fixed`)
+            disabled={!!fixed && amount <= 0}
             onPress={() => form.submit(problems, record)}
           />
         </View>
@@ -244,26 +239,8 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             </T>
           </View>
         )}
-        <PayMethodField picks={picks} value={way} onChange={setWay} otherName={otherName} onOtherName={setOtherName} nameField={form.field("pay-name")} label={t("rcpt.method")} testID="pay-method" />
-        {tap ? (
-          <View testID="pay-tap">
-            <Card>
-              <RowView gap={space[3]}>
-                <Icon name="wallet" />
-                <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
-                  <T v="heading">{t("proto.money.pay.tapTitle")}</T>
-                  <T v="caption" tone="mut">
-                    {t("proto.money.pay.tapHint")}
-                  </T>
-                </View>
-              </RowView>
-              <T v="caption" tone="mut">
-                {t("proto.money.pay.tips")}
-              </T>
-            </Card>
-          </View>
-        ) : null}
-        {HAS_REF.has(pick.method) && !fixed ? (
+        <PayMethodField {...way.field} label={t("rcpt.method")} testID="pay-method" />
+        {hasRef && !fixed ? (
           <TextField type="identifier" value={ref} onChangeText={setRef} label={t("inv.reference")} placeholder={t("proto.money.pay.ref")} />
         ) : null}
         {payLink ? (

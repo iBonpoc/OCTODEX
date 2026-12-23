@@ -89,41 +89,32 @@ export function clientMoney(
   return { owesCents, paidTotalCents, invoicedCents };
 }
 
+/** a part of the money taken on a visit: an invoice already issued (`index` — its place in the list) or the rest billed by a new final */
+export interface VisitPart {
+  into: "invoice" | "final" | "new";
+  index?: number;
+  amountCents: number;
+}
+
 /**
- * What a payment on a visit takes (#757, audit B-02 / B-05 / A-17) — the same rule as the server's
- * public.record_visit_payment (migration 20261111060000, tests T180–T181): the job's live final invoice with a balance takes
- * the payment for its balance; with no final invoice, a new final one bills what is not yet billed (contract − every live
- * invoice of the job, a deposit included — billed, paid or not). Nothing left — 0.
- * `expectedCents` — the money in the tech's hand (what the phone showed): less than due → a partial payment of it; more
- * than due (or nothing due) → `overCents` > 0: the server refuses (never another amount silently, review #857 О1) and the
- * tech is told to hand the payment to the office.
- * #3131 (spec 82 §5, S12d): the final paid in full — the oldest unpaid invoice of the job's approved change orders
- * (`changeOrder: true`; `invoices` in the order they were made) takes the payment: `into = "co"`, `index` — its place in
- * `invoices`. The server the same (record_visit_payment, migration 20261117840000, db test T505).
+ * What a payment on a visit takes, by parts (#757, #3131, #5089) — the same rule as the server's public.visit_dues and
+ * record_visit_payment (db tests T179–T182, T505, T787):
+ * — every sent invoice of the job with a balance: a deposit, a stage, a change order's, a standalone one (never a recurring one);
+ * — last, the rest of the contract: the final's balance, or, with no final yet, a new one for what is not billed (contract − every
+ *   live invoice of the contract, net of the job's credit notes; a standalone invoice is outside the contract).
+ * `pendingCents` — the client's money on its way (ACH): it is not taken a second time. Nothing owed — no parts.
  */
-export function visitPayment(
+export function visitParts(
   contractCents: number,
-  invoices: (InvoiceLike & { kind?: string; changeOrder?: boolean })[],
-  expectedCents?: number,
+  invoices: (InvoiceLike & { kind?: string; pendingCents?: number })[],
   creditNotesCents = 0,
-): { amountCents: number; into: "final" | "new" | "co" | "none"; overCents: number; index?: number } {
-  const live = invoices.filter((i) => !i.void);
-  const fin = live.find((i) => i.kind === "final");
-  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live, creditNotesCents).toInvoice;
-  let into: "final" | "new" | "co" | "none" = due > 0 ? (fin ? "final" : "new") : "none";
-  let index: number | undefined;
-  if (fin && due === 0) {
-    const at = invoices.findIndex((i) => i !== fin && !i.void && i.changeOrder === true && i.totalCents - i.paidCents > 0);
-    if (at >= 0) {
-      index = at;
-      due = invoices[at]!.totalCents - invoices[at]!.paidCents;
-      into = "co";
-    }
-  }
-  const at = index == null ? {} : { index };
-  if (expectedCents == null || expectedCents <= 0) return { amountCents: due, into, overCents: 0, ...at };
-  if (expectedCents <= due) return { amountCents: expectedCents, into, overCents: 0, ...at };
-  return { amountCents: 0, into, overCents: expectedCents - due, ...at };
+): VisitPart[] {
+  const owes = (i: InvoiceLike & { pendingCents?: number }) => Math.max(0, invoiceOwes(i) - Math.max(0, i.pendingCents ?? 0));
+  const fin = invoices.findIndex((i) => !i.void && i.kind === "final");
+  const parts = invoices.map((i, index): VisitPart => ({ into: "invoice", index, amountCents: i.void || index === fin || i.kind === "recurring" ? 0 : owes(i) }));
+  const contract = invoices.filter((i) => i.kind !== "standalone" && i.kind !== "recurring");
+  parts.push(fin >= 0 ? { into: "final", index: fin, amountCents: owes(invoices[fin]!) } : { into: "new", amountCents: contractStatement(contractCents, contract, creditNotesCents).toInvoice });
+  return parts.filter((x) => x.amountCents > 0);
 }
 
 /**
