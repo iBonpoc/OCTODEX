@@ -58,13 +58,14 @@ export function SetupBlock() {
           <GroupRow
             testID="setup-company"
             lead={{ icon: "settings" }}
+            chevron
             title={t("co.setupTitle")}
             subtitle={[t("co.progress", { done: p.done, total: p.total }), p.next ? t(stepTitle(p.next)) : ""].filter(Boolean).join(" · ")}
             onPress={() => router.push(p.next ? `/company/${p.next}?wizard=1` : "/company")}
           />
         ) : null}
         {steps.map((s) => (
-          <GroupRow key={s.id} testID={`setup-${s.id}`} lead={{ icon: STEP_ICON[s.id] }} title={t(s.label)} compact chevron onPress={() => (s.href ? router.push(s.href) : setHowTo(true))} />
+          <GroupRow key={s.id} testID={`setup-${s.id}`} lead={{ icon: STEP_ICON[s.id] }} title={t(s.label)} compact chevron={!!s.href} onPress={() => (s.href ? router.push(s.href) : setHowTo(true))} />
         ))}
       </ListGroup>
       <Sheet visible={howTo} onClose={() => setHowTo(false)} title={t("first.install")}>

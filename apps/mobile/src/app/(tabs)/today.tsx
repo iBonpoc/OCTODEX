@@ -18,6 +18,7 @@ import { Columns } from "@/ui/charts";
 import { useI18n } from "@/i18n";
 import { buildAttention } from "@/features/attention";
 import { HomeQueue } from "@/features/HomeQueue";
+import { QUEUE_GRID_MAX } from "@/ui/queueCard";
 import { startsIn, useEnRoute, useHomeHeader } from "@/features/AttentionCards";
 import { todayVisits, visitStatus } from "@/features/visits";
 import { plainScheduled } from "@/features/visitStatus";
@@ -100,9 +101,9 @@ const CREW_MAX = 6;
 /**
  * «Главная» of the office — template «Обзор» (BUILD-SPEC §2.1, DS §12.11 №1, §12.12; #5124).
  * Работа экрана: что мне делать сейчас — самое срочное дело и что у бригад.
- * «Требует действия» (one card of the queue, paged; none — the next visit) → «Сегодня у бригад» → «Деньги» (one frame, zero rows
+ * «Требует действия» (a strip of low cards, paged sideways; none — the next visit) → «Сегодня у бригад» → «Деньги» (one frame, zero rows
  * not drawn) → «Подробнее» (folded: the period, «Получено» with columns, the funnel) → «Настройка · осталось N» (first for a new
- * company with nothing to do). Desktop: two columns, the crews on the right, the first item and four more as rows.
+ * company with nothing to do). Desktop: two columns, the crews on the right, three cards side by side.
  */
 export default function Today() {
   useTick();
@@ -198,7 +199,7 @@ export default function Today() {
   const lateAt = attention.findIndex((x) => x.kind === "late" && day.some((d) => d.id === x.refId && d.step === "scheduled" && isAssigned(d, db.me)));
   const lateMine = lateAt < 0 ? undefined : day.find((d) => d.id === attention[lateAt]!.refId);
   const mineNext = lateMine ?? (v?.step === "scheduled" && isAssigned(v, db.me) ? v : undefined);
-  const ownNext = attention.length && !(desktop && lateMine && lateAt <= 4) ? mineNext : undefined;
+  const ownNext = attention.length && !(desktop && lateMine && lateAt < QUEUE_GRID_MAX) ? mineNext : undefined;
   const ownRoute = useEnRoute(ownNext);
   const crew = day.slice(0, CREW_MAX);
   if (ownNext && !crew.includes(ownNext)) crew.push(ownNext);
@@ -300,7 +301,7 @@ export default function Today() {
       aside={crews}
     >
       {newCompany ? <SetupBlock /> : null}
-      {attention.length ? <HomeQueue items={attention} help={helpAttention} paged={!desktop} /> : desktop && !v ? null : <NowCard {...nextCard} testID="today-next" />}
+      {attention.length ? <HomeQueue items={attention} help={helpAttention} grid={desktop} /> : desktop && !v ? null : <NowCard {...nextCard} testID="today-next" />}
       {desktop ? null : crews}
       <ListGroup title={t("home5124.money")} testID="today-money">
         {moneyRows}

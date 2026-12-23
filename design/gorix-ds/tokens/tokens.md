@@ -509,6 +509,8 @@
 | `component.tabBar.badge` | 18 |
 | `component.tabBar.badgeText` | 12 |
 | `component.queueLine.h` | 28 |
+| `component.actionStrip.w` | 300 |
+| `component.actionStrip.peek` | 66 |
 | `component.quickAction.row` | 44 |
 | `component.quickAction.inline` | 36 |
 | `component.quickAction.labelW` | 64 |

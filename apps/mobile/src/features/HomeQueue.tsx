@@ -1,15 +1,13 @@
 /**
  * «Требует действия» of the office's Home (#5124): every reason of `buildAttention` — the same list, order and number as «Все»
- * (/triage) — as the cards of `QueueCard`; on the desktop the first card and the next four as rows. The verbs are the reason's
- * real step: «Напомнить» opens the sending itself (the estimate's sheet, the invoice's SMS / mail), never a «sent» without it.
+ * (/triage) — as the cards of `QueueCard`. The verbs are the reason's real step: «Напомнить» opens the sending itself (the
+ * estimate's sheet, the invoice's SMS / mail), never a «sent» without it.
  */
-import { View } from "react-native";
 import { router, type Href } from "expo-router";
+import { View } from "react-native";
 import { visitContext } from "@/data/selectors";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { rhythm } from "@octo/design-tokens";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { QueueCard, type QueueItem } from "@/ui/queueCard";
 import type { TemplateHelp } from "@/ui/templates/types";
 import { attentionHref, type AttentionItem } from "./attention";
@@ -22,12 +20,6 @@ import { waitParams } from "./shortTime";
 import { dayKeyIn } from "./zone";
 import { todayKey } from "./calendar";
 import type { DictKey } from "@/i18n";
-
-/** how many rows stand under the first card on the desktop */
-const REST_MAX = 4;
-
-/** the kinds whose verb goes to the person, so it carries the first name */
-const NAMED: ReadonlySet<AttentionItem["kind"]> = new Set(["lead", "estimate", "overdue", "deposit", "late"]);
 
 const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
   rejected: "home5124.kind.money",
@@ -81,13 +73,10 @@ export function useHomeQueue(items: AttentionItem[]) {
     // a credit note's words already carry its exact sum
     const amount = role !== "tech" && it.kind !== "creditNote" && it.amountCents ? moneyWhole(it.amountCents) : undefined;
     const open = () => router.push(attentionHref(it) as Href);
-    const first = name.split(/\s+/)[0] ?? "";
-    // «Ответить Angela», «Позвонить Linda» — only for the verbs that go to the person
-    const named = (label: string) => (person && NAMED.has(it.kind) ? t("proto.home.verbFor", { verb: label, name: first }) : label);
-    let step: { label: string; long: string; onPress: () => void } | undefined;
+    let step: { label: string; onPress: () => void } | undefined;
     let note: string | undefined;
-    if (it === mineLate) step = { label: t("proto.visit.enRoute"), long: t("proto.visit.enRoute"), onPress: enRoute.go };
-    else if (it.kind === "rejected") step = { label: t("home5124.sort"), long: t("home5124.sort"), onPress: () => router.push("/triage") };
+    if (it === mineLate) step = { label: t("proto.visit.enRoute"), onPress: enRoute.go };
+    else if (it.kind === "rejected") step = { label: t("home5124.sort"), onPress: () => router.push("/triage") };
     // another own late visit (or one already on the way): open it — never «call the client» as the step of my own day
     else if (visit && isAssigned(visit, db.me)) step = undefined;
     else if (it.kind === "estimate" || it.kind === "overdue") {
@@ -95,54 +84,34 @@ export function useHomeQueue(items: AttentionItem[]) {
       const sent = it.kind === "overdue" && remindersOf(db, it.refId).some((a) => dayKeyIn(a.at) === todayKey());
       const href = remindHref(db, role, it);
       if (sent) note = t("home5124.remindedToday");
-      else if (href) step = { label: t("triage.remind"), long: named(t("triage.remind")), onPress: () => router.push(href as Href) };
-    } else if (it.kind === "jobNotInvoiced") step = { label: t("att.notInvoicedOpen"), long: t("att.notInvoicedOpen"), onPress: open };
+      else if (href) step = { label: t("triage.remind"), onPress: () => router.push(href as Href) };
+    } else if (it.kind === "jobNotInvoiced") step = { label: t("att.notInvoicedOpen"), onPress: open };
     else {
       const v = verb(it);
-      if (v) step = { label: v.label, long: named(v.label), onPress: v.onPress };
+      if (v) step = { label: v.label, onPress: v.onPress };
     }
-    step ??= { label: t("lead.open"), long: t("lead.open"), onPress: open };
+    step ??= { label: t("lead.open"), onPress: open };
     const kind = t(it.kind === "rejected" ? "home5124.kind.rejected" : (KIND_WORD[it.kind] ?? "home5124.kind.other"));
-    return { name, person, kind, chip, why, extra: [amount, address, note].filter(Boolean).join(" · "), amount, step, open };
+    return { name, kind, chip, line: note ?? address ?? amount ?? why, step, open };
   };
 
   const list = items.map((it) => ({ it, ...view(it) }));
+  // DS §12.12 «Рамка срочности»: only a waiting lead and a late visit
+  const urgency = (it: AttentionItem) => (it.kind === "late" ? ("warn" as const) : it.kind === "lead" ? (it.status === "bad" ? ("bad" as const) : ("warn" as const)) : undefined);
   const queue: QueueItem[] = list.map((x) => ({
     id: x.it.id,
-    name: x.person ? (x.name.split(/\s+/)[0] ?? "") : x.kind.toLowerCase(),
-    card: {
-      // DS §12.12 «Рамка срочности»: only a waiting lead and a late visit
-      urgent: x.it.kind === "late" ? "warn" : x.it.kind === "lead" ? (x.it.status === "bad" ? "bad" : "warn") : undefined,
-      kicker: x.kind,
-      status: { status: x.it.status, label: x.chip },
-      title: x.name,
-      sub: [x.why, x.extra].filter(Boolean).join("\n") || undefined,
-      onPress: x.open,
-      main: { label: x.step.long, onPress: x.step.onPress, testID: "home-main-verb" },
-    },
+    urgent: urgency(x.it),
+    status: { status: x.it.status, label: x.chip },
+    name: x.name,
+    line: x.line,
+    a11y: [x.kind, x.name, x.chip].join(", "),
+    onPress: x.open,
+    main: { label: x.step.label, onPress: x.step.onPress, a11y: `${x.step.label} ${x.name}`, testID: "home-main-verb" },
   }));
 
   return {
     queue,
-    /** the desktop's «ещё 4 дела» */
-    rest: (
-      <ListGroup testID="today-queue-rest" separate>
-        {list.slice(1, 1 + REST_MAX).map((x) => (
-          <GroupRow
-            key={x.it.id}
-            testID={`queue-row-${x.it.id}`}
-            title={x.name}
-            subtitle={[x.kind, x.why].filter(Boolean).join(" · ")}
-            value={x.amount}
-            status={{ status: x.it.status, label: x.chip }}
-            statusBelow
-            verb={{ label: x.step.label, onPress: x.step.onPress, a11y: `${x.step.label} ${x.name}`, testID: `queue-row-verb-${x.it.id}` }}
-            wrap
-            onPress={x.open}
-          />
-        ))}
-      </ListGroup>
-    ),
+    urgent: queue.filter((q) => q.urgent).length,
     sheets: (
       <>
         {sheets}
@@ -152,31 +121,28 @@ export function useHomeQueue(items: AttentionItem[]) {
   };
 }
 
-export function HomeQueue({ items, help, paged }: { items: AttentionItem[]; help?: TemplateHelp; paged: boolean }) {
+export function HomeQueue({ items, help, grid }: { items: AttentionItem[]; help?: TemplateHelp; grid: boolean }) {
   const { t } = useI18n();
-  const { queue, rest, sheets } = useHomeQueue(items);
+  const { queue, urgent, sheets } = useHomeQueue(items);
+  const n = queue.length;
   return (
-    <View style={{ gap: rhythm.cardGap }}>
-      {queue.length ? (
+    <>
+      {n ? (
         <View testID="today-attention">
           <QueueCard
             testID="today-queue"
             title={t("todayR.action")}
-            all={{ label: t("home5124.all", { n: queue.length }), onPress: () => router.push("/triage"), testID: "home-attention-all" }}
+            // the strip never hides what is urgent: the head counts it
+            all={{ label: urgent ? t("home5124.allUrgent", { n, u: urgent }) : t("home5124.all", { n }), onPress: () => router.push("/triage"), testID: "home-attention-all" }}
+            more={t("home5124.all", { n })}
             help={help}
             items={queue}
-            paged={paged}
-            labels={{
-              of: (i, n) => t("triage.of", { i, n }),
-              next: (name) => t("home5124.next", { name }),
-              prevA11y: t("home5124.prevA11y"),
-              nextA11y: t("home5124.nextA11y"),
-            }}
+            grid={grid}
+            of={(i, total) => t("triage.of", { i, n: total })}
           />
         </View>
       ) : null}
-      {!paged && queue.length > 1 ? rest : null}
       {sheets}
-    </View>
+    </>
   );
 }

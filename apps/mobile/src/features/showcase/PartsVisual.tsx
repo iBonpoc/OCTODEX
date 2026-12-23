@@ -151,15 +151,16 @@ export function PartsVisual() {
         trioLook="plain"
         onPress={said("Bathroom remodel")}
       />
-      {/* #5124 «Очередь дел»: one card at a time, a finger or the arrows */}
+      {/* #5124 «Очередь дел»: a strip of low cards, the next one's edge shows */}
       <QueueCard
         testID="showcase-vis-queue"
         title={t("ds.tpl.attention")}
-        all={{ label: t("home5124.all", { n: 2 }), onPress: said(t("ds.tpl.all")) }}
-        labels={{ of: (i, n) => t("triage.of", { i, n }), next: (name) => t("home5124.next", { name }), prevA11y: t("home5124.prevA11y"), nextA11y: t("home5124.nextA11y") }}
+        all={{ label: t("home5124.allUrgent", { n: 2, u: 1 }), onPress: said(t("ds.tpl.all")) }}
+        more={t("home5124.all", { n: 2 })}
+        of={(i, n) => t("triage.of", { i, n })}
         items={[
-          { id: "a", name: "David", card: { urgent: "bad", kicker: t("home5124.kind.lead"), status: { status: "bad", label: t("st.overdue") }, title: "David Kim", sub: "Kitchen faucet", main: { label: t("inbox.reply"), onPress: said(t("inbox.reply")), testID: "showcase-vis-queue-reply" } } },
-          { id: "b", name: "Linda", card: { kicker: t("home5124.kind.invoice"), status: { status: "bad", label: t("st.overdue") }, title: "Linda Alvarez", sub: "$412", main: { label: t("triage.remind"), onPress: said(t("triage.remind")), testID: "showcase-vis-queue-remind" } } },
+          { id: "a", urgent: "bad", status: { status: "bad", label: t("st.overdue") }, name: "David Kim", line: "Kitchen faucet", a11y: "David Kim", onPress: said(t("ds.tpl.all")), main: { label: t("inbox.reply"), onPress: said(t("inbox.reply")), testID: "showcase-vis-queue-reply" } },
+          { id: "b", status: { status: "bad", label: t("st.overdue") }, name: "Linda Alvarez", line: "$412", a11y: "Linda Alvarez", onPress: said(t("ds.tpl.all")), main: { label: t("triage.remind"), onPress: said(t("triage.remind")), testID: "showcase-vis-queue-remind" } },
         ]}
       />
       <ListGroup bare title={t("ds.tpl.attention")} all={{ label: t("ds.tpl.all"), onPress: said(t("ds.tpl.all")) }} testID="showcase-vis-group-bare">
