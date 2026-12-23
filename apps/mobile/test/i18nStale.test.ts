@@ -107,7 +107,7 @@ describe("e2e: no old label after an i18n change (#621)", () => {
     const yml = readFileSync(join(app, "../../.github/workflows/checks.yml"), "utf8");
     const base = yml.indexOf("I18N_BASE=");
     expect(base, "checks.yml writes I18N_BASE").toBeGreaterThan(0);
-    expect(base, "…before the unit tests run").toBeLessThan(yml.indexOf("npm run typecheck && npm test"));
+    expect(base, "…before the unit tests run").toBeLessThan(yml.indexOf("npm test -w apps/mobile"));
   });
 
   it("reads the dictionaries whole", () => {
