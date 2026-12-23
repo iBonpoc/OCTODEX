@@ -479,7 +479,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       expect(raw).toMatch(/"byHand":true/);
       expect(raw).toMatch(/"status":"active","from":"archived"/);
     });
-    it("two leads of one person: the second goes to the first one's prospect; «Вернуть» of the first then takes nothing from under it", async () => {
+    it("С6. two leads of one person: the second goes to the first one's prospect; «Вернуть» of the first then takes nothing from under it", async () => {
       const r = await demo();
       const d = () => valueOf(r).db;
       const [a, b] = d().leads.filter((l) => !l.customerId && l.status !== "won");

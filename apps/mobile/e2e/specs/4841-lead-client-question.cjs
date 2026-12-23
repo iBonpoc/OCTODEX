@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await h.expectText(/Тот же телефон · другое имя/, "the card says the sign");
   await h.shot("card");
 
-  // the estimate: asked first; closed — back on the lead, nothing written
+  // С1. the estimate: asked first; closed — back on the lead, nothing written
   await openEstimate();
   await tid("lead-match").waitFor({ timeout: 8000 });
   await tid(`lead-match-${client.id}`).waitFor({ timeout: 3000 });
@@ -57,7 +57,7 @@ exports.run = async (h) => {
   await tid("sheet-close").click();
   await p.waitForURL(new RegExp(`/lead/${lead.id}`), { timeout: 8000 });
   let s = await state();
-  h.expect(!s.client && s.customers === n.customers && s.estimates === n.estimates, `closed: nothing written (${JSON.stringify(s)})`);
+  h.expect(!s.client && s.customers === n.customers && s.estimates === n.estimates, `С1. closed: nothing written (${JSON.stringify(s)})`);
 
   // the browser's «Назад» with the question open: one screen back, the lead — not two
   await openEstimate();
@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await tid("lead-new-estimate").waitFor({ timeout: 8000 });
   h.expect(new URL(p.url()).pathname === `/lead/${lead.id}`, `«Назад»: still on the lead (${p.url()})`);
 
-  // «Новый клиент»: the builder goes on; the draft keeps the answer — not asked again
+  // С3. «Новый клиент»: the builder goes on; the draft keeps the answer — not asked again
   await openEstimate();
   await tid("lead-match-new").click();
   await sheetGone(p);
@@ -90,9 +90,9 @@ exports.run = async (h) => {
   await tid("ue-save").click();
   await p.waitForFunction((lid) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === lid && e.doc), lead.id, { timeout: 8000 });
   let d = await h.db();
-  h.expect(d.estimates.find((e) => e.leadId === lead.id && e.doc).customerId === client.id && d.customers.length === n.customers, "saved for the existing client, no second one");
+  h.expect(d.estimates.find((e) => e.leadId === lead.id && e.doc).customerId === client.id && d.customers.length === n.customers, "С3. saved for the existing client, no second one");
 
-  // «Это он» asked by the builder, then «Готово»: one «Вернуть» takes the estimate and the link back
+  // С2. «Это он» asked by the builder, then «Готово»: one «Вернуть» takes the estimate and the link back
   await p.evaluate(() => { localStorage.removeItem("octo.db.v5"); });
   await h.go("/today");
   await seed(client);
@@ -106,7 +106,7 @@ exports.run = async (h) => {
   await tid("ue-save").click();
   await leadIs(client.id);
   s = await state();
-  h.expect(s.customers === n.customers && s.estimates === n.estimates + 1, `one estimate, no second client (${JSON.stringify(s)})`);
+  h.expect(s.customers === n.customers && s.estimates === n.estimates + 1, `С2. one estimate, no second client (${JSON.stringify(s)})`);
   h.expect(await line.undo(h), "the toast's «Вернуть»");
   await leadIs(null);
   s = await state();
@@ -124,14 +124,14 @@ exports.run = async (h) => {
   await pressUndo(p);
   await leadIs(null);
 
-  // the visit: a «do not service» client — linked, said, and no form; «Вернуть» takes the link back
+  // С4. the visit: a «do not service» client — linked, said, and no form; «Вернуть» takes the link back
   await seed(refused, "do_not_service");
   await objCreate(p, "lead-screen", "lead-create-book");
   await tid(`lead-match-${refused.id}-pick`).click();
   await leadIs(refused.id);
   await h.expectText(/не обслуживаем/, "the reason is said");
   d = await h.db();
-  h.expect(d.visits.length === db0.visits.length && d.customers.length === n.customers, "no visit and no second client");
+  h.expect(d.visits.length === db0.visits.length && d.customers.length === n.customers, "С4. no visit and no second client");
   await h.shot("stopped");
   await pressUndo(p);
   await leadIs(null);

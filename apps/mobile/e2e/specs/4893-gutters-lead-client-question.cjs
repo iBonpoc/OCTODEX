@@ -50,10 +50,10 @@ exports.run = async (h) => {
   let s = await mine();
   h.expect(!s.client && !s.made.length && s.customers === db0.customers.length && /\/draw/.test(p.url()), "closed: nothing made, still on the canvas");
 
-  // «Это он»: the estimate and the lead are his
+  // С5. «Это он»: the estimate and the lead are his
   await tid("draw-estimate-make").getByRole("button").click();
   await tid(`lead-match-${client.id}-pick`).click();
   await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
   for (let i = 0; i < 40 && !(s = await mine()).made.length; i++) await settle(p, { quietMs: 100, maxMs: 400 });
-  h.expect(s.made.length === 1 && s.made[0].customerId === client.id && s.client === client.id && s.customers === db0.customers.length, `his estimate, no second client (${JSON.stringify({ ...s, made: s.made.map((e) => e.customerId) })})`);
+  h.expect(s.made.length === 1 && s.made[0].customerId === client.id && s.client === client.id && s.customers === db0.customers.length, `С5. his estimate, no second client (${JSON.stringify({ ...s, made: s.made.map((e) => e.customerId) })})`);
 };
