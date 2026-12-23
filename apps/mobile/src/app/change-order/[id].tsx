@@ -261,6 +261,7 @@ export default function ChangeOrderScreen() {
                 {creditRows(jobTotal, "office").map((x) => <GroupRow key={x.word} compact wrap testID="co-job-credited" lead={{ icon: "receipt" }} title={t(x.word)} value={creditText(x.cents, money)} />)}
                 <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
                 {jobTotal.pay.creditDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "clients" }} title={t(creditDueKey(jobTotal, "office"))} value={money(jobTotal.pay.creditDueCents)} /> : null}
+                {jobTotal.pay.earlierDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit-earlier" lead={{ icon: "clients" }} title={t("c5093.earlier.office")} value={money(jobTotal.pay.earlierDueCents)} /> : null}
               </>
             ) : null}
           </ListGroup>

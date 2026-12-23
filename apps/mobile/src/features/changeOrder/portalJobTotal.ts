@@ -49,7 +49,9 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   };
   const credit = [
     // the earlier credit notes of the job — one sum is all the approval rule reads of them
-    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents, usedCents: 0, autoCredit: false }] : []),
+    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents,
+      // #5139: what is left of them by the server; not known — nothing is said of it
+      usedCents: raw.creditNotesCents - Math.min(raw.creditNotesCents, raw.creditNotesLeftCents ?? 0), autoCredit: false }] : []),
     // this change order's own (the page's `creditNote`); #5093: what is left of it is the server's `remaining_cents`
     ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents, usedCents: d.creditNote.amountCents - d.creditNote.remainingCents, autoCredit: d.creditNote.autoCredit }] : []),
   ];

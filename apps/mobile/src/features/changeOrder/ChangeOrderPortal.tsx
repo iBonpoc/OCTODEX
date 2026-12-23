@@ -21,6 +21,7 @@ import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { creditDueKey, creditRows, creditThen, payWayText, showsPay } from "./jobTotal";
 import { creditText } from "@/features/contractKind";
+import { refundLines } from "@/features/payments/creditNote";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
@@ -233,6 +234,15 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                     </RowView>
                   </View>
                 ) : null}
+                {/* #5139: what is left of the earlier change orders' notes — apart: the card below is this one's only */}
+                {jobTotal.pay.earlierDueCents > 0 ? (
+                  <View testID="cop-job-due-earlier">
+                    <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                      <T v="body" w="semibold" style={{ flex: 1 }}>{t("c5093.earlier.client")}</T>
+                      <T v="body" w="semibold" tabular>{money(jobTotal.pay.earlierDueCents)}</T>
+                    </RowView>
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </Card>
@@ -282,11 +292,11 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                 <T v="body" w="semibold">{t("chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
               </View>
             ) : null}
-            {data.creditNote.refundedCents > 0 ? (
-              <View testID="cop-credit-refunded">
-                <T v="body">{`${t("cn.doc.refunded")}: ${money(data.creditNote.refundedCents)}`}</T>
+            {refundLines(data.creditNote).map((x) => (
+              <View key={x.word} testID={x.word === "mny.refund.inTransit" ? "cop-credit-on-way" : "cop-credit-refunded"}>
+                <T v="body">{`${t(x.word)}: ${money(x.cents)}`}</T>
               </View>
-            ) : null}
+            ))}
             {data.creditNote.appliedCents > 0 ? (
               <View testID="cop-credit-applied">
                 <T v="body">{`${t("cn.doc.applied", { number: data.creditNote.appliedTo.join(", ") })}: ${money(data.creditNote.appliedCents)}`}</T>

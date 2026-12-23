@@ -9,6 +9,7 @@ import { docLanguageFor } from "@/data/people";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
 import { sumCents } from "@octo/estimating-engine";
+import { creditLeft } from "@/features/payments/creditNote";
 import { contractInvoices } from "@/features/contractKind";
 import { supabase } from "./client";
 
@@ -25,6 +26,8 @@ export interface PortalCreditNote {
   number: string;
   amountCents: number;
   refundedCents: number;
+  /** #5144: of it, still on its way; absent — not known */
+  refundPendingCents?: number;
   appliedCents: number;
   remainingCents: number;
   autoCredit: boolean;
@@ -48,6 +51,8 @@ export interface PortalJobTotalRaw {
   invoices: { number?: string; kind: string; totalCents: number; paidCents: number; creditedCents: number; pendingCents: number; dueDate?: string; paidAt?: string; sent: boolean }[];
   /** Σ the job's credit notes but this change order's own (that one is `creditNote`) */
   creditNotesCents: number;
+  /** #5139: what is left of them for the client; absent — not known (an older server): the page does not say it */
+  creditNotesLeftCents?: number;
   /** this change order's own invoice (Ф4/Ф5), its number */
   billedInvoiceNumber?: string;
   /** the company's day (YYYY-MM-DD): an invoice's «overdue» on an anonymous page is the company's, not the browser's */
@@ -164,6 +169,7 @@ export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"
       changeOrders,
       invoices,
       creditNotesCents: whole(r.credit_notes_cents) ? r.credit_notes_cents : 0,
+      ...(whole(r.credit_notes_left_cents) && r.credit_notes_left_cents >= 0 ? { creditNotesLeftCents: r.credit_notes_left_cents } : {}),
       billedInvoiceNumber: str(r.billed_invoice_number),
       ...(typeof r.company_today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.company_today) ? { companyToday: r.company_today } : {}),
     },
@@ -182,6 +188,7 @@ function creditNoteFrom(x: unknown): Pick<ChangeOrderPortalData, "creditNote"> {
       number,
       amountCents: num(r.amount_cents),
       refundedCents: num(r.refunded_cents),
+      ...(typeof r.refund_pending_cents === "number" && Number.isSafeInteger(r.refund_pending_cents) && r.refund_pending_cents >= 0 ? { refundPendingCents: r.refund_pending_cents } : {}),
       appliedCents: num(r.applied_cents),
       remainingCents: num(r.remaining_cents),
       autoCredit: r.auto_credit === true,
@@ -264,6 +271,7 @@ function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): Portal
       sent: !!i.sentAt,
     })),
     creditNotesCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map((n) => n.amountCents)),
+    creditNotesLeftCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map(creditLeft)),
     ...(billed ? { billedInvoiceNumber: billed } : {}),
   };
 }
@@ -305,6 +313,7 @@ function localCreditNote(db: DB, co: ChangeOrder): Pick<ChangeOrderPortalData, "
       number: n.number,
       amountCents: n.amountCents,
       refundedCents: n.refundedCents,
+      ...(n.refundPendingCents === undefined ? {} : { refundPendingCents: n.refundPendingCents }),
       appliedCents: n.appliedCents,
       remainingCents: Math.max(0, n.amountCents - n.refundedCents - n.appliedCents),
       autoCredit: n.autoCredit,

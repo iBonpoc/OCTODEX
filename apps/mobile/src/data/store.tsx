@@ -3208,6 +3208,7 @@ export function StoreProvider({
                 amountCents: money.creditCents,
                 taxCents: creditNoteTaxCents(money.creditCents, co!.amountCents, co!.taxCents),
                 refundedCents: 0,
+                refundPendingCents: 0, // the demo gives the money back at once
                 appliedCents: sumCents(money.autoApplied.map((a) => a.cents)),
                 autoCredit: false,
                 status: sumCents(money.autoApplied.map((a) => a.cents)) < money.creditCents ? "open" : "closed",

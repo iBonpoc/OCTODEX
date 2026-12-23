@@ -13,7 +13,7 @@ import { useStore } from "@/data/store";
 import { companyForPortal } from "@/cloud/portal";
 import { docLanguageFor } from "@/data/people";
 import { useI18n } from "@/i18n";
-import { creditLeft } from "@/features/payments/creditNote";
+import { creditLeft, refundLines } from "@/features/payments/creditNote";
 import { CreditNoteChoice, useCreditChoice } from "@/features/payments/CreditNoteChoice";
 import { creditNoteHtml, creditNoteMessage } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
@@ -115,7 +115,7 @@ export default function CreditNoteScreen() {
     >
       <Card>
         {n.taxCents ? line(t("cn.doc.tax"), money(n.taxCents), "cn-tax") : null}
-        {line(t("cn.doc.refunded"), money(n.refundedCents), "cn-refunded")}
+        {n.refundedCents > 0 ? refundLines(n).map((x) => <View key={x.word}>{line(t(x.word), money(x.cents), x.word === "mny.refund.inTransit" ? "cn-on-way" : "cn-refunded")}</View>) : line(t("cn.doc.refunded"), money(0), "cn-refunded")}
         {line(t("cn.st.applied"), money(n.appliedCents), "cn-applied")}
         <Divider />
         <RowView style={{ justifyContent: "space-between" }}>

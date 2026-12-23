@@ -6,6 +6,7 @@
  */
 import { creditApplyLimit, creditNoteRemaining, creditRefundLimit, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import type { CreditApplication, CreditNote, Invoice, Payment } from "@/data/types";
+import type { DictKey } from "@/i18n";
 import { mayRefund, refundable } from "./refund";
 
 export type CreditNoteError =
@@ -36,6 +37,16 @@ export const CREDIT_FINAL: CreditNoteError[] = [
 export const mayCredit = (serverRole: string | null | undefined, mode: "cloud" | "demo", appRole?: string): boolean =>
   mode === "demo" ? appRole === "director" || appRole === "office" : serverRole === "owner" || serverRole === "admin" || serverRole === "office";
 export const mayRefundCredit = mayRefund;
+
+/** #5144: a note's refund as its lines — what has come back to the client and what is on its way; not known which (an older server) — the
+ *  one neutral word. One rule of the note's card, its document, the message and the client's page */
+export function refundLines(n: Pick<CreditNote, "refundedCents" | "refundPendingCents">): { word: DictKey; cents: number }[] {
+  if (n.refundedCents <= 0) return [];
+  if (n.refundPendingCents === undefined) return [{ word: "cn.doc.refunded", cents: n.refundedCents }];
+  const way = Math.min(n.refundedCents, Math.max(0, n.refundPendingCents));
+  const done = sumCents([n.refundedCents, -way]);
+  return [...(done > 0 ? [{ word: "mny.refund.refundedLabel" as const, cents: done }] : []), ...(way > 0 ? [{ word: "mny.refund.inTransit" as const, cents: way }] : [])];
+}
 
 /** what is left of a credit note to refund or credit */
 export const creditLeft = (n: Pick<CreditNote, "amountCents" | "refundedCents" | "appliedCents">): number => creditNoteRemaining(n).remainingCents;

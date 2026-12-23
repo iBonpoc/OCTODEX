@@ -1705,8 +1705,8 @@ end $$;
 do $$ begin
   perform tst.ok(
     (select array_agg(k order by k) from jsonb_object_keys(public.portal_estimate('tok_lang_0123456789abcdef')) k)
-    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways') x),
-    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858), nothing else');
+    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways' union all select 'credit_notes_total') x),
+    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858) + credit_notes_total (T5139), nothing else');
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
@@ -25525,7 +25525,7 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
+              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'credit_notes_left_cents', 'invoices', 'this_seq'],
   'T4918 job_total has exactly its seven keys');
 -- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
 select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
@@ -27257,5 +27257,100 @@ begin
 end $$;
 rollback;
 \echo 'T4841 the link of a lead: the rights of the table, the fast search ok'
+
+-- ================================================================ T5139 / T5144 (spec 82 §15.9а): the credit notes on the client's pages
+-- T5139: a credit in part and money in part do not make the invoice paid.
+begin;
+select tst.co_fix('739', true, 200000);
+select tst.co_inv('739', 'progress', 100000, 100000) as t5139_p \gset
+select tst.co_inv('739', 'final', 100000, 100000) as t5139_f \gset
+select tst.co_as('739', '12'); set role authenticated;
+select tst.cn_approve('739', 'a1', -30000) ->> 'credit_note_id' as t5139_cn \gset
+select public.change_order_save(tst.co_id('739', 'a2'), tst.co_id('739', '31'), tst.co_doc(tst.co_line('b', '1', -10000)), 'Took off more', -10000);
+select public.send_change_order(tst.co_id('739', 'a2')) ->> 'token' as t5139_tok \gset
+reset role;
+-- a plus after the paid final makes its own invoice of $300.00: $50.00 of money, $150.00 of the note
+select tst.co_as('739', '12'); set role authenticated;
+select tst.cn_approve('739', 'a3', 30000);
+reset role;
+select i.id as t5139_i, i.number as t5139_n from public.change_orders c join public.invoices i on i.id = c.billed_invoice_id where c.id = tst.co_id('739', 'a3') \gset
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('739', '01'), :'t5139_i', tst.co_id('739', '21'), 'cash', 5000, 'succeeded', 'k-t5139');
+select tst.co_as('739', '12'); set role authenticated;
+select public.credit_note_apply(:'t5139_cn', :'t5139_i', 15000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_change_order(:'t5139_tok') -> 'job_total' as t5139_jt \gset
+reset role;
+select tst.ok((select paid_cents = 20000 and credited_cents = 15000 from public.invoices where id = :'t5139_i'), 'T5139 the invoice $300.00: $50.00 of money + $150.00 of credit, $100.00 still owed');
+select tst.ok((select x ->> 'paid_at' is null from jsonb_array_elements(:'t5139_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5139_n'),
+              'T5139 a partly credited invoice has no day of payment (the credit was counted twice)');
+select tst.ok((select count(*) = 2 and bool_and(x ->> 'paid_at' is not null) from jsonb_array_elements(:'t5139_jt'::jsonb -> 'invoices') x where (x ->> 'total_cents')::bigint = 100000),
+              'T5139 the invoices paid in full keep theirs');
+select tst.ok((:'t5139_jt'::jsonb ->> 'credit_notes_cents', :'t5139_jt'::jsonb ->> 'credit_notes_left_cents') = ('30000', '15000'),
+              'T5139 the earlier note $300.00: $150.00 of it is still the client''s');
+-- a refund on its way is not theirs to choose any more: left $100.00, then nothing
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('739', 'e1'), tst.co_id('739', '01'), tst.cn_pay(:'t5139_f'), 5000, 'pending', 'k-t5139-r1', :'t5139_cn');
+set role anon;
+select tst.ok((public.portal_change_order(:'t5139_tok') -> 'job_total' ->> 'credit_notes_left_cents') = '10000', 'T5139 … less a refund on its way: $100.00');
+reset role;
+-- the estimate's page: one sum, only for a signed estimate of a live job
+select tst.set_token(tst.co_id('739', '51'), 'tok_t5139_0123456789abcdef');
+-- signed (the signing itself is not what is checked here)
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('739', '51');
+set session_replication_role = origin;
+set role anon;
+select public.portal_estimate('tok_t5139_0123456789abcdef') as t5139_e \gset
+reset role;
+select tst.ok(:'t5139_e'::jsonb ->> 'status' = 'approved' and :'t5139_e'::jsonb -> 'credit_notes_total' = to_jsonb(30000), 'T5139 the estimate''s page: Σ the job''s credit notes, whole cents');
+select tst.ok(position('CN-' in :'t5139_e') = 0 and position(:'t5139_cn' in :'t5139_e') = 0, 'T5139 … no number and no id of a note');
+select tst.server(format($q$update public.jobs set deleted_at = now() where id = %L$q$, tst.co_id('739', '31')));
+set role anon;
+select tst.ok(public.portal_estimate('tok_t5139_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T5139 a deleted job: none');
+reset role;
+rollback;
+\echo 'T5139 the credit notes on the client''s pages ok'
+
+-- T5144: of a refund — what is on its way: pending, a second one done, the first done, a failed one; the sum and what is left as before.
+begin;
+select tst.co_fix('744', true, 100000);
+select tst.co_inv('744', 'final', 100000, 100000) as t5144_f \gset
+select tst.co_as('744', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('744', 'a1'), tst.co_id('744', '31'), tst.co_doc(tst.co_line('a', '1', -20000)), 'Took off a line', -20000);
+select public.send_change_order(tst.co_id('744', 'a1')) ->> 'token' as t5144_tok \gset
+select public.change_order_approve(tst.co_id('744', 'a1'), 'manual', null, false, -20000, tst.co_ver(tst.co_id('744', 'a1'))) ->> 'credit_note_id' as t5144_cn \gset
+reset role;
+create function tst.t5144(p_cn uuid) returns text language sql stable security definer set search_path = '' as $$
+  select (refunded_cents, refund_pending_cents, amount_cents - refunded_cents - applied_cents, status)::text from public.credit_notes where id = p_cn;
+$$;
+grant execute on function tst.t5144(uuid) to anon, authenticated;
+select tst.ok(tst.t5144(:'t5144_cn') = '(0,0,20000,open)', 'T5144 no refund: nothing on its way');
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('744', 'e1'), tst.co_id('744', '01'), tst.cn_pay(:'t5144_f'), 12000, 'pending', 'k-t5144-1', :'t5144_cn');
+select tst.ok(tst.t5144(:'t5144_cn') = '(12000,12000,8000,open)', 'T5144 $120.00 on its way: all of the refund');
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('744', 'e2'), tst.co_id('744', '01'), tst.cn_pay(:'t5144_f'), 3000, 'succeeded', 'k-t5144-2', :'t5144_cn');
+select tst.ok(tst.t5144(:'t5144_cn') = '(15000,12000,5000,open)', 'T5144 $30.00 more given back at once: $120.00 of $150.00 on its way');
+set role anon;
+select tst.ok((select (c ->> 'refunded_cents', c ->> 'refund_pending_cents', c ->> 'remaining_cents') = ('15000', '12000', '5000')
+                 from (select public.portal_change_order(:'t5144_tok') -> 'credit_note' c) q), 'T5144 the client''s page says the same');
+reset role;
+update public.refunds set status = 'succeeded' where id = tst.co_id('744', 'e1');
+select tst.ok(tst.t5144(:'t5144_cn') = '(15000,0,5000,open)', 'T5144 it arrived: nothing on its way, the refund as it was (only the part moved)');
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('744', 'e3'), tst.co_id('744', '01'), tst.cn_pay(:'t5144_f'), 5000, 'pending', 'k-t5144-3', :'t5144_cn');
+select tst.ok(tst.t5144(:'t5144_cn') = '(20000,5000,0,closed)', 'T5144 the rest on its way: the note is closed');
+update public.refunds set status = 'failed' where id = tst.co_id('744', 'e3');
+select tst.ok(tst.t5144(:'t5144_cn') = '(15000,0,5000,open)', 'T5144 it did not go through: the rest is back, open again');
+-- who reads it: the office; never a tech; nobody writes it
+select tst.co_as('744', '12'); set role authenticated;
+select tst.ok((select refund_pending_cents = 0 from public.credit_notes where id = :'t5144_cn'), 'T5144 the office reads it');
+select tst.blocked(format($q$update public.credit_notes set refund_pending_cents = 1 where id = %L$q$, :'t5144_cn'), 'T5144 nobody writes it by hand');
+reset role; select tst.co_as('744', '13'); set role authenticated;
+select tst.ok((select count(*) = 0 from public.credit_notes), 'T5144 a tech reads no credit note');
+reset role;
+rollback;
+\echo 'T5144 a refund on its way ok'
 
 \echo 'ALL TESTS PASSED'

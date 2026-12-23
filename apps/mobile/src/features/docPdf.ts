@@ -11,6 +11,7 @@ import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, creditText, creditWord, isContractKind, jobCreditCents } from "@/features/contractKind";
 import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { refundLines } from "@/features/payments/creditNote";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import type { PrintStyleName } from "@octo/design-tokens";
@@ -304,6 +305,8 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
       // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
       `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>` +
       (v.pay.creditDueCents > 0 ? `<div class="b">${esc(v.pay.earlierCredit || v.pay.next ? `${t(creditDueKey({ pending: v.pending, pay: v.pay }, "client"))} ${money(v.pay.creditDueCents)}` : t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>` : "") +
+      // #5139: what is left of the earlier change orders' notes, apart from this one's
+      (v.pay.earlierDueCents > 0 ? `<div class="b">${esc(`${t("c5093.earlier.client")} ${money(v.pay.earlierDueCents)}`)}</div>` : "") +
       (creditThen(v) ? `<div class="s">${esc(t("c5093.then.client"))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
@@ -420,7 +423,7 @@ export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["compa
       [
         // the sum starts from the credit: credit − refunded − applied = remaining, read down the column
         { label: t("cn.doc.amount"), value: docMoney(n.amountCents) },
-        ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
+        ...refundLines(n).map((x) => ({ label: t(x.word), value: docMoney(x.cents) })),
         ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
         { label: t("doc.cn.left"), value: docMoney(left), grand: true },
       ],
@@ -447,7 +450,8 @@ export function creditNoteMessage(n: CreditNote, company: PortalData["company"],
       company: company.name,
       number: n.number,
       amount: docMoney(n.amountCents),
-      refunded: docMoney(n.refundedCents),
+      // «Возвращено $30.00, возврат в пути $120.00»; none — «Возврат $0.00»
+      refund: (refundLines(n).length ? refundLines(n) : [{ word: "cn.doc.refunded" as const, cents: 0 }]).map((x) => `${t(x.word)} ${docMoney(x.cents)}`).join(", "),
       applied: docMoney(n.appliedCents),
       left: docMoney(left),
     }),

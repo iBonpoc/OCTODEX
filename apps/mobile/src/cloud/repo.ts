@@ -139,6 +139,12 @@ export const CHANGE_ORDER_COLS =
 export const CREDIT_NOTE_COLS =
   "id, number, customer_id, job_id, property_id, change_order_id, amount_cents, tax_cents, refunded_cents, applied_cents, auto_credit, status, created_at";
 export const CREDIT_APPLICATION_COLS = "id, credit_note_id, invoice_id, amount_cents, created_at, created_by";
+/** #5144: credit_notes.refund_pending_cents laid over the notes — read apart: a server before the migration has no such column, and the notes
+ *  themselves must still load. No row — not known */
+export function withRefundsOnWay(notes: CreditNote[], rows: readonly Row[]): CreditNote[] {
+  const way = new Map(rows.map((r) => [s(r.id), n(r.refund_pending_cents)]));
+  return notes.map((x) => (way.has(x.id) ? { ...x, refundPendingCents: way.get(x.id)! } : x));
+}
 /** a credit_notes row → the phone's CreditNote (a status the phone does not know reads as its sums say) */
 export const creditNoteFromRow = (r: Row): CreditNote => ({
   id: s(r.id),
@@ -401,9 +407,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     });
   // spec 82 §15 (#3867, migration 20261118020000): the credit notes and their live credits — the office side by RLS (a tech
   // reads none). A server before the migration has no table: none on the phone
-  const [cnRows, caRows] = await Promise.all([
+  const [cnRows, caRows, cnWayRows] = await Promise.all([
     every<Row>("credit_notes", CREDIT_NOTE_COLS).catch(orNoTable),
     pages<Row>(() => supabase.from("credit_applications").select(CREDIT_APPLICATION_COLS).eq("company_id", companyId).is("voided_at", null), byId).catch(orNoTable),
+    every<Row>("credit_notes", "id, refund_pending_cents").catch(() => [] as Row[]),
   ]);
   // #5095: a tech reads no credit note and no payment taken by others — the server gives the ready sums of his jobs («К оплате» on a
   // visit). A server before the migration has no function (PGRST202): counted from what the phone has, as before
@@ -1013,7 +1020,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
     changeOrders: coRows.map((r) => changeOrderFromRow(r, coCosts, coSigs)),
-    creditNotes: cnRows.map(creditNoteFromRow),
+    creditNotes: withRefundsOnWay(cnRows.map(creditNoteFromRow), cnWayRows),
     creditApplications: caRows.map(creditApplicationFromRow),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],
