@@ -11,9 +11,10 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, contractToInvoiceCents, jobMoney, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
+import { contractInvoices, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
+import { creditLeft } from "@/features/payments/creditNote";
 
 export type NextStep =
   | { kind: "pay"; invoice: Invoice; owesCents: number; href: string }
@@ -156,6 +157,17 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
  */
 export function jobFigures(job: Job, d: Pick<DB, "invoices" | "creditNotes" | "pendingPayments" | "changeOrders">): JobMoney | null {
   return job.amountCents > 0 ? jobMoney(d, job) : null;
+}
+
+/**
+ * #5093: what the client is owed by the job's credit notes — the open ones and those on their way (a minus approved offline). `next` — the
+ * office chose «в следующий счёт» for all of them: nothing to decide any more. One answer for the job's head, its statement, the client card.
+ */
+export function owedByJob(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): { cents: number; word: DictKey } {
+  const { noteCents, appliedCents } = missingCredit(d, job);
+  const coming = sumCents([noteCents, -appliedCents]);
+  const open = (d.creditNotes ?? []).filter((n) => n.jobId === job.id && n.status === "open");
+  return { cents: sumCents([coming, ...open.map(creditLeft)]), word: coming === 0 && open.length > 0 && open.every((n) => n.autoCredit) ? "c5093.next" : "cn.owedToClient" };
 }
 
 /**

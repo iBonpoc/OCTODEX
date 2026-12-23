@@ -8,10 +8,10 @@
 import { sumCents } from "@octo/estimating-engine";
 import type { ChangeOrder, DB, ID } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import { jobCreditCents, jobMoney } from "@/features/contractKind";
+import { creditWord, jobCreditCents, jobMoney, missingCredit } from "@/features/contractKind";
 import { creditLeft } from "@/features/payments/creditNote";
 import { changeOrderTotal, type ContractPart } from "./contractParts";
-import { approvalNow, changeOrderPayWay, comingNotes, type PayWay } from "./payWay";
+import { approvalNow, changeOrderPayWay, type PayWay } from "./payWay";
 
 type Tr = (k: DictKey, p?: Record<string, string | number>) => string;
 
@@ -33,8 +33,9 @@ export type JobTotalView = {
   /** the payments beside it — only when this total is the job's sum today (nothing approved after it); a waiting one — what they are
    *  once it is approved (#5093). `rows`' total − paid − credit = left (`jobMoney`: the credit < 0 left the job, > 0 came from another).
    *  `creditDueCents` — what THIS change order's credit note still owes the client; `earlierCredit` — the job has credit notes of
-   *  earlier change orders too: the words name whose credit it is */
-  pay?: { paidCents: number; creditCents: number; leftCents: number; creditDueCents: number; earlierCredit: boolean };
+   *  earlier change orders too: the words name whose credit it is; `next` — the office chose
+   *  «в следующий счёт» for it already */
+  pay?: { paidCents: number; creditCents: number; leftCents: number; creditDueCents: number; earlierCredit: boolean; next: boolean };
   way: PayWay | null;
 };
 
@@ -76,27 +77,32 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
   const earlier = jobCreditCents(db, co.jobId) - (own?.amountCents ?? 0);
   const job = { id: co.jobId, amountCents: totalCents };
   if (co.status === "approved") {
-    const m = jobMoney(db, job);
+    const missing = missingCredit(db, job);
+    const m = jobMoney(db, job, missing);
     // no note yet: a minus approved offline — its part of what the server will send
-    const coming = comingNotes(db, co);
-    const due = own ? creditLeft(own) : sumCents([coming.own.noteCents, -coming.own.appliedCents]);
-    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + coming.earlierCents > 0 };
+    const mine = missing.of[co.id] ?? { noteCents: 0, appliedCents: 0, earlierCents: missing.noteCents };
+    const due = own ? creditLeft(own) : sumCents([mine.noteCents, -mine.appliedCents]);
+    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + mine.earlierCents > 0, next: !!own?.autoCredit };
   }
   const a = approvalNow(db, co, today);
   if (!a?.r.ok) return undefined;
   const appliedCents = sumCents(a.r.autoApplied.map((x) => x.cents));
   const m = jobMoney(db, job, { noteCents: sumCents([a.before.noteCents, a.r.creditCents]), appliedCents: sumCents([a.before.appliedCents, appliedCents]) });
-  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.r.creditCents, -appliedCents]), earlierCredit: earlier + a.before.noteCents > 0 };
+  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.r.creditCents, -appliedCents]), earlierCredit: earlier + a.before.noteCents > 0, next: false };
 }
 
 /** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
-export const creditThen = (v: JobTotalView): boolean => !!v.pay && v.pay.leftCents > 0 && v.pay.creditDueCents > 0;
+export const creditThen = (v: JobTotalView): boolean => !!v.pay && !v.pay.next && v.pay.leftCents > 0 && v.pay.creditDueCents > 0;
+
+/** the credit's word on a change order: one that waits for the answer and would issue a credit does not say it is issued */
+export const coCreditWord = (v: JobTotalView, reader: JobTotalReader): DictKey => creditWord(v.pay?.creditCents ?? 0, v.pending && (v.pay?.creditDueCents ?? 0) > 0 ? reader : undefined);
 
 /** the payments are said once something is paid or credited: else «what is left» is the new total twice (design / crm review) */
 export const showsPay = (v: JobTotalView): v is JobTotalView & { pay: NonNullable<JobTotalView["pay"]> } => !!v.pay && (v.pay.paidCents > 0 || v.pay.creditCents !== 0);
 
 /** «Причитается …»: with credit notes of earlier change orders in the job — «за эти доп. работы», or the sum reads as all the client is owed */
-export function creditDueKey(v: { pending: boolean; pay: { earlierCredit: boolean } }, reader: JobTotalReader): DictKey {
+export function creditDueKey(v: { pending: boolean; pay: { earlierCredit: boolean; next?: boolean } }, reader: JobTotalReader): DictKey {
+  if (v.pay.next) return reader === "office" ? "c5093.next" : "cn.doc.next";
   if (v.pay.earlierCredit) return `c5093.due.${reader}${v.pending ? "If" : ""}` as DictKey;
   return `${reader === "office" ? "chg.tot" : "chg.p"}.creditDue${v.pending ? "If" : ""}` as DictKey;
 }

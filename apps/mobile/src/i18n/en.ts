@@ -2409,7 +2409,7 @@ export const en: Dict = {
   "cn.way.refundSub": "Money back to the client, up to {amount}",
   "cn.refundWho": "Only an owner or admin can refund money",
   "cn.st.failedHead": "Refund didn't go through",
-  "cn.owedToClient": "Refund to client",
+  "cn.owedToClient": "Owed to client",
   "cn.main.apply": "Apply to {number}",
   "cn.main.refund": "Refund {amount}",
   "cn.main.next": "Apply to the next invoice",
@@ -6244,6 +6244,9 @@ export const en: Dict = {
   // #5093 (spec 82 §15.9а): the credit of a job — its own line between «Оплачено» and «Остаток»
   "c5093.issued": "Credit issued",
   "c5093.applied": "Credit applied",
+  "c5093.if.client": "Credit if you approve",
+  "c5093.if.office": "Credit if approved",
+  "c5093.next": "Will be applied to the next invoice",
   "c5093.then.client": "The company will refund the credit or apply it to an invoice",
   "c5093.then.office": "Refund the credit to the client or apply it to an invoice",
   "c5093.due.office": "Due for this extra work",

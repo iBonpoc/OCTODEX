@@ -1,4 +1,4 @@
-import { foreignJob } from "@/features/foreignDeal";
+import { seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
@@ -9,8 +9,8 @@ import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, creditWord } from "@/features/contractKind";
-import { jobStatement } from "@/features/client/nextStep";
+import { contractInvoices, creditText, creditWord } from "@/features/contractKind";
+import { jobStatement, owedByJob } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
 import { MoneyField, PctField, usePercentWords } from "./fields";
 import { useRequiredForm } from "@/ui/requiredForm";
@@ -72,14 +72,15 @@ export function ContractStatement({
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
   const job = db.jobs.find((j) => j.id === jobId);
-  // #4986 PR-3: another person's deal of a salesman — its contract, invoices and parts are not his (no sums, nothing to bill)
-  if (!job || foreignJob(db, jobId)) return null;
+  // #4986 PR-3: another person's deal of a salesman — its contract, invoices and parts are not his (no sums, nothing to bill); #5093: nor the tech's
+  if (!job || !seesJobMoney(db, store.role, jobId)) return null;
   const invoices = db.invoices.filter((i) => i.jobId === jobId).sort((a, b) => (a.sentAt ?? a.dueDate).localeCompare(b.sentAt ?? b.dueDate));
   // #2486: the figures by the ONE rule (features/contractKind.ts, #2061) — only the contract's own invoices are «выставлено» /
   // «оплачено» and lower the rest; a standalone or recurring one stays in the list below as extra work. The rest and its
   // kind are the job screen's «Счёт на остаток» (contractToInvoiceCents / restInvoiceKind): one final per job, an older
   // final with no kind counts as one
   const st = jobStatement(job, invoices, db.creditNotes, db);
+  const owed = owedByJob(db, job);
   const parts = contractParts(db, jobId);
   const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";
@@ -109,14 +110,14 @@ export function ContractStatement({
 
   const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => { taken.current = false; form.clearAll(); openOnRest(); setSheet(true); } };
 
-  const row = (label: string, v: number, strong?: boolean, testID?: string, signed?: boolean) => (
+  const row = (label: string, v: number | string, strong?: boolean, testID?: string, signed?: boolean) => (
     <View testID={testID}>
     <RowView style={{ justifyContent: "space-between" }}>
       <T v={strong ? "heading" : "body"} tone={strong ? "ink" : "mut"}>
         {label}
       </T>
       <T v={strong ? "title" : "body"} tabular>
-        {signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)}
+        {typeof v === "string" ? v : signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)}
       </T>
     </RowView>
     </View>
@@ -142,9 +143,11 @@ export function ContractStatement({
         {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
         {row(t("inv.paid"), st.paid, false, "statement-paid")}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
-        {st.credit !== 0 ? row(t(creditWord(st.credit)), Math.abs(st.credit), false, "statement-credit") : null}
+        {st.credit !== 0 ? row(t(creditWord(st.credit)), creditText(st.credit, money), false, "statement-credit") : null}
         <Divider />
         {row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
+        {/* what the client is owed by the credit notes: beside what is left, never out of it */}
+        {owed.cents > 0 ? row(t(owed.word), owed.cents, false, "statement-owed") : null}
         {st.toInvoice > 0 ? (
           <T v="caption" tone="mut">
             {t("inv.toInvoice", { amount: money(st.toInvoice) })}

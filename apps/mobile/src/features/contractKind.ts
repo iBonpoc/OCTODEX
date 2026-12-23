@@ -51,25 +51,60 @@ export interface MissingCredit {
   noteCents: number;
   appliedCents: number;
 }
+/** the whole of it: `of` — each change order's own part, `earlier` — the parts before it; `invoiceCents` — the invoices of the pluses, on
+ *  their way too */
+export interface MissingNotes extends MissingCredit {
+  of: Record<ID, MissingCredit & { earlierCents: number }>;
+  invoiceCents: number;
+}
 
 /**
  * #5093: the credit notes the server will make of the minuses approved offline. An approval leaves the job's sum at or above «the floor −
  * the credit notes» (the engine's changeOrderFloorCents: the invoices, of the final only what is paid or on its way); a sum below it is
- * the notes not here yet. A plus approved offline after such a minus raises the sum but not the floor (its own invoice is on its way too):
- * it is taken off first. Known by a final paid in full before it and no `billedInvoiceId`; with a final paid in part the phone
- * cannot tell, and until the sync the rest is told low by that plus at most.
+ * the notes not here yet. No approved minus without its note — nothing is on its way.
+ * The approvals the server has not answered are gone through in their order: a minus takes the sum down to a note, a plus after a final
+ * paid in full makes its own invoice (Ф5), which the next minus' note may pay. Such a plus is known by having no `billedInvoiceId`; with
+ * a final paid in part, on its way or overdue the phone cannot tell it from one the server answered — then the plus only lowers the note,
+ * and until the sync the rest is told low by that plus at most.
  */
-export function missingCredit(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): MissingCredit {
+export function missingCredit(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): MissingNotes {
+  const out: MissingNotes = { noteCents: 0, appliedCents: 0, of: {}, invoiceCents: 0 };
+  const noted = new Set((d.creditNotes ?? []).map((n) => n.changeOrderId));
+  const cos = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved").sort((a, b) => (a.approvedAt ?? "").localeCompare(b.approvedAt ?? "") || (a.seq ?? Infinity) - (b.seq ?? Infinity));
+  if (!cos.some((c) => c.amountCents < 0 && !noted.has(c.id))) return out;
   const own = contractInvoices(d, job.id)
     .filter((i) => i.status !== "void")
     .map((i) => ({ ...i, kind: i.kind ?? "final", pendingCents: sumCents((d.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)) }));
-  const cos = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved");
-  const lastMinus = cos.filter((c) => c.amountCents < 0 && !(d.creditNotes ?? []).some((n) => n.changeOrderId === c.id)).map((c) => c.approvedAt ?? "").sort().at(-1);
+  // the tail the server has not answered: after the last one with its note or its invoice; pluses only after the final was paid in full
   const paidAt = own.find((i) => i.kind === "final")?.paidAt;
-  const plus = lastMinus && paidAt ? cos.filter((c) => c.amountCents > 0 && !c.billedInvoiceId && (c.approvedAt ?? "") > lastMinus && Date.parse(paidAt) < Date.parse(c.approvedAt!)).map((c) => c.amountCents) : [];
-  const noteCents = Math.max(0, sumCents([changeOrderFloorCents(own), -jobCreditCents(d, job.id), -job.amountCents, ...plus]));
-  const owed = sumCents(own.filter((i) => i.kind !== "final").map((i) => Math.max(0, sumCents([i.totalCents, -i.paidCents, -i.pendingCents]))));
-  return { noteCents, appliedCents: Math.min(noteCents, owed) };
+  const tail: typeof cos = [];
+  for (const c of [...cos].reverse()) {
+    if (noted.has(c.id) || c.billedInvoiceId) break;
+    if (c.amountCents > 0 && !(paidAt && c.approvedAt && Date.parse(paidAt) < Date.parse(c.approvedAt))) break;
+    tail.unshift(c);
+  }
+  let sum = sumCents([job.amountCents, ...tail.map((c) => -c.amountCents)]);
+  let owed = sumCents(own.filter((i) => i.kind !== "final").map((i) => Math.max(0, sumCents([i.totalCents, -i.paidCents, -i.pendingCents]))));
+  const floor = sumCents([changeOrderFloorCents(own), -jobCreditCents(d, job.id)]);
+  const take = (): MissingCredit => {
+    const noteCents = Math.max(0, sumCents([floor, out.invoiceCents, -out.noteCents, -sum]));
+    const appliedCents = Math.min(noteCents, owed);
+    owed -= appliedCents;
+    out.noteCents += noteCents;
+    out.appliedCents += appliedCents;
+    return { noteCents, appliedCents };
+  };
+  take(); // what is before the tail
+  for (const c of tail) {
+    const earlierCents = out.noteCents;
+    sum += c.amountCents;
+    if (c.amountCents > 0) {
+      out.invoiceCents += c.amountCents;
+      owed += c.amountCents;
+    }
+    out.of[c.id] = { ...(c.amountCents < 0 ? take() : { noteCents: 0, appliedCents: 0 }), earlierCents };
+  }
+  return out;
 }
 
 /**
@@ -88,9 +123,11 @@ export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, ex
   return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: sumCents([extra.noteCents, -extra.appliedCents]) };
 }
 
-/** the credit's word, the sum beside it with no sign: «Кредит выдан» — left this job (what is left to collect grows), «Кредит зачтён» —
- *  another job's credit paid here (it falls) */
-export const creditWord = (cents: number): DictKey => (cents < 0 ? "c5093.issued" : "c5093.applied");
+/** the credit's word: «Кредит выдан» — left this job, «Кредит зачтён» — another job's credit paid here; `asked` — an approval not given yet
+ *  would issue it: «Кредит, если согласуете» to the client, «…если согласуют» to the office */
+export const creditWord = (cents: number, asked?: "client" | "office"): DictKey => (cents > 0 ? "c5093.applied" : asked ? `c5093.if.${asked}` : "c5093.issued");
+/** its sum with the sign of what it does to the rest: «+$500» — more is left to collect, «−$500» — less */
+export const creditText = (cents: number, money: (c: number) => string): string => `${cents < 0 ? "+" : "−"}${money(Math.abs(cents))}`;
 
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>

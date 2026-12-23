@@ -2409,7 +2409,7 @@ export const es: Dict = {
   "cn.way.refundSub": "Dinero al cliente, hasta {amount}",
   "cn.refundWho": "Solo el propietario o un administrador puede reembolsar",
   "cn.st.failedHead": "Reembolso no completado",
-  "cn.owedToClient": "Devolver al cliente",
+  "cn.owedToClient": "A favor del cliente",
   "cn.main.apply": "Aplicar a {number}",
   "cn.main.refund": "Reembolsar {amount}",
   "cn.main.next": "Aplicar a la próxima factura",
@@ -6244,6 +6244,9 @@ export const es: Dict = {
   // #5093 (spec 82 §15.9а): the credit of a job — its own line between «Оплачено» and «Остаток»
   "c5093.issued": "Crédito emitido",
   "c5093.applied": "Crédito aplicado",
+  "c5093.if.client": "Crédito si lo aprueba",
+  "c5093.if.office": "Crédito si lo aprueban",
+  "c5093.next": "Se aplicará a la próxima factura",
   "c5093.then.client": "La empresa reembolsará el crédito o lo aplicará a una factura",
   "c5093.then.office": "Reembolse el crédito al cliente o aplíquelo a una factura",
   "c5093.due.office": "Al cliente por este trabajo",

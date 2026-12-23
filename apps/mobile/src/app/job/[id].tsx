@@ -29,7 +29,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractToInvoiceCents, creditWord, restInvoiceKind } from "@/features/contractKind";
+import { contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -71,7 +71,7 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { signedText } from "@/i18n/translate";
 import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
-import { jobFigures, wholeFigures } from "@/features/client/nextStep";
+import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
@@ -488,8 +488,7 @@ export default function JobScreen() {
   // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
   const figs = exact ? wholeFigures(exact) : null;
   const figMoney = figs?.exact ? money : moneyWhole;
-  // the open credit notes and the one of a minus approved offline (the server's note is on its way, #5093)
-  const owedToClient = sumCents([exact?.coming ?? 0, ...(db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft)]);
+  const owed = owedByJob(db, j);
   const e0 = estimates[0];
   const workOrder = () => makeWorkOrder(j.id);
   // a word and its sum never part at a line's end
@@ -507,9 +506,9 @@ export default function JobScreen() {
               // #4102 п.6а: nothing came in — «Не оплачено», not «Оплачено $0»
               figs.paid > 0 ? keep(`${t("cl6.money.paid")} ${figMoney(figs.paid)}`) : t("ds4102.notPaid"),
               // #5093: the sum − paid − credit = left; what the client is owed (#3867) stands beside it, never instead of it
-              figs.credit ? keep(`${t(creditWord(figs.credit))} ${figMoney(Math.abs(figs.credit))}`) : undefined,
+              figs.credit ? keep(`${t(creditWord(figs.credit))} ${creditText(figs.credit, figMoney)}`) : undefined,
               keep(`${t("w2b.client.left")} ${figMoney(figs.remaining)}`),
-              owedToClient > 0 ? keep(`${t("cn.owedToClient")} ${figMoney(owedToClient)}`) : undefined,
+              owed.cents > 0 ? keep(`${t(owed.word)} ${figMoney(owed.cents)}`) : undefined,
             ]
               .filter(Boolean)
               .join(" · ")

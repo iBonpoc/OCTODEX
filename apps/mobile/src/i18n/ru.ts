@@ -2408,7 +2408,7 @@ export const ru = {
   "cn.way.refundSub": "Деньги клиенту, до {amount}",
   "cn.refundWho": "Вернуть деньги может владелец или администратор",
   "cn.st.failedHead": "Возврат не прошёл",
-  "cn.owedToClient": "Вернуть клиенту",
+  "cn.owedToClient": "Клиенту причитается",
   "cn.main.apply": "Зачесть в {number}",
   "cn.main.refund": "Вернуть {amount}",
   "cn.main.next": "Зачесть в следующий счёт",
@@ -6244,6 +6244,9 @@ export const ru = {
   // #5093 (spec 82 §15.9а): the credit of a job — its own line between «Оплачено» and «Остаток»
   "c5093.issued": "Кредит выдан",
   "c5093.applied": "Кредит зачтён",
+  "c5093.if.client": "Кредит, если согласуете",
+  "c5093.if.office": "Кредит, если согласуют",
+  "c5093.next": "Зачтём в следующий счёт",
   "c5093.then.client": "Кредит компания вернёт или зачтёт в счёт",
   "c5093.then.office": "Кредит нужно вернуть клиенту или зачесть в счёт",
   "c5093.due.office": "Причитается за эти доп. работы",

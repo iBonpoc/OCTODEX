@@ -127,7 +127,7 @@ export function PartsObject() {
         label={t("chg.estimatePlus")}
         figure="$3,300"
         about="vanity, toilet, tile"
-        note={[`${t("cl6.money.paid")}\u00a0$3,000`, `${t("c5093.issued")}\u00a0$500`, `${t("w2b.client.left")}\u00a0$800`].join(" · ")}
+        note={[`${t("cl6.money.paid")}\u00a0$3,000`, `${t("c5093.issued")}\u00a0+$500`, `${t("w2b.client.left")}\u00a0$800`].join(" · ")}
       />
       {/* #4093 п.б: a step that cannot be done yet stands greyed, the reason under the pair; no step left — the PDF the whole width */}
       <HeadSummary

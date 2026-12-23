@@ -11,7 +11,7 @@
  */
 import { approveChangeOrderCredit, sumCents } from "@octo/estimating-engine";
 import type { ChangeOrder, DB } from "@/data/types";
-import { jobCreditCents, missingCredit, type MissingCredit } from "@/features/contractKind";
+import { jobCreditCents, missingCredit } from "@/features/contractKind";
 import { coBillInvoices } from "./changeOrderSheetRule";
 
 export type PayWay = { kind: "final" | "new" | "credit" | "finalCredit" | "rest"; minus: boolean; pending: boolean; number?: string };
@@ -37,25 +37,9 @@ export function approvalNow(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "p
     left -= cents;
     return { ...i, paidCents: i.paidCents + cents };
   });
+  // the invoices of the pluses approved offline (their own, on their way) — what of them the notes on their way have not paid
+  if (before.invoiceCents > 0) withPending.push({ id: "on-its-way", kind: "progress", totalCents: before.invoiceCents, paidCents: left, processing: false, overdue: false, pendingCents: 0 } as (typeof withPending)[number]);
   return { r: approveChangeOrderCredit(job.amountCents, withPending, co.amountCents, sumCents([jobCreditCents(d, job.id), before.noteCents])), before };
-}
-
-/**
- * #5093: an approved minus without its credit note — what of the notes on their way is its own and what is the earlier minuses'. Read
- * back from today's sum, so only while nothing but minuses was approved after it.
- */
-export function comingNotes(d: Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "creditNotes" | "pendingPayments" | "changeOrders">, co: ChangeOrder): { own: MissingCredit; earlierCents: number } {
-  const none = { own: { noteCents: 0, appliedCents: 0 }, earlierCents: 0 };
-  const job = d.jobs.find((j) => j.id === co.jobId);
-  if (!job) return none;
-  const hasNote = (d.creditNotes ?? []).some((n) => n.changeOrderId === co.id);
-  if (co.amountCents >= 0 || hasNote) return { ...none, earlierCents: missingCredit(d, job).noteCents };
-  const later = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.id !== co.id && c.status === "approved" && (c.seq !== undefined && co.seq !== undefined ? c.seq > co.seq : (c.approvedAt ?? "") > (co.approvedAt ?? "")));
-  if (later.some((c) => c.amountCents > 0)) return none;
-  const after = sumCents([job.amountCents, ...later.map((c) => -c.amountCents)]);
-  const now = missingCredit(d, { id: job.id, amountCents: after });
-  const was = missingCredit(d, { id: job.id, amountCents: sumCents([after, -co.amountCents]) });
-  return { own: { noteCents: sumCents([now.noteCents, -was.noteCents]), appliedCents: sumCents([now.appliedCents, -was.appliedCents]) }, earlierCents: was.noteCents };
 }
 
 export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "pendingPayments"> & Pick<Partial<DB>, "changeOrders">, co: ChangeOrder, today?: string): PayWay | null {
@@ -72,7 +56,7 @@ export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes
     if (cn) return way("credit", cn.number);
     if (co.billedInvoiceId) return way("new", numberOf(co.billedInvoiceId));
     // #5093: a minus approved offline past what is not paid — its credit note is on the way from the server: as credit, no number yet
-    if (comingNotes(d, co).own.noteCents > 0) return way("credit");
+    if ((missingCredit(d, job).of[co.id]?.noteCents ?? 0) > 0) return way("credit");
     // the final paid in full before the approval never changes (Ф5): a plus — a separate invoice, a minus — the unbilled part
     const fin = final ? d.invoices.find((i) => i.id === final.id) : undefined;
     const paidFirst = !!fin?.paidAt && !!co.approvedAt && Date.parse(fin.paidAt) < Date.parse(co.approvedAt);

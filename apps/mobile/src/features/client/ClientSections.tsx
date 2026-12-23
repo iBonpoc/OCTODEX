@@ -58,6 +58,7 @@ import {
   clientToBill,
   jobChain,
   jobFigures,
+  owedByJob,
   wholeFigures,
   workProgress,
   type ClientNow,
@@ -71,7 +72,7 @@ import {
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
 import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
-import { creditWord } from "@/features/contractKind";
+import { creditText, creditWord } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
@@ -357,7 +358,13 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
     const paid = { value: m(x.paid), label: t("cl6.money.paid") };
     const left = { value: m(x.remaining), label: t("w2b.client.left") };
     // #5093: with a credit — four figures, the sum − paid − credit = left
-    return x.credit ? ([contract, paid, { value: m(Math.abs(x.credit)), label: t(creditWord(x.credit)) }, left] as const) : ([contract, paid, left] as const);
+    return x.credit ? ([contract, paid, { value: creditText(x.credit, m), label: t(creditWord(x.credit)) }, left] as const) : ([contract, paid, left] as const);
+  };
+  // #5093: what the client is owed by the job's credit notes — a line under the figures, never one of them
+  const owedLine = (j: Job) => {
+    const exact = f.office ? jobFigures(j, { ...db, invoices: f.r.invoices }) : null;
+    const o = exact ? owedByJob({ ...db, invoices: f.r.invoices }, j) : null;
+    return exact && o && o.cents > 0 ? { caption: t(o.word), value: (wholeFigures(exact).exact ? money : moneyWhole)(o.cents) } : undefined;
   };
   if (f.role === "tech" && f.techVisit) {
     const v = f.techVisit;
@@ -392,6 +399,7 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
           title={jobName(n.job)}
           words={words(n.job)}
           trio={figures(n.job)}
+          trioLine={owedLine(n.job)}
           trioLook="plain"
           main={main}
           onPress={() => router.push(`/visit/${n.visit.id}`)}

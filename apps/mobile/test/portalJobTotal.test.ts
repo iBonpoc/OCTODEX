@@ -62,7 +62,7 @@ describe("unit:portalJobTotal", () => {
     expect(b.rows.map((r) => [r.label, r.cents])).toEqual(a.rows.map((r) => [r.label, r.cents]));
     // #5093: the credit applied ($50.00, another job's) has its own figure and is not left to pay
     const sum = b.rows.at(-1)!.cents;
-    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false });
+    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false, next: false });
     // and the PDF's model on the whole data says the same — rows, payments, how (code review)
     const pdf = changeOrderJobTotal(db, sent, en)!;
     expect(b.rows.map((r) => [r.kind, r.label, r.cents])).toEqual(pdf.rows.map((r) => [r.kind, r.label, r.cents]));
@@ -106,7 +106,7 @@ describe("unit:portalJobTotal", () => {
     ]);
     // the draft final is not the app's (never loaded): paid — the deposit; how — «with the final invoice», no number yet
     // #5093: the earlier note of $50.00 (the sum is lower by it already) — the credit −$50.00, left $1,500.00
-    expect(v.pay).toEqual({ paidCents: 30000, creditCents: -5000, leftCents: 150000, creditDueCents: 0, earlierCredit: true });
+    expect(v.pay).toEqual({ paidCents: 30000, creditCents: -5000, leftCents: 150000, creditDueCents: 0, earlierCredit: true, next: false });
     expect(v.way).toEqual({ kind: "final", minus: false, pending: true });
   });
   it("the company's day from the server decides «overdue» (not the browser's): a final due 12/20 — on 12/20 «with the final», on 12/21 «a separate invoice»", () => {

@@ -19,8 +19,8 @@ import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { creditDueKey, creditThen, payWayText, showsPay } from "./jobTotal";
-import { creditWord } from "@/features/contractKind";
+import { coCreditWord, creditDueKey, creditThen, payWayText, showsPay } from "./jobTotal";
+import { creditText } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
@@ -94,6 +94,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     });
   };
 
+  const memoBelow = approved && !!data.creditNote;
   return (
     <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={t("chg.p.title")}>
       {/* the office opening the demo's link on its own phone: the same note as the estimate's page («так видит клиент») */}
@@ -214,8 +215,8 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                 {jobTotal.pay.creditCents !== 0 ? (
                   <View testID="cop-job-credited">
                     <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                      <T v="body" style={{ flex: 1 }}>{t(creditWord(jobTotal.pay.creditCents))}</T>
-                      <T v="body" tabular>{money(Math.abs(jobTotal.pay.creditCents))}</T>
+                      <T v="body" style={{ flex: 1 }}>{t(coCreditWord(jobTotal, "client"))}</T>
+                      <T v="body" tabular>{creditText(jobTotal.pay.creditCents, money)}</T>
                     </RowView>
                   </View>
                 ) : null}
@@ -223,7 +224,8 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                   <T v="body" w="semibold" style={{ flex: 1 }}>{t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}</T>
                   <T v="body" w="semibold" tabular>{money(jobTotal.pay.leftCents)}</T>
                 </RowView>
-                {jobTotal.pay.creditDueCents > 0 ? (
+                {/* its credit memo's card below says the same sum — not twice */}
+                {jobTotal.pay.creditDueCents > 0 && !memoBelow ? (
                   <View testID="cop-job-due">
                     <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
                       <T v="body" w="semibold" style={{ flex: 1 }}>{t(creditDueKey(jobTotal, "client"))}</T>
@@ -235,7 +237,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
             ) : null}
           </Card>
           {/* what becomes of the credit; its own card below says it once it is there */}
-          {creditThen(jobTotal) && !(approved && data.creditNote) ? (
+          {creditThen(jobTotal) && !memoBelow ? (
             <View testID="cop-job-credit-then">
               <T v="caption" tone="mut">{t("c5093.then.client")}</T>
             </View>
