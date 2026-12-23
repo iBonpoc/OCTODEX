@@ -8,9 +8,13 @@
  * С14 ДАНО «Новая работа», новый клиент с телефоном существующего; КОГДА вопрос закрыт; ТОГДА форма на месте, ничего не записано.
  * С15 КОГДА «Тот же клиент»; ТОГДА работа у него на набранном адресе, второго клиента нет; «Вернуть» снимает работу и адрес.
  * С16 КОГДА он «не обслуживаем»; ТОГДА «Не записано», работы нет; «Новый клиент» — клиент и работа созданы, как набрано.
+ * С17 ДАНО он в архиве, у работы дата; КОГДА «Тот же клиент» и «Вернуть»; ТОГДА сначала всё записано, потом нет ни работы, ни выезда, ни адреса, он в архиве.
+ * С18 КОГДА время выезда прошло, пока стоял вопрос; ТОГДА ничего не записано, форма на месте.
  * С13 ДАНО мастер и телефон чужого ему клиента; КОГДА «Создать клиента»; ТОГДА вопроса нет.
  */
 const { sheetGone } = require("../sheet.cjs");
+const { pickVisitDay } = require("../visitForm.cjs");
+const { workdayOffset } = require("../companyTime.cjs");
 const line = require("../estimateLine.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -204,6 +208,36 @@ exports.run = async (h) => {
   await dbWhen({ src: ([k]) => JSON.parse(localStorage.getItem(k)).db.jobs.some((j) => j.title === "Job 5119"), arg: [KEY] }, "С16: «Новый клиент» — the job is made");
   db = await h.db();
   h.expect(db.customers.length === db0.customers.length + 1 && db.customers.find((c) => c.id === jobs(db)[0].customerId)?.name === "Zed", "С16: for the new client, as typed");
+
+  // С17: archived, with a date: one «Вернуть» for the address, the archive, the job and the visit
+  await fresh("archived");
+  await newJob();
+  await p.getByRole("switch", { name: "Назначить дату" }).last().click();
+  await pickVisitDay(p, workdayOffset(3));
+  await makeJob();
+  await tid(`lead-match-${client.id}-pick`).waitFor({ timeout: 8000 });
+  await tid(`lead-match-${client.id}-pick`).click();
+  await dbWhen({ src: ([k, id]) => { const d = JSON.parse(localStorage.getItem(k)).db; const j = d.jobs.find((x) => x.title === "Job 5119"); return !!j && d.visits.some((v) => v.jobId === j.id) && d.customers.find((c) => c.id === id).status === "active"; }, arg: [KEY, client.id] }, "С17: the job, its visit, the client active again");
+  await h.sheet().getByRole("button", { name: "Не сейчас" }).click();
+  h.expect(await line.undo(h), "С17: the toast has «Вернуть»");
+  await dbWhen({ src: ([k, id, n, v]) => { const d = JSON.parse(localStorage.getItem(k)).db; return !d.jobs.some((j) => j.title === "Job 5119") && d.visits.length === v && d.properties.filter((x) => x.customerId === id).length === n && d.customers.find((c) => c.id === id).status === "archived"; }, arg: [KEY, client.id, places(db0), db0.visits.length] }, "С17: all goes back");
+  await p.waitForURL(/\/job\/new/, { timeout: 8000 });
+  h.expect((await p.getByTestId("unsaved-discard").locator("visible=true").count()) === 0, "С17: «Вернуть» asks nothing on its way");
+
+  // С18: the visit's time passed while the question stood
+  await fresh();
+  await newJob();
+  await p.getByRole("switch", { name: "Назначить дату" }).last().click();
+  await pickVisitDay(p, workdayOffset(3));
+  await makeJob();
+  await tid(`lead-match-${client.id}-pick`).waitFor({ timeout: 8000 });
+  await p.clock.setSystemTime(Date.now() + 14 * 86_400_000);
+  await tid(`lead-match-${client.id}-pick`).click();
+  await h.expectText(/Это время уже прошло/, "С18: said");
+  await sheetGone(p);
+  db = await h.db();
+  h.expect(!jobs(db).length && places(db) === places(db0) && db.visits.length === db0.visits.length, "С18: nothing written");
+  await p.clock.setSystemTime(Date.now());
 
   // С13: a tech who has never been to the client
   await fresh();

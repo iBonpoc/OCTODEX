@@ -1,3 +1,4 @@
+import { startAllowed } from "@/features/schedule";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
@@ -112,6 +113,13 @@ export default function NewJob() {
     // closed, or nothing may be made for him (said): nothing is written and the form stays as it was
     const answer = newClient ? await match.ask({ names: [name.trim()], phones: [phone.trim()], emails: [email.trim()], address: address.trim(), city: city.trim() }, true) : undefined;
     if (answer?.go === "no") {
+      busy.current = false;
+      return;
+    }
+    // the question may have stood long (his card was looked at): a time that has passed meanwhile is never booked — all goes back
+    if (dating && when === "date" && !startAllowed(f.value.start)) {
+      if (answer?.go === "same") answer.undo?.();
+      toast.show(t("lead.book.past"));
       busy.current = false;
       return;
     }
