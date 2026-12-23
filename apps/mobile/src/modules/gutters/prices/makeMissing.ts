@@ -5,6 +5,7 @@
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB } from "@/data/types";
 import type { DictKey } from "@/i18n";
+import { priceGroupOf } from "@/data/priceGroup";
 import { supplierOf } from "@/features/suppliers";
 import { groupItems, groupOf, groupSupplier, readSuppliers, withItemSupplier } from "./suppliers";
 
@@ -18,14 +19,19 @@ export function supplierForParts(raw: unknown, catalog: readonly CatalogItem[]):
   };
 }
 
-/** С4: the group's supplier; an archived or gone one — none. The item is made at a final price (the founder's price list, #4178, or a sample), so
- *  the supplier's tax is taken as already in its cost: the client's price stays as made (#5157 — the server would add the tax on top) */
+/**
+ * С4: the group's supplier; an archived or gone one — none. The item is made at a final price (the founder's price list, #4178, or a sample),
+ * so the supplier's tax is taken as already in its cost: the client's price stays as made (#5157 — the server would add the tax on top). A new
+ * colour of a part that is there shares its price: it takes the supplier of that part — another one's tax would move the price of both.
+ */
 export function withSuppliers(db: DB, items: readonly CatalogItem[]): CatalogItem[] {
   return items.map((it) => {
-    if (!it.supplierId) return it;
-    const s = supplierOf(db, it.supplierId);
     const { supplierId: _gone, ...plain } = it;
-    return s?.active ? withItemSupplier(plain, s, "withTax") : plain;
+    const g = priceGroupOf(it);
+    const peer = g ? db.catalog.find((c) => c.id !== it.id && priceGroupOf(c) === g) : undefined;
+    const s = supplierOf(db, peer ? peer.supplierId : it.supplierId);
+    if (!s?.active) return plain;
+    return peer ? { ...plain, supplierId: s.id, vendor: s.name } : withItemSupplier(plain, s, "withTax");
   });
 }
 

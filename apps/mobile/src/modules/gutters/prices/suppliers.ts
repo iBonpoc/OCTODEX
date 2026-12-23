@@ -10,6 +10,7 @@
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, ID, Supplier } from "@/data/types";
 import { mergedInto } from "@/features/catalogMatch";
+import { priceGroupOf } from "@/data/priceGroup";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { pickSupplier, supplierTaxAsk, type TaxAnswer } from "@/features/suppliers";
 
@@ -103,41 +104,58 @@ export function withItemSupplier(it: CatalogItem, s: Supplier | null, answer?: T
 export interface PriceMove { it: CatalogItem; from: number; to: number }
 /**
  * #5157: what the supplier's tax does to the client's prices of the items it is about to be set to. `ask` — the items whose cost may already
- * have the tax in it (the core's question, #1835): `to` is the price if it has not («Нет, без налога»). `other` — the items with another tax
- * now: their price changes whatever the answer. Both empty — no price changes, nothing to ask.
+ * have the tax in it (the core's question, #1835): `to` is the price if it has not («Нет, без налога»). `other` — the items it certainly has
+ * not (another tax on them or on their price group): their price changes whatever the answer. Both empty — nothing to ask.
  */
 export function supplierTaxPlan(items: readonly CatalogItem[], s: Supplier, opts: { was?: ID; all?: boolean } = {}): { ask: PriceMove[]; other: PriceMove[] } {
   const ids = new Set(supplierWrites(items, s, opts).write.map((it) => it.id));
+  const mayAsk = askable(items, ids, s);
   const ask: PriceMove[] = [];
   const other: PriceMove[] = [];
   for (const it of items) {
     if (!ids.has(it.id)) continue;
     const move = { it, from: catalogUnitPrice(it), to: catalogUnitPrice(withItemSupplier(it, s, "withoutTax")) };
-    if (supplierTaxAsk(it, s)) ask.push(move);
+    if (mayAsk(it)) ask.push(move);
     else if (move.to !== move.from) other.push(move);
   }
   return { ask, other };
 }
 
+/** the items of one price group (#1913: the same part in other colours) — the server keeps ONE cost for them, each with its own supplier's tax */
+const peersOf = (items: readonly CatalogItem[], it: CatalogItem): CatalogItem[] => {
+  const g = priceGroupOf(it);
+  return g ? items.filter((x) => priceGroupOf(x) === g) : [it];
+};
+/** the question is only for a price group that moves whole and has no tax anywhere: its one cost is changed for all of it, or for none */
+const askable = (items: readonly CatalogItem[], ids: ReadonlySet<ID>, s: Supplier) => (it: CatalogItem): boolean =>
+  peersOf(items, it).every((x) => ids.has(x.id) && !!supplierTaxAsk(x, s));
+
 /**
  * The group's items when the supplier `s` is chosen (С1, С3): those without a supplier and those with the group's one (`was`)
  * take it; an item with ANOTHER supplier is never moved silently — it is in `own` (С3), and only `all` («Поставить и им») moves
  * it. `s` null takes the supplier off the items that had the group's one, never off an item with its own.
+ * `held` (#5157) — the items that would take it but share one price with an item that stays (`own`), when the supplier's tax is another than
+ * theirs: the server would carry the cost and the tax over to that item and move its price. They stay too; `all` moves them together.
  */
-export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean; answer?: TaxAnswer } = {}): { write: CatalogItem[]; own: CatalogItem[] } {
-  const write: CatalogItem[] = [];
+export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean; answer?: TaxAnswer } = {}): { write: CatalogItem[]; own: CatalogItem[]; held: CatalogItem[] } {
+  const take: CatalogItem[] = [];
   const own: CatalogItem[] = [];
   for (const it of items) {
     const cur = it.supplierId || undefined;
     if (cur === s?.id) continue;
     if (!s) {
-      if (cur && cur === opts.was) write.push(withItemSupplier(it, null));
+      if (cur && cur === opts.was) take.push(it);
       continue;
     }
-    if (!cur || cur === opts.was || opts.all) write.push(withItemSupplier(it, s, opts.answer));
+    if (!cur || cur === opts.was || opts.all) take.push(it);
     else own.push(it);
   }
-  return { write, own };
+  if (!s) return { write: take.map((it) => withItemSupplier(it, null)), own, held: [] };
+  const stays = new Set(own.map((it) => it.id));
+  const held = take.filter((it) => s.taxBps !== undefined && s.taxBps !== (it.vendorTaxBps ?? 0) && peersOf(items, it).some((x) => stays.has(x.id)));
+  const write = take.filter((it) => !held.includes(it));
+  const mayAsk = askable(items, new Set(write.map((it) => it.id)), s);
+  return { write: write.map((it) => withItemSupplier(it, s, mayAsk(it) ? opts.answer : "withoutTax")), own, held };
 }
 
 /** the items of a group whose supplier is another one than the group's (the group's sheet lists them, С3) */

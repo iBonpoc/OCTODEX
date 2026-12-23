@@ -160,7 +160,7 @@ describe("unit:gutterSupplierGroups — С4: «Создать позиции с�
 describe("unit:gutterSupplierGroups — #5157: the supplier's tax never moves the client's price without a question", () => {
   const TAXED = sup("taxed", 1025);
   /** the issue's example: the cost $100, no tax, markup 0 % */
-  const one = (x: Partial<CatalogItem> = {}): CatalogItem => ({ ...group("gutter")[0]!, id: "g1", costCents: 10000, priceCents: 10000, vendorTaxBps: 0, markupBps: 0, supplierId: undefined, ...x });
+  const one = (x: Partial<CatalogItem> = {}): CatalogItem => ({ ...group("gutter")[0]!, id: "g1", costCents: 10000, priceCents: 10000, vendorTaxBps: 0, markupBps: 0, supplierId: undefined, attributes: { part: "gutter" }, ...x });
   it("$100 and 10.25 %: asked, «now → after» is $100 → $110.25; «Да, с налогом» keeps the price, «Нет» adds the tax", () => {
     const plan = supplierTaxPlan([one()], TAXED);
     expect(plan.ask.map((x) => [x.from, x.to])).toEqual([[10000, 11025]]);
@@ -182,9 +182,38 @@ describe("unit:gutterSupplierGroups — #5157: the supplier's tax never moves th
     expect(supplierTaxPlan(items, TAXED).ask.map((x) => x.it.id)).toEqual(["g1"]);
     expect(supplierTaxPlan(items, TAXED, { all: true }).ask.map((x) => x.it.id)).toEqual(["g1", "g2"]);
   });
+  describe("colours of one part share a price (price group)", () => {
+    const g = { ...group("gutter")[0]!.attributes, priceGroup: "gg" };
+    const white = one({ id: "white", attributes: g });
+    const brown = (x: Partial<CatalogItem> = {}) => one({ id: "brown", attributes: g, supplierId: "local", ...x });
+    it("one of them has its own supplier: «Только остальным» leaves both — the shared cost never moves the price of the one that stays", () => {
+      const r = supplierWrites([white, brown()], TAXED, { answer: "withTax" });
+      expect([r.write, r.own.map((x) => x.id), r.held.map((x) => x.id)]).toEqual([[], ["brown"], ["white"]]);
+      expect(supplierTaxPlan([white, brown()], TAXED)).toEqual({ ask: [], other: [] });
+      // a supplier whose tax changes nothing is set as before
+      expect(supplierWrites([white, brown()], FAST).write.map((x) => x.id)).toEqual(["white"]);
+    });
+    it("«Поставить всем»: they move together and are asked about together", () => {
+      expect(supplierTaxPlan([white, brown()], TAXED, { all: true }).ask.map((x) => x.it.id)).toEqual(["white", "brown"]);
+      const w = supplierWrites([white, brown()], TAXED, { all: true, answer: "withTax" }).write;
+      expect(new Set(w.map((x) => x.costCents)).size).toBe(1);
+      expect(w.map(catalogUnitPrice)).toEqual([10000, 10000]);
+    });
+    it("the other colour has this supplier's tax already: the shared cost is without it — nothing to ask, the cost stays, the price is told", () => {
+      const items = [white, brown({ supplierId: "taxed", vendorTaxBps: 1025 })];
+      expect(supplierTaxPlan(items, TAXED)).toMatchObject({ ask: [], other: [{ from: 10000, to: 11025 }] });
+      expect(supplierWrites(items, TAXED, { answer: "withTax" }).write[0]).toMatchObject({ id: "white", costCents: 10000, vendorTaxBps: 1025 });
+    });
+    it("«Создать позиции»: a new colour takes the supplier of the part that is there, its cost and tax untouched", () => {
+      const fresh = one({ id: "new", attributes: g, supplierId: "taxed", vendorTaxBps: 0 });
+      const db = (x: Partial<CatalogItem>) => ({ suppliers: [TAXED, LOCAL], catalog: [brown(x)] }) as unknown as DB;
+      expect(withSuppliers(db({}), [fresh])[0]).toMatchObject({ supplierId: "local", vendor: "LOCAL", costCents: 10000, vendorTaxBps: 0 });
+      expect(withSuppliers(db({ supplierId: undefined }), [fresh])[0]!.supplierId).toBeUndefined();
+    });
+  });
   it("«Создать позиции»: made at a final price — with the supplier's tax the client's price is the same (± 1 ¢)", () => {
     const fresh = made.filter((it) => it.kind === "material").map((it) => ({ ...it, supplierId: "taxed" }));
-    const out = withSuppliers({ suppliers: [TAXED] } as unknown as DB, fresh);
+    const out = withSuppliers({ suppliers: [TAXED], catalog: [] } as unknown as DB, fresh);
     expect(out.length).toBeGreaterThan(0);
     out.forEach((it, i) => {
       expect(it.vendorTaxBps).toBe(1025);

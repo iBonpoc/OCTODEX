@@ -10,6 +10,7 @@
  */
 const { enableGutters, stands } = require("../gutters.cjs");
 const { undo } = require("../estimateLine.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -38,7 +39,7 @@ exports.run = async (h) => {
   await h.go("/today");
   await enableGutters(p);
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-  const part = (n) => ({ id: `cat-e2e-5157-${n}`, kind: "material", name: `Gutter ${n} (test)`, unit: "ft", priceCents: 10000, costCents: 10000, vendorTaxBps: 0, markupBps: 0, attributes: { part: "gutter", size: String(n) } });
+  const part = (n) => ({ id: `cat-e2e-5157-${n}`, kind: "material", name: n === 1 ? "Gutter 1 (test) K-style 6 in aluminum .032 high-back Royal Brown" : `Gutter ${n} (test)`, unit: "ft", priceCents: 10000, costCents: 10000, vendorTaxBps: 0, markupBps: 0, attributes: { part: "gutter", size: String(n) } });
   raw.db.catalog = [...raw.db.catalog.filter((x) => !(x.attributes && x.attributes.part === "gutter")), ...[1, 2, 3, 4].map(part)];
   await h.seed(KEY, raw);
   await h.go("/module/gutters/prices");
@@ -47,8 +48,10 @@ exports.run = async (h) => {
   const said = (await tid("gpr-sup-tax").innerText()).replace(/\s+/g, " ");
   h.expect(/4 деталей/.test(said) && /10\.25/.test(said) && (said.match(/\$100\.00 → \$110\.25/g) || []).length === 3 && /и ещё 1/.test(said), `the question says the prices now and after (${said})`);
   h.expect((await items()).every((x) => !x.supplierId && !x.vendorTaxBps), "nothing is written before the answer");
+  await tid("gpr-sup-tax-more").getByRole("button").click();
+  await p.getByText("Gutter 4 (test): $100.00 → $110.25").first().waitFor({ timeout: 5000 });
   await h.shot("ask");
-  await p.keyboard.press("Escape");
+  await pressEscUntilClosed(p, tid("gpr-sup-tax"));
   await gone();
   h.expect((await items()).every((x) => !x.supplierId && !x.vendorTaxBps) && !((await h.db()).company.modules.gutters.settings?.suppliers || {}).gutter, "closed — no supplier");
 
@@ -69,6 +72,6 @@ exports.run = async (h) => {
   h.expect(/9\.5%/.test(moved) && /\$110\.25 → \$109\.50/.test(moved), `another tax: the prices are said (${moved})`);
   h.expect((await p.getByTestId("gpr-sup-tax-with").locator("visible=true").count()) === 0, "…and nothing is asked");
   await h.shot("other");
-  await tid("gpr-sup-tax-set").click();
+  await tid("gpr-sup-tax-set").getByRole("button").click();
   await until(`(g) => g.every((x) => x.supplierId === "sup-sw" && x.vendorTaxBps === 950)`, "the supplier with his tax");
 };

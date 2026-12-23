@@ -60,7 +60,8 @@ exports.run = async (h) => {
   // #5157: this supplier's tax would move the client's prices — the question first; «Да, с налогом» keeps them
   const answer = async (id) => {
     await tid(`gpr-sup-tax-${id}`).first().waitFor({ timeout: 5000 });
-    await tid(`gpr-sup-tax-${id}`).first().click();
+    const at = tid(`gpr-sup-tax-${id}`).first();
+    await (id === "set" ? at.getByRole("button") : at).click();
     await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="gpr-sup-tax"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   };
   // С1: «Gutters» → Sherwin-Williams: its items, the row; «Вернуть» — all of them back
