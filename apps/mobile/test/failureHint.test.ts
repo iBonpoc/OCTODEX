@@ -60,11 +60,11 @@ describe("failure hints (#4741, measure Д)", () => {
   it("checks.yml: the hint steps run on failure in the unit job and in the numbers, rule22, scenarios jobs", () => {
     for (const kind of ["numbers", "rule22", "scenarios"]) expect(yml).toContain(`node scripts/failureHint.cjs --kind ${kind}`);
     expect(yml).toContain('node scripts/failureHint.cjs --log "$RUNNER_TEMP/unit.log"');
-    expect((yml.match(/How to fix/g) ?? []).length).toBe(4);
-    expect((yml.match(/if: failure\(\)\n\s+run: node scripts\/failureHint\.cjs/g) ?? []).length).toBe(4);
+    expect((yml.match(/How to fix/g) ?? []).length).toBe(5); // packages, unit parts, numbers, rule22, scenarios
+    expect((yml.match(/if: failure\(\)\n\s+run: node scripts\/failureHint\.cjs/g) ?? []).length).toBe(5);
   });
   it("the unit step keeps the failing exit code through tee (pipefail)", () => {
-    expect(yml).toMatch(/set -o pipefail\n\s+\(npm run typecheck && npm test\) 2>&1 \| tee "\$RUNNER_TEMP\/unit\.log"/);
+    expect((yml.match(/set -o pipefail\n\s+.*2>&1 \| tee "\$RUNNER_TEMP\/unit\.log"/g) ?? []).length).toBe(2); // the packages and the app's parts
   });
   it("the hint never fails the job: the CLI exits 0 on an unknown log", () => {
     expect(readFileSync(new URL("../../../scripts/failureHint.cjs", import.meta.url), "utf8")).toMatch(/process\.exit\(0\)/);
