@@ -1532,7 +1532,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       {/* #2381: the phone refused to keep the edits (full storage) — said, with the way out («Готово» saves them) */}
       {drafts.writeFailed ? (
         <View testID="k1-write-failed">
-          <StatusNote tone="warn">{t("k1.writeFailed")}</StatusNote>
+          <RowView>
+            <Icon name="alert" s={size.iconSm} color={c.status.warn.text} />
+            <T v="caption" tone="warn" style={{ flex: 1, minWidth: 0 }}>
+              {t("k1.writeFailed")}
+            </T>
+          </RowView>
         </View>
       ) : null}
       {/* #2381: a saved estimate with edits on the phone — said in one line; «Отменить» takes them back (asked first) */}
