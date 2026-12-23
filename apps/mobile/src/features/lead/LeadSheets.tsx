@@ -105,7 +105,7 @@ export function NextStepSheet({
 }
 
 /** Estimate visit: date, start, length, tech, note. No "tomorrow 10:00" by default — the person picks. */
-export function BookSheet({ l, visible, onClose, answer, unsure }: { l: Lead; visible: boolean; onClose: () => void; /** #4841: «Это он» / «Новый клиент», asked before the form */ answer?: LeadClientAnswer; /** another client came while the form was open: true — the form goes, the question comes, then `book` runs */ unsure?: (book: (a?: LeadClientAnswer) => void) => boolean }) {
+export function BookSheet({ l, visible, onClose, answer, unsure }: { l: Lead; visible: boolean; onClose: () => void; /** #4841: «Тот же клиент» / «Новый клиент», asked before the form */ answer?: LeadClientAnswer; /** another client came while the form was open: true — the form goes, the question comes, then `book` runs */ unsure?: (book: (a?: LeadClientAnswer) => void) => boolean }) {
   // the visit form (docs/specs/03 §7.1): date → person with the day's load → free slots → length → note
   const store = useStore();
   const { db } = store;

@@ -1,6 +1,6 @@
 /**
  * e2e 4893 (#4841, #4893, Gutters) — the estimate from a drawing of a lead that calls from an existing client's phone under another name: «Смета» on the
- * canvas asks «Это он / Новый клиент» first; closed — the person stays, nothing is made; «Это он» — the estimate is his, no second client.
+ * canvas asks «Тот же клиент / Новый клиент» first; closed — the person stays, nothing is made; «Тот же клиент» — the estimate is his, no second client.
  * Every view, by testID.
  */
 const { skipLength, savedOnce, enableGutters, freeLead } = require("../gutters.cjs");
@@ -50,7 +50,7 @@ exports.run = async (h) => {
   let s = await mine();
   h.expect(!s.client && !s.made.length && s.customers === db0.customers.length && /\/draw/.test(p.url()), "closed: nothing made, still on the canvas");
 
-  // С5. «Это он»: the estimate and the lead are his
+  // С5. «Тот же клиент»: the estimate and the lead are his
   await tid("draw-estimate-make").getByRole("button").click();
   await tid(`lead-match-${client.id}-pick`).click();
   await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });

@@ -100,13 +100,14 @@ export function findDuplicates(db: DB, q: { phone?: string; phones?: string[]; e
 /**
  * #4841 (spec 04 S3: «повторная заявка существующего клиента привязывается к нему, нового не создаётся»): who of the clients a lead
  * without a client may be. ONE rule for every way a lead gets its client (the estimate, the inspection, «Сделать клиентом», a module):
- *   link — one live client, the same email, or the same phone and a name in common: the lead goes to it by itself, with «Вернуть»;
+ *   link — one live client, the same email, or the same phone and the same name: the lead goes to it by itself, with «Вернуть»;
  *   ask  — before the action: a phone under another name (a household, a landlord, an office line), several clients, an archived or a
  *          «do not service» one, the address and the name together;
  *   none — nothing, or only `hints`: the address alone (a neighbour) or the name alone (a namesake). They never stop the action.
  * `not` — the clients the person has already said «no» to («Новый клиент»): they do not count, only another one is asked about.
  */
-export type MatchSign = "email" | "phone" | "address" | "name";
+/** `nameLike` — only a part of the name in common («David Mitchell» and «Sarah Mitchell»: a couple, not one person) */
+export type MatchSign = "email" | "phone" | "address" | "name" | "nameLike";
 export interface FoundClient {
   customer: Customer;
   signs: MatchSign[];
@@ -141,17 +142,18 @@ export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lea
       if (people.some((p) => p.emails.some((e) => emails.has(emailKey(e.address))))) signs.push("email");
       if (people.some((p) => p.phones.some((x) => phones.has(phoneKey(x.number))))) signs.push("phone");
       if (at.has(customer.id)) signs.push("address");
-      // beside another sign a first or a last name in common is enough; alone — the whole name
-      if (signs.length ? sharesName(l.name, names(customer)) : sameName(l.name, names(customer))) signs.push("name");
+      // alone — the whole name only; beside another sign a short one too («Maria», «M. Lopez»), and a part in common is said as such
+      if (signs.length ? agreesName(l.name, names(customer)) : sameName(l.name, names(customer))) signs.push("name");
+      else if (signs.length && sharesName(l.name, names(customer))) signs.push("nameLike");
       return { customer, signs };
     })
     .filter((x) => x.signs.length);
   // a phone, an email or an address of more cards than CROWD is an office's or a building's: not a sign by itself (spec 04 §13)
   for (const k of ["email", "phone", "address"] as const)
-    if (found.filter((x) => x.signs.includes(k)).length > CROWD) found = found.map((x) => (x.signs.includes("name") ? x : { ...x, signs: x.signs.filter((s) => s !== k) })).filter((x) => x.signs.length);
+    if (found.filter((x) => x.signs.includes(k)).length > CROWD) found = found.map((x) => (x.signs.includes("name") || x.signs.includes("nameLike") ? x : { ...x, signs: x.signs.filter((s) => s !== k) })).filter((x) => x.signs.length);
   const by = (x: FoundClient, k: MatchSign) => x.signs.includes(k);
   const strong = found.filter((x) => by(x, "email") || by(x, "phone"));
-  const both = found.filter((x) => !strong.includes(x) && by(x, "address") && by(x, "name"));
+  const both = found.filter((x) => !strong.includes(x) && by(x, "address") && (by(x, "name") || by(x, "nameLike")));
   const weak = found.filter((x) => !strong.includes(x) && !both.includes(x));
   const crowd = (k: MatchSign) => weak.filter((x) => by(x, k)).length > CROWD;
   const hints = weak.filter((x) => x.signs.some((k) => !crowd(k)));
@@ -178,6 +180,28 @@ const nameTokens = (n: string | undefined) => (n ?? "").toLowerCase().split(/[^\
 export function sharesName(a: string | undefined, others: (string | undefined)[]): boolean {
   const mine = new Set(nameTokens(a));
   return others.some((o) => nameTokens(o).some((t) => mine.has(t)));
+}
+/**
+ * The names can be one person's: every word of the shorter one is in the other («Maria» — «Maria Lopez»), an initial stands for its word
+ * («M. Lopez»). «David Mitchell» and «Sarah Mitchell», «D. Mitchell» and «Sarah Mitchell» cannot (director, 23.12: then we ask).
+ */
+export function agreesName(a: string | undefined, others: (string | undefined)[]): boolean {
+  const words = (n: string | undefined) => (n ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x && !NOT_A_NAME.has(x));
+  const fits = (x: string, y: string) => x === y || (x.length === 1 && y.startsWith(x)) || (y.length === 1 && x.startsWith(y));
+  const mine = words(a);
+  return others.some((o) => {
+    const [short, long] = [mine, words(o)].sort((p, q) => p.length - q.length) as [string[], string[]];
+    // a whole word in common at least: two initials name no one
+    if (!short.some((x) => x.length > 1 && long.includes(x))) return false;
+    const left = [...long];
+    // whole words first: an initial takes only what is left
+    return [...short].sort((p, q) => Number(long.includes(q)) - Number(long.includes(p))).every((x) => {
+      const i = left.includes(x) ? left.indexOf(x) : left.findIndex((y) => fits(x, y));
+      if (i < 0) return false;
+      left.splice(i, 1);
+      return true;
+    });
+  });
 }
 /** the same name whole: the same words in any order, two at least («Mike» is not a sign); no guess at a typo (director, 23.12) */
 export function sameName(a: string | undefined, others: (string | undefined)[]): boolean {

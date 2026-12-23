@@ -499,7 +499,7 @@ interface StoreCtx {
    * Reuses the lead's client and property if it already has them (no second client); otherwise makes a prospect first.
    */
   bookLead: (id: ID, at: BookAt, answer?: LeadClientAnswer) => Undo;
-  /** #4841 «Это он»: a lead without a client goes to the chosen existing client (no new one); «Вернуть» takes it back */
+  /** #4841 «Тот же клиент»: a lead without a client goes to the chosen existing client (no new one); «Вернуть» takes it back */
   linkLeadToClient: (leadId: ID, customerId: ID, byRule?: boolean) => Undo;
   /** the office cancels a visit before the tech is on site; S4a / S9a roll the lead / job back (docs/specs/03 §4) */
   cancelVisit: (id: ID, reason: CancelReason, text?: string) => Undo;
@@ -2088,7 +2088,7 @@ export function StoreProvider({
     );
   };
 
-  /** #4841 «Это он»: a lead without a client goes to the chosen one (the card's button); the same link as the automatic one */
+  /** #4841 «Тот же клиент»: a lead without a client goes to the chosen one (the card's button); the same link as the automatic one */
   const linkLeadToClient = (leadId: ID, customerId: ID, byRule = false): Undo => {
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);

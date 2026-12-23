@@ -68,7 +68,7 @@ describe("lead.link (a server before the function: the two writes as before)", (
   });
 });
 
-describe("#4841: what «Это он» writes on the server", () => {
+describe("#4841: what «Тот же клиент» writes on the server", () => {
   const where = (table: string) => calls.filter((x) => x.table === table && x.op === "update").map((x) => x.where);
   it("out of the archive — only from the archive: «не обслуживаем» set meanwhile is never taken off", async () => {
     calls.length = 0;
@@ -102,12 +102,12 @@ describe("leadClientMatch (spec 04 S3, #4841)", () => {
     const lead = { ...db.leads.find((l) => !l.customerId)!, phone: client.phone, email: undefined, phone2: undefined, people: undefined, customerId: undefined };
     return { db, client, lead };
   };
-  it("one client by the phone and the same name, in any format: linkable; a phone alone (another name) — found, not linkable by itself", () => {
+  it("one client by the phone and the same name, in any format: linkable; another name, or only a part of it in common — asked (director, 23.12)", () => {
     const { db, client, lead } = world();
     const fmt = { ...lead, name: client.name, phone: `+1 ${client.phone.replace(/\D/g, "").slice(-10)}` };
     expect(leadClientMatch(db, { ...fmt, name: "Zed Unrelated" })).toMatchObject({ act: "ask" });
     expect(leadClientMatch(db, { ...fmt, name: client.name.toUpperCase() })).toMatchObject({ act: "link" });
-    expect(leadClientMatch(db, { ...fmt, name: `${client.name.split(" ")[0]} Someone` })).toMatchObject({ act: "link" });
+    expect(leadClientMatch(db, { ...fmt, name: `${client.name.split(" ")[0]} Someone` })).toMatchObject({ act: "ask" });
     expect(leadClientMatch(db, fmt)).toMatchObject({ act: "link", customer: { id: client.id } });
   });
   it("none: a phone nobody has; a lead that already has a client", () => {

@@ -1870,7 +1870,7 @@ function DrawCanvas() {
       const a = estimateAction(store.db, row.m, row.elements.some((e) => e.kind === "run"));
       if (a.kind === "open") return void router.push(estimateHref(store.db, a.estimateId) as Href);
       if (a.kind !== "make" && a.kind !== "update") return;
-      // #4841: the lead gets its client with this estimate — «Это он / Новый клиент» first, when it is not sure
+      // #4841: the lead gets its client with this estimate — «Тот же клиент / Новый клиент» first, when it is not sure
       const lead = leadToAsk(store.db, row.m);
       if (!lead) return makeNow(row.m.id);
       return void match.ask(lead).then((x) => (x.go ? makeRef.current(row.m.id, x.answer) : undefined));

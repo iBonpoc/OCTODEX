@@ -41,7 +41,7 @@ export interface EstimateDraft {
   baseServer?: EstimateBase;
   /** #4841: a lead's estimate — the clients the person said «no» to («Новый клиент»): not asked about again */
   notClients?: string[];
-  /** #4841: the person chose the client («Это он», the client's sheet), and the lead's client at that moment (none — it had none) */
+  /** #4841: the person chose the client («Тот же клиент», the client's sheet), and the lead's client at that moment (none — it had none) */
   picked?: boolean;
   leadClient?: string;
 }

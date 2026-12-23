@@ -1,7 +1,7 @@
 /**
- * e2e 4841 — «Это он / Новый клиент» (spec 04 S3): a lead with an existing client's phone under ANOTHER name is never linked by itself and
+ * e2e 4841 — «Тот же клиент / Новый клиент» (spec 04 S3): a lead with an existing client's phone under ANOTHER name is never linked by itself and
  * never makes a second client in silence — the question comes before the estimate, the visit and «Сделать клиентом». Closed — nothing is
- * written; «Это он» — his; «Новый клиент» — a new one, not asked again; «не обслуживаем» — linked, and the action stops. Every view, by testID.
+ * written; «Тот же клиент» — his; «Новый клиент» — a new one, not asked again; «не обслуживаем» — linked, and the action stops. Every view, by testID.
  */
 const { objSection, objCreate } = require("../objectScreen.cjs");
 const { sheetGone } = require("../sheet.cjs");
@@ -79,7 +79,7 @@ exports.run = async (h) => {
   await tid("est-draft-restart").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("lead-match").count()) === 0, "the draft: «Новый клиент» is not asked again");
 
-  // the lead gets its client meanwhile («Это он» on the card): the draft is found, and the estimate is that client's
+  // the lead gets its client meanwhile («Тот же клиент» on the card): the draft is found, and the estimate is that client's
   await h.go(`/lead/${lead.id}`);
   await tid(`lead-dup-client-${client.id}`).waitFor({ timeout: 8000 });
   await tid(`lead-link-${client.id}`).click();
@@ -92,14 +92,14 @@ exports.run = async (h) => {
   let d = await h.db();
   h.expect(d.estimates.find((e) => e.leadId === lead.id && e.doc).customerId === client.id && d.customers.length === n.customers, "С3. saved for the existing client, no second one");
 
-  // С2. «Это он» asked by the builder, then «Готово»: one «Вернуть» takes the estimate and the link back
+  // С2. «Тот же клиент» asked by the builder, then «Готово»: one «Вернуть» takes the estimate and the link back
   await p.evaluate(() => { localStorage.removeItem("octo.db.v5"); });
   await h.go("/today");
   await seed(client);
   await openEstimate();
   await tid(`lead-match-${client.id}-pick`).click();
   await sheetGone(p);
-  await h.expectText(new RegExp(client.name), "«Это он»: the estimate is his");
+  await h.expectText(new RegExp(client.name), "«Тот же клиент»: the estimate is his");
   s = await state();
   h.expect(!s.client, "nothing is written before «Готово»");
   await line.addCustom(h, "Gutter cleaning", "250");

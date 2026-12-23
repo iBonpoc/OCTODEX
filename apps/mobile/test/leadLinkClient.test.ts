@@ -138,7 +138,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBeUndefined();
     expect(d().customers.length).toBe(n);
   });
-  it("a client «do not service» is NOT linked by itself (the old way, a warning) — by hand «Это он» links it", async () => {
+  it("a client «do not service» is NOT linked by itself (the old way, a warning) — by hand «Тот же клиент» links it", async () => {
     const r = await demo();
     const { client, lead, d } = await leadOfClient(r, { status: "do_not_service" });
     const n = d().customers.length;
@@ -147,7 +147,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     expect(d().leads.find((l) => l.id === lead.id)!.customerId).not.toBe(client.id);
     expect(d().customers.length).toBe(n + 1);
   });
-  it("«Это он»: the chosen client gets the lead (also when it is «do not service»), «Вернуть» takes it back", async () => {
+  it("«Тот же клиент»: the chosen client gets the lead (also when it is «do not service»), «Вернуть» takes it back", async () => {
     const r = await demo();
     const { client, lead, d } = await leadOfClient(r, { status: "do_not_service" });
     const n = d().customers.length;
@@ -159,7 +159,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     await settle();
     expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBeUndefined();
   });
-  it("a phone alone (another name, no email): NOT linked by itself — a household, a landlord, an office line; «Это он» links it by hand", async () => {
+  it("a phone alone (another name, no email): NOT linked by itself — a household, a landlord, an office line; «Тот же клиент» links it by hand", async () => {
     const r = await demo();
     const { client, lead, d } = await leadOfClient(r);
     call(r, "updateLead", lead.id, { name: "Zed Unrelated" });
@@ -335,7 +335,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     const inv = d().invoices.find((i) => i.jobId === job.id)!;
     expect(invoiceLanguage(d(), inv)).toBe("es");
   });
-  it("«Это он» on a lead of another name still links it (by hand)", async () => {
+  it("«Тот же клиент» on a lead of another name still links it (by hand)", async () => {
     const r = await demo();
     const { client, lead, d } = await leadOfClient(r);
     call(r, "updateLead", lead.id, { name: "Zed Unrelated" });
@@ -367,7 +367,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     expect(d().customers.length).toBe(n + 1);
   });
 
-  describe("#4841, the answer to «Это он / Новый клиент» goes into the action", () => {
+  describe("#4841, the answer to «Тот же клиент / Новый клиент» goes into the action", () => {
     const unsure = async (r: Root<P>, status?: string) => {
       const x = await leadOfClient(r, status ? { status } : {});
       call(r, "updateLead", x.lead.id, { name: "Zed Unrelated" });
@@ -379,7 +379,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       ["bookLead", (id: string, a: unknown) => [id, book, a]],
       ["convertLead", (id: string, a: unknown) => [id, "Signed (test)", a]],
       ["leadEstimateTarget", (id: string, a: unknown) => [id, undefined, a]],
-    ] as const)("%s: «Это он» — his, one «Вернуть» takes all back; «Новый клиент» — a new one", async (fn, args) => {
+    ] as const)("%s: «Тот же клиент» — his, one «Вернуть» takes all back; «Новый клиент» — a new one", async (fn, args) => {
       const r = await demo();
       const x = await unsure(r);
       const was = x.of().status;
@@ -461,7 +461,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       expect(x.d().customers.length).toBe(x.n);
       expect(x.of().status).not.toBe("won");
     });
-    it("signed in, «Это он» for an archived client: the link by hand, then «active» only from the archive", async () => {
+    it("signed in, «Тот же клиент» for an archived client: the link by hand, then «active» only from the archive", async () => {
       const seed = makeSeed();
       const client = seed.customers.find((c) => c.phone && !c.mergedIntoId)!;
       client.status = "archived";

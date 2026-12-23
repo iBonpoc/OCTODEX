@@ -122,7 +122,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [notClients, setNotClients] = useState<string[]>(() => draft?.notClients ?? []);
   const [answer, setAnswer] = useState<LeadClientAnswer | undefined>(() => {
     if (draft?.notClients?.length) return { not: draft.notClients };
-    // «Это он» answered before: the draft goes on with the same answer — also when his new address is only to be made with the estimate,
+    // «Тот же клиент» answered before: the draft goes on with the same answer — also when his new address is only to be made with the estimate,
     // and after «Начать заново» (the client chosen stays, as any client of the builder)
     const live = !existing && !!draft?.customerId && db.customers.some((c) => c.id === draft.customerId && !c.mergedIntoId);
     const his = live && (draft?.picked || !db.properties.some((p) => p.id === draft?.propertyId));
@@ -138,7 +138,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [leadPlan, setLeadPlan] = useState(() =>
     !existing && !params.customerId && params.leadId ? store.leadEstimatePlan(params.leadId, draft ? { customerId: draft.customerId, propertyId: draft.propertyId } : undefined, answer) : null,
   );
-  // a lead's draft: the lead may have got its client since (an inspection, «Это он») — then the estimate is that client's (#4841)
+  // a lead's draft: the lead may have got its client since (an inspection, «Тот же клиент») — then the estimate is that client's (#4841)
   const [kept] = useState(() => {
     if (!draft || existing || !params.leadId) return draft;
     return draftTarget(draft, { customer: (id) => db.customers.some((c) => c.id === id && !c.mergedIntoId), property: (id, cid) => db.properties.some((p) => p.id === id && p.customerId === cid) }, { customerId: params.customerId ?? leadPlan?.customerId, propertyId: params.propertyId ?? leadPlan?.propertyId, leadClient: db.leads.find((l) => l.id === params.leadId)?.customerId });
@@ -346,7 +346,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #4841: also a client that exists already but has no property for the lead: the property is made at «Готово» (the link, `lead.link`)
   const pendingLead = leadPlan?.pending && customerId === leadPlan.customerId && propertyId === leadPlan.propertyId && (!db.customers.some((c) => c.id === customerId) || !db.properties.some((p) => p.id === leadPlan.propertyId)) ? leadPlan : undefined;
   const customer = db.customers.find((c) => c.id === customerId) ?? pendingLead?.customer;
-  // #4841: «Это он / Новый клиент» — once, before anything is typed; closed — nothing is made, the person is back where he came from
+  // #4841: «Тот же клиент / Новый клиент» — once, before anything is typed; closed — nothing is made, the person is back where he came from
   const match = useLeadMatch();
   /** the answer on the screen: whose estimate it is now. Nothing is written (#1112) — the lead gets the client at «Готово» */
   const showAnswer = (a: LeadClientAnswer | undefined, plan: LeadEstimatePlan | null) => {

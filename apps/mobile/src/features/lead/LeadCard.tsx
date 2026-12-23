@@ -103,7 +103,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // #4841: the lead's client is a hidden «prospect» (its card is this one): no «Open client» — nothing to open
   const own = db.customers.find((c) => c.id === l.customerId);
   const hiddenClient = !!own && !!leadOfProspect(db, own);
-  // #4841: a lead without a client gets one with the visit and with «Сделать клиентом» — the question «Это он / Новый клиент» comes first
+  // #4841: a lead without a client gets one with the visit and with «Сделать клиентом» — the question «Тот же клиент / Новый клиент» comes first
   const match = useLeadMatch();
   const [answer, setAnswer] = useState<LeadClientAnswer | undefined>();
   const withClient = async (next: "book" | "won") => {
@@ -570,7 +570,7 @@ function LeadDups({ l }: { l: Lead }) {
   const { db, role } = store;
   const { t, day } = useI18n();
   const toast = useToast();
-  // #4841 «Это он»: a lead with no client of its own goes to the existing one (with «Вернуть»; the people of the lead are not moved)
+  // #4841 «Тот же клиент»: a lead with no client of its own goes to the existing one (with «Вернуть»; the people of the lead are not moved)
   const thisIsHim = (c: { id: string; name: string }) =>
     l.customerId || role === "tech"
       ? undefined

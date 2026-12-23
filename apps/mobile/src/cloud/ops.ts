@@ -215,7 +215,7 @@ export type Op =
       k: "lead.link";
       leadId: string; customerId: string; propertyId: string;
       newProperty?: { address: string; city: string; state?: string; zip?: string };
-      /** «Это он» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
+      /** «Тот же клиент» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
       byHand?: boolean;
     }
   | {
@@ -286,7 +286,7 @@ export type Op =
   | { k: "customer.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "lead.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "customer.tags"; id: string; tagIds: string[] }
-  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string; /** #4841: only from this status — «Это он» takes a client out of the archive, never a «do not service» set meanwhile */ from?: CustomerStatus }
+  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string; /** #4841: only from this status — «Тот же клиент» takes a client out of the archive, never a «do not service» set meanwhile */ from?: CustomerStatus }
   /** step 17 C3 (docs/specs/04 §13): everything of dropId moves to keepId (public.merge_customers; a repeat changes nothing) */
   | { k: "customer.merge"; keepId: string; dropId: string }
   /** «not a duplicate»: one more id on the card's list (public.mark_not_duplicate; never the whole list — two devices) */

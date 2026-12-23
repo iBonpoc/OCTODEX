@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Customer, DB, Lead, Property } from "../src/data/types";
 import { CROWD, sameAddress } from "../src/features/clientDuplicates";
-import { clientPropertyFor, leadClientMatch, sameName, sharesName } from "../src/features/leads";
+import { agreesName, clientPropertyFor, leadClientMatch, sameName, sharesName } from "../src/features/leads";
 import { choiceStands, cleanDrafts, draftCtx, draftTarget, findDraft, isPicked } from "../src/features/estimateDraft";
 import { leavesOrphans } from "../src/data/undoRefs";
 import { newDoc } from "../src/features/estimateDoc";
@@ -21,6 +21,12 @@ describe("linked by itself: one live client, sure", () => {
   it("the same phone and a name in common", () => expect(run([c("a", "Lopez, M.", { phone: "+1 626 555 0101" })], lead())).toMatchObject({ act: "link", link: "a" }));
 });
 describe("asked before the action", () => {
+  it("one phone and one surname, the first names differ (a couple): asked, and the row says «similar name»", () => {
+    for (const n of ["David Mitchell", "D. Mitchell"]) expect(run([c("a", "Sarah Mitchell", { phone: "6265550101" })], lead({ name: n }))).toMatchObject({ act: "ask", link: undefined, ask: [["a", "phone+nameLike"]] });
+    // the same person, written shorter or the other way round; another person of the client's card counts too
+    for (const n of ["Sarah", "S. Mitchell", "Mitchell, Sarah", "Sarah Ann Mitchell"]) expect(run([c("a", "Sarah Mitchell", { phone: "6265550101" })], lead({ name: n }))).toMatchObject({ act: "link", link: "a" });
+    expect(agreesName("S. D.", ["Sarah Davis"])).toBe(false);
+  });
   it("a phone under another name", () => expect(run([c("a", "Bob Stone", { phone: "6265550101" })], lead())).toMatchObject({ act: "ask", ask: [["a", "phone"]] }));
   it("«LLC» is no one's name", () => {
     expect(sharesName("Lopez LLC", ["Stone LLC"])).toBe(false);
@@ -28,7 +34,7 @@ describe("asked before the action", () => {
   });
   it("two clients with the phone or the email", () => expect(run([c("a", "Maria Lopez", { phone: "6265550101" }), c("b", "Bob", { email: "m@example.com" })], lead({ email: "m@example.com" })).ask.map((x) => x[0])).toEqual(["a", "b"]));
   it.each(["archived", "do_not_service"] as const)("a client %s, however sure", (status) => expect(run([c("a", "Maria Lopez", { phone: "6265550101", email: "m@example.com", status })], lead({ email: "m@example.com" }))).toMatchObject({ act: "ask", link: undefined, ask: [["a", "email+phone+name"]] }));
-  it("the address and the name together", () => expect(run([c("a", "Jose Lopez")], lead(at), [p("p1", "a", "12 Oak St")])).toMatchObject({ act: "ask", ask: [["a", "address+name"]] }));
+  it("the address and the name together", () => expect(run([c("a", "Jose Lopez")], lead(at), [p("p1", "a", "12 Oak St")])).toMatchObject({ act: "ask", ask: [["a", "address+nameLike"]] }));
 });
 describe("only a hint", () => {
   it("the address alone; the whole name alone", () => {

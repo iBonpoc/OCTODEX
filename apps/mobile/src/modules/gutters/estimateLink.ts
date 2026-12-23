@@ -69,7 +69,7 @@ export function estimateTarget(db: Pick<DB, "estimates">, m: Pick<MeasurementRow
   return pick ? { kind: "join", estimate: pick } : { kind: "new" };
 }
 
-/** #4841: the lead that gets its client with this estimate (a new one, for a lead without a client): the screen asks «Это он / Новый
+/** #4841: the lead that gets its client with this estimate (a new one, for a lead without a client): the screen asks «Тот же клиент / Новый
  *  клиент» first. Null — nothing to ask: an estimate that is there has its client already */
 export function leadToAsk(db: Pick<DB, "estimates" | "leads">, m: Pick<MeasurementRow, "id" | "leadId" | "propertyId">): string | null {
   const lead = m.leadId ? db.leads.find((l) => l.id === m.leadId) : undefined;
@@ -455,7 +455,7 @@ export interface MakeInput {
   appendix?: DocAttachPage | null;
   /** who presses (review K1 #3186 №1): a tech changes only his own draft (the server's app.can_edit_estimate); none — the office */
   who?: { role: import("@/data/types").Role; me?: string };
-  /** #4841: «Это он» / «Новый клиент» — asked by the screen before (`leadToAsk`) */
+  /** #4841: «Тот же клиент» / «Новый клиент» — asked by the screen before (`leadToAsk`) */
   answer?: import("@/features/leads").LeadClientAnswer;
 }
 

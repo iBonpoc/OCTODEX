@@ -1,5 +1,5 @@
 /**
- * #4841 «Это он / Новый клиент»: the one question before a lead without a client gets one — the inspection, the estimate, «Сделать
+ * #4841 «Тот же клиент / Новый клиент»: the one question before a lead without a client gets one — the inspection, the estimate, «Сделать
  * клиентом», an estimate from a module's thing. WHEN to ask is the rule's (`leadClientMatch`, act `ask`); a sure match is linked by itself,
  * nothing found — a new client, both without a question. The answer goes into the action itself: one write, one «Вернуть»; a closed
  * question changes nothing. Two outcomes stop the action: the question closed, and a client marked «do not service» — the lead is linked
@@ -27,7 +27,7 @@ export type LeadMatchResult = { go: true; answer?: LeadClientAnswer } | { go: fa
 /** «Тот же телефон · другое имя»: why this client is shown */
 export function matchSigns(f: FoundClient, t: (k: DictKey) => string): string {
   const words = f.signs.map((s) => t(`leadMatch.${s}` as DictKey));
-  if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name")) words.push(t("leadMatch.otherName"));
+  if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name") && !f.signs.includes("nameLike")) words.push(t("leadMatch.otherName"));
   const s = words.join(" · ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -41,7 +41,7 @@ function whoIs(db: DB, customerId: string): string {
 }
 
 /**
- * One client found for the lead: the name, why he is shown, and who he is (or what stops: «Не обслуживаем», «В архиве»), with «Это он» — the
+ * One client found for the lead: the name, why he is shown, and who he is (or what stops: «Не обслуживаем», «В архиве»), with «Тот же клиент» — the
  * same row in the question and on the lead's card. `note` — instead of who he is.
  */
 export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string }) {

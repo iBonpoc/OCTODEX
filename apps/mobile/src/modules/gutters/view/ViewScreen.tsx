@@ -179,7 +179,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     if (!m || busy.current) return;
     if (action.kind === "open") return silent ? undefined : router.push(estimateHref(store.db, action.estimateId) as Href);
     busy.current = true;
-    // #4841: the lead gets its client with this estimate — «Это он / Новый клиент» first, when it is not sure
+    // #4841: the lead gets its client with this estimate — «Тот же клиент / Новый клиент» first, when it is not sure
     const lead = leadToAsk(store.db, m);
     if (!lead) return writeEstimate(silent, link);
     void match.ask(lead).then((r) => {
