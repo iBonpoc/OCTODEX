@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { contractFromRaw } from "../src/cloud/portal";
 import { billedAgainCents, finalLess } from "../src/features/contractKind";
-import type { CreditNote, Invoice, Job } from "../src/data/types";
+import type { ChangeOrder, CreditNote, Invoice, Job } from "../src/data/types";
 
 const job = { id: "j", amountCents: 330_000 } as Job;
 const inv = (x: Partial<Invoice>): Invoice => ({ id: "p1", customerId: "c", jobId: "j", kind: "progress", number: "INV-1", totalCents: 300_000, paidCents: 0, dueDate: "2026-12-15", sentAt: "2026-11-01T18:00:00.000Z", ...x }) as Invoice;
@@ -39,8 +39,37 @@ describe("unit:invoiceCreditLine5161 — the final's rows", () => {
     const fin = final();
     const own = inv({ id: "own", kind: "standalone", totalCents: 9_900 });
     expect(finalLess({ invoices: [inv({}), own, fin], creditNotes: [note(50_000)] }, fin, job).prior.map((i) => i.id)).toEqual(["p1"]);
-    expect(finalLess({ invoices: [inv({}), fin], creditNotes: [note(50_000)] }, inv({}), job)).toEqual({ prior: [], creditCents: 0 });
-    expect(finalLess({ invoices: [inv({ kind: "deposit" }), fin], creditNotes: [note(50_000)] }, inv({ kind: "deposit" }), job)).toEqual({ prior: [], creditCents: 0 });
+    expect(finalLess({ invoices: [inv({}), fin], creditNotes: [note(50_000)] }, inv({}), job)).toEqual({ prior: [], creditCents: 0, adds: false });
+    expect(finalLess({ invoices: [inv({ kind: "deposit" }), fin], creditNotes: [note(50_000)] }, inv({ kind: "deposit" }), job)).toEqual({ prior: [], creditCents: 0, adds: false });
+  });
+});
+
+describe("unit:invoiceCreditLine5161 — change orders after the final", () => {
+  const J = (cents: number) => ({ id: "j", amountCents: cents }) as Job;
+  const at = (n: number) => `2026-12-0${n}T18:00:00.000Z`;
+  const dep = inv({ id: "dep", kind: "deposit", totalCents: 30_000, paidCents: 30_000 });
+  const fin = final({ totalCents: 70_000, paidCents: 70_000, paidAt: at(1) } as Partial<Invoice>);
+  const own = inv({ id: "own", totalCents: 30_000, sentAt: at(5) });
+  const co = (x: Partial<ChangeOrder>) => ({ id: "c2", jobId: "j", seq: 2, status: "approved", lines: [], taxCents: 0, amountCents: 30_000, approvedAt: at(5), ...x }) as ChangeOrder;
+  const gives = (r: ReturnType<typeof finalLess>, cents: number) => cents - r.prior.reduce((n, i) => n + i.totalCents, 0) + r.creditCents;
+  it("(а) a change order with its own invoice after the final: that invoice is taken off too — $1,300 − $300 − $300 = $700", () => {
+    const r = finalLess({ invoices: [dep, fin, own], changeOrders: [co({ billedInvoiceId: "own" })] }, fin, J(130_000));
+    expect(r.prior.map((i) => i.id)).toEqual(["dep", "own"]);
+    expect([gives(r, 130_000), r.adds]).toEqual([70_000, true]);
+  });
+  it("(б) the same with a note of $200 before it — $1,100 − $300 − $300 + $200 = $700", () => {
+    const r = finalLess({ invoices: [dep, fin, own], creditNotes: [note(20_000)], changeOrders: [co({ billedInvoiceId: "own" }), co({ id: "c1", seq: 1, amountCents: -20_000, approvedAt: at(3) })] }, fin, J(110_000));
+    expect(r.creditCents).toBe(20_000);
+    expect([gives(r, 110_000), r.adds]).toEqual([70_000, true]);
+  });
+  it("a minus approved offline, its note not here yet — the credit it will be: $800 − $300 + $200 = $700", () => {
+    const r = finalLess({ invoices: [dep, fin], creditNotes: [], changeOrders: [co({ id: "c1", amountCents: -20_000, approvedAt: at(3) })] }, fin, J(80_000));
+    expect([r.creditCents, r.adds]).toEqual([20_000, true]);
+  });
+  it("two notes; the rows that do not give the invoice say so (a plus approved offline, its invoice not here yet)", () => {
+    const two = finalLess({ invoices: [inv({}), final({ totalCents: 90_000 })], creditNotes: [note(50_000), note(10_000)] }, final({ totalCents: 90_000 }), job);
+    expect([two.creditCents, two.adds]).toEqual([60_000, true]);
+    expect(finalLess({ invoices: [dep, fin], changeOrders: [co({})] }, fin, J(130_000)).adds).toBe(false);
   });
 });
 
@@ -65,5 +94,7 @@ describe("unit:invoiceCreditLine5161 — the client's page", () => {
     expect(contractFromRaw(raw)?.creditCents).toBeUndefined();
     expect(contractFromRaw({ ...raw, credit_notes_total: "x" as never })?.creditCents).toBeUndefined();
     expect(contractFromRaw({ ...raw, credit_notes_total: -5 })?.creditCents).toBeUndefined();
+    // whole cents only (rule 8)
+    for (const bad of [100.5, true, [500], "500", Infinity]) expect(contractFromRaw({ ...raw, credit_notes_total: bad as never })?.creditCents).toBeUndefined();
   });
 });

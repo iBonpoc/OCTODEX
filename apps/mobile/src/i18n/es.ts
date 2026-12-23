@@ -6885,6 +6885,7 @@ export const es: Dict = {
   // #3852 (spec 82 §14.4)
   "inv.parts.title": "De qué se compone el total del trabajo",
   "inv.parts.titleFinal": "De qué se compone esta factura",
+  "inv.parts.invoiced": "Total facturado",
   "inv.parts.estimate": "Presupuesto {n}",
   "inv.parts.estimateNoNumber": "Presupuesto",
   "inv.parts.estimateTotal": "Total del presupuesto",

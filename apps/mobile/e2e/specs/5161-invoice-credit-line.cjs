@@ -35,6 +35,8 @@ exports.run = async (h) => {
       inv({ id: "e2e-p1", kind: "progress", number: "INV-0901", title: "Progress", totalCents: 300000, paidCents: 300000, sentAt: at(30), paidAt: at(29) }),
       inv({ id: "e2e-fin", kind: "final", number: "INV-0902", title: "Final", totalCents: 80000, paidCents: 0, sentAt: at(1) }),
     ];
+    // his visit on the job: the tech opens its invoice
+    d.visits = [...d.visits, { id: "e2e-v", jobId: "e2e-j", techId: d.me, assigneeIds: [d.me], start: at(-2), durationMin: 60, step: "scheduled", scope: [], checklist: [], photos: [], amountDueCents: 0 }];
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
   }, TOKEN);
 
@@ -45,6 +47,7 @@ exports.run = async (h) => {
   let sum = 0;
   for (const id of ["invoice-part-base", "invoice-part-co-e2e-co", "invoice-less-e2e-p1", "invoice-credit"]) sum += cents(await tid(id).innerText());
   h.expect(sum === 80000, `the rows give the invoice's $800.00 (${sum})`);
+  h.expect(cents(await tid("invoice-parts-total").innerText()) === 80000, "their total — the invoice's sum");
   const credit = await tid("invoice-credit").innerText();
   h.expect(/Переплата клиента/.test(credit) && credit.includes("+$500.00"), `the credit's word and sign (${credit})`);
   h.expect(/Минус INV-0901/.test(await tid("invoice-less-e2e-p1").innerText()), "the invoice before it, by its number");
@@ -60,6 +63,7 @@ exports.run = async (h) => {
   const line = await tid("portal-part-credit").innerText();
   h.expect(/Credit issued/.test(line) && line.includes("+$500.00"), `/p/: in the client's words (${line})`);
   h.expect(cents(await tid("portal-part-total").innerText()) + cents(line) === 380000, "/p/: the job's sum + the credit = the invoices $3,800.00");
+  h.expect(cents(await tid("portal-part-invoiced").innerText()) === 380000, "/p/: and it is said");
 
   // the tech: no credit notes for him — the parts alone, as before
   await h.seed("octo.role.v1", "tech");

@@ -6886,6 +6886,7 @@ export const ru = {
   // #3852 (спека 82 §14.4): из чего сумма счёта — смета и доп. работы; «Изменён» после отправки
   "inv.parts.title": "Из чего сумма работы",
   "inv.parts.titleFinal": "Из чего сумма счёта",
+  "inv.parts.invoiced": "Выставлено счетами",
   "inv.parts.estimate": "Смета {n}",
   "inv.parts.estimateNoNumber": "Смета",
   "inv.parts.estimateTotal": "Сумма сметы",

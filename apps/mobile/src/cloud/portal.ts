@@ -98,11 +98,11 @@ type Raw = {
 export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" | "credit_notes_total">): PortalData["contract"] {
   const cos = Array.isArray(r.change_orders) ? r.change_orders.filter((c) => c && Number.isFinite(Number(c.cents))) : [];
   if (r.contract_total == null || !Number.isFinite(Number(r.contract_total)) || !cos.length) return undefined;
-  const credit = Number(r.credit_notes_total ?? 0);
+  const credit = r.credit_notes_total;
   return {
     totalCents: Number(r.contract_total),
     changeOrders: cos.map((c) => ({ seq: c.seq == null ? undefined : Number(c.seq), number: c.number ?? undefined, cents: Number(c.cents) })),
-    ...(Number.isFinite(credit) && credit > 0 ? { creditCents: credit } : {}),
+    ...(typeof credit === "number" && Number.isSafeInteger(credit) && credit > 0 ? { creditCents: credit } : {}),
   };
 }
 

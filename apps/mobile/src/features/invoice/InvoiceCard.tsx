@@ -144,8 +144,8 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const showParts = hasChangeOrderParts(parts);
   // #5161: a final is the rest of the job — the invoices before it and the credit, so the rows add up to this invoice (as its PDF, #5140).
   // Whoever does not read the credit notes (the tech) keeps the parts alone: his rows would not add up
-  const less = job && showParts && seesJobMoney(db, store.role, job.id) ? finalLess(db, inv, job) : { prior: [], creditCents: 0 };
-  const hasLess = less.prior.length > 0 || less.creditCents > 0;
+  const less = job && showParts && seesJobMoney(db, store.role, job.id) ? finalLess(db, inv, job) : null;
+  const hasLess = !!less?.adds && (less.prior.length > 0 || less.creditCents > 0);
   const changes = invoiceChanges(db, inv);
   const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
@@ -342,10 +342,12 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
               <GroupRow key={p.id} compact testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
             ),
           )}
-          {less.prior.map((i) => (
+          {(hasLess ? less!.prior : []).map((i) => (
             <GroupRow key={i.id} compact testID={`invoice-less-${i.id}`} lead={{ icon: "invoice" }} title={`${t("inv.less")} ${i.number ?? ""}`.trim()} subtitle={invoiceTitle(i, t)} value={signedMoney(-i.totalCents)} chevron onPress={() => router.push(`/invoice/${i.id}`)} />
           ))}
-          {less.creditCents > 0 ? <GroupRow compact testID="invoice-credit" lead={{ icon: "receipt" }} title={t(creditWord(-less.creditCents, "office"))} value={creditText(-less.creditCents, money)} /> : null}
+          {hasLess && less!.creditCents > 0 ? <GroupRow compact testID="invoice-credit" lead={{ icon: "receipt" }} title={t(creditWord(-less!.creditCents, "office"))} value={creditText(-less!.creditCents, money)} /> : null}
+          {/* the total of the rows: «К оплате» above is what is left, not this, once a part is paid (design review) */}
+          {hasLess ? <GroupRow compact testID="invoice-parts-total" lead={{ icon: "dollar" }} title={t("doc.invoiceTotal")} value={money(inv.totalCents)} /> : null}
         </ListGroup>
       ) : null}
       {pays.length ? (
