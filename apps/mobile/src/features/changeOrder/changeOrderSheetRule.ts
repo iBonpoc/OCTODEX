@@ -2,8 +2,8 @@
  * The rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7, spec 75 §5): who may write a job's change order, the lines it
  * starts with from a catalog item, what the main step reads and when it is ready. Pure: test/changeOrderSheet.test.ts.
  */
-import { approveChangeOrder, changeOrderFloorCents, type CustomLine, type JobInvoiceLike } from "@octo/estimating-engine";
-import { contractInvoices } from "@/features/contractKind";
+import { approveChangeOrderCredit, changeOrderFloorCents, sumCents, type CustomLine, type JobInvoiceLike } from "@octo/estimating-engine";
+import { contractInvoices, jobCreditCents } from "@/features/contractKind";
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderStatus, DB, ID, Role } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { StatusName } from "@octo/design-tokens";
@@ -82,13 +82,18 @@ export function sheetReady(lines: readonly CustomLine[]): boolean {
  * How much a change order may take off the job (#3854, spec 82 §14.3 Ф1–Ф3, Ф7): the job's sum down to what is billed — the
  * engine's floor (changeOrderFloorCents: every sent contract invoice but the final + what is paid on the final), as the
  * store's approval and the server's change_order_approve count it. Never below 0: all billed — nothing to take off (the rest is
- * a credit note, #3867).
+ * a credit note, #3867). #5074: the job's earlier credit notes lower the floor and a payment on
+ * its way holds the final, as the approval counts them (priorCreditCents, pendingCents).
  */
-export function removeLimitCents(d: Pick<DB, "jobs" | "invoices">, jobId: ID): number {
+export function removeLimitCents(d: Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "creditNotes" | "pendingPayments">, jobId: ID): number {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job) return 0;
-  const invoices = contractInvoices(d, jobId).map((i) => ({ ...i, kind: i.kind ?? "final" }));
-  return Math.max(0, job.amountCents - changeOrderFloorCents(invoices));
+  const invoices = contractInvoices(d, jobId).map((i) => ({
+    ...i,
+    kind: i.kind ?? "final",
+    pendingCents: sumCents((d.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
+  }));
+  return Math.max(0, job.amountCents - changeOrderFloorCents(invoices) + jobCreditCents(d, jobId));
 }
 
 /** the sheet's minus goes past the limit: the change order's sum (with its tax) below −limit */
@@ -180,10 +185,11 @@ export function coBillInvoices(d: Pick<DB, "invoices"> & { pendingPayments?: DB[
 /**
  * «Новый счёт $X уйдёт клиенту» (spec 82 §14.3 Ф4, Ф5, #3866; rule 5 — no countdown, the sheet says it before the tap): the
  * cents of the new invoice an approval of `amountCents` makes now, or null when it makes none (the final grows, or no final).
+ * #5074: the store's own rule (approveChangeOrderCredit): after a credit note a plus still makes its invoice.
  */
-export function newInvoiceCents(d: Pick<DB, "jobs" | "invoices"> & { pendingPayments?: DB["pendingPayments"] }, jobId: ID, amountCents: number, today?: string): number | null {
+export function newInvoiceCents(d: Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "creditNotes" | "pendingPayments">, jobId: ID, amountCents: number, today?: string): number | null {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job || amountCents <= 0) return null;
-  const r = approveChangeOrder(job.amountCents, coBillInvoices(d, jobId, today), amountCents);
+  const r = approveChangeOrderCredit(job.amountCents, coBillInvoices(d, jobId, today), amountCents, jobCreditCents(d, jobId));
   return r.ok && r.bill.kind === "new" ? r.bill.totalCents : null;
 }

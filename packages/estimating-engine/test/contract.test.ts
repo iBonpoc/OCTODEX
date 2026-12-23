@@ -238,3 +238,13 @@ describe("#5065 progressShare: a share of the contract against what is left to b
     expect(progressShare(10000, 5000, 0, 1)).toEqual({ cents: 0, above: false });
   });
 });
+
+describe("#5074: a new invoice's tax counts the job's credit notes (db T786)", () => {
+  // $3,630.00 with $330.00 of tax, $3,300.00 billed with $300.00, a credit note $550.00 with $50.00: $880.00 is left, $80.00 of tax
+  const billed = [{ totalCents: 330000, paidCents: 330000, taxCents: 30000 }];
+  const note = { cents: 55000, taxCents: 5000 };
+  it("a part takes its share, the rest takes all the tax left", () => {
+    expect(invoiceTaxShare(363000, 33000, billed, 44000, undefined, note)).toBe(4000);
+    expect(invoiceTaxShare(363000, 33000, billed, 88000, undefined, note)).toBe(8000);
+  });
+});

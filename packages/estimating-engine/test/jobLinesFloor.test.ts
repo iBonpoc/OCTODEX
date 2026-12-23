@@ -11,4 +11,8 @@ describe("job lines never go below what is invoiced (db T69)", () => {
     expect(jobLinesBelowInvoiced(35_000, inv)).toBe(false);
     expect(jobLinesBelowInvoiced(0, [])).toBe(false);
   });
+  it("#5074: the job's credit notes lower the floor (db tg_job_total_floor)", () => {
+    expect(jobLinesBelowInvoiced(30_000, inv, 5_000)).toBe(false);
+    expect(jobLinesBelowInvoiced(29_999, inv, 5_000)).toBe(true);
+  });
 });

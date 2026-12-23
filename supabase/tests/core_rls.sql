@@ -26953,4 +26953,25 @@ select tst.ok(not has_function_privilege('authenticated', 'app.tg_invoice_sent_a
 rollback;
 \echo 'T785 when an invoice went: the server''s clock, once ok'
 
+-- ================================================================ T786 (#5074): the rest to invoice counts the credit notes
+-- One rule with the phone (apps/mobile/test/creditNoteContract.test.ts has the same numbers): $3,300.00 with $300.00 of tax
+-- billed and paid; −$550.00 (tax $50.00) → a credit note; +$880.00 (tax $80.00) → the job $3,630.00. Left to invoice $880.00:
+-- a progress of $440.00 takes $40.00 of tax (its share, not «the rest»), $880.00 takes all $80.00 left, a cent more is refused.
+begin;
+select tst.co_fix('786', true, 330000, 30000, 100000);
+select tst.co_inv('786', 'progress', 330000, 330000) as t786_inv \gset
+reset role; select tst.co_as('786', '12'); set role authenticated;
+select tst.ok((tst.cn_approve('786', 'a1', -50000, true, -55000) ->> 'credit_cents') = '55000', 'T786 the credit note $550.00');
+select tst.ok((tst.cn_approve('786', 'a2', 80000, true, 88000) ->> 'contract_total_cents') = '363000', 'T786 the job $3,630.00');
+reset role;
+select tst.ok((select tax_cents = 30000 from public.invoices where id = :'t786_inv')
+              and (select tax_cents = 5000 from public.credit_notes where job_id = tst.co_id('786', '31')), 'T786 (fixture: tax billed $300.00, credited $50.00)');
+select tst.ok(app.job_contract_billed(tst.co_id('786', '01'), tst.co_id('786', '31')) = 275000, 'T786 billed net of the credit note $2,750.00');
+select tst.ok(app.invoice_tax_split(tst.co_id('786', '01'), tst.co_id('786', '31'), gen_random_uuid(), 44000) = 4000, 'T786 a progress of $440.00: tax $40.00');
+select tst.ok(app.invoice_tax_split(tst.co_id('786', '01'), tst.co_id('786', '31'), gen_random_uuid(), 88000) = 8000, 'T786 the rest $880.00: tax $80.00');
+select tst.ok(tst.co_err(format('select app.invoice_tax_split(%L, %L, gen_random_uuid(), 88001)', tst.co_id('786', '01'), tst.co_id('786', '31'))) = '23514 invoice_over_contract',
+              'T786 a cent above the rest: refused');
+rollback;
+\echo 'T786 the rest to invoice counts the credit notes, as the phone ok'
+
 \echo 'ALL TESTS PASSED'
