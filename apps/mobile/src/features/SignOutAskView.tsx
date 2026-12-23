@@ -34,7 +34,9 @@ export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
       const drafts = me ? await countUnsentDrafts(me, undefined, undefined, (id) => db.estimates.some((e) => e.id === id), (k, id) => companyLoaded && k === here && !db.estimates.some((e) => e.id === id)) : 0;
       // #5152: a change refused after this moment was not in the question — it stays
       askedAt.current = Date.now();
-      const next = signOutPlan(unsentAll, drafts, unsentPhotos, me ? await countRejected(me) : 0);
+      const refused = me ? await countRejected(me) : 0;
+      if (refused === null) askedAt.current = 0; // not read: nothing said of them, none erased
+      const next = signOutPlan(unsentAll, drafts, unsentPhotos, refused ?? 0);
       if (!next.ask) return void auth.signOut();
       setPlan(next);
       setOpen(true);

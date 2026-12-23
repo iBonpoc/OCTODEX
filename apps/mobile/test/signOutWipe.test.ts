@@ -8,6 +8,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 
 import { countRejected, countUnsentDrafts, holdsLocalOnly, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
 import { onForgetRejected } from "../src/data/outboxOwner";
+import { moduleRejected, tariffRejected } from "../src/data/outboxRejected";
 import { createWriter, liveWriters, type Writer } from "../src/data/persist";
 
 const me = "u1";
@@ -417,6 +418,19 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
     const { s } = mem({ [REJ]: JSON.stringify([card("a", me, "c1", { estimateEdit: {} }), card("cash", me, "c2", { amountCents: 5000 }), card("n", null), card("c", "u2"), card("e", me, "c1", { at: "2026-10-01T10:00:00Z" })]) });
     expect(await countRejected(me, s, now)).toBe(3);
     expect(await countUnsentDrafts(me, s, now)).toBe(0);
+  });
+  it("a card of changes that still wait in the queue (a module, the plan) is neither counted nor erased: they are not lost", async () => {
+    const who = { userId: me, companyId: "c1" };
+    const cards = [...moduleRejected([], "gutters", 2, "", ASKED - 1000, who), ...tariffRejected([], 3, "", ASKED - 1000, who), card("a", me)];
+    const { m, s } = mem({ [REJ]: JSON.stringify(cards), ...chosen });
+    expect(await countRejected(me, s, ASKED)).toBe(1);
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect(ids(m)).toEqual([cards[0]!.id, cards[1]!.id]);
+  });
+  it("the list cannot be read: not known (null) — the window then erases no card it did not name", async () => {
+    const { s } = mem({});
+    expect(await countRejected(me, { ...s, getItem: async () => { throw new Error("read"); } })).toBeNull();
+    expect(await countRejected(me, mem({ [REJ]: "{broken" }).s)).toBe(0);
   });
   it("a kept copy of an unreadable list goes after 30 days, on any start; a fresh one and the outbox's copy stay", async () => {
     const at = (days: number) => Date.now() - days * 86_400_000;

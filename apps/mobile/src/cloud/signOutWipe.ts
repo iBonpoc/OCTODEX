@@ -17,7 +17,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CLOUD_CACHE_PREFIX } from "@/data/cacheKey";
 import { forgetRejected, REJECTED_KEY } from "@/data/outboxOwner";
-import { parseRejected, REJECTED_KEEP_MS, freshRejected, rejectedAfterErase, type RejectedOp } from "@/data/outboxRejected";
+import { parseRejected, REJECTED_KEEP_MS, freshRejected, rejectedAfterErase, waitsInQueue, type RejectedOp } from "@/data/outboxRejected";
 import { BROKEN_PREFIX, forgetPendingWrites } from "@/data/persist";
 import { sweepSoon } from "@/data/localFiles";
 import { DRAFT_DAYS, DRAFTS_PREFIX, draftWorthKeeping, isEditCtx, type EstimateDraft } from "@/features/estimateDraft";
@@ -81,13 +81,13 @@ export async function countUnsentDrafts(
 }
 
 /** #5152: how many of `me`'s refused changes the sign-out would erase (in every company; an older one is hidden already). Each is something
- *  the person did and the server does not have. Never throws */
-export async function countRejected(me: string, s: WipeStore = deviceStore, now = Date.now()): Promise<number> {
+ *  the person did and the server does not have; a card of changes still waiting in the queue is not one. null — not read. Never throws */
+export async function countRejected(me: string, s: WipeStore = deviceStore, now = Date.now()): Promise<number | null> {
   try {
     const list: readonly RejectedOp[] = parseRejected(await s.getItem(REJECTED_KEY));
-    return freshRejected(list, now).filter((r) => !r.owner || r.owner.userId === me).length;
+    return freshRejected(list, now).filter((r) => (!r.owner || r.owner.userId === me) && !waitsInQueue(r)).length;
   } catch {
-    return 0;
+    return null;
   }
 }
 

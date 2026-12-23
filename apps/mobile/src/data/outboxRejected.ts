@@ -323,9 +323,9 @@ export const rejectedOthers = (list: readonly RejectedOp[], userId: string | nul
   list.filter((r) => !!r.owner && r.owner.userId !== userId);
 
 /** #5152: after the person's erasing sign-out: other people's stay, and theirs refused after they were asked (`until`) — nobody told them
- *  of those. One that cannot be dated goes */
+ *  of those. One that cannot be dated goes; a card of changes still waiting in the queue stays with them */
 export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number): RejectedOp[] =>
-  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until);
+  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {
@@ -485,6 +485,10 @@ export function withoutModuleCards(prev: readonly RejectedOp[], modules: readonl
 const tariffCardId = (who: Owner | null) => `tariff.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
 /** the tariff card of this person (its testID: `rejected-${id}`) */
 export const isTariffCard = (r: Pick<RejectedOp, "id">, who: Owner | null) => r.id === tariffCardId(who);
+
+/** #5152: a card about changes that are not gone — parked in the queue until the module or the plan is back (moduleRejected, tariffRejected) */
+export const waitsInQueue = (r: RejectedOp): boolean =>
+  r.kind === "module.op" && ((!!r.module && r.id === moduleCardId(r.module, r.owner ?? null)) || isTariffCard(r, r.owner ?? null));
 
 export function tariffRejected(prev: readonly RejectedOp[], count: number, error: string, now: number, who: Owner | null): RejectedOp[] {
   const id = tariffCardId(who);
