@@ -99,10 +99,12 @@ export function JobLinesBlock({ job }: { job: Job }) {
   /** the switch (`typed` absent) or the rate field's «Сохранить» — a typed 0 % stays 0 % */
   const setTax = (taxEnabled: boolean, typed?: string) => {
     // switched off: the rate stays as the job has it; on with no rate yet — the standard one (#5147)
-    const parsed = taxEnabled ? (typed === undefined ? rateOnSwitch(rate) : percentToRate(typed)) : { taxRateBps: job.taxRateBps ?? 0, ...(job.taxRatePpm !== undefined ? { taxRatePpm: job.taxRatePpm } : {}) };
+    const parsed = taxEnabled ? (typed === undefined ? rateOnSwitch(job) : percentToRate(typed)) : { taxRateBps: job.taxRateBps ?? 0, ...(job.taxRatePpm !== undefined ? { taxRatePpm: job.taxRatePpm } : {}) };
     if (parsed === null) return toast.show(t("job5.lines.err.rate"));
     const set = { taxEnabled, ...parsed };
     if (refuse(withJobTax(db, job.id, set))) return;
+    // what was typed and not saved goes: the field shows the rate that counts
+    setRate(jobRateText(set));
     done(t("job5.lines.taxSaved"), store.setJobTax(job.id, set));
   };
 

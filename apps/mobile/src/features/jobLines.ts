@@ -99,10 +99,12 @@ export function percentToRate(s: string): { taxRatePpm: number; taxRateBps: numb
   return p === null ? null : { taxRatePpm: p, taxRateBps: bpsFromPpm(p) };
 }
 
-/** #5147: the job's tax is switched on: the rate in its field, or the standard one while the job has none (0); null — not a rate */
-export function rateOnSwitch(s: string): { taxRatePpm: number; taxRateBps: number } | null {
-  const r = percentToRate(s);
-  return r?.taxRatePpm === 0 ? { taxRatePpm: DEFAULT_TAX_PPM, taxRateBps: bpsFromPpm(DEFAULT_TAX_PPM) } : r;
+/** #5147: the rate the job's tax is switched on with: the job's own saved one, the standard one while it has none (0). A text left
+ *  in the rate field without «Сохранить» is not a rate of the job */
+export function rateOnSwitch(j: JobTaxOf): { taxRatePpm: number; taxRateBps: number } {
+  const own = taxRatePpm({ rateBps: j.taxRateBps ?? 0, ratePpm: j.taxRatePpm });
+  const p = own === 0 ? DEFAULT_TAX_PPM : own;
+  return { taxRatePpm: p, taxRateBps: bpsFromPpm(p) };
 }
 
 /** a tax rate typed as percent ("8.25") → basis points; null when it is not a number (no throw on "7..5") */

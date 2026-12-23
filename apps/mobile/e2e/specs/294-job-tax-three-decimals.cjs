@@ -14,14 +14,29 @@ exports.run = async (h) => {
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   h.expect(raw?.db?.jobs?.some((j) => j.id === "j3"), "demo has job j3");
   raw.db.jobLines = [...(raw.db.jobLines ?? []).filter((l) => l.jobId !== "j3"), { id: "e2e-294-1", jobId: "j3", position: 0, name: "Install", quantity: "1", unitPriceCents: 100000, taxable: true, totalCents: 100000 }];
-  raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 100000, taxEnabled: false, taxRateBps: 888, taxRatePpm: undefined, estimateId: undefined } : j));
+  raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 100000, taxEnabled: false, taxRateBps: 0, taxRatePpm: undefined, estimateId: undefined } : j));
   raw.db.invoices = raw.db.invoices.filter((i) => i.jobId !== "j3");
   await h.seed("octo.db.v5", raw);
   await h.go("/job/j3");
   await visible("job-screen-sections-overview").click();
 
-  // the tax on (the job's 8.88 %), then the rate 8.875
-  await visible("job-tax-toggle").getByRole("switch").click();
+  const tax = () => visible("job-tax-toggle").getByRole("switch").click();
+  const amount = (c) => p.waitForFunction((x) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.jobs?.find((j) => j.id === "j3")?.amountCents === x, c, { timeout: 5000 });
+  // #5147: a job with no rate — the tax is switched on with the standard 10.25 %
+  await tax();
+  await amount(110250);
+  h.expect((await visible("job-tax-rate").locator("input").inputValue()) === "10.25", "switched on with no rate: 10.25 % ($1102.50)");
+  // the job's own rate stays through off and on; a text typed and not saved is not its rate
+  await visible("job-tax-rate").locator("input").fill("8.88");
+  await visible("job-tax-save").getByRole("button").click();
+  await amount(108880);
+  await visible("job-tax-rate").locator("input").fill("0");
+  await tax();
+  await amount(100000);
+  await tax();
+  await amount(108880);
+  h.expect((await visible("job-tax-rate").locator("input").inputValue()) === "8.88", "on again: the job's own 8.88 %, not the unsaved text");
+  // then the rate 8.875
   await jobIs(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.jobs?.find((j) => j.id === "j3")?.amountCents === 108880);
   await visible("job-tax-rate").locator("input").fill("8.875");
   await visible("job-tax-save").getByRole("button").click();
