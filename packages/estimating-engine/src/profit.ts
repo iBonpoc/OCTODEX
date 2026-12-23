@@ -1,0 +1,126 @@
+/**
+ * Profit, margin and markup of an estimate option and of its sections (#5147, the editor's «Только для вас» of #5146).
+ * Counted only from the lines whose cost is known — «посчитано known из counted» — after the discount, without tax.
+ * Only for who sees costs: never on /p/ or the PDF.
+ */
+import { D, dec } from "./decimal.js";
+import { activeLines, computeCustomOption, countedSections, isSubsection, sectionIdOk, type CustomLine, type CustomOption, type CustomSettings } from "./custom.js";
+import { jobLineQty } from "./jobLines.js";
+
+export interface ProfitPart {
+  /** the known lines only: their price after the discount, their cost, the difference */
+  netCents: number;
+  costCents: number;
+  profitCents: number;
+  /** % of the price after the discount, one decimal; null when that price is not above 0 */
+  marginPct: string | null;
+  /** % of the cost, one decimal; null when the cost is not above 0 */
+  markupPct: string | null;
+  /** lines the figures are made of, out of the lines that count */
+  known: number;
+  counted: number;
+}
+
+export interface OptionProfit {
+  total: ProfitPart;
+  /** every section that counts, a subsection too; a section holds its subsections' lines */
+  bySection: Record<string, ProfitPart>;
+  unsectioned: ProfitPart;
+}
+
+/** the stored quantity (4 decimals); null while it is not a number — being typed ("", "abc") */
+function qtyOf(l: CustomLine): string | null {
+  try {
+    const q = dec(jobLineQty(l.quantity));
+    return Number.isFinite(q.toNumber()) ? q.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A known line: a cost is set ($0 too) and the client sees a price. A visible line with no price yet is not — its cost
+ *  alone would show a false loss; one hidden from the client at $0 is an expense on purpose. */
+const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents) && (l.unitPriceCents !== 0 || l.clientVisible === false);
+
+/** A discount row: a price below zero with no cost of its own — it takes from the price and costs $0 (the decision of #5156) */
+const isDiscountRow = (l: CustomLine): boolean => l.unitCostCents === undefined && l.unitPriceCents < 0;
+
+/** The discount over the lines by their totals, in whole cents: the leftover cents go by the largest remainder, in order when equal. */
+function shareDiscount(discount: number, totals: number[], subtotal: number): number[] {
+  if (discount === 0 || subtotal === 0) return totals.map(() => 0);
+  // whole numbers all the way: a remainder cut to 40 digits would tell two equal ones apart
+  const sign = subtotal < 0 ? -1 : 1;
+  const whole = dec(subtotal).mul(sign);
+  const parts = totals.map((t, i) => {
+    const num = dec(discount).mul(t).mul(sign);
+    const share = num.div(whole).floor();
+    return { i, share: share.toNumber(), rest: num.minus(share.mul(whole)) };
+  });
+  const shares = parts.map((x) => x.share);
+  let left = discount - shares.reduce((s, x) => s + x, 0);
+  const order = [...parts].sort((a, b) => b.rest.cmp(a.rest) || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    shares[i]! += 1;
+    left -= 1;
+  }
+  return shares;
+}
+
+const pctOf = (part: number, whole: number): string | null =>
+  whole <= 0 ? null : dec(part).mul(100).div(whole).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
+
+interface Sum { net: number; cost: number; known: number; counted: number }
+const zero = (): Sum => ({ net: 0, cost: 0, known: 0, counted: 0 });
+const part = (s: Sum): ProfitPart => ({
+  netCents: s.net,
+  costCents: s.cost,
+  profitCents: s.net - s.cost,
+  marginPct: pctOf(s.net - s.cost, s.net),
+  markupPct: pctOf(s.net - s.cost, s.cost),
+  known: s.known,
+  counted: s.counted,
+});
+
+/**
+ * `counted` — the lines that count: not blank, not an unchosen add-on, not quantity 0. `known` — those of them the figures
+ * are made of. The discount is shared over every counted line, so the part of a line with no known cost stays out.
+ * The top sections + `unsectioned` = `total`, to the cent; with every line known `total` is the estimate's own margin.
+ * Never throws on a quantity still being typed: that line is counted, not known. The option is never changed.
+ */
+export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
+  const counted = activeLines(o.lines)
+    .filter((l) => !l.optional || l.selected)
+    .map((line) => ({ line, qty: qtyOf(line) }))
+    .filter((x) => x.qty === null || !dec(x.qty).isZero());
+  const typed = counted.filter((x) => x.qty !== null).map((x) => x.line);
+  const t = computeCustomOption({ ...o, lines: typed }, s);
+  const discounts = shareDiscount(t.discount, t.lineTotals, t.subtotal);
+
+  // discount rows count beside a line whose cost is known; alone they would show a loss made of the discount itself
+  const some = typed.some(isKnown);
+  const secs = new Map(countedSections(o).map((x) => [x.id, x]));
+  const sums = new Map([...secs.keys()].map((id) => [id, zero()]));
+  const total = zero();
+  const unsectioned = zero();
+  let i = 0; // the place among `typed`, the order of t.lineTotals
+  for (const { line, qty } of counted) {
+    const at = qty === null ? -1 : i++;
+    const known = at >= 0 && (isKnown(line) || (some && isDiscountRow(line)));
+    const sec = sectionIdOk(line.sectionId) ? secs.get(line.sectionId) : undefined;
+    const into = [total, sec ? sums.get(sec.id)! : unsectioned];
+    if (sec && isSubsection(sec)) into.push(sums.get(sec.parentId!)!);
+    for (const x of into) {
+      x.counted += 1;
+      if (!known) continue;
+      x.known += 1;
+      x.net += t.lineTotals[at]! - discounts[at]!;
+      x.cost += t.lineCosts[at]!;
+    }
+  }
+  return {
+    total: part(total),
+    bySection: Object.fromEntries([...sums].map(([id, x]) => [id, part(x)])),
+    unsectioned: part(unsectioned),
+  };
+}

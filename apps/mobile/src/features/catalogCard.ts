@@ -1,5 +1,5 @@
 /**
- * РС-10 (docs/audit/2026-11-12-estimate-editor-spec.md Р11, §4.1): the data of a catalog item's card — its link and
+ * РС-10 (2026-11-12-estimate-editor, in git Р11, §4.1): the data of a catalog item's card — its link and
  * barcode as the server keeps them (migration 20261112230000_catalog_card.sql, db T202), what the item did on this
  * device (itemUsage), the history of its selling price and markup (catalog_price_history). Pure: test/catalogCard.test.ts.
  */
