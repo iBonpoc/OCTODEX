@@ -12,11 +12,12 @@ import { companyForPortal } from "../src/cloud/portal";
 import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrder, CreditNote, DB, Invoice, Job } from "../src/data/types";
+import { ru as ruDict } from "../src/i18n/ru";
 import { changeOrderJobTotal, creditDueKey, creditRows, creditThen } from "../src/features/changeOrder/jobTotal";
 import { coBillInvoices, seesJobMoney } from "../src/features/changeOrder/changeOrderSheetRule";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { jobFigures, jobStatement, owedByJob, wholeFigures } from "../src/features/client/nextStep";
-import { contractInvoices, creditText, jobCreditCents, missingCredit } from "../src/features/contractKind";
+import { contractInvoices, creditText, creditWord, creditWordOf, jobCreditCents, missingCredit } from "../src/features/contractKind";
 import { changeOrderHtml } from "../src/features/docPdf";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, creditLeft, creditRefundSources } from "../src/features/payments/creditNote";
 import { tFor } from "../src/i18n/translate";
@@ -242,6 +243,22 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     expect(rows.map((x) => [en(x.word), x.cents])).toEqual([["Credit issued", -50_000], ["Credit if you approve", -v.pay!.creditDueCents]]);
     expect(rows.reduce((n, x) => n + x.cents, 0)).toBe(v.pay!.creditCents);
     expect(html(db, wait)).toContain("Credit issued +$500.00");
+  });
+  it("С47. слово по-русски говорит, куда ушла переплата, — по нотам работы, не наугад", () => {
+    const word = (d: DB, row = false) => tFor("ru")(creditWordOf(d, d.jobs[0]!, row));
+    expect(word(world({ creditNotes: [note()] }))).toBe("Переплата отложена");
+    expect(word(world({ creditNotes: [note({ refundedCents: 50_000, status: "closed" })] }))).toBe("Переплата возвращена");
+    // put on another job: neither given back nor waiting
+    const moved = world({ creditNotes: [note({ appliedCents: 50_000, status: "closed" })] });
+    expect([word(moved), word(moved, true)]).toEqual(["Переплата перенесена", "Переплата зачтена в другую работу"]);
+    // a part of each: no one of the words is true
+    expect(word(world({ creditNotes: [note({ refundedCents: 20_000 })] }))).toBe("Переплата клиента");
+    // the client's own words never claim what the page is not told
+    expect(tFor("ru")(creditWord(-1))).toBe("Ваша переплата");
+    for (const k of ["refunded", "kept", "moved", "movedRow", "yours", "issued"] as const) expect(tFor("en")(`c5093.${k}`)).toBe("Credit issued");
+  });
+  it("основатель 23.12: в русском интерфейсе нет слова «кредит» — оно читается как «дать в долг»", () => {
+    expect(Object.entries(ruDict).filter(([, v]) => /кредит/iu.test(v)).map(([k]) => k)).toEqual([]);
   });
   it("С45. для всех открытых нот выбрано «в следующий счёт» — так и сказано; хоть одна ждёт выбора — «причитается»", () => {
     const auto = note({ autoCredit: true });

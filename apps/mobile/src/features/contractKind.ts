@@ -5,6 +5,7 @@
 import { changeOrderFloorCents, contractStatement, sumCents } from "@octo/estimating-engine";
 import type { DB, ID, Invoice, Job } from "@/data/types";
 import type { DictKey } from "@/i18n";
+import { creditLeft } from "@/features/payments/creditNote";
 
 /** #1193 п.1: an invoice of the contract — deposit, progress or final (no kind: an older final); a standalone or
  *  recurring one is extra work outside the contract (the director 12.11) — the server's app.job_contract_billed the same */
@@ -123,9 +124,28 @@ export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, ex
   return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: sumCents([extra.noteCents, -extra.appliedCents]) };
 }
 
-/** the credit's word: «Кредит выдан» — left this job, «Кредит зачтён» — another job's credit paid here; `asked` — an approval not given yet
- *  would issue it: «Кредит, если согласуете» to the client, «…если согласуют» to the office */
-export const creditWord = (cents: number, asked?: "client" | "office"): DictKey => (cents > 0 ? "c5093.applied" : asked ? `c5093.if.${asked}` : "c5093.issued");
+/**
+ * The credit's word on the office's screens — where the client's overpayment has gone (founder, 23.12: «кредит» in Russian reads as a loan):
+ * given back, kept for him, put on another job, or a part of each; an overpayment of another job that paid here. Said from the job's
+ * credit notes, never guessed: «возвращена» only when all of it went back. `row` — the full words where the line is wide.
+ * English and Spanish say «Credit issued / applied» for all of them.
+ */
+export function creditWordOf(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, row = false): DictKey {
+  const missing = missingCredit(d, job);
+  const m = jobMoney(d, job, missing);
+  if (m.credit > 0) return row ? "c5093.appliedRow" : "c5093.applied";
+  const gone = -m.credit;
+  const notes = (d.creditNotes ?? []).filter((n) => n.jobId === job.id);
+  const refunded = sumCents(notes.map((n) => n.refundedCents));
+  const kept = sumCents([m.coming, ...notes.map(creditLeft)]);
+  if (refunded === gone) return "c5093.refunded";
+  if (kept === gone) return "c5093.kept";
+  if (refunded === 0 && kept === 0) return row ? "c5093.movedRow" : "c5093.moved";
+  return "c5093.issued";
+}
+/** the credit's word to the client (/p/, the PDF): the page is not told where earlier overpayments went, so it is «Ваша переплата»; `asked` — an
+ *  approval not given yet would issue it: «Переплата, если согласуете», «…если согласуют» to the office */
+export const creditWord = (cents: number, asked?: "client" | "office"): DictKey => (cents > 0 ? "c5093.appliedRow" : asked ? `c5093.if.${asked}` : "c5093.yours");
 /** its sum with the sign of what it does to the rest: «+$500» — more is left to collect, «−$500» — less */
 export const creditText = (cents: number, money: (c: number) => string): string => `${cents < 0 ? "+" : "−"}${money(Math.abs(cents))}`;
 

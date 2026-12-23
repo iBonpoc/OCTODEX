@@ -29,7 +29,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
+import { contractToInvoiceCents, creditText, creditWordOf, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -506,7 +506,7 @@ export default function JobScreen() {
               // #4102 п.6а: nothing came in — «Не оплачено», not «Оплачено $0»
               figs.paid > 0 ? keep(`${t("cl6.money.paid")} ${figMoney(figs.paid)}`) : t("ds4102.notPaid"),
               // #5093: the sum − paid − credit = left; what the client is owed (#3867) stands beside it, never instead of it
-              figs.credit ? keep(`${t(creditWord(figs.credit))} ${creditText(figs.credit, figMoney)}`) : undefined,
+              figs.credit ? keep(`${t(creditWordOf(db, j))} ${creditText(figs.credit, figMoney)}`) : undefined,
               keep(`${t("w2b.client.left")} ${figMoney(figs.remaining)}`),
               owed.cents > 0 ? keep(`${t(owed.word)} ${figMoney(owed.cents)}`) : undefined,
             ]

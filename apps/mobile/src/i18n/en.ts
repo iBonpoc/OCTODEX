@@ -6243,6 +6243,12 @@ export const en: Dict = {
   "c3400.newWork": "An estimate for new work",
   // #5093 (spec 82 §15.9а): the credit of a job — its own line between «Оплачено» and «Остаток»
   "c5093.issued": "Credit issued",
+  "c5093.refunded": "Credit issued",
+  "c5093.kept": "Credit issued",
+  "c5093.moved": "Credit issued",
+  "c5093.movedRow": "Credit issued",
+  "c5093.appliedRow": "Credit applied",
+  "c5093.yours": "Credit issued",
   "c5093.applied": "Credit applied",
   "c5093.if.client": "Credit if you approve",
   "c5093.if.office": "Credit if approved",
