@@ -1,0 +1,53 @@
+/**
+ * #4841 (spec 04 §15): who is there already while a new lead is typed — by the phone, the email, the address and the name, with the SAME
+ * rule as on the lead's card (`leadClientMatch`, `leadDuplicatesFor`). Nothing is linked here: the card and the first action do it, the
+ * form says it ahead. Pure — test/newLeadFound.test.ts.
+ */
+import type { DB, ID, Lead, Role } from "@/data/types";
+import { notServed } from "@/features/clients";
+import { leadClientMatch, leadDuplicatesFor, type FoundClient } from "@/features/leads";
+
+export interface TypedLead {
+  phone: string;
+  name: string;
+  email: string;
+  address: string;
+  city: string;
+  zip: string;
+}
+export interface NewLeadFound {
+  /** the lead as it would be saved now: the words of the reason are made of it */
+  lead: Lead;
+  /** «do not service» first, then the clients with the phone or the email, then the hints */
+  clients: FoundClient[];
+  /** other leads with the phone or the email */
+  leads: Lead[];
+  /** this client gets the lead by itself */
+  linked?: ID;
+  /** the first action will ask «Тот же клиент / Новый клиент» about `ask` */
+  asks: boolean;
+  ask: FoundClient[];
+}
+
+export function newLeadFound(db: DB, role: Role, x: TypedLead, now = Date.now()): NewLeadFound {
+  const lead: Lead = {
+    id: "new-lead", name: x.name.trim(), phone: x.phone.trim(), email: x.email.trim() || undefined, address: x.address.trim() || undefined,
+    city: x.city.trim(), zip: x.zip.trim() || undefined, sourceId: "", message: "", status: "new", receivedAt: new Date(now).toISOString(),
+  } as Lead;
+  const dups = leadDuplicatesFor(db, role, lead, now);
+  // a tech is asked nothing and gets no hint, as on the card
+  const m = role === "tech" ? undefined : leadClientMatch(db, lead);
+  const ruled = m ? [...m.found, ...m.ask.filter((f) => !m.found.includes(f)), ...m.hints.filter((f) => !m.found.includes(f))] : [];
+  const seen = new Set(ruled.map((f) => f.customer.id));
+  // an office's phone is no sign by itself (CROWD), yet the clients with it are shown, as on the card
+  const all = [...ruled, ...dups.customers.filter((c) => !seen.has(c.id)).map((customer): FoundClient => ({ customer, signs: [] }))];
+  const refused = new Set(notServed(all.map((f) => f.customer)).map((c) => c.id));
+  return {
+    lead,
+    clients: [...all.filter((f) => refused.has(f.customer.id)), ...all.filter((f) => !refused.has(f.customer.id))],
+    leads: dups.leads,
+    linked: m?.act === "link" ? m.customer?.id : undefined,
+    asks: m?.act === "ask",
+    ask: m?.ask ?? [],
+  };
+}

@@ -1690,8 +1690,7 @@ export const en: Dict = {
   "newMatch.addedActive": "{name}: address added, the client is active again",
   "newMatch.gone": "This client is gone. Press “Create client” again",
   "lead.possibleDup": "Possible duplicate: lead from {date}",
-  "lead.dupTitle": "This number is already here",
-  "lead.dupClient": "Your client — open them instead of a new lead",
+  "lead.newAsk": "You can save the lead: on its card you will say if it is the same client.",
   "lead.dupLead": "Lead from {date}",
   "lead.answeredIn": "Replied in {source}",
   "lead.any": "Any",
@@ -2859,7 +2858,6 @@ export const en: Dict = {
   // wave 4b-1 «Лиды и клиенты»: do not service
   "client.noServiceHint": "No new jobs, estimates or visits",
   "lead.noService": "Do not service: {name}",
-  "lead.noServiceHint": "This phone or email belongs to a client marked «Do not service»",
   // wave 5 «План» — Лента (Работы и выезды)
   "plan5.feed": "Feed",
   "plan5.showDone": "Show completed",

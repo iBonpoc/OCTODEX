@@ -1689,8 +1689,7 @@ export const ru = {
   "newMatch.addedActive": "{name}: адрес добавлен, клиент снова активный",
   "newMatch.gone": "Этого клиента уже нет. Нажмите «Создать клиента» ещё раз",
   "lead.possibleDup": "Возможный дубль: лид от {date}",
-  "lead.dupTitle": "Этот номер уже есть",
-  "lead.dupClient": "Ваш клиент — откройте его вместо нового лида",
+  "lead.newAsk": "Лид можно сохранить: на его карточке вы ответите, тот же ли это клиент.",
   "lead.dupLead": "Лид от {date}",
   "lead.answeredIn": "Ответил в {source}",
   "lead.any": "Любой",
@@ -2858,7 +2857,6 @@ export const ru = {
   // wave 4b-1 «Лиды и клиенты»: do not service
   "client.noServiceHint": "Новые работы, сметы и выезды не назначаются",
   "lead.noService": "Не обслуживаем: {name}",
-  "lead.noServiceHint": "Этот телефон или email — у клиента с пометкой «Не обслуживаем»",
   // wave 5 «План» — Лента (Работы и выезды)
   "plan5.feed": "Лента",
   "plan5.showDone": "Показывать выполненные",

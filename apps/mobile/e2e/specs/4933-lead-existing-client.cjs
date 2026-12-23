@@ -17,8 +17,41 @@ exports.run = async (h) => {
 
   // the new lead form: the phone of a client → the warning names the client
   await h.go("/lead/new");
+  const row = tid(`new-lead-dup-client-${client.id}`);
+  const box = (id) => tid(id).locator("input, textarea").first();
+  const typedIn = (placeholder) => p.getByPlaceholder(placeholder).locator("visible=true").last();
+  // …by every sign (#4841, PR 3). The whole name alone is a hint
+  await box("field-name").fill(client.name);
+  await row.waitFor({ timeout: 5000 });
+  await h.expectText(/То же имя/, "the name alone: the row says why");
+  await box("field-name").fill("");
+  await row.waitFor({ state: "hidden", timeout: 5000 });
+  // the address alone, too
+  const home = db0.properties.find((x) => x.customerId === client.id && /^\d/.test(x.address) && x.city);
+  h.expect(!!home, "the client has an address");
+  await typedIn("Улица, дом, офис").fill(home.address);
+  await typedIn("Pasadena").fill(home.place?.city ?? home.city.split(",")[0]);
+  await row.waitFor({ timeout: 5000 });
+  await h.expectText(/Тот же адрес/, "the address alone: the row says why");
+  await typedIn("Улица, дом, офис").fill("");
+  await typedIn("Pasadena").fill("");
+  await row.waitFor({ state: "hidden", timeout: 5000 });
+  // the phone, no name yet: why, and what to do; «другое имя» is not said of a name nobody has typed
   await p.getByPlaceholder("(555) 555-0100").last().fill(digits);
-  await h.expectText(/Этот номер уже есть/, "the form warns: the number is already there");
+  await h.expectText(/Такой телефон уже есть у клиента ниже/, "the form warns: the number is already there");
+  await h.expectText(/на его карточке вы ответите/, "and says where it is answered");
+  h.expect(!/другое имя/i.test(await row.innerText()), "no name typed: not «another name»");
+  await h.shot("form-ask");
+  // with his name it is sure: the lead will go to him by itself
+  await box("field-name").fill(client.name);
+  await tid("new-lead-dups").getByText("Лид привяжется к этому клиенту").waitFor({ timeout: 5000 });
+  await h.shot("form-link");
+  // his card and back: what was typed stays
+  await row.click();
+  await p.waitForURL(new RegExp(`/client/${client.id}`), { timeout: 8000 });
+  await p.goBack();
+  await tid("new-lead-dups").waitFor({ timeout: 8000 });
+  h.expect((await box("field-name").inputValue()) === client.name, "back from his card: the form is as it was");
   await p.getByPlaceholder("Имя", { exact: true }).last().fill("Repeat Caller"); // i18n-old: ok — a typed name
   await tid("new-lead-source").getByRole("button").first().click();
   const pick = h.sheet().getByRole("button").nth(1);

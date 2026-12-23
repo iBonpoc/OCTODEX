@@ -21,10 +21,10 @@ import { initialsOf } from "@/ui/peopleFieldRule";
 import { matchAnswers } from "./matchAnswers";
 import { matchFacts } from "./matchFacts";
 
-/** «Тот же телефон · другое имя»: why this client is shown */
+/** «Тот же телефон · другое имя»: why this client is shown; `said` with the name — it is not typed yet, so it is not «another» */
 export function matchSigns(f: FoundClient, t: (k: DictKey) => string, said: readonly MatchSign[] = []): string {
   const words = f.signs.filter((s) => !said.includes(s)).map((s) => t(`leadMatch.${s}` as DictKey));
-  if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name") && !f.signs.includes("nameLike")) words.push(t("leadMatch.otherName"));
+  if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name") && !f.signs.includes("nameLike") && !said.includes("name")) words.push(t("leadMatch.otherName"));
   const s = words.join(" · ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
