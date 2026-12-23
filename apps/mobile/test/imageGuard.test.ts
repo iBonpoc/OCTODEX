@@ -8,25 +8,46 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const SCRIPT = path.join(__dirname, "../../../scripts/imageGuard.cjs");
-const { decide } = require(SCRIPT) as { decide: (added: string[]) => string[] };
+const { decide, approvedProblems, MAX_APPROVED } = require(SCRIPT) as {
+  decide: (added: string[]) => string[];
+  approvedProblems: (added: string[], sizeOf: (p: string) => number, texts: string[]) => string[];
+  MAX_APPROVED: number;
+};
 
 describe("image guard (#5107)", () => {
   it("a screenshot outside the allowed folders is refused, whatever the case of its extension", () => {
     const bad = ["shots/4770/a.png", "docs/specs/img/x.JPG", "docs/audit/img/1/b.jpeg", "docs/prototypes/c.webp", "notes/run.mp4", "apps/mobile/e2e/out/d.png"];
     expect(decide(bad)).toEqual(bad);
   });
-  it("app assets, e2e references, DS pictures and docs/design are allowed; other files are not looked at", () => {
+  it("app assets, e2e references, DS pictures and docs/design/approved are allowed; other files are not looked at", () => {
     expect(
       decide([
         "apps/mobile/assets/brand/icon.png",
         "apps/mobile/public/icon-192.png",
         "apps/mobile/e2e/visual/ref/home-dark.png",
         "design/gorix-ds/img/a.png",
-        "docs/design/2026-12-23-cards/job.jpg",
+        "docs/design/approved/5107/job.jpg",
         "docs/specs/90-x.md",
         "design/gorix-ds/tokens/mark.svg",
       ]),
     ).toEqual([]);
+  });
+
+  it("the rest of docs/design is closed: only the founder's accepted pictures, in approved/", () => {
+    const bad = ["docs/design/2026-12-23-cards/job.jpg", "docs/design/a.png"];
+    expect(decide(bad)).toEqual(bad);
+  });
+
+  it("approved/: a task folder, webp or jpg, up to 300 KB, linked from the DS or a spec", () => {
+    const ok = "docs/design/approved/5107/home.webp";
+    const link = ["![](../design/approved/5107/home.webp)"];
+    expect(MAX_APPROVED).toBe(300 * 1024);
+    expect(approvedProblems([ok, "apps/mobile/assets/big.png"], () => MAX_APPROVED, link)).toEqual([]);
+    expect(approvedProblems([ok], () => MAX_APPROVED + 1, link).join()).toContain("300");
+    expect(approvedProblems([ok], () => 1, ["no link"]).join()).toContain("ссылк");
+    expect(approvedProblems(["docs/design/approved/home.webp"], () => 1, ["approved/home.webp"]).join()).toContain("номер задачи");
+    expect(approvedProblems(["docs/design/approved/5107/a.png"], () => 1, ["approved/5107/a.png"]).join()).toContain("webp");
+    expect(approvedProblems(["docs/design/approved/5107/README.md"], () => 1, [])).toEqual([]);
   });
 
   it("the run: a new or moved picture is red; an edited old one is not", () => {
@@ -40,12 +61,12 @@ describe("image guard (#5107)", () => {
     const run = (base: string) => spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8", env: { ...process.env, BASE_SHA: base, HEAD_SHA: "HEAD" } });
     git("init", "-q");
     put("docs/old.png", "1");
-    put("docs/design/kept.png", "kept");
+    put("docs/design/approved/1/kept.jpg", "kept");
     const base = commit();
     put("docs/old.png", "2");
     const edited = commit();
     expect(run(base).status).toBe(0);
-    fs.renameSync(path.join(dir, "docs/design/kept.png"), path.join(dir, "docs/снимок.png"));
+    fs.renameSync(path.join(dir, "docs/design/approved/1/kept.jpg"), path.join(dir, "docs/снимок.png"));
     commit();
     const r = run(edited);
     expect(r.status).toBe(1);
