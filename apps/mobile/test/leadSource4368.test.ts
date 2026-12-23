@@ -13,7 +13,7 @@ const chain = (table: string): Record<string, unknown> => {
     insert: (row: Record<string, unknown>) => { rows.push({ table, row }); return done; },
     then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => done.then(r, j),
   };
-  for (const k of ["select", "update", "eq", "neq", "is", "in", "not", "order", "limit", "range", "gt"]) c[k] = () => c;
+  for (const k of ["select", "update", "eq", "neq", "is", "in", "not", "or", "order", "limit", "range", "gt"]) c[k] = () => c;
   c.maybeSingle = () => done;
   c.single = () => done;
   return c;
