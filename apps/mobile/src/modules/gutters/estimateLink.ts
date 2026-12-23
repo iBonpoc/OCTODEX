@@ -24,6 +24,7 @@ import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/mod
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
 import { appendixIdOf } from "./docAppendix";
+import { lastWritten } from "./estimateVersion";
 import { uuidV5 } from "./uuid5";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
@@ -107,14 +108,7 @@ function withSection<O extends EstimateDoc["options"][number]>(o: O, measurement
 export function estimateOfMeasurement(db: Pick<DB, "estimates">, measurementId: string): Estimate | undefined {
   const mine = db.estimates.filter((e) => e.status !== "declined" && hasLinesOf(e, measurementId));
   const open = mine.filter((e) => !SIGNED.has(e.status));
-  // the one written last (the cloud lists estimates by id — a random order, review M8b №3); ties: the later in the list
-  const lastWrite = (e: Estimate) =>
-    (e.doc?.options ?? []).flatMap((o) => o.lines).filter((l) => ofMeasurement(l, measurementId)).reduce((m, l) => {
-      const a = sourceOf(l)?.at;
-      return typeof a === "string" && a > m ? a : m;
-    }, "");
-  const pool = open.length ? open : mine;
-  return pool.reduce<Estimate | undefined>((best, e) => (!best || lastWrite(e) >= lastWrite(best) ? e : best), undefined);
+  return lastWritten(open.length ? open : mine, measurementId);
 }
 
 /**

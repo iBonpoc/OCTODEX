@@ -68,17 +68,32 @@ describe("unit:estimateLineCards — Gutters writes what «Materials» added, in
     expect(byName(ls, /^Gutter Sealant/).description).toBeUndefined();
   });
   it("a downspout bought in 3 sticks says «3 × 10′ lengths» (es «3 tramos de 10′»); one stick says nothing new", () => {
-    const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p));
+    const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p.key.startsWith("ds.") ? { ...p, qty: "30" } : p));
     expect(byName(linesIn("en", more), /Square Downspout/).description).toBe("3 × 10′ lengths");
     expect(byName(linesIn("es", more), /Downspout|Bajante/).description).toBe("3 tramos de 10′");
     expect(byName(linesIn("en"), /Square Downspout/).description).toBeUndefined();
+  });
+  it("#5149: sticks that make another length than the line are not said — «40 ft · 6 × 10′ lengths» contradicted itself", () => {
+    const said = (n: number, extIn: number, dsStickIn = 120, story = 1) => {
+      const m = {
+        runs: [{ id: "r", lengthIn: 480, profile: "k", size: "5", material: "aluminum", story, hanger: "hidden", ends: [{ kind: "cap" }, { kind: "cap" }] }], corners: [],
+        downspouts: Array.from({ length: n }, (_, i) => ({ id: `d${i}`, runId: "r", shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: extIn ? { kind: "extension", lengthIn: extIn } : { kind: "none" } })),
+      } as never;
+      const l = linesIn("en", computeGutterParts(m, { dsStickIn }).parts).find((x) => x.source?.key.includes("part=downspout"))!;
+      return [Number(l.quantity), l.description];
+    };
+    expect(said(4, 0)).toEqual([40, "4 × 10′ lengths"]);
+    expect(said(1, 48)).toEqual([10, undefined]); // 2 sticks: the pipe and the extension's piece
+    expect(said(4, 48)).toEqual([40, undefined]); // 6 sticks
+    expect(said(4, 0, 240)).toEqual([40, undefined]); // 4 × 20′ are 80 ft
+    expect(said(4, 0, 240, 2)).toEqual([80, "4 × 20′ lengths"]);
   });
 });
 
 describe("unit:estimateLineCards — «Обновить смету» and the description", () => {
   it("the module's description follows the measurement; one a person wrote stays", () => {
     const old = linesIn("en");
-    const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p));
+    const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p.key.startsWith("ds.") ? { ...p, qty: "30" } : p));
     const next = linesIn("en", more);
     const synced = resyncLines(old, next);
     expect(byName(synced, /Square Downspout/).description).toBe("3 × 10′ lengths");
@@ -86,7 +101,7 @@ describe("unit:estimateLineCards — «Обновить смету» and the des
     expect(byName(resyncLines(typed, next), /End Cap/).description).toBe("Match the old ones");
   });
   it("a line an older app updated (the description kept, the source without it) follows the module again", () => {
-    const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p));
+    const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p.key.startsWith("ds.") ? { ...p, qty: "30" } : p));
     const old = linesIn("en", more).map((l) => {
       if (!/Square Downspout/.test(l.name)) return l;
       const { description: _s, ...src } = l.source!;
