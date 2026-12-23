@@ -1,7 +1,7 @@
 const { sheetGone } = require("../sheet.cjs");
 const { listSearch, listSearchClear } = require("../listSearch.cjs");
 const { expectOneAccent } = require("../accent.cjs");
-const { objSection, objMore, objCreate } = require("../objectScreen.cjs");
+const { objSection, objMore, objCreate, openClientInfo, closeClientInfo } = require("../objectScreen.cjs");
 const { listChip } = require("../listScreen.cjs");
 /**
  * Client card C1 (docs/specs/04 §7.2) in the DS Object template (#2350, features/client/ClientCard): number and contacts in the
@@ -26,11 +26,13 @@ exports.run = async (h) => {
   const now = (await vis("client-sum").innerText()).replace(/\s+/g, " ");
   h.expect(/Bathroom remodel · осталось получить/.test(now) && /Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `the money card: the job's own «Оплачено» (${now.slice(0, 160)})`);
   // the header's panel (contacts, addresses, facts) — the number, the main person's phones first, then the spouse
+  await openClientInfo(p);
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
   // #5124: «CLT-0001 · Активный» over the name, one line of facts under it
   h.expect(/CLT-0001/.test(await vis("screen-head-kicker").innerText()) && /Активный/.test(await vis("client-header-status").innerText()), "the number and the status over the name");
   h.expect((await vis("client-header-status").boundingBox()).y < (await vis("client-screen-subtitle").boundingBox()).y, "the status over the line of facts");
-  h.expect(/VIP · 2 работы · 2 адреса/.test(await vis("client-screen-subtitle").innerText()), "one line of facts under the name");
+  const facts = (await vis("client-screen-subtitle").innerText()).replace(/\s+/g, " ");
+  h.expect(/^VIP \+1 2 работы · 2 адреса$/.test(facts.trim()), `under the name: the tag, then the facts (${facts})`);
   // #5124: «Изменить» is the pencil of the top bar, left of «⋯» — no row of its own
   const pen = await vis("client-act-edit").boundingBox();
   const dots = await vis(`${S}-more`).boundingBox();
@@ -38,6 +40,8 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId(`${S}-actions`).count()) === 0 && (await p.getByTestId("client-places").locator("visible=true").count()) === 0, "no row of actions, no addresses on «Обзор»");
   const people = await inner("client-people");
   h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`); // i18n-old: ok — demo data, not the removed trial look
+
+  await closeClientInfo(p);
 
   // «Журнал»: the history; the address keeps the section
   await section("log");
@@ -83,17 +87,18 @@ exports.run = async (h) => {
   await sheetGone(p);
   // an old address of the people section still opens the client
   await h.go("/client/c1?s=people");
+  await openClientInfo(p);
   h.expect(/\(626\) 555-0199/.test(await inner("client-people")), "new phone in the people list");
   await h.go("/client/c1");
 
-  // Tags sheet (rows with a check, «Готово · N») from «⋯ → Метки»: add Favorite
-  await objMore(p, S, "client-act-tags");
+  // Tags sheet (rows with a check, «Готово · N») by the tag under the name (#5105): add Favorite
+  await vis("client-tags").click();
   await h.sheet().getByText("Избранный", { exact: true }).click();
   await h.sheet().getByTestId("tags-done").click();
   await sheetGone(p);
   // the store is written to disk a moment after the tap: wait for the saved tags (VIP, Постоянный, Избранный — in order)
   h.expect(await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === "c1")?.tagIds?.length === 3, null, { timeout: 5000 }).then(() => true, () => false), "three tags saved");
-  h.expect(/VIP/.test(await vis("client-screen-subtitle").innerText()), "the first tag still in the line under the name");
+  h.expect(/VIP/.test(await vis("client-tags").innerText()), "the first tag still under the name");
 
   // the status at the header — the one StatusPicker (DS §9 А10): archive at once; "do not service" asks for a reason
   await vis("client-header-status").click();

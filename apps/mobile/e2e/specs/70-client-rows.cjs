@@ -1,4 +1,4 @@
-const { objSection } = require("../objectScreen.cjs");
+const { objSection, openClientInfo, closeClientInfo } = require("../objectScreen.cjs");
 /**
  * The client card's sections, DS (#2350, the Object template; features/client/nextStep `clientSectionKeys`): one strip
  * «Обзор · Работы · Сметы · Счета · Объекты · Журнал» («Счета» with money, «Объекты» from two addresses); a number only where it
@@ -45,8 +45,10 @@ exports.run = async (h) => {
   // Linda: her lead in «Работы»; billing = the property until set — the default is not said (#3023: «Для счетов» only when it differs)
   await h.go("/client/c3");
   const lindaLeads = db0.leads.filter((l) => l.customerId === "c3");
-  await tid("client-facts").waitFor({ state: "attached", timeout: 8000 });
+  await openClientInfo(p);
+  await tid("client-facts").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("client-for-invoices").count()) === 0, "billing = the property: no «Для счетов» group");
+  await closeClientInfo(p);
   await objSection(p, S, "work");
   h.expect(new RegExp(`Лиды\\s*${lindaLeads.length}\\b`).test(await tid("client-leads").innerText()), `«Лиды» counts ${lindaLeads.length}`);
   h.expect((await tid(`client-lead-${lindaLeads[0].id}`).innerText()).includes(lindaLeads[0].number), "lead in the list");
@@ -85,7 +87,9 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId(`${S}-sections-money`).count()) === 0, "tech: no invoices section");
   await objSection(p, S, "work");
   h.expect((await p.getByTestId("client-leads").count()) === 0, "tech: no leads");
+  await openClientInfo(p);
   h.expect((await p.getByTestId("client-for-invoices").count()) === 0, "tech: no billing");
+  await closeClientInfo(p);
   await h.go("/client/c2?s=invoices");
   await tid(`${S}-sections`).waitFor({ timeout: 8000 });
   h.expect(!/INV-/.test(await h.text()), "tech: the invoices list is not opened by address");

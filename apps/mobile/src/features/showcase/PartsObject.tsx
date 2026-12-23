@@ -16,6 +16,7 @@ import { Collapsible } from "@/ui/collapsible";
 import { IconRow, type IconRowItem } from "@/ui/iconRow";
 import { MainStep } from "@/ui/mainStep";
 import { ObjectHeader } from "@/ui/objectHeader";
+import { MetaTag } from "@/ui/controls";
 import { ContactRow } from "@/ui/contactRow";
 import { HeadSummary } from "@/ui/headSummary";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -122,6 +123,16 @@ export function PartsObject() {
         second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
       />
+      {/* #5105: the tag of a record's head — `MetaTag field` (frame `bdField`); «⌄» — a tap opens «Метки» */}
+      <View testID="showcase-tag-field" style={{ flexDirection: "row", gap: space[2], alignItems: "center" }}>
+        <MetaTag field icon="tag" label="VIP" menu />
+        <MetaTag field icon="tag" label="VIP" />
+      </View>
+      {/* #5105: a second contact person in the client's «⌄» — no initials circle; «＋ Добавить» ends the group */}
+      <ListGroup testID="showcase-client-person">
+        <GroupRow compact wrap title="Alexandria Montgomery-Whitfield" lines={[{ text: `${t("person.role.spouse")} · (626) 555-0144`, wrap: true }]} actions={[{ icon: "phone", a11y: t("client.call"), testID: "showcase-client-person-call", onPress: said(t("client.call")) }]} />
+        <GroupRow compact lead={{ icon: "plus" }} title={t("c5105.add")} onPress={said(t("c5105.add"))} />
+      </ListGroup>
       {/* #5105: the client's money card — two quiet lines at the figure's right */}
       <HeadSummary testID="showcase-head-summary-aside" open={{ onPress: () => {}, testID: "showcase-head-summary-open" }} label={t("c5105.left")} figure="$3,078" aside={[t("c5105.estimate", { sum: "$3,420" }), t("c5105.paid", { sum: "$342" })]} />
       {/* #5105: the detailed row of a visit — the description and the address wrap, never cut */}

@@ -9,9 +9,10 @@
  * «＋» makes from the client (estimate, job, task, property, note); «⋯» holds the rare: «Изменить», status, tags, people.
  * Built on `ObjectScreen` (src/ui/templates) — nothing of its own. Business rules are only called.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
+import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
 import { visitPropertyId } from "@/data/selectors";
@@ -23,7 +24,7 @@ import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
 import { callPlaceForClient } from "@/features/comms/comms";
-import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
+import { PeopleSheet, StatusSheet, TagsSheet, type PeopleFocus } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { centsIfAny, mainLabel } from "@/features/card/barStep";
 import { invoiceSigns } from "@/features/listSigns";
@@ -44,7 +45,8 @@ import { propertyMapQuery, propertyTitle } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
 import { StatusPicker } from "@/ui/listCard";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Icon } from "@/ui/primitives";
+import { MetaTag } from "@/ui/controls";
+import { Icon, Press } from "@/ui/primitives";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
@@ -82,6 +84,33 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   const [newProp, setNewProp] = useState<Property | null>(null);
+  const [addFocus, setAddFocus] = useState<PeopleFocus | undefined>();
+  // #5105: «⌄» is a sheet over the page. One sheet at a time: a form (or another screen) opens once it has left; a form opened from
+  // it gives the sheet back on the way out
+  const [info, setInfoState] = useState(false);
+  const infoOpen = useRef(false);
+  const afterInfo = useRef<(() => void) | null>(null);
+  const backToInfo = useRef(false);
+  const setInfo = (v: boolean) => {
+    infoOpen.current = v;
+    setInfoState(v);
+  };
+  const leaveInfo = (then: () => void) => {
+    if (!infoOpen.current) return then();
+    afterInfo.current = then;
+    setInfo(false);
+  };
+  const infoGone = () => {
+    const then = afterInfo.current;
+    afterInfo.current = null;
+    then?.();
+  };
+  const formGone = () => {
+    if (!backToInfo.current) return;
+    backToInfo.current = false;
+    setAddFocus(undefined);
+    setInfo(true);
+  };
   // #3124 В1: «Обычный» (the card as it is) or «Линия работы» — one value on the device, switched in «⋯»
   const [look, setLook] = useClientLook();
   const [panel, setPanel] = useState<ClientLinePanel>(null);
@@ -221,7 +250,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     ...(office
       ? [
           ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "flag" as const, testID: "client-act-status" }] : []),
-          { key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" },
+          // with tags the tag itself opens them (one action — one place, DS §12.2а)
+          ...(tags.length ? [] : [{ key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" }]),
           { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
         ]
       : []),
@@ -235,8 +265,23 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     else if (k === "tags" || k === "people") setSheet(k);
   };
 
-  // the first tag (or «не звонить поздно») stands beside the number
-  const firstTag = [...tags.map((x) => tagLabel(x, t)), ...(noLateCallsNow(db, c) ? [t("client.lateCalls")] : [])][0];
+  // #5105: the tag is drawn as a tag (MetaTag, «+N» for the rest), the office opens «Метки» by it; no tags — «не звонить поздно» is
+  // said in the grey line
+  const tagWords = tags.map((x) => tagLabel(x, t));
+  const tagMarks = tagWords.length ? (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+      <MetaTag field icon="tag" label={tagWords[0]!} menu={office && tagWords.length === 1} />
+      {tagWords.length > 1 ? <MetaTag field label={`+${tagWords.length - 1}`} menu={office} /> : null}
+    </View>
+  ) : null;
+  const tagLead = !tagMarks ? null : office ? (
+    <Press testID="client-tags" onPress={() => setSheet("tags")} visibleHeight={component.chip.h} accessibilityRole="button" accessibilityLabel={`${t("proto.client.tags")}: ${tagWords.join(", ")}`}>
+      {tagMarks}
+    </Press>
+  ) : (
+    <View testID="client-tags">{tagMarks}</View>
+  );
+  const lateCalls = !tagWords.length && noLateCallsNow(db, c) ? t("client.lateCalls") : null;
 
   /* ---------- the strip ---------- */
   const keys = clientSectionKeys(role, f.hasMoney);
@@ -315,7 +360,22 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
           status: { name: chip.s, label: statusWord, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
-          details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} onAddAddress={office || canServe(db, c.id) ? () => setNewProp(newProperty(c.id)) : undefined} />,
+          open: info,
+          onToggle: setInfo,
+          detailsSheet: { title: t("c5105.contacts"), onExited: infoGone },
+          details: (
+            <ClientDetails
+              c={c}
+              f={f}
+              onCall={(p) => leaveInfo(() => callDone(p))}
+              onSms={(p) => leaveInfo(() => sms(p))}
+              onRoute={route}
+              onOpen={(href) => leaveInfo(() => router.push(href))}
+              // the tech has no «＋» here (his address — «＋» of the header, #4503)
+              onAdd={office ? (what) => leaveInfo(() => { backToInfo.current = true; setAddFocus(what); setSheet("people"); }) : undefined}
+              onAddAddress={office ? () => leaveInfo(() => { backToInfo.current = true; setNewProp(newProperty(c.id)); }) : undefined}
+            />
+          ),
           // #4259: one «⌄» on every object — the same panel in place and over the page (no separate contacts strip)
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
           labels: { expand: t("c5105.contacts"), collapse: t("c5105.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
@@ -323,9 +383,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
         contact={barOn ? undefined : contact}
         cardBar={cardBar}
-        // #5124: under the name one line of facts — «VIP · 2 работы · 2 адреса» (the first tag; all of them are in «⋯ Метки»)
+        // #5124 / #5105: under the name one line — the tag, then «2 работы · 2 адреса» in grey
         statusLine
-        subtitle={[firstTag, r.jobs.length ? tn("c5105.jobsN" as never, r.jobs.length, { n: r.jobs.length }) : null, r.properties.length ? tn("c5105.addrN" as never, r.properties.length, { n: r.properties.length }) : null].filter(Boolean).join(" · ")}
+        factsLead={tagLead ?? null}
+        subtitle={[lateCalls, r.jobs.length ? tn("c5105.jobsN" as never, r.jobs.length, { n: r.jobs.length }) : null, r.properties.length ? tn("c5105.addrN" as never, r.properties.length, { n: r.properties.length }) : null].filter(Boolean).join(" · ")}
         // #5124 (founder 23.12): «Изменить» is the pencil of the top bar, left of «⋯» — no row of its own
         edit={office ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" } : undefined}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
@@ -359,13 +420,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           ))}
         </View>
       </Sheet>
-      <PeopleSheet visible={sheet === "people"} customer={c} onClose={() => setSheet(null)} />
+      <PeopleSheet visible={sheet === "people"} focus={addFocus} onExited={formGone} customer={c} onClose={() => setSheet(null)} />
       <TagsSheet visible={sheet === "tags"} customer={c} onClose={() => setSheet(null)} />
       <StatusSheet visible={sheet === "status"} customer={c} preset="do_not_service" onClose={() => setSheet(null)} />
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
-      <PropertySheet value={newProp} onClose={() => setNewProp(null)} />
+      <PropertySheet value={newProp} onClose={() => setNewProp(null)} onExited={formGone} />
     </>
   );
 }

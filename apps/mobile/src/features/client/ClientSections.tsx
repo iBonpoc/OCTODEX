@@ -12,7 +12,7 @@ import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
 import { creditLeft } from "@/features/payments/creditNote";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
@@ -72,7 +72,8 @@ import { HeadSummary } from "@/ui/headSummary";
 import { estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
-import { Sheet, useToast } from "@/ui/overlays";
+import { Menu, Sheet, useToast } from "@/ui/overlays";
+import type { PeopleFocus } from "@/features/client/ClientSheets";
 import { Empty, ListRow } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
 import { Icon } from "@/ui/primitives";
@@ -327,7 +328,9 @@ function jobVisitLine(visits: Visit[], j: Job, t: (k: DictKey, p?: Record<string
  * `main` — the one step on 820/1280 (on a phone it is the bottom bar). The tech sees no money: only the step.
  */
 export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: MainAction; /** 820/1280: no bottom bar says it */ showOverdue?: boolean }) {
-  const { t, money, moneyWhole } = useI18n();
+  const { t, money, moneyWhole: whole } = useI18n();
+  // #5105: nothing paid / left is «$0», not «$0.00» (less than a dollar still keeps its cents, rule 31)
+  const moneyWhole = (cents: number) => (cents === 0 ? "$0" : whole(cents));
   const { db, r, office, now: n } = f;
   const step = main ? { label: main.label, onPress: main.onPress, testID: main.testID ?? "client-next", outline: main.outline } : undefined;
   let label: string | undefined, figure: string | undefined, aside: string[] | undefined;
@@ -821,8 +824,10 @@ const PHONE_KEY: Record<string, DictKey> = { mobile: "phone.mobile", home: "phon
  * phone with its type, ★ the main one and its own «тел» / «смс»; «Адреса · N» with «путь»; «Сведения» — the number, created and
  * responsible (not in the model: prototype), source, tax, where invoices go. A phone calls through dialThenAsk («Чем кончился?»).
  */
-export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void; /** #5124: «＋ Адрес» */ onAddAddress?: () => void }) {
+export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onAddAddress }: { c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void; /** a way out of the sheet (an address, the client's form) */ onOpen: (href: Href) => void; /** #5105: «＋ Добавить» at the end of the contacts — the office */ onAdd?: (what: PeopleFocus) => void; /** #5124: «＋ Адрес» — the office */ onAddAddress?: () => void }) {
   const { t } = useI18n();
+  const addRef = useRef<ComponentRef<typeof View>>(null);
+  const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const dial = useDialThenAsk();
   const people = peopleOf(c);
   const { db, r, office } = f;
@@ -833,19 +838,21 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { 
         {people.flatMap((p, pi) => {
           // the client himself is the header's name: his phones come first, without his name again (#2350, audit 2.4)
           const self = pi === 0 && (!p.name || p.name === c.name);
-          // #4259 (design review PR5): another person is ONE row with his first phone and its circles — «Tom Mitchell · Супруг(а) ·
-          // (626) 555-0144» ☎ · SMS; on its own line under him the number read as the client's third phone
+          // #4259 (design review PR5): another person is ONE row with his first phone and its circles — on its own line under him the
+          // number read as the client's third phone. #5105: no initials circle — the name, under it «Супруг(а) · (626) 555-0144» on
+          // the same left edge; a long name takes two lines, the line under it wraps whole
           const first = self ? undefined : p.phones[0];
+          const who = [t(`person.role.${p.role}` as DictKey), first?.number].filter(Boolean).join(" · ");
+          // a language of the person's own, other than the client's
+          const lang = p.language && p.language !== people[0]?.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null;
           return [
           self ? null : <GroupRow
             key={`h${p.id}`}
             compact
+            wrap
             testID={`client-person-${p.id}`}
-            lead={{ initials: initials(p.name || c.name) }}
             title={p.name || c.name}
-            subtitle={[t(`person.role.${p.role}` as DictKey), p.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null].filter(Boolean).join(" · ")}
-            // beside two circles the number was cut («(626) 555-…») — a line of its own
-            lines={first ? [{ text: first.number, wrap: true }] : undefined}
+            lines={[{ text: who, wrap: true }, ...(lang ? [{ text: lang }] : [])]}
             actions={first ? [
               { icon: "phone", a11y: `${t("client.call")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-call-${p.id}-0`, onPress: () => dial(first.number, () => onCall(p, first.number)) },
               ...(first.label === "mobile" ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-sms-${p.id}-0`, onPress: () => onSms(p) }] : []),
@@ -875,7 +882,26 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { 
           )),
         ];
         })}
+        {onAdd ? (
+          <View ref={addRef} collapsable={false}>
+            <GroupRow compact testID="client-add-contact" lead={{ icon: "plus" }} title={t("c5105.add")} onPress={() => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h }))} />
+          </View>
+        ) : null}
       </ListGroup>
+      {onAdd ? (
+        <Menu<PeopleFocus>
+          visible={!!addAt}
+          anchor={addAt}
+          title={t("c5105.add")}
+          items={[
+            { key: "phone", label: t("co.phone"), icon: "phone" },
+            { key: "email", label: t("co.email"), icon: "mail" },
+            { key: "person", label: t("c5105.person"), icon: "users" },
+          ]}
+          onSelect={onAdd}
+          onClose={() => setAddAt(null)}
+        />
+      ) : null}
       <ListGroup title={`${t("proto.client.addresses")} · ${r.properties.length}`} testID="client-addresses">
         {r.properties.map((p) => (
           <GroupRow
@@ -892,7 +918,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { 
             ]}
             wrap
             actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, testID: `client-address-route-${p.id}`, onPress: () => onRoute(p) }]}
-            onPress={() => router.push(`/property/${p.id}`)}
+            onPress={() => onOpen(`/property/${p.id}` as Href)}
           />
         ))}
         {onAddAddress ? <GroupRow compact testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={onAddAddress} /> : null}
@@ -915,7 +941,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { 
               compact
               title={t("lead4368.noSource")}
               subtitle={t("proto.client.tile.source")}
-              verb={{ label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-source-set" }}
+              verb={{ label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => onOpen(`/client/edit?id=${c.id}` as Href), testID: "client-source-set" }}
               testID="client-source-none"
             />
           ) : null}

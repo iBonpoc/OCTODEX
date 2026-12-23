@@ -1,4 +1,4 @@
-const { objCreate, objSection } = require("../objectScreen.cjs");
+const { objCreate, objSection, openClientInfo, closeClientInfo } = require("../objectScreen.cjs");
 /**
  * e2e 311 — an empty client says what to do (S-42, #882), DS (#2350, the Object template): a client with no address, no task and
  * no estimate, every view, by testID:
@@ -26,7 +26,9 @@ exports.run = async (h) => {
   await h.go(`/client/${CID}?s=properties`);
   // an old address of the properties still opens the client, on «Обзор»
   await tid("client-screen-sections-overview").waitFor({ timeout: 8000 });
+  await openClientInfo(p);
   await tid("client-add-property").waitFor({ timeout: 8000 });
+  await closeClientInfo(p);
   await objCreate(p, "client-screen", "client-create-property");
   await h.sheet().getByPlaceholder("Улица и дом", { exact: true }).waitFor({ timeout: 4000 });
   await h.shot("property-form");

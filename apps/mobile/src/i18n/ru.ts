@@ -7286,6 +7286,8 @@ export const ru = {
   "c5105.paidOn": "Оплачен {when}",
   "c5105.checklist": "чек-лист {n} из {m}",
   "c5105.addVisit": "Запланировать выезд",
+  "c5105.add": "Добавить",
+  "c5105.person": "Контактное лицо",
   "c5105.addAddress": "Адрес",
   "c5105.total": "Сумма {sum}",
   "c5105.dueJob": "{job} · к оплате",

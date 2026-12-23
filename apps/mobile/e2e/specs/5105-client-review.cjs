@@ -74,7 +74,7 @@ exports.run = async (h) => {
   await h.shot("panel");
 
   // D) a visit ahead at «Rental»: «Маршрут» takes its address
-  await tid("client-header-toggle").click();
+  await require("../objectScreen.cjs").closeClientInfo(p);
   await route();
   h.expect(/1815 S Myrtle Ave/.test(await opened()), `the route to the nearest visit: ${await opened()}`);
 

@@ -653,14 +653,17 @@ export function Avatar({ initials, s = component.avatar.md, sub }: { initials: s
 }
 
 /* ---------- MetaTag: a neutral count or fact (not a status — rule 2); its own icon (spec 06 §0a) ---------- */
-export function MetaTag({ label, icon }: { label: string; icon?: IconKey }) {
+/** `field` (#5105, DS §12.13.0): the tag of a record's head — the field's frame `bdField`, so it reads as a thing and not as a word of
+ *  the line; `menu` — «⌄»: a tap on it (the screen's `Press`) opens the tags */
+export function MetaTag({ label, icon, field, menu }: { label: string; icon?: IconKey; field?: boolean; menu?: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: c.bd }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.badge, borderWidth: component.hairline, borderColor: field ? c.bdField : c.bd }}>
       {icon ? <Icon name={icon} s={sizes.iconXs} color={c.mut} /> : null}
-      <T v="caption" w="medium" style={{ color: icon ? c.ink : c.mut }}>
+      <T v="caption" w="medium" numberOfLines={1} style={{ color: icon ? c.ink : c.mut }}>
         {label}
       </T>
+      {menu ? <Icon name="chevronDown" s={sizes.iconXs} color={c.mut} /> : null}
     </View>
   );
 }

@@ -7285,6 +7285,8 @@ export const es: Dict = {
   "c5105.paidOn": "Pagado {when}",
   "c5105.checklist": "lista {n} de {m}",
   "c5105.addVisit": "Programar visita",
+  "c5105.add": "Agregar",
+  "c5105.person": "Persona de contacto",
   "c5105.addAddress": "Dirección",
   "c5105.total": "Total {sum}",
   "c5105.dueJob": "{job} · por pagar",
