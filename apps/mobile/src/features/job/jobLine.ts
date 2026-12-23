@@ -39,7 +39,8 @@ type D = Pick<DB, "jobs" | "cancelledJobs" | "estimates" | "invoices" | "payment
 const invoiceKind = (i: Invoice): JobLineKind =>
   i.kind === "deposit" ? "deposit" : i.kind === "progress" ? "progress" : i.kind === "final" || i.kind === undefined ? "final" : "invoice";
 
-const net = (p: { amountCents: number; refundedCents?: number }) => p.amountCents - (p.refundedCents ?? 0);
+/** what came in with a payment: `amountCents` is already net of its refunds (types.ts Payment), the refund is a step of its own (#5130) */
+const received = (p: { amountCents: number; refundedCents?: number }) => sumCents([p.amountCents, p.refundedCents ?? 0]);
 
 /** the line of one job; `showMoney` false (the tech) — the same steps without any sum */
 export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
@@ -76,7 +77,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
 
   const payments = d.payments.filter((p) => invoiceIds.has(p.invoiceId));
   for (const p of payments) {
-    step({ id: `payment:${p.id}`, kind: "payment", at: p.at, cents: p.amountCents, href: `/receipt/${p.id}` }, true);
+    step({ id: `payment:${p.id}`, kind: "payment", at: p.at, cents: received(p), href: `/receipt/${p.id}` }, true);
     if ((p.refundedCents ?? 0) > 0) {
       step({ id: `refund:${p.id}`, kind: "refund", at: p.at, cents: p.refundedCents, href: `/receipt/${p.id}` }, true);
     }
@@ -113,7 +114,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
 
   const money = showMoney
     ? (() => {
-        const paidCents = sumCents(payments.map(net));
+        const paidCents = sumCents(payments.map((p) => p.amountCents));
         const dueCents = invoicesOwe(invoices);
         return { totalCents: job?.amountCents ?? 0, paidCents, dueCents };
       })()

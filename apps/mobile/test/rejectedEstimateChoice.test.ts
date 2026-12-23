@@ -1,7 +1,7 @@
 /**
  * #2657 (хвост #2478): по карточке отказа «клиент подписал, пока ждали сети» — окно «Сделать копию / Сбросить»
  * (ConfirmDialog, DS Б3). Чистая модель окна и её поведение (источники: docs/notes/review-v2/founder-answers-1.md:467 (В3),
- * estimate-audit/decisions.md:9 (C11), k1-2381-stage0.md §11). Проверка К2 #2674: Б1–Б5 (Б1 решён вариантом D руководителя: у копии «Вернуть» убран).
+ * estimate audit decisions, in git (C11), k1-2381-stage0.md §11). Проверка К2 #2674: Б1–Б5 (Б1 решён вариантом D руководителя: у копии «Вернуть» убран).
  */
 import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";

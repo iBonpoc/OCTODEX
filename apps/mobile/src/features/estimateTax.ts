@@ -2,10 +2,10 @@
  * The estimate's sales tax in the editor (spec 2026-11-12 Р6, #1097): off in every new estimate, once on — one rate typed by
  * hand on the WHOLE amount after the discount (not by kind of line). The pure part: what turning it on or changing the rate does
  * to an OLD unsigned estimate whose tax was set «by kind» (only some groups taxed) — that changes the client's sum, so the person
- * is asked first with «was / will be» — and the rate «as in the last estimate». The money is the engine's (rule 8).
+ * is asked first with «was / will be» — and the standard rate it is turned on with (#5147). The money is the engine's (rule 8).
  */
-import { LINE_GROUPS, taxRatePpm, taxWithRatePpm, type CustomSettings, type TaxSettings } from "@octo/estimating-engine";
-import type { Estimate, EstimateDoc } from "@/data/types";
+import { DEFAULT_TAX_PPM, LINE_GROUPS, taxRatePpm, taxWithRatePpm, type CustomSettings, type TaxSettings } from "@octo/estimating-engine";
+import type { EstimateDoc } from "@/data/types";
 import { optionTotals } from "./estimateDoc";
 
 /** an older document: tax on only some of the kinds of line */
@@ -47,31 +47,17 @@ export function taxChange(doc: EstimateDoc, patch: { enabled?: boolean; ratePpm?
 /**
  * When an estimate was last SAVED: the phone's own mark in the document (`calc_inputs.savedAt`); one saved before the mark existed —
  * when it was sent; the last resort is estimates.updated_at, which the server also moves for a client's view, a signature or the
- * trash (so a client opening an old estimate must not make it «the last»). The server's version rows have no save time of their own.
+ * trash. The server's version rows have no save time of their own.
  */
 export function estimateSavedAt(calcInputs: unknown, sentAt?: string, updatedAt?: string): string | undefined {
   const mark = (calcInputs as { savedAt?: unknown } | null | undefined)?.savedAt;
   return typeof mark === "string" && mark !== "" ? mark : sentAt || updatedAt || undefined;
 }
 
-/** «as in the last estimate»: the rate (ppm) of the estimate SAVED last with the tax on — by the time of its last save (the list's
- *  own order is the order of the ids in the cloud, not of time); not the one being edited; never filled in by itself */
-export function lastTaxRatePpm(estimates: Estimate[], exceptId?: string): number | null {
-  const at = (e: Estimate) => e.savedAt ?? e.sentAt ?? "";
-  const sorted = estimates.map((e, i) => ({ e, i })).sort((x, y) => at(y.e).localeCompare(at(x.e)) || y.i - x.i);
-  for (const { e } of sorted) {
-    const tax = e.doc?.settings.tax;
-    if (e.id === exceptId || !tax?.enabled) continue;
-    const p = taxRatePpm(tax);
-    if (p > 0) return p;
-  }
-  return null;
-}
-
-/** #2456: «%» is pressed — the rate to put in the field at once: the last estimate's, only while the field has no rate yet (a rate
- *  typed before «Выкл.» stays); none known — undefined (the field stays empty; the company has no rate of its own to fall back on) */
-export function prefillTaxRatePpm(current: TaxSettings, last: number | null): number | undefined {
-  return taxRatePpm(current) === 0 && last !== null ? last : undefined;
+/** #2456, #5147: «%» is pressed — the rate to put in the field at once: the standard one, only while this estimate has no rate yet
+ *  (a rate typed before «Выкл.» stays — undefined, nothing to change) */
+export function prefillTaxRatePpm(current: TaxSettings): number | undefined {
+  return taxRatePpm(current) === 0 ? DEFAULT_TAX_PPM : undefined;
 }
 
 /**

@@ -422,7 +422,7 @@ export const WASTE_ON_FT = 10;
 export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
   sealant: { min: 0, max: 6, def: 0, step: 1 },
-  pointsPerTube: { min: 4, max: 20, def: 8, step: 1 },
+  pointsPerTube: { min: 4, max: 20, def: 20, step: 1 },
   // #4334 (the founder 13.12: «~20 саморезов на установку одного downspout — 15 и теряются»)
   dsScrewsPerDs: { min: 4, max: 60, def: 20, step: 1 },
   solderPointsPerLb: { min: 4, max: 20, def: 10, step: 1 },
@@ -615,6 +615,27 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     anchor: u.anchor,
     sealantByColor: u.sealantByColor,
   };
+}
+
+/** the first version of the parts rule with the founder's 16.11 norms (#5149) */
+export const NORMS_5149 = 15;
+/** the default norms before it: fasteners and sealant points a joint, points a tube */
+const NORMS_BEFORE_5149 = {
+  joints: {
+    endcap: { rivets: 2, sealant: 1 }, outlet: { rivets: 4, sealant: 1 }, section: { rivets: 4, sealant: 2 },
+    corner_cut: { rivets: 5, sealant: 2 }, corner_strip: { rivets: 5, sealant: 2 }, corner_prefab: { rivets: 5, sealant: 2 },
+  },
+  pointsPerTube: 8,
+};
+/**
+ * #5149: the engine's rules for a document whose lines an older version wrote (a signed estimate's «Materials» in its invoices): the norms
+ * are what they were then — a finished estimate and its invoices never change by themselves. The company's own saved numbers win, as ever.
+ */
+export function rulesOfVersion(raw: unknown, version: unknown): GutterRulesOverride {
+  if (Number(version) >= NORMS_5149) return toRulesOverride(raw);
+  const use = obj(obj(raw).use), own = obj(use.joints);
+  const joints = { ...own, ...Object.fromEntries(Object.entries(NORMS_BEFORE_5149.joints).map(([k, j]) => [k, { ...j, ...obj(own[k]) }])) };
+  return { ...toRulesOverride({ ...obj(raw), use: { ...use, joints, pointsPerTube: use.pointsPerTube ?? NORMS_BEFORE_5149.pointsPerTube } }), bentDsSealant: 0 };
 }
 
 /**

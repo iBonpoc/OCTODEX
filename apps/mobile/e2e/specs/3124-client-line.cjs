@@ -50,6 +50,23 @@ exports.run = async (h) => {
   await settle(p);
   await h.shot(2);
 
+  // #5130: $42 of the $342 deposit went back — the payment is kept net of it (as the refund writes it): «Оплачено» loses it once
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const j1 = new Set(raw.db.invoices.filter((i) => i.jobId === "j1" && i.status !== "void").map((i) => i.id));
+  const paid = raw.db.payments.filter((x) => j1.has(x.invoiceId)).reduce((n, x) => n + x.amountCents, 0);
+  const one = raw.db.payments.find((x) => j1.has(x.invoiceId) && x.amountCents > 4200);
+  h.expect(!!one, "the demo's job j1 has a payment");
+  const came = one.amountCents;
+  Object.assign(one, { amountCents: came - 4200, refundedCents: 4200 });
+  await h.seed("octo.db.v5", raw);
+  await h.go("/job/j1");
+  await vis("job-line-money").waitFor({ timeout: 8000 });
+  const usd = (c) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  h.expect((await vis("job-line-money").innerText()).includes(`Оплачено ${usd(paid - 4200)} из`), `the refund is taken off once: ${await vis("job-line-money").innerText()}`);
+  h.expect((await vis(`line-step-payment-${one.id}`).innerText()).includes(usd(came)), "the payment's step says what came");
+  h.expect((await vis(`line-step-refund-${one.id}`).innerText()).includes("$42.00"), "the refund is a step of its own");
+  await h.shot("refund");
+
   // «‹» back to the client (a phone: `hdr-back`; from 820 the trail's crumb of the client), still the line
   await p.locator('[data-testid="hdr-back"], [data-testid="crumb-/client/c1"]').locator("visible=true").first().click();
   await p.waitForURL(/\/client\/c1/);
