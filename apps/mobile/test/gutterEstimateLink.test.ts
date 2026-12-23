@@ -25,7 +25,7 @@ import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, Estimate, EstimateDoc } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
 import { gutterData, guttersOps, K, putMeasurement, withGutterData } from "../src/modules/gutters/data";
-import { clientLangOf, docWithLines, estimateAction, estimateOfMeasurement, makeEstimate, ofMeasurement, type MakeResult } from "../src/modules/gutters/estimateLink";
+import { clientLangOf, docWithLines, estimateAction, estimateOfMeasurement, leadToAsk, makeEstimate, ofMeasurement, type MakeResult } from "../src/modules/gutters/estimateLink";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { laborRows, materialRows, missingItems, partName, sampleJob } from "../src/modules/gutters/prices";
 import type { MeasurementRow } from "../src/modules/gutters/canvas/model";
@@ -122,6 +122,14 @@ describe("another measurement in the same estimate (review M8b №5)", () => {
 });
 
 describe("makeEstimate — through the core's store", () => {
+  it("leadToAsk (#4841): the question comes only for a new estimate of a lead without a client", () => {
+    const L = (x: object = {}) => ({ id: "l1", ...x }) as never;
+    const m = { id: "m1", leadId: "l1", propertyId: null };
+    expect(leadToAsk({ leads: [L()], estimates: [] }, m)).toBe("l1");
+    expect(leadToAsk({ leads: [L({ customerId: "a" })], estimates: [] }, m)).toBeNull();
+    expect(leadToAsk({ leads: [L()], estimates: [{ id: "e", leadId: "l1", status: "draft" }] as never }, m)).toBeNull();
+    expect(leadToAsk({ leads: [L()], estimates: [] }, { ...m, leadId: null })).toBeNull();
+  });
   const harness = (db: DB, active = true) => {
     const sent: { kind: string; payload: Record<string, unknown> }[] = [];
     const saved: { id: string; customerId: string; propertyId: string; title?: string; doc: EstimateDoc; leadId?: string }[] = [];

@@ -16,6 +16,7 @@ import { MonthArrows, MonthPick, useMonthHead } from "@/ui/dayStrip";
 import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimeStack, TimerLine, TonePill } from "@/ui/figures";
 import { GroupHead, GroupRow, GroupRowBody, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
+import { QueueCard } from "@/ui/queueCard";
 import { FitTitle, HeadStatus } from "@/ui/templates/screenHeader";
 import { ViewTabs } from "@/ui/viewTabs";
 import { IconRow } from "@/ui/iconRow";
@@ -152,6 +153,18 @@ export function PartsVisual() {
         trioLook="plain"
         trioLine={{ caption: t("cn.owedToClient"), value: "$500" }}
         onPress={said("Bathroom remodel")}
+      />
+      {/* #5124 «Очередь дел»: a strip of low cards, the next one's edge shows */}
+      <QueueCard
+        testID="showcase-vis-queue"
+        title={t("ds.tpl.attention")}
+        all={{ label: t("home5124.allUrgent", { n: 2, u: 1 }), onPress: said(t("ds.tpl.all")) }}
+        more={t("home5124.all", { n: 2 })}
+        of={(i, n) => t("triage.of", { i, n })}
+        items={[
+          { id: "a", urgent: "bad", status: { status: "bad", label: t("st.overdue") }, name: "David Kim", line: "Kitchen faucet", a11y: "David Kim", onPress: said(t("ds.tpl.all")), main: { label: t("inbox.reply"), onPress: said(t("inbox.reply")), testID: "showcase-vis-queue-reply" } },
+          { id: "b", status: { status: "bad", label: t("st.overdue") }, name: "Linda Alvarez", line: "$412", a11y: "Linda Alvarez", onPress: said(t("ds.tpl.all")), main: { label: t("triage.remind"), onPress: said(t("triage.remind")), testID: "showcase-vis-queue-remind" } },
+        ]}
       />
       <ListGroup bare title={t("ds.tpl.attention")} all={{ label: t("ds.tpl.all"), onPress: said(t("ds.tpl.all")) }} testID="showcase-vis-group-bare">
         <StatGrid>

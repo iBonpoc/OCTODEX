@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { urgentFirst, visitUrgency } from "@/features/urgency";
+import { visitUrgency } from "@/features/urgency";
 import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
@@ -7,6 +7,7 @@ import { visitDueCents } from "@/features/visitDue";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { daysSince, isAssigned, isOpenVisit, visitEnd } from "@/features/schedule";
 import { useStore } from "@/data/store";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { usePersistentState } from "@/data/persist";
 import { awaitingCounts, funnelShare, periodNumbers, prevReceivedCents, receivedBuckets, receivedIndex, receivedSoFar, type Bucket, type Period, type ReceivedIndex } from "@/features/metrics";
 import { todayKey } from "@/features/calendar";
@@ -15,24 +16,23 @@ import { plateHalves, problemSummary, quietStatuses } from "@/features/planSlots
 import { timeLead } from "@/features/planFeed";
 import { Columns } from "@/ui/charts";
 import { useI18n } from "@/i18n";
-import { useTheme } from "@/theme/ThemeProvider";
-import { attentionHref, buildAttention } from "@/features/attention";
-import { waitParams } from "@/features/shortTime";
-import { startsIn, useAttentionNow, useEnRoute, useHomeHeader } from "@/features/AttentionCards";
+import { buildAttention } from "@/features/attention";
+import { HomeQueue } from "@/features/HomeQueue";
+import { QUEUE_GRID_MAX } from "@/ui/queueCard";
+import { startsIn, useEnRoute, useHomeHeader } from "@/features/AttentionCards";
 import { todayVisits, visitStatus } from "@/features/visits";
 import { plainScheduled } from "@/features/visitStatus";
 import { crewNow } from "@/features/crewList";
-import { roadShort, visitWho, waitShort } from "@/features/shortTime";
+import { roadShort, visitWho } from "@/features/shortTime";
 import { visitContext } from "@/data/selectors";
 import { useTick } from "@/features/sheets";
-import { CompanySetupCard, FirstStepsCard } from "@/features/SetupCards";
+import { SetupBlock } from "@/features/SetupCards";
 import { Segmented } from "@/ui/controls";
 import { Collapsible } from "@/ui/collapsible";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { mapsUrl } from "@/ui/listCardLayout";
-import type { NowCardProps } from "@/ui/nowCard";
+import { NowCard, type NowCardProps } from "@/ui/nowCard";
 import { Icon, T } from "@/ui/primitives";
-import { StatGrid, StatTile } from "@/ui/statTile";
 import { Card, RowView } from "@/ui/surfaces";
 import { OverviewScreen } from "@/ui/templates";
 import type { Visit } from "@/data/types";
@@ -99,12 +99,11 @@ function Received({ period, idx }: { period: Period; idx: ReceivedIndex }) {
 const CREW_MAX = 6;
 
 /**
- * «Главная» of the office — template «Обзор» (BUILD-SPEC §2.1, DS §12.11 №1, LAYOUT-RULES §3).
- * Работа экрана: что мне делать сейчас — следующий выезд и что горит.
- * The greeting with search · bell · profile and «＋» → «Дальше» (the NowCard, the ONE main button: «В пути» on my own visit,
- * «Открыть выезд» on a crew's, the first verb of «Требует действия» when the day is over) → «Требует действия» (≤ 3, «Все ›»)
- * → the tiles 2×2 (each opens its filtered list) → «Сегодня у бригад» (rows of the day, «Назначить» on a visit with no tech)
- * → «Подробнее» (folded: the period, «Получено» with columns, the funnel) → the setup of a new company.
+ * «Главная» of the office — template «Обзор» (BUILD-SPEC §2.1, DS §12.11 №1, §12.12; #5124).
+ * Работа экрана: что мне делать сейчас — самое срочное дело и что у бригад.
+ * «Требует действия» (a strip of low cards, paged sideways; none — the next visit) → «Сегодня у бригад» → «Деньги» (one frame, zero rows
+ * not drawn) → «Подробнее» (folded: the period, «Получено» with columns, the funnel) → «Настройка · осталось N» (first for a new
+ * company with nothing to do). Desktop: two columns, the crews on the right, three cards side by side.
  */
 export default function Today() {
   useTick();
@@ -113,6 +112,8 @@ export default function Today() {
   const helpAttention = useHelp("homeAttention");
   const helpCrews = useHelp("homeCrews");
   const { db, role, rejectedOps, mode } = useStore();
+  const { device } = useDevice();
+  const desktop = device === "desktop";
   const header = useHomeHeader();
   const [period, setPeriod] = usePersistentState<Period>("octo.todayPeriod.v1", "today");
   const [details, setDetails] = usePersistentState<boolean>("octo.todayDetails.v1", false);
@@ -121,16 +122,14 @@ export default function Today() {
   const zone = getZone();
   const n = useMemo(() => periodNumbers(db, period, today), [db, period, today]);
   const idx = useMemo(() => receivedIndex(db.payments, zone), [db.payments, zone]);
-  // a money change the server refused is first here too (docs/specs/23 §3)
+  // one list with «Все» (/triage): the same reasons, order and number; a refused money change is first (docs/specs/23 §3)
   const attention = buildAttention(db, role, undefined, { rejected: rejectedOps, mode });
-  const att = useAttentionNow(attention);
   const aw = awaitingCounts(db);
   const got = receivedSoFar(idx, "today", today);
-  const leadsWaiting = attention.filter((x) => x.kind === "lead");
-  // a refused money change is never only a tile away (docs/specs/23 §3, rule 6): its own row above the tiles until it is sorted out
-  const refused = attention.filter((x) => x.kind === "rejected");
-  const longest = Math.max(0, ...leadsWaiting.map((x) => Number(x.params.m) || 0));
-  const estWaiting = db.estimates.filter((e) => e.status === "sent").length;
+  // another salesman's deal (#4986) has no sum here — not counted, not added
+  const sentEstimates = db.estimates.filter((e) => e.status === "sent" && !e.moneyHidden);
+  const estCents = sentEstimates.reduce((s, e) => s + e.totalCents, 0);
+  const estDays = Math.max(0, ...sentEstimates.map((e) => daysSince(e.sentAt) ?? 0));
 
   // «Дальше»: the next visit of the day; the running ones are in «Сегодня у бригад»
   const day = todayVisits(db);
@@ -140,36 +139,9 @@ export default function Today() {
   const { current, next } = crewNow(day.filter((x) => isOpenVisit(x) && !(x.step === "scheduled" && Date.parse(visitEnd(x)) <= nowMs)));
   const v: Visit | undefined = next ?? current;
   const enRoute = useEnRoute(v);
-  // #4894: the office's «Сейчас» is the urgent thing first (a lead waiting 15+ min, a late visit); a tech's — their own visit
-  // my own visits: their lateness is my card's frame and «В пути», not an urgent «Позвонить клиенту» (owner-operator)
-  const ownIds = new Set(db.visits.filter((x) => isAssigned(x, db.me)).map((x) => x.id));
-  const urgent = urgentFirst(att.lines, role, ownIds);
+  // nothing to act on — the nearest visit of the day stands where the queue was
   const nextCard = ((): Omit<NowCardProps, "testID"> => {
-    if (urgent?.line.verb) {
-      const x = urgent.line;
-      return {
-        urgent: urgent.urgency,
-        kicker: t("home.now.urgent"),
-        status: { status: x.status, label: x.chip },
-        title: x.name,
-        // the chip already says the reason; the line stays only when there are more reasons (`· 2 причины`)
-        sub: x.reason === x.chip ? undefined : x.reason,
-        main: { label: t("proto.home.verbFor", { verb: x.verb!.label, name: x.name.split(/\s+/)[0] ?? "" }), onPress: x.verb!.onPress, testID: "home-main-verb" },
-      };
-    }
-    if (!v) {
-      // the day has no more visits: the first of «Требует действия» is the step («Ответить Kevin»)
-      const first = att.lines.find((x) => x.verb);
-      if (first?.verb)
-        return {
-          kicker: t("todayR.next"),
-          status: { status: first.status, label: first.chip },
-          title: first.name,
-          sub: first.reason,
-          main: { label: t("proto.home.verbFor", { verb: first.verb.label, name: first.name.split(/\s+/)[0] ?? "" }), onPress: first.verb.onPress, testID: "home-main-verb" },
-        };
-      return { kicker: t("todayR.next"), empty: t("todayR.noVisits") };
-    }
+    if (!v) return { kicker: t("todayR.next"), empty: t("todayR.noVisits") };
     const { customer, property, job } = visitContext(db, v);
     const running = v.step !== "scheduled";
     const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
@@ -222,7 +194,15 @@ export default function Today() {
 
   // «Сегодня у бригад» (DS макет 1): a card per visit — the hour in the square 40, the client 15/700, «работа · мастер» 12, a pill on the
   // right; a problem (late, missed, no tech) is a pill on its FIRST row only, the others say it as a quiet word (audit 12 §2.3)
+  // while the queue holds the card, my own step keeps «В пути» on its row (#4894): the visit I am late for, else my next one;
+  // never cut by CREW_MAX. On the desktop a late visit standing in the card or its rows has the verb there already
+  const lateAt = attention.findIndex((x) => x.kind === "late" && day.some((d) => d.id === x.refId && d.step === "scheduled" && isAssigned(d, db.me)));
+  const lateMine = lateAt < 0 ? undefined : day.find((d) => d.id === attention[lateAt]!.refId);
+  const mineNext = lateMine ?? (v?.step === "scheduled" && isAssigned(v, db.me) ? v : undefined);
+  const ownNext = attention.length && !(desktop && lateMine && lateAt < QUEUE_GRID_MAX) ? mineNext : undefined;
+  const ownRoute = useEnRoute(ownNext);
   const crew = day.slice(0, CREW_MAX);
+  if (ownNext && !crew.includes(ownNext)) crew.push(ownNext);
   const crewSt = crew.map((x) => {
     const free = !(x.assigneeIds ?? (x.techId ? [x.techId] : [])).some((id) => db.members.some((m) => m.id === id));
     if (free) return { status: "warn" as const, label: t("proto.home.noTech"), kind: null };
@@ -249,42 +229,65 @@ export default function Today() {
         wrap
         lead={x.allDay ? { icon: "calendar" } : { time: timeLead(time(x.start)).top, sub: timeLead(time(x.start)).bottom || undefined }}
         title={name}
+        subtitleLines={2}
         // #2363 F24: «работа · мастер» — the tech never stands alone on the second line (no-break spaces around «·»)
         subtitle={[job?.title?.split(":")[0]?.trim() ?? t("st.inspection"), techs].filter(Boolean).join("\u00a0·\u00a0")}
         status={odd ? { status: s.status, label: s.label } : undefined}
         // #4763 (design review 19.12): the status stands in the row's last line, as on the client's «Впереди» — the name and the line keep the width
         statusBelow
+        verb={x === ownNext ? { label: t("proto.visit.enRoute"), onPress: ownRoute.go, testID: "home-next-en-route", a11y: `${t("proto.visit.enRoute")} · ${name}` } : undefined}
         onPress={() => router.push(`/visit/${x.id}`)}
       />
     );
   });
   void crewShown;
   void sum;
-  // #4894 (lead 20.12): the urgent card took «Сейчас», so a person with their OWN next visit still has the day's main step: a quiet
-  // row «Следующий выезд» with «В пути» right under it (the card's one yellow button stays the urgent step)
-  // it is the SAME visit the card would show without urgency (`v`, the one `crewNow` picks), when it is mine and not started;
-  // my own late visit never gets here: it is not urgent for me (`urgentFirst` own), so the card stays it
-  const ownNext = urgent && v?.step === "scheduled" && isAssigned(v, db.me) ? v : undefined;
-  const ownNextRow = ownNext
-    ? (() => {
-        const { customer, job } = visitContext(db, ownNext);
-        return (
-          <ListGroup testID="today-own-next">
-            <GroupRow
-              testID="home-own-next"
-              title={customer?.name ?? db.leads.find((l) => l.id === ownNext.leadId)?.name ?? "—"}
-              subtitle={[t("home.now.nextVisit"), ownNext.allDay ? t("plan5.allDay") : time(ownNext.start), job?.title.split(":")[0]?.trim()].filter(Boolean).join("\u00a0·\u00a0")}
-              subtitleLines={2}
-              wrap
-              verb={{ label: t("proto.visit.enRoute"), onPress: enRoute.go, testID: "home-next-en-route", a11y: `${t("proto.visit.enRoute")} · ${customer?.name ?? ""}` }}
-              onPress={() => router.push(`/visit/${ownNext.id}`)}
-            />
-          </ListGroup>
-        );
-      })()
-    : null;
-  // «Сметы ждут · до 6 дн»: the longest wait of a sent estimate
-  const estDays = Math.max(0, ...db.estimates.filter((e) => e.status === "sent").map((e) => daysSince(e.sentAt) ?? 0));
+  const moneyRows = [
+    n.awaitingCents > 0 ? (
+      <GroupRow
+        key="owed"
+        testID="money-owed"
+        chevron
+        title={t("proto.home.tile.owed")}
+        value={moneyWhole(n.awaitingCents)}
+        status={aw.overdue ? { status: "bad", label: tn("px1.tile.overdueN", aw.overdue) } : undefined}
+        onPress={() => router.push("/invoice?f=owed")}
+      />
+    ) : null,
+    sentEstimates.length ? (
+      <GroupRow
+        key="estimates"
+        testID="money-estimates"
+        chevron
+        title={t("proto.home.tile.estimates")}
+        subtitle={[tn("home5124.estN", sentEstimates.length), estDays ? t("home5124.longest", { n: estDays }) : ""].filter(Boolean).join(" · ")}
+        value={moneyWhole(estCents)}
+        onPress={() => router.push("/estimates")}
+      />
+    ) : null,
+    got.cents > 0 ? (
+      <GroupRow
+        key="received"
+        testID="money-received"
+        chevron
+        title={t("proto.home.tile.received")}
+        subtitle={tn("px1.payN", got.count)}
+        value={moneyWhole(got.cents)}
+        onPress={() => router.push("/figures/received?period=today")}
+      />
+    ) : null,
+  ];
+  const crews = (
+    <ListGroup title={t("proto.home.crews")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} separate help={helpCrews} testID="today-crews">
+      {crewRows.length ? (
+        crewRows
+      ) : desktop ? (
+        // rule 33: the right column is never an empty hole
+        <GroupRow testID="crew-none" chevron title={t("home5124.noCrews")} onPress={() => router.push("/plan")} />
+      ) : null}
+    </ListGroup>
+  );
+  const newCompany = !db.estimates.length && !db.jobs.length && !attention.length;
 
   return (
     <OverviewScreen
@@ -295,35 +298,13 @@ export default function Today() {
       headerIcons={header.icons}
       create={header.create}
       onCreate={header.onCreate}
-      next={nextCard}
+      aside={crews}
     >
-      {/* v2 макет 1: «Требует действия» is the 2 × 2 tiles (the rows of the queue are «Все ›» — Triage); each opens exactly the records
-          it counts (founder 05.11); a zero tile is not drawn; none is yellow — the Home's one yellow is the «Сейчас» step («В пути», or the urgent step — #4894) */}
-      {ownNextRow}
-      {refused.length ? (
-        <ListGroup testID="today-refused">
-          {refused.map((it) => (
-            <GroupRow
-              key={it.id}
-              testID={`home-${it.id}`}
-              title={t(it.label, waitParams(it.params, t))}
-              status={{ status: it.status, label: t(it.chip, waitParams(it.params, t)) }}
-              lead={{ icon: "alert" }}
-              onPress={() => router.push(attentionHref(it))}
-            />
-          ))}
-        </ListGroup>
-      ) : null}
-      <ListGroup title={t("todayR.action")} all={attention.length ? { label: t("todayR.all"), onPress: () => router.push("/triage"), testID: "home-attention-all" } : undefined} bare help={helpAttention} testID="today-attention">
-        <StatGrid testID="today-tiles">
-          <StatTile testID="tile-leads" icon="leads" dense label={t("proto.home.tile.leads")} value={leadsWaiting.length} unit={longest ? t("px1.tile.leadsWait", { m: waitShort(longest, t) }) : undefined} onPress={() => router.push("/leads")} />
-          <StatTile testID="tile-estimates" icon="doc" dense label={t("px1.tile.estimates")} value={estWaiting} unit={estDays ? t("px1.tile.estDays", { n: estDays }) : undefined} onPress={() => router.push("/estimates")} />
-          <StatTile testID="tile-owed" icon="dollar" dense label={t("proto.home.tile.owed")} value={moneyWhole(n.awaitingCents)} unit={aw.overdue ? tn("px1.tile.overdueN", aw.overdue) : undefined} unitTone="bad" onPress={() => router.push("/invoice?f=owed")} />
-          <StatTile testID="tile-received" icon="trend" dense label={t("proto.home.tile.received")} value={moneyWhole(got.cents)} unit={got.count ? tn("px1.payN", got.count) : undefined} onPress={() => router.push("/figures/received?period=today")} />
-        </StatGrid>
-      </ListGroup>
-      <ListGroup title={t("proto.home.crews")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} separate help={helpCrews} testID="today-crews">
-        {crewRows}
+      {newCompany ? <SetupBlock /> : null}
+      {attention.length ? <HomeQueue items={attention} help={helpAttention} grid={desktop} /> : desktop && !v ? null : <NowCard {...nextCard} testID="today-next" />}
+      {desktop ? null : crews}
+      <ListGroup title={t("home5124.money")} testID="today-money">
+        {moneyRows}
       </ListGroup>
       {/* the chart and the funnel are details (П9): folded by default, the choice is kept */}
       <Collapsible testID="today-details" title={t("todayR.details")} open={details} onToggle={setDetails}>
@@ -358,10 +339,9 @@ export default function Today() {
           </ListGroup>
         </View>
       </Collapsible>
-      <CompanySetupCard />
-      <FirstStepsCard />
-      {att.sheets}
+      {newCompany ? null : <SetupBlock />}
       {enRoute.sheet}
+      {ownRoute.sheet}
     </OverviewScreen>
   );
 }

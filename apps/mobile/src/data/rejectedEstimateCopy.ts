@@ -6,7 +6,9 @@
  * Pure: test/rejectedEstimateCopy.test.ts.
  */
 import { reIdDoc } from "@/features/estimateDoc";
-import type { EstimateDoc, ID } from "./types";
+import { joinAddress } from "@/features/addressLine";
+import { canServe } from "@/features/clients";
+import type { DB, EstimateDoc, ID } from "./types";
 
 export interface RejectedEstimateEdit {
   title: string;
@@ -18,6 +20,24 @@ export interface RejectedEstimateEdit {
   doc: EstimateDoc;
   /** line id → its cost, as the op sent it */
   costs?: Record<string, number>;
+}
+
+/**
+ * #5152: where the copy of a refused estimate goes. The lead has a client on the server — only to him (never his lead's estimate at another
+ * client); no client — to the edits' own (merged — the card that is kept). The address: the edits' own, else the lead's, else the client's
+ * first — the window names it. No such client, no address, or «не обслуживаем» — null: the edits stay on the card until there is one.
+ */
+export function copyPlaceOf(db: Pick<DB, "customers" | "properties" | "leads">, edit: Pick<RejectedEstimateEdit, "customerId" | "propertyId" | "leadId">): { customerId: ID; propertyId: ID; name: string; address: string } | null {
+  const live = (id: ID | undefined, left = 5): DB["customers"][number] | undefined => {
+    const c = id ? db.customers.find((x) => x.id === id) : undefined;
+    return c?.mergedIntoId && left > 0 ? live(c.mergedIntoId, left - 1) : c;
+  };
+  const lead = db.leads.find((l) => l.id === edit.leadId);
+  const c = live(lead?.customerId ?? edit.customerId);
+  if (!c || !canServe(db, c.id)) return null;
+  const mine = db.properties.filter((p) => p.customerId === c.id);
+  const p = mine.find((x) => x.id === edit.propertyId) ?? mine.find((x) => x.id === lead?.propertyId) ?? mine[0];
+  return p ? { customerId: c.id, propertyId: p.id, name: c.name, address: joinAddress(p.address, p.place?.city || p.city.split(",")[0]) ?? "" } : null;
 }
 
 export function copyOfRejectedEstimate(edit: RejectedEstimateEdit, newId: () => string): Omit<RejectedEstimateEdit, "costs"> {

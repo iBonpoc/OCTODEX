@@ -4,7 +4,7 @@
  * plan (A, B, C …), the downspouts. Pure; quantities are the estimate's (the engine's parts), not counted here. Nothing is invented: what the measurement does not say is
  * `undefined` here and «TBD» / «VERIFY» on the sheet.
  */
-import { bendOf, defaultElbowsFor, dsStoryOf, defaultOffsetsFor, fieldBendOf, resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
+import { bendOf, defaultElbowsFor, dsStoryOf, defaultOffsetsFor, fieldBendOf, resolveGutterRules, typedHeightIn, type GutterRulesOverride } from "@octo/estimating-engine";
 import { capSide, cornerChoiceOf, findCorners, houseSides, runEnds, runLengthIn, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../../geometry";
 import { deg1 } from "../../canvas/cornerAngle";
 
@@ -166,7 +166,7 @@ export function shopModel(d0: Drawing, storyFt?: number, corner: CornerChoice["m
     const seg = all.find((s) => s.id === x.runId)!;
     const along = Math.min(seg.lengthIn, Math.max(0, seg.forward ? x.atIn : seg.lengthIn - x.atIn));
     const t = along / (seg.lengthIn || 1);
-    const drop = x.heightIn ?? (storyFt ? seg.story * storyFt * 12 : undefined);
+    const drop = typedHeightIn(x) ?? (storyFt ? seg.story * storyFt * 12 : undefined);
     const at: P = [seg.a[0] + (seg.b[0] - seg.a[0]) * t, seg.a[1] + (seg.b[1] - seg.a[1]) * t];
     const fromEndIn = Math.min(along, seg.lengthIn - along);
     if (x.outletOnly) {
@@ -175,7 +175,7 @@ export function shopModel(d0: Drawing, storyFt?: number, corner: CornerChoice["m
     }
     if (x.chain) {
       const n = ++pipes;
-      const len = x.heightIn ?? (storyFt ? dsStoryOf(x, seg.story) * storyFt * 12 : undefined);
+      const len = typedHeightIn(x) ?? (storyFt ? dsStoryOf(x, seg.story) * storyFt * 12 : undefined);
       return { n, tag: `DS${n}`, seg, at, fromEndIn, size: "", chain: true, elbows: [], offsets: [], ...(len !== undefined ? { dropIn: len } : {}) };
     }
     const n = ++pipes;

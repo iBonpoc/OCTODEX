@@ -52,11 +52,10 @@ describe("the summary chip", () => {
   });
 });
 
-describe("the pipes in feet: sticks × the stick's length", () => {
-  it("two sticks of 120″: 20 ft; a stick of 96″ (8 ft): 8 ft each", () => {
-    const p = (qty: string, stickIn: string) => ({ key: "dsstick.rect.2x3.x", qty, attrs: { stickIn } });
-    expect(pipeFeet([p("2", "120")])).toBe(20);
-    expect(pipeFeet([p("3", "96")])).toBe(24);
+describe("the downspouts in feet: the estimate's lines (#5149)", () => {
+  it("the estimate's feet, whatever the sticks: 40 ft of 20 ft sticks — 40, not 80", () => {
+    expect(pipeFeet([{ key: "ds.rect.2x3.aluminum.white", qty: "40", attrs: {} }, { key: "dsstick.rect.2x3.aluminum.white", qty: "4", attrs: { stickIn: "240" } }])).toBe(40);
+    expect(pipeFeet([{ key: "ds.rect.2x3.aluminum.white", qty: "20", attrs: {} }, { key: "ds.round.3.aluminum.white", qty: "10", attrs: {} }])).toBe(30);
     expect(pipeFeet([{ key: "gutter.k.5", qty: "40", attrs: {} }])).toBe(0);
   });
 });

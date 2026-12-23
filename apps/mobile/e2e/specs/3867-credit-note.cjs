@@ -3,7 +3,7 @@
  * - the office takes off more than is left to bill on demo j1 ($3,420.00, its deposit $342.00 paid): the sheet does not refuse —
  *   over the step «Клиенту причитается $22.00 — после одобрения выберете…»; approved, the job's sum $320.00, CN $22.00 waits,
  *   and once the approval's toast is gone the choice «Вернуть или зачесть» opens by itself (closed here — chosen later);
- * - the job's overview shows the credit note; «Требует внимания» has «Переплата … — вернуть или зачесть?»; the client's
+ * - the job's overview shows the credit note; «Требует действия» has «Переплата … — вернуть или зачесть?»; the client's
  *   «Деньги» — its row; the deposit's receipt «Вернуть» leads into the credit note (never a second refund — С19.j);
  * - the card: «Вернуть или зачесть» → «Вернуть» by the deposit's payment → the confirmation → done: the note closed, the
  *   deposit still paid (С19.b), its card says «Закрыта»;
@@ -57,10 +57,10 @@ exports.run = async (h) => {
   h.expect((await tid(`job-ov-cn-${note.id}`).innerText()).includes(note.number), "the job shows the credit note");
   await h.shot("job");
 
-  // «Требует внимания» (triage): its card
+  // «Требует действия» (triage): its card
   await h.go("/triage");
   const card = () => p.waitForFunction((num) => document.body.innerText.includes(`Переплата ${num}`), note.number, { timeout: 8000 });
-  h.expect(await waited(card()), "«Требует внимания»: «Переплата CN-… — вернуть или зачесть?»");
+  h.expect(await waited(card()), "«Требует действия»: «Переплата CN-… — вернуть или зачесть?»");
 
   // the client's «Деньги»: its row
   await h.go("/client/c1?tab=money");

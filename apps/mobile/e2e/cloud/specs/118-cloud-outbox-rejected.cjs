@@ -3,7 +3,7 @@
  * decision of the director 07.11; rule 6). The server's answer is replaced in the browser (page.route), the rest is the
  * real stack: an expense queued with four refusals already gets its fifth (403 / 42501) → it leaves the outbox, and
  * - «Профиль и аккаунт» shows the card «Расход не записан на сервере» (our own words, not the server's English text);
- * - «Требует внимания» has it first in «Разобрать» (by testID) and on «Главная»; «Открыть» opens the record;
+ * - «Требует действия» has it first in «Разобрать» (by testID) and on «Главная»; «Открыть» opens the record;
  * - «Понятно» in «Разобрать» takes it away from both.
  */
 const { waited } = require("../../sheet.cjs");
@@ -52,12 +52,12 @@ exports.run = async (h, { seed }) => {
   h.expect((await p.getByTestId("triage-top-rej-q-rej").count()) > 0, "«Разобрать»: the refused expense is the top card");
   await h.shot("triage");
 
-  // «Главная»: in «Требует внимания» too
+  // «Главная»: in «Требует действия» too
   await h.go("/today");
-  // DS (#2350): the Home's «Требует действия» is tiles; a refused change keeps its own row above them (testID, rule 19)
-  const homeRow = p.getByTestId("home-rej-q-rej").locator("visible=true").first();
-  await homeRow.waitFor({ timeout: 10000 });
-  h.expect(/Расход не записан на сервере/.test(await homeRow.innerText()), "«Главная»: the refused expense has its row");
+  // #5124: the Home's «Требует действия» is one card at a time — a refused money change is the first
+  const homeCard = p.getByTestId("today-queue-card").locator("visible=true").first();
+  await homeCard.waitFor({ timeout: 10000 });
+  h.expect(/Расход не записан на сервере/.test(await homeCard.innerText()), "«Главная»: the refused expense is the first card");
 
   // «Открыть» on the top card of «Разобрать»: the record it was about (an expense without a job — the profile, where
   // its card is); the page changes, so the press is seen
