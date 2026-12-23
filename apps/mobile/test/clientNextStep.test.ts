@@ -7,7 +7,7 @@ const est = (id: string, status: Estimate["status"], o: Partial<Estimate> = {}):
   ({ id, status, customerId: "c", propertyId: "p", title: id, totalCents: 100_000, ...o }) as Estimate;
 const job = (id: string, o: Partial<Job> = {}): Job => ({ id, propertyId: "p", title: id, status: "scheduled", amountCents: 100_000, ...o }) as Job;
 const inv = (id: string, o: Partial<Invoice> = {}): Invoice => ({ id, customerId: "c", jobId: "j1", totalCents: 50_000, paidCents: 0, dueDate: "2026-12-01", ...o }) as Invoice;
-const base = { estimates: [] as Estimate[], jobs: [] as Job[], invoices: [] as Invoice[], role: "director" as const, newEstimateHref: "/estimate/new?customerId=c" };
+const base = { estimates: [] as Estimate[], jobs: [] as Job[], invoices: [] as Invoice[], creditNotes: [], role: "director" as const, newEstimateHref: "/estimate/new?customerId=c" };
 
 describe("the next step along the chain", () => {
   it("no estimate → «Новая смета» (the «＋» address of this client)", () => expect(clientNextStep(base)).toEqual({ kind: "estimate", href: base.newEstimateHref }));

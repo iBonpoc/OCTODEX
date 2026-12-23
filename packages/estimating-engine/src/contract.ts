@@ -148,6 +148,8 @@ export function canIssue(contractCents: number, invoices: InvoiceLike[], amountC
  * orders, server jobs.co_total_cents / co_tax_cents). An estimate without tax had invoices of tax 0 rightly: when the tax
  * comes with a change order, the invoice that bills the rest takes it all (the change order's own tax), not a share.
  * Without `base` — the contract itself (no change orders).
+ * #5074: `credited` — Σ the job's credit notes and their tax: they bill the job back, so «the rest» and the tax left are
+ * counted net of them, as the server.
  */
 export function invoiceTaxShare(
   contractCents: number,
@@ -155,11 +157,12 @@ export function invoiceTaxShare(
   invoices: (InvoiceLike & { taxCents?: number })[],
   amountCents: number,
   base?: { contractCents: number; taxCents: number },
+  credited: { cents: number; taxCents: number } = { cents: 0, taxCents: 0 },
 ): number {
   if (!(contractCents > 0) || !(contractTaxCents > 0) || !(amountCents > 0)) return 0;
   const live = invoices.filter((i) => !i.void);
-  const invoiced = live.reduce((s, i) => s + i.totalCents, 0);
-  const left = Math.max(0, contractTaxCents - live.reduce((s, i) => s + (i.taxCents ?? 0), 0));
+  const invoiced = live.reduce((s, i) => s + i.totalCents, 0) - Math.max(0, credited.cents);
+  const left = Math.max(0, contractTaxCents - live.reduce((s, i) => s + (i.taxCents ?? 0), 0) + Math.max(0, credited.taxCents));
   const prop = (cents: number) => roundCents(dec(cents).mul(contractTaxCents).div(contractCents));
   // an invoice issued before the split (#865) has no tax although its share is not 0: the rest of the tax is not this
   // invoice's — the one that bills the rest counts its own share only (director's decision 12.11, З4)
@@ -175,7 +178,8 @@ export function invoiceTaxShare(
 export const invoicedCents = (invoices: Pick<InvoiceLike, "totalCents" | "void">[]): number =>
   invoices.filter((i) => !i.void).reduce((s, i) => s + i.totalCents, 0);
 
-/** true when a new total of the job's lines would be below what is already invoiced — the change is refused */
-export function jobLinesBelowInvoiced(newTotalCents: number, invoices: Pick<InvoiceLike, "totalCents" | "void">[]): boolean {
-  return newTotalCents < invoicedCents(invoices);
+/** true when a new total of the job's lines would be below what is already invoiced net of the job's credit notes (#5074) — the
+ *  change is refused */
+export function jobLinesBelowInvoiced(newTotalCents: number, invoices: Pick<InvoiceLike, "totalCents" | "void">[], creditNotesCents = 0): boolean {
+  return newTotalCents < invoicedCents(invoices) - Math.max(0, creditNotesCents);
 }

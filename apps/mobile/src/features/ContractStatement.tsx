@@ -79,7 +79,7 @@ export function ContractStatement({
   // «оплачено» and lower the rest; a standalone or recurring one stays in the list below as extra work. The rest and its
   // kind are the job screen's «Счёт на остаток» (contractToInvoiceCents / restInvoiceKind): one final per job, an older
   // final with no kind counts as one
-  const st = jobStatement(job, invoices);
+  const st = jobStatement(job, invoices, db.creditNotes);
   const parts = contractParts(db, jobId);
   const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";

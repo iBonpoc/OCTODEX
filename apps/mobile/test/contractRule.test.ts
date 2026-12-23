@@ -73,10 +73,10 @@ describe("#2061 one rule: the contract's own invoices", () => {
       // the visit's «К оплате» with no final yet bills the same rest
       if (!invs.some((i) => i.kind === "final" || i.kind === undefined)) expect(visitDueCents(db, { jobId: JOB })).toBe(left);
       // #2486: the «Договор» block (ContractStatement) and the client card («Ещё выставить») — the same number and kind
-      const st = jobStatement(job, db.invoices);
+      const st = jobStatement(job, db.invoices, db.creditNotes);
       expect(st.toInvoice).toBe(left);
       expect(st.restKind).toBe(kind);
-      expect(clientToBill([EST], [{ ...job, estimateId: EST.id }], db.invoices)).toBe(left);
+      expect(clientToBill([EST], [{ ...job, estimateId: EST.id }], db.invoices, db.creditNotes)).toBe(left);
     });
   }
   it("a job with no price or old data with none: 0, never NaN", () => {
@@ -140,10 +140,10 @@ describe("#2061 one rule: the contract's own invoices", () => {
       // the job screen's button: void invoices live apart in the store (normalize) — the card's list may still carry one
       const screen = contractToInvoiceCents({ invoices: db.invoices.filter((i) => i.status !== "void") }, j);
       expect(screen).toBe(left);
-      const st = jobStatement(j, db.invoices);
+      const st = jobStatement(j, db.invoices, db.creditNotes);
       expect(st.toInvoice).toBe(screen);
       expect([st.paid, st.remaining]).toEqual([paid, remaining]);
-      expect(clientToBill([EST], [j], db.invoices)).toBe(screen);
+      expect(clientToBill([EST], [j], db.invoices, db.creditNotes)).toBe(screen);
       expect(jobFigures(j, db.invoices)).toEqual({ contract: 50000, paid, remaining, credited: 0 });
     });
   }
@@ -151,7 +151,7 @@ describe("#2061 one rule: the contract's own invoices", () => {
     const { db, job } = withInvoices([S(20000, 20000), { kind: "deposit", totalCents: 15000, paidCents: 15000 }]);
     const j = { ...job, estimateId: EST.id } as Job;
     const mine = db.invoices.filter((i) => i.jobId === JOB);
-    const step = clientNextStep({ estimates: [EST], jobs: [j], invoices: mine, role: "director" });
+    const step = clientNextStep({ estimates: [EST], jobs: [j], invoices: mine, creditNotes: db.creditNotes, role: "director" });
     expect(step?.kind).toBe("bill");
     expect(step?.kind === "bill" ? step.toInvoiceCents : -1).toBe(contractToInvoiceCents(db, j));
     expect(contractToInvoiceCents(db, j)).toBe(35000);
@@ -159,7 +159,7 @@ describe("#2061 one rule: the contract's own invoices", () => {
   it("#2486 a recurring invoice for the whole price, paid: the contract is still to bill (was: nothing to bill)", () => {
     const { db, job } = withInvoices([{ ...R(50000), paidCents: 50000 }]);
     const j = { ...job, estimateId: EST.id } as Job;
-    const step = clientNextStep({ estimates: [EST], jobs: [j], invoices: db.invoices.filter((i) => i.jobId === JOB), role: "director" });
+    const step = clientNextStep({ estimates: [EST], jobs: [j], invoices: db.invoices.filter((i) => i.jobId === JOB), creditNotes: db.creditNotes, role: "director" });
     expect(step?.kind === "bill" ? step.toInvoiceCents : -1).toBe(50000);
   });
 });
