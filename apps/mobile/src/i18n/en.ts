@@ -1688,7 +1688,7 @@ export const en: Dict = {
   "newMatch.added": "{name}: address added",
   "newMatch.active": "{name}: the client is active again",
   "newMatch.addedActive": "{name}: address added, the client is active again",
-  "newMatch.gone": "This client is gone. Press “Create client” again",
+  "newMatch.gone": "This client is gone. Try again",
   "lead.possibleDup": "Possible duplicate: lead from {date}",
   "lead.dupTitle": "This number is already here",
   "lead.dupClient": "Your client — open them instead of a new lead",
