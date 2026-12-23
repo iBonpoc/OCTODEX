@@ -424,5 +424,11 @@ export function leadReplyDraft(db: DB, leadId: string): string {
   return tFor(docLanguageFor(db, { leadId }))("inbox.autoReply");
 }
 
+/** «Напомнить про смету» — in the client's language too (rule 7) */
+export function leadRemindDraft(db: DB, leadId: string, title: string): string {
+  const name = db.leads.find((l) => l.id === leadId)?.name ?? "";
+  return tFor(docLanguageFor(db, { leadId }))("lead.remindText", { name: name.split(" ")[0] ?? name, title });
+}
+
 /** #4369: a ZIP is optional; typed — 5 digits (ZIP+4 «91103-1234» too) */
 export const zipBad = (v: string | undefined) => !!v?.trim() && !/^\d{5}(-\d{4})?$/.test(v.trim());
