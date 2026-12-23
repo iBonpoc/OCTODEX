@@ -17,6 +17,7 @@ import { Banner } from "@/ui/banner";
 import { trialEndBanner } from "@/features/trialEnd";
 import { useTrialEndWrite } from "@/features/useTrialEndWrite";
 import { useListPanel } from "@/nav/listPanel";
+import { useKeptPlace } from "@/nav/useKeptPlace";
 import { useDevice } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "@/ui/controls";
 import { FilterBar, useFilterHeader } from "@/ui/filterBar";
@@ -60,7 +61,7 @@ export default function MeasurementsScreen() {
   const expired = moduleState(store.db.company?.modules?.gutters).access === "expired";
   const [kept, setKept] = usePersistentState<MeasurementFilter>(`${filterStoreKey("gutters.measurements")}.status`, "all");
   const f = asMeasurementFilter(kept);
-  const [q, setQ] = useState("");
+  const { q, setQ, place } = useKeptPlace(moduleHref("gutters", "list"));
   const items = measurementList(store.db);
   const { shown, counts } = filterMeasurements(items, f, q);
   const panel = useListPanel(
@@ -161,6 +162,7 @@ export default function MeasurementsScreen() {
   return (
     <Screen
       onRefresh={pullRefresh}
+      place={place}
       // the tab's own word (DS §12.13: the title is the menu word, exactly; founder 29.11: «Замеры (Водостоки Gutters)» — непонятно):
       // «Gutters» over the groups «Черновики» and «Замеры», no second line
       title={t("mod.gutters.list.tab")}
