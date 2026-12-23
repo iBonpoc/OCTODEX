@@ -69,6 +69,13 @@ export function estimateTarget(db: Pick<DB, "estimates">, m: Pick<MeasurementRow
   return pick ? { kind: "join", estimate: pick } : { kind: "new" };
 }
 
+/** #4841: the lead that gets its client with this estimate (a new one, for a lead without a client): the screen asks «Тот же клиент / Новый
+ *  клиент» first. Null — nothing to ask: an estimate that is there has its client already */
+export function leadToAsk(db: Pick<DB, "estimates" | "leads">, m: Pick<MeasurementRow, "id" | "leadId" | "propertyId">): string | null {
+  const lead = m.leadId ? db.leads.find((l) => l.id === m.leadId) : undefined;
+  return lead && !lead.customerId && estimateTarget(db, m).kind === "new" ? lead.id : null;
+}
+
 /**
  * #3027 (spec 70 §4.1 А): does the estimate step run BY ITSELF now («Готово» on the canvas, a draft just linked)? Yes for a new
  * estimate, for joining an open one (a sent one too — #3048 А) and for a draft of its own the drawing changed after. A sent or a
@@ -448,6 +455,8 @@ export interface MakeInput {
   appendix?: DocAttachPage | null;
   /** who presses (review K1 #3186 №1): a tech changes only his own draft (the server's app.can_edit_estimate); none — the office */
   who?: { role: import("@/data/types").Role; me?: string };
+  /** #4841: «Тот же клиент» / «Новый клиент» — asked by the screen before (`leadToAsk`) */
+  answer?: import("@/features/leads").LeadClientAnswer;
 }
 
 export type MakeResult =
@@ -501,7 +510,9 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   let target: { customerId: string; propertyId: string; undo: () => void; leadId?: string } | null = null;
   if (e) target = { customerId: e.customerId, propertyId: e.propertyId, undo: NO_UNDO, ...(e.leadId ? { leadId: e.leadId } : {}) };
   if (!target && x.m.leadId && db.leads.some((l) => l.id === x.m.leadId)) {
-    const t = store.leadEstimateTarget(x.m.leadId);
+    const t = store.leadEstimateTarget(x.m.leadId, undefined, x.answer);
+    // #4841: the client the person chose cannot be used any more — stop, never the client of the measurement's address instead
+    if (!t && x.answer) return { ok: false, reason: "noClient" };
     // #4684 («Мост №4», iPhone 18.12: the route of the estimate led to the client's address, the measurement was at another): the
     // core gives the lead's property, else the client's FIRST one; a measurement drawn at another property of that client puts its
     // estimate there. A property of another client is never taken

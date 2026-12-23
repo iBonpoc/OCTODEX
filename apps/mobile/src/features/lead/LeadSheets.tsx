@@ -8,6 +8,7 @@ import { uid } from "@/features/estimateDoc";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
+import { NO_UNDO } from "@/data/undo";
 import { leadOfProspect } from "@/features/clients";
 import { useStore } from "@/data/store";
 import { LEAD_FUNNEL, LEAD_INTERESTS, type CallOutcome, type Lead, type LeadInterest } from "@/data/types";
@@ -15,8 +16,9 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Labeled } from "@/features/fields";
 import { SelectField } from "@/ui/selectField";
 import { ActionRow } from "@/ui/multiValueField";
-import { isClosedLead, isOpenLead, isSnoozed, leadStatusView, missingForEstimate, type MissingItem } from "@/features/leads";
+import { isClosedLead, isOpenLead, isSnoozed, leadStatusView, missingForEstimate, clientOfAnswer, type LeadClientAnswer, type MissingItem } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
+import type { LeadMatchResult } from "./useLeadMatch";
 import { bookStart, dayAtHour, snoozeUntil, SNOOZE_MONTHS, BOOK_DAYS } from "@/features/lead/bookRules";
 import { Button, ChoiceChips, IconButton, Stepper, Steps, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
@@ -105,7 +107,7 @@ export function NextStepSheet({
 }
 
 /** Estimate visit: date, start, length, tech, note. No "tomorrow 10:00" by default — the person picks. */
-export function BookSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
+export function BookSheet({ l, visible, onClose, answer, unsure, hidden }: { l: Lead; visible: boolean; onClose: () => void; /** #4841: «Тот же клиент» / «Новый клиент», asked before the form */ answer?: LeadClientAnswer; /** another client came while the form was open: the question (null — none); closed, the form stands as it was filled in */ unsure?: () => Promise<LeadMatchResult> | null; /** the question stands instead of the form */ hidden?: boolean }) {
   // the visit form (docs/specs/03 §7.1): date → person with the day's load → free slots → length → note
   const store = useStore();
   const { db } = store;
@@ -114,18 +116,32 @@ export function BookSheet({ l, visible, onClose }: { l: Lead; visible: boolean; 
   const q = useQ();
   const techs = db.members.filter((m) => m.roles.includes("tech") && !m.pending);
   const initialTech = l.assigneeId && techs.some((m) => m.id === l.assigneeId) ? l.assigneeId : null;
+  // whose the visit will be
+  const chosen = l.customerId || store.role === "tech" ? undefined : clientOfAnswer(db, l, answer);
   return (
     <VisitFormSheet
       visible={visible}
+      hidden={hidden}
+      note={chosen ? <View testID="lead-chosen-client"><T v="body">{t("leadMatch.client", { name: chosen.name })}</T></View> : null}
       onClose={onClose}
       title={t("lead.next.book")}
       saveLabel={t("lead.next.book")}
       init={{ durationMin: scheduleSettingsOf(db.company).inspectionMin, techId: initialTech, propertyId: l.propertyId }}
       onSave={(v) => {
         const visitId = uid();
-        const undo = store.bookLead(l.id, { ...v, visitId });
-        toast.show(q(t("lead.book.saved", { date: day(v.start), time: time(v.start) })), undo);
-        return visitId;
+        const book = (a?: LeadClientAnswer) => {
+          const to = l.customerId || store.role === "tech" ? undefined : clientOfAnswer(db, l, a);
+          const undo = store.bookLead(l.id, { ...v, visitId }, a);
+          // «не обслуживаем» set while the form was open: nothing is booked
+          if (undo === NO_UNDO && a && "link" in a) return toast.show(t("leadMatch.refused")), null;
+          const saved = t("lead.book.saved", { date: day(v.start), time: time(v.start) });
+          toast.show(q(to ? `${saved} · ${t("lead.linkedToast", { name: to.name })}` : saved), undo);
+          return visitId;
+        };
+        const asked = unsure?.();
+        if (!asked) return book(answer);
+        // closed, or linked meanwhile: the form comes back with its date and tech; «не обслуживаем» linked — it goes, nothing is booked
+        return asked.then((r) => (r.go ? book(r.answer) : r.said ? null : "keep"));
       }}
     />
   );
