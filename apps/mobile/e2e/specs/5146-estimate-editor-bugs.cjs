@@ -91,12 +91,6 @@ exports.run = async (h) => {
     }), null, { timeout: 6000 });
   const jump = async (kind, id, field, reduce) => {
     await tid("est-problems").scrollIntoViewIfNeeded();
-    // from the end of the page: the line to go to is far
-    await p.evaluate(() => {
-      let e = [...document.querySelectorAll('[data-testid="est-totals"]')].find((x) => x.offsetParent);
-      while (e && !(e.scrollHeight > e.clientHeight + 50 && /(auto|scroll)/.test(getComputedStyle(e).overflowY))) e = e.parentElement;
-      if (e) e.scrollTop = e.scrollHeight;
-    });
     await still();
     const from = await scrollTop();
     await p.evaluate(() => {
@@ -126,6 +120,8 @@ exports.run = async (h) => {
     await p.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
     await start();
     const noPrice = await add("No price", 0, 5);
+    // far from each other and from the end of the page: each jump has a way to go
+    for (let i = 0; i < 5; i++) await add(`Between ${i}`, 10, 4);
     const noCost = await add("No cost", 25);
     for (let i = 0; i < 7; i++) await add(`Line ${i}`, 10, 4);
     await jump("noPrice", noPrice, "price", reduce);
