@@ -103,6 +103,15 @@ exports.run = async (h) => {
   s = await state();
   h.expect(!s.client, "nothing is written before «Готово»");
   await line.addCustom(h, "Gutter cleaning", "250");
+  // the draft opened again and «Начать заново»: the client the person chose stays, and is not asked about again
+  await h.go(`/lead/${lead.id}`);
+  await openEstimate();
+  await tid("est-draft-restart").getByRole("button").click();
+  await tid("est-draft-delete").getByRole("button").click();
+  await tid("est-draft-restart").waitFor({ state: "hidden", timeout: 5000 });
+  await sheetGone(p);
+  await h.expectText(new RegExp(client.name), "«Начать заново»: still his");
+  await line.addCustom(h, "Gutter cleaning", "250");
   await tid("ue-save").click();
   await leadIs(client.id);
   s = await state();

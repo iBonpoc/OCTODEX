@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Customer, DB, Lead, Property } from "../src/data/types";
 import { CROWD, sameAddress } from "../src/features/clientDuplicates";
 import { clientPropertyFor, leadClientMatch, sameName, sharesName } from "../src/features/leads";
-import { choiceStands, cleanDrafts, draftCtx, draftTarget, findDraft } from "../src/features/estimateDraft";
+import { choiceStands, cleanDrafts, draftCtx, draftTarget, findDraft, isPicked } from "../src/features/estimateDraft";
 import { leavesOrphans } from "../src/data/undoRefs";
 import { newDoc } from "../src/features/estimateDoc";
 
@@ -103,6 +103,13 @@ describe("a lead's estimate draft survives the lead getting its client", () => {
     for (const d of [a, { ...a, picked: true }, { ...a, picked: true, leadClient: "y" }, { ...a, leadClient: "z" }]) expect(draftTarget(d, has, now)).toEqual({ customerId: "z", propertyId: "pz" });
     expect(draftTarget({ ...a, picked: true, leadClient: "z" }, has, now)).toEqual(a);
     expect(choiceStands(a, undefined)).toBe(true);
+  });
+  it("a choice is of the client on the screen: «Начать заново», another client in his place, or he was merged — it is no choice any more", () => {
+    const all = [{ id: "a" }, { id: "m", mergedIntoId: "a" }];
+    expect(isPicked("a", "a", all)).toBe(true);
+    expect(isPicked("a", "new", all)).toBe(false);
+    expect(isPicked("m", "m", all)).toBe(false);
+    expect(isPicked(undefined, "a", all)).toBe(false);
   });
 });
 

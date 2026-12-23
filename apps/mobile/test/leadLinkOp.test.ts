@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const calls: { table: string; op: string; row: Record<string, unknown>; where?: unknown[][] }[] = [];
 const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
 let rpcAnswer: { data: unknown; error: { code: string } | null } = { data: null, error: { code: "PGRST202" } };
-let leadHas: string | null = null;
 const chain = (table: string): Record<string, unknown> => {
   const done = Promise.resolve({ data: null, error: null });
   let last: (typeof calls)[number] | undefined;
@@ -18,7 +17,7 @@ const chain = (table: string): Record<string, unknown> => {
     then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => done.then(r, j),
   };
   for (const k of ["select", "eq", "neq", "is", "in", "not", "or", "order", "limit"]) c[k] = (...a: unknown[]) => { last?.where?.push([k, ...a]); return c; };
-  c.maybeSingle = () => (table === "leads" && leadHas ? Promise.resolve({ data: { customer_id: leadHas }, error: null }) : done);
+  c.maybeSingle = () => done;
   c.single = () => done;
   return c;
 };
@@ -84,21 +83,15 @@ describe("#4841: what «Это он» writes on the server", () => {
     await applyOp({ k: "lead.convert", leadId: "l-1", needCustomer: false, customerId: "c-1", contactId: "k-1", propertyId: "p-1", noteId: "n-1", name: "Ana", phone: "(555) 010-0100", sourceId: "", address: "1 Main St", city: "Reno", note: "ok" }, "co-1", "u-1");
     expect(where("leads")[0]).toContainEqual(["or", "customer_id.is.null,customer_id.eq.c-1"]);
   });
-  it("a lead that is another client's by now: refused with a reason, before a second client is made; the same client — a repeat", async () => {
+  it("a lead that is another client's by now stays his — the win is kept, and so is the client an offline estimate waits for", async () => {
     const base = { leadId: "l-1", customerId: "c-1", contactId: "k-1", propertyId: "p-1", name: "Ana", phone: "(555) 010-0100", sourceId: "", address: "1 Main St", city: "Reno" };
-    try {
-      for (const op of [{ k: "lead.prospect", ...base }, { k: "lead.convert", ...base, needCustomer: true, noteId: "n-1", note: "ok" }] as Parameters<typeof applyOp>[0][]) {
-        leadHas = "c-other";
-        calls.length = 0;
-        await expect(applyOp(op, "co-1", "u-1")).rejects.toMatchObject({ code: "22023", hint: "lead_has_client" });
-        expect(calls).toEqual([]);
-        leadHas = "c-1";
-        await applyOp(op, "co-1", "u-1");
-        expect(calls.length).toBeGreaterThan(0);
-      }
-    } finally {
-      leadHas = null;
-    }
+    calls.length = 0;
+    await applyOp({ k: "lead.convert", ...base, needCustomer: true, noteId: "n-1", note: "ok" }, "co-1", "u-1");
+    expect(calls.filter((x) => x.table === "leads").at(-1)).toMatchObject({ row: { status: "won", won_via: "manual" }, where: [["eq", "id", "l-1"], ["neq", "customer_id", "c-1"], ["not", "status", "in", "(won,lost,declined,archived)"]] });
+    calls.length = 0;
+    await applyOp({ k: "lead.prospect", ...base }, "co-1", "u-1");
+    expect(calls.map((x) => x.table)).toEqual(expect.arrayContaining(["customers", "properties"]));
+    expect(where("leads")).toEqual([[["eq", "id", "l-1"], ["or", "customer_id.is.null,customer_id.eq.c-1"]]]);
   });
 });
 

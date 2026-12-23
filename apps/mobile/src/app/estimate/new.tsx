@@ -62,7 +62,7 @@ import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays"
 import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
-import { draftCtx, draftSnapshot, choiceStands, draftTarget, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
+import { draftCtx, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { barSteps, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
@@ -122,15 +122,17 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [notClients, setNotClients] = useState<string[]>(() => draft?.notClients ?? []);
   const [answer, setAnswer] = useState<LeadClientAnswer | undefined>(() => {
     if (draft?.notClients?.length) return { not: draft.notClients };
-    // «Это он» answered before, and his new address is only to be made with the estimate: the draft goes on with the same answer
-    const his = !existing && draft?.customerId && db.customers.some((c) => c.id === draft.customerId && !c.mergedIntoId) && !db.properties.some((p) => p.id === draft.propertyId);
-    return his && params.leadId ? { link: draft.customerId! } : undefined;
+    // «Это он» answered before: the draft goes on with the same answer — also when his new address is only to be made with the estimate,
+    // and after «Начать заново» (the client chosen stays, as any client of the builder)
+    const live = !existing && !!draft?.customerId && db.customers.some((c) => c.id === draft.customerId && !c.mergedIntoId);
+    const his = live && (draft?.picked || !db.properties.some((p) => p.id === draft?.propertyId));
+    return his && params.leadId ? { link: draft!.customerId! } : undefined;
   });
-  /** the client is the person's own choice, made while the lead's client was `leadClient` */
-  const [picked, setPicked] = useState(!!draft?.picked);
+  /** the client the person chose himself, and the lead's client at that moment */
+  const [pickedId, setPickedId] = useState<string | undefined>(() => (draft?.picked ? draft.customerId : undefined));
   const [leadClient, setLeadClient] = useState<string | undefined>(() => (draft?.picked ? draft.leadClient : params.leadId ? db.leads.find((l) => l.id === params.leadId)?.customerId : undefined));
-  const choose = (yes: boolean) => {
-    setPicked(yes);
+  const choose = (id: string | undefined) => {
+    setPickedId(id);
     if (params.leadId) setLeadClient(db.leads.find((l) => l.id === params.leadId)?.customerId);
   };
   const [leadPlan, setLeadPlan] = useState(() =>
@@ -143,6 +145,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   });
   const [customerId, setCustomerId] = useState(fromEdit?.customerId ?? existing?.customerId ?? kept?.customerId ?? params.customerId ?? leadPlan?.customerId);
   const [propertyId, setPropertyId] = useState(fromEdit?.propertyId ?? existing?.propertyId ?? kept?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
+  const picked = isPicked(pickedId, customerId, db.customers);
   /** #2381: the estimate's `savedAt` when its edit began (kept in the draft): the conflict is «the store's savedAt ≠ this» */
   const [baseSavedAt, setBaseSavedAt] = useState<string | undefined>(() => (existing ? (fromEdit ? fromEdit.baseSavedAt : markOf(existing)) : undefined));
   // #795: the server's version this edit began from (kept with the edit's draft) — the save carries it, the server refuses one made
@@ -251,7 +254,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       pendingAfterNew.current = null;
       return;
     }
-    choose(true);
+    choose(made.customerId);
     pickClient(made.customerId, made.propertyId);
     const next = pendingAfterNew.current;
     pendingAfterNew.current = null;
@@ -348,7 +351,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** the answer on the screen: whose estimate it is now. Nothing is written (#1112) — the lead gets the client at «Готово» */
   const showAnswer = (a: LeadClientAnswer | undefined, plan: LeadEstimatePlan | null) => {
     setAnswer(a);
-    choose(!!a && "link" in a);
+    choose(a && "link" in a ? a.link : undefined);
     if (a && "not" in a) setNotClients(a.not);
     if (!plan) return;
     setLeadPlan(plan);
@@ -1991,7 +1994,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         visible={clientPicker}
         onClose={() => setClientPicker(false)}
         onPick={(cid, pid) => {
-          choose(true);
+          choose(cid);
           pickClient(cid, pid);
         }}
         // #2887: «⊕ Новый клиент» — the form over this screen (it stays mounted: nothing typed is lost); the sheet goes first

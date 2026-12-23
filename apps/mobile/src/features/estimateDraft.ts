@@ -61,6 +61,10 @@ export function draftCtx(p: { id?: string; editTemplate?: string; leadId?: strin
 /** a lead's draft kept by an older build under the client it had then (#4841) — the lead alone now */
 const leadCtx = (ctx: string) => ctx.replace(/^new\|([^|]+)\|[^|]*\|[^|]*\|/, "new|$1|||");
 
+/** the client on the screen is the one the person chose (`pickedId`), and he is still there (not merged on another phone) */
+export const isPicked = (pickedId: string | undefined, customerId: string | undefined, customers: readonly { id: string; mergedIntoId?: string }[]): boolean =>
+  !!pickedId && pickedId === customerId && customers.some((c) => c.id === pickedId && !c.mergedIntoId);
+
 /** the estimate's client beside the lead's client of now: the same, none yet, or another one the person chose knowing about it */
 export const choiceStands = (d: Pick<EstimateDraft, "customerId" | "leadClient" | "picked">, leadClient: string | undefined): boolean =>
   !leadClient || leadClient === d.customerId || (!!d.picked && d.leadClient === leadClient);
