@@ -1142,6 +1142,11 @@ export function Screen({
   useFocusEffect(useCallback(() => onTabReselect(() => screenScroll.toTop?.(!reduce)), [screenScroll, reduce]));
   /** the pinned row covers the top of the page: the sticky strip stops under it, a field scrolled to stops below it */
   const stickOff = overlay ? navInsets.safeTop + component.header.bar : 0;
+  // #5124 п.2: a tab's body ends with its content. It is given a screen's height only to keep the page still — a section switched
+  // with the page scrolled (a short one would pull it up and unfold the header); the room goes once the page is back at its top.
+  // Set while rendering: the new section must have it in the same frame, or the web clamps the scroll first
+  const [hold, setHold] = useState({ key: tabKey, on: false });
+  if (hold.key !== tabKey) setHold({ key: tabKey, on: offset.current > 0 });
   // only when the chip changes: `tabs` is a new element on every render — on it, every re-render of a list (↓/↑ of the 1280 panel)
   // scrolled the page back up to the strip and cut the open row's scrollIntoView short (#2737)
   useEffect(() => {
@@ -1178,6 +1183,7 @@ export function Screen({
     if (!jump || Date.now() - jump.at > 250 || Math.abs(y - jump.y) < 1) offset.current = y;
     const now = y > 0;
     if (now !== under) setUnder(now);
+    if (!now && hold.on) setHold((h) => ({ ...h, on: false }));
     if (Platform.OS === "web" && settles && !panelOpen) {
       if (pause.current) clearTimeout(pause.current);
       pause.current = setTimeout(() => {
@@ -1351,7 +1357,7 @@ export function Screen({
                   its own provider, not one around all children — the sticky tabs stay child 1 (stickyHeaderIndices) */}
               {tabs ? (
                 <ScrollLockCtx.Provider value={setScrollLocked}>
-                  <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff }]}>{below}</View>
+                  <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: hold.on ? winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff : undefined }]}>{below}</View>
                 </ScrollLockCtx.Provider>
               ) : null}
             </Animated.ScrollView>
