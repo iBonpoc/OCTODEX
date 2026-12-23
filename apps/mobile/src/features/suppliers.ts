@@ -2,7 +2,7 @@
  * Suppliers (docs/specs/36-suppliers.md, SUP1): the same rules as the server's CHECKs (migration 20261110000000), who
  * sees them, picking a supplier for a price-list item and the history of an item's cost. Pure (no React).
  */
-import { catalogPrice, costWithoutTax } from "@octo/estimating-engine";
+import { DEFAULT_TAX_PPM, bpsFromPpm, catalogPrice, costWithoutTax } from "@octo/estimating-engine";
 import { finished, parseBpsUpTo } from "@/ui/numberInput";
 import type { CatalogItem, CostHistoryEntry, DB, PaymentTerms, Role, Supplier } from "@/data/types";
 import { orElse, type GuardedUndo } from "@/data/undo";
@@ -27,6 +27,9 @@ function text(v: string | undefined, max: number, bad = BAD): string | undefined
   const s = [...v.replace(new RegExp(bad.source, "g"), "").trim()].slice(0, max).join("").trim();
   return s === "" ? undefined : s;
 }
+
+/** #5147: a new supplier's form — the standard purchase tax is already there; cleared, it is «not set» as before */
+export const newSupplier = (id: string): Supplier => ({ id, name: "", active: true, taxBps: bpsFromPpm(DEFAULT_TAX_PPM) });
 
 /** the supplier as the server takes it; null — no name (the save is refused on the screen) */
 export function cleanSupplier(x: Supplier): Supplier | null {
