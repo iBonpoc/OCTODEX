@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n";
 import { attentionHref, buildAttention, type AttentionItem } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
 import { AttentionRows } from "@/features/AttentionCards";
+import { remindHref } from "@/features/attentionRemind";
 import { ExpenseRejected } from "@/features/ExpenseRejected";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
 import { subjectOf, withoutName } from "@/features/attentionPeople";
@@ -17,7 +18,6 @@ import { T } from "@/ui/primitives";
 import { Menu, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, Empty, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { View } from "react-native";
-import { localUndo } from "@/data/undo";
 import { SNOOZE_DAYS, canSnoozeTo, snoozeDay, snoozeUntil } from "@/features/attentionSnooze";
 import { PickDaySheet } from "@/features/PickDaySheet";
 import type { DayKey } from "@/features/zone";
@@ -32,10 +32,9 @@ export default function Triage() {
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
   const rejChoice = useRejectedEstimateChoice();
-  const [snoozed, setSnoozed] = useState<string[]>([]);
   const [reply, setReply] = useState<string | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
-  const all = buildAttention(db, role, undefined, { rejected: rejectedOps, mode }).filter((x) => !snoozed.includes(x.id));
+  const all = buildAttention(db, role, undefined, { rejected: rejectedOps, mode });
   const cur = all[0];
   // #4601 C: the top card is a refused client edit — what the other phone changed and «Сохранить мои» (a hook: worked out once here)
   const curRej = cur?.kind === "rejected" ? rejectedOps.find((x) => x.id === cur.refId) : undefined;
@@ -59,11 +58,6 @@ export default function Triage() {
     const undo = snoozeAttention(it.id, snoozeUntil(day));
     toast.show(online ? t("triage.laterSaved", { date: dayOf(day) }) : t("offline.queued"), undo);
   };
-  const snooze = (it: AttentionItem, msg: string) => {
-    setSnoozed((s) => [...s, it.id]);
-    toast.show(msg, localUndo(() => setSnoozed((s) => s.filter((x) => x !== it.id))));
-  };
-
   const actions = (it: AttentionItem) => {
     switch (it.kind) {
       case "lead":
@@ -125,10 +119,16 @@ export default function Triage() {
         const v = it.kind === "late" ? db.visits.find((x) => x.id === it.refId) : undefined;
         const e = it.kind === "deposit" ? db.estimates.find((x) => x.id === it.refId) : undefined;
         const href = telHref(v ? visitContext(db, v).customer?.phone : e ? db.customers.find((x) => x.id === e.customerId)?.phone : undefined);
-        return href ? <Button label={t("visit.call")} icon="phone" onPress={() => Linking.openURL(href)} /> : null;
+        // #5126: «Мастер опаздывает» names the crew member, the call goes to the client — the button says so
+        return href ? <Button label={t(v ? "tr5126.callClient" : "visit.call")} icon="phone" onPress={() => Linking.openURL(href)} /> : null;
       }
-      default:
-        return <Button label={t("triage.remind")} icon="bell" onPress={() => snooze(it, t("toast.reminded", { name: it.name }))} />;
+      // #5126: «Напомнить» opens the send window of the record (nothing is said «sent» until it is); nothing to send — «Открыть»
+      default: {
+        const remind = remindHref(db, role, it);
+        if (remind) return <Button testID="triage-remind" label={t("triage.remind")} icon="bell" onPress={() => router.push(remind as Href)} />;
+        const href = attentionHref(it);
+        return canOpen(role, href) ? <Button testID="triage-open" label={t("lead.open")} icon="chevronRight" onPress={() => router.push(href as Href)} /> : null;
+      }
     }
   };
 

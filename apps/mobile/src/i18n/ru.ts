@@ -7265,6 +7265,8 @@ export const ru = {
   "helpscr.to.leads": "Открыть «Лиды»",
   "helpscr.to.intake": "Настроить приём заявок",
   "helpscr.to.schedule": "Рабочие часы и окно прибытия",
+  // #5126 «Требует внимания»
+  "tr5126.callClient": "Позвонить клиенту",
 } as const;
 
 export type DictKey = keyof typeof ru;
