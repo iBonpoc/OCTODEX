@@ -4306,6 +4306,12 @@ export const en: Dict = {
   "mod.gutters.attr.len.bad.cm100": "cm — 0 to 99",
   "mod.gutters.attr.len.bad.mm10": "mm — 0 to 9",
   "mod.gutters.attr.len.bad.len": "Length from 1″ to 500′",
+  "mod.gutters.gap.title": "Does not close by {len}",
+  "mod.gutters.gap.text": "With square corners the house does not close: Gutter #{n} is written as {len}.",
+  "mod.gutters.gap.textNone": "With square corners the house does not close. Check the lengths of the sides.",
+  "mod.gutters.gap.fit": "Change Gutter #{n}",
+  "mod.gutters.gap.keep": "Keep both lengths",
+  "mod.gutters.gap.back": "Undo",
   "mod.gutters.attr.len.runRemoved": "Gutter removed",
   // module M7b: company settings (spec 33 П22)
   "mod.gutters.attr.notOffered": "not offered",

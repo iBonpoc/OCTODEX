@@ -192,7 +192,7 @@ function signedArea(ps: readonly P[]): number {
  * One line walked end to end: from a free end (an open line) or from any run (a closed one), each run once, `forward`
  * when walked a→b. Null when the runs branch (an end shared by three) or do not make one line.
  */
-function walkChain(chain: readonly DrawnRun[], near: (p: P, q: P) => boolean): { points: P[]; steps: { id: string; forward: boolean }[] } | null {
+export function walkChain(chain: readonly DrawnRun[], near: (p: P, q: P) => boolean): { points: P[]; steps: { id: string; forward: boolean }[] } | null {
   const ends = chain.flatMap((r) => [r.a, r.b]);
   const degree = (p: P) => ends.filter((q) => near(p, q)).length;
   if (ends.some((p) => degree(p) > 2)) return null;
