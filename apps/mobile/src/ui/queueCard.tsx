@@ -81,7 +81,8 @@ function ActionCard({ item, width, primary, of, testID }: { item: QueueItem; wid
 
 export function QueueCard({ title, all, more, help, items, of, grid = false, testID }: {
   title: string;
-  all: { label: string; onPress: () => void; testID?: string };
+  /** none — one record: nothing to open «all» of */
+  all?: { label: string; onPress: () => void; testID?: string };
   /** the last tile of the strip when the records do not fit: «Все 8» */
   more: string;
   help?: GroupHelp;
@@ -129,7 +130,7 @@ export function QueueCard({ title, all, more, help, items, of, grid = false, tes
                   {card(x, i, w)}
                 </View>
               ))}
-              {items.length > shown.length ? (
+              {all && items.length > shown.length ? (
                 <View style={[{ flexDirection: "row" }, snap]}>
                   <View style={{ width: w / 2 }}>
                     <Card record onPress={all.onPress} accessibilityLabel={all.label} containerStyle={{ flex: 1 }} style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>

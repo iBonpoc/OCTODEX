@@ -101,7 +101,8 @@ export function useHomeQueue(items: AttentionItem[]) {
   const queue: QueueItem[] = list.map((x) => ({
     id: x.it.id,
     urgent: urgency(x.it),
-    status: { status: x.it.status, label: x.chip },
+    // one level — one colour: the word takes the frame's tone
+    status: { status: urgency(x.it) ?? x.it.status, label: x.chip },
     name: x.name,
     line: x.line,
     a11y: [x.kind, x.name, x.chip].join(", "),
@@ -133,7 +134,8 @@ export function HomeQueue({ items, help, grid }: { items: AttentionItem[]; help?
             testID="today-queue"
             title={t("todayR.action")}
             // the strip never hides what is urgent: the head counts it
-            all={{ label: urgent ? t("home5124.allUrgent", { n, u: urgent }) : t("home5124.all", { n }), onPress: () => router.push("/triage"), testID: "home-attention-all" }}
+            // «срочных M» only when not all are; one record — no link
+            all={n > 1 ? { label: urgent && urgent < n ? t("home5124.allUrgent", { n, u: urgent }) : t("home5124.all", { n }), onPress: () => router.push("/triage"), testID: "home-attention-all" } : undefined}
             more={t("home5124.all", { n })}
             help={help}
             items={queue}

@@ -31,6 +31,14 @@ exports.run = async (h) => {
     await tid("today-queue-strip").evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
     await tid("today-queue-more").waitFor({ timeout: 4000 });
   }
+  // one left line in a crew's row: the name, the mark, the verb
+  const row = vis("crew-row").filter({ has: p.getByTestId("home-next-en-route") });
+  const verbed = (await row.count()) ? row.first() : null;
+  if (!desktop && h.layout.width < 600 && verbed) {
+    const x = async (l) => (await l.boundingBox()).x;
+    const nameX = await x(verbed.getByText("Sarah Mitchell").first());
+    h.expect(Math.abs((await x(tid("home-next-en-route"))) - nameX) < 2, "the verb starts where the name does");
+  }
   await h.shot("queue");
   await tid("home-attention-all").click();
   await p.waitForURL(/\/triage/);
@@ -63,6 +71,7 @@ exports.run = async (h) => {
   });
   await tid("today-queue-card").waitFor({ timeout: 8000 });
   h.expect((await vis("today-queue-card").count()) === 1 && (await vis("today-queue-strip").count()) === 0, "one item: one card, no strip");
+  h.expect((await vis("home-attention-all").count()) === 0, "one item: no «Все 1» link");
   const only = await tid("today-queue-card").boundingBox();
   const block = await tid("today-attention").boundingBox();
   h.expect(Math.abs(only.width - block.width) < 2, `one item: the whole width (${only.width} / ${block.width})`);
