@@ -170,25 +170,27 @@ function demoDoc(): EstimateDoc {
 /** The demo company's clock (П4b): «today», «tomorrow» and the hours of visits are those of Los Angeles (its zone), not
  *  of the phone — the screens show the company's time, so a 10:00 visit reads 10:00 AM on any phone. */
 
+/** the moment the seed is made for (#4680: the same seed can be made again for another one) */
+let clock = 0;
 /** today, this many minutes ago (not before the company's midnight, so the visit — or the money of «Сегодня» — stays
  *  today; a run just after midnight must not move the demo's «signed today» / «received today» to yesterday) */
 function todayMinutesAgo(m: number): string {
-  const midnight = new Date(wallToInstant(demoToday(), 0, DEMO_ZONE)).getTime();
-  return new Date(Math.max(midnight, Date.now() - m * 60_000)).toISOString();
+  const midnight = new Date(wallToInstant(demoToday(clock), 0, DEMO_ZONE)).getTime();
+  return new Date(Math.max(midnight, clock - m * 60_000)).toISOString();
 }
 
 /** the company's today + dayOffset days at hour:minute of its clock */
 function at(dayOffset: number, hour: number, minute = 0): string {
-  return wallToInstant(addDays(demoToday(), dayOffset), hour * 60 + minute, DEMO_ZONE);
+  return wallToInstant(addDays(demoToday(clock), dayOffset), hour * 60 + minute, DEMO_ZONE);
 }
 function minutesAgo(m: number): string {
-  return new Date(Date.now() - m * 60_000).toISOString();
+  return new Date(clock - m * 60_000).toISOString();
 }
 function daysAgo(d: number): string {
-  return new Date(Date.now() - d * 86_400_000).toISOString();
+  return new Date(clock - d * 86_400_000).toISOString();
 }
 function hoursFromNow(h: number): string {
-  return new Date(Date.now() + h * 3_600_000).toISOString();
+  return new Date(clock + h * 3_600_000).toISOString();
 }
 /** Standard lead sources of a new company (the same list the server seeds); the company edits it. */
 export const SEED_SOURCES: Source[] = [
@@ -263,7 +265,8 @@ export const DEMO_COMPANY: Company = {
 };
 
 /** `lang` — the app's language when the demo starts: the demo checklist template comes in it (#1223) */
-export function makeSeed(lang: Lang = "en"): DB {
+export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
+  clock = now;
   const tpl = demoTemplate(lang);
   // #3230: every demo estimate has its number and its lines; a job's amount is its estimate's total or its own lines' sum
   const est = { e1: demoEstimate("e1", 1), e2: demoEstimate("e2", 2), e3: demoEstimate("e3", 3), e4: demoEstimate("e4", 4), e5: demoEstimate("e5", 5) };

@@ -39,6 +39,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 
 /** app lead status → public.leads.status */
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
+import { refreshDemoDates } from "./demoDates";
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
@@ -850,6 +851,14 @@ export function StoreProvider({
     },
     [setSaved, mode, cacheKey],
   );
+  // #4680: once per start, the demo's untouched records take today's dates (never in the middle of a day's work)
+  const demoDated = useRef(false);
+  useEffect(() => {
+    if (mode !== "demo" || !dbReady || demoDated.current) return;
+    demoDated.current = true;
+    const next = refreshDemoDates(saved.db);
+    if (next !== saved.db) setDb(next);
+  }, [mode, dbReady, saved.db, setDb]);
   // nothing chosen yet → the first role this person has (owner → director); route-guard fix
   const [savedRole, setRole, roleReady, roleHealth] = usePersistentState<Role>("octo.role.v1", "director");
   const [online, setOnlineState] = useState(true);
