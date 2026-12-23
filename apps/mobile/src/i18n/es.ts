@@ -4608,7 +4608,7 @@ export const es: Dict = {
   "mod.gutters.check.outlet_nowhere": "No hay gutter bajo el outlet: el agua no tiene adónde ir",
   "mod.gutters.check.outlet_nowhereWhere": "Outlet №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.ds_roof_first": "Downspout al tejado inferior desde el 1.er piso — no hay tejado debajo",
-  "mod.gutters.check.ds_roof_firstEst": "En el presupuesto — {ft} ft, hasta el suelo. Elija otra salida",
+  "mod.gutters.check.ds_roof_firstEst": "Hasta el suelo, {ft} ft. Cambie «Salida»",
   "mod.gutters.check.ds_load": "Llega más agua — ponga un downspout",
   "mod.gutters.check.mixed_gutter": "Gutters de distintos tipos",
   "mod.gutters.check.mixed_ds": "Downspouts de distintos tipos",

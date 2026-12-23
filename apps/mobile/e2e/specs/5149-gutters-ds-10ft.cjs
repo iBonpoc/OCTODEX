@@ -85,7 +85,7 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M2}&checks=1`);
   const row = tid(`draw-check-ds_roof_first:${M2}-d0`).first();
   await row.waitFor({ timeout: 8000 });
-  await says(`draw-check-ds_roof_first:${M2}-d0`, "крыши ниже нет.*10 ft, до земли", "the check says it");
+  await says(`draw-check-ds_roof_first:${M2}-d0`, "крыши ниже нет[^]*До земли, 10 ft", "the check says it");
   await h.shot("roof-first");
   await row.click();
   await tid("attr-panel").first().waitFor({ timeout: 8000 });

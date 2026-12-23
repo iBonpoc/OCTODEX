@@ -4608,7 +4608,7 @@ export const ru = {
   "mod.gutters.check.outlet_nowhere": "Под outlet нет gutter — воде некуда уйти",
   "mod.gutters.check.outlet_nowhereWhere": "Outlet №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.ds_roof_first": "Downspout на нижнюю крышу с 1 этажа — крыши ниже нет",
-  "mod.gutters.check.ds_roof_firstEst": "В смете — {ft} ft, до земли. Выберите другой низ",
+  "mod.gutters.check.ds_roof_firstEst": "До земли, {ft} ft. Смените «Низ»",
   "mod.gutters.check.ds_load": "Воды больше — поставьте downspout",
   "mod.gutters.check.mixed_gutter": "Gutter разных видов",
   "mod.gutters.check.mixed_ds": "Downspout разных видов",
