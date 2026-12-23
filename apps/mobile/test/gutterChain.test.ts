@@ -70,8 +70,13 @@ describe("#495 а PR-2: a rain chain (П49)", () => {
     expect(nd.ds?.chain).toBeUndefined();
     expect(nd.ds?.size).toBe("3x4");
   });
-  it("«Только снять» on a chain: nothing to put up — no chain line", () => {
-    expect(toMeasurement(chainOf({ install: false })).chains).toBeUndefined();
+  it("«Только снять» on a chain: nothing to put up — no chain line, only the work of taking it down (#4622)", () => {
+    const m = toMeasurement(chainOf({ install: false }));
+    expect(m.chains).toEqual([expect.objectContaining({ install: false })]);
+    const parts = computeGutterParts(m).parts;
+    expect(parts.some((p) => p.key.startsWith("rainchain"))).toBe(false);
+    expect(parts.filter((p) => p.attrs.work === "tearoff_ds").length).toBe(1);
+    expect(toMeasurement(chainOf({ tearOff: true })).chains).toEqual([expect.objectContaining({ tearOff: true })]);
   });
   it("its kind and its mark: «chain» (icon dsChain), an upright capsule whatever pipe is under it", () => {
     expect(dsKindOfDs({ ...pipe, chain: true })).toEqual({ key: "chain", icon: "dsChain" });

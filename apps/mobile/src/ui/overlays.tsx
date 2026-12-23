@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space, z } from "@octo/design-tokens";
+import { dissolveOut, useReducedFadeIn } from "./dissolve";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
@@ -178,6 +179,7 @@ export function Menu<K extends string>({
   const last = useRef(anchor);
   if (anchor) last.current = anchor;
   const at = anchor ?? last.current;
+  const fadeIn = useReducedFadeIn(visible && !!anchor);
   if (!at) return null;
   const open = visible && !!anchor;
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
@@ -213,9 +215,10 @@ export function Menu<K extends string>({
     <Modal transparent visible={open} animationType="none" onRequestClose={onClose} onDismiss={picker.dismissed} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={title ?? a11yLabel ?? ""} />
       <Animated.View
+        // reduced motion: it dissolves in and goes at once — a menu on its way out would still be there for the next press (§14.4)
         entering={reduce ? undefined : FadeIn.duration(motion.durFast)}
         exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
-        style={fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }}
+        style={[fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }, fadeIn]}
         accessibilityRole="menu"
       >
         <Glass strong style={{ borderRadius: radius.inner, paddingVertical: space[2] }}>
@@ -439,8 +442,10 @@ export function Sheet({
   const hdr = sheetHeader(helpPage, { title: ownTitle, hasBack: !!ownBack, help }, t("common.help"));
   const title = hdr.title;
   // the way between the pages (DS Б1, like a page of the sheet): the new page slides in over durBase and the body's height
-  // goes from the old page's to the new one's — the window never jumps in one frame; reduced motion: no slide, no glide
+  // goes from the old page's to the new one's — the window never jumps in one frame; reduced motion: no slide, no glide —
+  // the new page dissolves in over durFast (DS §14.5)
   const slideX = useSharedValue(0);
+  const pageFade = useSharedValue(1);
   const bodyFixH = useSharedValue(-1); // ≥ 0 while the height glides: the body is held at it
   const bodyBox = useRef({ w: 0, h: 0 });
   const switching = useRef<null | "in" | "back">(null);
@@ -449,7 +454,11 @@ export function Sheet({
     bodyFixH.value = -1;
   }, [bodyFixH]);
   const startSwitch = (dir: "in" | "back") => {
-    if (reduce) return;
+    if (reduce) {
+      pageFade.value = 0;
+      pageFade.value = withTiming(1, { duration: motion.durFast, reduceMotion: ReduceMotion.Never });
+      return;
+    }
     switching.current = dir;
     bodyFixH.value = bodyBox.current.h;
     slideX.value = dir === "in" ? bodyBox.current.w : -bodyBox.current.w;
@@ -482,7 +491,7 @@ export function Sheet({
     setHelpPage(r.state);
     restoreTo.current = r.restore;
   };
-  const pageSlide = useAnimatedStyle(() => ({ transform: [{ translateX: slideX.value }] }));
+  const pageSlide = useAnimatedStyle(() => ({ opacity: pageFade.value, transform: [{ translateX: slideX.value }] }));
   const bodyHold = useAnimatedStyle(() => (bodyFixH.value >= 0 ? { height: bodyFixH.value, flexShrink: 0 } : {}));
   const onBack = hdr.back === "help" ? closeHelp : ownBack;
   const footer = helpPage.on ? null : ownFooterSeen;
@@ -573,6 +582,7 @@ export function Sheet({
       goTo.current = null;
       switching.current = null;
       slideX.value = 0;
+      pageFade.value = 1;
       bodyFixH.value = -1;
     }
   }, [visible, drag, fade]);
@@ -1319,7 +1329,7 @@ function OneToast({
     // the layout animation (leaving) on the outer view, the coming-in look on the inner one (Reanimated: never both on one view)
     <Animated.View
       testID="toast"
-      exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
+      exiting={dissolveOut()}
       onTouchStart={() => onHold(item.id)}
       onTouchEnd={() => onLetGo(item.id)}
       onTouchCancel={() => onLetGo(item.id)}

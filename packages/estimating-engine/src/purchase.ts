@@ -3,6 +3,7 @@
  * own unit. Pack size = how many of the item's unit are in one purchase unit (core C3, catalog_items.pack_size). Any
  * trade; the gutter part keeps its own purchaseQty (the module's). Decimal, never floats.
  */
+import { DEFAULT_TAX_PPM } from "./custom.js";
 import { dec, ppm, ppmOk, roundCents, type DecLike } from "./decimal.js";
 
 export interface PurchasePacks {
@@ -39,7 +40,7 @@ export function orderCostCents(lines: { qty: DecLike; costCents: number }[]): nu
 
 /** #4985 (founder 20.12, #4912): the purchase order's tax by default — 10.25 % (California), as the column's default
  *  (purchase_orders.tax_rate_ppm); the office changes it in the order */
-export const DEFAULT_PO_TAX_PPM = 102500;
+export const DEFAULT_PO_TAX_PPM = DEFAULT_TAX_PPM;
 
 export interface PoTotals {
   /** Σ of the lines with a price, without tax (orderCostCents) */

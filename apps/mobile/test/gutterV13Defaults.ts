@@ -4,7 +4,7 @@
  * with the version 13 defaults: run with these, they prove the formulas did not change; the new defaults are tested apart
  * (packages/estimating-engine/test/gutterDefaults4704.test.ts, gutterSettings).
  */
-import { DEFAULT_JOINTS, DEFAULT_WALL_KITS, type GutterRulesOverride, type WallKit } from "@octo/estimating-engine";
+import { DEFAULT_WALL_KITS, type GutterRulesOverride, type WallKit } from "@octo/estimating-engine";
 
 const v13Kit = (k: WallKit): WallKit => ({ parts: k.parts.filter((p) => p.part !== "anchor").map(({ byColor: _c, ...p }) => p) });
 
@@ -13,10 +13,15 @@ export const V13_SETTINGS = {
   rules: { wasteFt: 10 },
   use: {
     joints: {
-      corner_cut: { rivets: 6, sealant: DEFAULT_JOINTS.corner_cut.sealant },
-      corner_strip: { rivets: 8, sealant: DEFAULT_JOINTS.corner_strip.sealant },
-      corner_prefab: { rivets: 8, sealant: DEFAULT_JOINTS.corner_prefab.sealant },
+      // #5149: version 15 changed these too — the numbers of version 13 are passed back
+      endcap: { rivets: 2, sealant: 1 },
+      outlet: { rivets: 4, sealant: 1 },
+      section: { rivets: 4, sealant: 2 },
+      corner_cut: { rivets: 6, sealant: 2 },
+      corner_strip: { rivets: 8, sealant: 2 },
+      corner_prefab: { rivets: 8, sealant: 2 },
     },
+    pointsPerTube: 8,
   },
 };
 
@@ -26,6 +31,9 @@ export const V13_WALL_KITS: GutterRulesOverride["wallKits"] = {
   coil_strap: v13Kit(DEFAULT_WALL_KITS.coil_strap!),
   ds_strap_masonry: { parts: DEFAULT_WALL_KITS.ds_strap_masonry!.parts.map(({ byColor: _c, ...p }) => p) },
 };
+
+/** #5149: a downspout bent on site took no sealant point before version 15 (the engine's own rule, not an app setting) */
+export const V13_BENT = { bentDsSealant: 0 } as const;
 
 /** an app's settings object with the v13 defaults under it (the settings' own values win) */
 export const withV13 = <T extends { rules?: object; use?: object }>(s: T) => ({

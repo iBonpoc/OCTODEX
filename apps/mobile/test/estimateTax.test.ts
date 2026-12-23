@@ -1,12 +1,12 @@
 /**
  * unit:estimateTax — the tax in the editor (Р6, #1097): a new estimate has none; on — on the whole amount; an old «by kind»
- * estimate asks «was / will be» before it changes; «as in the last estimate». The money is the engine's.
+ * estimate asks «was / will be» before it changes; «%» puts the standard 10.25 % (#5147). The money is the engine's.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TAX, taxRatePpm, type CustomLine, type CustomOption } from "@octo/estimating-engine";
+import { DEFAULT_TAX, DEFAULT_TAX_PPM, taxRatePpm, type CustomLine, type CustomOption } from "@octo/estimating-engine";
 import { newDoc, optionTotals } from "../src/features/estimateDoc";
-import { estimateSavedAt, isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, taxOff, wholeTax } from "../src/features/estimateTax";
-import type { Estimate, EstimateDoc } from "../src/data/types";
+import { estimateSavedAt, isPartialTax, prefillTaxRatePpm, taxChange, taxOff, wholeTax } from "../src/features/estimateTax";
+import type { EstimateDoc } from "../src/data/types";
 
 const L = (id: string, group: CustomLine["group"], cents: number): CustomLine => ({ id, name: id, group, quantity: "1", unit: "ea", unitPriceCents: cents });
 const opt = (): CustomOption => ({ id: "o", name: "Good", lines: [L("m", "material", 10000), L("w", "labor", 20000)] });
@@ -89,27 +89,6 @@ describe("unit:estimateTax — an old estimate with tax only on some kinds", () 
   });
 });
 
-describe("unit:estimateTax — «as in the last estimate»", () => {
-  const E = (id: string, tax: Partial<EstimateDoc["settings"]["tax"]>, savedAt?: string, sentAt?: string) => ({ id, savedAt, sentAt, doc: docWith(tax) }) as unknown as Estimate;
-  it("the rate of the estimate saved LAST, whatever the order of the list (the cloud lists by id, a re-saved one keeps its place)", () => {
-    const list = [
-      E("z-late-id-old-save", { enabled: true, rateBps: 800 }, "2026-11-01T10:00:00Z"),
-      E("a-early-id-new-save", { enabled: true, rateBps: 1025, ratePpm: 102500 }, "2026-11-12T10:00:00Z"),
-      E("m", { enabled: true, rateBps: 900 }, "2026-11-05T10:00:00Z"),
-    ];
-    expect(lastTaxRatePpm(list)).toBe(102500);
-    expect(lastTaxRatePpm([...list].reverse())).toBe(102500);
-  });
-  it("not the one being edited; the tax off does not count; none → nothing; no save mark → the send time, then the list's order", () => {
-    const list = [E("a", { enabled: true, rateBps: 800 }, "2026-11-01T10:00:00Z"), E("b", { enabled: true, rateBps: 1025, ratePpm: 102500 }, "2026-11-12T10:00:00Z"), E("c", { enabled: false, rateBps: 900 }, "2026-11-13T10:00:00Z")];
-    expect(lastTaxRatePpm(list, "b")).toBe(80000);
-    expect(lastTaxRatePpm([E("c", { enabled: false, rateBps: 900 })])).toBeNull();
-    expect(lastTaxRatePpm([])).toBeNull();
-    expect(lastTaxRatePpm([E("s1", { enabled: true, rateBps: 700 }, undefined, "2026-11-02T00:00:00Z"), E("s2", { enabled: true, rateBps: 750 }, undefined, "2026-11-03T00:00:00Z")])).toBe(75000);
-    expect(lastTaxRatePpm([E("x", { enabled: true, rateBps: 700 }), E("y", { enabled: true, rateBps: 750 })])).toBe(75000);
-  });
-});
-
 describe("unit:estimateTax — «the last estimate» is the last SAVED, not the last touched", () => {
   it("the document's own save mark wins; then the send time; updated_at is the last resort", () => {
     expect(estimateSavedAt({ savedAt: "2026-11-01T10:00:00Z" }, "2026-11-03T00:00:00Z", "2026-11-12T00:00:00Z")).toBe("2026-11-01T10:00:00Z");
@@ -117,32 +96,23 @@ describe("unit:estimateTax — «the last estimate» is the last SAVED, not the 
     expect(estimateSavedAt(null, undefined, "2026-11-12T00:00:00Z")).toBe("2026-11-12T00:00:00Z");
     expect(estimateSavedAt({ savedAt: 5 }, undefined, undefined)).toBeUndefined();
   });
-  it("a client opening an old estimate moves its updated_at, not its save mark: the other estimate stays the last", () => {
-    const E = (id: string, rateBps: number, calc: { savedAt?: string }, updatedAt: string) =>
-      ({ id, savedAt: estimateSavedAt(calc, undefined, updatedAt), doc: docWith({ enabled: true, rateBps }) }) as unknown as Estimate;
-    const old = E("old-viewed-today", 800, { savedAt: "2026-11-01T10:00:00Z" }, "2026-11-12T09:00:00Z"); // viewed by the client today
-    const recent = E("recent", 1025, { savedAt: "2026-11-08T10:00:00Z" }, "2026-11-08T10:00:00Z");
-    expect(lastTaxRatePpm([old, recent])).toBe(102500);
-    expect(lastTaxRatePpm([recent, old])).toBe(102500);
-  });
 });
 
-describe("unit:estimateTax — #2456: «%» puts the rate at once", () => {
+describe("unit:estimateTax — «%» puts the standard rate at once (#2456, #5147: 10.25 %)", () => {
   const off = docWith({ enabled: false }).settings.tax;
-  it("no rate typed yet: the rate of the last estimate (seen and editable)", () => {
-    expect(prefillTaxRatePpm(off, 88750)).toBe(88750);
+  it("no rate in this estimate yet: the standard 10.25 %, whatever other estimates have (seen and editable)", () => {
+    expect(DEFAULT_TAX_PPM).toBe(102500);
+    expect(prefillTaxRatePpm(off)).toBe(102500);
   });
-  it("no last estimate: nothing is put (the field stays empty — the company has no rate of its own)", () => {
-    expect(prefillTaxRatePpm(off, null)).toBeUndefined();
+  it("a rate already there (typed, then «Выкл.», then «%» again): it stays", () => {
+    expect(prefillTaxRatePpm(wholeTax(off, { ratePpm: 88750 }))).toBeUndefined();
   });
-  it("a rate already there (typed, then «Выкл.», then «%» again): it stays, the last one does not overwrite it", () => {
-    const typed = wholeTax(off, { ratePpm: 102500 });
-    expect(prefillTaxRatePpm(typed, 88750)).toBeUndefined();
-  });
-  it("through taxChange: on with the prefilled rate counts on the whole amount", () => {
+  it("a new estimate stays without tax until it is turned on; on — 10.25 % of the whole amount", () => {
     const doc = docWith({});
-    const ch = taxChange(doc, { enabled: true, ratePpm: prefillTaxRatePpm(doc.settings.tax, 88750) });
-    expect(taxRatePpm(ch.tax)).toBe(88750);
-    expect(ch.tax.enabled).toBe(true);
+    expect(optionTotals(doc, doc.options[0]!).tax).toBe(0);
+    const { tax, ask } = taxChange(doc, { enabled: true, ratePpm: prefillTaxRatePpm(doc.settings.tax) });
+    expect(ask).toBeNull();
+    const on = { ...doc, settings: { ...doc.settings, tax } };
+    expect(optionTotals(on, on.options[0]!).tax).toBe(3075); // $300.00 × 10.25 %
   });
 });

@@ -116,6 +116,24 @@ describe("unit:docAppendix — the invoice's pages and the switches", () => {
     const ftin = gutterDocPages({ job, lang: "en" }, db, data)[0]!.rows!.flat().join("|");
     expect(ft).not.toBe(ftin);
   });
+  it("#5149: an invoice of an estimate signed on the older norms lists what was signed (2 tubes); a new estimate — by the new ones (1)", () => {
+    // five separate gutters: 10 end caps, 10 sealant points — 8 a tube before version 15, 20 since
+    const sealant = (engineVersion?: string, settings?: unknown) => {
+      const w = world(settings);
+      const src = w.db.estimates[0]!.doc!.options[0]!.lines[0]!.source as unknown as Record<string, unknown>;
+      if (engineVersion) src.engineVersion = engineVersion;
+      const runs = [0, 1, 2, 3, 4].map((i) => ({ id: `r${i}`, a: [0, i * 600], b: [408, i * 600], lengthIn: 408, attrs: DEFAULT_RUN_ATTRS }));
+      const page = gutterDocPages({ job: w.job, lang: "en" }, w.db, { elements: toElements({ runs, downspouts: [] } as never, "m1") })[0]!;
+      return page.rows!.find((r) => /sealant/i.test(r[0]!))?.[2];
+    };
+    const tubes = (n: number) => expect.stringMatching(new RegExp(`^${n}(\\D|$)`));
+    expect(sealant("14")).toEqual(tubes(2));
+    expect(sealant(undefined)).toEqual(tubes(2)); // lines older than the mark
+    expect(sealant("15")).toEqual(tubes(1));
+    // the company's own saved number wins for both
+    expect(sealant("14", { v: 1, use: { pointsPerTube: 10 } })).toEqual(tubes(1));
+    expect(sealant("15", { v: 1, use: { pointsPerTube: 5 } })).toEqual(tubes(2));
+  });
   it("«in the invoice» off — no appendix; a company without the module — none", () => {
     const off = world({ v: 1, use: { appendixInvoice: false } });
     expect(gutterDocPages({ job: off.job, lang: "en" }, off.db, off.data)).toEqual([]);

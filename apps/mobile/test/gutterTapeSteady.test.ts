@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { component } from "@octo/design-tokens";
-import { glideAt, pullIn, settleAt, stopsOf, tapAt, tickFor, unitOf } from "../src/modules/gutters/draw/tapeMath";
+import { pullIn, settleAt, stopsOf, tapAt, tickFor, unitOf } from "../src/modules/gutters/draw/tapeMath";
 
 const TICK = component.tapeTick;
 const MAX = 500 * 192;
@@ -64,11 +64,8 @@ describe("the tape moves inside one inch (#1562, founder 09.12: «упоры в 
     expect(tickFor(358, 10, TICK)).toBe(29);
     expect(tickFor(200, 16, TICK)).toBe(TICK);
   });
-  it("a tap lands on the nearest division inside the stops; the glide eases out to it", () => {
+  it("a tap lands on the nearest division inside the stops", () => {
     expect(tapAt(at, 2 * 19 + 3, 19, lo, hi)).toBe(at + 2);
     expect(tapAt(at, -300, 19, lo, hi)).toBe(lo);
-    expect(glideAt(0, 10, 0)).toBe(0);
-    expect(glideAt(0, 10, 1)).toBe(10);
-    expect(glideAt(0, 10, 0.5)).toBeGreaterThan(5); // more than half the way at half the time
   });
 });
