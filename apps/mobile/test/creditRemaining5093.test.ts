@@ -12,7 +12,7 @@ import { companyForPortal } from "../src/cloud/portal";
 import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrder, CreditNote, DB, Invoice, Job } from "../src/data/types";
-import { changeOrderJobTotal, coCreditWord, creditDueKey, creditThen } from "../src/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditDueKey, creditRows, creditThen } from "../src/features/changeOrder/jobTotal";
 import { coBillInvoices, seesJobMoney } from "../src/features/changeOrder/changeOrderSheetRule";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { jobFigures, jobStatement, owedByJob, wholeFigures } from "../src/features/client/nextStep";
@@ -226,12 +226,22 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     const wait = waitOf({ amountCents: -20_000 });
     const db = world({ jobs: [job({ amountCents: 100_000 })], invoices: [inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 })], changeOrders: [wait] });
     const v = changeOrderJobTotal(db, wait, en, "client", TODAY)!;
-    expect([en(coCreditWord(v, "client")), en(coCreditWord(v, "office"))]).toEqual(["Credit if you approve", "Credit if approved"]);
+    expect([creditRows(v, "client"), creditRows(v, "office")].map((r) => r.map((x) => [en(x.word), x.cents]))).toEqual([[["Credit if you approve", -20_000]], [["Credit if approved", -20_000]]]);
     expect(html(db, wait)).toContain("Credit if you approve +$200.00");
     // a plus that waits next to an issued note: that credit is issued already
     const plus = waitOf({ id: "co2", seq: 2, amountCents: 5_000 });
-    expect(en(coCreditWord(changeOrderJobTotal(world({ creditNotes: [note()], changeOrders: [change(), plus] }), plus, en, "client", TODAY)!, "client"))).toBe("Credit issued");
+    expect(creditRows(changeOrderJobTotal(world({ creditNotes: [note()], changeOrders: [change(), plus] }), plus, en, "client", TODAY)!, "client").map((x) => en(x.word))).toEqual(["Credit issued"]);
     expect([creditText(-50_000, (c) => `$${c / 100}`), creditText(50_000, (c) => `$${c / 100}`)]).toEqual(["+$500", "−$500"]);
+  });
+  it("С46. ДАНО нота $500 уже выдана, ждёт второй минус. КОГДА клиент открывает его. ТОГДА «выдан +$500» отдельно, «если согласуете» — только новое", () => {
+    const wait = waitOf({ id: "co2", seq: 2, amountCents: -90_000 });
+    const db = world({ creditNotes: [note()], changeOrders: [change(), wait] });
+    const v = changeOrderJobTotal(db, wait, en, "client", TODAY)!;
+    expect(v.pay!.creditDueCents).toBeGreaterThan(0);
+    const rows = creditRows(v, "client");
+    expect(rows.map((x) => [en(x.word), x.cents])).toEqual([["Credit issued", -50_000], ["Credit if you approve", -v.pay!.creditDueCents]]);
+    expect(rows.reduce((n, x) => n + x.cents, 0)).toBe(v.pay!.creditCents);
+    expect(html(db, wait)).toContain("Credit issued +$500.00");
   });
   it("С45. для всех открытых нот выбрано «в следующий счёт» — так и сказано; хоть одна ждёт выбора — «причитается»", () => {
     const auto = note({ autoCredit: true });

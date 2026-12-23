@@ -94,8 +94,19 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
 /** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
 export const creditThen = (v: JobTotalView): boolean => !!v.pay && !v.pay.next && v.pay.leftCents > 0 && v.pay.creditDueCents > 0;
 
-/** the credit's word on a change order: one that waits for the answer and would issue a credit does not say it is issued */
-export const coCreditWord = (v: JobTotalView, reader: JobTotalReader): DictKey => creditWord(v.pay?.creditCents ?? 0, v.pending && (v.pay?.creditDueCents ?? 0) > 0 ? reader : undefined);
+/**
+ * The credit's lines on a change order: what is issued or applied already, and — while it waits — what its approval would add («Кредит, если
+ * согласуете»): the client never signs under a sum he has got already. Together they are `pay.creditCents`.
+ */
+export function creditRows(v: JobTotalView, reader: JobTotalReader): { word: DictKey; cents: number }[] {
+  if (!v.pay) return [];
+  const asked = v.pending ? v.pay.creditDueCents : 0;
+  const now = sumCents([v.pay.creditCents, asked]);
+  return [
+    ...(now !== 0 ? [{ word: creditWord(now), cents: now }] : []),
+    ...(asked > 0 ? [{ word: creditWord(-asked, reader), cents: -asked }] : []),
+  ];
+}
 
 /** the payments are said once something is paid or credited: else «what is left» is the new total twice (design / crm review) */
 export const showsPay = (v: JobTotalView): v is JobTotalView & { pay: NonNullable<JobTotalView["pay"]> } => !!v.pay && (v.pay.paidCents > 0 || v.pay.creditCents !== 0);

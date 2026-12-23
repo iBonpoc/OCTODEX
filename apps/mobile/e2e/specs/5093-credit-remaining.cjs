@@ -107,7 +107,7 @@ exports.run = async (h) => {
   has(page, ["Credit issued +$500.00", "Left to pay $800.00"], "refunded, the client's page");
   h.expect(!page.includes("Credit due"), `refunded: nothing due (${page})`);
   await h.go("/p/demo-co-5093-w");
-  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit if you approve +$600.00", "Left to pay, if approved $0.00", "Credit due to you for this extra work, if approved $100.00"], "waiting, the client's page");
+  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit issued +$500.00", "Credit if you approve +$100.00", "Left to pay, if approved $0.00", "Credit due to you for this extra work, if approved $100.00"], "waiting, the client's page");
   await h.shot("waiting-page");
   await h.go("/change-order/co-5093-w");
   has(await flat("co-job-credit"), ["Причитается за эти доп. работы, если согласуют", "$100.00"], "waiting, the office's card");
