@@ -16,5 +16,4 @@
 | `gutters-1919/`, `gutters-2186/`, `gutters-delete-ask/`, `gutters-view-ask/`, `gutters-windows/` | снимки макетов модуля Gutters к задачам #1919, #2186 и окнам |
 | `gutters-prices/`, `gutters-prices-61/`, `gutters-prices-pr3/` | снимки экрана «Цены и прайс» Gutters (спеки 57, 61) |
 | `sales-billing-2075/`, `tech-lead-source-2075/` | снимки «было/стало» к #2075 (права «Продаж» и мастера) |
-| `img/` | общие снимки макетов |
 | `../archive/prototypes/` | пробные страницы-макеты `doc-actions`, `gutters-plan`, `list-cards`, `list-filters`, `price-update` — в архиве с 02.12.2026 (#3382): заменены спеками 06, 31, 33, 53 и DS |
