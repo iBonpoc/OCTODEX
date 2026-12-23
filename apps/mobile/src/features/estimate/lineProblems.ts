@@ -2,9 +2,11 @@
  * #4403 (founder 14.12.2026: «позиции с ошибкой должны как-то подсвечиваться — не открывать каждую»): which lines of the
  * estimate editor have a problem the office can fix, and by which rule. One place: the folded row's chip, the editor's banners
  * and the «next» step all read it (none counts for itself).
- *  - «noPrice» — a line the client sees priced $0 (`estimateRows.noPrice`, the chip «Без цены» that was already there);
- *  - «noCost» — a counted line with no cost (`unitCostCents` unknown: the lines `marginView` waits for) — a status WITHOUT a sum,
- *    only for who sees costs and not on «Экран для клиента» (DS §8.3: «через плечо» — no figure of the cost on a folded row);
+ *  - «noPrice» — a line the client sees priced $0 (`estimateRows.noPrice`); $0 IS «no price»: the document keeps no «free on purpose»
+ *    (such a line is hidden from the client);
+ *  - «noCost» — a line with no cost (`unitCostCents` unknown; $0 written by hand is a cost) — only for who sees costs and not on
+ *    «Экран для клиента»; an add-on the client has not taken too (#5146: every line says its profit); not a discount row (a price below
+ *    zero costs nothing, #5156 — the engine counts it as $0);
  *  - quantity 0 is NOT a problem: such a line never reaches the client and adds $0 (`zeroQty`) — no mark, not in the count.
  * Pure: the document in, the ids out (test/lineProblems.test.ts).
  */
@@ -22,7 +24,7 @@ export function lineProblems(l: CustomLine, o: ProblemOpts): LineProblem[] {
   if (zeroQty(l)) return [];
   const out: LineProblem[] = [];
   if (noPrice(l)) out.push("noPrice");
-  if (o.costsVisible && !o.clientScreen && (!l.optional || l.selected) && l.unitCostCents === undefined) out.push("noCost");
+  if (o.costsVisible && !o.clientScreen && l.unitCostCents === undefined && l.unitPriceCents >= 0) out.push("noCost");
   return out;
 }
 
@@ -37,38 +39,32 @@ export function docProblems(doc: Pick<EstimateDoc, "options">, o: ProblemOpts): 
   return out;
 }
 
+/** one stop of the way the line over the buttons leads: a line and the field to fill in it first */
+export type ProblemStep = ProblemLine & { kind: LineProblem };
+
+/** #5146 (founder 23.12): the lines to fill, each once — first the ones with no price (they stop the send), then the ones with no cost
+ *  only; in a line with neither the way goes from the price to the cost of the same line */
+export function problemQueue(p: Record<LineProblem, ProblemLine[]>): ProblemStep[] {
+  const unpriced = new Set(p.noPrice.map((x) => x.lineId));
+  return [...p.noPrice.map((x) => ({ ...x, kind: "noPrice" as const })), ...p.noCost.filter((x) => !unpriced.has(x.lineId)).map((x) => ({ ...x, kind: "noCost" as const }))];
+}
+
 /**
- * The «next» step of a banner's button (crm-review #4403): the first line with the problem AFTER the one shown last, in the order of
- * the document — by id, not by a place in the list (the list shrinks as lines are fixed: by place a fixed line made the step skip
- * the next one). None after it (or none shown yet / it is gone and nothing follows) — round to the first. `place` — its number among
- * the lines that still have the problem («· 1 из 2»).
+ * The next stop AFTER the one shown last (crm-review #4403): by its kind and its place in the document, not in the queue — the queue
+ * shrinks as lines are fixed, by place a fixed line made the step skip the next one. None after it (or none shown yet, or it is gone
+ * from the document) — round to the first.
  */
-export function nextProblem(list: ProblemLine[], last: string | null, order: string[]): { line: ProblemLine; place: number } | null {
-  if (!list.length) return null;
-  const at = last === null ? -1 : order.indexOf(last);
-  const i = at < 0 ? 0 : list.findIndex((x) => order.indexOf(x.lineId) > at);
-  const k = i < 0 ? 0 : i;
-  return { line: list[k]!, place: k + 1 };
+export function nextProblem(queue: ProblemStep[], last: { lineId: string; kind: LineProblem } | null, order: string[]): ProblemStep | null {
+  const place = (x: { lineId: string; kind: LineProblem }) => LINE_PROBLEMS.indexOf(x.kind) * order.length + order.indexOf(x.lineId);
+  const from = last && order.includes(last.lineId) ? place(last) : -1;
+  return queue.find((x) => place(x) > from) ?? queue[0] ?? null;
 }
 
 /**
  * #4415 (founder 15.12: «А зачем тут дважды надпись?»): the marks a module wrote (`lineMarks`) beside the row's own problem chips —
- * «Без цены» once per row. The row's chip says it (the editor's rule, #4403), so the module's «noPrice» mark steps aside; where the
+ * «Нет цены» once per row. The row's chip says it (the editor's rule, #4403), so the module's «noPrice» mark steps aside; where the
  * row has no such chip (a hidden line) the module's mark stays — the word is never lost. The check before sending is not this.
  */
 export function marksBeside<M extends string>(marks: M[], problems: LineProblem[]): M[] {
   return problems.includes("noPrice") ? marks.filter((m) => m !== "noPrice") : marks;
-}
-
-/**
- * #4454 (rule 33: what is wrong + what to do, seen by the eye): «Нет цены» is one line (`Banner compact`, #5146) and its «what to do»
- * is only for the screen reader, so from 820 the line it opens says it under «Цена»: «Поставьте цену — без неё смету не отправить.
- * Деталь не нужна — количество 0.». Only in the line the «Нет цены» line opened (`fromBanner`): a new line is $0 until its price is
- * typed — the words would come with every new line and jump the fields under them. Never on a signed estimate nor «Экран для клиента».
- */
-export function rowProblemHints(probs: LineProblem[], o: { wide: boolean; fromBanner: boolean; locked?: boolean; clientScreen?: boolean }): Partial<Record<"price", "est.prob.rowPriceHint">> {
-  if (!o.wide || !o.fromBanner || o.locked || o.clientScreen) return {};
-  return {
-    ...(probs.includes("noPrice") ? { price: "est.prob.rowPriceHint" as const } : {}),
-  };
 }

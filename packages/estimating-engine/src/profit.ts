@@ -4,7 +4,7 @@
  * Only for who sees costs: never on /p/ or the PDF.
  */
 import { D, dec } from "./decimal.js";
-import { activeLines, computeCustomOption, countedSections, isSubsection, sectionIdOk, type CustomLine, type CustomOption, type CustomSettings } from "./custom.js";
+import { DEFAULT_TAX, activeLines, computeCustomOption, countedSections, isSubsection, sectionIdOk, type CustomLine, type CustomOption, type CustomSettings } from "./custom.js";
 import { jobLineQty } from "./jobLines.js";
 
 export interface ProfitPart {
@@ -123,4 +123,15 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
     bySection: Object.fromEntries([...sums].map(([id, x]) => [id, part(x)])),
     unsectioned: part(unsectioned),
   };
+}
+
+/**
+ * One line's own figures (#5146, founder 23.12: «внизу каждой позиции… какая маржинальность, наценка»): the same rules as the
+ * option's — the quantity counts, the cost is with the supplier's tax (`unitCostCents`), before the estimate's discount. An add-on
+ * counts as if taken: it is about the line, not the total. null — nothing to say: no price, no cost, or no quantity yet.
+ */
+export function lineFigures(l: CustomLine): ProfitPart | null {
+  const one: CustomOption = { id: "line", name: "", lines: [{ ...l, optional: false }] };
+  const { total } = optionProfit(one, { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } });
+  return total.known === 1 ? total : null;
 }

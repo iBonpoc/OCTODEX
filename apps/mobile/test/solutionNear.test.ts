@@ -62,6 +62,8 @@ const count = (fn: (src: string) => number) => {
 
 /** #4341 inventory, 13.12.2026 — only shrinks (the `StatusNote` places wait for its `action`, #4344) */
 const NO_ACTION: Record<string, number> = {
+  // #5146: under a folded estimate line — the way out is the line itself: a press opens it at its empty price / cost
+  "features/estimate/LineProfit.tsx": 2,
   "app/(tabs)/plan.tsx": 1,
   "app/auth/company.tsx": 1,
   "app/auth/invite.tsx": 3,

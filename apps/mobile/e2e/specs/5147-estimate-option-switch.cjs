@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await noMenu("back to «Better»: the held line opens no menu again");
 
   /* the jump of a banner */
-  await tid("est-problem-noPrice").click({ position: { x: 60, y: 22 } });
+  await tid("est-problems").click({ position: { x: 60, y: 22 } });
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
   // the jump is over when the cursor is in the price (the page glides first): measured earlier, its own glide reads as a move
   await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid^="est-price-"]'), null, { timeout: 4000 });

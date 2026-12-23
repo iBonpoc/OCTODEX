@@ -50,6 +50,8 @@ type Common = {
   onBad?: (bad: boolean, over: boolean) => void;
   /** no «$» / «%» inside the field: the unit is shown by the switch beside it (`PctUsdField`, DS §9 А1е — not twice); `unit` stays */
   bare?: boolean;
+  /** #5146: the field waits for a number — the warn frame, the triangle; the words — for the screen reader (`TextField attention`, DS §11 п.2а) */
+  attention?: string;
 };
 export type NumberFieldProps = Common &
   (
@@ -60,6 +62,8 @@ export type NumberFieldProps = Common &
         onChange: (cents: number) => void;
         /** the field may stand empty and then the value is none, not $0 (a cost); without it an empty field is $0 */
         onClear?: () => void;
+        /** #5146: here $0 means «none» (a price not set) — the field stands empty, «$», as an unknown cost does; «0» typed goes on blur */
+        zeroEmpty?: boolean;
       }
     | { kind: "percent"; bps: number; onChange: (bps: number) => void }
     | { kind: "qty"; qty: string; onChange: (qty: string) => void }
@@ -77,7 +81,7 @@ type Spec = {
 function specOf(p: NumberFieldProps): Spec {
   switch (p.kind) {
     case "money":
-      return { value: p.cents as number, parse: parseCents, toText: (v) => (v === undefined ? "" : formatCents(v as number)), empty: p.onClear ? undefined : 0, emit: (v) => p.onChange(v as number) };
+      return { value: p.cents as number, parse: parseCents, toText: (v) => (v === undefined || (p.zeroEmpty && v === 0) ? "" : formatCents(v as number)), empty: p.onClear ? undefined : 0, emit: (v) => p.onChange(v as number) };
     case "percent":
       return { value: p.bps, parse: parseBps, toText: (v) => formatBps(v as number), empty: 0, emit: (v) => p.onChange(v as number) };
     case "qty":
@@ -151,12 +155,13 @@ export function NumberField(props: NumberFieldProps) {
           if (back) put(back.v);
         }}
         onFocus={() => from.enter(spec.value)}
-        placeholder={props.placeholder ?? "0"}
+        placeholder={props.placeholder ?? (props.kind === "money" && props.zeroEmpty ? "" : "0")}
         label={props.label}
         a11yLabel={props.unitWord ? `${props.label}, ${props.unitWord}` : props.label}
         prefix={sign.before}
         suffix={unit}
         error={needed ? t("num.need.qty") : bad ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t(ERROR_KEY[props.kind])) : undefined}
+        attention={props.attention}
         field={props.field}
         testID={props.testID}
         autoFocus={props.autoFocus}

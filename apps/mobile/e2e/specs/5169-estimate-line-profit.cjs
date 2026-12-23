@@ -1,0 +1,91 @@
+/**
+ * e2e 5169 — #5146, the founder's words of 23.12, every view, by testID:
+ * - the bottom of EVERY line, folded and open: «Прибыль $30.00 · наценка 30% · маржа 23.1%» ($100 with the tax → $130), the quantity
+ *   counts; below the cost — «Убыток»; nothing to count — what is missing, each thing once; on 390 the profit is one line;
+ * - an open line with no price or cost: the empty field asks for it — the triangle inside (`-attention`), the words only for the
+ *   screen reader, the field no taller; a number typed — it goes; the price stands empty, not «0.00», the sum is «—»;
+ * - «Нет цены: 1 · себестоимости: 2» over the buttons, one line: the press goes to the line with no price first, «Далее» — to the cost of
+ *   the same line, then to the next line; only the cost missing does not stop the send;
+ * - the technician and «Экран для клиента»: no profit, no word about a cost.
+ */
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const vis = (sel) => p.locator(sel).locator("visible=true");
+  const count = (sel) => vis(sel).count();
+  const flat = async (id) => (await tid(id).innerText()).replace(/\s+/g, " ").trim();
+  const input = (f, id) => vis(`[data-testid="est-${f}-${id}"] input`).first();
+  const focused = (f, id) => p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), `est-${f}-${id}`, { timeout: 4000 });
+  const line = require("../estimateLine.cjs");
+
+  await h.go("/today");
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
+  const base = raw.db.estimates.find((e) => e.doc && e.customerId);
+  const L = (id, quantity, unitPriceCents, unitCostCents) => ({ id, group: "material", name: `Line ${id}`, quantity, unit: "ea", unitPriceCents, ...(unitCostCents === undefined ? {} : { unitCostCents }) });
+  const doc = JSON.parse(JSON.stringify(base.doc));
+  // «nocost» stands ABOVE «none»: the way still starts at the line with no price
+  doc.options = [{ ...doc.options[0], sections: undefined, lines: [L("nocost", "2", 4850), L("none", "24", 0), L("full", "1", 13000, 10000), L("three", "3", 13000, 10000), L("loss", "2", 8000, 9500)] }];
+  raw.db.estimates.push({ ...base, id: "e-5169", number: "EST-5169", title: "5169", status: "draft", approval: undefined, countersign: undefined, doc });
+  await h.seed("octo.db.v5", raw);
+  await h.go("/estimate/new?id=e-5169");
+  await tid("est-line-full").waitFor({ timeout: 8000 });
+
+  /* folded: the figures, the loss, what is missing */
+  h.expect(/Прибыль \$30\.00/.test(await flat("est-profit-full")) && /наценка 30%/.test(await flat("est-profit-full")) && /маржа 23\.1%/.test(await flat("est-profit-full")), `$100 → $130 (${await flat("est-profit-full")})`);
+  h.expect(/Прибыль \$90\.00/.test(await flat("est-profit-three")), `three of them (${await flat("est-profit-three")})`);
+  h.expect(/Убыток \$30\.00/.test(await flat("est-profit-loss")) && /наценка −15\.8%/.test(await flat("est-profit-loss")), `sold below the cost (${await flat("est-profit-loss")})`);
+  h.expect((await tid("est-profit-full").boundingBox()).height < 24, "the profit is one line");
+  h.expect((await count('[data-testid="est-profit-none"], [data-testid="est-profit-nocost"]')) === 0, "nothing to count: no figures");
+  const none = await flat("est-line-none");
+  h.expect((none.match(/Нет цены/g) || []).length === 1 && (none.match(/Нет себестоимости/g) || []).length === 1 && !/\$0\.00/.test(none), `each missing thing once, no $0.00 (${none})`);
+  h.expect((await flat("est-sum-none")) === "—", `no price: the sum is «—» (${await flat("est-sum-none")})`);
+  const both = await flat("est-problems");
+  h.expect(/Нет цены: 1/.test(both) && /· себестоимости: 2/.test(both), `both troubles over the buttons (${both})`);
+  h.expect((await tid("est-problems").boundingBox()).height <= 52, "one line over the buttons");
+  h.expect((await tid("est-missing-none").boundingBox()).height < 24, "what is missing is one line");
+  await h.shot("list");
+
+  /* the way: no price first, then the cost of the same line, then the next line */
+  await tid("est-problems").click({ position: { x: 60, y: 22 } });
+  await focused("price", "none");
+  h.expect((await input("price", "none").inputValue()) === "", "no price: the field is empty, not «0.00»");
+  await tid("est-price-none-attention").waitFor({ timeout: 3000 });
+  await tid("est-cost-none-attention").waitFor({ timeout: 3000 });
+  h.expect(/Впишите цену/.test(await input("price", "none").getAttribute("aria-label")) && /Впишите себестоимость/.test(await input("cost", "none").getAttribute("aria-label")), "the screen reader hears what to type");
+  h.expect(!/Впишите/.test(await flat("est-line-none")), "no words under the fields");
+  const [fb, ib] = [await tid("est-price-none").boundingBox(), await tid("est-price-none-attention").boundingBox()];
+  const inp = await input("price", "none").boundingBox();
+  h.expect(fb.height <= 46 && ib.x + ib.width <= fb.x + fb.width && inp.x + inp.width <= ib.x, `the triangle is inside, at the right end, after the input (${Math.round(inp.x + inp.width)} ≤ ${Math.round(ib.x)}), the field ${Math.round(fb.height)}`);
+  h.expect((await count('[data-testid="est-profit-wait-none"]')) === 1, "the bottom says what the profit waits for");
+  await h.shot("empty");
+  await input("price", "none").fill("5");
+  await p.waitForFunction(() => !document.querySelector('[data-testid="est-price-none-attention"]'), null, { timeout: 3000 });
+  h.expect((await count('[data-testid="est-cost-none-attention"]')) === 1, "the price typed: only the cost is asked for");
+  await p.keyboard.press("Enter");
+  await focused("cost", "none");
+  await input("cost", "none").fill("0");
+  await p.waitForFunction(() => !document.querySelector('[data-testid="est-cost-none-attention"]'), null, { timeout: 3000 });
+  h.expect(/Прибыль \$120\.00/.test(await flat("est-profit-none")) && !/наценка/.test(await flat("est-profit-none")), `$0 is a cost on purpose: all profit, no markup (${await flat("est-profit-none")})`);
+  await p.keyboard.press("Enter");
+  await focused("cost", "nocost");
+  h.expect(/Нет себестоимости: 1$/.test(await flat("est-problems")) && !/Нет цены/.test(await flat("est-problems")), `only the cost is left (${await flat("est-problems")})`);
+  await line.fold(h);
+  h.expect((await tid("est-bar-send").getAttribute("aria-disabled")) !== "true", "a missing cost does not stop the send");
+
+  /* open and full */
+  await tid("est-line-full").click();
+  await tid("est-collapse-full").waitFor({ timeout: 3000 });
+  h.expect(/маржа 23\.1%/.test(await flat("est-profit-full")) && (await count('[data-testid="est-price-full-attention"], [data-testid="est-cost-full-attention"]')) === 0, "open: the same figures, no field asks");
+  await h.shot("full");
+  await line.fold(h);
+
+  /* «Экран для клиента» and the technician: nothing of ours */
+  await line.editorMenu(h, "est-menu-client");
+  await tid("est-client-off").waitFor({ timeout: 3000 });
+  h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"], [data-testid="est-problems"]')) === 0, "«Экран для клиента»: no profit, no missing cost");
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/estimate/new?id=e-5169");
+  await tid("est-line-full").waitFor({ timeout: 8000 });
+  h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"]')) === 0, "the technician: no profit, no missing cost");
+  h.expect(!/прибыль|наценка|маржа|себестоимост/i.test(await vis('[data-testid^="est-line-"]').allInnerTexts().then((x) => x.join(" "))), "the technician: no such words in the lines");
+};

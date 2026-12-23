@@ -3,9 +3,9 @@
  * by testID:
  * - a visible $0 line: the chip «Нет цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
  *   (quantity 0 cannot be typed by hand — the editor refuses it; that rule is the unit test's, test/lineProblems.test.ts);
- * - one line «Нет цены: 1 · поставить» (#5146: no «Без себестоимости» banner — the cost is the row's mark and «Только для вас»):
+ * - one line names both troubles (#5146, founder 23.12): «Нет цены: 1 · себестоимости: 1»; the technician — the price only;
  *   a phone — in the bottom bar over the buttons; from 820 — over «Итого», one line;
- * - a press on it opens the line at the price, the cursor in it, the line on the screen; the price typed — the chip and the line go;
+ * - a press on it opens the line at the price, the cursor in it, the line on the screen; the price typed — the chip and «Нет цены» go;
  * - «next» by id in the document order (a fixed line does not make it skip one) — the unit test's (test/lineProblems.test.ts);
  * - the technician does not see costs: no cost chip; the price line stays;
  * - #4415: a line from a measurement at $0 says «Нет цены» once (the row's chip; the module's mark steps aside), «Из замера» stays.
@@ -31,7 +31,7 @@ exports.run = async (h) => {
     await fold().catch(async (e) => { throw new Error(`fold of «${name}»: ${e.message.split("\n")[0]} — open: ${await vis('[data-testid^="est-collapse-"]').count()}`); });
     return id;
   };
-  const pressBanner = async () => tid("est-problem-noPrice").click({ position: { x: 60, y: 22 } });
+  const pressBanner = async () => tid("est-problems").click({ position: { x: 60, y: 22 } });
   const focusedIn = (id) => p.evaluate((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), id);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
@@ -45,18 +45,19 @@ exports.run = async (h) => {
   h.expect(/Нет себестоимости/.test(await tid(`est-nocost-${b}`).innerText()), "the line without a cost carries «Нет себестоимости»");
   h.expect(!/\$/.test(await tid(`est-nocost-${b}`).innerText()), "the cost chip has no figure of the cost (DS §8.3)");
   h.expect((await count(`[data-testid="est-nocost-${a}"]`)) === 0, "a line with a cost has no cost chip");
-  h.expect(/Нет цены: 1 · поставить/.test((await tid("est-problem-noPrice").innerText()).replace(/\s+/g, " ")), "the price line counts 1");
-  h.expect((await count('[data-testid="est-problem-noCost"]')) === 0, "no banner for the cost");
+  const both = (await tid("est-problems").innerText()).replace(/\s+/g, " ");
+  h.expect(/Нет цены: 1\b/.test(both) && /· себестоимости: 1\b/.test(both), `the line names both troubles (${both})`);
   await h.shot("marked");
   // the technician: no cost chip, no cost banner; the price banner stays
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid(`est-line-${a}`).waitFor({ timeout: 8000 });
   h.expect((await count(`[data-testid^="est-nocost-"]`)) === 0, "the technician: nothing about costs");
-  h.expect((await count(`[data-testid="est-problem-noPrice"]`)) > 0, "the technician still sees the price banner");
+  await tid("est-problems").waitFor({ timeout: 3000 });
+  h.expect(/Нет цены: 1/.test(await tid("est-problems").innerText()) && !/себестоимост/i.test(await tid("est-problems").innerText()), "the technician: the price only, nothing about the cost");
   await h.seed("octo.role.v1", "director");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-problem-noPrice").waitFor({ timeout: 8000 });
+  await tid("est-problems").waitFor({ timeout: 8000 });
 
   // a press on the line: the price field of the line
   await pressBanner();
@@ -66,7 +67,7 @@ exports.run = async (h) => {
   await p.waitForFunction((id) => { const r = document.querySelector(`[data-testid="est-collapse-${id}"]`)?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight; }, a, { timeout: 3000 });
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("30");
   await fold();
-  h.expect((await count(`[data-testid="est-problem-noPrice"]`)) === 0, "price typed: the line is gone");
+  h.expect(!/Нет цены/.test(await tid("est-problems").innerText()) && /Нет себестоимости: 1/.test(await tid("est-problems").innerText()), "price typed: only the cost is left in the line");
   await h.shot("fixed");
 
   // #4415 (founder 15.12: «А зачем тут дважды надпись?»): a line from a measurement at $0 — «Нет цены» ONCE on the row (the row's

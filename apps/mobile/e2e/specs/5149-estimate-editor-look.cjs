@@ -1,7 +1,7 @@
 /**
  * e2e 5146 — the approved look of the estimate editor (founder 23.12; decisions in #5146), every view, by testID:
- * - one line «Нет цены: N · поставить» (no «Без себестоимости» banner): on a phone in the bottom bar, over the buttons, so
- *   nothing moves when it goes; «Далее» on the keyboard goes to the next line with no price; it goes away with the last one;
+ * - one line «Нет цены: N · себестоимости: N»: on a phone in the bottom bar, over the buttons, so
+ *   nothing moves when it goes; «Далее» on the keyboard goes to the next line with no price; «Нет цены» goes with the last one;
  * - the trash stands only on the open line (a folded line keeps «⠿» and the swipe);
  * - the open line: no «Ещё», the optional switch and «Открыть в каталоге» are on the card at once;
  * - variants: a row per option with its sum and «⋯», the chosen one framed, «★ рекомендуем · на $X дороже Good», «＋ Добавить
@@ -23,10 +23,10 @@ exports.run = async (h) => {
   await line.addCustom(h, "Hangers (тестовые)", 25);
   await line.addCustom(h, "Second free (тестовые)", 0);
 
-  const row = tid("est-problem-noPrice");
+  const row = tid("est-problems");
   await row.waitFor({ timeout: 3000 });
-  h.expect(/Нет цены: 2 · поставить/.test((await row.innerText()).replace(/\s+/g, " ")), `one line with the count and the action (${await row.innerText()})`);
-  h.expect((await count('[data-testid="est-problem-noCost"]')) === 0, "no banner for the missing cost");
+  const said = (await row.innerText()).replace(/\s+/g, " ");
+  h.expect(/Нет цены: 2\b/.test(said) && /· себестоимости: 3\b/.test(said), `both troubles with their counts (${said})`);
   const rb = await box(row);
   h.expect(rb.height <= 52, `one line, 44 (${Math.round(rb.height)})`);
   if (phone) {
@@ -70,6 +70,10 @@ exports.run = async (h) => {
 
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("10");
   await p.keyboard.press("Enter");
+  // #5146: the cost of the same line first, then the next line with no price
+  await p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="est-cost-${x}"]`), a, { timeout: 3000 });
+  await vis(`[data-testid="est-cost-${a}"] input`).first().fill("4");
+  await p.keyboard.press("Enter");
   await p.waitForFunction((x) => {
     const el = document.querySelector('[data-testid^="est-collapse-"]');
     return !!el && !el.getAttribute("data-testid").endsWith(x) && !!document.activeElement?.closest('[data-testid^="est-price-"]');
@@ -77,7 +81,7 @@ exports.run = async (h) => {
   const b = await idOfOpen();
   await vis(`[data-testid="est-price-${b}"] input`).first().fill("12");
   await p.keyboard.press("Tab");
-  await p.waitForFunction(() => !document.querySelector('[data-testid="est-problem-noPrice"]'), null, { timeout: 3000 });
+  await p.waitForFunction(() => !/Нет цены/.test(document.querySelector('[data-testid="est-problems"]')?.textContent || ""), null, { timeout: 3000 });
   await line.fold(h);
 
   /* variants */

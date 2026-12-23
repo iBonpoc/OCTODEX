@@ -68,7 +68,7 @@ import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
-import { docProblems, nextProblem, type LineProblem } from "@/features/estimate/lineProblems";
+import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -729,8 +729,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setFocusRow({ id: l.id, field: "name" });
     setOpenId(l.id);
   };
-  const latest = useRef({ openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, nextNoPrice: (_id: string) => {} });
-  latest.current = { openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, nextNoPrice: latest.current.nextNoPrice };
+  const latest = useRef({ openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: (_id: string) => {} });
+  latest.current = { openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: latest.current.toNextProblem };
   const sectionApi = useMemo<SectionApi>(
     () => ({
       // folding a section closes the open row first: a wrong row speaks and stays, the section does not fold over it
@@ -765,7 +765,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       openInCatalog: (id) => latest.current.openInCatalog(id),
       nextQty: (id) => latest.current.nextQty(id),
       nextLine: (id) => latest.current.nextLine(id),
-      nextNoPrice: (id) => latest.current.nextNoPrice(id),
+      nextProblem: (id) => latest.current.toNextProblem(id),
       // «⋯ → Выше / Ниже»: the same move as the sheet's «Выше» / «Ниже» (its «Вернуть»)
       shift: (id, dir) => latest.current.doMove(id, dir < 0 ? "__up__" : "__down__"),
     }),
@@ -876,29 +876,29 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [fold, setFold] = useState<FoldState>(foldStart);
   /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
   const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
-  // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one banner per kind here; the button opens the
+  // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one line over the buttons for all of them (#5146); a press opens the
   // first such line at the field to fix, the next press the next one (round), in whichever option it stands
   const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen }), [doc, seeCosts, clientScreen]);
-  // the line each banner showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
-  const [probLast, setProbLast] = useState<Record<LineProblem, string | null>>({ noPrice: null, noCost: null });
+  const queue = useMemo(() => problemQueue(problems), [problems]);
+  // the stop it showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
+  const [probLast, setProbLast] = useState<{ lineId: string; kind: LineProblem } | null>(null);
   // the line the banner opened scrolls into view (the banner stands under the lines: on a phone the line may be off the screen)
   const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost" }>({ id: "", n: 0 });
   const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
-  const goProblem = (k: LineProblem, last: string | null, list = problems[k]) => {
-    const next = nextProblem(list, last, docOrder);
-    if (!next) return;
-    const x = next.line;
+  const goProblem = (list = queue) => {
+    const x = nextProblem(list, probLast, docOrder);
+    if (!x) return;
     // as a tap on another row: the open one settles first (its catalog save; a wrong number keeps it open and says why)
     if (openId !== x.lineId && !leaveRow()) return;
-    setProbLast((s) => ({ ...s, [k]: x.lineId }));
+    setProbLast({ lineId: x.lineId, kind: x.kind });
     if (x.optionIndex !== cur) setCur(x.optionIndex);
     setOpenId(x.lineId);
     // #5146 п.9: not `focusRow` — the cursor at the mount started the keyboard together with the scroll; the row does both in turn
     setFocusRow(null);
-    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1, field: k === "noPrice" ? "price" : "cost" }));
+    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1, field: x.kind === "noPrice" ? "price" : "cost" }));
   };
-  /** #5146: «Далее» on the price of a line «Нет цены» opened — the next one with no price */
-  latest.current.nextNoPrice = (id: string) => goProblem("noPrice", id, problems.noPrice.filter((x) => x.lineId !== id));
+  /** #5146: «Далее» in the last field to fill of a line that line opened — the next one */
+  latest.current.toNextProblem = (id: string) => goProblem(queue.filter((x) => x.lineId !== id));
   const totalRows = totalsRows({ totals, allOptional, own: seeCosts && !clientScreen, costKnown: costComplete(option) });
   const toggleClientScreen = (on: boolean) => {
     setClientScreen(on);
@@ -909,18 +909,22 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // a signed estimate: its rows do not open (DS §8.3)
   // one rule with the card, /p/ and the PDF: a signature on it, or a status after signing (review of #1376)
   const signed = isSignedEstimate(existing);
-  // #5146 (decisions 23.12): only «no price» stops the send — one line «Нет цены: N · поставить» (the cost is said by the row's mark
-  // and «Только для вас»). The phone: in the bottom bar over the buttons, so nothing moves when it goes; from 820 — over «Итого».
-  const noPriceCount = problems.noPrice.length;
-  const noPriceRow =
-    noPriceCount && !signed && !clientScreen ? (
+  // #5146 (founder 23.12): one line names both, only what is missing; only «no price» stops the
+  // send, who does not see costs has no word of them. The phone: in the bottom bar over the buttons, so nothing moves when it goes;
+  // from 820 — over «Итого».
+  // both at once — «Нет цены: 1 · себестоимости: 2», one line on a phone; the screen reader hears both whole
+  const problemSaid = [...(problems.noPrice.length ? [t("est5146.noPrice", { n: problems.noPrice.length })] : []), ...(problems.noCost.length ? [t("est5146.noCost", { n: problems.noCost.length })] : [])];
+  const problemFacts = problemSaid.length > 1 ? [problemSaid[0]!, t("est5146.noCostAfter", { n: problems.noCost.length })] : problemSaid;
+  const problemRow =
+    problemFacts.length && !signed && !clientScreen ? (
       <Banner
-        testID="est-problem-noPrice"
+        testID="est-problems"
         tone="warn"
         compact
         wordsInMenu
-        title={t("est5146.noPrice", { n: noPriceCount })}
-        action={{ label: t("est.np.action"), onPress: () => goProblem("noPrice", probLast.noPrice) }}
+        title={problemSaid.join(" · ")}
+        facts={problemFacts}
+        action={{ label: t(problems.noPrice.length ? "est.np.action" : "est5146.setCost"), onPress: () => goProblem() }}
       />
     ) : null;
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
@@ -1314,7 +1318,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
   const aside: MainAction | null = bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
-  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold(foldByTap(Date.now()))} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} above={barShown ? noPriceRow : null} />;
+  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold(foldByTap(Date.now()))} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} above={barShown ? problemRow : null} />;
   const onAdd = (k: string) => {
     if (k === "new") addNew();
     else if (k === "catalog") openCatalog();
@@ -1632,8 +1636,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}
-                    problemHints={!barShown}
-                    moreNoPrice={problems.noPrice.some((x) => x.lineId !== r.line.id)}
+                    moreProblems={queue.some((x) => x.lineId !== r.line.id)}
                     stopNote={lineStop?.id === r.line.id ? lineStop.text : undefined}
                   />
                 </View>
@@ -1648,7 +1651,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         <View style={{ gap: space[3] }}>
           {/* #4403: what is wrong with the lines — said once, over «Итого» (a phone: under the list; from 820: beside it), with the way
               to the first one. Under the lines, never over them: a banner that comes or goes never moves the row under the finger */}
-          {barShown && stepRow ? null : noPriceRow}
+          {barShown && stepRow ? null : problemRow}
           {/* #2387: the totals are a group of GroupRows (one look with Деньги and a client): the word, the figure on the right, «›» where it opens */}
           <ListGroup inset={space[4]} testID="est-totals">
             <GroupRow title={t("ue.subtotal")} value={docMoney(totals.subtotal)} />

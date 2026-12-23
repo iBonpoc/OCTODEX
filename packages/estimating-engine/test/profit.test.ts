@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, computeCustomOption, type CustomLine, type CustomOption, type CustomSettings } from "../src/custom.js";
-import { optionProfit, type OptionProfit } from "../src/profit.js";
+import { lineFigures, optionProfit, type OptionProfit } from "../src/profit.js";
 
 const line = (x: Partial<CustomLine> & { id: string }): CustomLine => ({ name: x.id, group: "labor", quantity: "1", unit: "ea", unitPriceCents: 10000, ...x });
 const settings = (x: Partial<CustomSettings> = {}): CustomSettings => ({ discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" }, ...x });
@@ -167,4 +167,21 @@ describe("optionProfit: sections", () => {
     optionProfit(o, settings({ discount: pct("0.1") }));
     expect(JSON.stringify(o)).toBe(before);
   });
+});
+
+describe("lineFigures: one line's profit, markup and margin (#5146, founder 23.12: «$100 вместе с налогом», «продажная 130»)", () => {
+  const fig = (x: Partial<CustomLine>) => {
+    const r = lineFigures(line({ id: "a", ...x }));
+    return r && [r.profitCents, r.markupPct, r.marginPct];
+  };
+  it("cost $100 with the tax, price $130 → $30, markup 30%, margin 23.1%", () => expect(fig({ unitPriceCents: 13000, unitCostCents: 10000 })).toEqual([3000, "30.0", "23.1"]));
+  it("the quantity counts: 3 of them → $90, the same percents", () => expect(fig({ quantity: "3", unitPriceCents: 13000, unitCostCents: 10000 })).toEqual([9000, "30.0", "23.1"]));
+  it("sold below the cost → a loss, not hidden", () => expect(fig({ quantity: "2", unitPriceCents: 8000, unitCostCents: 9500 })).toEqual([-3000, "-15.8", "-18.8"]));
+  it("no price, no cost, no quantity yet → nothing to say", () => {
+    expect(fig({ unitPriceCents: 0, unitCostCents: 10000 })).toBeNull();
+    expect(fig({ unitPriceCents: 13000 })).toBeNull();
+    expect(fig({ quantity: "", unitPriceCents: 13000, unitCostCents: 10000 })).toBeNull();
+  });
+  it("a cost of $0 written on purpose: all profit, no markup (nothing to divide by)", () => expect(fig({ unitPriceCents: 13000, unitCostCents: 0 })).toEqual([13000, null, "100.0"]));
+  it("an add-on the client has not taken says its figures too", () => expect(fig({ optional: true, selected: false, unitPriceCents: 13000, unitCostCents: 10000 })).toEqual([3000, "30.0", "23.1"]));
 });

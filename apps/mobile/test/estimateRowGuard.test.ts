@@ -1,7 +1,7 @@
 /**
- * DS §8.3 (#1307 «а», spec §11.7 «Сторожа»): a folded estimate line never shows profit, margin or cost — the client may
- * see the screen over the shoulder; the one exception is the «расход» of a hidden line (`hiddenSpend`, only for who sees
- * costs and never on «Экран для клиента»). The trash is a quiet (bare) icon, the zone 44, on every line (#2387).
+ * DS §8.3: a folded estimate line shows its profit, markup and margin (#5146, founder 23.12 — was forbidden by #1307 «а») through ONE
+ * part, `LineProfit`: only for who sees costs and never on «Экран для клиента»; the «расход» of a hidden line — `hiddenSpend`, by the
+ * same rule. The cost itself is never on a folded line. The trash is a quiet (bare) icon, the zone 44, on every line (#2387).
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -18,9 +18,14 @@ describe("design system: the estimate line (DS §8.3)", () => {
     expect(folded).toContain("const face = ");
     expect(folded).toContain("  if (!open) {");
   });
-  it("a folded line shows no profit, margin or cost — only the hidden line's «расход»", () => {
+  it("a folded line writes no profit, margin or cost by itself — `LineProfit` and the hidden line's «расход» do", () => {
     for (const bad of ["est.row.profit", "marginPct", "unitCostCents", "figures.", "est.row.cost"]) expect(folded, bad).not.toContain(bad);
     expect(folded).toContain("hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen })");
+    expect(src).toContain("<LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} open={open} />");
+    const part = fs.readFileSync(path.join(__dirname, "..", "src", "features", "estimate", "LineProfit.tsx"), "utf8");
+    expect(part).toContain("const own = costsVisible && !clientScreen;");
+    expect(part).toMatch(/const words = own && /);
+    expect(part).not.toContain("unitCostCents");
   });
   it("the trash (#5146, founder 23.12, variant «Б»): none on a folded line — a quiet IconButton in the open line's head, `space[6]` from the sum, the zone 44", () => {
     expect(size.hitMin).toBe(44);

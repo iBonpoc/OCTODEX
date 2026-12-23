@@ -90,7 +90,7 @@ exports.run = async (h) => {
       tick();
     }), null, { timeout: 6000 });
   const jump = async (kind, id, field, reduce) => {
-    await tid(`est-problem-${kind}`).scrollIntoViewIfNeeded();
+    await tid("est-problems").scrollIntoViewIfNeeded();
     await still();
     const from = await scrollTop();
     await p.evaluate(() => {
@@ -98,7 +98,7 @@ exports.run = async (h) => {
       window.__on = (e) => window.__ys.push(Math.round(e.target.scrollTop));
       document.addEventListener("scroll", window.__on, true);
     });
-    await tid(`est-problem-${kind}`).click({ position: { x: 60, y: 22 } });
+    await tid("est-problems").click({ position: { x: 60, y: 22 } });
     await p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), `est-${field}-${id}`, { timeout: 4000 });
     await still();
     const to = await scrollTop();

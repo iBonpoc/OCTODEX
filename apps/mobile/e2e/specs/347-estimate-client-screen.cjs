@@ -51,6 +51,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   await tid("est-client-off").waitFor({ timeout: 3000 });
   h.expect((await count(`[data-testid="est-spend-${b}"]`)) === 0, "client screen: no «расход» of the hidden line");
+  h.expect((await count(`[data-testid^="est-profit-"]`)) === 0, "client screen: no profit under the folded lines (#5146)");
   h.expect((await ownCount()) === 0 && !/Себестоимость|Прибыль/.test(await page()), "client screen: no cost, no profit under the totals");
   await tid(`est-line-${a}`).click();
   const fig = await tid(`est-figures-${a}`).innerText();
