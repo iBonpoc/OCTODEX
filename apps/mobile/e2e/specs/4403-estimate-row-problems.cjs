@@ -1,7 +1,7 @@
 /**
  * e2e 4403 — the lines with a problem are marked in the estimate editor (founder 14.12: «не открывать каждую позицию»), every view,
  * by testID:
- * - a visible $0 line: the chip «Без цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
+ * - a visible $0 line: the chip «Нет цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
  *   (quantity 0 cannot be typed by hand — the editor refuses it; that rule is the unit test's, test/lineProblems.test.ts);
  * - one line «Нет цены: 1 · поставить» (#5146: no «Без себестоимости» banner — the cost is the row's mark and «Только для вас»):
  *   a phone — in the bottom bar over the buttons; from 820 — over «Итого», one line;
@@ -69,7 +69,7 @@ exports.run = async (h) => {
   h.expect((await count(`[data-testid="est-problem-noPrice"]`)) === 0, "price typed: the line is gone");
   await h.shot("fixed");
 
-  // #4415 (founder 15.12: «А зачем тут дважды надпись?»): a line from a measurement at $0 — «Без цены» ONCE on the row (the row's
+  // #4415 (founder 15.12: «А зачем тут дважды надпись?»): a line from a measurement at $0 — «Нет цены» ONCE on the row (the row's
   // chip), «Из замера» stays beside it
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
   const base = raw.db.estimates.find((e) => e.doc && e.customerId);
