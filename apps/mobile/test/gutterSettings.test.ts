@@ -240,8 +240,11 @@ describe("M7c: правила и расходники компании → дв�
     expect(r).not.toHaveProperty("rainBasis"); // #4463: nothing read it
     expect(r).toMatchObject({ storyFt: 10, wasteFt: 0, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
     const u = readUse({ use: { joints: { endcap: { rivets: 99 } }, pointsPerTube: 0 } });
-    expect(u.joints.endcap).toEqual({ rivets: 2, sealant: 1 });
-    expect(u.pointsPerTube).toBe(8);
+    expect(u.joints.endcap).toEqual({ rivets: 0, sealant: 1 }); // #5149: a clip, no fasteners
+    expect(u.pointsPerTube).toBe(20);
+    // #5149: what a company saved itself stays — the new defaults never move it
+    const own = readUse({ use: { joints: { endcap: { rivets: 2, sealant: 1 }, outlet: { rivets: 4, sealant: 1 }, corner_cut: { rivets: 5, sealant: 2 } }, pointsPerTube: 8 } });
+    expect([own.joints.endcap.rivets, own.joints.outlet.rivets, own.joints.corner_cut.sealant, own.pointsPerTube]).toEqual([2, 4, 2, 8]);
   });
   it("запас 30 ft и шаг креплений 18″ меняют рулон и крепления", () => {
     const base = parts({});

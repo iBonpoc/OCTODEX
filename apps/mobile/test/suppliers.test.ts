@@ -11,12 +11,23 @@ import { catalogUnitPrice } from "../src/features/estimateDoc";
 import {
   readSupplierTax,
   canSeeSuppliers, cleanSupplier, cleanSupplierLink, emailBad, expenseVendors, historyFromRow, historyOf, itemsOfSupplier,
-  itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory, pickSupplier, supplierFromRow, supplierName, supplierToRow,
+  itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory, newSupplier, pickSupplier, supplierFromRow, supplierName, supplierToRow,
 } from "../src/features/suppliers";
 
 const sup = (over: Partial<Supplier> = {}): Supplier => ({ id: "s1", name: "ABC Supply (test)", active: true, ...over });
 const mat = (over: Partial<CatalogItem> = {}): CatalogItem => ({
   id: "i1", kind: "material", name: "Bracket (test)", unit: "ea", priceCents: 0, costCents: 1000, vendorTaxBps: 0, markupBps: 1000, ...over,
+});
+
+describe("unit:suppliers — a new supplier (#5147)", () => {
+  it("opens with the standard 10.25 % tax, saved as it is; cleared — «not set», not 0 %", () => {
+    const x = newSupplier("s9");
+    expect(x).toEqual({ id: "s9", name: "", active: true, taxBps: 1025 });
+    expect(cleanSupplier({ ...x, name: "New (test)" })!.taxBps).toBe(1025);
+    const cleared = readSupplierTax("");
+    expect(cleared).toEqual({ ok: true, bps: undefined });
+    expect("taxBps" in cleanSupplier({ ...x, name: "New (test)", taxBps: undefined })!).toBe(false);
+  });
 });
 
 describe("unit:suppliers — the server's rules", () => {

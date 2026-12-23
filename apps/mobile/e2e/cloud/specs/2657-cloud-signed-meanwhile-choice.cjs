@@ -1,6 +1,6 @@
 /**
  * e2e 2657 (cloud) — «Клиент подписал смету …»: the window «Сделать копию / Сбросить» over a refused save (#2657, tail of #2478;
- * the founder's call В3 — docs/notes/review-v2/founder-answers-1.md:467, C11 — estimate-audit/decisions.md:9), against a real Supabase. The refusal itself (estimate_signed_meanwhile) and the kept edits are #2659's
+ * the founder's call В3 — docs/notes/review-v2/founder-answers-1.md:467, C11 — estimate audit decisions (in git)), against a real Supabase. The refusal itself (estimate_signed_meanwhile) and the kept edits are #2659's
  * (unit tests); here is the screen: the cards that hold the edits (`estimateEdit`) are put into the phone's list of refusals
  * (as the store writes them), by testID:
  * - «Что с правками?» on the card of «Профиль и аккаунт» opens the window (rej-choice) — «Позже» closes it, the card stays;

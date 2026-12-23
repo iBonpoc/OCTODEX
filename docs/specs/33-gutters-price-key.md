@@ -523,7 +523,7 @@ E2E (6 видов): переход «Позиции по цветам стану
 
 ## 12. G2 (#2412, v43, 23.11.2026): угол колена A/B, offset B, свой этаж downspout, головы стенда — ключи и цена (К1)
 
-Этап 0 — `side-session-notes/…/G2-stage0-gutters-model.md`, решение руководителя №24 по гладкому — `notes/review-v2/ds-selectors/G2-stage0-review-2.md`. Версия расхода `GUTTER_PARTS_VERSION` 6 → 7: сметы версии 6 говорят «Расчёт изменился» и обновляются только действием человека (`engineOlder`, `engineChangedFor` в `apps/mobile/src/modules/gutters/estimateLink.ts`; тест `gutterPartsVersion.test.ts`).
+Этап 0 — `side-session-notes/…/G2-stage0-gutters-model.md`, решение руководителя №24 по гладкому — `notes/review-v2/ds-selectors/G2-stage0-review-2.md` (в git). Версия расхода `GUTTER_PARTS_VERSION` 6 → 7: сметы версии 6 говорят «Расчёт изменился» и обновляются только действием человека (`engineOlder`, `engineChangedFor` в `apps/mobile/src/modules/gutters/estimateLink.ts`; тест `gutterPartsVersion.test.ts`).
 
 | Что | Ключ детали | `attrs` (цена) | `orderAttrs` (заказ, чертёж, имя) |
 |---|---|---|---|
