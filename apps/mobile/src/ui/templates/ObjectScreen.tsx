@@ -55,7 +55,7 @@ export interface ObjectScreenProps<S extends string> {
   /** what the strip is of — read with the group («Разделы клиента») */
   sectionsLabel: string;
   /** the strip's look: DS §12.12 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
-  sectionsLook?: "plain" | "chips";
+  sectionsLook?: "plain" | "chips" | "fit";
   /**
    * the two lines right of the rule, when the screen says them itself (DS §12.12 макет 3 «Клиент · VIP / ◷ Активный», макет 4
    * «Sarah Mitchell / 8:30–12:30 · Alex»): a string `line2` is the quiet 13 line — no plate; default — `objectHeadSub(header)`
@@ -66,7 +66,7 @@ export interface ObjectScreenProps<S extends string> {
   subtitle?: string;
   /** #3012: the status from the header and `subtitle` as ONE line under the name («✓ Оплачено · $342.00») — the screen asks for it
    *  (the invoice). A screen with its own status in `lead` (the visit's pill) does not: its status would be said twice (#3013 review) */
-  statusLine?: boolean | "stack";
+  statusLine?: boolean | "stack" | "under";
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
   lead?: ReactNode;
   /** DS §12.13.0 part 3 (#4015): the person's row (`ContactRow`) right under the header — instead of the quick actions row */
@@ -142,9 +142,22 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // beside a grey tail read as one grey line — the founder «не увидел статус»)
   // #4822 (founder 19.12, DS §12.13.0 п.2): the status stands in the kind line over the name («Смета · EST-0001 · ◷ Отправлена»);
   // under the name only the fact line, quiet 13 («$895.86 · маржа 63%»)
+  // #5105 (founder 23.12, the one card template): `under` — the status stands UNDER the name with the short line beside it
+  const statusUnder = p.statusLine === "under";
   const status = p.header.status ? objectHeadSub(p.header).line2 : undefined;
   const statusLine =
-    p.statusLine && p.subtitle ? (
+    statusUnder && (status || p.subtitle) ? (
+      <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[2] }}>
+        {status}
+        {p.subtitle ? (
+          <View testID={`${p.testID}-subtitle-text`} style={{ flexShrink: 1 }}>
+            <T v="caption" tone="mut">
+              {p.subtitle}
+            </T>
+          </View>
+        ) : null}
+      </View>
+    ) : p.statusLine && p.subtitle ? (
       <View testID={`${p.testID}-subtitle`}>
         <View testID={`${p.testID}-subtitle-text`}>
           <T v="caption" w="medium" tone="mut">
@@ -186,7 +199,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const head = {
     kind: "object" as const,
     kicker: p.header.record,
-    kickerStatus: status,
+    kickerStatus: statusUnder ? undefined : status,
     // the status is in the kind line now (#4822): right of the rule only what the object is, its tags and the sum
     sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
     expand: p.header.details

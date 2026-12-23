@@ -13,8 +13,8 @@
  *   access note stays on the screen.
  * - PR4, the invoice INV-0102: the contact row says «Клиент» (no phone, no address); «⌄» opens `invoice-fold` — Контакты, Адреса,
  *   Связано (the job; the client is the row), Сведения (sent, due, reminded) — the quiet line at the end left the body.
- * - PR5, the client CLT-0001: the contact row (phone, ☎ · SMS · route) instead of the row of five icons; the status in the kind
- *   line over the name (#4822); «⌄» — the client's panel (contacts, addresses, facts), no «Свернуть»; «Замер» is not on the screen (it is in «＋»).
+ * - PR5, the client CLT-0001: the contact row (phone, ☎ · SMS · route) instead of the row of five icons; the status under the name
+ *   (#5105); «⌄» — the client's panel (contacts, addresses, facts), no «Свернуть»; «Замер» is not on the screen (it is in «＋»).
  * - PR6, the lead l1: the contact row `lead` is the phone with the circles call · SMS · route (no row of four words); «⌄» opens
  *   `lead-fold` — Контакты (phone, mail), Адреса (the lead's address with its route), «Сведения» — «Кто ведёт» (moved from «Обзор»,
  *   once on the screen); «⋯»: «Статус» first group, «Закрыть лид» last, red.
@@ -147,11 +147,13 @@ exports.run = async (h) => {
   // 390: the card's bottom bar (#4692) holds the circles; 820/1280: the client's row
   await p.locator('[data-testid="client-contact"], [data-testid="client-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   for (const c of ["call", "sms", "map"]) h.expect((await count(`client-contact-${c}`)) === 1, `the client's row: the ${c} circle`);
-  h.expect((await count("client-screen-actions")) === 0 && (await count("client-measure")) === 0, "no row of five icons, no «Замер» on the screen");
+  h.expect((await p.locator('[data-testid="client-screen-actions"] [role="button"]').locator("visible=true").count()) === 1 && (await count("client-act-edit")) === 1 && (await count("client-measure")) === 0, "one action — «Изменить»; no «Замер» on the screen");
   {
-    // #4822 (DS §12.13.0 п.2): the status in the kind line over the name «Клиент · CLT-0001 · ◷ Активный», not a line under it
-    const hd = await objHead(p, "client-screen", "client-header");
-    h.expect(/Активный/.test(hd.status) && hd.row && hd.above && !hd.statusUnder, `the client's status in the kind line over the name (${JSON.stringify(hd)})`);
+    // #5105: the status under the name with the short line
+    await tid("client-header-status").waitFor({ timeout: 8000 });
+    const st = await tid("client-header-status").boundingBox();
+    const nm = await tid("screen-title").boundingBox();
+    h.expect(st.y >= nm.y + nm.height - 1, "the client's status under the name");
   }
   await tid("client-header-toggle").click();
   await tid("client-details").waitFor({ timeout: 5000 });

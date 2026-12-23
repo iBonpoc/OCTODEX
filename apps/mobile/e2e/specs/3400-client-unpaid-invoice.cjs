@@ -1,11 +1,10 @@
 /**
  * e2e 3400 — a client with an unpaid invoice not due yet: the card is not empty and never says «all calm» (#3400), every view.
- * С1. ДАНО клиент c4 (счёт INV-0102 на $960, срок впереди, работа сделана), директор. КОГДА карточка клиента. ТОГДА «Сейчас» —
- *     «Счёт не оплачен»: «$960 · INV-0102 · до …» и работа, не «всё спокойно»; один счёт — группы «Долг» нет; главная — «Принять»,
- *     без строки причины.
+ * С1. ДАНО клиент c4 (счёт INV-0102 на $960, срок впереди, работа сделана), директор. КОГДА карточка клиента. ТОГДА карточка
+ *     суммы — «К оплате $960», группа «Долг» называет счёт с суммой, сроком и работой; главная — «Принять».
  * С2. ДАНО то же, мастер. КОГДА карточка. ТОГДА ни группы долга, ни суммы.
- * С3. ДАНО три неоплаченных счёта, один просрочен. КОГДА карточка. ТОГДА «Сейчас» — просроченный, в группе «Долг всего …» только
- *     два других.
+ * С3. ДАНО три неоплаченных счёта, один просрочен. КОГДА карточка. ТОГДА в группе «Долг всего …» все три, у просроченного —
+ *     «просрочен с …».
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -15,10 +14,11 @@ exports.run = async (h) => {
   await h.go("/client/c4");
   await tid("client-overview").waitFor({ timeout: 8000 });
   await h.shot("card");
-  const now = await flat("client-now");
-  h.expect(/Счёт не оплачен/.test(now) && /INV-0102/.test(now) && !/спокойно/.test(now), `С1: «Сейчас» names the unpaid invoice (${now})`);
-  h.expect(/\$960 · INV-0102 · до /.test(now) && /Interior painting/.test(now), `С1: sum · number · due date and the job (${now})`);
-  h.expect((await p.getByTestId("client-debt").locator("visible=true").count()) === 0, "С1: one invoice, it is in «Сейчас» — no «Долг» group");
+  // #5105: the money card says what is to pay, the «Долг» group names the invoice with its due date and job
+  const sum = await flat("client-sum");
+  h.expect(/К оплате \$960/.test(sum) && !/спокойно/.test(sum), `С1: the money card says what is to pay (${sum})`);
+  const one = await flat("client-debt");
+  h.expect(/INV-0102/.test(one) && /\$960/.test(one) && /до /.test(one) && /Interior painting/.test(one), `С1: sum · number · due date and the job (${one})`);
   const main = await tid("client-next-pay").innerText();
   h.expect(/Принять/.test(main) && /\$960/.test(main), `С1: the one main step takes the payment (${main})`);
   h.expect(!/ещё не оплачен/.test(await flat("client-screen")), "С1: no line of reason over or under the button");
@@ -34,10 +34,9 @@ exports.run = async (h) => {
   await h.go("/client/c4");
   await tid("client-debt").waitFor({ timeout: 8000 });
   await h.shot("three");
-  const late = await flat("client-now");
-  h.expect(/Счёт просрочен/.test(late) && /\$300 · INV-0191 · просрочен с /.test(late), `С3: the overdue one in «Сейчас» (${late})`);
   const debt = await flat("client-debt");
-  h.expect(/Долг всего \$1,500/.test(debt) && /INV-0102/.test(debt) && /INV-0192/.test(debt) && !/INV-0191/.test(debt), `С3: the other two and the total of all (${debt})`);
+  h.expect(/Долг всего \$1,500/.test(debt) && /INV-0102/.test(debt) && /INV-0192/.test(debt) && /INV-0191/.test(debt), `С3: all three and their total (${debt})`);
+  h.expect(/просрочен с /.test(await flat("client-debt-i3400a")), "С3: the overdue one says since when");
   await tid("client-debt-i2").click();
   await p.waitForURL(/\/invoice\/i2\b/, { timeout: 5000 });
 

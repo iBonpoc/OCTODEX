@@ -1,15 +1,11 @@
-const { objSection } = require("../objectScreen.cjs");
 /**
- * e2e 3068 — the client's «Объекты» (#3068, founder 27.11: «заходить в объекты и видеть объект 1, объект 2… адрес, по нему какие-то
- * комментарии, доступы на объекте, имена, работы… адрес для счетов тоже туда же»; #3075 the person on site one tap away). Every view.
- * The spec puts its own client (h.seed, CHECKS §9 №10/№12) — it depends on no demo client (leader 01.12: not on #3102):
+ * e2e 3068 — the client's places (#3068; #5105: «Объекты» are «Адреса» of the overview, what a place holds is on its own screen).
+ * Every view. The spec puts its own client (h.seed, CHECKS §9 №10/№12) — it depends on no demo client:
  * T3068 Whitfield, two places — «Home» (gate code 1975, a team note of the place, a job, a visit ahead) and «Rental» (a tenant with a
  * mobile, a job), a billing address.
- * A) the overview has no «Важно знать» any more; «Впереди» is its first group;
- * B) «Home» — the address, the gate code with «Доступ · …», the note of the place («Заметка · …»), its jobs; «Rental» — its person with
- *    «Позвонить» and «SMS»; «Адрес для счетов» and «Добавить объект» below;
- * C) a person on site with no phone: no call, no SMS on the row;
- * D) a client with ONE place still has «Объекты» (its gate code would be nowhere else).
+ * A) the overview: both places under «Адреса», each with its route, «＋ Адрес» below; no gate code on the client's card;
+ * B) «Home» — a tap opens the place: the gate code, the way in, its job; «Rental» — its people with the tenant;
+ * C) the billing address is in the header's panel; an old address `?tab=places` opens the overview.
  * Finds things by testID; waits on what it checks.
  */
 const DB_KEY = "octo.db.v5";
@@ -64,41 +60,27 @@ exports.run = async (h) => {
   // A) the overview
   await h.go(`/client/${C}`);
   await tid("client-ahead").waitFor({ timeout: 8000 });
-  h.expect((await count("client-top-group")) === 0, "no «Важно знать» on the overview");
-  h.expect((await count("client-access")) === 0, "no gate code on the overview");
-
-  // B) «Объекты»
-  await objSection(p, S, "places");
-  await tid("client-places").waitFor({ timeout: 5000 });
-  const home = tid(`client-property-${HOME}`);
-  await home.waitFor({ timeout: 5000 });
-  const homeText = await home.innerText();
-  h.expect(/Home/.test(homeText), `the place is titled by its label (${homeText.slice(0, 80)})`);
-  h.expect(!/Объект 1/.test(homeText), "no number beside a label");
-  h.expect(/Код ворот 1975/.test(await tid(`client-property-gate-${HOME}`).innerText()), "the office sees the gate code on its place");
-  h.expect(/Доступ ·/.test(await tid(`client-property-gate-${HOME}`).innerText()), "the way in says its kind");
-  h.expect(/Заметка ·/.test(await tid(`client-property-note-${NOTE}`).innerText()), "the place's note is on its card, its kind said");
-  h.expect((await p.locator('[data-testid^="client-property-job-"]').locator("visible=true").count()) >= 2, "the jobs of the places are rows");
-  await tid(`client-property-person-${TENANT}`).waitFor({ timeout: 5000 });
-  h.expect((await count(`client-property-call-${TENANT}`)) === 1, "a person with a phone — «Позвонить» on the row (#3075)");
-  h.expect((await count(`client-property-sms-${TENANT}`)) === 1, "a mobile — «SMS» on the row (#3075)");
-  h.expect(/PO Box 4410/.test(await tid("client-billing").innerText()), "the billing address is in «Объекты»");
-  h.expect((await count("client-add-property")) === 1, "«Добавить объект» for the office");
+  h.expect(!/1975/.test(await tid(S).innerText()), "no gate code on the client's card");
+  const places = await tid("client-places").innerText();
+  h.expect(/742 Fairview Ave/.test(places) && /Home/.test(places) && /1815 S Myrtle Ave/.test(places), `both places under «Адреса» (${places.slice(0, 160)})`);
+  h.expect((await count(`client-property-route-${HOME}`)) === 1 && (await count(`client-property-route-${RENTAL}`)) === 1, "each with its route");
+  h.expect((await count("client-add-property")) === 1, "«＋ Адрес» for the office");
   await h.shot("places");
 
-  // C) the same person without a phone: no actions (the state is put for the next load, h.seed — CHECKS §9 №10)
-  const state = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
-  state.db.customers = state.db.customers.map((c) => (c.id === C ? { ...c, people: (c.people ?? []).map((x) => (x.id === TENANT ? { ...x, phones: [] } : x)) } : c));
-  await h.seed(DB_KEY, state);
+  // C) the billing address, an old link
+  await tid("client-header-toggle").click();
+  await tid("client-for-invoices").waitFor({ timeout: 5000 });
+  h.expect(/PO Box 4410/.test(await tid("client-for-invoices").innerText()), "the billing address is in the header's panel");
   await h.go(`/client/${C}?tab=places`);
-  await tid(`client-property-person-${TENANT}`).waitFor({ timeout: 8000 });
-  h.expect((await count(`client-property-call-${TENANT}`)) === 0, "no phone — no «Позвонить»");
-  h.expect((await count(`client-property-sms-${TENANT}`)) === 0, "no phone — no «SMS»");
+  await tid("client-places").waitFor({ timeout: 8000 });
 
-  // D) a client with exactly one place keeps «Объекты»
-  const db = await h.db();
-  const one = db.customers.find((c) => db.properties.filter((x) => x.customerId === c.id).length === 1 && !c.archivedAt);
-  h.expect(!!one, "the demo has a client with one place");
-  await h.go(`/client/${one.id}`);
-  await tid(`${S}-sections-places`).waitFor({ timeout: 8000 });
+  // B) what a place holds — on its screen, a tap away
+  await tid(`client-property-${HOME}`).click();
+  await p.waitForURL(new RegExp(`/property/${HOME}`), { timeout: 8000 });
+  await tid("property-screen").waitFor({ timeout: 8000 });
+  const home = await tid("property-screen").innerText();
+  h.expect(/1975/.test(home) && /Friendly dog/.test(home) && /Interior painting/.test(home), `the gate code, the way in and the job of the place (${home.slice(0, 200)})`);
+  await h.go(`/property/${RENTAL}?s=people`);
+  await h.expectText(/Luis Ortega/, "the tenant among the people of the place");
+  await h.expectText(/\(626\) 555-3069/, "with the phone");
 };

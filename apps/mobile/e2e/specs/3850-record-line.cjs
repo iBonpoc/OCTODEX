@@ -30,7 +30,8 @@ exports.run = async (h) => {
   await open(`/client/${c.id}`, "client-screen");
   if (c.number) {
     const cl = (await kicker().first().innerText()).trim();
-    h.expect(cl === c.number, `the client: the number only «${c.number}» (${cl})`);
+    // #5105: «CLT-0001 · VIP» — the number and the first tag, still no kind word
+    h.expect(cl.startsWith(c.number) && /^(\s·\s.+)?$/.test(cl.slice(c.number.length)), `the client: the number «${c.number}» first (${cl})`);
     h.expect(!/Клиент/.test(cl), "the client: the kind word is not said twice (#3023)");
   } else h.expect((await kicker().count()) === 0, "the client without a number: no line");
   await h.shot("client");

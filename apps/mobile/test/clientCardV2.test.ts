@@ -27,35 +27,28 @@ const inv = (id: string, o: Partial<Invoice> = {}): Invoice => ({ id, customerId
 const visit = (id: string, o: Partial<NowVisit> = {}): NowVisit => ({ id, jobId: "j1", start: "2026-11-20T16:30:00Z", durationMin: 240, step: "scheduled", techId: "u1", ...o });
 const none = { jobs: [] as Job[], visits: [] as NowVisit[], invoices: [] as Invoice[], estimates: [] as Estimate[], leads: [], today: "2026-11-20" };
 
-describe("sections: one strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал» (DS §12.12, #2350)", () => {
-  it("the office: Обзор · Работы · Сметы · Счета · Объекты · Журнал; no money yet — no «Счета»", () => {
-    expect(clientSectionKeys("director", true)).toEqual(["overview", "work", "estimates", "money", "visits", "places", "log"]);
-    expect(clientSectionKeys("dispatcher", false)).toEqual(["overview", "work", "estimates", "visits", "places", "log"]);
+describe("sections: «Обзор · Работы · Сметы · Счета · История» (#5105, founder 23.12)", () => {
+  it("the office: five sections; no money yet — no «Счета»", () => {
+    expect(clientSectionKeys("director", true)).toEqual(["overview", "work", "estimates", "money", "log"]);
+    expect(clientSectionKeys("dispatcher", false)).toEqual(["overview", "work", "estimates", "log"]);
   });
-  // #3068 (founder 27.11): the access, the people, the notes and the jobs of a place live in «Объекты» only — so one place shows it
-  it("one place: «Объекты» is there (its gate code, people, notes live only there)", () => {
-    expect(clientSectionKeys("director", true, 1)).toEqual(["overview", "work", "estimates", "money", "visits", "places", "log"]);
-    expect(clientSectionKeys("tech", false, 1)).toEqual(["overview", "work", "places", "log"]);
-  });
-  it("no place: no «Объекты»", () => {
-    expect(clientSectionKeys("director", true, 0)).toEqual(["overview", "work", "estimates", "money", "visits", "log"]);
-    expect(clientSectionKeys("tech", false, 0)).toEqual(["overview", "work", "log"]);
-  });
-  it("the tech never sees «Счета» nor «Сметы»", () => {
+  it("the tech: «Обзор · Выезды · История» — never «Счета» nor «Сметы»", () => {
+    expect(clientSectionKeys("tech", false)).toEqual(["overview", "work", "log"]);
     expect(clientSectionKeys("tech", true)).not.toContain("money");
-    expect(clientSectionKeys("tech", true)).not.toContain("estimates");
   });
-  it("an old address opens the section that holds it now", () => {
+  it("an old address opens the section that holds it now: nothing of the 7 sections is lost", () => {
     expect(clientSectionOf("estimates")).toBe("estimates");
     expect(clientSectionOf("jobs")).toBe("work");
+    expect(clientSectionOf("visits")).toBe("work");
     expect(clientSectionOf("invoices")).toBe("money");
-    expect(clientSectionOf("properties")).toBe("places");
+    expect(clientSectionOf("places")).toBe("overview");
+    expect(clientSectionOf("properties")).toBe("overview");
     expect(clientSectionOf("notes")).toBe("log");
     expect(clientSectionOf("people")).toBe("overview");
     expect(clientSectionOf(undefined)).toBe("overview");
   });
-  it("every section of today opens itself — «Выезды» is not folded into «Работы» (#3060 п.3: the chip «Выезды» opened «Работы»)", () => {
-    for (const k of clientSectionKeys("director", true, 2)) expect(clientSectionOf(k)).toBe(k);
+  it("every section of today opens itself", () => {
+    for (const k of clientSectionKeys("director", true)) expect(clientSectionOf(k)).toBe(k);
   });
 });
 

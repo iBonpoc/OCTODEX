@@ -5,7 +5,7 @@ const { objSection, objMore, objCreate } = require("../objectScreen.cjs");
 const { listChip } = require("../listScreen.cjs");
 /**
  * Client card C1 (docs/specs/04 §7.2) in the DS Object template (#2350, features/client/ClientCard): number and contacts in the
- * header's panel («⌄»), tags, owes / paid in «Счета», the sections strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал»,
+ * header's panel («⌄»), tags, owes / paid in «Счета», the sections strip «Обзор · Работы · Сметы · Счета · История» (#5105),
  * people with several phones, tags and status sheets, search by a second phone, tech rights. Same steps at every width.
  * Found by testID (CHECKS §9 №2/№26). Files are not a section of the client in v2 (the visit and the job keep them).
  */
@@ -22,13 +22,14 @@ exports.run = async (h) => {
 
   await h.go("/client/c1");
   await expectOneAccent(h, "client card");
-  // #2626 п.2: «Сейчас» shows one job's figures («Оплачено» of that job); only the client's total is «Оплачено всего»
-  const now = (await vis("client-now").innerText()).replace(/\s+/g, " ");
-  h.expect(/Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `«Сейчас»: the job's own «Оплачено» (${now.slice(0, 160)})`);
+  // #2626 п.2: the money card shows one job's figures («Оплачено» of that job); only the client's total is «Оплачено всего»
+  const now = (await vis("client-sum").innerText()).replace(/\s+/g, " ");
+  h.expect(/Осталось получить/.test(now) && /Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `the money card: the job's own «Оплачено» (${now.slice(0, 160)})`);
   // the header's panel (contacts, addresses, facts) — the number, the main person's phones first, then the spouse
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
-  // #4259: the status a line under the name — «◷ Активный · VIP» (no column right of the rule)
-  h.expect(/VIP/.test(await vis("client-screen-subtitle").innerText()), "the first tag in the status line under the name");
+  // #5105: the number and the first tag over the name, the status and «2 работы · 2 адреса» under it
+  h.expect(/CLT-0001 · VIP/.test(await vis("screen-head-kicker").innerText()), "the first tag beside the number");
+  h.expect(/Активный[\s\S]*2 работы · 2 адреса/.test(await vis("client-screen-subtitle").innerText()), "the status and the short line under the name");
   const people = await inner("client-people");
   h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`); // i18n-old: ok — demo data, not the removed trial look
 
@@ -86,7 +87,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   // the store is written to disk a moment after the tap: wait for the saved tags (VIP, Постоянный, Избранный — in order)
   h.expect(await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === "c1")?.tagIds?.length === 3, null, { timeout: 5000 }).then(() => true, () => false), "three tags saved");
-  h.expect(/VIP/.test(await vis("client-screen-subtitle").innerText()), "the first tag still in the status line (#4259)");
+  h.expect(/VIP/.test(await vis("screen-head-kicker").innerText()), "the first tag still beside the number");
 
   // the status at the header — the one StatusPicker (DS §9 А10): archive at once; "do not service" asks for a reason
   await vis("client-header-status").click();

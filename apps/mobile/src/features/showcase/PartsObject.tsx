@@ -18,6 +18,7 @@ import { MainStep } from "@/ui/mainStep";
 import { ObjectHeader } from "@/ui/objectHeader";
 import { ContactRow } from "@/ui/contactRow";
 import { HeadSummary } from "@/ui/headSummary";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -121,6 +122,21 @@ export function PartsObject() {
         second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
       />
+      {/* #5105: the client's money card — two quiet lines at the figure's right */}
+      <HeadSummary testID="showcase-head-summary-aside" label={t("c5105.left")} figure="$3,078" aside={[t("c5105.estimate", { sum: "$3,420" }), t("c5105.paid", { sum: "$342" })]} />
+      {/* #5105: the detailed row of a visit — the description and the address wrap, never cut */}
+      <ListGroup separate testID="showcase-row-detailed">
+        <GroupRow
+          lead={{ icon: "calendar" }}
+          title="Выезд · вт, 22 дек."
+          subtitle="8:30 AM–12:30 PM · Alex Petrov"
+          subtitleLines={2}
+          lines={[{ text: "Bathroom remodel: vanity, toilet, tile", wrap: true }, { text: "12345 West Sunset Boulevard, Los Angeles", wrap: true }]}
+          extraStatus={{ status: "warn", label: t("late.notLeft") }}
+          chevron
+          onPress={said("Выезд")}
+        />
+      </ListGroup>
       {/* #4093 п.б: a step that cannot be done yet stands greyed, the reason under the pair; no step left — the PDF the whole width */}
       <HeadSummary
         testID="showcase-head-summary-why"

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useReducedMotion } from "react-native-reanimated";
-import { component, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, layout, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { Icon, Press, T } from "./primitives";
@@ -35,7 +35,9 @@ type ViewTabsProps<K extends string> = {
   bleed?: number;
   fade?: string;
   /** DS §12.12 «Клиент» (#2350, макет 3): `chips` — every pill a plate 32 on `surf`, the selected one light (`ink`) with `bg` words */
-  look?: "plain" | "chips";
+  /** `fit` (#5105, the card template) — plain, tighter sides and the pills share the row, so five sections are seen whole at 390;
+   *  the height and the 44 zone are the same; longer words (es, big text) scroll with the fade as before */
+  look?: "plain" | "chips" | "fit";
 };
 
 function Tabs<K extends string>({
@@ -58,9 +60,10 @@ function Tabs<K extends string>({
   bleed?: number;
   /** the colour the edges fade into — what is behind the row (the page, or the bar once it sticks) */
   fade?: string;
-  look?: "plain" | "chips";
+  look?: "plain" | "chips" | "fit";
 }) {
   const chips = look === "chips";
+  const fit = look === "fit";
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const strip = useRef<ScrollViewInstance>(null);
@@ -72,7 +75,7 @@ function Tabs<K extends string>({
   const [offset, setOffset] = useState(0);
   const ready = Object.keys(boxes).length === items.length && view > 0;
   // #3060: room after the last tab, so the row can stop on a whole tab at its end too (no sliver «4» at the left edge)
-  const gapW = chips ? spaceHalf.tight : space[2];
+  const gapW = chips ? spaceHalf.tight : fit ? space[1] : space[2];
   const tail = ready ? tailRoom(items.map((it) => boxes[it.key]).filter((x): x is { x: number; w: number } => !!x), view) : 0;
 
   // the selected pill to the middle (a remembered tab past the edge comes into view too)
@@ -140,7 +143,7 @@ function Tabs<K extends string>({
         onScroll={(e) => setOffset(e.nativeEvent.contentOffset.x)}
         onLayout={(e) => setView(e.nativeEvent.layout.width)}
         onContentSizeChange={(w) => setContent(w)}
-        contentContainerStyle={{ paddingHorizontal: bleed, gap: chips ? spaceHalf.tight : space[2], alignItems: "center" }}
+        contentContainerStyle={{ paddingHorizontal: bleed, gap: gapW, alignItems: "center", ...(fit ? { flexGrow: 1 } : null) }}
       >
         {items.map((it) => {
           const sel = it.key === value;
@@ -163,6 +166,8 @@ function Tabs<K extends string>({
               // the zone is the whole 44 (a real box, not a hit slop: a slop is cut at the strip's edge and the web has none;
               // nor do two neighbours' zones overlap) — the visible tab of 30 sits in its middle (#1343 review)
               style={{ minHeight: size.hitMin, justifyContent: "center" }}
+              // a phone: the pills share the row's width; from 820 they stay by their words on the left
+              containerStyle={fit && view <= layout.formMax ? { flexGrow: 1 } : undefined}
             >
               {chips ? (
                 // v2 макет 3 «.chp»: a plate 32 on `surf` each; the selected one light with dark words; the number paler
@@ -193,10 +198,11 @@ function Tabs<K extends string>({
               <View
                 style={{
                   minHeight: component.tab.h,
-                  paddingHorizontal: space[3],
+                  paddingHorizontal: fit ? space[1] : space[3],
                   borderRadius: radius.tab,
                   flexDirection: "row",
                   alignItems: "center",
+                  justifyContent: "center",
                   gap: space[1],
                   // not selected — no plate, `mut` words (DS §9 А1п, «Выделение выбранного»; on `track` the dark theme hid the choice, #1416)
                   ...(sel ? fillStyle(c) : hover === it.key ? { backgroundColor: c.track } : null),

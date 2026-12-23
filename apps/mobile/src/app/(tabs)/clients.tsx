@@ -1,6 +1,7 @@
 import { useDayWord } from "@/features/useDayWord";
 import { useMemo, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
+import { propertyMapQuery } from "@/features/properties";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
@@ -197,7 +198,7 @@ function ClientAside({ c, outside, onOpen, onClose }: { c: Customer; outside: bo
     ) : undefined;
   return (
     <ListPanel title={c.name || "—"} outside={outside} actions={actions} onOpen={onOpen} onClose={onClose}>
-      <ClientOverview c={c} f={f} onSection={onOpen} />
+      <ClientOverview c={c} f={f} onSection={onOpen} onRoute={(p) => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(propertyMapQuery(p))}`).catch(() => {})} />
     </ListPanel>
   );
 }

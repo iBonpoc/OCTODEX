@@ -25,6 +25,7 @@ export function HeadSummary({
   label,
   figure,
   note,
+  aside,
   main,
   second,
   filledBelow,
@@ -39,6 +40,8 @@ export function HeadSummary({
   label?: string;
   figure?: string;
   note?: string;
+  /** #5105 (the client's money card): short quiet lines at the right of the figure, its baseline («Смета $3,420» / «Оплачено $342») */
+  aside?: string[];
   main?: Step | null;
   second?: Step | null;
   filledBelow?: boolean;
@@ -66,15 +69,28 @@ export function HeadSummary({
       <View testID={testID} style={{ gap: space[3] }}>
         {parts.figure ? (
           <View>
-            {label ? (
-              <T v="caption" tone="mut" numberOfLines={1}>
-                {label}
-              </T>
-            ) : null}
-            <View testID={`${testID}-figure`}>
-              <T v="figure" w="bold" tabular numberOfLines={1}>
-                {figure}
-              </T>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: space[3] }}>
+              <View style={{ flexShrink: 1, minWidth: 0 }}>
+                {label ? (
+                  <T v="caption" tone="mut" numberOfLines={1}>
+                    {label}
+                  </T>
+                ) : null}
+                <View testID={`${testID}-figure`}>
+                  <T v="figure" w="bold" tabular numberOfLines={1}>
+                    {figure}
+                  </T>
+                </View>
+              </View>
+              {aside?.length ? (
+                <View testID={`${testID}-aside`} style={{ alignItems: "flex-end", marginLeft: "auto" }}>
+                  {aside.map((x) => (
+                    <T key={x} v="caption" tone="mut" tabular numberOfLines={1}>
+                      {x}
+                    </T>
+                  ))}
+                </View>
+              ) : null}
             </View>
             {note ? (
               <T v="caption" tone="mut" numberOfLines={2}>

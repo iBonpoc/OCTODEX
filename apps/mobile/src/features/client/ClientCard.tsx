@@ -34,7 +34,7 @@ import { clientSectionKeys, jobChain, payHintOf, remindedWords, type ClientMainS
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
-import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
+import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientOverview, ClientSum, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
@@ -55,15 +55,10 @@ const SECTION_LABEL: Record<ClientSectionKey, DictKey> = {
   work: "proto.client.sec.work",
   estimates: "cl6.tab.estimates",
   money: "cl6.tab.invoices",
-  visits: "jobs.visits",
-  places: "proto.client.sec.places",
-  log: "proto.client.sec.log",
+  log: "c5105.history",
 };
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-
-/** the header's tags: the first one, the rest as «+N» */
-export const headTags = (all: { id: string; label: string }[]) => (all.length > 1 ? [all[0]!, { id: "more", label: `+${all.length - 1}` }] : all);
 
 /** the testID of the main step: the old «Создать смету» keeps its id (e2e), the rest `client-next-<kind>` */
 export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" ? "client-make-estimate" : `client-next-${s?.kind ?? "none"}`);
@@ -71,7 +66,7 @@ export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" 
 export function ClientObject({ c, section, onSection, back }: { c: Customer; section: ClientSectionKey; onSection: (k: ClientSectionKey) => void; back: () => void }) {
   const store = useStore();
   const { db, role } = store;
-  const { t, money, moneyWhole } = useI18n();
+  const { t, tn, money, moneyWhole } = useI18n();
   const help = useHelp("client");
   const toast = useToast();
   const f = useClientFacts(c);
@@ -137,6 +132,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const estimateItem = fabItems("client", role, { customerId: c.id }).find((i) => i.id === "estimate");
   const step = clientStepOf(f, estimateItem && canServe(db, c.id) ? estimateItem.href : undefined);
   const docNo = (x: { number?: string; title?: string }) => x.number || x.title || "";
+  // the job going now — the money card's and the «bill» step's «deposit paid»
   const nowJob = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.job : undefined;
   const nowEst = nowJob ? r.estimates.find((e) => e.id === nowJob.estimateId) : undefined;
   const depositPaid = !!nowJob && jobChain(nowJob, nowEst, r.invoices).some((x) => x.key === "deposit" && x.done);
@@ -147,10 +143,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const [notifyId, setNotifyId] = useState<string | null>(null);
   // ONE source of the step's kind (clientMain: the ladder → the template's action); the words are the template's (card.main.*)
   const act = clientMain(step);
-  // #3400: the invoice the «Сейчас» card already names — the step that pays it needs no line of reason. #5053: «Линия работы»
-  // has no such card, so there the line stays
   const debtId = f.now?.kind === "unpaid" || f.now?.kind === "overdue" ? f.now.invoice.id : undefined;
-  const paysCard = look !== "line" && step?.kind === "pay" && step.invoice.id === debtId;
   const mainStep: MainAction | undefined = !step || !act
     ? undefined
     : (() => {
@@ -159,7 +152,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         const word = mainLabel(t as never, act, (cents) => centsIfAny(cents, money, moneyWhole));
         switch (step.kind) {
           case "pay":
-            return { testID, label: word, reason: paysCard ? undefined : t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
+            return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
           case "bill":
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
             return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
@@ -219,7 +212,6 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const more: MoreAction = [
     ...(office
       ? [
-          { key: "edit", label: t("ue.edit"), icon: "pencil" as const, testID: "client-act-edit" },
           ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "flag" as const, testID: "client-act-status" }] : []),
           { key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" },
           { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
@@ -231,26 +223,21 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "history") return setPanel("log");
-    if (k === "edit") router.push(`/client/edit?id=${c.id}`);
-    else if (k === "status") setPicking(true);
+    if (k === "status") setPicking(true);
     else if (k === "tags" || k === "people") setSheet(k);
   };
 
+  // the first tag (or «не звонить поздно») stands beside the number
+  const firstTag = [...tags.map((x) => tagLabel(x, t)), ...(noLateCallsNow(db, c) ? [t("client.lateCalls")] : [])][0];
+
   /* ---------- the strip ---------- */
-  const keys = clientSectionKeys(role, f.hasMoney, r.properties.length);
-  // a tech has no «Выезды» of their own: an address `?tab=visits` opens «Работы», where the visits are (#3060 п.3)
-  const current: ClientSectionKey = keys.includes(section) ? section : section === "visits" && keys.includes("work") ? "work" : "overview";
-  const workN = office ? r.jobs.length : f.visits.length;
+  const keys = clientSectionKeys(role, f.hasMoney);
+  const current: ClientSectionKey = keys.includes(section) ? section : "overview";
+  // #5105: no counts on the tabs — five words must be seen whole at 390; how many jobs and addresses says the line under the name
   const sections = useMemo(
-    () =>
-      keys.map((k) => ({
-        key: k,
-        label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]),
-        // a number only where it means something (DS: «Работы 2 · Сметы 1 · Счета 2»)
-        count: k === "work" ? workN || undefined : k === "estimates" ? r.estimates.length || undefined : k === "money" ? r.invoices.length || undefined : k === "visits" ? f.visits.length || undefined : k === "places" ? r.properties.length : undefined,
-      })),
+    () => keys.map((k) => ({ key: k, label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words of the strip
-    [keys.join(), office, workN, r.estimates.length, r.invoices.length, f.visits.length, r.properties.length, t],
+    [keys.join(), office, t],
   );
 
   const body =
@@ -262,14 +249,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       <ClientEstimates f={f} />
     ) : current === "money" ? (
       <ClientMoney c={c} f={f} />
-    ) : current === "visits" ? (
-      <ClientVisits f={f} customerId={c.id} />
-    ) : current === "places" ? (
-      <ClientPlaces c={c} f={f} onRoute={route} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} />
     ) : current === "log" ? (
       <ClientLog c={c} f={f} />
     ) : (
-      <ClientOverview c={c} f={f} onSection={onSection} nowShown />
+      <ClientOverview c={c} f={f} onSection={onSection} onRoute={route} />
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
@@ -289,7 +272,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
       // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
-      hint={paysCard ? undefined : payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
+      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",
@@ -318,16 +301,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
-          // #3850: «CLT-0001» over the name — the number only: no kind word (#3023, founder: «дублируется слово клиент» — «‹ Клиенты» says it)
-          record: c.number?.trim() || undefined,
+          // #3850 + #5105: «CLT-0001 · VIP» over the name — the number and the first tag; no kind word (#3023: «‹ Клиенты» says it);
+          // all the tags are in «⋯ Метки»
+          record: [c.number?.trim(), firstTag].filter(Boolean).join(" · ") || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
           status: { name: chip.s, label: statusWord, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
-          // the line right of the rule (DS «Клиент · VIP», the founder 21.11 «нет разделения Клиент · VIP»): what it is and its first
-          // tag — never «VIP · Постоя…»; all of them are in «⋯ Метки»
-          // #3023 (founder: «дублируется слово клиент»): no kind word — «‹ Клиенты» says it; the first tag only
-          meta: headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1),
           details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
           // #4259: one «⌄» on every object — the same panel in place and over the page (no separate contacts strip)
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
@@ -336,17 +316,19 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
         contact={barOn ? undefined : contact}
         cardBar={cardBar}
-        // #4259: the status a line under the name (no column right of the rule) — «◷ Активный · VIP»: the first tag after it
-        statusLine
-        subtitle={headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1)[0]?.label}
+        // #5105: under the name — the status and a short line «2 работы · 2 адреса»
+        statusLine="under"
+        subtitle={[r.jobs.length ? tn("c5105.jobsN" as never, r.jobs.length, { n: r.jobs.length }) : null, r.properties.length ? tn("c5105.addrN" as never, r.properties.length, { n: r.properties.length }) : null].filter(Boolean).join(" · ")}
+        // #5105 (DS §12.2а): «Изменить» is the row of actions, not «⋯»
+        actions={office ? [{ icon: "pencil", label: t("ue.edit"), a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" }] : undefined}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
         // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
-        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={barOn ? undefined : mainStep} /></>}
+        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientSum f={f} main={barOn ? undefined : mainStep} /></>}
         sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}
         sectionsLabel={t("cl6.tabs")}
-        sectionsLook="chips"
+        sectionsLook="fit"
         create={create}
         onCreate={onCreate}
         more={more}

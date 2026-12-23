@@ -43,7 +43,8 @@ exports.run = async (h) => {
   await ahead.waitFor({ timeout: 8000 });
   const aheadText = (await ahead.innerText()).replace(/\s+/g, " ");
   h.expect(/^Выезд · /.test(aheadText) && aheadText.includes(job.title), `the visit ahead: «Выезд · день», then the job (${aheadText})`);
-  // «В работе»: «Работа JOB-…», the job's name in the line, whole dollars
+  // «Работы»: «Работа JOB-…», the job's name in the line, whole dollars
+  await vis("client-screen-sections-work").click();
   const work = vis(`client-job-${job.id}`);
   await work.scrollIntoViewIfNeeded();
   const workText = (await work.innerText()).replace(/\s+/g, " ");

@@ -19,11 +19,12 @@ exports.run = async (h) => {
   await tid(`${S}-sections`).waitFor({ timeout: 8000 });
   const jobsOfSarah = db0.jobs.filter((j) => j.customerId === "c1");
   h.expect(jobsOfSarah.length === 2, `seed: Sarah has 2 jobs (${jobsOfSarah.length})`);
-  for (const k of ["overview", "work", "estimates", "money", "places", "log"]) {
+  for (const k of ["overview", "work", "estimates", "money", "log"]) {
     h.expect((await p.getByTestId(`${S}-sections-${k}`).locator("visible=true").count()) === 1, `section «${k}» on the client`);
   }
-  h.expect((await tid(`${S}-sections-work-count`).innerText()).trim() === String(jobsOfSarah.length), `«Работы» shows ${jobsOfSarah.length}`);
-  h.expect((await p.getByTestId(`${S}-sections-log-count`).count()) === 0, "«Журнал» has no number");
+  // #5105: no numbers on the tabs — how many jobs says the line under the name
+  h.expect((await p.locator(`[data-testid^="${S}-sections-"][data-testid$="-count"]`).count()) === 0, "no numbers on the tabs");
+  h.expect((await tid(`${S}-subtitle`).innerText()).includes(`${jobsOfSarah.length} работы`), `the line under the name says ${jobsOfSarah.length} jobs`);
   await h.shot("tabs");
 
   await objSection(p, S, "work");
@@ -47,8 +48,7 @@ exports.run = async (h) => {
   await tid(`client-lead-${lindaLeads[0].id}`).click();
   await p.waitForURL((u) => u.pathname.includes(`/lead/${lindaLeads[0].id}`), { timeout: 8000 });
   await h.go("/client/c3");
-  // «⋯ → Изменить» opens the client form, billing included (#4102 п.3: it left the «⌄» panel — one place)
-  await tid("client-screen-more").getByRole("button").first().click();
+  // «Изменить» of the row of actions (#5105, DS §12.2а) opens the client form, billing included (one place)
   await tid("client-act-edit").click();
   await p.waitForURL((u) => u.pathname.includes("/client/edit") && u.search.includes("id=c3"), { timeout: 8000 });
 
