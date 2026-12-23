@@ -18,7 +18,7 @@ export interface TypedLead {
 export interface NewLeadFound {
   /** the lead as it would be saved now: the words of the reason are made of it */
   lead: Lead;
-  /** «do not service» first, then the clients with the phone or the email, then the hints */
+  /** «do not service» with the phone or the email first, then the others with them, then the address or the name */
   clients: FoundClient[];
   /** other leads with the phone or the email */
   leads: Lead[];
@@ -41,10 +41,13 @@ export function newLeadFound(db: DB, role: Role, x: TypedLead, now = Date.now())
   const seen = new Set(ruled.map((f) => f.customer.id));
   // an office's phone is no sign by itself (CROWD), yet the clients with it are shown, as on the card
   const all = [...ruled, ...dups.customers.filter((c) => !seen.has(c.id)).map((customer): FoundClient => ({ customer, signs: [] }))];
-  const refused = new Set(notServed(all.map((f) => f.customer)).map((c) => c.id));
+  // the order of the card: a namesake who is not served does not stand over the client himself
+  const first = new Set(notServed(dups.customers).map((c) => c.id));
+  const same = new Set(dups.customers.map((c) => c.id));
+  const rank = (f: FoundClient) => (first.has(f.customer.id) ? 0 : same.has(f.customer.id) ? 1 : 2);
   return {
     lead,
-    clients: [...all.filter((f) => refused.has(f.customer.id)), ...all.filter((f) => !refused.has(f.customer.id))],
+    clients: [0, 1, 2].flatMap((n) => all.filter((f) => rank(f) === n)),
     leads: dups.leads,
     linked: m?.act === "link" ? m.customer?.id : undefined,
     asks: m?.act === "ask",

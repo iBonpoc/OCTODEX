@@ -1690,7 +1690,7 @@ export const en: Dict = {
   "newMatch.addedActive": "{name}: address added, the client is active again",
   "newMatch.gone": "This client is gone. Press “Create client” again",
   "lead.possibleDup": "Possible duplicate: lead from {date}",
-  "lead.newAsk": "You can save the lead: on its card you will say if it is the same client.",
+  "lead.newAsk": "You can save the lead: on the lead’s card you will say if it is the same client.",
   "lead.dupLead": "Lead from {date}",
   "lead.answeredIn": "Replied in {source}",
   "lead.any": "Any",

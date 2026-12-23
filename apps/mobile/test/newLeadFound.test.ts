@@ -1,6 +1,7 @@
 /** unit:newLeadFound — #4841, PR 3: what the new lead's form says of the clients and leads that are there already: the same rule as the card */
 import { describe, expect, it } from "vitest";
 import type { Customer, DB, Lead, Property } from "../src/data/types";
+import { CROWD } from "../src/features/clientDuplicates";
 import { newLeadFound, type TypedLead } from "../src/features/lead/newLeadFound";
 
 const NOW = Date.parse("2026-12-20T12:00:00Z");
@@ -26,6 +27,18 @@ describe("the form finds by every sign", () => {
   it("«do not service» goes first, each client once", () => {
     const d = db({ customers: [c("a", "Maria Lopez", { phone: "6265550101" }), c("x", "Maria Lopez", { phone: "6265550101", status: "do_not_service" })] });
     expect(run(d, { phone: "6265550101", name: "Maria Lopez" })).toMatchObject({ asks: true, clients: [["x", "phone+name"], ["a", "phone+name"]] });
+  });
+});
+describe("the order and the crowd, as on the card", () => {
+  it("a namesake who is not served stands under the client with the phone", () => {
+    const d = db({ customers: [c("x", "Maria Lopez", { status: "do_not_service" }), c("a", "Maria Lopez", { phone: "6265550101" })] });
+    expect(run(d, { phone: "6265550101", name: "Maria Lopez" })).toMatchObject({ linked: "a", clients: [["a", "phone+name"], ["x", "name"]] });
+  });
+  it("a phone of more than CROWD cards asks nothing, the clients are still shown", () => {
+    const d = db({ customers: Array.from({ length: CROWD + 1 }, (_, i) => c(`c${i}`, `Office ${i}x`, { phone: "6265550101" })) });
+    const r = run(d, { phone: "6265550101", name: "Zed" });
+    expect(r).toMatchObject({ linked: undefined, asks: false });
+    expect(r.clients).toHaveLength(CROWD + 1);
   });
 });
 describe("a lead without a client", () => {

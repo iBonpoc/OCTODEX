@@ -143,6 +143,7 @@ export default function NewLead() {
                 key={c.id}
                 f={f}
                 whole={asked}
+                noAnswer
                 said={[...(asked && reason ? reason.said : []), ...(typed.name.trim() ? [] : (["name"] as const))]}
                 note={found.linked === c.id ? t("lead.alreadyClientHint") : undefined}
                 testID={statusOf(c) === "do_not_service" ? `new-lead-noservice-${c.id}` : `new-lead-dup-client-${c.id}`}

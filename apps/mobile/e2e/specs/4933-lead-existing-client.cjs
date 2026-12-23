@@ -39,7 +39,7 @@ exports.run = async (h) => {
   // the phone, no name yet: why, and what to do; «другое имя» is not said of a name nobody has typed
   await p.getByPlaceholder("(555) 555-0100").last().fill(digits);
   await h.expectText(/Такой телефон уже есть у клиента ниже/, "the form warns: the number is already there");
-  await h.expectText(/на его карточке вы ответите/, "and says where it is answered");
+  await h.expectText(/вы ответите на карточке лида/, "and says where it is answered");
   h.expect(!/другое имя/i.test(await row.innerText()), "no name typed: not «another name»");
   await h.shot("form-ask");
   // with his name it is sure: the lead will go to him by itself
@@ -88,4 +88,18 @@ exports.run = async (h) => {
   await pressUndo(p);
   db = await saved(id, null);
   h.expect(!db.leads.find((l) => l.id === id).customerId && db.customers.length === n, "«Вернуть»: the lead is free again, still no new client");
+
+  // the form again: «не обслуживаем» is said in red, with no button here; out of the archive — no promise of a button that is not here
+  for (const status of ["do_not_service", "archived"]) {
+    const kept = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    kept.db.customers = kept.db.customers.map((x) => (x.id === client.id ? { ...x, status } : x));
+    await h.seed("octo.db.v5", kept);
+    await h.go("/lead/new");
+    await p.getByPlaceholder("(555) 555-0100").last().fill(digits);
+    const found = tid(status === "archived" ? `new-lead-dup-client-${client.id}` : `new-lead-noservice-${client.id}`);
+    await found.waitFor({ timeout: 5000 });
+    const said = await found.innerText();
+    h.expect((status === "archived" ? /В архиве|Неактивный/ : /Не обслуживаем/).test(said) && !/Тот же клиент/.test(said), `${status}: the status, no button's words (${said})`);
+    await h.shot(`form-${status}`);
+  }
 };
