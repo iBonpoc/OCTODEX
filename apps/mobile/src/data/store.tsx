@@ -88,7 +88,7 @@ import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
+import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -954,6 +954,15 @@ export function StoreProvider({
     setRejected((prev) => ids.reduce((l, id) => rejectedOthers(l, id), prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rejectedReady]);
+  // #5152: a card older than 30 days is not only hidden — it leaves the device on start, whoever's it is
+  useEffect(() => {
+    if (!rejectedReady) return;
+    setRejected((prev) => {
+      const fresh = freshRejected(prev, Date.now());
+      return fresh.length === prev.length ? prev : fresh;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectedReady]);
   const outboxReadyRef = useRef(outboxReady);
   outboxReadyRef.current = outboxReady;
   const forgetOnLoad = useRef<(string | null)[] | null>(null);
@@ -1179,13 +1188,19 @@ export function StoreProvider({
     if (!outboxReadyRef.current) forgetOnLoad.current = [...(forgetOnLoad.current ?? []), me];
     // a functional update: the latest outbox, also one that is set but not yet rendered
     setOutbox((prev) => (outboxRef.current = othersOf(prev, me)));
-    // the refused money changes: the deleted person's go, other people's stay (review #263 №2)
+    dropPersonRejected(me);
+  };
+  /** the refused changes: that person's go, other people's stay (review #263 №2) */
+  const dropPersonRejected = (me: string | null) => {
     if (!rejectedReadyRef.current) forgetRejectedOnLoad.current = [...(forgetRejectedOnLoad.current ?? []), me];
     setRejected((prev) => rejectedOthers(prev, me));
   };
   // the repeat on start that only filters the shared outbox (#911): nothing else of the person signed in now changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onSharedForget(dropPersonOps), []);
+  // #5152: a sign-out that erases — the refused changes only, the queue stays
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onForgetRejected(dropPersonRejected), []);
   useEffect(
     () =>
       onDeviceForgotten((_wiped, info) => {

@@ -6,8 +6,9 @@
  * person said so: «Выйти и стереть» in the sign-out window (countUnsentDrafts — its «Не отправлено: N») sets the mark
  * SIGNOUT_DRAFTS_KEY. Any other sign-out (another device, an expired session, a removal from the company) asks nothing,
  * so the drafts stay (the director's review of #1689).
- * What stays (rule 6, nothing only the phone has is lost): the outbox and the refused changes (only their owner sends
- * them, outboxOwner.ts), the demo (and its drafts) — and a cache that still holds what only the phone knows: a
+ * The person's refused changes (#5152: outboxRejected.ts, a card may keep a whole estimate) go by the same choice, and only by it;
+ * the window counts the ones that keep what was typed with the drafts. Other people's stay.
+ * What stays (rule 6, nothing only the phone has is lost): the outbox (only its owner sends it, outboxOwner.ts), the demo (and its drafts) — and a cache that still holds what only the phone knows: a
  * photo or a receipt the cloud refused (its file here and why, photoUpload.ts keepPhotoLocal / keepReceiptLocal: «Повторить»
  * needs them; #1659). Account deletion wipes more (deleteAccount.ts).
  * The mark goes first (before the sign-out): an app killed anywhere after it wipes on the next start — never the
@@ -15,7 +16,8 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CLOUD_CACHE_PREFIX } from "@/data/cacheKey";
-import { REJECTED_KEY } from "@/data/outboxOwner";
+import { forgetRejected, REJECTED_KEY } from "@/data/outboxOwner";
+import { freshRejected, keepsTyped, parseRejected, rejectedOthers } from "@/data/outboxRejected";
 import { BROKEN_PREFIX, forgetPendingWrites } from "@/data/persist";
 import { sweepSoon } from "@/data/localFiles";
 import { DRAFT_DAYS, DRAFTS_PREFIX, draftWorthKeeping, isEditCtx, type EstimateDraft } from "@/features/estimateDraft";
@@ -46,7 +48,7 @@ function draftsCompany(k: string, me: string): string | null {
 /**
  * #1662: how many of `me`'s estimate drafts are not saved (in every company — the sign-out takes them all): a fresh one
  * with a line or a title (estimateDraft.ts findDraft: a saved estimate takes its draft out). Never throws: a draft list
- * that cannot be read counts as one (asked rather than wiped silently).
+ * that cannot be read counts as one (asked rather than wiped silently). #5152: with them — `me`'s refused changes that keep what was typed.
  */
 export async function countUnsentDrafts(
   me: string,
@@ -70,6 +72,9 @@ export async function countUnsentDrafts(
         n += 1;
       }
     }
+    const cards = parseRejected(await s.getItem(REJECTED_KEY));
+    const theirs = new Set(rejectedOthers(cards, me));
+    n += freshRejected(cards, now).filter((r) => !theirs.has(r) && keepsTyped(r)).length;
   } catch {
     return n;
   }
@@ -142,7 +147,18 @@ async function pass(s: WipeStore, me: string, companies?: (companyId: string) =>
   const set = new Set(gone);
   forgetPendingWrites((k) => set.has(k));
   if (gone.length) await s.multiRemove(gone);
-  return gone.length;
+  return gone.length + (drafts ? await dropRejected(s, me) : 0);
+}
+
+/** #5152: `me`'s refused changes leave the open app, then the device; other people's stay, a record that cannot be read stays as it is.
+ *  Returns how many were found on the device */
+async function dropRejected(s: WipeStore, me: string): Promise<number> {
+  forgetRejected(me);
+  const list = parseRejected(await s.getItem(REJECTED_KEY));
+  const kept = rejectedOthers(list, me);
+  if (kept.length === list.length) return 0;
+  await (kept.length ? s.setItem(REJECTED_KEY, JSON.stringify(kept)) : s.removeItem(REJECTED_KEY));
+  return list.length - kept.length;
 }
 
 export interface WipeOpts {

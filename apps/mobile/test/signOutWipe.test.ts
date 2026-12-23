@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 
 import { countUnsentDrafts, holdsLocalOnly, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
+import { onForgetRejected } from "../src/data/outboxOwner";
 import { createWriter, liveWriters, type Writer } from "../src/data/persist";
 
 const me = "u1";
@@ -352,5 +353,51 @@ describe("unit:signOutWipe — drafts not saved, asked about before the sign-out
     const { m, s } = three();
     await wipeLeftCompanies(me, { signedIn: () => me, pauseMs: 0, active: () => new Set(["c1"]), s });
     expect([...m.keys()].sort()).toEqual(["octo.drafts.v1.c1.u1", "octo.drafts.v1.c2.u1", "octo.drafts.v1.demo"]);
+  });
+});
+
+describe("unit:signOutWipe — #5152: the refused changes go with «Выйти и стереть»", () => {
+  const REJ = "octo.cloud.v1.rejected";
+  const card = (id: string, userId: string | null, companyId = "c1", extra: object = {}) => ({ id, ...(userId ? { owner: { userId, companyId } } : {}), kind: "estimate.save", what: "estimate", href: "/", error: "", at: "2026-12-20T10:00:00Z", ...extra });
+  const ids = (m: Map<string, string>) => (JSON.parse(m.get(REJ) ?? "[]") as { id: string }[]).map((x) => x.id);
+  const list = () => JSON.stringify([card("a", me), card("b", me, "c2"), card("old", null), card("z", "u2")]);
+  it("mine go (every company, and one without an owner), another person's stay; the outbox stays", async () => {
+    const { m, s } = mem({ [REJ]: list(), "octo.outbox.v1": "[1]", [SIGNOUT_DRAFTS_KEY]: me });
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect(ids(m)).toEqual(["z"]);
+    expect(m.get("octo.outbox.v1")).toBe("[1]");
+    expect(m.has(SIGNOUT_WIPE_KEY)).toBe(false);
+  });
+  it("only mine — nothing is left of the record; the open app is told, so it does not write them back", async () => {
+    const { m, s } = mem({ [REJ]: JSON.stringify([card("a", me)]), [SIGNOUT_DRAFTS_KEY]: me });
+    const told: (string | null)[] = [];
+    const off = onForgetRejected((u) => told.push(u));
+    await wipeAfterSignOut(me, { ...nobody, s });
+    off();
+    expect(m.has(REJ)).toBe(false);
+    expect(told[0]).toBe(me);
+  });
+  it("nobody chose to erase (another device, an expired session), or a company left: they stay", async () => {
+    const a = mem({ [REJ]: list() });
+    await wipeAfterSignOut(me, { ...nobody, s: a.s });
+    expect(a.m.get(REJ)).toBe(list());
+    const b = mem({ [REJ]: list() });
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), s: b.s, pauseMs: 0 });
+    expect(b.m.get(REJ)).toBe(list());
+  });
+  it("killed after the choice: the next start does it; a record that cannot be read is left as it is", async () => {
+    const a = mem({ [REJ]: list(), [SIGNOUT_WIPE_KEY]: me, [SIGNOUT_DRAFTS_KEY]: me });
+    await wipeSignOutIfPending("u2", a.s);
+    expect(ids(a.m)).toEqual(["z"]);
+    const b = mem({ [REJ]: "{broken", [SIGNOUT_DRAFTS_KEY]: me });
+    await wipeAfterSignOut(me, { ...nobody, s: b.s });
+    expect(b.m.get(REJ)).toBe("{broken");
+    expect(b.m.has(SIGNOUT_WIPE_KEY)).toBe(false);
+  });
+  it("a card that keeps what was typed is asked about like a draft; one without it, an old one or another person's is not", async () => {
+    const now = Date.parse("2026-12-23T10:00:00Z");
+    const typed = { estimateEdit: { title: "x" } };
+    const { s } = mem({ [REJ]: JSON.stringify([card("a", me, "c1", typed), card("b", me), card("c", "u2", "c1", typed), card("d", me, "c2", { clientEdit: {} }), card("e", me, "c1", { ...typed, at: "2026-10-01T10:00:00Z" })]) });
+    expect(await countUnsentDrafts(me, s, now)).toBe(2);
   });
 });

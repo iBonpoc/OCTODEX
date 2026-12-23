@@ -54,6 +54,7 @@ vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: ()
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { forgetRejected } from "../src/data/outboxOwner";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { DB, EstimateDoc } from "../src/data/types";
@@ -118,6 +119,37 @@ function refused(d: DB) {
     },
   };
 }
+
+describe("unit:rejectedEstimateCopyStore — #5152: the cards leave the device", () => {
+  const KEY = "octo.cloud.v1.rejected";
+  const onDisk = () => (JSON.parse(storage.get(KEY) ?? "[]") as { id: string }[]).map((x) => x.id);
+  it("older than 30 days: gone from the device on start, whoever's; the fresh ones stay", async () => {
+    const { rec } = refused(company());
+    const old = new Date(Date.now() - 31 * 24 * 3600_000).toISOString();
+    storage.set(KEY, JSON.stringify([{ ...rec, id: "old", at: old }, { ...rec, id: "old-2", owner: { userId: "u2", companyId: "c1" }, at: old }, rec, { ...rec, id: "undated", at: "" }]));
+    await signedIn();
+    await settle();
+    expect(onDisk()).toEqual(["ob-9", "undated"]);
+  });
+  it("the sign-out that erases: mine leave the open app and the device, another person's stay", async () => {
+    const { rec } = refused(company());
+    storage.set(KEY, JSON.stringify([rec, { ...rec, id: "z", owner: { userId: "u2", companyId: "c1" } }]));
+    const r = await signedIn();
+    forgetRejected("u1");
+    await settle();
+    expect(valueOf(r).rejectedOps).toEqual([]);
+    expect(onDisk()).toEqual(["z"]);
+  });
+  it("told while the list is still loading: applied to what the load brings", async () => {
+    const { rec } = refused(company());
+    storage.set(KEY, JSON.stringify([rec]));
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    root = render(StoreProvider as (p: P) => unknown, { children: null });
+    forgetRejected("u1");
+    await settle();
+    expect(onDisk()).toEqual([]);
+  });
+});
 
 describe("unit:rejectedEstimateCopyStore — #2478", () => {
   it("«Сделать копию»: a new draft with the edits goes to the queue, the card goes, the signed one is untouched", async () => {

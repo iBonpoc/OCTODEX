@@ -295,6 +295,9 @@ function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): Reject
 export const freshRejected = (list: readonly RejectedOp[], now: number): RejectedOp[] =>
   list.filter((r) => !(now - Date.parse(r.at) >= REJECTED_KEEP_MS));
 
+/** #5152: the card keeps what the person typed — after an erasing sign-out it is nowhere else */
+export const keepsTyped = (r: RejectedOp): boolean => !!(r.estimateEdit || r.clientEdit || r.expenseEdit);
+
 /** a refused change kept: one card per id, the newest; an expense's card keeps what an earlier refused edit of it changed too (#2009) */
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
   const list = freshRejected(prev, now);
