@@ -3,7 +3,8 @@
  * - animations on: the phone sheet rises from its own height (never from the window's), over several frames, never seen at its place
  *   before it starts; from 820 the window comes from under the bottom edge; opened a second time — the same;
  * - animations on, an ordinary launch: the dot does not bounce, the mark does not grow, the leaving layer takes no taps and fades;
- * - reduced motion: the sheet, the question (in and out) and the launch layer dissolve over several frames, and nothing shifts.
+ * - reduced motion: the sheet, the question and the launch layer dissolve over several frames, and nothing shifts;
+ *   the question's answer is given at the press — no way out is waited for.
  */
 exports.run = async (h, { BASE }) => {
   const p = h.page;
@@ -124,11 +125,23 @@ exports.run = async (h, { BASE }) => {
   await vis("showcase-confirm").getByRole("button").first().click();
   const d = await frames();
   h.expect(dissolved(d.map((x) => x.o)), `reduced motion: the question dissolves in (${d.slice(0, 12).map((x) => x.o.toFixed(2))})`);
-  await watch("confirm-dialog");
-  await p.waitForFunction(() => window.__in.f.length > 0, null, { timeout: 3000 });
-  await vis("showcase-confirm-back").getByRole("button").first().click();
-  await p.getByTestId("confirm-dialog").waitFor({ state: "detached", timeout: 5000 });
-  const out = await p.evaluate(() => { window.__in.stop = true; return window.__in.f; });
-  h.expect(dissolved(out.map((x) => x.o)), `reduced motion: the question dissolves out (${out.slice(-12).map((x) => x.o.toFixed(2))})`);
-  await p.getByTestId("showcase-confirm-answer").waitFor({ timeout: 3000 });
+  // the answer is given at the press (DS §14.2): with timers and frames held, nothing that waits for a way out can answer
+  h.expect((await p.getByTestId("showcase-confirm-answer").count()) === 0, "no answer before the press");
+  const answered = await p.evaluate(async () => {
+    const own = { t: window.setTimeout, f: window.requestAnimationFrame };
+    window.setTimeout = () => 0;
+    window.requestAnimationFrame = () => 0;
+    try {
+      const b = document.querySelector('[data-testid="showcase-confirm-back"]');
+      (b.matches('[role="button"]') ? b : b.querySelector('[role="button"]')).click();
+      // turns of the message queue (React's own), no time and no frame
+      for (let i = 0; i < 20 && !document.querySelector('[data-testid="showcase-confirm-answer"]'); i++)
+        await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+      return !!document.querySelector('[data-testid="showcase-confirm-answer"]');
+    } finally {
+      window.setTimeout = own.t;
+      window.requestAnimationFrame = own.f;
+    }
+  });
+  h.expect(answered, "the answer is given at the press: no timer, no animation is waited for");
 };
