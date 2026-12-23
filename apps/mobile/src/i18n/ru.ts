@@ -7310,6 +7310,12 @@ export const ru = {
   "helpscr.to.leads": "Открыть «Лиды»",
   "helpscr.to.intake": "Настроить приём заявок",
   "helpscr.to.schedule": "Рабочие часы и окно прибытия",
+  // #5151 help links: where the «?» of a screen leads
+  "helpscr.to.catalog": "Открыть «Каталог»",
+  "helpscr.to.companyProfile": "Заполнить название и реквизиты",
+  "helpscr.to.home": "Открыть «Главную»",
+  "helpscr.to.messages": "Открыть «Сообщения»",
+  "helpscr.to.calls": "Открыть «Звонки»",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Позвонить клиенту",
   // #5142

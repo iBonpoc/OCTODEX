@@ -7309,6 +7309,12 @@ export const es: Dict = {
   "helpscr.to.leads": "Abrir Prospectos",
   "helpscr.to.intake": "Configurar la entrada de solicitudes",
   "helpscr.to.schedule": "Horario laboral y ventana de llegada",
+  // #5151 help links: where the «?» of a screen leads
+  "helpscr.to.catalog": "Abrir Catálogo",
+  "helpscr.to.companyProfile": "Completar nombre y datos legales",
+  "helpscr.to.home": "Abrir Inicio",
+  "helpscr.to.messages": "Abrir Mensajes",
+  "helpscr.to.calls": "Abrir Llamadas",
   // #5126 «Требует внимания»
   "tr5126.callClient": "Llamar al cliente",
   // #5142
