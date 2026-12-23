@@ -260,22 +260,7 @@
       "features/payments/PaySheet.tsx": 1
     },
     "solutionNear.test.ts:HELP_NO_LINK": {
-      "app/(tabs)/triage.tsx": 1,
-      "app/catalog/index.tsx": 1,
-      "app/company/index.tsx": 1,
-      "app/company/payments.tsx": 1,
-      "app/estimate/signature.tsx": 1,
-      "app/jobs.tsx": 1,
-      "app/money.tsx": 1,
-      "app/purchase-orders/index.tsx": 1,
-      "app/reports/index.tsx": 1,
-      "app/suppliers/index.tsx": 1,
-      "app/team.tsx": 1,
-      "features/comms/CommsScreen.tsx": 1,
-      "features/comms/MessagesScreen.tsx": 1,
-      "modules/gutters/list/MeasurementsScreen.tsx": 1,
-      "modules/gutters/prices/PricesScreen.tsx": 1,
-      "modules/gutters/settings/SettingsScreen.tsx": 1
+      "app/estimate/signature.tsx": 1
     },
     "e2e/layoutWhitelist.json": {
       "hit home-attention-all": 1,
