@@ -2978,6 +2978,7 @@ export const en: Dict = {
   "ds.sheet.selfBody": "Press «✕» and at once «Close from outside» — the owner is asked 0 times; «Yes» cannot be pressed on the way out.",
   "ds.sheet.selfYes": "Yes",
   "ds.sheet.selfDone": "«Yes» answers: {n}",
+  "ds.sheet.enter": "Opening: on a phone the sheet slides up; from 820 the window does not slide — it fades in at its place and shrinks from {a} to 1. From 820 a menu grows from {m} to 1 out of its element. With Reduce Motion — a fade only.",
   "ds.sheet.leave": "Closing (#1163): swipe a sheet down — it follows the finger and the background fades with it; let go with a flick or past half of its height — it leaves at the finger’s speed, otherwise it springs back. «✕», the background and Esc — it slides down in {s} s. With «Reduce motion» — it dissolves.",
   "ds.sheet.fit": "Sheet by content",
   "ds.sheet.fitHint": "A tip, a status, the «＋» menu: as tall as its text, at most 88 % of the screen.",

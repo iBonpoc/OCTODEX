@@ -1,7 +1,9 @@
 /**
  * e2e 5132 — the sheet comes in and the ordinary launch goes (DS §14.2, §14.5, §18.2; #5132), every view, frame by frame:
  * - animations on: the phone sheet rises from its own height (never from the window's), over several frames, never seen at its place
- *   before it starts; from 820 the window comes from under the bottom edge; opened a second time — the same;
+ *   before it starts; from 820 the window does not ride in: it dissolves in at its place and shrinks to its size; opened a
+ *   second time — the same;
+ * - animations on: a menu from 820 grows to its width, on the phone it keeps its width;
  * - animations on, an ordinary launch: the dot does not bounce, the mark does not grow, the leaving layer takes no taps and fades;
  * - reduced motion: the sheet, the question and the launch layer dissolve over several frames, and nothing shifts;
  *   the question's answer is given at the press — no way out is waited for.
@@ -67,8 +69,16 @@ exports.run = async (h, { BASE }) => {
   for (const nth of ["first", "second"]) {
     const f = await openFit();
     const end = f[f.length - 1];
+    if (!phone) {
+      const shown = f.filter((x) => x.o > 0);
+      h.expect(dissolved(shown.map((x) => x.o)), `the ${nth} opening: the window dissolves in (${shown.slice(0, 12).map((x) => x.o.toFixed(2))})`);
+      // the scale alone moves its top: half of what it is bigger by
+      h.expect(shown.every((x) => x.h >= end.h - 1 && x.h <= end.h * 1.06 + 1 && Math.abs(x.top + x.h / 2 - (end.top + end.h / 2)) <= 1), `the ${nth} opening: stays at its place (${shown.slice(0, 8).map((x) => [Math.round(x.top - end.top), Math.round(x.h - end.h)].join("/"))})`);
+      h.expect(shown.some((x) => x.h > end.h + 1), `the ${nth} opening: it shrinks to its size (${shown.slice(0, 8).map((x) => Math.round(x.h))} → ${Math.round(end.h)})`);
+      continue;
+    }
     const seen = f.filter((x) => x.o > 0).map((x) => Math.round(x.top - end.top));
-    const limit = phone ? end.h : p.viewportSize().height - end.top;
+    const limit = end.h;
     h.expect(new Set(seen).size >= 3, `the ${nth} opening: it slides over several frames (${seen.slice(0, 12)})`);
     h.expect(seen[0] > 1, `the ${nth} opening: not seen at its place before it starts (${seen.slice(0, 4)})`);
     h.expect(Math.max(...seen) <= limit + 1, `the ${nth} opening: from ${Math.round(limit)} at most (${Math.max(...seen)})`);
@@ -229,9 +239,6 @@ const rest = async (h) => {
   const xs = await p.evaluate(() => ((window.__glide.stop = true), window.__glide.x));
   h.expect(new Set(xs).size >= 3, `the tap glides over several frames (${[...new Set(xs)].slice(0, 8)})`);
 
-  /* reduced motion: the dissolves run, nothing travels */
-  await p.emulateMedia({ reducedMotion: "reduce" });
-  await openTape();
   const watch = (testID) =>
     p.evaluate((id) => {
       const w = (window.__in = { f: [], stop: false });
@@ -240,7 +247,8 @@ const rest = async (h) => {
         if (el) {
           let o = 1;
           for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
-          w.f.push({ o, x: Math.round(el.getBoundingClientRect().left) });
+          const r = el.getBoundingClientRect();
+          w.f.push({ o, x: Math.round(r.left), w: r.width });
         }
         if (!w.stop) requestAnimationFrame(t);
       };
@@ -255,6 +263,22 @@ const rest = async (h) => {
     h.expect(f.some((x) => x.o > 0 && x.o < 1), `reduced motion: ${what} dissolves in (${f.slice(0, 8).map((x) => x.o.toFixed(2))})`);
     return f;
   };
+  /* animations on: the menu of the unit's choice grows from 820, the phone's keeps its width */
+  await openTape();
+  await watch("menu-items");
+  await tid("quick-length-unit").click();
+  await p.waitForFunction(() => {
+    const f = window.__in.f.slice(-5);
+    return f.length === 5 && f.every((x) => x.o === 1 && x.w === f[0].w);
+  }, null, { timeout: 5000 });
+  const m = (await p.evaluate(() => ((window.__in.stop = true), window.__in.f))).filter((x) => x.o > 0);
+  const whole = m[m.length - 1].w;
+  if (h.layout.width < 820) h.expect(m.every((x) => Math.abs(x.w - whole) <= 0.5), `the phone's menu does not scale (${m.slice(0, 8).map((x) => x.w)} → ${whole})`);
+  else h.expect(m.some((x) => x.w < whole - 1) && m.every((x) => x.w >= whole * 0.96 - 1 && x.w <= whole + 0.5), `the menu grows to its width (${m.slice(0, 8).map((x) => x.w.toFixed(1))} → ${whole})`);
+
+  /* reduced motion: the dissolves run, nothing travels */
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await openTape();
   // the menu of the unit's choice, over the length window
   await watch("menu-items");
   await tid("quick-length-unit").click();
