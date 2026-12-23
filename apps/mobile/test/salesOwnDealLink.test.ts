@@ -29,7 +29,7 @@ describe("unit:salesOwnDealLink — the client's main step", () => {
   it("sales: the step «send» is only a draft of their own deal; another's draft is not offered", () => {
     const mine = draft("e-mine", "u-me");
     const theirs = draft("e-theirs", "u-other");
-    const step = (est: never[]) => clientNextStep({ estimates: est, jobs: [], invoices: [], role: "sales", newEstimateHref: undefined, maySend: (e) => canSeeClientLinkOf(d, "sales", e) });
+    const step = (est: never[]) => clientNextStep({ estimates: est, jobs: [], invoices: [], creditNotes: [], role: "sales", newEstimateHref: undefined, maySend: (e) => canSeeClientLinkOf(d, "sales", e) });
     expect(step([theirs] as never[])?.kind).not.toBe("send");
     expect(step([theirs, mine] as never[])).toMatchObject({ kind: "send", estimate: { id: "e-mine" } });
   });

@@ -90,7 +90,7 @@ export function useClientFacts(c: Customer) {
   const r = clientRecords(db, c, role, mode);
   const m = clientMoneyOf(db, c.id);
   const overdue = office ? clientOverdueOf(db, c.id) : null;
-  const toBillCents = office ? clientToBill(r.estimates, r.jobs, r.invoices) : 0;
+  const toBillCents = office ? clientToBill(r.estimates, r.jobs, r.invoices, db.creditNotes) : 0;
   const jobIds = new Set(r.jobs.map((j) => j.id));
   const propIds = new Set(r.properties.map((p) => p.id));
   // the client's visits the role sees: the office all of them, the tech his own
@@ -120,7 +120,7 @@ export type ClientFacts = ReturnType<typeof useClientFacts>;
 
 /** the main step of the client (the chain + the card's own steps) */
 export function clientStepOf(f: ClientFacts, newEstimateHref: string | undefined) {
-  const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, role: f.role, newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
+  const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, creditNotes: f.db.creditNotes, role: f.role, newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
   return clientMainStep({ role: f.role, state: f.state, step, now: f.now, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
 }
 

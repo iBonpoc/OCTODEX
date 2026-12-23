@@ -46,7 +46,7 @@ export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amount
 }
 
 export { contractInvoices, isContractKind } from "@/features/contractKind";
-import { contractInvoices, jobCreditCents } from "@/features/contractKind";
+import { contractInvoices, jobCreditCents, jobCreditTaxCents } from "@/features/contractKind";
 
 /**
  * #2061 (the lead 18.11): a job has at most one live final invoice — the server's unique index
@@ -56,12 +56,15 @@ import { contractInvoices, jobCreditCents } from "@/features/contractKind";
 export const secondFinal = (d: Pick<DB, "invoices">, jobId: ID, kind: "progress" | "final"): boolean =>
   kind === "final" && d.invoices.some((i) => i.jobId === jobId && i.kind === "final");
 
+/** #5074: the job's credit notes as the tax split counts them */
+const creditedOf = (d: D, jobId: ID) => ({ cents: jobCreditCents(d, jobId), taxCents: jobCreditTaxCents(d, jobId) });
+
 /** a new invoice of `amountCents` on the job: refused (null) above the contract; else its subtotal and tax */
 export function contractInvoice(d: D, job: ContractJob, amountCents: number): { subtotalCents: number; taxCents: number } | null {
   const live = contractInvoices(d, job.id).map((i) => ({ totalCents: i.totalCents, paidCents: i.paidCents, taxCents: i.taxCents }));
   if (!canIssue(job.amountCents, live, amountCents, jobCreditCents(d, job.id))) return null;
   const { tax, base } = contractTaxParts(d, job);
-  const taxCents = invoiceTaxShare(job.amountCents, tax, live, amountCents, base);
+  const taxCents = invoiceTaxShare(job.amountCents, tax, live, amountCents, base, creditedOf(d, job.id));
   return { subtotalCents: amountCents - taxCents, taxCents };
 }
 
@@ -76,7 +79,7 @@ export function withTaxSplit<T extends D & Pick<DB, "jobs">>(d: T, invoiceId: ID
   if (!inv || !job || inv.taxCents !== undefined || !(inv.kind === "deposit" || inv.kind === "progress" || inv.kind === "final")) return d;
   const others = contractInvoices(d, job.id).filter((i) => i.id !== inv.id).map((i) => ({ totalCents: i.totalCents, paidCents: i.paidCents, taxCents: i.taxCents }));
   const { tax, base } = contractTaxParts(d, job);
-  const taxCents = invoiceTaxShare(job.amountCents, tax, others, inv.totalCents, base);
+  const taxCents = invoiceTaxShare(job.amountCents, tax, others, inv.totalCents, base, creditedOf(d, job.id));
   return { ...d, invoices: d.invoices.map((i) => (i.id === inv.id ? { ...i, subtotalCents: inv.totalCents - taxCents, taxCents } : i)) };
 }
 

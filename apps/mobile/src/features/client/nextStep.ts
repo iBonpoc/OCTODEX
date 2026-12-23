@@ -9,7 +9,7 @@
 import type { DictKey } from "@/i18n";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
-import type { Estimate, Invoice, Job, Role } from "@/data/types";
+import type { CreditNote, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { contractInvoices, contractToInvoiceCents, isContractKind, restInvoiceKind } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
@@ -26,6 +26,8 @@ export interface NextStepInput {
   jobs: Job[];
   /** the client's invoices the role sees (the tech — none) */
   invoices: Invoice[];
+  /** #5074: the credit notes bill a job back — what is left to bill counts them (the jobs' own are picked by the rule) */
+  creditNotes: CreditNote[] | undefined;
   role: Role;
   /** «Новая смета» of this client's «＋» (role, «do not service»): its address, or none */
   newEstimateHref?: string;
@@ -40,16 +42,17 @@ const live = (i: Invoice) => i.status !== "void";
  * invoices (deposit / progress / final, an older final with no kind) are «выставлено» and «оплачено» of the contract; a
  * standalone or recurring invoice is extra work and never lowers what is left. `toInvoice` is `contractToInvoiceCents`
  * itself and `restKind` is `restInvoiceKind` — the same answers as the job screen's «Счёт на остаток». One function for the
- * client card (the next step, «Ещё выставить», the three figures) and the «Договор» block (ContractStatement).
+ * client card (the next step, «Ещё выставить») and the «Договор» block (ContractStatement). #5074: `creditNotes` is asked of every
+ * caller (the job's own are picked here): without them the rest is told too low.
  */
-export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Invoice[]) {
-  const d = { invoices: invoices.filter(live) };
+export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Invoice[], creditNotes: CreditNote[] | undefined) {
+  const d = { invoices: invoices.filter(live), creditNotes };
   return { ...contractStatement(job.amountCents, contractInvoices(d, job.id)), toInvoice: contractToInvoiceCents(d, job), restKind: restInvoiceKind(d, job.id) };
 }
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");
 
-export function clientNextStep({ estimates, jobs, invoices, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
+export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
   // 1) money waits: the invoice due first (the overdue ones are the earliest) that this role can take a payment of
   const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId }) !== "none");
   if (unpaid[0]) return { kind: "pay", ...unpaid[0], href: `/invoice/${unpaid[0].invoice.id}` };
@@ -59,7 +62,7 @@ export function clientNextStep({ estimates, jobs, invoices, role, newEstimateHre
     for (const estimate of estimates.filter((e) => e.status === "approved").sort(newest)) {
       const job = jobs.find((j) => j.estimateId === estimate.id && !j.cancelledAt);
       if (!job || job.amountCents <= 0) continue;
-      const toInvoiceCents = jobStatement(job, invoices).toInvoice;
+      const toInvoiceCents = jobStatement(job, invoices, creditNotes).toInvoice;
       if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, href: `/job/${job.id}` };
     }
   }
@@ -148,7 +151,7 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
  */
 export function jobFigures(job: Job, invoices: Invoice[]): { contract: number; paid: number; remaining: number; credited: number } | null {
   if (job.amountCents <= 0) return null;
-  const st = jobStatement(job, invoices);
+  const st = contractStatement(job.amountCents, contractInvoices({ invoices: invoices.filter(live) }, job.id));
   // #3867 (spec 82 §15.5, code review К1 Б2): a credit of a credit note pays an invoice but is no money — «Оплачено» is money
   // only; what is still owed counts the credit as paid (the statement's `remaining`)
   const credited = sumCents(
@@ -175,12 +178,12 @@ export function wholeFigures(f: { contract: number; paid: number; remaining: num
  * «Ещё выставить» (client-card.html «Что надо решить» п.3): of every live job made from an approved estimate — what its contract
  * statement still has to bill. Computed by the one rule (`jobStatement` → `contractToInvoiceCents`), nothing new in the model.
  */
-export function clientToBill(estimates: Estimate[], jobs: Job[], invoices: Invoice[]): number {
+export function clientToBill(estimates: Estimate[], jobs: Job[], invoices: Invoice[], creditNotes: CreditNote[] | undefined): number {
   let cents = 0;
   for (const e of estimates.filter((x) => x.status === "approved")) {
     const job = jobs.find((j) => j.estimateId === e.id && !j.cancelledAt);
     if (!job || job.amountCents <= 0) continue;
-    cents += jobStatement(job, invoices).toInvoice;
+    cents += jobStatement(job, invoices, creditNotes).toInvoice;
   }
   return cents;
 }

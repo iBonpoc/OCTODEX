@@ -3,7 +3,7 @@
  * starts with from a catalog item, what the main step reads and when it is ready. Pure: test/changeOrderSheet.test.ts.
  */
 import { approveChangeOrder, changeOrderFloorCents, type CustomLine, type JobInvoiceLike } from "@octo/estimating-engine";
-import { contractInvoices } from "@/features/contractKind";
+import { contractInvoices, jobCreditCents } from "@/features/contractKind";
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderStatus, DB, ID, Role } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { StatusName } from "@octo/design-tokens";
@@ -82,13 +82,13 @@ export function sheetReady(lines: readonly CustomLine[]): boolean {
  * How much a change order may take off the job (#3854, spec 82 §14.3 Ф1–Ф3, Ф7): the job's sum down to what is billed — the
  * engine's floor (changeOrderFloorCents: every sent contract invoice but the final + what is paid on the final), as the
  * store's approval and the server's change_order_approve count it. Never below 0: all billed — nothing to take off (the rest is
- * a credit note, #3867).
+ * a credit note, #3867). #5074: the job's earlier credit notes lower the floor, as the approval counts them (priorCreditCents).
  */
-export function removeLimitCents(d: Pick<DB, "jobs" | "invoices">, jobId: ID): number {
+export function removeLimitCents(d: Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "creditNotes">, jobId: ID): number {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job) return 0;
   const invoices = contractInvoices(d, jobId).map((i) => ({ ...i, kind: i.kind ?? "final" }));
-  return Math.max(0, job.amountCents - changeOrderFloorCents(invoices));
+  return Math.max(0, job.amountCents - changeOrderFloorCents(invoices) + jobCreditCents(d, jobId));
 }
 
 /** the sheet's minus goes past the limit: the change order's sum (with its tax) below −limit */

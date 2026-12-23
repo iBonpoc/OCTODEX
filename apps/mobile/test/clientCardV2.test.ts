@@ -82,11 +82,11 @@ describe("the «Сейчас» card's three figures (DS §12.12: Смета · �
 describe("«Ещё выставить»", () => {
   it("the contract left to bill of every approved estimate's job", () => {
     const jobs = [job("j1", { estimateId: "e1" }), job("j2", { estimateId: "e2", amountCents: 24_000 })];
-    expect(clientToBill([est("e1", "approved"), est("e2", "approved")], jobs, [inv("i1", { totalCents: 34_200 })])).toBe(65_800 + 24_000);
+    expect(clientToBill([est("e1", "approved"), est("e2", "approved")], jobs, [inv("i1", { totalCents: 34_200 })], [])).toBe(65_800 + 24_000);
   });
   it("a draft or a cancelled job bills nothing", () => {
-    expect(clientToBill([est("e1", "draft")], [job("j1", { estimateId: "e1" })], [])).toBe(0);
-    expect(clientToBill([est("e1", "approved")], [job("j1", { estimateId: "e1", cancelledAt: "2026-11-01" })], [])).toBe(0);
+    expect(clientToBill([est("e1", "draft")], [job("j1", { estimateId: "e1" })], [], [])).toBe(0);
+    expect(clientToBill([est("e1", "approved")], [job("j1", { estimateId: "e1", cancelledAt: "2026-11-01" })], [], [])).toBe(0);
   });
 });
 
@@ -173,7 +173,7 @@ describe("tiles 2×2", () => {
 });
 
 describe("the one main step", () => {
-  const base = { estimates: [] as Estimate[], jobs: [] as Job[], invoices: [] as Invoice[], role: "director" as const, newEstimateHref: "/estimate/new?customerId=c" };
+  const base = { estimates: [] as Estimate[], jobs: [] as Job[], invoices: [] as Invoice[], creditNotes: [], role: "director" as const, newEstimateHref: "/estimate/new?customerId=c" };
   it("archive → «Вернуть в активные»; do not service → none", () => {
     expect(clientMainStep({ role: "director", state: "archived", step: clientNextStep(base), now: null })).toEqual({ kind: "restore" });
     expect(clientMainStep({ role: "director", state: "noService", step: null, now: null })).toBeNull();
