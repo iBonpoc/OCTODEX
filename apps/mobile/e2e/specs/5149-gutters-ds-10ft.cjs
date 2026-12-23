@@ -8,6 +8,8 @@
 const { attrKeys, enableGutters, showSection } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e5149ft";
+/** the demo's price list — the card says a sum */
+exports.moduleDemo = "on";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -64,7 +66,7 @@ exports.run = async (h) => {
   await says("view-house-ds-0", "[^\\d]40′", "signed by today's rule: 40′");
   const before = await signed("15");
   await says("view-house-ds-0", "[^\\d]80′", "signed before 10 ft a storey: 80′, as in the estimate");
-  h.expect(today > 0 && before > today, `the card's sum is the signed estimate's count (${before} against ${today})`);
+  h.expect(today > 0 && before > today, `the card's sum is the signed estimate's count (${before} against ${today}; ${await tid("view-total").first().innerText()})`);
   await signed(null);
 
   await h.go(`/module/gutters/draw?m=${M}`);
