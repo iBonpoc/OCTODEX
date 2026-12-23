@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, motion, space } from "@octo/design-tokens";
+import { dissolveIn } from "@/ui/dissolve";
 import { useDevice } from "@/theme/ThemeProvider";
 import { ALL_ORIENTATIONS, Glass, Scrim, Sheet } from "@/ui/overlays";
 import { NestRadius } from "@/ui/nestedRadius";
@@ -62,11 +63,12 @@ export function InputWindow({ visible, onClose, onExited, children, scroll = tru
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} onDismiss={gone} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-start", paddingTop: insets.top + space[6] }}>
-          <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>
+          {/* reduced motion: the window dissolves in and goes at once — a layer on its way out would take the next stroke (§14.4) */}
+          <Animated.View entering={dissolveIn(reduce, motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>
             <Scrim onPress={onClose} />
           </Animated.View>
           <Animated.View
-            entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
+            entering={dissolveIn(reduce, motion.durBase)}
             exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
             style={{ width: Math.min(component.modalW + space[8] * 2, winW - side * 2), maxWidth: "100%" }}
             accessibilityViewIsModal

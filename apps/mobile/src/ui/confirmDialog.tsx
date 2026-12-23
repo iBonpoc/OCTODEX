@@ -14,6 +14,7 @@ import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { Modal, Platform, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { component, motion, radius, space } from "@octo/design-tokens";
+import { dissolveIn } from "./dissolve";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "./controls";
 import { ALL_ORIENTATIONS, Glass } from "./overlays";
@@ -52,7 +53,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
   return (
     <Modal transparent visible={!!ask} animationType="none" onRequestClose={() => (Platform.OS !== "web" || escDown.current ? onPick(back ? back.key : null) : undefined)} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       {/* the scrim: it does not close the question (DS Б3) */}
-      <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durFast)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={{ flex: 1, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View entering={dissolveIn(reduce)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={{ flex: 1, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" }}>
         {ask && layout ? (
           <Animated.View
             entering={reduce ? FadeIn.duration(motion.durFast).reduceMotion(ReduceMotion.Never) : pop}

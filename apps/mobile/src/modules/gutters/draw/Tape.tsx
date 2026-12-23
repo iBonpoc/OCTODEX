@@ -6,14 +6,15 @@
  * and bold, the whole length red at the foot. A tap on a division — the tape glides to it. PanResponder: the same on the phone, the
  * tablet and the web; VoiceOver and the keyboard step one mark. Our own code.
  */
-import { useEffect, useRef, useState } from "react";
-import { PanResponder, View, type LayoutChangeEvent } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import Animated, { Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { component, drawing as dt, font, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { haptics } from "@/ui/haptics";
-import { clampIn, glideAt, pullIn, settleAt, fitsIn, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
+import { clampIn, pullIn, settleAt, fitsIn, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useSheetHold } from "@/ui/overlays";
 
@@ -82,6 +83,19 @@ export const MM_SCALE: Scale = (k) =>
  */
 export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null => (m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : null);
 
+/**
+ * A whole length beside the centre: it rides with the strip and stops inside the tape's edge (#4909 п.10) — placed on the UI thread,
+ * frame by frame. `at` — its mark counted from the strip's first one, `off` — how far the strip is pulled, both in marks.
+ */
+function SideLabel({ off, at, tick, cx, textW, w, children }: { off: SharedValue<number>; at: number; tick: number; cx: number; textW: number; w: number; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: clampIn(cx + (at - off.value) * tick, textW, w) - cx }] }), [at, tick, cx, textW, w]);
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function Tape({ marks, onMarks, max, scale, span, readout, testID, label, short: low, centreTextOf, sides = false }: {
   /** #4033: the red length under the centre for a value in marks — the tape writes it itself while the finger moves (the window gets the
    *  value at most every `SEND_MS` and at the end, not at every mark) */
@@ -127,32 +141,53 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
     seen.current = { v, span };
   }
   const start = useRef(0);
-  /** where the tape is while the finger holds it or it glides (between marks); null — at v */
-  const [pos, setPos] = useState<number | null>(null);
+  /**
+   * The strip moves on the UI thread (#5132): `off` — how far it is pulled from the unit's first mark, in marks. React draws the tape
+   * again only when another mark comes under the centre (`held`), never for the way between two marks.
+   */
+  const off = useSharedValue(v - base.current);
+  const gliding = useSharedValue(false);
+  /** the mark under the centre while the finger holds the tape or it glides; null — at v */
+  const [held, setHeld] = useState<number | null>(null);
+  /** the finger holds the tape or it glides: the window's value does not move the strip */
+  const moving = useRef(false);
+  /** where the finger holds it (between marks); null — the finger is off or has not moved it */
   const posRef = useRef<number | null>(null);
-  const place = (f: number | null) => {
+  /** where the tape stands now (marks), also between two marks */
+  const where = () => posRef.current ?? (moving.current ? base.current + off.get() : shown.current);
+  const hand = (f: number) => {
+    moving.current = true;
     posRef.current = f;
-    setPos(f);
+    off.set(f - base.current);
+    setHeld(settleAt(f, live.current.max));
+  };
+  /** the tape is let go: it stands at its value (the effect below puts the strip there, with the same drawing) */
+  const rest = () => {
+    moving.current = false;
+    posRef.current = null;
+    setHeld(null);
   };
   /** where the finger touched (to tell a tap on a division from a drag) */
   const touch = useRef(0);
-  const anim = useRef<number | null>(null);
   const stop = () => {
-    if (anim.current !== null) cancelAnimationFrame(anim.current);
-    anim.current = null;
+    gliding.set(false);
+    cancelAnimation(off);
   };
-  useEffect(() => stop, []);
+  useEffect(() => stop, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!moving.current) off.set(v - base.current);
+  });
   // #4030: another unit — another scale: a running glide and a half-sent value are dropped, the tape stands on the new value at once
   useEffect(() => {
     stop();
     pending.current = null;
-    place(null);
+    rest();
   }, [scale]); // eslint-disable-line react-hooks/exhaustive-deps -- the scale is a module constant per unit
   /** when the last tick was given (ms): a mark crossed gives one (#1315) */
   const lastTick = useRef(0);
   /** #4033: the mark the tape stands on now (ahead of the window's value while the finger moves), what is still to send, when it was sent */
   const shown = useRef(v);
-  if (pos === null) shown.current = v;
+  if (held === null) shown.current = v;
   const pending = useRef<number | null>(null);
   const lastSent = useRef(0);
   const send = (n: number) => {
@@ -183,31 +218,46 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
     return n;
   };
   const stops = () => stopsOf(base.current, live.current.span, live.current.max);
-  /** a tap on a division: the tape glides to it (`motion.durBase`, eased out; reduce motion — at once) */
+  /** the glide came under another mark: it is drawn red, felt and told to the window as under a finger */
+  const onCross = useRef((_: number) => {});
+  onCross.current = (n: number) => {
+    if (!moving.current) return;
+    setHeld(set(base.current + n));
+  };
+  const onLand = useRef((_: number) => {});
+  onLand.current = (to: number) => {
+    gliding.set(false);
+    set(to, true);
+    rest();
+  };
+  const cross = useCallback((n: number) => onCross.current(n), []);
+  const land = useCallback((to: number) => onLand.current(to), []);
+  useAnimatedReaction(
+    () => Math.round(off.value),
+    (now, was) => {
+      if (gliding.value && was !== null && now !== was) scheduleOnRN(cross, now);
+    },
+  );
+  /** a tap on a division: the tape glides to it on the UI thread (`motion.durBase`, `easeOut`; reduce motion — at once) */
   const glide = (to: number) => {
     stop();
-    const from = posRef.current ?? shown.current;
+    const from = where();
     if (reduce || from === to) {
       set(to, true);
-      place(null);
+      rest();
       return;
     }
-    let t0: number | null = null;
-    const step = (t: number) => {
-      if (t0 === null) t0 = t;
-      const s = (t - t0) / motion.durBase;
-      if (s >= 1) {
-        anim.current = null;
-        set(to, true);
-        place(null);
-        return;
-      }
-      const f = glideAt(from, to, s);
-      place(f);
-      set(f);
-      anim.current = requestAnimationFrame(step);
-    };
-    anim.current = requestAnimationFrame(step);
+    moving.current = true;
+    posRef.current = null;
+    setHeld(settleAt(from, live.current.max));
+    off.set(from - base.current);
+    gliding.set(true);
+    off.set(
+      withTiming(to - base.current, { duration: motion.durBase, easing: Easing.bezier(...motion.easeOut) }, (done) => {
+        "worklet";
+        if (done) scheduleOnRN(land, to);
+      }),
+    );
   };
   const glideRef = useRef(glide);
   glideRef.current = glide;
@@ -220,22 +270,24 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         hold.current = true;
+        const from = where();
         stop();
-        start.current = posRef.current ?? shown.current;
+        start.current = from;
+        hand(from);
         touch.current = e.nativeEvent.locationX;
       },
       // the tape moves with the finger (dragged left, more of it comes out), held at the unit's two stops
       onPanResponderMove: (_, g) => {
         const { lo, hi } = stops();
         const f = pullIn(start.current, g.dx, live.current.tick, lo, hi);
-        place(f);
+        hand(f);
         set(f);
       },
       // taken away (iOS: a scroll view around takes the touch): the tape settles on the mark it shows, it never stays between two (#2414)
       onPanResponderTerminate: () => {
         hold.current = false;
-        set(posRef.current ?? shown.current, true);
-        place(null);
+        set(where(), true);
+        rest();
       },
       onPanResponderRelease: (_, g) => {
         hold.current = false;
@@ -244,14 +296,13 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
         if (Math.abs(g.dx) < MOVE_PX) return glideRef.current(tapAt(start.current, touch.current - live.current.w / 2, live.current.tick, lo, hi));
         // let go: it stays on the nearest mark (no run on — the fraction is found by hand, #1562)
         set(pullIn(start.current, g.dx, live.current.tick, lo, hi), true);
-        place(null);
+        rest();
       },
     }),
   ).current;
 
-  const at = pos ?? v;
   const cx = w / 2;
-  const centre = Math.round(at);
+  const centre = held ?? v;
   // the red length's size, the larger one (it is `title` on a whole unit): a side label is measured against the widest it can be
   const centreFs = font.size.title;
   const centreStr = centreTextOf?.(centre);
@@ -259,18 +310,23 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
   const rowY = [H * HALF_H + font.size.heading + spaceHalf.hair, H * HALF_H + font.size.heading + font.size.caption + spaceHalf.tight + spaceHalf.hair];
   const footY = H - space[2];
   const near = tick * 1.5 + spaceHalf.hair;
+  /** the strip: drawn from the unit's first mark at the centre, pulled left by `off` */
   const drawn = [];
+  const sideLabels = [];
+  const stripW = w + span * tick;
+  const pulled = useAnimatedStyle(() => ({ transform: [{ translateX: -off.value * tick }] }), [tick]);
   for (let k = Math.max(0, base.current); k <= Math.min(max, base.current + span); k++) {
-    const x = cx + (k - at) * tick;
-    if (x < -tick || x > w + tick) continue;
+    const x = cx + (k - base.current) * tick;
+    /** where it stands with `centre` under the middle */
+    const now = cx + (k - centre) * tick;
     const m = scale(k);
     const on = k === centre;
-    const close = Math.abs(k - at) * tick < near;
+    const close = Math.abs(k - centre) * tick < near;
     // the division under the centre: its own mark red, thin as it is (founder 09.12: «тонкая красная линия по центру рулетки»; rule 2 — `tape.value`)
     drawn.push(<Line key={`m${k}`} x1={x} y1={0} x2={x} y2={H * m.h} stroke={on ? c.tape.value : c.ink} strokeWidth={m.bold ? dt.runW / 2 : component.hairline} />);
     // a label the edge would cut is not drawn at all (#4909 п.5: «9/16» → «9/»)
     const fsF = m.big ? font.size.heading : m.row ? font.size.micro : font.size.caption;
-    if (m.frac && fitsIn(x, textWidth(m.frac, fsF), w)) {
+    if (m.frac && fitsIn(now, textWidth(m.frac, fsF), w)) {
       const fs = fsF;
       drawn.push(
         <SvgText
@@ -289,22 +345,27 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
     // the whole lengths at the unit's ends (ft+in, `sides`): where they do not touch the red length under the centre (#3916)
     const fs = m.bold ? font.size.title : font.size.heading;
     // at the edge the label moves inside to stand whole (#4909 п.10: «25′ 7″» was cut to «2»); `clear` is asked of where it stands
-    const tx = m.text ? clampIn(x, textWidth(m.text, fs), w) : null;
+    const tx = m.text ? clampIn(now, textWidth(m.text, fs), w) : null;
     const clear = tx !== null && (!centreStr || (sides && m.text ? sideClear(tx - cx, textWidth(centreStr, centreFs), textWidth(m.text, fs), space[2]) : false));
-    if (m.text && !on && clear && tx !== null) {
-      drawn.push(
-        <SvgText key={`t${k}`} x={tx} y={footY} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={close ? c.mut : c.ink} textAnchor="middle">
-          {m.text}
-        </SvgText>,
+    if (m.text && !on && clear && now >= -tick && now <= w + tick) {
+      sideLabels.push(
+        <SideLabel key={`t${k}`} off={off} at={k - base.current} tick={tick} cx={cx} textW={textWidth(m.text, fs)} w={w}>
+          <Svg width={w} height={H}>
+            <SvgText x={cx} y={footY} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={close ? c.mut : c.ink} textAnchor="middle">
+              {m.text}
+            </SvgText>
+          </Svg>
+        </SideLabel>,
       );
     }
   }
   // the whole length red and bold at the foot, right under the centre (rule 2 — `tape.value`, the tape only)
   const own = centreLabel(scale(centre));
+  const still = [];
   const foot = centreStr ?? (own?.at === "text" ? own.label : undefined);
   if (foot) {
     const m = scale(centre);
-    drawn.push(
+    still.push(
       <SvgText key="centre" x={cx} y={footY} fontSize={m.text && m.bold ? font.size.title : font.size.heading} fontFamily={font.families.bold} fill={c.tape.value} textAnchor="middle">
         {foot}
       </SvgText>,
@@ -316,7 +377,7 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
     const n = settleAt(shown.current + d, max);
     if (n < base.current || n > base.current + span) base.current = unitOf(n, span);
     set(n, true);
-    place(null);
+    rest();
   };
   return (
     <View
@@ -348,19 +409,29 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
       {...pan.panHandlers}
     >
       {w > 0 ? (
-        <Svg width={w} height={H} pointerEvents="none">
-          <Defs>
-            <LinearGradient id={`${testID}-fade`} x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={c.ov} stopOpacity={1} />
-              <Stop offset={FADE} stopColor={c.ov} stopOpacity={0} />
-              <Stop offset={1 - FADE} stopColor={c.ov} stopOpacity={0} />
-              <Stop offset="1" stopColor={c.ov} stopOpacity={1} />
-            </LinearGradient>
-          </Defs>
-          {drawn}
-          {/* the tape runs into the dark at both sides (the sample's shade) */}
-          <Rect x={0} y={0} width={w} height={H} fill={`url(#${testID}-fade)`} />
-        </Svg>
+        <>
+          <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0, width: stripW, height: H }, pulled]}>
+            <Svg width={stripW} height={H}>
+              {drawn}
+            </Svg>
+          </Animated.View>
+          {sideLabels}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={w} height={H}>
+              <Defs>
+                <LinearGradient id={`${testID}-fade`} x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor={c.ov} stopOpacity={1} />
+                  <Stop offset={FADE} stopColor={c.ov} stopOpacity={0} />
+                  <Stop offset={1 - FADE} stopColor={c.ov} stopOpacity={0} />
+                  <Stop offset="1" stopColor={c.ov} stopOpacity={1} />
+                </LinearGradient>
+              </Defs>
+              {/* the tape runs into the dark at both sides (the sample's shade); it stays where it is */}
+              <Rect x={0} y={0} width={w} height={H} fill={`url(#${testID}-fade)`} />
+              {still}
+            </Svg>
+          </View>
+        </>
       ) : null}
     </View>
   );

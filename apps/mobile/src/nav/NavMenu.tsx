@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeOut, SlideInLeft, SlideOutLeft, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeOut, SlideInLeft, SlideOutLeft, useReducedMotion } from "react-native-reanimated";
 import { usePathname, useGlobalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
+import { dissolveIn } from "@/ui/dissolve";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
 import { openCompanies, useCanSwitch } from "@/features/CompanySwitcher";
@@ -121,7 +122,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
   const canSwitch = useCanSwitch();
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={() => onClose()} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
-      <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>
+      <Animated.View entering={dissolveIn(reduce, motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>
         {/* a tap outside closes it; for the keyboard and screen readers: «Закрыть» in the menu and Esc */}
         <View
           testID="menu-scrim"
@@ -133,7 +134,9 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
         />
       </Animated.View>
       <Animated.View
-        entering={reduce ? undefined : SlideInLeft.duration(motion.durSlow)}
+        // reduced motion: the drawer does not travel, it dissolves in (DS §14.5); it goes at once — a layer on its way out
+        // would take the next press (§14.4)
+        entering={reduce ? dissolveIn(reduce) : SlideInLeft.duration(motion.durSlow)}
         exiting={reduce ? undefined : SlideOutLeft.duration(motion.durBase)}
         accessibilityViewIsModal
         aria-modal
