@@ -25298,8 +25298,9 @@ set role anon;
 select tst.fails($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$, 'T4932 anon has no EXECUTE');
 reset role;
 :as_sales_a
-select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
-  '%lead not found or not allowed%', 'T4932 a salesman: not another''s lead');
+-- (#4841, 20261225100000: any lead of the company, as the table itself lets him — the whole matrix is T4841)
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
+  'T4932 a salesman links another''s lead, as the table lets him');
 select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000006', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
   'T4932 a salesman links his own lead (a match, not by hand)');
 :as_office_a
@@ -27089,5 +27090,167 @@ select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('78
                  tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000))) ->> 'status') = 'paid', 'T787 an unpaid company: the deposit and the rest are recorded');
 rollback;
 \echo 'T787 a visit takes everything the job owes, by parts; the tech sees the true sum ok'
+
+-- ---------------------------------------------------------------- T4841 (20261225100000): the link of a lead has the table's own rights;
+-- the search of the client is the old answer, fast. The locks — supabase/tests/lead_link_races.sh (two sessions).
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4841000-0000-4000-8000-000000000001', 'admin4841@a.test', '{"full_name":"T4841 Admin"}'),
+  ('a4841000-0000-4000-8000-000000000002', 'office4841@a.test', '{"full_name":"T4841 Office"}'),
+  ('a4841000-0000-4000-8000-000000000003', 'sales4841@a.test', '{"full_name":"T4841 Sales"}'),
+  ('a4841000-0000-4000-8000-000000000004', 'tech4841@a.test', '{"full_name":"T4841 Tech"}'),
+  ('a4841000-0000-4000-8000-000000000005', 'sub4841@a.test', '{"full_name":"T4841 Sub"}'),
+  ('a4841000-0000-4000-8000-000000000006', 'off4841@a.test', '{"full_name":"T4841 Off"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000001', 'admin', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000002', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000003', 'sales', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000004', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000005', 'subcontractor', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000006', 'sales', 'disabled');
+-- the client has no main person: the link writes into it too (t87: the lead's person, primary_contact_id, the language)
+insert into public.customers (id, company_id, display_name, status) values
+  ('c4841000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4841 Client', 'active'),
+  ('c4841000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'T4841 B', 'active');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values
+  ('d4841000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4841000-0000-4000-8000-000000000001', '1 T4841 St', 'Pasadena', 1);
+create temp table t4841_who (who text primary key, uid uuid) on commit drop;
+insert into t4841_who values ('owner', 'a0000000-0000-0000-0000-000000000001'), ('admin', 'a4841000-0000-4000-8000-000000000001'),
+  ('office', 'a4841000-0000-4000-8000-000000000002'), ('sales', 'a4841000-0000-4000-8000-000000000003'), ('tech', 'a4841000-0000-4000-8000-000000000004'),
+  ('sub', 'a4841000-0000-4000-8000-000000000005'), ('disabled', 'a4841000-0000-4000-8000-000000000006'), ('stranger', 'b0000000-0000-0000-0000-000000000001');
+-- of every member: a lead given to him, one he brought (nobody's), one of another; and one nobody's, one of the other company
+create temp table t4841_leads (id uuid primary key default gen_random_uuid(), who text, kind text) on commit drop;
+insert into t4841_leads (who, kind) select w.who, k from t4841_who w, unnest(array['his', 'made', 'other', 'nobody', 'foreign']) k;
+insert into public.leads (id, company_id, source_id, contact_name, phone, email, assigned_to, created_by)
+select t.id, case when t.kind = 'foreign' then 'cb000000-0000-0000-0000-000000000000'::uuid else 'ca000000-0000-0000-0000-000000000000'::uuid end,
+       (select s.id from public.lead_sources s where s.company_id = case when t.kind = 'foreign' then 'cb000000-0000-0000-0000-000000000000'::uuid else 'ca000000-0000-0000-0000-000000000000'::uuid end limit 1),
+       'T4841 Lead', '+13235554841', 'lead4841@x.test',
+       case when t.kind = 'his' and t.who not in ('stranger', 'disabled', 'sub') then w.uid when t.kind = 'other' then 'a0000000-0000-0000-0000-000000000002'::uuid end,
+       case when t.kind = 'made' then w.uid else 'a0000000-0000-0000-0000-000000000001'::uuid end
+  from t4841_leads t join t4841_who w using (who);
+-- what is written: the lead, the client, its people and properties (without ids of new rows and times)
+create function tst.t4841_snap(p_lead uuid) returns text language sql security definer set search_path = '' as $$
+  select md5(jsonb_build_object(
+    'lead', (select jsonb_build_array(x.customer_id, x.property_id, x.status, x.assigned_to) from public.leads x where x.id = p_lead),
+    'client', (select to_jsonb(c) - 'updated_at' - 'updated_by' - 'row_version' - 'primary_contact_id' || jsonb_build_object('has_main', c.primary_contact_id is not null)
+                 from public.customers c where c.id = 'c4841000-0000-4000-8000-000000000001'),
+    'people', (select jsonb_agg(jsonb_build_array(c.name, c.phone, c.email, c.customer_id, c.lead_id, c.is_primary, c.role, c.preferred_language, c.deleted_at is null) order by c.name, c.lead_id)
+                 from public.contacts c where c.customer_id = 'c4841000-0000-4000-8000-000000000001' or c.lead_id = p_lead),
+    'places', (select jsonb_agg(jsonb_build_array(p.id, p.address_line1, p.address_city, p.address_state, p.address_zip, p.company_id) order by p.id)
+                 from public.properties p where p.customer_id = 'c4841000-0000-4000-8000-000000000001'))::text);
+$$;
+-- one try, taken back: 'ok <what was written>' or the refusal ('PT402' apart: the plan, not the right)
+create function tst.t4841_try(p_lead uuid, p_fn boolean, p_new boolean) returns text language plpgsql as $$
+declare n bigint; r text; v_prop uuid := case when p_new then 'd4841000-0000-4000-8000-0000000000f1' else 'd4841000-0000-4000-8000-000000000001' end;
+begin
+  begin
+    if p_fn then
+      perform public.link_lead_to_client(p_lead, 'c4841000-0000-4000-8000-000000000001', v_prop,
+        case when p_new then '{"address":"9 New Rd","city":"Glendale","state":"CA","zip":"91201"}'::jsonb end, true);
+      n := 1;
+    else
+      if p_new then
+        insert into public.properties (id, company_id, customer_id, address_line1, address_city, address_state, address_zip, stories)
+        values (v_prop, 'ca000000-0000-0000-0000-000000000000', 'c4841000-0000-4000-8000-000000000001', '9 New Rd', 'Glendale', 'CA', '91201', 1);
+      end if;
+      update public.leads set customer_id = 'c4841000-0000-4000-8000-000000000001', property_id = v_prop where id = p_lead;
+      get diagnostics n = row_count;
+    end if;
+    r := case when n = 1 then 'ok ' || tst.t4841_snap(p_lead) else 'no' end;
+    raise exception 'T4841 back' using errcode = 'T4841';
+  exception
+    when sqlstate 'T4841' then return r;
+    when sqlstate 'PT402' then return 'PT402';
+    when others then return 'no';
+  end;
+end $$;
+grant select on t4841_who, t4841_leads to authenticated;
+create function tst.t4841_matrix(p_plan text) returns int language plpgsql as $$
+declare w record; t record; p_new boolean; a text; b text; n int := 0; v_staff boolean;
+begin
+  for w in select * from t4841_who loop
+    perform set_config('request.jwt.claim.sub', w.uid::text, true);
+    set local role authenticated;
+    v_staff := w.who in ('owner', 'admin', 'office', 'sales');
+    for t in select * from t4841_leads where who = w.who loop
+      foreach p_new in array array[false, true] loop
+        a := tst.t4841_try(t.id, false, p_new);
+        b := tst.t4841_try(t.id, true, p_new);
+        -- whoever is refused both ways may hear another reason (an unpaid company refuses the new place, or the lead, first)
+        if a is distinct from b and not ((not v_staff or t.kind = 'foreign') and left(a, 2) <> 'ok' and left(b, 2) <> 'ok') then raise exception 'FAILED: T4841 % · % · new place % · %: the table «%», the function «%»', w.who, t.kind, p_new, p_plan, a, b; end if;
+        -- and it is the expected one (both wrong the same way would pass the line above)
+        if (left(a, 2) = 'ok') is distinct from (v_staff and t.kind <> 'foreign' and p_plan = 'paid') then
+          raise exception 'FAILED: T4841 % · % · %: got «%»', w.who, t.kind, p_plan, a;
+        end if;
+        n := n + 1;
+      end loop;
+    end loop;
+    reset role;
+  end loop;
+  perform set_config('request.jwt.claim.sub', '', true);
+  return n;
+end $$;
+select tst.ok(tst.t4841_matrix('paid') = 80, 'T4841 8 members × 5 leads × 2 places: the function writes exactly what the table lets');
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(tst.t4841_matrix('unpaid') = 80, 'T4841 an unpaid company: nobody, by the table and by the function');
+rollback;
+
+-- the search: the answer of 20261220130000 (kept here as tst.t4841_old) on a mixed set, and its time on 5,000 clients
+begin;
+:as_super
+create function tst.t4841_old(p_lead_id uuid) returns setof uuid language sql stable as $$
+  with l as (select * from public.leads where id = p_lead_id and deleted_at is null),
+  phones as (select app.phone_key(l.phone) k from l union select app.phone_key(l.phone2) from l
+    union select k from l, public.contacts c, lateral app.contact_phone_keys(c.id) k where c.lead_id = l.id and c.customer_id is null and c.deleted_at is null),
+  emails as (select lower(trim(l.email)) k from l where position('@' in coalesce(l.email, '')) > 1
+    union select k from l, public.contacts c, lateral app.contact_email_keys(c.id) k where c.lead_id = l.id and c.customer_id is null and c.deleted_at is null)
+  select distinct cu.id from l
+    join public.customers cu on cu.company_id = l.company_id and cu.deleted_at is null and cu.merged_into_customer_id is null
+   where exists (select 1 from public.contacts cc, lateral app.contact_phone_keys(cc.id) pk where cc.customer_id = cu.id and cc.deleted_at is null and pk is not null and pk in (select k from phones where k is not null))
+      or exists (select 1 from public.contacts cc, lateral app.contact_email_keys(cc.id) ek where cc.customer_id = cu.id and cc.deleted_at is null and ek is not null and ek in (select k from emails where k is not null));
+$$;
+set session_replication_role = replica;
+create temp table t4841_c on commit drop as
+  select n, gen_random_uuid() cid, gen_random_uuid() pid, case when n % 7 = 0 then 'cb000000-0000-0000-0000-000000000000'::uuid else 'ca000000-0000-0000-0000-000000000000'::uuid end co from generate_series(1, 70) n;
+insert into public.customers (id, company_id, display_name, status, deleted_at, merged_into_customer_id)
+  select cid, co, 'T4841 ' || n, case when n % 5 = 0 then 'archived' else 'active' end, case when n % 11 = 0 then now() end, case when n % 13 = 0 then 'c4841000-0000-4000-8000-0000000000ff'::uuid end from t4841_c;
+insert into public.contacts (id, company_id, customer_id, name, phone, email, is_primary, deleted_at)
+  select pid, co, cid, 'P ' || n, case n % 4 when 0 then null when 1 then '+1 (626) 555-' || lpad((n % 20)::text, 4, '0') when 2 then '626555' || lpad((n % 20)::text, 4, '0') else '555-' || n end,
+         case n % 3 when 0 then ' P' || (n % 15) || '@X.test ' when 1 then 'no-at-sign' end, true, case when n % 17 = 0 then now() end from t4841_c;
+insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position, deleted_at)
+  select co, pid, '1-626-555-' || lpad(((n + 7) % 20)::text, 4, '0'), 'mobile', true, 0, case when n % 6 = 0 then now() end from t4841_c where n % 2 = 0;
+insert into public.contact_emails (company_id, contact_id, address, is_primary, position, deleted_at)
+  select co, pid, 'P' || ((n + 4) % 15) || '@x.TEST', true, 0, case when n % 8 = 0 then now() end from t4841_c where n % 3 = 1;
+create temp table t4841_l on commit drop as select n, gen_random_uuid() id, gen_random_uuid() pid from generate_series(1, 60) n;
+insert into public.leads (id, company_id, source_id, contact_name, phone, phone2, email)
+  select id, 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4841 L' || n, case when n % 3 > 0 then '(626) 555-' || lpad((n % 22)::text, 4, '0') end,
+         case when n % 5 = 0 then '6265550003' end, case when n % 4 = 0 then 'p' || (n % 16) || '@x.test' end from t4841_l;
+insert into public.contacts (id, company_id, lead_id, name, phone, email, is_primary)
+  select pid, 'ca000000-0000-0000-0000-000000000000', id, 'LP', case when n % 6 = 0 then '6265550011' end, case when n % 7 = 0 then 'p2@x.test' end, true from t4841_l where n % 2 = 0;
+set session_replication_role = origin;
+select tst.ok((select count(*) from t4841_l l where (select array_agg(x order by x) from app.lead_existing_client(l.id) x) is distinct from (select array_agg(x order by x) from tst.t4841_old(l.id) x)) = 0,
+  'T4841 the fast search names the same clients as before');
+select tst.ok((select count(*) filter (where n = 0) > 0 and count(*) filter (where n = 1) > 0 and count(*) filter (where n > 1) > 0
+                 from (select (select count(*) from app.lead_existing_client(l.id)) n from t4841_l l) q), 'T4841 …and the set has none, one and many');
+set session_replication_role = replica;
+create temp table t4841_big on commit drop as select n, gen_random_uuid() cid, gen_random_uuid() pid from generate_series(1, 5000) n;
+insert into public.customers (id, company_id, display_name, status) select cid, 'ca000000-0000-0000-0000-000000000000', 'T4841 big ' || n, 'active' from t4841_big;
+insert into public.contacts (id, company_id, customer_id, name, phone, email, is_primary) select pid, 'ca000000-0000-0000-0000-000000000000', cid, 'B ' || n, '+1213' || lpad(n::text, 7, '0'), 'b' || n || '@big.test', true from t4841_big;
+insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position) select 'ca000000-0000-0000-0000-000000000000', pid, '+1213' || lpad(n::text, 7, '0'), 'mobile', true, 0 from t4841_big;
+insert into public.contact_emails (company_id, contact_id, address, is_primary, position) select 'ca000000-0000-0000-0000-000000000000', pid, 'b' || n || '@big.test', true, 0 from t4841_big;
+insert into public.leads (id, company_id, source_id, contact_name, phone) values ('1e484100-0000-4000-8000-0000000000aa', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4841 big lead', '(213) 000-4321');
+set session_replication_role = origin;
+do $$
+declare t0 timestamptz := clock_timestamp(); n int; ms numeric;
+begin
+  select count(*) into n from app.lead_existing_client('1e484100-0000-4000-8000-0000000000aa');
+  ms := extract(epoch from clock_timestamp() - t0) * 1000;
+  raise notice 'T4841 5,000 clients: % ms', round(ms);
+  -- far above the usual 0.1 s (a busy CI machine), far below the old way (some 20 s)
+  if n <> 1 or ms > 3000 then raise exception 'FAILED: T4841 5,000 clients: % found in % ms', n, round(ms); end if;
+end $$;
+rollback;
+\echo 'T4841 the link of a lead: the rights of the table, the fast search ok'
 
 \echo 'ALL TESTS PASSED'

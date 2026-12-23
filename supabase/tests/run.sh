@@ -100,3 +100,5 @@ fi
 echo "== tests core_rls.sql"
 VERB=(); [[ "${VERBOSE:-}" == "1" ]] && VERB=(-v verbose=1)
 "${PSQL[@]}" "${VERB[@]}" -v match_keys="$WORK/matchKeys.json" -v doc_pages="$WORK/docPages.json" -v sign_totals="$WORK/signTotals.json" -v client_sections="$WORK/clientSections.json" -v catalog_price="$WORK/catalogPrice.json" -f "$WORK/core_rls.sql"
+echo "== tests lead_link_races.sh (two sessions, #4841)"
+PSQL_CMD="${PSQL[*]}" bash "$HERE/lead_link_races.sh"
