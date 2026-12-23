@@ -11,8 +11,9 @@ import { UnsavedAskSheet } from "@/ui/unsavedAskSheet";
 import { useNavInsets } from "@/ui/surfaces";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { QueueLine } from "@/ui/queueLine";
-import { appStackRoutes, formsAbove, litSection, moduleTabUnder, showsTabBar, stepsToForm, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
+import { appStackRoutes, formsAbove, litSection, moduleTabUnder, showsTabBar, stepsToForm, tabRouteKey, tabUnder } from "./tabBarRule";
 import { setNavState } from "./go";
+import { jumpToTab } from "./sectionJump";
 import { emitTabReselect, reselectAction } from "./tabReselect";
 import { useTabBarHidden } from "./tabBarHide";
 import { useAuth } from "@/cloud/auth";
@@ -54,20 +55,12 @@ export function TabBar() {
   if (wide || signing || !(showsTabBar(segments.join("/")) || modTab)) return null;
   // help and the documents before the consent is given (the gate is open over them): the app is closed — no bar
   if (session && (legal === "first" || legal === "changed") && gateFreePath(pathname)) return null;
-  // a tab from a card: back down to the tabs (dismissTo — navigate would push a second copy of the tabs, review #274),
-  // then the tab; on the tabs themselves — just the tab. «On the tabs» = the top of the stack is the tabs, not «nothing to
-  // dismiss»: after a card opened by a link ([card, (tabs)]) or the old role change ([(tabs), settings, (tabs)]) dismissTo did
-  // nothing (e2e 134)
-  const leave = (href: Href) => {
-    if (tabLeave(appStackRoutes(root)) === "dismissTo") router.dismissTo(href);
-    else router.navigate(href);
-  };
   const go = (id: SectionId) => goHref(sectionHref(id, store.role) as Href);
   const goHref = (href: Href) => {
     // a form lies under this card (a new lead → «already a client» → the client): never drop it silently (rule 5)
     const forms = formsAbove(appStackRoutes(root));
     if (forms.length) setAsk(href);
-    else leave(href);
+    else jumpToTab(href);
   };
   // DS §7.3 (З35): the lit tab pressed again — on its root the page goes to its top; from a card — the usual way back to the root
   const again = (id: string, href: Href) => {
@@ -92,7 +85,7 @@ export function TabBar() {
         onDiscard={() => {
           const href = ask;
           setAsk(null);
-          if (href) leave(href);
+          if (href) jumpToTab(href);
         }}
       />
     </>

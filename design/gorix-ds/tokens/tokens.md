@@ -258,6 +258,7 @@
 | `motion.spinnerDelayMs` | 300 |
 | `motion.actionTimeoutMs` | 10000 |
 | `motion.toastArmMs` | 300 |
+| `motion.tabJumpGuardMs` | 1000 |
 | `motion.toastStack` | 3 |
 | `motion.chartStagger` | 40 |
 | `motion.durBrand` | 1600 |
