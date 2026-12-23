@@ -59,7 +59,8 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
-import { commitAuto, fixHint, putMore, refillChain, shortChains, takeBackMove, takeBackPut } from "../canvas/autoDs";
+import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
+import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
 import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
@@ -114,7 +115,7 @@ import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementS
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
 import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../geometry";
-import { localUndo, type GuardedUndo } from "@/data/undo";
+import { localUndo } from "@/data/undo";
 import { drawingChecks, markOk, PUT_CODES, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
 import { SameSheet } from "./SameSheet";
@@ -605,13 +606,10 @@ function DrawCanvas() {
       // every chain a change touched has its downspout(s) by itself (spec 33-gutters-ds-auto, #1246): one step of «Назад» with the change
       const next = commitAuto(made, prev, placed, cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
       if (next === prev) return;
-      // the program took automatic downspouts off because the chain wants fewer now (shorter, joined, split): say so, with «Отменить» (#1246)
-      if (next !== made && next.downspouts.filter((x) => x.auto).length < made.downspouts.filter((x) => x.auto).length) {
-        announceDs.current(next.downspouts.length, localUndo(() => commit(made, next, true)));
-      } else if (putMore(prev, made, next)) {
-        // #5149: … or put more on a line that was there: a pipe is money, it never comes in silence. «Вернуть» — the edit stays, they do not
-        announceDs.current(next.downspouts.length, localUndo(() => { const now = cur.current.drawing; commit(takeBackPut(now, made, next), now, true); }));
-      }
+      // the program took automatic downspouts off (the chain wants fewer now: shorter, joined, split) or put more on a line that was there: said,
+      // with «Вернуть» — the edit stays, what the program did does not (#1246, #5149; canvas/dsUndo.ts)
+      const step = dsStep(prev, made, next);
+      if (step) announceDs.current(next.downspouts.length, step);
       // a downspout put by the program must not stand unseen: the layer of downspouts is switched on (#1246 review)
       if (next.downspouts.length > prev.downspouts.length && !cur.current.layers.ds) setLayers((x) => ({ ...x, ds: true }));
       setHint(null);
@@ -1643,12 +1641,15 @@ function DrawCanvas() {
     }
   };
   /** the toast «Водостоков стало N» (kept fresh each render: `commit` is made once) */
-  const announceDs = useRef<(n: number, undo: GuardedUndo) => void>(() => {});
-  /** a house drawn wall by wall: one toast with the last number, not a pile of them; «Вернуть» is the last wall's */
-  const dsToast = useRef<number | null>(null);
-  announceDs.current = (n, undo) => {
-    const was = dsToast.current;
-    dsToast.current = toast.show(t("mod.gutters.draw.dsAutoCount", { n }), undo, was !== null && toast.showing(was) ? { grow: was } : undefined);
+  const announceDs = useRef<(n: number, step: DsStep) => void>(() => {});
+  /** a house drawn wall by wall: one toast with the last number, «Вернуть» takes back all it stands for; another line — a toast of its own (`dsSeries`) */
+  const dsToast = useRef<{ id: number; steps: DsStep[] } | null>(null);
+  announceDs.current = (n, step) => {
+    const was = dsToast.current && toast.showing(dsToast.current.id) ? dsToast.current : null;
+    const steps = dsSeries(was?.steps ?? [], step);
+    const spacingIn = readRules(settings).runPerDsFt * 12;
+    const id = toast.show(t("mod.gutters.draw.dsAutoCount", { n }), localUndo(() => { const now = cur.current.drawing; commit(takeBackAll(now, steps, spacingIn), now, true); }), was && steps.length > 1 ? { grow: was.id } : undefined);
+    dsToast.current = { id, steps };
   };
   // the properties of new objects of this drawing, kept on this phone per measurement (#1563 PR B, option Б; canvas/toolDefaults.ts): read
   // when the measurement is known — a choice made before (a new drawing, or during the read) wins and is written (`adopt`); every write
@@ -2070,13 +2071,11 @@ function DrawCanvas() {
     if (!loadable) return;
     const before = cur.current.drawing;
     const next = fixOf(before, loadable);
+    const back = localUndo(() => { const now = cur.current.drawing; commit(takeBackDs(now, { was: before, next }, readRules(settings).runPerDsFt * 12), now, true); });
     if (loadable.code === "far_ds") {
       if (next === before) return;
       commit(next, before, true);
-      toast.show(t("mod.gutters.check.dsMoveDone"), localUndo(() => {
-        const now = cur.current.drawing;
-        commit(takeBackMove(now, before, next), now, true);
-      }));
+      toast.show(t("mod.gutters.check.dsMoveDone"), back);
       return;
     }
     const had = new Set(before.downspouts.map((x) => x.id));
@@ -2084,12 +2083,9 @@ function DrawCanvas() {
     // nothing to put (code-review #4874): no step of «Назад», no toast that says «0»
     if (next === before || !put.length) return;
     commit(next, before, true);
-    // #4874 (rule 5, the leader of shift 63): «Вернуть» for 5 s — the drawing as before when nothing changed since (the chain's marks and the
-    // automatic ones it moved too); else the downspouts put here come off, the rest as it is now; already gone — nothing (no empty «Назад»)
-    toast.show(t("mod.gutters.check.dsPutDone", { n: put.length }), localUndo(() => {
-      const now = cur.current.drawing;
-      commit(takeBackPut(now, before, next), now, true);
-    }));
+    // #4874 (rule 5, the leader of shift 63): «Вернуть» for 5 s — the downspouts put here come off, the automatic ones it moved and the chain's
+    // marks go back, the rest as it is now; already gone — nothing (no empty «Назад»)
+    toast.show(t("mod.gutters.check.dsPutDone", { n: put.length }), back);
   };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
   // #4793 (director 20.12, review п.(а)): the plate of what is picked opens its window — an End Cap its actions, a gutter or a downspout its

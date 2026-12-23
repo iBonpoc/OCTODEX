@@ -7,6 +7,8 @@
  *    downspouts than corners — the rest in the middle of the longest stretches;
  *  - two storeys over one wall: a place already taken by another storey's downspout is stepped aside, so both marks are seen.
  *  - the trying has an end (`MAX_STEPS`): a big drawing never holds the phone — past it the best places found so far. The NUMBER is never cut.
+ *    A line walked end to end keeps a part of the tries for the even places: a house of 40 walls used them all up at the corners and stood
+ *    worse than «evenly round it» (the second review of #5159: the water ran 197′).
  * Pure functions.
  */
 import { isOpenEnd, pointOn, runLengthIn, sameStory, walkChain, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
@@ -92,8 +94,12 @@ function fillGaps(line: Ruler, stand: readonly Slot[], k: number, closed: boolea
  * Where `want` downspouts of a line (`runs`, one chain) stand, beside the `standing` ones the program does not move. Fewer than the line
  * needs by its length (one was taken off by hand) — the usual places, the path is not asked for.
  */
-export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o: PlaceRule, standing: readonly Slot[], meter: Meter = newMeter()): Slot[] {
+export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o: PlaceRule, standing: readonly Slot[], whole: Meter = newMeter()): Slot[] {
   if (want <= 0 || !runs.length) return [];
+  const line = ruler(runs);
+  // the even places' own tries: one measuring from each corner (a gutter each at most) and one more; the rest — for all the others
+  const kept = line ? Math.min((whole.max - whole.steps) / 2, (runs.length + 2) * (runs.length + standing.length + want) ** 2) : 0;
+  const meter: Meter = { steps: whole.steps, max: whole.max - kept };
   const pathOf = measure(runs, meter);
   const ids = new Set(runs.map((r) => r.id));
   const byId = new Map(d.runs.map((r) => [r.id, r]));
@@ -119,8 +125,9 @@ export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o
     return hidden(in2) ? s : in2;
   };
   const openEnds = [...ends.filter((s) => !hidden(s)), ...ends.filter(hidden)].filter((s) => !close(s, standing)).slice(0, want).map(aside);
-  const line = ruler(runs);
   const tries: (() => Slot[])[] = [];
+  /** evenly along the line — needs no measuring to be made */
+  const even: (() => Slot[])[] = [];
   if (ends.length || !line) {
     tries.push(() => [...openEnds, ...middles(runs, want - openEnds.length, openEnds).filter((s) => !close(s, standing))]);
     if (line && ends.length === 2) tries.push(() => [...openEnds, ...fillGaps(line, [...standing, ...openEnds], want - openEnds.length, false, o.edgeIn)]);
@@ -148,7 +155,7 @@ export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o
       return [...out, ...fillGaps(line, [...standing, ...out], want - out.length, true, o.edgeIn)];
     });
     // evenly round the house, each drawn to the nearest corner while the water still makes it (never farther than half a spacing)
-    if (!standing.length) for (const c0 of corners.length ? corners : [{ from: 0 }]) tries.push(() => {
+    if (!standing.length) for (const c0 of corners.length ? corners : [{ from: 0 }]) even.push(() => {
       const left = [...free];
       return Array.from({ length: want }, (_, j) => {
         const s = (c0.from + (j * line.total) / want) % line.total;
@@ -157,15 +164,28 @@ export function placesFor(d: Drawing, runs: readonly DrawnRun[], want: number, o
         return i >= 0 && gap(left[i]!) <= o.spacingIn / 2 - o.edgeIn ? left.splice(i, 1)[0]!.slot : line.on(s, o.edgeIn);
       });
     });
+    else even.push(() => fillGaps(line, standing, want, true, o.edgeIn));
   }
   let best: Slot[] = [];
-  for (const make of tries) {
+  for (const make of standing.length ? tries : [...tries, ...even]) {
     if (best.length && spent(meter)) break;
     const list = make();
-    if (good(list)) return list;
+    if (good(list)) { whole.steps = meter.steps; return list; }
     if (list.length > best.length || !best.length) best = list;
   }
-  return asked || best.length < want ? shorten(runs, best, want, o, standing, pathOf, meter) : best;
+  if (asked || best.length < want) best = shorten(runs, best, want, o, standing, pathOf, meter);
+  whole.steps = meter.steps;
+  if (!asked || !even.length || spent(whole)) return best;
+  // the water still runs too far: the even places by their own tries — the first that is right, else the shortest way
+  const pathAll = measure(runs, whole);
+  let path = pathAll([...standing, ...best]);
+  for (const make of even) {
+    if (path <= o.spacingIn || spent(whole)) break;
+    const list = make();
+    const p = list.length === want ? pathAll([...standing, ...list]) : Infinity;
+    if (p < path) { best = list; path = p; }
+  }
+  return best;
 }
 
 /** the old way of the rest (#1264): each goes to the gutter with the most length per downspout, at the middles of its parts */

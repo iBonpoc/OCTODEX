@@ -7,14 +7,17 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { computeGutterParts } from "@octo/estimating-engine";
-import { AUTO_DS_EDGE_IN, AUTO_DS_SPACING_IN, chains, commitAuto, fixHint, putMore, shortChains, takeBackMove, takeBackPut } from "../src/modules/gutters/canvas/autoDs";
-import { drawingChecks, dsNeed, shownHints } from "../src/modules/gutters/canvas/checks";
+import { AUTO_DS_EDGE_IN, AUTO_DS_SPACING_IN, chains, commitAuto, fixHint, shortChains } from "../src/modules/gutters/canvas/autoDs";
+import { drawingChecks, dsNeed, shownHints, waterPath } from "../src/modules/gutters/canvas/checks";
 import { dsLengthLine } from "../src/modules/gutters/canvas/dsLength";
 import { MAX_STEPS, moveDownspouts, newMeter, placesFor } from "../src/modules/gutters/canvas/dsPlaces";
+import { dsStep, takeBackDs } from "../src/modules/gutters/canvas/dsUndo";
 import { removeElement, setLength } from "../src/modules/gutters/canvas/edit";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
+import { withSeq } from "../src/modules/gutters/canvas/seq";
+import { estimateRules } from "../src/modules/gutters/estimateVersion";
 import { runLengthIn, toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
-import { rulesOfVersion } from "../src/modules/gutters/settings";
+import { rulesOfVersion, toRulesOverride } from "../src/modules/gutters/settings";
 import { partGroups } from "../src/modules/gutters/view/spec";
 import { tFor } from "../src/i18n/translate";
 
@@ -25,8 +28,9 @@ const ds = (id: string, runId: string, atIn: number, extra: Partial<DrawnDownspo
 let n = 0;
 const O = { spacingIn: AUTO_DS_SPACING_IN, edgeIn: AUTO_DS_EDGE_IN, attrs: DEFAULT_DS_ATTRS, newId: () => `ds${++n}` };
 const none: Drawing = { runs: [], downspouts: [] };
-/** one edit as the canvas finishes it: what the person made, what it became, is it said */
-const edit = (prev: Drawing, made: Drawing) => { const next = commitAuto(made, prev, false, O); return { made, next, said: putMore(prev, made, next) }; };
+/** one edit as the canvas finishes it — numbered too (`withSeq`: new objects): what the person made, what it became, is it said */
+const edit = (prev: Drawing, made: Drawing) => { const next = commitAuto(made, prev, false, O); return { made, next: withSeq(next, prev), said: dsStep(prev, made, next)?.kind === "put" }; };
+const takeBackPut = (now: Drawing, was: Drawing, next: Drawing) => takeBackDs(now, { was, next }, O.spacingIn);
 const add = (d: Drawing, r: DrawnRun) => edit(d, { ...d, runs: [...d.runs, r] });
 const box = (w: number, h: number, story: number): DrawnRun[] => {
   const c: P[] = [[0, 0], [ft(w), 0], [ft(w), ft(h)], [0, ft(h)]];
@@ -40,7 +44,7 @@ describe("unit:gutterMoreDs5149 — more downspouts are never put in silence", (
     const { made, next, said } = edit(old, setLength(old, "s2w0", ft(35)));
     expect([made.downspouts.length, next.downspouts.length, said]).toEqual([4, 8, true]);
     const back = takeBackPut(next, made, next);
-    expect(back.downspouts).toEqual(old.downspouts);
+    expect(back.downspouts.map(({ seq: _s, ...x }) => x)).toEqual(old.downspouts);
     expect(runLengthIn(back.runs.find((r) => r.id === "s2w0")!)).toBe(ft(35));
   });
   it("a line made longer (36′ → 60′) or gone on round a corner: 1 → 2, said", () => {
@@ -61,7 +65,7 @@ describe("unit:gutterMoreDs5149 — more downspouts are never put in silence", (
     const { made, next } = edit(old, setLength(old, "s2w0", ft(35)));
     const later = add(next, run("shed", [ft(80), 0], [ft(90), 0])).next;
     const back = takeBackPut(later, made, next);
-    expect(back.runs).toBe(later.runs);
+    expect(back.runs.map((x) => [x.id, x.a, x.b])).toEqual(later.runs.map((x) => [x.id, x.a, x.b]));
     expect(back.downspouts).toHaveLength(5);
     expect(takeBackPut(back, made, next)).toBe(back);
   });
@@ -71,8 +75,8 @@ describe("unit:gutterMoreDs5149 — «Вернуть» on a move keeps the downs
   const was: Drawing = { runs: [run("a", [0, 0], [ft(60), 0])], downspouts: [ds("x", "a", ft(57)), ds("y", "a", ft(50))] };
   it("the gutter made shorter in the meantime (60′ → 30′): at its end, not 57′ along it", () => {
     const next = fixHint(was, drawingChecks(was)[0]!, O);
-    expect(takeBackMove(next, was, next)).toBe(was);
-    const back = takeBackMove(setLength(next, "a", ft(30)), was, next);
+    expect(takeBackPut(next, was, next)).toEqual(was);
+    const back = takeBackPut(setLength(next, "a", ft(30)), was, next);
     const moved = next.downspouts.filter((s, i) => s !== was.downspouts[i]).map((s) => s.id);
     expect(moved).toHaveLength(1);
     expect(back.downspouts.find((s) => s.id === moved[0])!.atIn).toBe(ft(30));
@@ -114,6 +118,22 @@ describe("unit:gutterMoreDs5149 — the places are tried a bounded number of ste
     expect(meter.steps).toBeLessThan(MAX_STEPS / 2);
     expect(drawingChecks({ runs, downspouts: list.map((s, i) => ds(`d${i}`, s.runId, s.atIn)) })).toEqual([]);
   });
+  it("a closed house of 14–82 walls, with and without one by hand: right within the same limit (was: 38–42 walls — the water ran 71–247′)", () => {
+    const comb = (teeth: number, w: number, dep: number): DrawnRun[] => {
+      const c: P[] = [];
+      for (let i = 0; i < teeth; i++) c.push([i * 2 * w, 0], [(2 * i + 1) * w, 0], [(2 * i + 1) * w, dep], [(2 * i + 2) * w, dep]);
+      c.push([teeth * 2 * w, 1200], [0, 1200]);
+      return c.map((p, i) => run(`w${i}`, p, c[(i + 1) % c.length]!));
+    };
+    for (const teeth of [3, 6, 9, 10, 20]) for (const [w, dep] of [[180, 180], [240, 120], [300, 240], [120, 400]] as const) for (const hand of [0, 1]) {
+      const runs = comb(teeth, w, dep), meter = newMeter(), standing = hand ? [{ runId: "w0", atIn: 36 }] : [];
+      const list = placesFor({ runs, downspouts: [] }, runs, wantOf(runs) - hand, O, standing, meter);
+      const say = `${runs.length} walls ${w}×${dep}, by hand ${hand}`;
+      expect(list, say).toHaveLength(wantOf(runs) - hand);
+      expect(waterPath(runs, [...standing, ...list])!.pathIn, say).toBeLessThanOrEqual(O.spacingIn);
+      expect(meter.steps, say).toBeLessThanOrEqual(MAX_STEPS + (3 * runs.length) ** 2);
+    }
+  });
   it("no tries at all: still as many as the rule wants, on gutters of the line", () => {
     for (const runs of [branching(15), zigzag(15), box(36, 26, 1)]) {
       const list = placesFor({ runs, downspouts: [] }, runs, wantOf(runs), O, [], newMeter(0));
@@ -135,6 +155,15 @@ describe("unit:gutterMoreDs5149 — an estimate sent before 10 ft a storey", () 
       expect(codes(rulesOfVersion({}, v)), String(v)).toEqual([]);
       expect(dsLengthLine(d.downspouts[0]!, 1, rulesOfVersion({}, v)).noRoof, String(v)).toBe(false);
     }
+  });
+  it("the whole way from a signed estimate: version 15 — nothing on the screen of its measurement; 16, a draft, another measurement — said", () => {
+    const src = (f: string) => readFileSync(new URL(`../src/modules/gutters/${f}`, import.meta.url), "utf8");
+    // both screens ask exactly this (the wiring — the tests below; what the person sees — e2e 5149-gutters-more-ds)
+    for (const f of ["view/ViewScreen.tsx", "draw/DrawScreen.tsx"]) expect(src(f)).toContain("estimateRules({ estimates");
+    const db = (status: string, engineVersion: string) => ({ company: { modules: { gutters: { settings: {} } } }, estimates: [{ id: "e", status, doc: { options: [{ id: "o", lines: [{ source: { module: "gutters", measurementId: "m", engineVersion } }] }] } }] }) as never;
+    const shown = (status: string, v: string, mid = "m") => shownHints(d, 40, estimateRules(db(status, v), mid) ?? toRulesOverride({})).map((h) => h.code);
+    for (const s of ["approved", "sent"]) expect(shown(s, "15"), s).toEqual([]);
+    expect([shown("approved", "16"), shown("draft", "15"), shown("approved", "15", "other")]).toEqual([["ds_roof_first"], ["ds_roof_first"], ["ds_roof_first"]]);
   });
   it("«N × 20′ lengths» in the parts only when they make the row's feet: four of 10 ft from 20-ft sticks say nothing; 10-ft ones do; version 15 as it said", () => {
     const four: Drawing = { runs: box(40, 30, 1), downspouts: [0, 1, 2, 3].map((i) => ds(`d${i}`, `s1w${i}`, 60, { bottom: { kind: "none" } })) };

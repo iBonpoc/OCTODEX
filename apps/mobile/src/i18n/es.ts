@@ -4604,7 +4604,7 @@ export const es: Dict = {
   "mod.gutters.check.ds_short": "Faltan downspouts: {have} de {need}, el agua puede desbordarse",
   "mod.gutters.check.whereLine": "Línea desde gutter {n} · {len}",
   "mod.gutters.check.far_dsMove": "Mover downspout",
-  "mod.gutters.check.moveHint": "Toque — lo mostramos y movemos",
+  "mod.gutters.check.moveHint": "Toque — lo mostramos y lo movemos",
   "mod.gutters.check.dsMoveDone": "Downspout movido",
   "mod.gutters.check.near_corner": "Los extremos casi se juntan ({gap})",
   "mod.gutters.check.along_run": "Un canalón queda a lo largo de otro: el material se cuenta dos veces",
