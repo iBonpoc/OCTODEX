@@ -1,11 +1,11 @@
 /**
- * e2e 4841 (founder 23.12) — «this client may already exist»: a client's card in the question opens the client, «Назад» brings back the same
+ * e2e 4841 (founder 23.12), the second half of specs/4841-lead-client-question.cjs — «this client may already exist»: a client's card in the question opens the client, «Назад» brings back the same
  * question and the action begun; closed — the same block stands first on the lead's «Обзор»; «do not service» and «archived» are seen
  * whole, with the reason, in both places. Every view, by testID.
  */
-const { sheetGone } = require("../sheet.cjs");
+const { sheetGone } = require("./sheet.cjs");
 
-exports.run = async (h) => {
+exports.returnToQuestion = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const n10 = (x) => String(x ?? "").replace(/\D/g, "").slice(-10);

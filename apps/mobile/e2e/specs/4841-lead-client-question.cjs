@@ -6,6 +6,7 @@
 const { objSection, objCreate } = require("../objectScreen.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const { pressUndo } = require("../gutters.cjs");
+const { returnToQuestion } = require("../leadQuestionReturn.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -170,4 +171,7 @@ exports.run = async (h) => {
   await h.shot("two");
   await tid("sheet-close").click();
   await sheetGone(p);
+
+  // looking at the client and coming back; the block on the lead; «do not service» and «archived»
+  await returnToQuestion(h);
 };
