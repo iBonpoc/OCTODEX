@@ -1,5 +1,5 @@
 /**
- * Estimate editor, РС-3 (spec docs/audit/2026-11-12-estimate-editor-spec.md Р1, Р3, Р4, Р6): hidden lines, the tax on
+ * Estimate editor, РС-3 (spec 2026-11-12-estimate-editor, in git Р1, Р3, Р4, Р6): hidden lines, the tax on
  * the whole amount for a new estimate (an older one counts as it was written), section subtotals, a line's profit, the
  * markup that saves a material to the catalog at exactly the line's price. Test prices.
  */

@@ -13,21 +13,23 @@
 | Фокус | кольцо сразу | сразу | так же | ⬜ Н-61 |
 | Шторка (телефон) | сдвиг снизу на **высоту самой шторки** (не окна) `durSlow` `easeOut`; до измерения высоты не рисуется; фон `FadeIn durBase` | сдвиг вниз `durBase`, фон `FadeOut durFast` | растворение `durFast` на месте, вместе с фоном | ✅ `sheetEnter.ts` (#5132) |
 | Возврат шторки после неполного смахивания | `spring` | — | сразу | ✅ |
-| Окно 444 (от 820) | растворение `durBase` + масштаб `alertScale` → 1 | растворение `durFast` | растворение `durFast` | не проверено |
-| Страница внутри шторки | сдвиг справа налево `durBase` `easeOut`, высота подстраивается `durBase` | «‹ Назад» — обратный сдвиг | растворение `durFast`, высота сразу | ⬜ Н-40; ⬜ высота — по §1.4 п.5 |
-| Диалог | масштаб 1,06 → 1 + прозрачность `durBase` `easeOut`; фон `FadeIn durFast` | сразу — ответ не ждёт анимации | вход — только прозрачность, `durFast`; уход сразу | ⬜ Н-41 |
-| Меню, поповер | `FadeIn durFast` + масштаб `menuScale` 0,96 → 1 от элемента, `easeOut` | `FadeOut durFast` | только растворение | ✅ растворение; ⬜ масштаб |
+| Окно 444 (от 820) | растворение `durBase` + масштаб `alertScale` → 1 | растворение `durFast` | растворение `durFast` | уход и уменьшенное ✅; ⬜ появление — выезд снизу `durSlow` (замена меняет вид) |
+| Страница внутри шторки | сдвиг справа налево `durBase` `easeOut`, высота подстраивается `durBase` | «‹ Назад» — обратный сдвиг | растворение `durFast`, высота сразу | ✅ страница справки (#5132); ⬜ свои страницы с «‹ Назад» без растворения и сдвига; ⬜ высота — по §1.4 п.5 |
+| Диалог | масштаб 1,06 → 1 + прозрачность `durBase` `easeOut`; фон `FadeIn durFast` | сразу — ответ не ждёт анимации | вход — только прозрачность (окно и фон), `durFast`; уход сразу | ✅ уменьшенное (#5132); обычный уход — `durFast`; ⬜ Н-41 |
+| Меню, поповер | `FadeIn durFast` + масштаб `menuScale` 0,96 → 1 от элемента, `easeOut` | `FadeOut durFast` | только растворение | ✅ появление (#5132); уход при уменьшенном — сразу (уходящий слой остаётся под следующим нажатием); ⬜ масштаб; ⬜ панель `surfaces.tsx` при уменьшенном — сразу |
+| Меню слева выдвижное (820) | сдвиг слева `durSlow`, фон `FadeIn durBase` | сдвиг влево `durBase`, фон `FadeOut durFast` | появление — растворение `durFast` без сдвига; уход сразу (слой не должен забирать нажатие) | ✅ `NavMenu.tsx` (#5132) |
 | Подсказка при наведении | после `tipDelayMs`, растворение `durFast` | сразу | так же | ⬜ Н-51 |
-| Тост | сдвиг снизу `durBase` | `FadeOut durFast`; новый заменяет старый без ухода старого | растворение `durFast`; кольцо статично | ✅ сдвиг, уход, кольцо, появление при уменьшенном (#5132); ⬜ уход при уменьшенном — сразу |
-| Баннер | `FadeIn durFast`, держится ≥ `badgeMinMs` | `FadeOut durFast` | так же | не проверено |
+| Тост | сдвиг снизу `durBase` | `FadeOut durFast`; новый заменяет старый без ухода старого | растворение `durFast`; кольцо статично | ✅ сдвиг, уход, кольцо, уменьшенное (#5132) |
+| Баннер | `FadeIn durFast`, держится ≥ `badgeMinMs` (⬜ токен не заведён) | `FadeOut durFast` | так же | не проверено |
 | Полоса под строкой состояния | `FadeIn durFast` | `FadeOut durFast` | сразу | ✅ |
 | Смена экрана вперёд | системный выезд справа (стек iOS и Android, длительность системы) | — | система сама меняет на растворение | ✅ корневой `Stack` |
 | Назад кнопкой | системный обратный выезд | — | система | ✅ |
 | Смахивание назад от края | экран идёт за пальцем; отпустить — §14.6 | возврат `spring` | без пружины, сразу | ✅ `BackSwipe` |
 | Смена вкладки (нижняя панель, меню слева) | мгновенно, без растворения и сдвига (§14.1) | — | так же | ✅ `tabTransition.ts`; вкладки корневого `Stack` («Деньги», модуль) — `tabJump.ts` (#5132) |
-| «Жидкая» подложка сегмента, вкладки | `liquidStretch` `easeOut`, затем `liquidSettle` `easeLiquid` | — | сразу | ✅ `TabBar`, `Segmented` |
+| «Жидкая» подложка сегмента, вкладки | `liquidStretch` `easeOut`, затем `liquidSettle` `easeLiquid` — только на выбор; смена раскладки (ширина, шрифт, число в подписи) — сразу | — | сразу | ✅ `Segmented`; у нижних вкладок подложки нет (§12.12) |
 | Переключатель | шарик `spring` | — | сразу | ✅ |
-| Раскрытие секции, поля поиска | высота / ширина `durBase` `easeOut` | `durBase` | сразу | ✅ поиск (`filterBar.tsx:312`); секции не проверено; ⬜ высота / ширина — по §1.4 п.5 |
+| Раскрытие секции | растворение содержимого `durBase`, высота сразу | растворение `durFast` | сразу | ✅ `collapsible.tsx`, `foldRow.tsx` |
+| Раскрытие поля поиска | ширина `durBase` `easeOut` | `durBase` | сразу | ✅ `filterBar.tsx`; ⬜ ширина — по §1.4 п.5 |
 | Строка списка появилась | `FadeIn durFast` | удалённая — `FadeOut durFast`, соседи сдвигаются `durBase` `easeOut` | сразу | не проверено |
 | Перестановка строк | сдвиг на новое место `durBase` `easeOut` | — | сразу | не проверено |
 | Перетаскивание | подъём `durSlow` (масштаб и наклон — §14.6) | приземление `spring` | без подъёма и пружины | ✅ `dnd.tsx` |
@@ -56,7 +58,7 @@
 14. Содержимое PDF, холста и чертежа при перерисовке.
 
 ### 14.4. Общие правила движения
-- Переходы интерфейса не длиннее `durSlow` 350. Исключения только два: «жидкое» оседание 420 и графики / заставка 900.
+- Переходы интерфейса не длиннее `durSlow` 350. Исключения только эти: «жидкие» сегменты (160 + 420), рост графиков `durChart` 900 и знак GoRix (§18.2: запуск до `durBrandFirstMax` 1200, цикл ожидания `durBrand` 1600).
 - Анимацию никогда не надо ждать: элемент нажимается сразу после появления; повторное нажатие во время анимации не теряется.
 - Одновременно движется одно главное — шторка или диалог; фон только растворяется.
 - Движение по одной оси: шторка — по вертикали, страница стека и страница шторки — по горизонтали.
@@ -249,7 +251,7 @@ iOS «Уменьшение движения», Android «Убрать анима
 | Уменьшение движения: растворение вместо сдвигов и пружин | §14.5 | [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) (Reduce Motion) | ✅ |
 | У каждого жеста есть кнопка | §14.6 | [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) | ✅ |
 | Свои жесты — только где нужно; системные не перехватываем | §14.6, §16 | [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) | ✅; пороги (10 pt, 0,35 ширины) — ◻ значения UIKit/свои |
-| Смахивание строки — ускоритель, не единственный путь; у строк сметы влево «Заменить» / «Удалить», вправо «Скрыть», полного смахивания нет | Б13 | [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) («give people more than one way», «not the only way to perform an important action»); [G2-research](../../docs/audit/2026-11-12-estimate-editor/G2-research.md) Б7: в HIG о swipe actions списков текста нет | ✅ принцип: те же действия в «⋯»; кнопки по порядку от края — UIKit [`UISwipeActionsConfiguration`](https://developer.apple.com/documentation/uikit/uiswipeactionsconfiguration), не HIG; ◻ своё решение OCTODEX: «Удалить» без подтверждения, но с тостом «Вернуть» (HIG: подтверждать то, что нельзя вернуть — здесь можно) и без полного смахивания |
+| Смахивание строки — ускоритель, не единственный путь; у строк сметы влево «Заменить» / «Удалить», вправо «Скрыть», полного смахивания нет | Б13 | [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) («give people more than one way», «not the only way to perform an important action»); G2-research (в git) Б7: в HIG о swipe actions списков текста нет | ✅ принцип: те же действия в «⋯»; кнопки по порядку от края — UIKit [`UISwipeActionsConfiguration`](https://developer.apple.com/documentation/uikit/uiswipeactionsconfiguration), не HIG; ◻ своё решение OCTODEX: «Удалить» без подтверждения, но с тостом «Вернуть» (HIG: подтверждать то, что нельзя вернуть — здесь можно) и без полного смахивания |
 | Перетаскивание списка: ручка «≡» и удержание 230 мс, у каждого жеста есть кнопка («⋯ → Переместить…») | §14.6 | [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables) («people appreciate being able to reorder a list»; в iOS — после режима правки), [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) | ⚠ HIG: в iOS порядок меняют в режиме правки; ◻ своё решение OCTODEX: ручка «≡» видна всегда, без отдельного режима — смета правится на ходу; число 230 — своё, HIG чисел не даёт |
 | Раскрытие строки на месте, открыта одна | §8.3 | [Disclosure controls](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls) («hide details until they're relevant», частое — наверху), [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables) | ✅ принцип; «открыта одна» — ◻ своё решение OCTODEX: на телефоне две раскрытые строки не помещаются в экран |
 | Обязательные поля: кнопка всегда включена, ошибка под всеми неверными полями, прокрутка к первому | §11 п.3–4 | [Text fields](https://developer.apple.com/design/human-interface-guidelines/text-fields) (подсказка рядом с полем), [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback) | ◻ своё решение OCTODEX: HIG про отключённую кнопку формы прямо не пишет; выключенная кнопка не говорит, что не так |

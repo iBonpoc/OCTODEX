@@ -511,8 +511,10 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   // #4197 PR-2b: the switch of an outlet only goes to the engine as the gutter it falls on (none below — no part)
   const onRun = d.downspouts.filter((x) => byId.has(x.runId));
   // #495 а PR-2: a chain is no pipe — no size, elbows, bottom or wall; the engine counts Rain Chain by the foot and its adapter (П49 С4)
-  const chains: MeasuredChain[] = onRun.filter((x) => x.chain && x.install !== false).map((x) => ({
+  const chains: MeasuredChain[] = onRun.filter((x) => x.chain).map((x) => ({
     id: x.id, runId: x.runId, story: dsStoryOf(x, byId.get(x.runId)!.attrs.story), ...(x.heightIn ? { lengthIn: x.heightIn } : {}),
+    // #4622: an old chain comes off — the engine counts the work of taking it down
+    ...(x.tearOff ? { tearOff: true } : {}), ...(x.install === false ? { install: false as const } : {}),
   }));
   const downspouts: MeasuredDownspout[] = onRun.filter((x) => !x.chain).map((x0) => {
     const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, ...x } = x0;
