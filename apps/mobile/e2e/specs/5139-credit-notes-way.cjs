@@ -29,8 +29,13 @@ exports.run = async (h) => {
   await h.seed(KEY, raw);
 
   await h.go("/credit-note/cn-5139-1");
-  h.expect(/Возвращено \$30\.00/.test(await flat("cn-refunded")), "the note: given back $30.00");
-  h.expect(/Возврат в пути \$120\.00/.test(await flat("cn-on-way")), "the note: on its way $120.00");
+  // the id is on the sum: the word beside it is read with its row
+  const row = async (id) => {
+    await flat(id);
+    return (await tid(id).locator("xpath=..").innerText()).replace(/\s+/g, " ");
+  };
+  h.expect(/Возвращено \$30\.00/.test(await row("cn-refunded")), "the note: given back $30.00");
+  h.expect(/Возврат в пути \$120\.00/.test(await row("cn-on-way")), "the note: on its way $120.00");
   h.expect((await flat("cn-card-left")).includes("$150.00"), "the note: $150.00 left, as before");
   await h.shot("note");
 

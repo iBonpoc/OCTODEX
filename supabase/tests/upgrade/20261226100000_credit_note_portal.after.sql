@@ -16,6 +16,7 @@ delete from public.payments where company_id = 'ca514400-0000-4000-8000-00000000
 delete from public.invoices where company_id = 'ca514400-0000-4000-8000-000000000001';
 delete from public.change_orders where company_id = 'ca514400-0000-4000-8000-000000000001';
 delete from public.jobs where company_id = 'ca514400-0000-4000-8000-000000000001';
+delete from public.properties where company_id = 'ca514400-0000-4000-8000-000000000001';
 delete from public.customers where company_id = 'ca514400-0000-4000-8000-000000000001';
 delete from public.companies where id = 'ca514400-0000-4000-8000-000000000001';
 set session_replication_role = default;

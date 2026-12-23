@@ -2,11 +2,12 @@
 set session_replication_role = replica;
 insert into public.companies (id, name) values ('ca514400-0000-4000-8000-000000000001', 'Upgrade Credit Note Co');
 insert into public.customers (id, company_id, display_name) values ('c5144000-0000-4000-8000-0000000000c1', 'ca514400-0000-4000-8000-000000000001', 'Upgrade client');
-insert into public.jobs (id, company_id, title, customer_id, status, contract_total_cents) values ('c5144000-0000-4000-8000-000000000031', 'ca514400-0000-4000-8000-000000000001', 'UPG5144', 'c5144000-0000-4000-8000-0000000000c1', 'scheduled', 40000);
-insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status) values
-  ('c5144000-0000-4000-8000-0000000000a1', 'ca514400-0000-4000-8000-000000000001', 'c5144000-0000-4000-8000-000000000031', 1, 'UPG5144-1', -20000, 'approved'),
-  ('c5144000-0000-4000-8000-0000000000a2', 'ca514400-0000-4000-8000-000000000001', 'c5144000-0000-4000-8000-000000000031', 2, 'UPG5144-2', -20000, 'approved'),
-  ('c5144000-0000-4000-8000-0000000000a3', 'ca514400-0000-4000-8000-000000000001', 'c5144000-0000-4000-8000-000000000031', 3, 'UPG5144-3', -20000, 'approved');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values ('c5144000-0000-4000-8000-000000000022', 'ca514400-0000-4000-8000-000000000001', 'c5144000-0000-4000-8000-0000000000c1', '1 Upgrade St', 'Pasadena');
+insert into public.jobs (id, company_id, number, title, customer_id, property_id, status, contract_total_cents) values ('c5144000-0000-4000-8000-000000000031', 'ca514400-0000-4000-8000-000000000001', 'UPG5144-J', 'UPG5144', 'c5144000-0000-4000-8000-0000000000c1', 'c5144000-0000-4000-8000-000000000022', 'scheduled', 40000);
+insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status, approval_method, approved_at) values
+  ('c5144000-0000-4000-8000-0000000000a1', 'ca514400-0000-4000-8000-000000000001', 'c5144000-0000-4000-8000-000000000031', 1, 'UPG5144-1', -20000, 'approved', 'manual', '2026-12-02'),
+  ('c5144000-0000-4000-8000-0000000000a2', 'ca514400-0000-4000-8000-000000000001', 'c5144000-0000-4000-8000-000000000031', 2, 'UPG5144-2', -20000, 'approved', 'manual', '2026-12-02'),
+  ('c5144000-0000-4000-8000-0000000000a3', 'ca514400-0000-4000-8000-000000000001', 'c5144000-0000-4000-8000-000000000031', 3, 'UPG5144-3', -20000, 'approved', 'manual', '2026-12-02');
 insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, paid_cents, sent_at) values
   ('c5144000-0000-4000-8000-0000000000b1', 'ca514400-0000-4000-8000-000000000001', 'UPG5144-1', 'c5144000-0000-4000-8000-0000000000c1', 'c5144000-0000-4000-8000-000000000031', 'final', 'sent', 'UPG5144', 100000, 100000, 100000, '2026-12-01');
 insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, refunded_cents, status, idempotency_key) values
