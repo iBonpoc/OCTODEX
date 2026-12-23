@@ -21,10 +21,8 @@ import type { GroupRowProps, RowLine } from "@/ui/groupedList";
 export type RowWords = {
   t: (k: DictKey, p?: Record<string, string | number>) => string;
   tn: (base: never, n: number, p?: Record<string, string | number>) => string;
-  /** «вт, 22 дек.» (the one day rule, useDayWord) */
+  /** «вт, 22 дек.» — always the date, never «Сегодня» (SPEC 23.12) */
   day: (iso: string) => string;
-  /** the same day in the middle of a sentence: «сегодня», «завтра» */
-  dayMid: (iso: string) => string;
   /** «8:30 AM» */
   time: (iso: string) => string;
 };
@@ -74,7 +72,7 @@ export function visitsOfJob(visits: Visit[], w: RowWords): string | undefined {
   if (!visits.length) return undefined;
   // the next one by the day, not the hour: a late visit of today is still «the next, today»
   const next = visits.filter((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0).sort((a, b) => a.start.localeCompare(b.start))[0];
-  return [w.tn("px1.visitsN" as never, visits.length, { n: visits.length }), next ? w.t("c5105.next", { when: w.dayMid(next.start) }) : null].filter(Boolean).join(" · ");
+  return [w.tn("px1.visitsN" as never, visits.length, { n: visits.length }), next ? w.t("c5105.next", { when: w.day(next.start) }) : null].filter(Boolean).join(" · ");
 }
 
 /** number · sum · what · address · how many visits and the next one · status. `sum` — already a word («$3,420», «Без цены», «—») */
@@ -98,11 +96,11 @@ export function jobRow(db: DB, j: Job, visits: Visit[], sum: string | undefined,
 /** who signed and when (the client, then the company), else when it was sent */
 export function estimateSignedLine(e: Estimate, w: RowWords): string | undefined {
   const signed = [
-    e.approval?.signerName ? w.t("c5105.signed", { who: e.approval.signerName, when: w.dayMid(e.approval.at) }) : null,
-    e.countersign?.signerName ? w.t("c5105.signedCo", { who: e.countersign.signerName, when: w.dayMid(e.countersign.at) }) : null,
+    e.approval?.signerName ? w.t("c5105.signed", { who: e.approval.signerName, when: w.day(e.approval.at) }) : null,
+    e.countersign?.signerName ? w.t("c5105.signedCo", { who: e.countersign.signerName, when: w.day(e.countersign.at) }) : null,
   ].filter((x): x is string => !!x);
   if (signed.length) return signed.join("\n");
-  return e.sentAt ? w.t("c5105.sent", { when: w.dayMid(e.sentAt) }) : undefined;
+  return e.sentAt ? w.t("c5105.sent", { when: w.day(e.sentAt) }) : undefined;
 }
 
 /** number · sum · what · who and when signed · status */
@@ -125,7 +123,7 @@ export function estimateRow(e: Estimate, sum: string, status: NonNullable<GroupR
 /** number · sum · what for · the due date, or when it was paid · status */
 export function invoiceRow(i: Invoice, what: string, sum: string, status: NonNullable<GroupRowProps["extraStatus"]>, w: RowWords): Row {
   const paid = i.paidCents >= i.totalCents && i.paidAt;
-  const when = paid ? w.t("c5105.paidOn", { when: w.dayMid(i.paidAt!) }) : i.dueDate ? w.t("c5105.dueOn", { when: w.dayMid(i.dueDate) }) : undefined;
+  const when = paid ? w.t("c5105.paidOn", { when: w.day(i.paidAt!) }) : i.dueDate ? w.t("c5105.dueOn", { when: w.day(i.dueDate) }) : undefined;
   return {
     lead: { icon: OBJECT_ICON.invoice },
     title: objectTitle("invoice", w.t(OBJECT_WORD.invoice), i.number),

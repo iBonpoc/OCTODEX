@@ -69,18 +69,17 @@ export function HeadSummary({
       <View testID={testID} style={{ gap: space[3] }}>
         {parts.figure ? (
           <View>
+            {/* the word over the whole width (a job's name is long); under it the figure and, at its right, the quiet lines */}
+            {label ? (
+              <T v="caption" tone="mut" numberOfLines={aside ? 2 : 1}>
+                {label}
+              </T>
+            ) : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: space[3] }}>
-              <View style={{ flexShrink: 1, minWidth: 0 }}>
-                {label ? (
-                  <T v="caption" tone="mut" numberOfLines={aside ? 2 : 1}>
-                    {label}
-                  </T>
-                ) : null}
-                <View testID={`${testID}-figure`}>
-                  <T v="figure" w="bold" tabular numberOfLines={1}>
-                    {figure}
-                  </T>
-                </View>
+              <View testID={`${testID}-figure`}>
+                <T v="figure" w="bold" tabular numberOfLines={1}>
+                  {figure}
+                </T>
               </View>
               {aside?.length ? (
                 <View testID={`${testID}-aside`} style={{ alignItems: "flex-end", marginLeft: "auto" }}>

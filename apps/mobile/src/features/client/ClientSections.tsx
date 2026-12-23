@@ -80,9 +80,8 @@ import type { MainAction } from "@/ui/templates";
 
 /** #5105: the words of the detailed rows (features/recordRows) */
 export function useRowWords(): RowWords {
-  const { t, tn, time } = useI18n();
-  const dw = useDayWord();
-  return { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso) => dw(iso), dayMid: (iso) => dw(iso, true), time };
+  const { t, tn, day, time } = useI18n();
+  return { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso) => day(iso), time };
 }
 
 /** what the five sections and the header share: read once per render of the client's screen */
