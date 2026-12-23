@@ -4,7 +4,7 @@
  * Only for who sees costs: never on /p/ or the PDF.
  */
 import { D, dec } from "./decimal.js";
-import { activeLines, computeCustomOption, countedSections, isSubsection, sectionIdOk, type CustomLine, type CustomOption, type CustomSettings } from "./custom.js";
+import { DEFAULT_TAX, activeLines, computeCustomOption, countedSections, isSubsection, sectionIdOk, type CustomLine, type CustomOption, type CustomSettings } from "./custom.js";
 import { jobLineQty } from "./jobLines.js";
 
 export interface ProfitPart {
@@ -44,6 +44,15 @@ const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents) && 
 
 /** A discount row: a price below zero with no cost of its own — it takes from the price and costs $0 (the decision of #5156) */
 const isDiscountRow = (l: CustomLine): boolean => l.unitCostCents === undefined && l.unitPriceCents < 0;
+
+/** The one rule «the cost is unknown» (#5146): nothing written as the cost, and the line is not a discount row. $0 written is a cost. */
+export const costUnknown = (l: CustomLine): boolean => l.unitCostCents === undefined && !isDiscountRow(l);
+
+/** What a variant says beside the first one — «на $90.00 дороже Good» (#5146): integer cents; null — the same sum. */
+export function priceGap(totalCents: number, baseCents: number): { dearer: boolean; cents: number } | null {
+  const d = totalCents - baseCents;
+  return d === 0 ? null : { dearer: d > 0, cents: Math.abs(d) };
+}
 
 /** The discount over the lines by their totals, in whole cents: the leftover cents go by the largest remainder, in order when equal. */
 function shareDiscount(discount: number, totals: number[], subtotal: number): number[] {
@@ -123,4 +132,15 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
     bySection: Object.fromEntries([...sums].map(([id, x]) => [id, part(x)])),
     unsectioned: part(unsectioned),
   };
+}
+
+/**
+ * One line's own figures (#5146, founder 23.12: «внизу каждой позиции… какая маржинальность, наценка»): the same rules as the
+ * option's — the quantity counts, the cost is with the supplier's tax (`unitCostCents`), before the estimate's discount. An add-on
+ * counts as if taken: it is about the line, not the total. null — nothing to say: no price, no cost, or no quantity yet.
+ */
+export function lineFigures(l: CustomLine): ProfitPart | null {
+  const one: CustomOption = { id: "line", name: "", lines: [{ ...l, optional: false }] };
+  const { total } = optionProfit(one, { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } });
+  return total.known === 1 ? total : null;
 }

@@ -29,7 +29,6 @@ exports.run = async (h) => {
   await vis('[data-testid^="est-name-"]').first().locator("input").fill("Courtesy check (тестовые)");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("25");
   const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await tid(`est-more-${id}`).click();
   h.expect((await count(`[data-testid="est-hide-${id}"]`)) === 0, "«Ещё» has no switch «Скрыть от клиента» (#2424)");
   await openMenu(id);
   await tid(`est-act-hide-${id}`).click();

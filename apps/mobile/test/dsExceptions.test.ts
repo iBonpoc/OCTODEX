@@ -36,7 +36,7 @@ const LISTS: Record<string, string[]> = {
 const LOOKS_LIKE_A_LIST = /(^|_)(ALLOWED|LEFT|LEGACY|EXEMPT|DEBT|PENDING|EXCEPTIONS|PLACES)($|_)|^(NOT_YET|NO_[A-Z]+)$/;
 const WHITELIST = "e2e/layoutWhitelist.json";
 /** the debt of 23.12.2026: lower it with the debt, never raise it — a new exception goes to `approved` */
-const DEBT_MAX = 401;
+const DEBT_MAX = 398;
 
 type Counts = Record<string, Record<string, number>>;
 interface Approved { list: string; key: string; count?: number; reason: string; task: number }
