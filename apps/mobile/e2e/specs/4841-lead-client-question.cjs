@@ -54,6 +54,13 @@ exports.run = async (h) => {
   await tid("lead-match").waitFor({ timeout: 8000 });
   await tid(`lead-match-${client.id}`).waitFor({ timeout: 3000 });
   await h.shot("question");
+  // one client: the two answers are one pair under his card — on a phone in one row, «Новый клиент» on the left
+  h.expect((await p.getByTestId(`lead-match-${client.id}`).getByRole("button").count()) === 0, "one client: no button inside his card");
+  await tid("lead-match-answers").waitFor({ timeout: 3000 });
+  const nb = await tid("lead-match-new").boundingBox();
+  const sb = await tid(`lead-match-${client.id}-pick`).boundingBox();
+  const card = await tid(`lead-match-${client.id}`).boundingBox();
+  h.expect(Math.abs(nb.y - sb.y) < 1 && nb.x + nb.width <= sb.x && nb.y >= card.y + card.height, `the pair in one row under the card (${JSON.stringify({ nb, sb, card })})`);
   await tid("sheet-close").click();
   await p.waitForURL(new RegExp(`/lead/${lead.id}`), { timeout: 8000 });
   let s = await state();
@@ -144,4 +151,21 @@ exports.run = async (h) => {
   await h.shot("stopped");
   await pressUndo(p);
   await leadIs(null);
+
+  // two clients answer the lead's phone: «Тот же клиент» at each, «Новый клиент» under the list
+  await p.evaluate(() => { localStorage.removeItem("octo.db.v5"); });
+  await h.go("/today");
+  const two = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  two.db.customers = two.db.customers.map((x) => (x.id === refused.id ? { ...x, phone: client.phone } : x));
+  await h.seed("octo.db.v5", two);
+  await seed(client);
+  await openEstimate();
+  await tid("lead-match").waitFor({ timeout: 8000 });
+  for (const c of [client, refused]) await tid(`lead-match-${c.id}`).waitFor({ timeout: 3000 });
+  const picks = [await tid(`lead-match-${client.id}-pick`).boundingBox(), await tid(`lead-match-${refused.id}-pick`).boundingBox()];
+  const under = await tid("lead-match-new").boundingBox();
+  h.expect((await p.getByTestId("lead-match-answers").count()) === 0 && picks.every((b) => b.y + b.height <= under.y), "two clients: a button at each, «Новый клиент» below");
+  await h.shot("two");
+  await tid("sheet-close").click();
+  await sheetGone(p);
 };

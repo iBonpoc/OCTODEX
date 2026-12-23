@@ -1640,7 +1640,7 @@ export const ru = {
   "lead.linkedToast": "Лид привязан к клиенту {name}",
   // #4841: «Тот же клиент / Новый клиент» (features/lead/useLeadMatch)
   "leadMatch.title": "Это тот же человек?",
-  "leadMatch.hint": "Лид: {name}. Выберите, кто это, или создайте нового клиента. «Тот же клиент» — лид привяжется, второй карточки не будет.",
+  "leadMatch.hint": "Лид: {name}. Привяжите его к клиенту или создайте нового.",
   "leadMatch.new": "Новый клиент",
   "leadMatch.phone": "тот же телефон",
   "leadMatch.email": "тот же email",

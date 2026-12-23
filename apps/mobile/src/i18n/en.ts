@@ -1641,7 +1641,7 @@ export const en: Dict = {
   "lead.linkedToast": "Lead linked to client {name}",
   // #4841: «Это он / Новый клиент» (features/lead/useLeadMatch)
   "leadMatch.title": "Is this the same person?",
-  "leadMatch.hint": "Lead: {name}. Pick who this is or create a new client. “Same client” links the lead, no second card is made.",
+  "leadMatch.hint": "Lead: {name}. Link it to a client or create a new one.",
   "leadMatch.new": "New client",
   "leadMatch.phone": "same phone",
   "leadMatch.email": "same email",
