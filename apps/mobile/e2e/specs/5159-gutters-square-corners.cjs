@@ -34,19 +34,19 @@ exports.run = async (h) => {
     return m;
   };
   /** the walls as the phone keeps them: the drawn size, the number, and whether every corner is square and closed */
-  const house = (m) => p.evaluate(([k, id]) => {
+  const read = ([k, id, want]) => {
     const w = [0, 1, 2, 3].map((i) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((e) => e.id === `${id}-w${i}`).geom);
     const v = w.map((g) => [g.b[0] - g.a[0], g.b[1] - g.a[1]]);
-    return {
+    const got = {
       drawn: v.map((x) => Math.round(Math.hypot(...x))).join(),
       said: w.map((g, i) => g.lengthIn ?? Math.round(Math.hypot(...v[i]))).join(),
       square: w.every((g, i) => { const j = (i + 1) % 4; return Math.hypot(g.b[0] - w[j].a[0], g.b[1] - w[j].a[1]) < 1 && Math.abs(v[i][0] * v[j][0] + v[i][1] * v[j][1]) < 1; }),
     };
-  }, [KEY, m]);
+    return want ? Object.keys(want).every((n) => got[n] === want[n]) : got;
+  };
   const until = async (m, want, what) => {
-    let got;
-    for (let i = 0; i < 40; i++) { got = await house(m); if (Object.keys(want).every((k) => got[k] === want[k])) break; await p.waitForTimeout(150); }
-    h.expect(Object.keys(want).every((k) => got[k] === want[k]), `${what} (${JSON.stringify(got)})`);
+    const ok = await p.waitForFunction(read, [KEY, m, want], { timeout: 6000 }).then(() => true, () => false);
+    h.expect(ok, `${what} (${JSON.stringify(await p.evaluate(read, [KEY, m, null]))})`);
   };
   const type = async (m, ft, inch) => {
     const lab = await p.getByTestId("draw-svg").first().locator(`[id="lbl-len:${m}-w0"]`).first().boundingBox();
@@ -79,7 +79,6 @@ exports.run = async (h) => {
   await box.waitFor({ timeout: 8000 });
   h.expect(/Не сходится на 2′ 3″/.test((await box.innerText()).replace(/\u00a0/g, " ")), `С2: the gap is said (${await box.innerText()})`);
   await until(b, { drawn: "408,264,408,264", said: "435,264,408,264", square: true }, "С2: the drawing is square, both numbers stay");
-  await p.waitForTimeout(400);
   await h.shot("gap");
   if (phone) await tid("len-gap-fit").click();
   else await box.getByRole("button", { name: /Изменить Gutter/ }).click();
