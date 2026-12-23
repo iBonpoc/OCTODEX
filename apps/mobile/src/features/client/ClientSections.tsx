@@ -276,7 +276,7 @@ export function ClientOverview({ c, f, onSection, onRoute }: {
               onPress={() => router.push(`/property/${p.id}`)}
             />
           ))}
-          {addProperty ? <ActionRow testID="client-add-property" label={t("c5105.addAddress")} icon="plusCircle" onPress={addProperty} /> : null}
+          {addProperty ? <GroupRow testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={addProperty} /> : null}
         </ListGroup>
         <ListGroup separate title={t("ov3061.tasks")} count={openTasks.length > 2 ? openTasks.length : undefined} testID="client-tasks">
           {openTasks.slice(0, 2).map((x) => (
@@ -457,7 +457,7 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
           <ListGroup separate key={j.id} title={j.title || j.number || t("cc.kind.job")} testID={`client-work-job-${j.id}`}>
             {jobLine(j)}
             {rest.filter((v) => v.jobId === j.id).sort(openFirst).map((v) => visitRowOf(v))}
-            {planner ? <ActionRow testID={`client-visit-plan-${j.id}`} label={t("c5105.addVisit")} icon="plusCircle" onPress={() => router.push(`/job/schedule?jobId=${j.id}` as Href)} /> : null}
+            {planner ? <GroupRow testID={`client-visit-plan-${j.id}`} lead={{ icon: "plus" }} title={t("c5105.addVisit")} onPress={() => router.push(`/job/schedule?jobId=${j.id}` as Href)} /> : null}
           </ListGroup>
         ))}
         <ListGroup separate title={t("c5105.noJob")} testID="client-visits-ahead">

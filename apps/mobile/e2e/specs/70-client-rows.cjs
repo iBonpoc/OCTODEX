@@ -37,6 +37,11 @@ exports.run = async (h) => {
   await p.goBack();
   await tid("client-work").waitFor({ timeout: 4000 });
 
+  // #5105: an old address of «Выезды» opens «Работы», where the visits are now
+  await h.go("/client/c1?tab=visits");
+  await tid("client-work").waitFor({ timeout: 8000 });
+  h.expect((await p.locator('[data-testid^="client-visit-"]').locator("visible=true").count()) >= 1, "the visits are inside «Работы»");
+
   // Linda: her lead in «Работы»; billing = the property until set — the default is not said (#3023: «Для счетов» only when it differs)
   await h.go("/client/c3");
   const lindaLeads = db0.leads.filter((l) => l.customerId === "c3");

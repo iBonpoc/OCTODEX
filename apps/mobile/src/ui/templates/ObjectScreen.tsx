@@ -170,7 +170,8 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const headEmpty = !open && !p.header.toggleInRow && !p.actions?.length && !p.lead && !p.header.link && !p.header.address && !p.header.actions?.length;
   const top = (
     <View style={{ gap: space[4] }}>
-      {statusLine}
+      {/* (under the name it goes with the big block: faded, not seen through the folded row) */}
+      {statusUnder && statusLine ? <HeaderFade>{statusLine}</HeaderFade> : statusLine}
       {/* v2 «Объект»: the quick actions stand right under the big block (its 4 + the column's 12 — v2 6 + 6), not a gap further */}
       <View style={{ gap: space[1], marginTop: statusLine && headEmpty ? -space[4] : 0 }}>
         {/* #4822 п.Б: a panel opened from the row («Связано») unfolds UNDER the row, where the finger pressed */}
