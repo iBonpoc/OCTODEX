@@ -1,6 +1,6 @@
 /**
  * e2e 4933 — #4841 (spec 04 S3): a lead of a person who is a client already is linked to that client, never made a second one; the card says it
- * and «Это он» does it by hand, with «Вернуть». Every view, by testID.
+ * and «Тот же клиент» does it by hand, with «Вернуть». Every view, by testID.
  */
 const { pressUndo } = require("../gutters.cjs");
 
@@ -29,7 +29,7 @@ exports.run = async (h) => {
   await tid("lead-dups").waitFor({ timeout: 8000 });
   const id = p.url().split("/lead/")[1];
 
-  // the card names the client and offers «Это он»; nothing is linked by itself
+  // the card names the client and offers «Тот же клиент»; nothing is linked by itself
   await tid(`lead-dup-client-${client.id}`).waitFor({ timeout: 5000 });
   let db = await h.db();
   const n = db.customers.length;
@@ -46,7 +46,7 @@ exports.run = async (h) => {
   };
   db = await saved(id, client.id);
   const linked = db.leads.find((l) => l.id === id);
-  h.expect(linked.customerId === client.id, `«Это он»: the lead is linked to the existing client (${linked.customerId})`);
+  h.expect(linked.customerId === client.id, `«Тот же клиент»: the lead is linked to the existing client (${linked.customerId})`);
   h.expect(db.customers.length === n, "no second client is made");
   h.expect(db.properties.some((x) => x.id === linked.propertyId && x.customerId === client.id), "its property is the client's");
   await h.shot("linked");

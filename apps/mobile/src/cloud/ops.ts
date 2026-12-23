@@ -215,7 +215,7 @@ export type Op =
       k: "lead.link";
       leadId: string; customerId: string; propertyId: string;
       newProperty?: { address: string; city: string; state?: string; zip?: string };
-      /** «Это он» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
+      /** «Тот же клиент» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
       byHand?: boolean;
     }
   | {
@@ -286,7 +286,7 @@ export type Op =
   | { k: "customer.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "lead.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "customer.tags"; id: string; tagIds: string[] }
-  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string }
+  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string; /** #4841: only from this status — «Тот же клиент» takes a client out of the archive, never a «do not service» set meanwhile */ from?: CustomerStatus }
   /** step 17 C3 (docs/specs/04 §13): everything of dropId moves to keepId (public.merge_customers; a repeat changes nothing) */
   | { k: "customer.merge"; keepId: string; dropId: string }
   /** «not a duplicate»: one more id on the card's list (public.mark_not_duplicate; never the whole list — two devices) */
@@ -485,6 +485,9 @@ async function read<R extends { error: { message: string; code?: string } | null
   await run(Promise.resolve({ error: r.error, status: r.status }));
   return r;
 }
+
+/** #4841: a lead with no client yet, or with this one (a repeat of the op) */
+const freeOrHis = (customerId: string) => `customer_id.is.null,customer_id.eq.${customerId}`;
 
 /** people on a new visit: the same server function as «Назначить» (nobody → nothing to send) */
 async function assignPeople(visitId: string, ids: string[]) {
@@ -1265,7 +1268,9 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("invoices").update({ status: "void", void_reason: op.reason }).eq("id", op.id).eq("status", "sent"));
     case "lead.prospect": {
       await createCustomer(c, op, "prospect");
-      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+      // #4841: a lead another phone has linked to someone else meanwhile stays his; this client is kept all the same — the estimate or the
+      // visit made with it offline waits behind this op and must not be lost (the pair shows as «Возможный дубль»)
+      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).or(freeOrHis(op.customerId)));
     }
     case "lead.link": {
       // #4932: one transaction on the server (rights by meaning, the match checked there); a server before that migration (PGRST202) — the two writes as before
@@ -1288,8 +1293,11 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       if (op.needCustomer) await createCustomer(c, op, "active");
       else await run(supabase.from("customers").update({ status: "active" }).eq("id", op.customerId).eq("status", "prospect"));
       await run(
-        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)"),
+        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
+          .or(freeOrHis(op.customerId)),
       );
+      // #4841: a lead another phone has linked to someone else meanwhile (or his client was merged) is won all the same, and stays his
+      await run(supabase.from("leads").update({ status: "won", won_via: "manual" }).eq("id", op.leadId).neq("customer_id", op.customerId).not("status", "in", "(won,lost,declined,archived)"));
       return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: op.customerId, body: op.note, visibility: "team" }));
     }
     case "customer.create":
@@ -1320,8 +1328,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return savePeople("save_customer_people", { p_customer_id: op.id, p_people: op.people }, op.base);
     case "customer.tags":
       return run(supabase.rpc("set_customer_tags", { p_customer_id: op.id, p_tag_ids: op.tagIds }));
-    case "customer.status":
-      return run(supabase.from("customers").update({ status: op.status, do_not_service_reason: op.status === "do_not_service" ? op.reason || "—" : null }).eq("id", op.id));
+    case "customer.status": {
+      const set = supabase.from("customers").update({ status: op.status, do_not_service_reason: op.status === "do_not_service" ? op.reason || "—" : null }).eq("id", op.id);
+      return run(op.from ? set.eq("status", op.from) : set);
+    }
     case "customer.merge":
       return run(supabase.rpc("merge_customers", { p_keep: op.keepId, p_drop: op.dropId }));
     case "customer.notDup":
