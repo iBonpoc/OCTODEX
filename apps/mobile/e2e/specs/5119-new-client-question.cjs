@@ -5,6 +5,9 @@
  * С10 КОГДА «Новый клиент»; ТОГДА клиент создан, как набрано.
  * С11 ДАНО клиент в архиве / «не обслуживаем»; КОГДА «Тот же клиент»; ТОГДА первый снова активный, у второго только открыта карточка.
  * С12 ДАНО форма из сметы; КОГДА «Тот же клиент»; ТОГДА смета у него; «не обслуживаем» — форма на месте, ничего не записано.
+ * С14 ДАНО «Новая работа», новый клиент с телефоном существующего; КОГДА вопрос закрыт; ТОГДА форма на месте, ничего не записано.
+ * С15 КОГДА «Тот же клиент»; ТОГДА работа у него на набранном адресе, второго клиента нет; «Вернуть» снимает работу и адрес.
+ * С16 КОГДА он «не обслуживаем»; ТОГДА «Не записано», работы нет; «Новый клиент» — клиент и работа созданы, как набрано.
  * С13 ДАНО мастер и телефон чужого ему клиента; КОГДА «Создать клиента»; ТОГДА вопроса нет.
  */
 const { sheetGone } = require("../sheet.cjs");
@@ -152,6 +155,55 @@ exports.run = async (h) => {
   const card = await tid("est-client-card").innerText();
   h.expect(card.includes(client.name) && card.includes("78 Nowhere Rd"), `С12: the estimate is his, at the typed address (${card})`);
   h.expect((await h.db()).customers.length === db0.customers.length, "С12: no second client");
+
+  // С14–С16: «Новая работа» with a new client typed in it
+  const newJob = async () => {
+    await h.go("/job/new");
+    await p.getByRole("button", { name: "Новый клиент", exact: true }).locator("visible=true").first().click();
+    const last = (ph) => p.getByPlaceholder(ph, { exact: true }).locator("visible=true").last();
+    await last("Имя").fill("Zed");
+    await last("(555) 555-0100").fill(client.phone);
+    await last("Улица, дом, офис").fill("79 Nowhere Rd");
+    await last("Pasadena, CA 91103").fill("Reno, NV 89501");
+    await tid("job-new-title").locator("input").fill("Job 5119");
+  };
+  const makeJob = () => p.getByRole("button", { name: "Создать работу", exact: true }).locator("visible=true").last().click();
+  const jobs = (d) => d.jobs.filter((j) => j.title === "Job 5119");
+  await fresh();
+  await newJob();
+  await makeJob();
+  await tid("lead-match").waitFor({ timeout: 8000 });
+  await shot("job");
+  await tid("sheet-close").click();
+  await sheetGone(p);
+  h.expect((await tid("job-new-title").locator("input").inputValue()) === "Job 5119", "С14: the form is as it was");
+  db = await h.db();
+  h.expect(!jobs(db).length && db.customers.length === db0.customers.length && places(db) === places(db0), "С14: nothing written");
+  await makeJob();
+  await tid(`lead-match-${client.id}-pick`).waitFor({ timeout: 8000 });
+  await tid(`lead-match-${client.id}-pick`).click();
+  await dbWhen({ src: ([k]) => JSON.parse(localStorage.getItem(k)).db.jobs.some((j) => j.title === "Job 5119"), arg: [KEY] }, "С15: the job is made");
+  db = await h.db();
+  const job = jobs(db)[0];
+  h.expect(jobs(db).length === 1 && job.customerId === client.id && db.customers.length === db0.customers.length, "С15: one job, his; no second client");
+  h.expect(db.properties.find((x) => x.id === job.propertyId)?.address === "79 Nowhere Rd" && places(db) === places(db0) + 1, "С15: at the typed address");
+  h.expect(await line.undo(h), "С15: the toast has «Вернуть»");
+  await dbWhen({ src: ([k, id, n]) => { const d = JSON.parse(localStorage.getItem(k)).db; return !d.jobs.some((j) => j.title === "Job 5119") && d.properties.filter((x) => x.customerId === id).length === n; }, arg: [KEY, client.id, places(db0)] }, "С15: «Вернуть» takes the job and the address back");
+  await fresh("do_not_service");
+  await newJob();
+  await makeJob();
+  await tid(`lead-match-${client.id}-pick`).waitFor({ timeout: 8000 });
+  await tid(`lead-match-${client.id}-pick`).click();
+  await h.expectText(/Не записано: этому клиенту новое не назначаем/, "С16: «do not service» is said");
+  await sheetGone(p);
+  db = await h.db();
+  h.expect(!jobs(db).length && places(db) === places(db0), "С16: no job, no address");
+  await makeJob();
+  await tid("lead-match-new").waitFor({ timeout: 8000 });
+  await tid("lead-match-new").click();
+  await dbWhen({ src: ([k]) => JSON.parse(localStorage.getItem(k)).db.jobs.some((j) => j.title === "Job 5119"), arg: [KEY] }, "С16: «Новый клиент» — the job is made");
+  db = await h.db();
+  h.expect(db.customers.length === db0.customers.length + 1 && db.customers.find((c) => c.id === jobs(db)[0].customerId)?.name === "Zed", "С16: for the new client, as typed");
 
   // С13: a tech who has never been to the client
   await fresh();

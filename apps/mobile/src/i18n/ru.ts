@@ -1687,7 +1687,7 @@ export const ru = {
   "newMatch.added": "{name}: адрес добавлен",
   "newMatch.active": "{name}: клиент снова активный",
   "newMatch.addedActive": "{name}: адрес добавлен, клиент снова активный",
-  "newMatch.gone": "Этого клиента уже нет. Нажмите «Создать клиента» ещё раз",
+  "newMatch.gone": "Этого клиента уже нет. Попробуйте ещё раз",
   "lead.possibleDup": "Возможный дубль: лид от {date}",
   "lead.dupTitle": "Этот номер уже есть",
   "lead.dupClient": "Ваш клиент — откройте его вместо нового лида",
