@@ -158,6 +158,28 @@ export function noShowsToPlan(db: Pick<DB, "visits" | "cancelledVisits" | "jobs"
   });
 }
 
+/**
+ * #5124 (orchestrator 23.12, from the CRM review): the order of «Требует действия» — the Home's card and «Все» are one list.
+ * 0 money the server refused → 1 the client waits for our reply → 2 today's visit late or without a tech → 3 deposit and overdue
+ * → 4 estimates → 5 the rest; inside a tier — `score`.
+ */
+export function attentionTier(it: Pick<AttentionItem, "kind" | "label">): number {
+  switch (it.kind) {
+    case "rejected": return 0;
+    case "lead": return 1;
+    case "late": return 2;
+    case "unassigned": return it.label === "att.unassigned" ? 2 : 5;
+    case "deposit":
+    case "overdue": return 3;
+    case "estimate":
+    case "estimateSign":
+    case "estimateExpired":
+    case "estimateDeclined": return 4;
+    default: return 5;
+  }
+}
+export const byUrgency = (a: AttentionItem, b: AttentionItem): number => attentionTier(a) - attentionTier(b) || b.score - a.score;
+
 /** "Требует внимания" / triage queue: everything that needs a human decision now, most urgent first. */
 /** a refused money change is always first: above every other score (a lead waiting N minutes is 1000 + N, review #263 №1) */
 export const REJECTED_SCORE = Number.MAX_SAFE_INTEGER;
@@ -454,7 +476,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   // #4312: the lead's «напомнить» goes whenever its estimate has the card — in any order the items were built
   // #4986 PR-3: a job of another person's deal of a salesman keeps its card (a visit, the plan) — without a sum (it is not real there)
   const shown = out.map((x) => (x.amountCents !== undefined && JOB_KINDS.has(x.kind) && foreignJob(db, x.refId) ? { ...x, amountCents: undefined } : x));
-  return shown.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort((a, b) => b.score - a.score);
+  return shown.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort(byUrgency);
 }
 
 /** the kinds whose refId is a job */
