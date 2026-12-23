@@ -24,6 +24,7 @@ type Step = { label: string; onPress: () => void; testID: string; icon?: IconKey
 export function HeadSummary({
   label,
   figure,
+  about,
   note,
   main,
   second,
@@ -38,6 +39,8 @@ export function HeadSummary({
 }: {
   label?: string;
   figure?: string;
+  /** #5093: what it is («vanity, toilet, tile») — one quiet line of its own over the note, cut at its end; the note keeps its sums */
+  about?: string;
   note?: string;
   main?: Step | null;
   second?: Step | null;
@@ -76,6 +79,11 @@ export function HeadSummary({
                 {figure}
               </T>
             </View>
+            {about ? (
+              <T v="caption" tone="mut" numberOfLines={1}>
+                {about}
+              </T>
+            ) : null}
             {note ? (
               <T v="caption" tone="mut" numberOfLines={2}>
                 {note}
