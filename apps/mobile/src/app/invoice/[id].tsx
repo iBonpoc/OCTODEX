@@ -12,10 +12,10 @@ import { ObjectScreen } from "@/ui/templates";
 /**
  * «Счёт» — the Object template (DS §12.11 #2350; body — features/invoice/InvoiceCard `InvoiceObject`): how much is owed and
  * the one next step pinned at the bottom. A voided invoice opens too (В1-5) — marked, with its reason, no step at all.
- * `?pay=1` (the list's swipe «Принять оплату») opens the payment sheet on arrival.
+ * `?pay=1` (the list's swipe «Принять оплату») opens the payment sheet on arrival, `?remind=1` (#5126, «Требует внимания») — the reminder's.
  */
 export default function InvoiceScreen() {
-  const { id, pay } = useLocalSearchParams<{ id: string; pay?: string }>();
+  const { id, pay, remind } = useLocalSearchParams<{ id: string; pay?: string; remind?: string }>();
   const { db, role, mode } = useStore();
   const { t } = useI18n();
   const help = useHelp("invoice");
@@ -36,7 +36,7 @@ export default function InvoiceScreen() {
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
       </Screen>
     );
-  if (live) return <InvoiceObject key={live.id} inv={live} back={back} pay={pay === "1"} />;
+  if (live) return <InvoiceObject key={live.id} inv={live} back={back} pay={pay === "1"} remind={remind === "1"} />;
   const who = db.customers.find((c) => c.id === inv.customerId)?.name;
   return (
     <ObjectScreen

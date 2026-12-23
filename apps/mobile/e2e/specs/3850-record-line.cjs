@@ -1,3 +1,4 @@
+const { objSection } = require("../objectScreen.cjs");
 /**
  * e2e 3850 — the record's line over the name (#3850; DS §12.13 «Строка вида над именем»), every view, by testID:
  * - the job: «Работа · JOB-NNNN» over «Bathroom remodel» (the founder: «нигде не вижу что у меня открыто»);
@@ -88,8 +89,14 @@ exports.run = async (h) => {
   h.expect((await name()).startsWith(pw.slice(0, 8)), `the receipt: the client big (${await name()})`);
   await h.shot("receipt");
 
-  // folded: the line is gone with the parent's word
+  // folded: the line is gone with the parent's word. On a long section (#5124 п.2: a short one ends with its content and the header
+  // stays open) — made long here
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const one = raw.db.expenses.find((x) => x.jobId === "j1");
+  for (let n = 0; n < 24; n++) raw.db.expenses.push({ ...one, id: `x3850-${n}` });
+  await h.seed("octo.db.v5", raw);
   await open("/job/j1", "job-screen");
+  await objSection(p, "job-screen", "expenses");
   await p.mouse.move(195, 500);
   await p.mouse.wheel(0, 400);
   await p.waitForFunction(() => {

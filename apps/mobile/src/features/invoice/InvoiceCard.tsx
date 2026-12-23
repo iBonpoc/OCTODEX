@@ -67,7 +67,7 @@ import { docMoney } from "@/features/docPdf";
 /** the panel beside the list on 1280 (spec 06): the invoice's own content — «⋯» goes to the panel's header, the main step and the body inside it */
 export type InvoiceFrame = (parts: { more: ReactNode; main: ReactNode; body: ReactNode }) => ReactElement;
 
-export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice; back: () => void; pay?: boolean; frame?: InvoiceFrame }) {
+export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame }: { inv: Invoice; back: () => void; pay?: boolean; remind?: boolean; frame?: InvoiceFrame }) {
   const store = useStore();
   const { db } = store;
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 and the list panel keep the step in the summary
@@ -78,7 +78,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const remind = useInvoiceRemind();
   const voiding = useVoidInvoice(inv);
   const [pay, setPay] = useState(false);
-  const [remindOpen, setRemindOpen] = useState(false);
+  const [remindOpen, setRemindOpen] = useState(!!remindNow);
   const cust = db.customers.find((c) => c.id === inv.customerId);
   // a cancelled job keeps its invoices (wave П-1): look in both lists
   const job = findJob(db, inv.jobId);
@@ -369,7 +369,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     <>
       {voiding.sheet}
 
-      <Sheet visible={remindOpen} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")}>
+      <Sheet visible={remindOpen && canRemind} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")}>
         <View style={{ gap: space[3] }}>
           <T v="caption" tone="mut">{t("mny.remind.lang", { lang: DOC_LANG_LABEL[remindLang] })}</T>
           <Card>
