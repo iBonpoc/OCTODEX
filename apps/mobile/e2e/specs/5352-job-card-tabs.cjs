@@ -9,6 +9,7 @@
  * F) the technician: no sums of the job, no estimate, «Деньги» — only «К оплате» and his invoices.
  */
 const { settle } = require("../settle.cjs");
+const { waited } = require("../sheet.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const w = h.layout.width;
@@ -190,11 +191,11 @@ async function review(h, { db, tid, vis, p, w }) {
       await p.mouse.move(195, 500);
       await p.mouse.wheel(0, dy);
       // the web lets the page go after a pause and then moves it: wait for an end (a page that stays half way fails below)
-      await p.waitForFunction(() => {
+      h.expect(await waited(p.waitForFunction(() => {
         let sv = [...document.querySelectorAll('[data-testid="tabs-band"]')].find((x) => x.getClientRects().length);
         while (sv && !/(auto|scroll)/.test(getComputedStyle(sv).overflowY)) sv = sv.parentElement;
         return sv.scrollTop === 0 || sv.scrollTop >= 111;
-      }, null, { timeout: 3000 }).catch(() => {});
+      }, null, { timeout: 3000 })), `${w}: the page let go at ${dy} comes to an end`);
       await settle(p);
       const b = await state();
       h.expect(b.y === 0 || b.y >= 111, `${w}: let go at ${dy} — not left half folded (${b.y})`);
