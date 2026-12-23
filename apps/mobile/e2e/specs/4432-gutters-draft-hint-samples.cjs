@@ -5,7 +5,7 @@
  * С2 ДАНО на обзоре «Без цены в смете» КОГДА двойное нажатие «Поставить цены (N)» ТОГДА позиции созданы один раз и открыто одно окно цены здесь же (#4791);
  *    КОГДА всё создано ТОГДА на обзоре — «У N позиций цена-образец» этого чертежа.
  * С3 КОГДА «Поставить цены» ТОГДА шторка цены позиции-образца здесь же.
- * С4 КОГДА «Всё верно» ТОГДА баннер образцов ушёл; «Вернуть» — вернулся.
+ * С4 КОГДА «Оставить так» ТОГДА баннер образцов ушёл; «Вернуть» — вернулся.
  * By testID (rule 19): `draw-surface`, `view-now`, `view-action-link`, `link-sheet`, `link-client-new`, `view-noprice`, `view-samples`, `qp-sheet`.
  */
 const { skipLength, enableGutters, sheetGone, pressUndo, pressWhenStill } = require("../gutters.cjs");
@@ -93,14 +93,14 @@ exports.run = async (h) => {
   await tid("sheet-close").click();
   await sheetGone(p);
 
-  // С4: «Всё верно» keeps them; «Вернуть» asks again
+  // С4: «Оставить так» keeps them; «Вернуть» asks again
   if (await p.getByTestId("view-samples-dismiss").locator("visible=true").count()) await tid("view-samples-dismiss").getByRole("button").click();
   else {
     await tid("view-samples-more").click();
     await tid("view-samples-dismiss").click();
   }
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="view-samples"]')].some((e) => e.getClientRects().length), null, { timeout: 8000 });
-  h.expect(true, "С4: «Всё верно» — the banner is gone");
+  h.expect(true, "С4: «Оставить так» — the banner is gone");
   await pressUndo(p);
   await tid("view-samples").waitFor({ timeout: 8000 });
   h.expect(true, "С4: «Вернуть» — it is back");

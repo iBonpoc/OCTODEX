@@ -5,6 +5,8 @@
  * order (by id) → the same.
  * #4479 (founder 16.12, #4411): the coil line carries no blank width — the frozen output lost its 5 `blankIn` attributes (no part,
  * quantity, reason or advice changes); #4406's `coil_blank_missing` is gone with it.
+ * #5149: «run_long_for_downspouts» is counted on the joined line, not on each run — that advice (shown nowhere, no money in it) is left out
+ * on both sides; every part, quantity, reason and other advice is still the frozen one to the letter.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -20,12 +22,14 @@ import { SEQ_GOLDEN } from "./gutterSeqGoldenInputs";
 import { V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
 
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterSeqMain.json", import.meta.url), "utf8")) as { out: Record<string, unknown> };
+/** #5149: the frozen output without the one advice whose rule changed */
+const calm = <T,>(x: T): T => JSON.parse(JSON.stringify(x), (k, v) => (k === "advice" && Array.isArray(v) ? v.filter((a) => a.code !== "run_long_for_downspouts") : v));
 const json = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const outOf = (d: Drawing) => {
   const n = partNos(d);
   // #4704: frozen with the v13 defaults (gutterV13Defaults) — the output to the letter proves the formulas did not change
   const out = json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), { ...toRulesOverride(withV13(OLD)), wallKits: V13_WALL_KITS }));
-  return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: out };
+  return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: calm(out) };
 };
 const byId = (rows: readonly ElementRow[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
 
@@ -35,19 +39,19 @@ describe("unit:gutterSeqGolden — no number and no estimate of an existing draw
     const old = json(toElements(mk(), "m"));
     it(`${name}: an old drawing (no seq) — the numbers and the engine's output to the letter`, () => {
       expect(old.every((r) => !("seq" in r.attrs))).toBe(true);
-      expect(outOf(fromElements(old))).toEqual(frozen.out[name]);
+      expect(outOf(fromElements(old))).toEqual(calm(frozen.out[name]));
     });
     it(`${name}: numbered on this phone — the same`, () => {
-      expect(outOf(numberMissing(fromElements(old)))).toEqual(frozen.out[name]);
+      expect(outOf(numberMissing(fromElements(old)))).toEqual(calm(frozen.out[name]));
     });
     it(`${name}: numbered, read on another phone in the server's order — the same`, () => {
       const rows = json(toElements(numberMissing(fromElements(old)), "m"));
       expect(rows.every((r) => typeof r.attrs.seq === "number")).toBe(true);
-      expect(outOf(fromElements(byId(rows)))).toEqual(frozen.out[name]);
+      expect(outOf(fromElements(byId(rows)))).toEqual(calm(frozen.out[name]));
     });
   }
   it("mixed: the frozen output is not a test that passes by itself — the server's order without seq gives other numbers and another corner", () => {
     const rows = json(toElements(SEQ_GOLDEN.mixed!(), "m"));
-    expect(outOf(fromElements(byId(rows)))).not.toEqual(frozen.out.mixed);
+    expect(outOf(fromElements(byId(rows)))).not.toEqual(calm(frozen.out.mixed));
   });
 });

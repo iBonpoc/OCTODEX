@@ -59,7 +59,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
-import { commitAuto, putForHint, refillChain, shortChains } from "../canvas/autoDs";
+import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
@@ -112,7 +112,7 @@ import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
 import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import { localUndo, type GuardedUndo } from "@/data/undo";
-import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
+import { drawingChecks, markOk, PUT_CODES, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
 import { SameSheet } from "./SameSheet";
 import { sameDownspouts, sameGutters } from "../canvas/same";
@@ -429,6 +429,7 @@ function DrawCanvas() {
   const turnToast = useRef<number | null>(null);
 
   // the latest values for gesture callbacks and the delayed save
+  const storyOn = useRef<Story>(1);
   const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide });
   cur.current = { drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide };
   // the store of this render for the save that runs later (module.op through the core's queue)
@@ -973,7 +974,7 @@ function DrawCanvas() {
       if (tapped.act.do === "ignore") return;
       if (tapped.act.do === "place") {
         const id = Crypto.randomUUID();
-        const next = addDownspout(d, id, p, tolIn() * 1.5, dsFor(cur.current.ch, cur.current.newDef), cur.current.ch);
+        const next = addDownspout(d, id, p, tolIn() * 1.5, dsFor(cur.current.ch, cur.current.newDef), cur.current.ch, { story: storyOn.current });
         if (next !== d) {
           commit(next);
           haptics.medium(); // set down on the gutter (DS §15.6)
@@ -1542,6 +1543,8 @@ function DrawCanvas() {
     if (s) return { n: storyOf(dsStoryShown(s, storyOf(drawing.runs.find((x) => x.id === s.runId)?.attrs.story))), say: "mod.gutters.draw.storyPickedDs" };
     return { n: story, say: "mod.gutters.draw.storyNewA11y" };
   })();
+  // #5149: the storey a tap with the downspout tool works on — the one the button says
+  storyOn.current = storyShown.n;
   const nextStory = () => {
     const d = cur.current.drawing;
     const id = cur.current.selected;
@@ -2007,7 +2010,10 @@ function DrawCanvas() {
   // drawn changes nothing — code review 79-2 №1: a deferred value is recounted DURING a gesture) — never a popup (§5.2, #1856).
   // While nothing at all drains (no downspout yet) «Дальше: downspout» already says it: «Нет downspout» is not said twice (review №2/№6)
   const runPerDsFt = useMemo(() => readRules(settings).runPerDsFt, [settings]);
-  const hints = useMemo(() => shownHints(settled, runPerDsFt), [settled, runPerDsFt]);
+  // #4028: from the drawing as the finger left it (spec 79 С7), and the ones marked «Оставить так» left out (`shortChains`)
+  const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn) : []), [canSave, autoDs, settled]);
+  // #5149: a line short of downspouts is said once — by the banner over the canvas while the program puts them, else here (the same key)
+  const hints = useMemo(() => { const said = new Set(short.map((c) => c.key)); return shownHints(settled, runPerDsFt).filter((h) => !said.has(h.key)); }, [settled, runPerDsFt, short]);
   const keptHints = useMemo(() => drawingChecks(settled, runPerDsFt, true), [settled, runPerDsFt]);
   // the settled drawing's parts: only the no-price banner's role rule (`variantNoPrice`) reads them — «Проверить» has no price item (#4790)
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
@@ -2015,13 +2021,34 @@ function DrawCanvas() {
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
   // #4874 (rule 33: the fix next to the finding): «Нет downspout — воде некуда уйти» too — its row on «Проверка чертежа» picks the chain's gutter
   // and shows the place, the plate under it «Поставить downspout» puts them as the company's rule wants (the same `loadChain`, one «Назад»)
-  const loadable = useMemo(() => (selected && canSave ? hints.find((h) => (h.code === "ds_load" || h.code === "no_ds") && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
+  // #5149: «Не хватает downspout» puts them too; «Воде далеко до слива» moves the one that stands badly («Передвинуть downspout»)
+  const fixOf = (d: Drawing, h: DrawingHint): Drawing => {
+    const r = readRules(settings);
+    return fixHint(d, h, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() });
+  };
+  /** the finding has its fix under the picked gutter (a line whose water no move helps — an outlet only — has none: no button that does nothing) */
+  const fixable = (h: DrawingHint) => PUT_CODES.has(h.code) || (h.code === "far_ds" && fixOf(settled, h) !== settled);
+  const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.runIds.includes(selected) && fixable(h)) ?? null : null), [selected, canSave, hints, settled, settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fixLabel = t(loadable?.code === "far_ds" ? "mod.gutters.check.far_dsMove" : "mod.gutters.check.ds_loadPut");
   /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
   const loadNow = () => {
     if (!loadable) return;
-    const r = readRules(settings);
     const before = cur.current.drawing;
-    const next = putForHint(before, loadable, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() });
+    const next = fixOf(before, loadable);
+    if (loadable.code === "far_ds") {
+      if (next === before) return;
+      commit(next, before, true);
+      toast.show(t("mod.gutters.check.dsMoveDone"), localUndo(() => {
+        const now = cur.current.drawing;
+        if (now === next) return commit(before, now, true);
+        // changed since: only the moved ones go back to their places, on gutters that are still there
+        const was = new Map(before.downspouts.map((x) => [x.id, x]));
+        const moved = new Set(next.downspouts.filter((x) => was.get(x.id) !== x).map((x) => x.id));
+        const runs = new Set(now.runs.map((x) => x.id));
+        commit({ ...now, downspouts: now.downspouts.map((x) => { const w = was.get(x.id); return w && moved.has(x.id) && runs.has(w.runId) ? { ...x, runId: w.runId, atIn: w.atIn } : x; }) }, now, true);
+      }));
+      return;
+    }
     const had = new Set(before.downspouts.map((x) => x.id));
     const put = next.downspouts.filter((x) => !had.has(x.id)).map((x) => x.id);
     // nothing to put (code-review #4874): no step of «Назад», no toast that says «0»
@@ -2066,8 +2093,6 @@ function DrawCanvas() {
   const helpDev = useMemo(() => { const sc = Dimensions.get("screen"); return helpDevice({ os: Platform.OS, isPad: (Platform as { isPad?: boolean }).isPad, w: sc.width, h: sc.height, fine }); }, [fine]);
   const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(hint === "line" && fine ? "mod.gutters.draw.hint.lineMouse" : `mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
-  // #4028: from the drawing as the finger left it (spec 79 С7), and the ones marked «Всё верно» left out (`shortChains`)
-  const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn) : []), [canSave, autoDs, settled]);
   const shortRun = short[0] ? settled.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
   // #4028 (founder 09.12: «когда Gutters удаляешь, появляется вот такое уведомление» — with the toast «Удалено · Вернуть» at once): a
   // shortage just made waits while the toast lasts (`motion.toastUndoMs`) — «Вернуть» may take it back; then the banner, if it still is
@@ -2086,7 +2111,7 @@ function DrawCanvas() {
     quietTimer.current = setTimeout(() => setShortQuiet(false), motion.toastUndoMs);
   }, [short, settled]);
   useEffect(() => () => { if (quietTimer.current) clearTimeout(quietTimer.current); }, []);
-  /** «Всё верно» (#4163, was «Так задумано»; #4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
+  /** «Оставить так» (#4163, was «Так задумано»; #4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
    *  «Вернуть» on the toast for 5 s (rule 5) — the same as on «Проверка чертежа» */
   const keepShort = () => {
     const before = cur.current.drawing;
@@ -2390,8 +2415,8 @@ function DrawCanvas() {
 
             {/* #4221: «Поставить downspout» under the picked gutter the water from above falls on (the hint's row shows the place and picks it) */}
             {summary?.kind === "selected" && loadable && !flat ? (
-              <SummaryPlate testID="draw-ds-load" onPress={loadNow} label={t("mod.gutters.check.ds_loadPut")}>
-                <PlateStat icon="plus" text={t("mod.gutters.check.ds_loadPut")} />
+              <SummaryPlate testID="draw-ds-load" onPress={loadNow} label={fixLabel}>
+                <PlateStat icon={loadable.code === "far_ds" ? dsIcon : "plus"} text={fixLabel} />
               </SummaryPlate>
             ) : null}
             
@@ -2505,7 +2530,7 @@ function DrawCanvas() {
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} linked={linked} /> : null}
       <ChecksSheet
         visible={checksOpen}
-        canPut={!flat}
+        canPut={(h) => !flat && fixable(h)}
         hints={hints}
         kept={keptHints}
         drawing={drawing}
@@ -2560,7 +2585,7 @@ function DrawCanvas() {
             if (next !== v) onTouchView(next);
           }
         }}
-        // «Всё верно» (#4163): kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
+        // «Оставить так» (#4163): kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
         onKeep={(h: DrawingHint) => {
           const before = cur.current.drawing;
           const kept = markOk(before, h);

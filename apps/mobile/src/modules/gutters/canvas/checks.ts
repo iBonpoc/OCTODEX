@@ -2,30 +2,32 @@
  * The drawing's checks (docs/specs/79-gutters-drawing-checks.md §5.1, #3449). Pure: the drawing in, the hints out — never
  * blocking, never a popup (§5.2, #1856: the canvas shows a quiet «Проверить: N»; the list says where).
  *  - `no_ds`       a chain of gutters (runs joined end to end, one storey) with no downspout: the water has nowhere to go;
- *  - `far_ds`      the water's path from the chain's farthest point to its nearest downspout is longer than the company's
- *                  `runPerDsFt` (40 ft): the «slope» check — at 1/4″ per 10 ft the gutter drops `dropIn` over that path;
+ *  - `ds_short`    #5149: fewer downspouts than the one rule wants — one for every started `runPerDsFt` (40 ft) of the joined line of one
+ *                  storey (`dsNeed`; exactly 40 ft — one). The fix: «Поставить». Its key is the canvas banner's (`shortChains`):
+ *                  «Оставить так» said there is said here;
+ *  - `far_ds`      downspouts enough, but the water's path from the farthest point to the nearest one is longer than `runPerDsFt`: the
+ *                  number is right, the PLACE is not. The fix: «Передвинуть»;
  *  - `near_corner` two free ends of different gutters almost meet (closer than max(12″, ¼ of the shorter one)) and are not
  *                  joined: a corner the contractor forgot to close;
  *  - `ds_off_run`  a downspout on no gutter (its gutter deleted);
  *  (`corner_mixed`, a corner of two kinds (#4177), is gone: founder 12.12, #4257 — different profiles or sizes on a corner do not
- *  happen, they are repairs; not counted. A stored «Всё верно» of it is never read.)
+ *  happen, they are repairs; not counted. A stored «Оставить так» of it is never read.)
  *  - `ds_bottom_no_len` a downspout's Drain with no length (#4191: a Flex extension is one piece — not here) (#4189: a drawing before #4193, a length field emptied, the
  *                  «Новые — так же» kept before it): the engine counts them by the foot, a zero line leaves the estimate — no flex /
- *                  drain in it at all. Said, never filled in silently; no «Всё верно» (an empty length is never right — design / crm review).
+ *                  drain in it at all. Said, never filled in silently; no «Оставить так» (an empty length is never right — design / crm review).
  *  - `ds_load`     #4221 (founder 12.12: «давай подсказку только»): an upper gutter's outlet pours its water onto this chain
  *                  (`water.ts` `inflowByChain`) and the chain has fewer downspouts than ⌈(its length + that water) ÷ spacing⌉. A hint
  *                  only — the estimate is never changed by itself; «Поставить downspout» (the chip under the picked gutter) puts them.
- *                  One hint a chain: not with `no_ds` / `far_ds`, nor on a chain of the program's downspouts short by its own length
- *                  (the canvas's «Не хватает downspout» says that). The key has `need`: more water — a new place.
+ *                  One hint a chain: not with `no_ds` / `ds_short` / `far_ds`. The key has `need`: more water — a new place.
  *  - `outlet_nowhere` an outlet only (#4160: no pipe) with no gutter put up under it a storey lower (#4197 PR-2a, `water.ts`): the water
- *                  falls nowhere. «Всё верно» keeps it on the downspout (the key names its gutter: moved to another gutter — a new place).
+ *                  falls nowhere. «Оставить так» keeps it on the downspout (the key names its gutter: moved to another gutter — a new place).
  *  - `mixed_gutter` #4508 (founder 16.12: «если в одном чертеже два разных типа гаттерса или размера… уведомление… сделать
  *                  одинаковыми»): the gutters put up are of more than one profile or size. `variants` — each kind, the longest first.
  *  - `along_run`   #1330 (spec 33 П48): two gutters of a storey, both put up, lie along each other for more than 2″ (an old drawing, or a
- *                  length or an angle typed in): that stretch is counted twice. `lengthIn` — the common stretch. Never «Всё верно».
+ *                  length or an angle typed in): that stretch is counted twice. `lengthIn` — the common stretch. Never «Оставить так».
  *  - `mixed_ds`    #4508: the downspouts put up (a pipe, not an outlet only) are of more than one kind (shape and style) or size;
- *                  `variants` — the most first. Kept «Всё верно» on the first downspout; the key names the kinds: a new kind — the hint again.
- * A hint the contractor marked «Всё верно» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
+ *                  `variants` — the most first. Kept «Оставить так» on the first downspout; the key names the kinds: a new kind — the hint again.
+ * A hint the contractor marked «Оставить так» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
@@ -34,10 +36,10 @@ import { alongLenIn, drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Draw
 
 const runBelowId = (d: Pick<Drawing, "runs">, x: DrawnDownspout) => runBelow(d, x)?.id;
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds" | "along_run";
-/** #1330 (spec 33 П48 С7–С8): hints that are never right — no «Всё верно»; the row goes to the place (a gutter counted twice is never meant) */
+export type CheckCode = "no_ds" | "ds_short" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds" | "along_run";
+/** #1330 (spec 33 П48 С7–С8): hints that are never right — no «Оставить так»; the row goes to the place (a gutter counted twice is never meant) */
 export const NO_OK_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["along_run"]);
-/** #4508: the hints whose fix is «Сделать одинаковыми» (the row opens it; «Всё верно» is in that sheet) */
+/** #4508: the hints whose fix is «Сделать одинаковыми» (the row opens it; «Оставить так» is in that sheet) */
 export const MIXED_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["mixed_gutter", "mixed_ds"]);
 /** #4508: what one kind of a mixed drawing is — its key (`runVariant` / `dsVariant`), how many, and the gutters' length */
 export interface HintVariant { key: string; count: number; lengthIn: number }
@@ -45,7 +47,9 @@ export interface HintVariant { key: string; count: number; lengthIn: number }
 export const runVariant = (r: Pick<DrawnRun, "attrs">) => `${r.attrs.profile}:${r.attrs.size}`;
 /** a downspout's kind for #4508: shape, style and size («rect:plain:2x3») */
 export const dsVariant = (x: Pick<DrawnDownspout, "shape" | "dsStyle" | "size">) => `${x.shape}:${x.dsStyle ?? "plain"}:${x.size}`;
-/** the hints of the estimate, not of the drawing (#4189): never «Всё верно» — the sheet's group «Смета» (spec 79 §5.6) */
+/** #5149: the hints «Поставить downspout» answers (`autoDs.ts` `putForHint`) */
+export const PUT_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["no_ds", "ds_short", "ds_load"]);
+/** the hints of the estimate, not of the drawing (#4189): never «Оставить так» — the sheet's group «Смета» (spec 79 §5.6) */
 export const ESTIMATE_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["ds_bottom_no_len"]);
 /** the bottoms the engine counts by the foot (`gutterParts.ts`: drain — `ft(bottom.lengthIn)`); #4191: a flex extension is one piece
  *  (founder 12.12: «Гибкий удлинитель штуками») — counted with no length too, its length is the crew's only */
@@ -54,41 +58,41 @@ export const BOTTOM_BY_FT: ReadonlySet<string> = new Set(["drain"]);
 export const bottomLenOf = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
 export interface DrawingHint {
   code: CheckCode;
-  /** stable for the place it names: «Всё верно» keeps this key */
+  /** stable for the place it names: «Оставить так» keeps this key */
   key: string;
   /** the gutters it is about (the first one is where the canvas goes) */
   runIds: string[];
-  /** the gutter that keeps «Всё верно» (the chain's head — the least id), none for a downspout off every gutter */
+  /** the gutter that keeps «Оставить так» (the chain's head — the least id), none for a downspout off every gutter */
   holder?: string;
   downspoutId?: string;
-  /** no_ds: the chain's length; far_ds: the water's path — inches */
+  /** no_ds, ds_short: the chain's length; far_ds: the water's path — inches */
   lengthIn?: number;
-  /** far_ds: the drop over the path at 1/4″ per 10 ft, to 1/8″ */
-  dropIn?: number;
+  /** far_ds: the longest path the company allows, inches */
+  limitIn?: number;
   /** near_corner: which ends (0 = start, 1 = end) of runIds[0] and runIds[1] */
   ends?: [0 | 1, 0 | 1];
   /** near_corner: the gap, inches */
   gapIn?: number;
-  /** ds_load: the downspouts put up on the chain and how many its water wants */
+  /** ds_short, ds_load: the downspouts put up on the chain and how many it wants */
   have?: number;
   need?: number;
   /** mixed_gutter / mixed_ds: the kinds found, the main one first (gutters — by length, downspouts — by count) */
   variants?: HintVariant[];
 }
 
-/** the drop a gutter is hung with, inches per 10 ft (the trade's usual 1/4″) */
-export const FALL_IN_PER_10FT = 0.25;
 /** the least gap that is «almost a corner»; a longer pair of gutters gets ¼ of the shorter one */
 export const NEAR_CORNER_MIN_IN = 12;
+/**
+ * THE rule of the number (#5149; founder's trade norm): one downspout for every started `spacingIn` (40 ft) of a joined line of one storey —
+ * exactly 40′ is one, 40′ 1″ is two. The estimate, the banner, «Проверка чертежа» and the engine's advice all count so.
+ */
+export const dsNeed = (lengthIn: number, spacingIn: number): number => (spacingIn > 0 ? Math.ceil(lengthIn / spacingIn) : 0);
 /** ends this close are one point (the drawing's joins — geometry's `tolIn`) */
 const JOIN_IN = 1;
 /** how close two free ends must be for «Концы почти сходятся»: max(12″, ¼ of the shorter DRAWN gutter) — spec 79 §5.1 */
 export const nearCornerLimIn = (A: DrawnRun, B: DrawnRun) => Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(drawnLengthIn(A), drawnLengthIn(B)));
 
 const dist = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-const eighth = (n: number) => Math.round(n * 8) / 8;
-/** the drop over a path, to 1/8″ */
-export const dropOver = (pathIn: number) => eighth((pathIn / 120) * FALL_IN_PER_10FT);
 
 const water = (r: DrawnRun) => r.attrs.install !== false;
 const okOf = (d: Pick<Drawing, "runs" | "downspouts">): Set<string> => {
@@ -202,8 +206,8 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   return { pathIn: Math.round(best.pathIn), runId: best.runId };
 }
 
-/** every hint of the drawing, «Всё верно» ones left out (`kept: true` — only those, for the sheet's folded group «Отмечено
- *  верным»); `runPerDsFt` — the company's setting (40 by default) */
+/** every hint of the drawing, «Оставить так» ones left out (`kept: true` — only those, for the sheet's folded group «Оставлено
+ *  так»); `runPerDsFt` — the company's setting (40 by default) */
 export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, kept = false): DrawingHint[] {
   const ok = okOf(d);
   const out: DrawingHint[] = [];
@@ -243,24 +247,30 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
     const head = [...ids].sort()[0]!;
     // #4197: a downspout that only comes off («Только снять») drains nothing — the engine drops it (`goneDs`)
     const path = waterPath(chain, d.downspouts.filter((x) => x.install !== false));
+    const own = chain.reduce((s, r) => s + runLengthIn(r), 0);
     if (!path) {
-      out.push({ code: "no_ds", key: `no_ds:${head}`, holder: head, runIds: ids, lengthIn: chain.reduce((s, r) => s + runLengthIn(r), 0) });
-    } else if (path.pathIn > runPerDsFt * 12) {
-      // the path in 10-ft steps is part of the place: a path that grew is a new place, its hint comes back (review 79-1 №3)
-      out.push({ code: "far_ds", key: `far_ds:${head}:${Math.floor(path.pathIn / 120)}`, holder: head, runIds: [path.runId, ...ids.filter((i) => i !== path.runId)], lengthIn: path.pathIn, dropIn: dropOver(path.pathIn) });
-    } else if (inflow[ci]! > 0 && runPerDsFt > 0) {
+      out.push({ code: "no_ds", key: `no_ds:${head}`, holder: head, runIds: ids, lengthIn: own });
+      return;
+    }
+    const sp = runPerDsFt * 12;
+    const set = new Set(ids);
+    const have = d.downspouts.filter((x) => set.has(x.runId) && x.install !== false).length;
+    const need = dsNeed(own, sp);
+    const far = sp > 0 && path.pathIn > sp;
+    // the path in 10-ft steps is part of the place: a path that grew is a new place, its hint comes back (review 79-1 №3)
+    const farKey = `far_ds:${head}:${Math.floor(path.pathIn / 120)}`;
+    // a line short of downspouts whose long path the contractor had already left as it is (before #5149) is not asked about again
+    if (have < need && !(far && ok.has(farKey))) {
+      out.push({ code: "ds_short", key: `ds_short:${head}:${need}`, holder: head, runIds: ids, lengthIn: own, have, need });
+    } else if (far) {
+      out.push({ code: "far_ds", key: farKey, holder: head, runIds: [path.runId, ...ids.filter((i) => i !== path.runId)], lengthIn: path.pathIn, limitIn: sp });
+    } else if (inflow[ci]! > 0 && sp > 0) {
       // #4221: the water from above wants more downspouts here — said, never put by itself (founder 12.12)
-      const own = chain.reduce((s, r) => s + runLengthIn(r), 0);
-      const sp = runPerDsFt * 12;
-      const set = new Set(ids);
-      const have = d.downspouts.filter((x) => set.has(x.runId) && x.install !== false).length;
-      const need = Math.ceil((own + inflow[ci]!) / sp);
-      // the program's chain short by its own length: the canvas's «Не хватает downspout» (`shortChains`) says it — one word a chain
-      const shortOwn = chain.some((r) => r.attrs.dsAuto) && have < Math.ceil(own / sp);
-      if (have < need && !shortOwn) {
+      const wants = dsNeed(own + inflow[ci]!, sp);
+      if (have < wants) {
         // the gutters the water falls on first: the place the row shows and the chip «Поставить downspout» stands under
         const below = new Set(d.downspouts.filter((x) => x.outletOnly && x.install !== false && !set.has(x.runId)).map((x) => runBelowId(d, x)).filter((id): id is string => !!id && set.has(id)));
-        out.push({ code: "ds_load", key: `ds_load:${head}:${need}`, holder: head, runIds: [...ids.filter((i) => below.has(i)), ...ids.filter((i) => !below.has(i))], have, need });
+        out.push({ code: "ds_load", key: `ds_load:${head}:${wants}`, holder: head, runIds: [...ids.filter((i) => below.has(i)), ...ids.filter((i) => !below.has(i))], have, need: wants });
       }
     }
   });
@@ -340,11 +350,11 @@ function mixedHints(d: Pick<Drawing, "runs" | "downspouts">): DrawingHint[] {
   return out;
 }
 
-/** what «Всё верно» keeps: a hint, or the canvas's warning of a chain short of downspouts (#4028, `ShortChain`) */
+/** what «Оставить так» keeps: a hint, or the canvas's warning of a chain short of downspouts (#4028, `ShortChain`) */
 export type OkPlace = Pick<DrawingHint, "key" | "holder" | "downspoutId">;
 
 /**
- * «Всё верно»: the hint's key kept on the gutter (or the downspout) it names — the drawing carries it (rule 16: a new optional
+ * «Оставить так»: the hint's key kept on the gutter (or the downspout) it names — the drawing carries it (rule 16: a new optional
  * field; an old phone copies the run whole and keeps it). On the hint's `holder` (the chain's head); a downspout off every gutter
  * keeps it itself.
  */

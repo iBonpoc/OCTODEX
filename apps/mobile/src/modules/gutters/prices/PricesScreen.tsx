@@ -99,7 +99,7 @@ export default function GutterPricesScreen() {
     // #4364: how many, which prices and where they are now — the banner that asked is gone (DS §13.2)
     toast.show(madeText(t, madeSummary(fresh), "list", store.online), withAfter(undo, () => fresh.forEach((it) => made.current.delete(it.id))));
   };
-  // #4364: the rows priced by a sample — «Поставить цены» opens the first one's price (the next press, the next one); «Всё верно» keeps
+  // #4364: the rows priced by a sample — «Поставить цены» opens the first one's price (the next press, the next one); «Оставить так» keeps
   // them as they are (module settings `samplesOk`; a new sample asks again)
   const samples = useMemo(() => {
     const kept = samplesKept(raw);
@@ -112,8 +112,8 @@ export default function GutterPricesScreen() {
     if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
     setQuickAt({ id: it.id, series: true });
   };
-  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
-  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Оставить так»), its whole price group */
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Оставить так»), its whole price group */
   const keepIds = (ids: string[]) => {
     const undo = store.saveModuleSettings("gutters", withSamplesKept(raw, ids));
     if (undo) toast.show(store.online ? t(k("samplesOkDone")) : t("offline.queued"), undo);

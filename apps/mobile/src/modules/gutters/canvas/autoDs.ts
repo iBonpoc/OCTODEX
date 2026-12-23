@@ -6,7 +6,8 @@
  * A chain wants ⌈length ÷ spacing⌉ downspouts (spacing = the company's «runPerDsFt», 40 ft by default: one downspout on a very long
  * straight gutter overflows), less the ones the user put by hand. The ones put here carry `auto` and are the program's: whenever a
  * chain is touched (a gutter drawn, joined, split, deleted, moved, its length typed) its automatic downspouts are put again where
- * they belong — the free end, 12″ in — so they never stand where the line was before; one that already stands at a free end stays.
+ * they belong — `dsPlaces.ts`: the free ends, round a house the corners — so they never stand where the line was before; one that already
+ * stands at a free end stays. How MANY is this rule alone; the water's path only says WHERE (#5149).
  * A downspout taken off by hand is COUNTED on its gutter (and the counts are zeroed when two chains are joined: the new chain is another) (`attrs.dsAutoOff`, a number): the chain wants that many less. The program
  * puts no downspout out of the drawing just because there is no place for it: it takes one off only when the chain wants fewer (it was
  * made shorter, joined, split), the one nearest the middle first.
@@ -15,9 +16,11 @@
  * (written here, in the attrs an old phone copies whole); a measurement from before this feature gets none by an edit — only by the
  * explicit «Расставить водостоки» (`force`). Pure functions: the same drawing back when nothing changes.
  */
+import { dsNeed, PUT_CODES, waterPath, type DrawingHint } from "./checks";
+import { freeEnds, moveDownspouts, placesFor, type Slot } from "./dsPlaces";
 import { addDownspout } from "./edit";
 import { inflowByChain } from "./water";
-import { isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun } from "../geometry";
+import { isOpenEnd, pointOn, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun } from "../geometry";
 import type { Choices } from "../settings";
 
 /** a chain: the gutters that meet end to end (a join the user split with «Разъединить угол» breaks it) */
@@ -82,56 +85,20 @@ function touched(before: Drawing, after: Drawing): Set<string> {
   return out;
 }
 
-/** a free end: no other gutter's end meets it (or the join was split) */
-function freeEnds(d: Drawing, r: DrawnRun): (0 | 1)[] {
-  return ([0, 1] as const).filter((e) => {
-    const p = e ? r.b : r.a;
-    return isOpenEnd(r, e) || !d.runs.some((o) => o.id !== r.id && putUp(o.attrs) && sameStory(o, r) && [o.a, o.b].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1));
-  });
+/** a downspout made by the one way of the canvas (`addDownspout`: size by the gutter, its colour), on ITS gutter — never on another storey's
+ *  gutter that lies over it in the plan (#5149) */
+function putOn(d: Drawing, sl: Slot, o: AutoDsOptions): DrawnDownspout {
+  const id = o.newId();
+  const r = d.runs.find((x) => x.id === sl.runId)!;
+  const s = addDownspout(d, id, pointOn(r, sl.atIn), Infinity, o.attrs, o.ch, { runId: r.id }).downspouts.find((x) => x.id === id)!;
+  return { ...s, atIn: sl.atIn };
 }
 
 /** does the program manage this drawing? (it was empty when the first line came, or a gutter says so) */
 export const autoManaged = (before: Drawing | undefined): boolean => !before || before.runs.length === 0 || before.runs.some((r) => r.attrs.dsAuto);
 
-type Slot = { runId: string; atIn: number };
 /** how many automatic downspouts of this gutter the user took off */
 const offOf = (r: DrawnRun): number => Number(r.attrs.dsAutoOff) || 0;
-
-/** where `want` automatic downspouts of a chain stand: the free ends first (the last drawn gutter's end first), then evenly along the longest gutters */
-function slotsFor(d: Drawing, runs: DrawnRun[], want: number, edgeIn: number, manual: DrawnDownspout[]): Slot[] {
-  const slots: Slot[] = [];
-  for (const r of [...runs].reverse()) {
-    const L = runLengthIn(r);
-    const free = freeEnds(d, r);
-    const edge = L < 2 * edgeIn ? Math.round(L / 2) : edgeIn;
-    for (const e of [1, 0] as const) if (free.includes(e)) slots.push({ runId: r.id, atIn: e ? L - edge : edge });
-  }
-  const near = (s: Slot) => manual.some((m) => m.runId === s.runId && Math.abs(m.atIn - s.atIn) < 2 * edgeIn);
-  const out = slots.filter((s) => !near(s)).slice(0, want);
-  let extra = want - out.length;
-  if (extra > 0 && runs.length) {
-    // the rest evenly: each extra goes to the gutter with the most length per downspout, at the middles of its parts
-    const count = new Map(runs.map((r) => [r.id, 0]));
-    for (const s of out) count.set(s.runId, (count.get(s.runId) ?? 0) + 1);
-    const add = new Map<string, number>();
-    while (extra-- > 0) {
-      const best = runs.reduce((a, b) => (runLengthIn(b) / ((count.get(b.id) ?? 0) + 1) > runLengthIn(a) / ((count.get(a.id) ?? 0) + 1) ? b : a));
-      count.set(best.id, (count.get(best.id) ?? 0) + 1);
-      add.set(best.id, (add.get(best.id) ?? 0) + 1);
-    }
-    for (const r of runs) {
-      const c = add.get(r.id) ?? 0;
-      const L = runLengthIn(r);
-      for (let j = 0; j < c; j++) {
-        // evenly along the gutter: the middles of its c + 1 parts (one extra — the middle)
-        const pos = Math.round((L * (j + 1)) / (c + 1));
-        const s = { runId: r.id, atIn: Math.min(L, Math.max(0, pos)) };
-        if (!near(s)) out.push(s);
-      }
-    }
-  }
-  return out;
-}
 
 /** does an automatic downspout stand where one belongs — `edgeIn` from a FREE end of its gutter (a short gutter: its middle)? Such a one is not moved */
 function atFreeEnd(d: Drawing, s: DrawnDownspout, edgeIn: number): boolean {
@@ -175,40 +142,37 @@ export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, f
     const manual = here.filter((s) => !s.auto);
     const autos = here.filter((s) => s.auto);
     const removed = runs.reduce((n, r) => n + offOf(r), 0);
-    const want = Math.max(0, Math.ceil(total / o.spacingIn) - manual.length - removed);
-    const slots = slotsFor(next, runs, want, o.edgeIn, manual);
+    const want = Math.max(0, dsNeed(total, o.spacingIn) - manual.length - removed);
+    const slots = placesFor(next, runs, want, o, manual);
     const onSlot = (s: DrawnDownspout) => slots.some((sl) => sl.runId === s.runId && Math.abs(sl.atIn - s.atIn) <= 1);
-    const settled = autos.filter((s) => onSlot(s) || atFreeEnd(next, s, o.edgeIn));
-    const loose = autos.filter((s) => !settled.includes(s));
-    // taken off: only the excess over what the chain wants; the loose ones first (farthest from a free end), then the settled
-    const edgeDist = (s: DrawnDownspout) => { const r = next.runs.find((x) => x.id === s.runId)!; const L = runLengthIn(r); return Math.min(...freeEnds(next, r).map((e) => (e ? L - s.atIn : s.atIn)), Infinity); };
-    const far = (a: DrawnDownspout, b: DrawnDownspout) => edgeDist(b) - edgeDist(a);
-    let excess = Math.max(0, autos.length - want);
-    const drop = new Set<string>();
-    for (const s of [...loose].sort(far)) if (excess > 0) { drop.add(s.id); excess--; }
-    for (const s of [...settled].sort(far)) if (excess > 0) { drop.add(s.id); excess--; }
-    const keepSettled = settled.filter((s) => !drop.has(s.id));
-    const keepLoose = loose.filter((s) => !drop.has(s.id));
-    // the places still lacking: not near one that stays
-    const taken = (sl: Slot) => keepSettled.some((s) => s.runId === sl.runId && Math.abs(s.atIn - sl.atIn) < 2 * o.edgeIn);
-    const open = slots.filter((sl) => !taken(sl));
-    const placed: DrawnDownspout[] = [...keepSettled];
-    for (const s of keepLoose) {
-      const sl = open.shift();
-      placed.push(sl ? { ...s, runId: sl.runId, atIn: sl.atIn } : s); // no place: it stays where it is, never taken off for that
-    }
-    for (let need = want - placed.length; need > 0 && open.length; need--) {
-      const sl = open.shift()!;
-      const r = next.runs.find((x) => x.id === sl.runId)!;
-      const L = runLengthIn(r);
-      const t = L > 0 ? sl.atIn / L : 0;
-      const p: [number, number] = [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
-      const id = o.newId();
-      const added = addDownspout(next, id, p, 1.5, o.attrs, o.ch);
-      const s = added.downspouts.find((x) => x.id === id);
-      if (!s || s.runId !== sl.runId) { need++; continue; }
-      placed.push({ ...s, atIn: sl.atIn, auto: true });
-    }
+    // the ones that stand right stay; when the water still runs too far with a downspout left at its old free end, only the places count
+    const lay = (stays: (s: DrawnDownspout) => boolean): DrawnDownspout[] => {
+      const settled = autos.filter(stays);
+      const loose = autos.filter((s) => !settled.includes(s));
+      // taken off: only the excess over what the chain wants; the loose ones first (farthest from a free end), then the settled
+      const edgeDist = (s: DrawnDownspout) => { const r = next.runs.find((x) => x.id === s.runId)!; const L = runLengthIn(r); return Math.min(...freeEnds(next, r).map((e) => (e ? L - s.atIn : s.atIn)), Infinity); };
+      const far = (a: DrawnDownspout, b: DrawnDownspout) => edgeDist(b) - edgeDist(a);
+      let excess = Math.max(0, autos.length - want);
+      const drop = new Set<string>();
+      for (const s of [...loose].sort(far)) if (excess > 0) { drop.add(s.id); excess--; }
+      for (const s of [...settled].sort(far)) if (excess > 0) { drop.add(s.id); excess--; }
+      const keepSettled = settled.filter((s) => !drop.has(s.id));
+      const keepLoose = loose.filter((s) => !drop.has(s.id));
+      // the places still lacking: not near one that stays
+      const taken = (sl: Slot) => keepSettled.some((s) => s.runId === sl.runId && Math.abs(s.atIn - sl.atIn) < 2 * o.edgeIn);
+      const open = slots.filter((sl) => !taken(sl));
+      const placed: DrawnDownspout[] = [...keepSettled];
+      for (const s of keepLoose) {
+        const sl = open.shift();
+        placed.push(sl ? { ...s, runId: sl.runId, atIn: sl.atIn } : s); // no place: it stays where it is, never taken off for that
+      }
+      for (let need = want - placed.length; need > 0 && open.length; need--) placed.push({ ...putOn(next, open.shift()!, o), auto: true });
+      return placed;
+    };
+    let placed = lay((s) => onSlot(s) || atFreeEnd(next, s, o.edgeIn));
+    const enough = placed.length + manual.length >= dsNeed(own, o.spacingIn);
+    const tooFar = (list: readonly Slot[]) => (waterPath(runs, [...manual, ...list])?.pathIn ?? 0) > o.spacingIn;
+    if (enough && tooFar(placed)) { const again = lay(onSlot); if (!tooFar(again)) placed = again; }
     const keep = next.downspouts.filter((s) => !(set.has(s.runId) && s.auto && putUp(s)));
     const same = placed.length === autos.length && placed.every((s) => autos.some((a) => a === s));
     // every gutter of the chain says «the program manages this» (written in attrs: an old phone copies them whole)
@@ -256,16 +220,10 @@ export function loadChain(d: Drawing, runIds: readonly string[], o: AutoDsOption
   }
   const inflow = inflowByChain(d, all)[all.indexOf(ids)] ?? 0;
   const here = d.downspouts.filter((s) => chain.has(s.runId) && putUp(s));
-  const want = Math.ceil((runs.reduce((n, r) => n + runLengthIn(r), 0) + inflow) / o.spacingIn) - here.length;
+  const want = dsNeed(runs.reduce((n, r) => n + runLengthIn(r), 0) + inflow, o.spacingIn) - here.length;
   let next = d;
-  for (const sl of want > 0 ? slotsFor(d, runs, want, o.edgeIn, here) : []) {
-    const r = next.runs.find((x) => x.id === sl.runId)!;
-    const L = runLengthIn(r);
-    const t = L > 0 ? sl.atIn / L : 0;
-    const id = o.newId();
-    const added = addDownspout(next, id, [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t], 1.5, o.attrs, o.ch);
-    const s = added.downspouts.find((x) => x.id === id);
-    if (s && s.runId === sl.runId) next = { ...added, downspouts: added.downspouts.map((x) => (x.id === id ? { ...x, atIn: sl.atIn } : x)) };
+  for (const sl of want > 0 ? placesFor(d, runs, want, o, here) : []) {
+    next = { ...next, downspouts: [...next.downspouts, putOn(next, sl, o)] };
   }
   return next;
 }
@@ -285,7 +243,7 @@ export function shortChains(d: Drawing, spacingIn: number): ShortChain[] {
     if (!runs.some((r) => r.attrs.dsAuto)) continue;
     const total = runs.reduce((n, r) => n + runLengthIn(r), 0);
     if (total <= 0) continue;
-    const need = Math.ceil(total / spacingIn);
+    const need = dsNeed(total, spacingIn);
     const have = d.downspouts.filter((s) => set.has(s.runId) && putUp(s)).length;
     const holder = [...ids].sort()[0]!;
     const key = `ds_short:${holder}:${need}`;
@@ -305,9 +263,8 @@ export function refillChain(d: Drawing, runIds: readonly string[], o: AutoDsOpti
   const cleared: Drawing = d.runs.some((r) => set.has(r.id) && offOf(r))
     ? { ...d, runs: d.runs.map((r) => { if (!set.has(r.id) || !offOf(r)) return r; const { dsAutoOff: _o, ...rest } = r.attrs; return { ...r, attrs: rest }; }) }
     : d;
-  // every chain as the rule wants it (`force`): the other chains keep theirs — their counts of the removed ones still stand, and the
-  // downspouts that stand where they belong are not moved
-  return autoDownspouts(cleared, o, undefined, true);
+  // these chains as the rule wants them (`force`); the rest of the drawing is not touched (#5149: nothing moves that was not asked for)
+  return autoDownspouts(cleared, o, undefined, true, set);
 }
 
 /**
@@ -315,10 +272,18 @@ export function refillChain(d: Drawing, runIds: readonly string[], o: AutoDsOpti
  * downspout at all may be an automatic one whose downspouts were taken off by hand (counted, `dsAutoOff`): asked to put them, it forgets those
  * (as «Поставить водосток» of the banner, `refillChain`) — else the rule wants none and nothing is put (code-review #4874). Then `loadChain`.
  */
-export function putForHint(d: Drawing, hint: { code: string; runIds: readonly string[] }, o: AutoDsOptions): Drawing {
+export function putForHint(d: Drawing, hint: Pick<DrawingHint, "code" | "runIds">, o: AutoDsOptions): Drawing {
   const set = new Set(hint.runIds);
-  const cleared: Drawing = hint.code === "no_ds" && d.runs.some((r) => set.has(r.id) && offOf(r))
+  const cleared: Drawing = (hint.code === "no_ds" || hint.code === "ds_short") && d.runs.some((r) => set.has(r.id) && offOf(r))
     ? { ...d, runs: d.runs.map((r) => { if (!set.has(r.id) || !offOf(r)) return r; const { dsAutoOff: _o, ...rest } = r.attrs; return { ...r, attrs: rest }; }) }
     : d;
+  // a line short by its own length: its own length only (the water from above is «Воды больше», asked for on its own)
+  if (hint.code === "ds_short" && cleared.runs.some((r) => set.has(r.id) && r.attrs.dsAuto)) return autoDownspouts(cleared, o, undefined, true, set);
   return loadChain(cleared, hint.runIds, o);
+}
+
+/** the fix of a finding, one press under the picked gutter: put the lacking downspouts, or move the one that stands badly (#5149) */
+export function fixHint(d: Drawing, hint: Pick<DrawingHint, "code" | "runIds">, o: AutoDsOptions): Drawing {
+  if (hint.code === "far_ds") return moveDownspouts(d, hint.runIds, o);
+  return PUT_CODES.has(hint.code) ? putForHint(d, hint, o) : d;
 }

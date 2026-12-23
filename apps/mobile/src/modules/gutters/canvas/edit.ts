@@ -822,9 +822,15 @@ const closeEnd = (r: DrawnRun, end: 0 | 1): DrawnRun => {
 /** the drawing as the finger sees it: with the downspouts layer off the downspouts are not there to pick, move or tap (#930 review) */
 export const withoutDs = (d: Drawing, hidden: boolean): Drawing => (hidden && d.downspouts.length ? { ...d, downspouts: [] } : d);
 
-/** a downspout on the nearest line under the finger (none if no line is near) */
-export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs: Omit<DrawnDownspout, "id" | "runId" | "atIn">, ch?: Choices): Drawing {
-  const n = nearestRun(d, p, tolIn);
+/**
+ * A downspout on the line under the finger (none if no line is near). #5149: two storeys over one wall lie on each other in the plan — the
+ * caller says whose it is: `runId` (the program: exactly that gutter) or `story` (the finger: the storey the canvas works on comes first;
+ * none of its lines is near — the nearest of the others, a tap on a gutter is never dead).
+ */
+export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs: Omit<DrawnDownspout, "id" | "runId" | "atIn">, ch?: Choices, on: { runId?: string; story?: number } = {}): Drawing {
+  const of = (keep: (r: DrawnRun) => boolean) => nearestRun({ runs: d.runs.filter(keep) }, p, tolIn);
+  const n = on.runId !== undefined ? of((r) => r.id === on.runId)
+    : (on.story !== undefined ? of((r) => (Number(r.attrs.story) || 1) === on.story) : null) ?? of(() => true);
   if (!n) return d;
   const r = d.runs.find((x) => x.id === n.runId)!;
   // a 6″ gutter takes a 3×4 downspout by default (founder 11.11, #767); the default 2×3 only — a size the company set itself (even 2×3) stays; 5″ is the company's size

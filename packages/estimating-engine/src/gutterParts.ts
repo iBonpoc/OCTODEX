@@ -518,6 +518,7 @@ export interface CoilBreakdown {
 }
 
 export type GutterAdvice =
+  /** a joined line (its first run's id, the whole line's length and downspouts) short of downspouts, #5149 */
   | { code: "run_long_for_downspouts"; runId: string; lengthIn: number; downspouts: number }
   | { code: "expansion_joint"; runId: string; joints: number }
   | { code: "downspout_without_run"; downspoutId: string }
@@ -1224,7 +1225,24 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   for (const r of input.runs) {
     const n = dsPerRun.get(r.id) ?? 0;
     if (n === 0 && !r.ends.some((e) => e.kind !== "cap")) advice.push({ code: "run_without_downspout", runId: r.id });
-    if (n > 0 && r.lengthIn > n * rules.maxRunPerDownspoutIn) advice.push({ code: "run_long_for_downspouts", runId: r.id, lengthIn: r.lengthIn, downspouts: n });
+  }
+  // #5149: the one rule of the number — a downspout for every started `maxRunPerDownspoutIn` of a JOINED line (the runs that share a corner; a
+  // corner is of one storey), as the drawing counts it (`checks.ts` `dsNeed`); not of each run on its own. A run ending in a straight join
+  // does not say whose end it meets — such a line's length is not known here, so nothing is said of it (the drawing's own check says)
+  const lineOf = new Map(input.runs.map((r) => [r.id, r.id]));
+  const headOf = (id: string): string => { let x = id; while (lineOf.get(x) !== x) x = lineOf.get(x)!; return x; };
+  const cornerRun = new Map<string, string>();
+  for (const r of input.runs) for (const e of r.ends) if (e.kind === "corner") {
+    const o = cornerRun.get(e.cornerId);
+    if (o === undefined) cornerRun.set(e.cornerId, r.id); else lineOf.set(headOf(r.id), headOf(o));
+  }
+  const lines = new Map<string, MeasuredRun[]>();
+  for (const r of input.runs) lines.set(headOf(r.id), [...(lines.get(headOf(r.id)) ?? []), r]);
+  for (const line of lines.values()) {
+    if (line.some((r) => r.ends.some((e) => e.kind === "join"))) continue;
+    const lengthIn = line.reduce((s, r) => s + r.lengthIn, 0);
+    const have = line.reduce((s, r) => s + (dsPerRun.get(r.id) ?? 0), 0);
+    if (have > 0 && have < Math.ceil(lengthIn / rules.maxRunPerDownspoutIn)) advice.push({ code: "run_long_for_downspouts", runId: line[0]!.id, lengthIn, downspouts: have });
   }
 
   // purchase: gutter stock with corner allowance and waste, whole feet (seamless coil) or sections.

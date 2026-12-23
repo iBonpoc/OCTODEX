@@ -84,7 +84,7 @@ describe("unit:gutterOutletNowhere — the drawing's check (С25–С27)", () =>
     const typed: Drawing = { ...d, runs: [{ ...d.runs[0]!, lengthIn: 180 }, d.runs[1]!] };
     expect(codes(typed)).toEqual(["outlet_nowhere"]);
   });
-  it("С27: «Всё верно» keeps it on the outlet; moved to another gutter — a new place, the hint is back; «Вернуть» — back", () => {
+  it("С27: «Оставить так» keeps it on the outlet; moved to another gutter — a new place, the hint is back; «Вернуть» — back", () => {
     const d: Drawing = { runs: [run("r1", [0, 0], [360, 0]), run("r2", [0, 200], [360, 200])], downspouts: [ds("p", "r1", 0), ds("q", "r2", 0), outlet("o1", "r1", 240)] };
     const h = drawingChecks(d)[0]!;
     const kept = markOk(d, h);

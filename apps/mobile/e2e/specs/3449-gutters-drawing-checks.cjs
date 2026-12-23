@@ -3,15 +3,15 @@
  * - С1: two gutters of 30 ft, a downspout on the first only → in the summary plate «Проверить 1» (warn icon and word, one plate of
  *   two rows), nothing popped up;
  * - the row opens «Проверка чертежа»; a press on «Gutter 2 · 30′» closes it and picks that gutter;
- * - С5: «Всё верно» (#4163: the row's word step on every view; a native phone also a swipe) → in «Отмечено верным»; «Вернуть» on the toast brings it
+ * - С5: «Оставить так» (#4163: the row's word step on every view; a native phone also a swipe) → in «Оставлено так»; «Вернуть» on the toast brings it
  *   back; kept again — after a reload it stays kept (the drawing carries it), «Показать снова» brings it back;
  * - the measurement's review: «Проверка чертежа: 1», the finding, «Показать» → the canvas with the sheet open.
  * - #3459 PR2b (spec 79 §5.4): the demo's price list has no Gutters items, so «Проверить» counts one more — the price item: С8 its
- *   group «Цены» (no «Всё верно»), a press opens the module's prices and «Назад» comes back to the same drawing; С9 the technician
+ *   group «Цены» (no «Оставить так»), a press opens the module's prices and «Назад» comes back to the same drawing; С9 the technician
  *   has no price item.
  * - #4149: the finding's title is never cut (it wraps whole).
  * - С12, С13 (#4177): a corner of two kinds — its hint first, both kinds, both gutters, what the estimate counts; a press picks the gutter.
- * - #4163: the line over the list says what a press on a row does; «Всё верно» is the row's word step (under the words on 390, at the
+ * - #4163: the line over the list says what a press on a row does; «Оставить так» is the row's word step (under the words on 390, at the
  *   right end from 820) — no «›» beside it.
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
  */
@@ -65,20 +65,20 @@ exports.run = async (h) => {
   await openSheet();
   await row.waitFor({ timeout: 5000 });
   h.expect(/Нет downspout/.test(await row.innerText()) && /Gutter 2 · 30′/.test(await row.innerText()), "the finding and where it is");
-  // #4149 (#4028): the finding is never cut — on 390 beside «Всё верно» it wraps whole, no «…»
+  // #4149 (#4028): the finding is never cut — on 390 beside «Оставить так» it wraps whole, no «…»
   const cut = await row.evaluate((el) => [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && /Нет downspout/.test(d.textContent || "")).some((d) => d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1));
   h.expect(!cut, "the finding is whole, not cut with «…» (#4149)");
   await h.shot("sheet");
   // С11 #4163 (founder 10.12: «есть кнопка „так задумано“, а есть стрелочка… что она делает?»): the line over the list says what a press does;
-  // the word step «Всё верно» stands under the row's words (a phone) or at its right end (820/1280) — no «›» beside it (DS §5.5)
+  // the word step «Оставить так» stands under the row's words (a phone) or at its right end (820/1280) — no «›» beside it (DS §5.5)
   h.expect(/Нажмите на подсказку — покажем место на чертеже/.test(await tid("draw-checks-sheet").innerText()), "#4163: the line over the list says what the press does");
   const okBtn = tid(`draw-check-ok-${HINT}`);
-  h.expect((await okBtn.count()) === 1 && (await okBtn.innerText()).trim() === "Всё верно", "#4163: the word step «Всё верно», seen without a swipe");
+  h.expect((await okBtn.count()) === 1 && (await okBtn.innerText()).trim() === "Оставить так", "#4163: the word step «Оставить так», seen without a swipe");
   {
     const rb = await row.boundingBox();
     const ob = await okBtn.boundingBox();
-    if (h.layout.width < 600) h.expect(ob.y >= rb.y + rb.height - 1, `#4163 390: «Всё верно» under the row's words (${ob.y} vs ${rb.y + rb.height})`);
-    else h.expect(ob.x > rb.x + rb.width / 2, "#4163 820/1280: «Всё верно» at the row's right end");
+    if (h.layout.width < 600) h.expect(ob.y >= rb.y + rb.height - 1, `#4163 390: «Оставить так» under the row's words (${ob.y} vs ${rb.y + rb.height})`);
+    else h.expect(ob.x > rb.x + rb.width / 2, "#4163 820/1280: «Оставить так» at the row's right end");
   }
   // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the drawing moved far off by the wheel (#4058: the wheel pans) — the press
   // on the row brings the place back into sight
@@ -110,10 +110,10 @@ exports.run = async (h) => {
   }), surf, { timeout: 5000 }).then(() => true, () => false);
   h.expect(back, "#4162 the press on the hint brought its gutter into sight");
 
-  // С5: «Всё верно» → the folded group; «Вернуть» on the toast brings it back at once
+  // С5: «Оставить так» → the folded group; «Вернуть» on the toast brings it back at once
   await openSheet();
   await tid(`draw-check-ok-${HINT}`).click();
-  await tid("draw-checks-kept").filter({ hasText: /Отмечено верным/ }).waitFor({ timeout: 5000 });
+  await tid("draw-checks-kept").filter({ hasText: /Оставлено так/ }).waitFor({ timeout: 5000 });
   // #4251: nothing left to check — «Всё в порядке» as a fact (the ok sign and the word), no «Нажмите на подсказку…» over it
   await tid("draw-check-none").filter({ hasText: "Всё в порядке" }).waitFor({ timeout: 5000 });
   h.expect((await tid("draw-check-none-icon").count()) === 1, "#4251 «Всё в порядке» has its ok sign");

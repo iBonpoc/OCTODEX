@@ -218,6 +218,23 @@ describe("advice (hints, never blocks)", () => {
   });
 });
 
+describe("#5149 — «run_long_for_downspouts» counts the joined line: one for every started 40 ft, exactly 40 ft is one", () => {
+  const long = (runs: MeasuredRun[], on: string[]) => computeGutterParts({ runs, corners: [], downspouts: on.map((runId, i) => ds({ id: `d${i}`, runId })) }).advice.filter((a) => a.code === "run_long_for_downspouts");
+  const cap = { kind: "cap" } as const, c1 = { kind: "corner", cornerId: "c1" } as const;
+  it("40′ — one is enough; 40′ 1″ — two", () => {
+    expect(long([run({ id: "1", lengthIn: 480 })], ["1"])).toEqual([]);
+    expect(long([run({ id: "1", lengthIn: 481 })], ["1"])).toEqual([{ code: "run_long_for_downspouts", runId: "1", lengthIn: 481, downspouts: 1 }]);
+  });
+  it("an L of 54′ + 60′ wants 3 as one line, wherever they stand on it", () => {
+    const L = [run({ id: "1", lengthIn: 648, ends: [cap, c1] }), run({ id: "2", lengthIn: 720, ends: [c1, cap] })];
+    expect(long(L, ["1", "2", "2"])).toEqual([]);
+    expect(long(L, ["1", "2"])).toEqual([{ code: "run_long_for_downspouts", runId: "1", lengthIn: 1368, downspouts: 2 }]);
+  });
+  it("a run ending in a straight join: its neighbour is not known — nothing is said", () => {
+    expect(long([run({ id: "1", lengthIn: 900, ends: [cap, { kind: "join" }] })], ["1"])).toEqual([]);
+  });
+});
+
 describe("sizing (spec П4, worked example 1,800 sq ft, 6/12, Los Angeles)", () => {
   it("pitch factors", () => {
     expect(["2", "4", "6", "10", "12"].map((r) => pitchFactor(r).toString())).toEqual(["1", "1.05", "1.1", "1.2", "1.3"]);
