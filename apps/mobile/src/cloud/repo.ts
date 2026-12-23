@@ -14,9 +14,9 @@ import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type Catal
 import type { DbRole } from "./auth";
 import { supabase } from "./client";
 import { legacyForEstimate } from "./legacyTotals";
-import { sumCents, visitPayment } from "@octo/estimating-engine";
+import { sumCents } from "@octo/estimating-engine";
+import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
-import { isContractKind } from "@/features/contractInvoice";
 import { posFromRows } from "@/features/purchaseOrderRows";
 import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
@@ -405,7 +405,14 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     every<Row>("credit_notes", CREDIT_NOTE_COLS).catch(orNoTable),
     pages<Row>(() => supabase.from("credit_applications").select(CREDIT_APPLICATION_COLS).eq("company_id", companyId).is("voided_at", null), byId).catch(orNoTable),
   ]);
-  const coBilled = new Set(coRows.filter((r) => r.status === "approved" && r.billed_invoice_id).map((r) => s(r.billed_invoice_id)));
+  // #5095: a tech reads no credit note and no payment taken by others — the server gives the ready sums of his jobs («К оплате» on a
+  // visit). A server before the migration has no function (PGRST202): counted from what the phone has, as before
+  const dueRows: VisitDueRow[] | null = mems.find((m) => m.user_id === userId)?.role !== "tech" ? null
+    : await Promise.resolve(supabase.rpc("visit_dues", { p_company_id: companyId })).then((r) => {
+        if (r.error?.code === "PGRST202") return null;
+        if (r.error) throw r.error;
+        return ((r.data ?? []) as Row[]).map((x) => ({ job_id: s(x.job_id), invoice_id: x.invoice_id ? s(x.invoice_id) : null, amount_cents: n(x.amount_cents) }));
+      });
   // the office's costs of the lines (change_order_line_costs, only who sees costs — RLS): never lost on the phone, so a save
   // of the editor sends them back as they are (review of PR-B п.13)
   const coCosts = coRows.length
@@ -576,8 +583,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   for (const c of clientContacts) if (c.email && (c.is_primary || !primaryEmail.has(s(c.customer_id)))) primaryEmail.set(s(c.customer_id), s(c.email));
 
   const jobById = new Map(jobs.map((j) => [s(j.id), j]));
-  const paidVisit = new Map<string, Row>();
-  for (const p of payments) if (p.visit_id && ["succeeded", "partially_refunded"].includes(s(p.status))) paidVisit.set(s(p.visit_id), p);
+  const paidVisit = visitMoneyOf(payments);
   // everyone on a visit (wave П3a); the first one is techId for the screens that show one name
   const assignee = new Map<string, string[]>();
   // by the time they were put on: the first one stays the first between loads
@@ -596,8 +602,6 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   };
 
   const toVisit = (v: Row): Visit => {
-      const job = jobById.get(s(v.job_id));
-      const pay = paidVisit.get(s(v.id));
       const start = s(v.starts_at) || s(v.created_at);
       const dur = v.ends_at && v.starts_at ? Math.round((new Date(s(v.ends_at)).getTime() - new Date(s(v.starts_at)).getTime()) / 60000) : 60;
       return {
@@ -631,21 +635,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
             // #1080: the file is in the cloud (another phone shows it) or not yet (not asked); a server without the column — not known
             ...inCloudOf(f),
           })),
-        // what a payment on this visit takes — the server's rule (record_visit_payment, #757 A-17): the final invoice's
-        // balance, or what is not yet billed (a deposit off); not the whole contract. Sent invoices only, as the server and the
-        // invoice list read them (a draft is not billed)
-        // #3131 (S12d): the invoice an approved change order made takes the payment when the final is paid in full
-        amountDueCents: job
-          ? visitPayment(n(job.contract_total_cents), invoices.filter((i) => i.job_id === job.id && i.status === "sent" && isContractKind(typeof i.kind === "string" ? i.kind : undefined))
-              .sort((x, y) => s(x.created_at).localeCompare(s(y.created_at)) || s(x.id).localeCompare(s(y.id)))
-              .map((i) => ({ kind: s(i.kind), totalCents: n(i.total_cents), paidCents: n(i.paid_cents), ...(coBilled.has(s(i.id)) ? { changeOrder: true } : {}) })),
-              undefined,
-              // #3867 (review К1 п.2): the job's credit notes bill it back
-              sumCents(cnRows.filter((r) => r.job_id === job.id).map((r) => n(r.amount_cents)))).amountCents
-          : 0,
+        amountDueCents: 0, // counted at the end, by the one rule (features/visitDue.ts)
         signature: (v.signature_svg as string | null) ?? undefined,
         closed: v.status === "completed" || v.status === "no_show" || undefined,
-        payment: pay ? { method: paymentMethodFromDb(s(pay.method)), amountCents: n(pay.amount_cents), at: s(pay.received_at) } : undefined,
+        payment: paidVisit.get(s(v.id)),
       };
   };
   const placed = visits.filter((v) => v.job_id || v.property_id);
@@ -903,7 +896,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     ...receiptOf(x.receipt_file_id),
   }));
 
-  return {
+  const db: DB = {
     me: userId,
     members,
     sources: sources
@@ -1077,6 +1070,9 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       };
     }),
   };
+  const due = withVisitDues(db, dueRows);
+  const withDue = <V extends Visit>(v: V): V => ({ ...v, amountDueCents: visitDueCents(due, v) });
+  return { ...due, visits: due.visits.map(withDue), cancelledVisits: due.cancelledVisits?.map(withDue) };
 }
 
 /** memberships «deleted» → people kept only so old records find them (S22): out of every picker (`pending`), off the team */
@@ -1086,6 +1082,21 @@ export function pushPrefsFromRows(rows: readonly Row[]): PushPrefs {
   for (const r of rows) {
     const k = s(r.kind) as PushGroup;
     if (PUSH_GROUPS.includes(k) && typeof r.enabled === "boolean") out[k] = r.enabled;
+  }
+  return out;
+}
+
+/** #5089: the money taken on each visit — all its payments together (one per invoice, the same way of all), not the last one */
+export function visitMoneyOf(rows: readonly Row[]): Map<string, NonNullable<Visit["payment"]>> {
+  const out = new Map<string, NonNullable<Visit["payment"]>>();
+  for (const p of rows) {
+    if (!p.visit_id || !["succeeded", "partially_refunded"].includes(s(p.status))) continue;
+    const before = out.get(s(p.visit_id));
+    const label = typeof p.method_label === "string" ? p.method_label.trim() : "";
+    out.set(s(p.visit_id), {
+      method: paymentMethodFromDb(s(p.method)), ...(label ? { methodLabel: label } : {}),
+      amountCents: sumCents([before?.amountCents ?? 0, n(p.amount_cents)]), at: s(p.received_at),
+    });
   }
   return out;
 }

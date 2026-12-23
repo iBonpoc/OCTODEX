@@ -27,6 +27,16 @@ exports.run = async (h) => {
   // «Принять оплату»: the main step, or the icon / the second step when «Напомнить» is the main one (an overdue invoice)
   await p.locator('[data-testid="invoice-take-payment"], [data-testid="invoice-act-pay"]').locator("visible=true").first().click();
   // #4858 PR3б-2: «Способ ⌄» is a menu (SelectField), was a segment of four
+  // #4573: no way is picked beforehand: the press records nothing and leads to «Способ»; a card says the app charges nothing
+  await vis("pay-record").last().getByRole("button").click();
+  await p.getByText("Выберите способ оплаты", { exact: true }).locator("visible=true").last().waitFor({ timeout: 3000 });
+  h.expect((await h.db()).payments.length === before && (await vis("pay-receipt").count()) === 0, "without a way nothing is recorded");
+  await h.shot("no-way");
+  await h.page.getByTestId("pay-method-button").locator("visible=true").last().click();
+  await h.page.getByTestId("pay-method-card").locator("visible=true").last().click();
+  await vis("pay-method-card-note").last().waitFor({ timeout: 3000 });
+  h.expect(/Записать оплату · \$/.test(await vis("pay-record").last().innerText()), "a card is recorded, never «charged»");
+  await h.shot("card");
   await h.page.getByTestId("pay-method-button").locator("visible=true").last().click();
   await h.page.getByTestId("pay-method-cash").locator("visible=true").last().click();
   await vis("pay-record").last().getByRole("button").click();

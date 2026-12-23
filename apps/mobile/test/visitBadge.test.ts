@@ -22,6 +22,8 @@ describe("visit badge on «Подпись» (#2055)", () => {
   });
   it("С3 a visit closed with nothing to pay is «Выполнен», not «Оплачено»", () => {
     expect(visitStatus(visit({ step: "paid", payment: { method: "card", amountCents: 0, at: "" } }), members).label).toBe("st.done");
+    // #4573, #5089: a visit completed with no payment on it (nothing taken) — the cloud gives no payment at all
+    expect(visitStatus(visit({ step: "paid" }), members).label).toBe("st.done");
     expect(visitStatus(visit({ step: "paid", payment: { method: "cash", amountCents: 30000, at: "" } }), members).label).toBe("st.paid");
   });
 });

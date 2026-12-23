@@ -65,7 +65,7 @@ describe("approve: the floor and the bills (S11c)", () => {
     const fin = { kind: "final", totalCents: 108000, paidCents: 0 };
     expect(approveChangeOrder(120000, [deposit, fin], 45000)).toEqual({ ok: true, contractCents: 165000, bill: { kind: "final", totalCents: 153000 } });
   });
-  it("С7а (engine part): a final paid in full is never changed — a new invoice of the change order's amount (visitPayment of it — PR-2 with record_visit_payment)", () => {
+  it("С7а (engine part): a final paid in full is never changed — a new invoice of the change order's amount (a visit takes it: visitParts)", () => {
     const fin = { kind: "final", totalCents: 108000, paidCents: 108000 };
     const r = approveChangeOrder(120000, [deposit, fin], 45000);
     expect(r).toEqual({ ok: true, contractCents: 165000, bill: { kind: "new", totalCents: 45000 } });
