@@ -80,7 +80,7 @@ export function OptionsCard(p: {
   };
 
   return (
-    <View testID="est-variants" style={{ gap: rhythm.headGap }}>
+    <View testID="est-variants" style={{ marginTop: space[3], gap: rhythm.headGap }}>
       <RowView>
         <View testID="est-var-title" style={{ flexShrink: 1 }}>
           <T v="heading">{t("est.var.title")}</T>
