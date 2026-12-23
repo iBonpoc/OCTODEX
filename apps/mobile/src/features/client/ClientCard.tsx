@@ -292,7 +292,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         onRoute: goRoute,
         onFixPhone: () => (office ? router.push(`/client/edit?id=${c.id}`) : toast.show(t("w2b.client.noPhone"))),
         onFixAddress: () => (canServe(db, c.id) ? setNewProp(newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
-      })}
+      }).map((x) => (target === "ask" && x.icon === "route" ? { ...x, accessibilityLabel: t("c5105.routeWhich") } : x))}
       main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID, outline: mainStep.outline } : undefined}
     />
   ) : undefined;

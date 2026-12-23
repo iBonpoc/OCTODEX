@@ -16,7 +16,7 @@ exports.run = async (h) => {
   await h.shot("card");
   // #5105: the money card says what is to pay, the «Долг» group names the invoice with its due date and job
   const sum = await flat("client-sum");
-  h.expect(/К оплате \$960/.test(sum) && !/спокойно/.test(sum), `С1: the money card says what is to pay (${sum})`);
+  h.expect(/Interior painting, 2 bedrooms · к оплате \$960/.test(sum) && !/спокойно/.test(sum), `С1: the money card says what is to pay (${sum})`);
   const one = await flat("client-debt");
   h.expect(/INV-0102/.test(one) && /\$960/.test(one) && /до /.test(one) && /Interior painting/.test(one), `С1: sum · number · due date and the job (${one})`);
   const main = await tid("client-next-pay").innerText();
