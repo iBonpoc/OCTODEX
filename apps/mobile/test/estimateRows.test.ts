@@ -52,8 +52,8 @@ describe("estimate row in place (DS §8.3, Р1–Р2)", () => {
   });
   it("figures: the total by the engine; profit and margin only for who sees costs", () => {
     const l = line({ quantity: "120", unitPriceCents: 850, unitCostCents: 540 });
-    expect(rowFigures(l, true)).toEqual({ total: 102000, profit: 37200, marginPct: "36.5" });
-    expect(rowFigures(l, false)).toEqual({ total: 102000, profit: null, marginPct: null });
+    expect(rowFigures(l, true)).toEqual({ total: 102000, profit: 37200, markupPct: "57.4", marginPct: "36.5" });
+    expect(rowFigures(l, false)).toEqual({ total: 102000, profit: null, markupPct: null, marginPct: null });
     expect(rowFigures(line({ unitCostCents: undefined }), true).profit).toBeNull();
   });
   it("figures: a loss is negative", () => {

@@ -644,8 +644,9 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
   const flashStyle = useAnimatedStyle(() => ({ opacity: fl.value }));
 
   const canDrag = dragKind !== null && ctl.canDrag(k);
-  // an open LINE draws its handle in its own header; any other row has it in a column on the right
-  const inHeader = open && k.startsWith("l:");
+  // a LINE has its handle over the right end of its head, folded and open alike (#5146: what stands under the head — the profit —
+  // takes the whole width of the card); any other row has it in a column on the right
+  const inHeader = k.startsWith("l:");
   const [headH, setHeadH] = useState<number>(component.listRow.h);
   // the held row keeps its «≡» while it is carried (#2350): an open line taken by the «≡» of its header folds as the drag begins —
   // a folded line has no «≡», and the handle leaving the page would end its own gesture (the drag never started)
@@ -655,8 +656,7 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
         testID={`sort-handle-${k}`}
         accessibilityRole="button"
         accessibilityLabel={t("est.sec.drag")}
-        // in the open line's head (#2421: its folded face, as high as the line tells — `useRowHead`): over its right end, centred
-        // on that head — where the folded line's «≡» stood
+        // in the line's head (#2421: the face, as high as the line tells — `useRowHead`): over its right end, centred on that head
         style={inHeader ? { position: "absolute", right: 0, top: (headH - size.hitMin) / 2, width: size.hitMin, height: size.hitMin, alignItems: "center", justifyContent: "center" } : { width: size.hitMin, minHeight: size.hitMin, alignItems: "center", justifyContent: "center", alignSelf: "stretch" }}
       >
         <Icon name="grip" s={size.iconMd} color={c.mut} />
@@ -665,7 +665,7 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
   ) : null;
   const body = (
     <View style={{ flex: 1 }} testID={`sort-row-${k}`}>
-      <HandleCtx.Provider value={inHeader && canDrag}>
+      <HandleCtx.Provider value={inHeader && !!handleEl}>
         <HeadCtx.Provider value={setHeadH}>{children}</HeadCtx.Provider>
       </HandleCtx.Provider>
     </View>

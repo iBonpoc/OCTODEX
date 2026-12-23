@@ -26,7 +26,7 @@ exports.run = async (h) => {
   await tid(`est-cost-${id}`).waitFor({ timeout: 3000 });
   const [t1, s1, v1] = [await box(`est-title-${id}`), await box(`est-times-${id}`), await box(`est-sum-${id}`)];
   h.expect(near(t0.x, t1.x) && near(t0.y, t1.y), `the name stays in place when the line opens (${Math.round(t0.x)},${Math.round(t0.y)} → ${Math.round(t1.x)},${Math.round(t1.y)})`);
-  h.expect(near(s0.x, s1.x) && near(s0.y, s1.y), "«кол-во × цена» stays in place");
+  h.expect(near(s0.x, s1.x) && near(s0.y, s1.y), `«кол-во × цена» stays in place ${JSON.stringify([s0, s1])}`);
   h.expect(near(v0.x + v0.width, v1.x + v1.width) && near(v0.y, v1.y), "the sum stays in place");
   h.expect(near(t0.height, t1.height), "the name keeps its size (no field in its place)");
   h.expect((await p.locator(`[data-testid="est-collapse-${id}"] button, [data-testid="est-collapse-${id}"] [role="button"]`).count()) === 1, "the head is one button — no «˄ Свернуть» row of its own");

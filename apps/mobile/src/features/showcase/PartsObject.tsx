@@ -14,6 +14,7 @@ import { Button, TextField } from "@/ui/controls";
 import { AccessNote } from "@/ui/accessNote";
 import { Collapsible } from "@/ui/collapsible";
 import { IconRow, type IconRowItem } from "@/ui/iconRow";
+import { Banner } from "@/ui/banner";
 import { MainStep } from "@/ui/mainStep";
 import { ObjectHeader } from "@/ui/objectHeader";
 import { MetaTag } from "@/ui/controls";
@@ -284,6 +285,7 @@ export function PartsObject() {
           main={{ label: t("est.bar.send"), onPress: said(t("est.bar.send")), testID: "showcase-main-send" }}
           total={{ label: t("ue.total"), value: "$772.36", testID: "showcase-main-send-total" }}
           aside={{ label: t("proto.est.done"), onPress: said(t("proto.est.done")), outline: true, testID: "showcase-main-send-done" }}
+          above={<Banner tone="warn" compact wordsInMenu title={`${t("est5146.noPrice", { n: 1 })} · ${t("est5146.noCost", { n: 2 })}`} facts={[t("est5146.noPrice", { n: 1 }), t("est5146.noCostAfter", { n: 2 })]} action={{ label: t("est.np.action"), onPress: said(t("est.np.action")) }} />}
         />
         {/* review 27.11: a sent one — «Отправить изменения»; «Итого · налог» on the caption line; no room beside the buttons — the total's own line */}
         <MainStep
