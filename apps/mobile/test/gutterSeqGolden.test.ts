@@ -5,6 +5,8 @@
  * order (by id) → the same.
  * #4479 (founder 16.12, #4411): the coil line carries no blank width — the frozen output lost its 5 `blankIn` attributes (no part,
  * quantity, reason or advice changes); #4406's `coil_blank_missing` is gone with it.
+ * #5149 (the founder 23.12: 10 ft of downspout a storey): было | стало in the frozen output — «hard» 60 → 40 ft of downspout, 5 → 4 sticks,
+ * 16 → 12 rivets (4 one-storey pipes, bent on site); every downspout line says `ds_per_story`; nothing else changes.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";

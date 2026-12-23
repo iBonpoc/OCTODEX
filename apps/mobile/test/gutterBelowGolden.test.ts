@@ -2,6 +2,8 @@
  * #4225 (leader 11.12: «golden обязателен»): the gutter under an outlet and the engine's whole output (parts, quantities, reasons, advice)
  * of existing drawings do not change — but for the back porch 30 ft away (the error itself): no gutter under its outlet, no splash guard.
  * Frozen by main cfcdad0 before the limit — `fixtures/gutterBelowMain.json`.
+ * #5149 (the founder 23.12: 10 ft of downspout a storey): было | стало in the frozen output — «hard» 60 → 40 ft of downspout, 5 → 4 sticks,
+ * 16 → 12 rivets (4 one-storey pipes, bent on site); every downspout line says `ds_per_story`; nothing else changes.
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));

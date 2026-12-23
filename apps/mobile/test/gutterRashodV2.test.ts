@@ -49,26 +49,22 @@ describe("the money of a downspout bent on site (Д1, Д6, Р4; rule 8 — the c
   } as CatalogItem);
   const lines = linesFromParts(ps, [item("ds", ds, 850), item("bend", bend, 1500)], name, uid, "r1", M) as ModuleLine[];
   const lineOf = (k: string) => lines.find((l) => l.source!.key.includes(k))!;
-  it("2 storeys: 240″ + 3 bends × 6″ = 258″ → 30 ft at $8.50 = $255.00; «Гиб по месту» 3 × $15.00 = $45.00; no elbow line", () => {
-    expect(lineOf("part=downspout").quantity).toBe("30");
+  it("2 storeys: 20 ft at $8.50 = $170.00 (#5149; was 30 ft, $255.00: the bends added a piece); «Гиб по месту» 3 × $15.00 = $45.00; no elbow line", () => {
+    expect(lineOf("part=downspout").quantity).toBe("20");
     expect(lineOf("work=bend").quantity).toBe("3");
     expect(lines.some((l) => l.source!.key.includes("part=elbow"))).toBe(false);
     const t = optionTotals(newDoc(), { id: "o", name: "o", lines: lines as never });
-    // the core's totals (rule 8): material $255.00, labor $45.00 — only the two priced lines carry money
-    expect(t.groupSubtotals.material).toBe(25500);
+    // the core's totals (rule 8): material $170.00, labor $45.00 — only the two priced lines carry money
+    expect(t.groupSubtotals.material).toBe(17000);
     expect(t.groupSubtotals.labor).toBe(4500);
-  });
-  it("a company that bills whole feet (Н8 = 1): 258″ → 22 ft = $187.00", () => {
-    const whole = linesFromParts(partsOf(drawing(), { dsRoundUpFt: 1 }), [item("ds", ds, 850)], name, uid, "r1", M) as ModuleLine[];
-    expect(optionTotals(newDoc(), { id: "o", name: "o", lines: whole as never }).groupSubtotals.material).toBe(22 * 850);
   });
 });
 
 describe("Т1: the parts version 5 — told, never recounted by itself", () => {
   const d = drawing();
   // what version 4 counted for the plain one: no elbows, no bends, the feet as drawn (20 ft)
-  const v4 = linesFromParts(partsOf(d, { fieldBends: 0, dsRoundUpFt: 1 }), [], name, uid, "rev1", M, "2026-11-16T10:00:00Z", "4") as ModuleLine[];
-  it("the version is 15 (#5149 after #4704 after #4191 after #4197 after #4190 after #4160 after #4164 after spec 73 after G2 after PR-2 after PR-1б)", () => expect(GUTTER_PARTS_VERSION).toBe("15"));
+  const v4 = linesFromParts(partsOf(d, { fieldBends: 0 }), [], name, uid, "rev1", M, "2026-11-16T10:00:00Z", "4") as ModuleLine[];
+  it("the version is 16 (#5149 after #4704 after #4191 after #4197 after #4190 after #4160 after #4164 after spec 73 after G2 after PR-2 after PR-1б)", () => expect(GUTTER_PARTS_VERSION).toBe("16"));
   it("a draft of version 4 says «Расчёт изменился», «Обновить» is offered, and asking changes nothing in it", () => {
     const e = estimate(v4);
     const before = JSON.stringify(e.doc);
@@ -84,11 +80,11 @@ describe("Т1: the parts version 5 — told, never recounted by itself", () => {
     const signed = estimate(v4, "approved");
     expect(estimateAction(db(d, signed), m, true)).toMatchObject({ kind: "open", signed: true });
   });
-  it("only the person's «Обновить» brings 30 ft and «Гиб по месту» 3; a price set by hand on another line stays", () => {
+  it("only the person's «Обновить» brings «Гиб по месту» 3, the 20 ft stay; a price set by hand on another line stays", () => {
     const e = estimate(v4.map((l) => (l.source!.key.includes("part=outlet") ? { ...l, unitPriceCents: 4321 } : l)));
     const now = linesFromParts(partsOf(d), [], name, uid, "rev2", M, "2026-11-17T10:00:00Z", GUTTER_PARTS_VERSION) as ModuleLine[];
     const out = resyncLines(e.doc!.options[0]!.lines as ModuleLine[], now);
-    expect(out.find((l) => l.source!.key.includes("part=downspout"))!.quantity).toBe("30");
+    expect(out.find((l) => l.source!.key.includes("part=downspout"))!.quantity).toBe("20");
     expect(out.find((l) => l.source!.key.includes("work=bend"))!.quantity).toBe("3");
     expect(out.find((l) => l.source!.key.includes("part=outlet"))!.unitPriceCents).toBe(4321);
     expect(engineChangedFor(estimate(out), M, GUTTER_PARTS_VERSION, db(d, estimate(out)))).toBe(false);
@@ -124,7 +120,7 @@ describe("the view says what the engine counts", () => {
     expect(dsLine(t, { shape: "rect", elbows: [{ style: "A", qty: 3 }], offsets: [] })).toContain("Elbows");
   });
   it("a bent one and a ready one of the same pipe are two kinds in the totals", () => {
-    const one = (n: number, bent: boolean): SpecDs => ({ n, id: `d${n}`, story: 1, shape: "rect", size: "3x4", dsStyle: "plain", elbows: [{ style: "A", qty: 3 }], offsets: [], bottom: "none", lengthIn: 138, ...(bent ? { bent: true as const } : {}) } as SpecDs);
+    const one = (n: number, bent: boolean): SpecDs => ({ n, id: `d${n}`, story: 1, shape: "rect", size: "3x4", dsStyle: "plain", elbows: [{ style: "A", qty: 3 }], offsets: [], bottom: "none", lengthIn: 138, orderIn: 120, ...(bent ? { bent: true as const } : {}) } as SpecDs);
     const g = dsTotals([one(1, true), one(2, false), one(3, true)]);
     expect(g.map((x) => [x.ns, !!x.bent])).toEqual([[[1, 3], true], [[2], false]]);
   });
@@ -137,8 +133,8 @@ describe("the window keeps a downspout bent on site (review of PR-1б, blocking 
     const ps = partsOf(drawing({ dsStyle: "plain", ...patch }));
     expect(ps.find((p) => p.key === "labor.bend")?.qty).toBe("4");
     expect(ps.some((p) => p.attrs.part === "elbow")).toBe(false);
-    // 240″ + 4 × 6″ = 264″ → 30 ft
-    expect(ps.find((p) => p.key.startsWith("ds."))?.qty).toBe("30");
+    // 2 storeys — 20 ft, however many bends (#5149)
+    expect(ps.find((p) => p.key.startsWith("ds."))?.qty).toBe("20");
   });
   it("a ready one stays ready: a corrugated one, or a plain one made ready", () => {
     expect(elbowPatch({ shape: "rect", dsStyle: "corrugated" }, "A", 4)).toEqual({ elbows: [{ style: "A", qty: 4 }] });
