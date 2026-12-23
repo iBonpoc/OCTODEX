@@ -16,7 +16,7 @@ describe("wholeFigures (#3631): the trio adds up after rounding", () => {
     expect(shown({ contract: 342_040, paid: 34_240, remaining: 307_800 })).toEqual(["$3,420", "$342", "$3,078"]);
   });
   it("whole sums stay as they are", () => {
-    expect(wholeFigures({ contract: 342_000, paid: 34_200, remaining: 307_800 })).toEqual({ contract: 342_000, paid: 34_200, remaining: 307_800 });
+    expect(wholeFigures({ contract: 342_000, paid: 34_200, remaining: 307_800 })).toEqual({ contract: 342_000, paid: 34_200, credit: 0, remaining: 307_800, exact: false });
   });
   it("less than a dollar left keeps its cents — never «$0» while something is owed", () => {
     expect(shown({ contract: 20_049, paid: 20_000, remaining: 49 })).toEqual(["$200", "$200", "$0.49"]);

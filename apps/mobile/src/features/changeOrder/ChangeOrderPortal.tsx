@@ -19,7 +19,8 @@ import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { payWayText } from "./jobTotal";
+import { creditDueKey, creditRows, creditThen, payWayText, showsPay } from "./jobTotal";
+import { creditText } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
@@ -93,6 +94,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     });
   };
 
+  const memoBelow = approved && !!data.creditNote;
   return (
     <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={t("chg.p.title")}>
       {/* the office opening the demo's link on its own phone: the same note as the estimate's page («так видит клиент») */}
@@ -200,26 +202,46 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                 </RowView>
               </View>
             ))}
-            {/* the payments only once something is paid (else «what is left» is the new total twice); the sum in the
+            {/* the payments only once something is paid or credited (else «what is left» is the new total twice); the sum in the
                 column on the right, as every row above (design / crm review) */}
-            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? (
+            {showsPay(jobTotal) ? (
               <View testID="cop-job-pay" style={{ gap: space[2] }}>
                 <Divider />
                 <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
                   <T v="body" style={{ flex: 1 }}>{t("chg.p.paid")}</T>
                   <T v="body" tabular>{money(jobTotal.pay.paidCents)}</T>
                 </RowView>
+                {/* #5093: total − paid − credit = left, on the client's page too */}
+                {creditRows(jobTotal, "client").map((x) => (
+                  <View key={x.word} testID="cop-job-credited">
+                    <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                      <T v="body" style={{ flex: 1 }}>{t(x.word)}</T>
+                      <T v="body" tabular>{creditText(x.cents, money)}</T>
+                    </RowView>
+                  </View>
+                ))}
                 <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                  <T v="body" w="semibold" style={{ flex: 1 }}>
-                    {jobTotal.pay.creditDueCents > 0 ? t(jobTotal.pending ? "chg.p.creditDueIf" : "chg.p.creditDue") : t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}
-                  </T>
-                  <T v="body" w="semibold" tabular>
-                    {money(jobTotal.pay.creditDueCents > 0 ? jobTotal.pay.creditDueCents : jobTotal.pay.leftCents)}
-                  </T>
+                  <T v="body" w="semibold" style={{ flex: 1 }}>{t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}</T>
+                  <T v="body" w="semibold" tabular>{money(jobTotal.pay.leftCents)}</T>
                 </RowView>
+                {/* its credit memo's card below says the same sum — not twice */}
+                {jobTotal.pay.creditDueCents > 0 && !memoBelow ? (
+                  <View testID="cop-job-due">
+                    <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+                      <T v="body" w="semibold" style={{ flex: 1 }}>{t(creditDueKey(jobTotal, "client"))}</T>
+                      <T v="body" w="semibold" tabular>{money(jobTotal.pay.creditDueCents)}</T>
+                    </RowView>
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </Card>
+          {/* what becomes of the credit; its own card below says it once it is there */}
+          {creditThen(jobTotal) && !memoBelow ? (
+            <View testID="cop-job-credit-then">
+              <T v="caption" tone="mut">{t("c5093.then.client")}</T>
+            </View>
+          ) : null}
           {/* the document's number never breaks at its hyphen (a word joiner after it, as the PDF's .nw) */}
           {jobTotal.way ? (
             <View testID="cop-job-how">

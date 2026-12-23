@@ -10,7 +10,7 @@ import { View } from "react-native";
 import { component, font, rhythm, size, space, spaceHalf, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ProgressBar } from "./controls";
-import { NumberTrio, ProgressWords } from "./figures";
+import { NumberTrio, ProgressWords, type Figures } from "./figures";
 import { ButtonPair } from "./pairs";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
@@ -47,7 +47,9 @@ export interface NowCardProps {
   /** a round icon at the end of the pair («Позвонить») */
   icon?: IconAction;
   /** «тройка цифр» under the lines (DS Главная: «4 ч на месте · 0 из 4 чек-лист · Alex мастер») */
-  trio?: readonly [{ value: string; label: string }, { value: string; label: string }, { value: string; label: string }];
+  trio?: Figures;
+  /** #5093: a line under the figures that is not one of them («Клиенту причитается · $500») — `ProgressWords` */
+  trioLine?: { caption: string; value: string };
   /** «Работа · 3 из 5 · 62 %» */
   progress?: { caption: string; value: number; max: number; label?: string };
   /** inside an object: the whole card opens, with «›» */
@@ -66,7 +68,7 @@ export interface NowCardProps {
   trioLook?: "cells" | "plain";
 }
 
-export function NowCard({ urgent, kicker, when, soon, window: span, big, mainIcon, status, title, sub, address, main, second, icon, trio, progress, onPress, empty, testID, bare, words, trioLook }: NowCardProps) {
+export function NowCard({ urgent, kicker, when, soon, window: span, big, mainIcon, status, title, sub, address, main, second, icon, trio, progress, onPress, empty, testID, bare, words, trioLook, trioLine }: NowCardProps) {
   const { c } = useTheme();
   // v2 макет 1: the card's own rhythm over the Card's gap 8
   const gapAt = (n: number) => (big ? { marginTop: n - space[2] } : null);
@@ -157,6 +159,7 @@ export function NowCard({ urgent, kicker, when, soon, window: span, big, mainIco
               <>
                 {words ? <ProgressWords testID={testID ? `${testID}-words` : undefined} caption={words.caption} value={words.value} /> : null}
             {trio ? <NumberTrio testID={testID ? `${testID}-trio` : undefined} items={trio} look={trioLook} /> : null}
+            {trioLine ? <ProgressWords testID={testID ? `${testID}-trio-line` : undefined} caption={trioLine.caption} value={trioLine.value} /> : null}
                 {progress ? <ProgressBar caption={progress.caption} value={progress.value} max={progress.max} label={progress.label} /> : null}
               </>
             )}

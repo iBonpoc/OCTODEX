@@ -152,6 +152,7 @@ export const PART_VARIANTS: readonly { part: string; prop: string; src: string; 
   { part: "NumberTrio", prop: "look", src: "ui/figures.tsx", use: 'look="plain"', shown: "PartsVisual.tsx" },
   { part: "NowCard", prop: "bare", src: "ui/nowCard.tsx", use: "\n        bare\n", shown: "PartsVisual.tsx" },
   { part: "NowCard", prop: "words", src: "ui/nowCard.tsx", use: "words={{", shown: "PartsVisual.tsx" },
+  { part: "NowCard", prop: "trioLine", src: "ui/nowCard.tsx", use: "trioLine={{", shown: "PartsVisual.tsx" },
   { part: "NowCard", prop: "trioLook", src: "ui/nowCard.tsx", use: 'trioLook="plain"', shown: "PartsVisual.tsx" },
   { part: "NowCard", prop: "soon", src: "ui/nowCard.tsx", use: "soon={", shown: "PartsVisual.tsx" },
   { part: "NowCard", prop: "window", src: "ui/nowCard.tsx", use: 'window="', shown: "PartsVisual.tsx" },

@@ -14,6 +14,7 @@ import { FieldError, useScreenScroll, type RequiredForm } from "@/ui/requiredFor
 import { SelectField } from "@/ui/selectField";
 import { RowView } from "@/ui/surfaces";
 import { lineMarks } from "@/features/estimateDoc";
+import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside, rowProblemHints, type LineProblem } from "./lineProblems";
 import { canHide, hiddenSpend, isHidden, rowActions, rowFigures, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
@@ -58,6 +59,9 @@ export interface RowApi {
   nextLine?: (id: string) => void;
   /** «Выше» / «Ниже» of «⋯» — the drag's stand-in (direction 20.11 §8: every gesture has one in «⋯») */
   shift?: (id: string, dir: -1 | 1) => void;
+  /** #5146: the row opened the menu / did the jump the screen asked for — the ask is spent (a row drawn anew must not repeat it) */
+  menuAsked?: () => void;
+  revealed?: () => void;
 }
 
 export interface LineRowProps {
@@ -71,6 +75,8 @@ export interface LineRowProps {
   api: RowApi;
   /** #4403: a counter — each new value scrolls the row into view (the problem banner under the lines opened it) */
   revealAt?: number;
+  /** #5146 п.9: the field of the banner's jump — it takes the cursor in step with the scroll (`./reveal`), not at the mount */
+  revealField?: "price" | "cost";
   /** the field that takes the cursor when the row opens */
   autoFocus?: "name" | "qty" | "price" | "cost";
   /** a line from a template with another after it: «›» (Enter on the web) in «Кол-во» goes to that line's «Кол-во» */
@@ -124,13 +130,29 @@ function LineRowView(p: LineRowProps) {
   const rowRef = useRef<ComponentRef<typeof View>>(null);
   // #4403: the banner opened this row — to it on the page (autoFocus alone does not scroll a native page for sure, rule 27)
   const screenScroll = useScreenScroll();
+  const stopReveal = useRef<() => void>(() => {});
+  useEffect(() => () => stopReveal.current(), []);
   useEffect(() => {
-    if (p.revealAt && rowRef.current && screenScroll) screenScroll.scrollToNode(rowRef.current, space[6], !reduce);
+    if (!p.revealAt) return;
+    const node = rowRef.current;
+    const field = p.revealField;
+    stopReveal.current();
+    stopReveal.current = revealThenFocus({
+      web: Platform.OS === "web",
+      reduce,
+      scroll: (done) => (node && screenScroll ? screenScroll.scrollToNode(node, space[6], !reduce, done) : done?.()),
+      focus: () => field && p.form.focus(rowFieldId(l.id, field)),
+      waitMs: motion.durSlow,
+    });
+    p.api.revealed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.revealAt]);
   const openMenuAt = (r: React.RefObject<ComponentRef<typeof View> | null>) => r.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMenu({ x, y, w, h }));
   useEffect(() => {
-    if (p.menuAsk) openMenuAt(rowRef);
+    if (!p.menuAsk) return;
+    openMenuAt(rowRef);
+    // #5146 п.1: spent — the row folded away with its section and drawn again opened the menu once more
+    p.api.menuAsked?.();
   }, [p.menuAsk]);
   const [more, setMore] = useState(false);
   // «Своя…»: the unit is written by hand — chosen so, or not one of the list (a catalog thing, a module, «Отменить»)
