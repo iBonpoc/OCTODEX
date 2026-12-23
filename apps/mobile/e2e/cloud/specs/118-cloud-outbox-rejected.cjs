@@ -3,7 +3,7 @@
  * decision of the director 07.11; rule 6). The server's answer is replaced in the browser (page.route), the rest is the
  * real stack: an expense queued with four refusals already gets its fifth (403 / 42501) → it leaves the outbox, and
  * - «Профиль и аккаунт» shows the card «Расход не записан на сервере» (our own words, not the server's English text);
- * - «Требует внимания» has it first in «Разобрать» (by testID) and on «Главная»; «Открыть» opens the record;
+ * - «Требует действия» has it first in «Разобрать» (by testID) and on «Главная»; «Открыть» opens the record;
  * - «Понятно» in «Разобрать» takes it away from both.
  */
 const { waited } = require("../../sheet.cjs");
@@ -52,7 +52,7 @@ exports.run = async (h, { seed }) => {
   h.expect((await p.getByTestId("triage-top-rej-q-rej").count()) > 0, "«Разобрать»: the refused expense is the top card");
   await h.shot("triage");
 
-  // «Главная»: in «Требует внимания» too
+  // «Главная»: in «Требует действия» too
   await h.go("/today");
   // DS (#2350): the Home's «Требует действия» is tiles; a refused change keeps its own row above them (testID, rule 19)
   const homeRow = p.getByTestId("home-rej-q-rej").locator("visible=true").first();

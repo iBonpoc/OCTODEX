@@ -1,39 +1,23 @@
 /**
- * The setup of a new company on the owner's «Главная» (DS §12.11, template OverviewScreen): grouped rows 56 like the rest of the
- * Overview — no accent frames, no progress cards (LAYOUT-RULES §8 п.19: no «hero» cards). «Настройка компании · 3 из 8» — one row,
- * the next step; «Первые шаги · 2 из 4» (13 §3.11 п.2) — a row per step, «Скрыть» the last row (13 §5а). Both go when all is done.
+ * The setup of a new company on the owner's «Главная» (#5124, DS §12.12 «Настройка»): ONE block «Настройка · осталось N» instead of
+ * «Настройка компании» and «Первые шаги» — a row per step still to do (the company's wizard is one row), «Скрыть» on the head with
+ * the toast «Вернуть». N — the rows shown. Gone when all is done or hidden (the steps stay in «Настройки»).
  */
 import { useState } from "react";
 import { Platform, View } from "react-native";
 import { router } from "expo-router";
-import { space } from "@octo/design-tokens";
+import { rhythm, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { usePersistentState } from "@/data/persist";
+import { localUndo } from "@/data/undo";
+import { useDevice } from "@/theme/ThemeProvider";
 import { setupProgress, stepTitle } from "./companySetup";
-import { firstSteps, firstStepsLeft } from "./firstSteps";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { firstSteps } from "./firstSteps";
+import { Button } from "@/ui/controls";
+import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { T } from "@/ui/primitives";
-import { Sheet } from "@/ui/overlays";
-
-/** «Настройка компании · 3 из 8» until everything is filled in: one row with the next step, the whole row opens it. */
-export function CompanySetupCard() {
-  const { db } = useStore();
-  const { t } = useI18n();
-  const p = setupProgress(db.company, db.serviceCategories);
-  if (!db.company || p.done === p.total) return null;
-  return (
-    <ListGroup title={`${t("co.setupTitle")} · ${t("co.progress", { done: p.done, total: p.total })}`} testID="company-setup">
-      <GroupRow
-        testID="company-setup-next"
-        lead={{ icon: "settings" }}
-        title={p.next ? t(stepTitle(p.next)) : t("co.setupTitle")}
-        subtitle={p.next ? t("co.continue") : undefined}
-        onPress={() => router.push(p.next ? `/company/${p.next}?wizard=1` : "/company")}
-      />
-    </ListGroup>
-  );
-}
+import { Sheet, useToast } from "@/ui/overlays";
 
 /** opened from the home screen: the browser shows the app without its bars (docs/specs/12) */
 function isStandalone(): boolean {
@@ -42,33 +26,46 @@ function isStandalone(): boolean {
   return !!nav.standalone || !!window.matchMedia?.("(display-mode: standalone)").matches;
 }
 
-/**
- * «Первые шаги» on the owner's Главная (13 §3.11 п.2): профиль компании · первая работа · пригласить команду ·
- * установить на телефон (browser only). Hidden when all done or when the owner hides it (13 §5а).
- */
-export function FirstStepsCard() {
+/** each step has its own icon (rule 32) */
+const STEP_ICON = { profile: "invoice", estimate: "doc", team: "users", install: "share" } as const;
+
+export function SetupBlock() {
   const { db, role } = useStore();
   const { t } = useI18n();
-  const [hidden, setHidden] = usePersistentState<boolean>("octo.firstSteps.hidden.v1", false);
+  const { device } = useDevice();
+  const toast = useToast();
+  const [hidden, setHidden] = usePersistentState<boolean>("octo.setup.hidden.v1", false);
+  // who hid «Первые шаги» before #5124 does not get them back (the company's row was never hideable — it stays)
+  const [oldHidden] = usePersistentState<boolean>("octo.firstSteps.hidden.v1", false);
   const [howTo, setHowTo] = useState(false);
-  const steps = firstSteps(db, role, { web: Platform.OS === "web", standalone: isStandalone() });
-  if (hidden || !steps.length || firstStepsLeft(steps) === 0) return null;
-  const done = steps.length - firstStepsLeft(steps);
+  const p = setupProgress(db.company, db.serviceCategories);
+  const company = !!db.company && p.done < p.total;
+  // the company's row covers the «profile» step; «install» — a phone's browser only (a desktop never does it)
+  const steps = firstSteps(db, role, { web: Platform.OS === "web", standalone: isStandalone() }).filter(
+    (s) => !oldHidden && !s.done && !(company && s.id === "profile") && !(s.id === "install" && device !== "phone"),
+  );
+  const left = steps.length + (company ? 1 : 0);
+  if (hidden || !left) return null;
+  const hide = () => {
+    setHidden(true);
+    toast.show(t("home5124.setupHidden"), localUndo(() => setHidden(false)));
+  };
   return (
-    <View testID="first-steps">
-      <ListGroup title={`${t("first.title")} · ${t("co.progress", { done, total: steps.length })}`}>
-        {steps.map((s) => (
+    <View testID="today-setup" style={{ gap: rhythm.headGap }}>
+      <GroupHead title={t("home5124.setup", { n: left })} actions={<Button variant="ghost" label={t("first.hide")} onPress={hide} testID="setup-hide" />} />
+      <ListGroup>
+        {company ? (
           <GroupRow
-            key={s.id}
-            testID={`first-${s.id}`}
-            lead={{ icon: s.done ? "check" : "chevronRight" }}
-            title={t(s.label)}
-            subtitle={s.done ? t("first.done") : undefined}
-            compact
-            onPress={s.done ? undefined : () => (s.href ? router.push(s.href) : setHowTo(true))}
+            testID="setup-company"
+            lead={{ icon: "settings" }}
+            title={t("co.setupTitle")}
+            subtitle={[t("co.progress", { done: p.done, total: p.total }), p.next ? t(stepTitle(p.next)) : ""].filter(Boolean).join(" · ")}
+            onPress={() => router.push(p.next ? `/company/${p.next}?wizard=1` : "/company")}
           />
+        ) : null}
+        {steps.map((s) => (
+          <GroupRow key={s.id} testID={`setup-${s.id}`} lead={{ icon: STEP_ICON[s.id] }} title={t(s.label)} compact chevron onPress={() => (s.href ? router.push(s.href) : setHowTo(true))} />
         ))}
-        <GroupRow testID="first-hide" lead={{ icon: "close" }} title={t("first.hide")} compact onPress={() => setHidden(true)} />
       </ListGroup>
       <Sheet visible={howTo} onClose={() => setHowTo(false)} title={t("first.install")}>
         <View style={{ gap: space[2] }}>

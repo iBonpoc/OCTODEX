@@ -2,11 +2,13 @@
  * Wave 7-1 — first run (docs/specs/13 §3.11, 19 §2 п.1–2; 15-flows §1.8):
  * - «Чем вы занимаетесь?» (/auth/trade): search, pick presets and «Другое» → the company's directions, then the profile wizard;
  *   «Пропустить» goes on without adding anything;
- * - «Первые шаги» on the owner's Главная: профиль компании · первая смета (#4691 п.7) · пригласить команду · установить на телефон
- *   (browser); each step opens its screen, «Установить» shows how; «Скрыть» hides it for good; the office does not see it;
- * - nothing needs action: «Требует действия» has no «Все ›» to an empty list (#4691 п.5).
+ * - «Настройка · осталось N» (#5124: one block instead of «Настройка компании» and «Первые шаги»), first for a new company:
+ *   настройка компании · первая смета (#4691 п.7) · пригласить команду · установить на телефон (a phone's browser only); each row
+ *   opens its screen, «Установить» shows how; «Скрыть» hides it, the toast «Вернуть» brings it back; the office sees no steps of the owner;
+ * - nothing needs action: «Требует действия» is not drawn (#4691 п.5).
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
+const { pressUndo } = require("../gutters.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
 const RU = { handyman: "Хендимен", plumbing: "Сантехника", electrical: "Электрика", painting: "Покраска", cleaning: "Уборка", flooring: "Полы", roofing: "Кровля", gutters: "Gutters", landscaping: "Ландшафт", fencing: "Заборы" };
@@ -24,49 +26,66 @@ exports.run = async (h) => {
     raw.db.members = raw.db.members.filter((m) => m.id === raw.db.me);
     raw.db.company.brand = { ...raw.db.company.brand, logo: undefined };
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-    localStorage.removeItem("octo.firstSteps.hidden.v1");
+    localStorage.removeItem("octo.setup.hidden.v1");
   });
   await h.go("/today");
 
-  // «Первые шаги»: 4 steps, none done
-  const card = () => vis("first-steps");
+  const phone = h.layout.width === 390;
+  const steps = ["company", "estimate", "team", ...(phone ? ["install"] : [])];
+  const card = () => vis("today-setup");
   await card().waitFor({ timeout: 4000 });
-  // #4691 п.5: nothing needs action — no «Все ›» to an empty «Требует действия»
-  await vis("today-attention").first().waitFor({ timeout: 4000 });
-  h.expect((await vis("home-attention-all").count()) === 0, "no «Все ›» when nothing needs action");
-  for (const id of ["profile", "estimate", "team", "install"]) h.expect((await vis(`first-${id}`).count()) === 1, `step «${id}»`);
+  // #4691 п.5: nothing needs action — no block «Требует действия»
+  h.expect((await vis("today-attention").count()) === 0, "no «Требует действия» when nothing needs action");
+  for (const id of steps) h.expect((await vis(`setup-${id}`).count()) === 1, `step «${id}»`);
+  h.expect((await vis("setup-install").count()) === (phone ? 1 : 0), "«Установить на телефон» only on a phone");
   const text = await card().innerText();
-  for (const s of ["Профиль компании", "Первая смета", "Пригласить команду", "Установить на телефон"]) h.expect(text.includes(s), `the card has «${s}»`);
-  for (const s of ["каталог", "Составьте и отправьте смету", "Импорт", "Оплаты онлайн"]) h.expect(!text.includes(s), `no «${s}» (only what works)`);
-  await h.shot("first-steps");
+  h.expect(new RegExp(`Настройка · осталось ${steps.length}`).test(text), `the head counts its rows (${text})`);
+  for (const s of ["Настройка компании", "Первая смета", "Пригласить команду"]) h.expect(text.includes(s), `the block has «${s}»`);
+  for (const s of ["каталог", "Импорт", "Оплаты онлайн"]) h.expect(!text.includes(s), `no «${s}» (only what works)`);
+  // a new company: the setup stands over the money and the crews
+  const top = await card().boundingBox();
+  // the desktop with no visits says it in the crews' column; the setup is then compared with the money below it
+  if (h.layout.width < 1280) {
+    const next = await vis("today-next").first().boundingBox();
+    h.expect(top && next && top.y < next.y, "the setup is first for a new company");
+  }
+  await h.shot("setup");
 
   // each step opens its screen
-  for (const [id, to] of [["estimate", "/estimate/new"], ["team", "/team"], ["profile", "/company/profile"]]) {
+  for (const [id, to] of [["estimate", "/estimate/new"], ["team", "/team"]]) {
     await h.go("/today");
-    // DS: a step is one row, the row itself opens its screen (no «Начать» button)
-    await vis(`first-${id}`).first().click();
+    await vis(`setup-${id}`).first().click();
     await p.waitForTimeout(700);
     h.expect(path(h) === to, `«${id}» → ${to} (${p.url()})`);
   }
-  // «Установить на телефон»: how, in a sheet
   await h.go("/today");
-  await vis("first-install").first().click();
-  await h.expectText(/На экран „Домой“/, "the iPhone way");
-  await h.expectText(/Установить приложение/, "the Android way");
-  await pressEscUntilClosed(p);
+  await vis("setup-company").first().click();
+  await p.waitForTimeout(700);
+  h.expect(path(h).startsWith("/company/"), `«company» → the wizard (${p.url()})`);
+  if (phone) {
+    // «Установить на телефон»: how, in a sheet
+    await h.go("/today");
+    await vis("setup-install").first().click();
+    await h.expectText(/На экран „Домой“/, "the iPhone way");
+    await h.expectText(/Установить приложение/, "the Android way");
+    await pressEscUntilClosed(p);
+  }
 
-  // the office has no first steps
+  // the office has no first steps of the owner
   await setRole(h, "dispatcher");
   await h.go("/today");
   await p.waitForTimeout(500);
-  h.expect((await card().count()) === 0, "dispatcher: no «Первые шаги»");
+  h.expect((await vis("setup-estimate").count()) === 0 && (await vis("setup-team").count()) === 0, "dispatcher: no first steps");
 
-  // «Скрыть»: gone, and stays gone
+  // «Скрыть» → «Вернуть»; hidden again stays hidden after reload
   await setRole(h, "director");
   await h.go("/today");
-  await vis("first-hide").first().click();
-  await p.waitForTimeout(500);
+  await vis("setup-hide").first().click();
+  await card().first().waitFor({ state: "detached", timeout: 3000 });
   h.expect((await card().count()) === 0, "hidden");
+  await pressUndo(p);
+  await card().waitFor({ timeout: 3000 });
+  await vis("setup-hide").first().click();
   await h.go("/today");
   await p.waitForTimeout(600);
   h.expect((await card().count()) === 0, "still hidden after reload");

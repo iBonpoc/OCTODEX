@@ -1,7 +1,7 @@
 /**
  * e2e 3245 (#3245; founder 01.12: «выезд можно сохранить без мастера, его потом назначит диспетчер… обдумай») — six views (h.layout).
  * С1 ДАНО the office's visit form of a job, КОГДА nobody is chosen in «Мастер», ТОГДА the line under the field says where the visit
- *    goes: «Без мастера — попадёт в «Требует внимания»» (saving stays allowed — Jobber / Housecall Pro «Unassigned»).
+ *    goes: «Без мастера — попадёт в «Требует действия»» (saving stays allowed — Jobber / Housecall Pro «Unassigned»).
  * С2 КОГДА a person is ticked, ТОГДА the line is gone.
  */
 exports.run = async (h) => {
@@ -20,7 +20,7 @@ exports.run = async (h) => {
   }
   await tid("vf-tech-none").waitFor({ timeout: 4000 });
   const line = (await tid("vf-tech-none").textContent()) ?? "";
-  h.expect(line === "Без мастера — попадёт в «Требует внимания»", `С1 ${L}: the line under «Мастер» (${line})`);
+  h.expect(line === "Без мастера — попадёт в «Требует действия»", `С1 ${L}: the line under «Мастер» (${line})`);
   await h.shot("no-tech");
   // С2: one person — the line is gone
   let first = null;

@@ -16,6 +16,7 @@ import { MonthArrows, MonthPick, useMonthHead } from "@/ui/dayStrip";
 import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimeStack, TimerLine, TonePill } from "@/ui/figures";
 import { GroupHead, GroupRow, GroupRowBody, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
+import { QueueCard } from "@/ui/queueCard";
 import { FitTitle, HeadStatus } from "@/ui/templates/screenHeader";
 import { ViewTabs } from "@/ui/viewTabs";
 import { IconRow } from "@/ui/iconRow";
@@ -149,6 +150,17 @@ export function PartsVisual() {
         trio={[{ value: "$3,420", label: t("px2.cv.estimate") }, { value: "$342", label: t("px2.cv.deposit") }, { value: "$3,078", label: t("px2.cv.work") }]}
         trioLook="plain"
         onPress={said("Bathroom remodel")}
+      />
+      {/* #5124 «Очередь дел»: one card at a time, a finger or the arrows */}
+      <QueueCard
+        testID="showcase-vis-queue"
+        title={t("ds.tpl.attention")}
+        all={{ label: t("home5124.all", { n: 2 }), onPress: said(t("ds.tpl.all")) }}
+        labels={{ of: (i, n) => t("triage.of", { i, n }), next: (name) => t("home5124.next", { name }), prevA11y: t("home5124.prevA11y"), nextA11y: t("home5124.nextA11y") }}
+        items={[
+          { id: "a", name: "David", card: { urgent: "bad", kicker: t("home5124.kind.lead"), status: { status: "bad", label: t("st.overdue") }, title: "David Kim", sub: "Kitchen faucet", main: { label: t("inbox.reply"), onPress: said(t("inbox.reply")), testID: "showcase-vis-queue-reply" } } },
+          { id: "b", name: "Linda", card: { kicker: t("home5124.kind.invoice"), status: { status: "bad", label: t("st.overdue") }, title: "Linda Alvarez", sub: "$412", main: { label: t("triage.remind"), onPress: said(t("triage.remind")), testID: "showcase-vis-queue-remind" } } },
+        ]}
       />
       <ListGroup bare title={t("ds.tpl.attention")} all={{ label: t("ds.tpl.all"), onPress: said(t("ds.tpl.all")) }} testID="showcase-vis-group-bare">
         <StatGrid>
