@@ -461,7 +461,7 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       expect(x.d().customers.length).toBe(x.n);
       expect(x.of().status).not.toBe("won");
     });
-    it("signed in, «Тот же клиент» for an archived client: the link by hand, then «active» only from the archive", async () => {
+    it("signed in, «Тот же клиент» for an archived client: one op by hand that also wakes him (#5152: no separate «active» to go through when the link is refused)", async () => {
       const seed = makeSeed();
       const client = seed.customers.find((c) => c.phone && !c.mergedIntoId)!;
       client.status = "archived";
@@ -475,9 +475,10 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
       await settle();
       const raw = storage.get("octo.outbox.v1")!;
       expect(raw.indexOf('"k":"lead.link"')).toBeGreaterThan(-1);
-      expect(raw.indexOf('"k":"customer.status"')).toBeGreaterThan(raw.indexOf('"k":"lead.link"'));
+      expect(raw).not.toContain('"k":"customer.status"');
+      expect(valueOf(r).db.customers.find((c) => c.id === client.id)?.status).toBe("active");
       expect(raw).toMatch(/"byHand":true/);
-      expect(raw).toMatch(/"status":"active","from":"archived"/);
+      expect(raw).toMatch(/"activate":true/);
     });
     it("С6. two leads of one person: the second goes to the first one's prospect; «Вернуть» of the first then takes nothing from under it", async () => {
       const r = await demo();

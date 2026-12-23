@@ -1,10 +1,10 @@
 /**
- * e2e 2715 (cloud) — the window «Клиент подписал смету …» from «Требует внимания» (/triage), tail Ж2 of the review of #2674;
+ * e2e 2715 (cloud) — the window «Клиент подписал смету …» from «Требует действия» (/triage), tail Ж2 of the review of #2674;
  * the same window from «Профиль и аккаунт» is 2657. A card that holds the edits (`estimateEdit`, as the store writes it) is put into
  * the phone's list of refusals; by testID (rule 19):
- * - it is the top card of «Требует внимания», its main step «Сделать копию…» (rejected-choose-*) opens the window (rej-choice);
+ * - it is the top card of «Требует действия», its main step «Сделать копию…» (rejected-choose-*) opens the window (rej-choice);
  * - «Сделать копию с правками» opens the editor of a NEW DRAFT (/estimate/new?id=…), the copy reaches the server as a draft of the same
- *   client and title, and the card leaves «Требует внимания».
+ *   client and title, and the card leaves «Требует действия».
  * A second card (r-stay) is the top one once the first has gone — the check waits for it, not for seconds.
  * The data is this run's own (rule 19, CHECKS §9 п.6): a client and a place of company A made through psql (DB_URL, as 2657).
  */
@@ -45,7 +45,7 @@ exports.run = async (h, { seed, admin }) => {
   await p.goto(new URL("/favicon.ico", p.url()).href);
   await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [REJECTED_KEY, [card, { ...card, id: "r-stay", href: `/estimate/${uuid()}` }]]);
   await h.go("/triage");
-  // a refused change is the top card of «Требует внимания» (as 118)
+  // a refused change is the top card of «Требует действия» (as 118)
   await tid("triage-top-rej-r-tri").waitFor({ timeout: 30000 });
   await h.shot("triage");
 
@@ -62,8 +62,8 @@ exports.run = async (h, { seed, admin }) => {
   const [made] = await waitRows(admin, `estimates?id=eq.${copyId}&select=id,status,customer_id,title`, (r) => r.length === 1, "the copy", 30000);
   h.expect(made.status === "draft" && made.customer_id === C && made.title === title, `the copy: a draft of the same client and title (${JSON.stringify(made)})`);
 
-  // the card has left «Требует внимания»: the other card (r-stay, same score, after it) is the top one now
+  // the card has left «Требует действия»: the other card (r-stay, same score, after it) is the top one now
   await h.go("/triage");
   await tid("triage-top-rej-r-stay").waitFor({ timeout: 15000 });
-  h.expect((await p.getByTestId("triage-top-rej-r-tri").count()) === 0 && (await p.getByTestId("rejected-choose-r-tri").count()) === 0, "the card left «Требует внимания»");
+  h.expect((await p.getByTestId("triage-top-rej-r-tri").count()) === 0 && (await p.getByTestId("rejected-choose-r-tri").count()) === 0, "the card left «Требует действия»");
 };

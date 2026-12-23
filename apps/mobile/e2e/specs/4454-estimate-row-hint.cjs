@@ -80,6 +80,13 @@ exports.run = async (h) => {
     h.expect(Math.abs(col) <= 4, `the words start at the row's left edge (${col})`);
     await h.shot("cost-hint");
     // the first digit typed does not jump the fields: the words stay while the line is open
+    // the banner scrolls the line into view smoothly: measure only when it stands still (10 frames in a row)
+    await p.evaluate((id) => new Promise((resolve) => {
+      const y = () => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((x) => x.getClientRects().length).getBoundingClientRect().top;
+      let last = y(), still = 0;
+      const tick = () => { const now = y(); still = Math.abs(now - last) < 0.5 ? still + 1 : 0; last = now; if (still >= 10) resolve(); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }), `est-kind-${b}`);
     const before = await tid(`est-kind-${b}`).boundingBox();
     await vis(`[data-testid="est-cost-${b}"] input`).first().fill("12");
     await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
