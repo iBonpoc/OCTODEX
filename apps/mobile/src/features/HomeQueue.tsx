@@ -12,12 +12,10 @@ import { rhythm } from "@octo/design-tokens";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { QueueCard, type QueueItem } from "@/ui/queueCard";
 import type { TemplateHelp } from "@/ui/templates/types";
-import { canServe } from "./clients";
-import { canSeeClientLinkOf } from "./estimateSign";
 import { attentionHref, type AttentionItem } from "./attention";
+import { remindHref } from "./attentionRemind";
 import { useAttentionVerbs, useEnRoute } from "./AttentionCards";
 import { subjectOf, withoutName } from "./attentionPeople";
-import { useInvoiceRemind } from "./invoice/useRemind";
 import { remindersOf } from "./invoiceRemind";
 import { isAssigned } from "./schedule";
 import { waitParams } from "./shortTime";
@@ -60,7 +58,6 @@ export function useHomeQueue(items: AttentionItem[]) {
   const { db, role } = useStore();
   const { t, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
-  const remind = useInvoiceRemind();
   // my own late visit: «В пути», never «call the client» over my own step (#4894)
   const mineLate = items.find((x) => x.kind === "late" && db.visits.some((v) => v.id === x.refId && v.step === "scheduled" && isAssigned(v, db.me)));
   const enRoute = useEnRoute(db.visits.find((v) => v.id === mineLate?.refId));
@@ -93,18 +90,14 @@ export function useHomeQueue(items: AttentionItem[]) {
     else if (it.kind === "rejected") step = { label: t("home5124.sort"), long: t("home5124.sort"), onPress: () => router.push("/triage") };
     // another own late visit (or one already on the way): open it — never «call the client» as the step of my own day
     else if (visit && isAssigned(visit, db.me)) step = undefined;
-    else if (it.kind === "estimate") {
-      // the send sheet opens only for who may send (EstimateCard `maySend`) — otherwise «Открыть»
-      const e = db.estimates.find((x) => x.id === it.refId);
-      if (e && canServe(db, e.customerId) && canSeeClientLinkOf(db, role, e)) step = { label: t("triage.remind"), long: named(t("triage.remind")), onPress: () => router.push(`/estimate/${it.refId}?send=1` as Href) };
+    else if (it.kind === "estimate" || it.kind === "overdue") {
+      // #5126: the same send window as on «Все» (`remindHref`); nothing to send — «Открыть». A reminder of today: said, no second one
+      const sent = it.kind === "overdue" && remindersOf(db, it.refId).some((a) => dayKeyIn(a.at) === todayKey());
+      const href = remindHref(db, role, it);
+      if (sent) note = t("home5124.remindedToday");
+      else if (href) step = { label: t("triage.remind"), long: named(t("triage.remind")), onPress: () => router.push(href as Href) };
     } else if (it.kind === "jobNotInvoiced") step = { label: t("att.notInvoicedOpen"), long: t("att.notInvoicedOpen"), onPress: open };
-    else if (it.kind === "overdue") {
-      const inv = db.invoices.find((x) => x.id === it.refId);
-      // a reminder of today: said, and the step becomes «Открыть» (no second SMS by habit)
-      const today = !!inv && remindersOf(db, inv.id).some((a) => dayKeyIn(a.at) === todayKey());
-      if (today) note = t("home5124.remindedToday");
-      else if (inv && remind.reachable(inv.customerId)) step = { label: t("triage.remind"), long: named(t("triage.remind")), onPress: () => remind.one(inv) };
-    } else {
+    else {
       const v = verb(it);
       if (v) step = { label: v.label, long: named(v.label), onPress: v.onPress };
     }

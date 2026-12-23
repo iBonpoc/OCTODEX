@@ -7290,4 +7290,6 @@ export const es: Dict = {
   "home5124.noCrews": "Hoy no hay visitas",
   "home5124.setup": "Configuración · quedan {n}",
   "home5124.setupHidden": "Configuración oculta: todo está en Ajustes",
+  // #5126 «Требует внимания»
+  "tr5126.callClient": "Llamar al cliente",
 };

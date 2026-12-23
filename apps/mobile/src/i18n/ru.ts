@@ -7291,6 +7291,8 @@ export const ru = {
   "home5124.noCrews": "Сегодня выездов нет",
   "home5124.setup": "Настройка · осталось {n}",
   "home5124.setupHidden": "Настройка скрыта — все шаги есть в «Настройках»",
+  // #5126 «Требует внимания»
+  "tr5126.callClient": "Позвонить клиенту",
 } as const;
 
 export type DictKey = keyof typeof ru;
