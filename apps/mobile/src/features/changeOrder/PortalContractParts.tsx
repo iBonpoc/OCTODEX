@@ -8,7 +8,7 @@ import { View } from "react-native";
 import { sumCents } from "@octo/estimating-engine";
 import { space } from "@octo/design-tokens";
 import type { PortalData } from "@/cloud/portal";
-import { billedAgainCents, creditText, creditWord, isContractKind } from "@/features/contractKind";
+import { billedAgainCents, creditText, creditWord, invoicedInTotal } from "@/features/contractKind";
 import { useI18n } from "@/i18n";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
@@ -17,7 +17,7 @@ export function PortalContractParts({ contract, estimateNumber, invoices }: { co
   const { t, money } = useI18n();
   const base = sumCents([contract.totalCents, -sumCents(contract.changeOrders.map((c) => c.cents))]);
   const credit = billedAgainCents(contract.totalCents, invoices, contract.creditCents ?? 0);
-  const invoiced = sumCents(invoices.filter((i) => isContractKind(i.kind)).map((i) => i.totalCents));
+  const invoiced = invoicedInTotal(contract.totalCents, invoices, contract.creditCents ?? 0);
   const row = (label: string, value: string, testID: string) => (
     <View testID={testID}>
       <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
@@ -57,7 +57,7 @@ export function PortalContractParts({ contract, estimateNumber, invoices }: { co
         </View>
         {credit > 0 ? row(t(creditWord(-credit, "client")), creditText(-credit, money), "portal-part-credit") : null}
         {/* what the two come to — the invoices below; said only when it is so */}
-        {credit > 0 && sumCents([contract.totalCents, credit]) === invoiced ? (
+        {invoiced !== null ? (
           <>
             <Divider />
             {row(t("inv.parts.invoiced"), money(invoiced), "portal-part-invoiced")}

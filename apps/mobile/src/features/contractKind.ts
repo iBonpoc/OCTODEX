@@ -159,6 +159,14 @@ export function billedAgainCents(jobCents: number, invoices: readonly { kind?: s
   return Math.max(0, Math.min(creditCents, over));
 }
 
+/** #5161: the total under the credit on /p/ — the job's sum + the credit, only when it is exactly the invoices listed below it (a standalone
+ *  one among them would make another sum); null — no total */
+export function invoicedInTotal(jobCents: number, invoices: readonly { kind?: string; totalCents: number }[], creditCents: number): number | null {
+  const credit = billedAgainCents(jobCents, invoices, creditCents);
+  const total = sumCents(invoices.map((i) => i.totalCents));
+  return credit > 0 && sumCents([jobCents, credit]) === total ? total : null;
+}
+
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
   sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.taxCents));

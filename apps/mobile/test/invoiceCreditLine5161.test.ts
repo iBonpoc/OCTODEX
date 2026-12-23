@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { contractFromRaw } from "../src/cloud/portal";
-import { billedAgainCents, finalLess } from "../src/features/contractKind";
+import { billedAgainCents, finalLess, invoicedInTotal } from "../src/features/contractKind";
 import type { ChangeOrder, CreditNote, Invoice, Job } from "../src/data/types";
 
 const job = { id: "j", amountCents: 330_000 } as Job;
@@ -66,6 +66,9 @@ describe("unit:invoiceCreditLine5161 — change orders after the final", () => {
     const r = finalLess({ invoices: [dep, fin], creditNotes: [], changeOrders: [co({ id: "c1", amountCents: -20_000, approvedAt: at(3) })] }, fin, J(80_000));
     expect([r.creditCents, r.adds]).toEqual([20_000, true]);
   });
+  it("the change order's own invoice was voided (it is not in the list): the rows do not add up — said so", () => {
+    expect(finalLess({ invoices: [dep, fin], changeOrders: [co({ billedInvoiceId: "own" })] }, fin, J(130_000)).adds).toBe(false);
+  });
   it("two notes; the rows that do not give the invoice say so (a plus approved offline, its invoice not here yet)", () => {
     const two = finalLess({ invoices: [inv({}), final({ totalCents: 90_000 })], creditNotes: [note(50_000), note(10_000)] }, final({ totalCents: 90_000 }), job);
     expect([two.creditCents, two.adds]).toEqual([60_000, true]);
@@ -87,6 +90,12 @@ describe("unit:invoiceCreditLine5161 — the client's page", () => {
   });
   it("a standalone invoice is outside the job's sum", () => {
     expect(billedAgainCents(330_000, [p1, { kind: "standalone", totalCents: 50_000 }], 50_000)).toBe(0);
+  });
+  it("the total of the invoices is said only when it is the whole list below: a standalone one there — no total", () => {
+    expect(invoicedInTotal(330_000, [p1, fin], 50_000)).toBe(380_000);
+    expect(invoicedInTotal(330_000, [p1, fin, { kind: "standalone", totalCents: 9_900 }], 50_000)).toBeNull();
+    expect(invoicedInTotal(330_000, [p1, fin], 20_000)).toBeNull();
+    expect(invoicedInTotal(380_000, [p1, fin], 0)).toBeNull();
   });
   it("the server's sum of the notes is read; an older server or a bad value — none", () => {
     const raw = { contract_total: 330_000, change_orders: [{ seq: 1, number: "CO-1", cents: -50_000 }] };
