@@ -14,10 +14,12 @@ vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, Estimate, Job, Supplier } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
+import { catalogUnitPrice } from "../src/features/estimateDoc";
+import { withSuppliers } from "../src/modules/gutters/prices/makeMissing";
 import { draftsForJob } from "../src/features/purchaseOrders";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { materialRows, missingItems } from "../src/modules/gutters/prices";
-import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
+import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierTaxPlan, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
 
 const C = "11111111-1111-4111-8111-111111111111";
 const name = (p: PartQty) => p.key;
@@ -74,8 +76,10 @@ describe("unit:gutterSupplierGroups — С1: a group's supplier goes into its it
     expect(own).toEqual([]);
     expect(write.length).toBe(group("gutter").length);
     for (const it of write) expect([it.supplierId, it.vendor]).toEqual(["coil", "COIL"]);
-    // the client's price never moves silently (code review №6): the item's purchase tax and cost stay as they were
-    expect(write.map((x) => [x.vendorTaxBps, x.costCents, x.priceCents])).toEqual(group("gutter").map((x) => [x.vendorTaxBps, x.costCents, x.priceCents]));
+    // #5157: the supplier's tax at once, as the server puts it (t94) — the screen asks before (`supplierTaxPlan`)
+    expect(write.every((x) => x.vendorTaxBps === 825)).toBe(true);
+    // a supplier without a tax of his own leaves the item's as it was
+    expect(supplierWrites(group("gutter"), FAST).write.map((x) => [x.vendorTaxBps, x.costCents])).toEqual(group("gutter").map((x) => [x.vendorTaxBps, x.costCents]));
   });
   it("only the group's items are touched", () => {
     const { write } = supplierWrites(group("guards"), GS);
@@ -150,6 +154,42 @@ describe("unit:gutterSupplierGroups — С4: «Создать позиции с�
     const guards = new Set(group("guards").map((x) => x.id));
     expect(guards.size).toBeGreaterThan(0);
     for (const it of fresh) expect(it.supplierId).toBe(guards.has(it.id) ? "gs" : undefined);
+  });
+});
+
+describe("unit:gutterSupplierGroups — #5157: the supplier's tax never moves the client's price without a question", () => {
+  const TAXED = sup("taxed", 1025);
+  /** the issue's example: the cost $100, no tax, markup 0 % */
+  const one = (x: Partial<CatalogItem> = {}): CatalogItem => ({ ...group("gutter")[0]!, id: "g1", costCents: 10000, priceCents: 10000, vendorTaxBps: 0, markupBps: 0, supplierId: undefined, ...x });
+  it("$100 and 10.25 %: asked, «now → after» is $100 → $110.25; «Да, с налогом» keeps the price, «Нет» adds the tax", () => {
+    const plan = supplierTaxPlan([one()], TAXED);
+    expect(plan.ask.map((x) => [x.from, x.to])).toEqual([[10000, 11025]]);
+    expect(plan.other).toEqual([]);
+    const [kept] = supplierWrites([one()], TAXED, { answer: "withTax" }).write;
+    expect([kept!.vendorTaxBps, catalogUnitPrice(kept!)]).toEqual([1025, 10000]);
+    const [up] = supplierWrites([one()], TAXED, { answer: "withoutTax" }).write;
+    expect([up!.vendorTaxBps, up!.costCents, catalogUnitPrice(up!)]).toEqual([1025, 10000, 11025]);
+  });
+  it("another tax on it now: nothing to ask, but the price moves — told apart; the same tax, no tax, no cost, labor — nothing", () => {
+    const plan = supplierTaxPlan([one({ vendorTaxBps: 800 }), one({ id: "g2", vendorTaxBps: 1025 }), one({ id: "g3", costCents: undefined })], TAXED);
+    expect(plan.ask).toEqual([]);
+    expect(plan.other.map((x) => [x.it.id, x.from, x.to])).toEqual([["g1", 10800, 11025]]);
+    expect(supplierTaxPlan([one()], FAST)).toEqual({ ask: [], other: [] });
+    expect(supplierTaxPlan([one()], sup("zero", 0))).toEqual({ ask: [], other: [] });
+  });
+  it("only the items that get the supplier are asked about: an item with its own one — only with «Поставить всем»", () => {
+    const items = [one(), one({ id: "g2", supplierId: "local" })];
+    expect(supplierTaxPlan(items, TAXED).ask.map((x) => x.it.id)).toEqual(["g1"]);
+    expect(supplierTaxPlan(items, TAXED, { all: true }).ask.map((x) => x.it.id)).toEqual(["g1", "g2"]);
+  });
+  it("«Создать позиции»: made at a final price — with the supplier's tax the client's price is the same (± 1 ¢)", () => {
+    const fresh = made.filter((it) => it.kind === "material").map((it) => ({ ...it, supplierId: "taxed" }));
+    const out = withSuppliers({ suppliers: [TAXED] } as unknown as DB, fresh);
+    expect(out.length).toBeGreaterThan(0);
+    out.forEach((it, i) => {
+      expect(it.vendorTaxBps).toBe(1025);
+      expect(Math.abs(catalogUnitPrice(it) - catalogUnitPrice(fresh[i]!))).toBeLessThanOrEqual(1);
+    });
   });
 });
 

@@ -10,6 +10,8 @@
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, ID, Supplier } from "@/data/types";
 import { mergedInto } from "@/features/catalogMatch";
+import { catalogUnitPrice } from "@/features/estimateDoc";
+import { pickSupplier, supplierTaxAsk, type TaxAnswer } from "@/features/suppliers";
 
 /** the groups in the order the estimate shows its sections; labor has no supplier (§14.3) */
 export const SUPPLIER_GROUPS = ["gutter", "downspouts", "corners_caps", "fasteners", "guards", "consumables", "adapters"] as const;
@@ -88,13 +90,33 @@ export function groupSupplier(items: readonly CatalogItem[], chosen: ID | undefi
 }
 
 /**
- * An item with the supplier `s` set: the link and its name into `vendor` (old phones read it), as the core's pick; the item's
- * purchase tax is NOT changed here (code review №6: a group's write never raises the client's price silently — the supplier's
- * card offers its tax to its items, `applySupplierTax`). null — the link goes, `vendor` stays as typed.
+ * An item with the supplier `s` set, as the core's pick (`pickSupplier`): the link, its name into `vendor` (old phones read it) and its
+ * purchase tax — the server puts that tax on the item whatever the phone says (t94 / t13 of 20261117350000), so the phone does the same at
+ * once (#5157). `answer` — whether the cost already had the tax in it (`supplierTaxPlan` asks). null — the link goes, `vendor` stays as typed.
  */
-export function withItemSupplier(it: CatalogItem, s: Supplier | null): CatalogItem {
+export function withItemSupplier(it: CatalogItem, s: Supplier | null, answer?: TaxAnswer): CatalogItem {
   if (!s) return it.supplierId ? { ...it, supplierId: "" } : it;
-  return { ...it, supplierId: s.id, vendor: s.name };
+  return pickSupplier(it, s, answer);
+}
+
+/** one item's client price: now and after */
+export interface PriceMove { it: CatalogItem; from: number; to: number }
+/**
+ * #5157: what the supplier's tax does to the client's prices of the items it is about to be set to. `ask` — the items whose cost may already
+ * have the tax in it (the core's question, #1835): `to` is the price if it has not («Нет, без налога»). `other` — the items with another tax
+ * now: their price changes whatever the answer. Both empty — no price changes, nothing to ask.
+ */
+export function supplierTaxPlan(items: readonly CatalogItem[], s: Supplier, opts: { was?: ID; all?: boolean } = {}): { ask: PriceMove[]; other: PriceMove[] } {
+  const ids = new Set(supplierWrites(items, s, opts).write.map((it) => it.id));
+  const ask: PriceMove[] = [];
+  const other: PriceMove[] = [];
+  for (const it of items) {
+    if (!ids.has(it.id)) continue;
+    const move = { it, from: catalogUnitPrice(it), to: catalogUnitPrice(withItemSupplier(it, s, "withoutTax")) };
+    if (supplierTaxAsk(it, s)) ask.push(move);
+    else if (move.to !== move.from) other.push(move);
+  }
+  return { ask, other };
 }
 
 /**
@@ -102,7 +124,7 @@ export function withItemSupplier(it: CatalogItem, s: Supplier | null): CatalogIt
  * take it; an item with ANOTHER supplier is never moved silently — it is in `own` (С3), and only `all` («Поставить и им») moves
  * it. `s` null takes the supplier off the items that had the group's one, never off an item with its own.
  */
-export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean } = {}): { write: CatalogItem[]; own: CatalogItem[] } {
+export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean; answer?: TaxAnswer } = {}): { write: CatalogItem[]; own: CatalogItem[] } {
   const write: CatalogItem[] = [];
   const own: CatalogItem[] = [];
   for (const it of items) {
@@ -112,7 +134,7 @@ export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null
       if (cur && cur === opts.was) write.push(withItemSupplier(it, null));
       continue;
     }
-    if (!cur || cur === opts.was || opts.all) write.push(withItemSupplier(it, s));
+    if (!cur || cur === opts.was || opts.all) write.push(withItemSupplier(it, s, opts.answer));
     else own.push(it);
   }
   return { write, own };

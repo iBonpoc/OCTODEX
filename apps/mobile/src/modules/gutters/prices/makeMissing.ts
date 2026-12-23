@@ -18,13 +18,14 @@ export function supplierForParts(raw: unknown, catalog: readonly CatalogItem[]):
   };
 }
 
-/** С4: the supplier's link and name (its tax is not copied: the item's price as made); an archived or gone supplier — none */
+/** С4: the group's supplier; an archived or gone one — none. The item is made at a final price (the founder's price list, #4178, or a sample), so
+ *  the supplier's tax is taken as already in its cost: the client's price stays as made (#5157 — the server would add the tax on top) */
 export function withSuppliers(db: DB, items: readonly CatalogItem[]): CatalogItem[] {
   return items.map((it) => {
     if (!it.supplierId) return it;
     const s = supplierOf(db, it.supplierId);
     const { supplierId: _gone, ...plain } = it;
-    return s?.active ? withItemSupplier(plain, s) : plain;
+    return s?.active ? withItemSupplier(plain, s, "withTax") : plain;
   });
 }
 

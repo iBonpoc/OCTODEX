@@ -13,18 +13,19 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Supplier } from "@/data/types";
 import { SupplierPicker } from "@/features/SupplierParts";
-import { supplierOf } from "@/features/suppliers";
+import { supplierOf, type TaxAnswer } from "@/features/suppliers";
 import { useI18n, type DictKey } from "@/i18n";
+import { formatBps } from "@/ui/numberInput";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { groupItems, groupSupplier, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier, type SupplierGroup } from "./suppliers";
+import { groupItems, groupSupplier, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierTaxPlan, supplierWrites, withSupplier, type PriceMove, type SupplierGroup } from "./suppliers";
 
 const k = (s: string) => `mod.gutters.sup.${s}` as DictKey;
 
 export function SupplierGroups({ raw }: { raw: unknown }) {
   const store = useStore();
-  const { t, tn } = useI18n();
+  const { t, tn, money } = useI18n();
   const toast = useToast();
   const catalog = store.db.catalog;
   // the module's settings are the owner's and the admin's (server: module_save_settings) — the office reads the groups
@@ -37,6 +38,9 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
   const picked = useRef<{ g: SupplierGroup; s: Supplier | null } | null>(null);
   /** the row chosen in the question — written once its sheet has left (one sheet at a time, #743) */
   const chosenAsk = useRef<{ g: SupplierGroup; s: Supplier; all: boolean } | null>(null);
+  /** #5157: the supplier's tax would change the client's prices — the prices «now → after» and a choice, before anything is written */
+  const [tax, setTax] = useState<{ g: SupplierGroup; s: Supplier; all: boolean; ask: PriceMove[]; other: PriceMove[] } | null>(null);
+  const chosenTax = useRef<{ g: SupplierGroup; s: Supplier; all: boolean; answer: TaxAnswer } | null>(null);
   /** one write at a time: a second tap before the page redraws writes nothing and never puts an empty «Вернуть» in place of the
    *  first one's (rule 5; code review №5 of 51-4а, as `made` on the page) */
   const busy = useRef(false);
@@ -52,10 +56,21 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
     const lines = own.slice(0, 3).map((it) => `${it.name} — ${supplierOf(store.db, it.supplierId)?.name ?? it.vendor ?? ""}`);
     return [...lines, ...(own.length > 3 ? [t(k("askMore"), { n: own.length - 3 })] : [])].join("\n");
   };
-  const apply = (g: SupplierGroup, s: Supplier | null, all = false) => {
+  /** the prices first when the supplier's tax changes them; else written at once */
+  const pick = (g: SupplierGroup, s: Supplier | null, all = false) => {
+    if (s && can) {
+      const plan = supplierTaxPlan(items.get(g) ?? [], s, { was: now(g), all });
+      if (plan.ask.length || plan.other.length) return setTax({ g, s, all, ...plan });
+    }
+    apply(g, s, all);
+  };
+  /** «name: $1.40 → $1.54», three at most, then «и ещё N» */
+  const moveLines = (xs: readonly PriceMove[]) =>
+    [...xs.slice(0, 3).map((x) => t(k("tax.line"), { name: x.it.name, from: money(x.from), to: money(x.to) })), ...(xs.length > 3 ? [t(k("askMore"), { n: xs.length - 3 })] : [])].join("\n");
+  const apply = (g: SupplierGroup, s: Supplier | null, all = false, answer?: TaxAnswer) => {
     if (busy.current || !can) return;
     const was = now(g);
-    const { write } = supplierWrites(items.get(g) ?? [], s, { was, all });
+    const { write } = supplierWrites(items.get(g) ?? [], s, { was, all, answer });
     const keep = (chosen[g] ?? null) !== (s?.id ?? null) ? store.saveModuleSettings("gutters", withSupplier(raw, g, s?.id ?? null)) : null;
     if (!write.length && !keep) return;
     busy.current = true;
@@ -102,7 +117,7 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
           // С3: items with their own other supplier are never moved silently — one question, only when there are such
           const own = x.s ? supplierWrites(items.get(x.g) ?? [], x.s, { was: now(x.g) }).own.length : 0;
           if (x.s && own) setAsk({ g: x.g, s: x.s, own, same: x.s.id === now(x.g) });
-          else apply(x.g, x.s);
+          else pick(x.g, x.s);
         }}
         onNew={() => {
           setPickFor(null);
@@ -111,7 +126,7 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
       />
       {/* С3 (#4798): items with their own supplier — a choice in a sheet (DS Б0: a choice, not a confirmation; Б3 is for the irreversible —
           design-review), its rows neutral; «✕» / the swipe is «Отмена»; the choice writes with «Вернуть» (rule 5) */}
-      <Sheet visible={!!ask} onClose={() => setAsk(null)} onExited={() => { const x = chosenAsk.current; chosenAsk.current = null; if (x) apply(x.g, x.s, x.all); }} title={ask ? tn("mod.gutters.sup.askOwn", ask.own, { name: ask.s.name }) : ""}>
+      <Sheet visible={!!ask} onClose={() => setAsk(null)} onExited={() => { const x = chosenAsk.current; chosenAsk.current = null; if (x) pick(x.g, x.s, x.all); }} title={ask ? tn("mod.gutters.sup.askOwn", ask.own, { name: ask.s.name }) : ""}>
         {ask ? (
           <View testID="gpr-sup-ask" style={{ gap: space[3] }}>
             <T v="caption" tone="mut">{ownLines(ask.g, ask.s)}</T>
@@ -130,6 +145,45 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
                 />
               )}
             </ListGroup>
+          </View>
+        ) : null}
+      </Sheet>
+      {/* #5157: the core's question of one item (#1835, SupplierTaxAsk) for a whole group — the same two answers and words, with the prices «now →
+          after»; no default, «✕» sets no supplier. Only another tax on them now (nothing to ask) — one row that sets it */}
+      <Sheet visible={!!tax} onClose={() => setTax(null)} onExited={() => { const x = chosenTax.current; chosenTax.current = null; if (x) apply(x.g, x.s, x.all, x.answer); }} title={tax ? t("sup.taxAsk.title", { name: tax.s.name }) : ""}>
+        {tax ? (
+          <View testID="gpr-sup-tax" style={{ gap: space[3] }}>
+            {tax.ask.length ? (
+              <>
+                <T v="body">{tn("mod.gutters.sup.tax.q", tax.ask.length, { pct: `${formatBps(tax.s.taxBps ?? 0)}%` })}</T>
+                <ListGroup>
+                  <GroupRow
+                    testID="gpr-sup-tax-with"
+                    title={t("sup.taxAsk.with")}
+                    subtitle={t(k("tax.withHint"))}
+                    onPress={() => { chosenTax.current = { g: tax.g, s: tax.s, all: tax.all, answer: "withTax" }; setTax(null); }}
+                  />
+                  <GroupRow
+                    testID="gpr-sup-tax-without"
+                    title={t("sup.taxAsk.without")}
+                    lines={[t(k("tax.withoutHint")), ...moveLines(tax.ask).split("\n")].map((text) => ({ text }))}
+                    onPress={() => { chosenTax.current = { g: tax.g, s: tax.s, all: tax.all, answer: "withoutTax" }; setTax(null); }}
+                  />
+                </ListGroup>
+              </>
+            ) : null}
+            {tax.other.length ? (
+              <View testID="gpr-sup-tax-other">
+                <T v="body">{tn("mod.gutters.sup.tax.other", tax.other.length, { pct: `${formatBps(tax.s.taxBps ?? 0)}%` })}</T>
+                <T v="caption" tone="mut">{moveLines(tax.other)}</T>
+              </View>
+            ) : null}
+            {tax.ask.length ? null : (
+              <ListGroup>
+                <GroupRow testID="gpr-sup-tax-set" title={t(k("tax.set"))} onPress={() => { chosenTax.current = { g: tax.g, s: tax.s, all: tax.all, answer: "withoutTax" }; setTax(null); }} />
+              </ListGroup>
+            )}
+            <T v="caption" tone="mut">{t("sup.taxAsk.close")}</T>
           </View>
         ) : null}
       </Sheet>
