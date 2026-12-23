@@ -422,7 +422,7 @@ export const WASTE_ON_FT = 10;
 export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
   sealant: { min: 0, max: 6, def: 0, step: 1 },
-  pointsPerTube: { min: 4, max: 20, def: 8, step: 1 },
+  pointsPerTube: { min: 4, max: 40, def: 20, step: 1 },
   // #4334 (the founder 13.12: «~20 саморезов на установку одного downspout — 15 и теряются»)
   dsScrewsPerDs: { min: 4, max: 60, def: 20, step: 1 },
   solderPointsPerLb: { min: 4, max: 20, def: 10, step: 1 },
