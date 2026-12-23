@@ -56,7 +56,7 @@ export function useAttentionVerbs() {
       case "late": {
         const v = db.visits.find((x) => x.id === it.refId);
         const phone = v ? visitContext(db, v).customer?.phone?.replace(/[^\d+]/g, "") : undefined;
-        return phone ? { label: t("visit.call"), onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => undefined) } : undefined;
+        return phone ? { label: t("tr5126.callClient"), onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => undefined) } : undefined;
       }
       // #4989 п.3: «депозит не оплачен — свяжитесь» — a call to the estimate's client (no phone — the row opens the estimate)
       case "deposit": {

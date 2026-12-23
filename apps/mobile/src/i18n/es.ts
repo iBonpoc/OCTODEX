@@ -7293,4 +7293,6 @@ export const es: Dict = {
   "c5105.contacts": "Contactos y direcciones",
   "c5105.contactsHide": "Ocultar contactos y direcciones",
   "c5105.routeWhich": "¿Qué dirección?",
+  // #5126 «Требует внимания»
+  "tr5126.callClient": "Llamar al cliente",
 };

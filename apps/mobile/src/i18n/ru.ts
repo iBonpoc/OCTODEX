@@ -7294,6 +7294,8 @@ export const ru = {
   "c5105.contacts": "Контакты и адреса",
   "c5105.contactsHide": "Скрыть контакты и адреса",
   "c5105.routeWhich": "Какой адрес?",
+  // #5126 «Требует внимания»
+  "tr5126.callClient": "Позвонить клиенту",
 } as const;
 
 export type DictKey = keyof typeof ru;
