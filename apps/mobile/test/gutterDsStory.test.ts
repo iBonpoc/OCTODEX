@@ -32,10 +32,11 @@ describe("the storey field of the window", () => {
 });
 
 describe("the company's rules (the window says what the estimate counts)", () => {
-  it("a storey of 9 ft: 9 ft, and 2 storeys 18 ft; the window tells no sticks (the estimate adds the extension and the bends, then rounds up)", () => {
+  it("a storey of 9 ft: 9 ft, and 2 storeys 18 ft; to order — 10 ft a storey, 20 ft (#5149)", () => {
     expect(dsLengthLine(ds(), 1, { storyHeightIn: 108 })).toMatchObject({ ft: 9 });
     expect(dsLengthLine(ds(), 2, { storyHeightIn: 108 })).toMatchObject({ ft: 18 });
-    expect(Object.keys(dsLengthLine(ds(), 2, { storyHeightIn: 108 })).sort()).toEqual(["ft", "own", "stories"]);
+    expect(dsLengthLine(ds(), 1, { storyHeightIn: 108 }).orderFt).toBe(10);
+    expect(dsLengthLine(ds(), 2, { storyHeightIn: 108 }).orderFt).toBe(20);
   });
   it("it is what the engine counts with the same rules (minus its extension)", () => {
     const over = { storyHeightIn: 108 };

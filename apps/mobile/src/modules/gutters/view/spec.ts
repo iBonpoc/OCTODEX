@@ -7,7 +7,7 @@
  */
 import { outletOf } from "../draw/outletPick";
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, downspoutOrderIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -59,6 +59,8 @@ export interface SpecDs {
   bottomIn?: number;
   /** the downspout's length the engine counts for it (#1766: the fact, not only the drawing's numbers), inches */
   lengthIn: number;
+  /** #5149: the downspout to order (`downspoutOrderIn`, 10 ft a storey) — the estimate's and the supplier's number, inches */
+  orderIn: number;
 }
 /** an outlet only (#4160): cut in its gutter, no pipe — the water goes into the gutter below; numbered on its own («O1») */
 export interface SpecOutlet {
@@ -142,6 +144,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       ...(bottomLenIn(s.bottom) ? { bottomIn: bottomLenIn(s.bottom) } : {}),
       // the downspout the engine counts: the wall's length and what bending on site eats (§2.2), before the estimate rounds it
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
+      orderIn: md ? downspoutOrderIn(md, mRun.get(md.runId)?.story ?? story, rules) : 0,
     };
   });
   // #4228: the engine's own rule (`outletSplashRun`) — the crew is told exactly what the estimate counts
@@ -191,6 +194,8 @@ export interface DsKindTotal {
   material?: string;
   color?: string;
   lengthIn: number;
+  /** #5149: what is ordered for them all — the estimate's feet */
+  orderIn: number;
   elbows: { style: string; qty: number }[];
   offsets: { lengthIn: number; qty: number }[];
   /** bent on site: a kind of its own (the same pipe with ready elbows is another row) */
@@ -231,10 +236,11 @@ export function dsTotals(ds: readonly SpecDs[]): DsKindTotal[] {
   };
   for (const d of ds) {
     const key = [d.shape, d.size, d.dsStyle ?? "", d.material ?? "", d.color ?? "", d.bent ? "bent" : "", d.outlet ?? ""].join("|");
-    const g = out.get(key) ?? { key, ns: [], shape: d.shape, size: d.size, ...(d.dsStyle ? { dsStyle: d.dsStyle } : {}), ...(d.outlet ? { outlet: d.outlet } : {}), ...(d.bent ? { bent: true as const } : {}), ...(d.material ? { material: d.material } : {}), ...(d.color ? { color: d.color } : {}), lengthIn: 0, elbows: [], offsets: [], bottoms: [] };
+    const g = out.get(key) ?? { key, ns: [], shape: d.shape, size: d.size, ...(d.dsStyle ? { dsStyle: d.dsStyle } : {}), ...(d.outlet ? { outlet: d.outlet } : {}), ...(d.bent ? { bent: true as const } : {}), ...(d.material ? { material: d.material } : {}), ...(d.color ? { color: d.color } : {}), lengthIn: 0, orderIn: 0, elbows: [], offsets: [], bottoms: [] };
     out.set(key, g);
     g.ns.push(d.n);
     g.lengthIn += d.lengthIn;
+    g.orderIn += d.orderIn;
     for (const e of d.elbows) add(g.elbows, (x) => x.style === e.style, { style: e.style, qty: e.qty });
     for (const o of d.offsets) add(g.offsets, (x) => x.lengthIn === o.lengthIn, { lengthIn: o.lengthIn, qty: o.qty });
     if (d.bottom !== "none") add(g.bottoms, (x) => x.kind === d.bottom && x.lengthIn === d.bottomIn, { kind: d.bottom, ...(d.bottomIn ? { lengthIn: d.bottomIn } : {}), qty: 1 });

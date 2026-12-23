@@ -62,7 +62,7 @@ export function pdfSpecRows(t: Tr, spec: Pick<MeasureSpec, "parts" | "corners" |
   // the downspouts by kind: «2 × 10′» — how many and the length of them all
   for (const g of dsTotals(spec.ds)) {
     const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
-    rows.push({ group: "ds", title: v.title, props: v.props.filter(Boolean), qty: `${partQty(t, { qty: String(g.ns.length), unit: "ea" }, fmt)} · ${fmtLen(g.lengthIn, fmt)}` });
+    rows.push({ group: "ds", title: v.title, props: v.props.filter(Boolean), qty: `${partQty(t, { qty: String(g.ns.length), unit: "ea" }, fmt)} · ${fmtLen(g.orderIn, fmt)}` });
   }
   // #495 а PR-2: the rain chains — one row: how many and the length of them all
   if (spec.chains?.length) rows.push({ group: "ds", title: t("mod.gutters.attr.kind.chain").replace("\n", " "), props: [], qty: `${partQty(t, { qty: String(spec.chains.length), unit: "ea" }, fmt)} · ${fmtLen(spec.chains.reduce((a, c) => a + c.lengthIn, 0), fmt)}` });

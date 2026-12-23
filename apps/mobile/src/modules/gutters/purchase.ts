@@ -5,7 +5,7 @@
  * - the gutter stock: the coil in feet (seamless) or the sections (a count of the company's length) — the drawn total, the corner
  *   allowances and the fixed waste of each stock (#1355), never pounds (the founder 13.12: the supplier converts); it is the same price
  *   item as the estimate's gutter line (`PART_BY_KEY`: coil / section → gutter), so it REPLACES that line (the core's rule);
- * - the downspout: the sticks (whole pieces of `dsStickIn`, offcuts shared) in feet of the same item as the estimate's downspout line;
+ * - the downspout: the sticks (whole pieces of `dsStickIn`; 10 ft a storey, #5149) in feet of the same item as the estimate's downspout line;
  * - rivets, screws, paint and the rest bought only: their own items, when the price list has them.
  * Parts the client pays for (`both`) stay the estimate's lines (a hand-changed quantity is kept). A part without an item is left out,
  * as the core does. Each line notes where its number comes from, in the supplier's language (en, rule 7): the runs, the waste, the corners.

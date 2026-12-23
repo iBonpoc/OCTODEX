@@ -447,6 +447,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       {onMore ? (
         <>
           <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
+          {ln.orderFt > 0 ? <View testID="attr-ds-order"><T v="caption" tone="mut">{t(k("dsOrder"), { ft: ln.orderFt })}</T></View> : null}
           {ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
           <View testID="attr-ds-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={onMore} /></View>
         </>
@@ -474,6 +475,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
             {/* its own height in sight (#3090 п.4): empty, it says the height by the storey */}
             <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
           </FieldRow>
+          {ln.orderFt > 0 ? <View testID="attr-ds-order"><T v="caption" tone="mut">{t(k("dsOrder"), { ft: ln.orderFt })}</T></View> : null}
           {ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
         </>
       )}

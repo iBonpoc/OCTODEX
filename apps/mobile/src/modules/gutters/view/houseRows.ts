@@ -70,10 +70,10 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
       key: `ds-${i}`,
       title: v.title,
       qty: t(k("houseN"), { n: g.ns.length }),
-      figure: len(g.lengthIn),
+      figure: len(g.orderIn), // #5149: what is ordered — the estimate's number; each one's own length is in its row
       facts: mine.map((x) => {
         const bottom = x.bottom && x.bottom !== "none" ? [word(`mod.gutters.attr.b.${x.bottom}`, x.bottom), x.bottomIn ? len(x.bottomIn) : ""].filter(Boolean).join(" ") : "";
-        return { label: t(k("houseDs"), { n: x.n }), value: [len(x.lengthIn), bottom, story(x.story)].filter(Boolean).join(" · ") };
+        return { label: t(k("houseDs"), { n: x.n }), value: [len(x.orderIn), x.lengthIn === x.orderIn ? "" : t(k("houseReal"), { len: len(x.lengthIn) }), bottom, story(x.story)].filter(Boolean).join(" · ") };
       }),
     });
   });
