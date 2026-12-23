@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const calls: { table: string; op: string; row: Record<string, unknown>; where?: unknown[][] }[] = [];
 const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
 let rpcAnswer: { data: unknown; error: { code: string } | null } = { data: null, error: { code: "PGRST202" } };
+/** what a read of the table answers */
+let rowNow: Record<string, unknown> = {};
 const chain = (table: string): Record<string, unknown> => {
-  const done = Promise.resolve({ data: null, error: null });
+  const done = Promise.resolve({ data: rowNow[table] ?? null, error: null });
   let last: (typeof calls)[number] | undefined;
   const c: Record<string, unknown> = {
     upsert: (row: Record<string, unknown>) => { calls.push({ table, op: "upsert", row }); return done; },
@@ -32,6 +34,7 @@ import { makeSeed } from "../src/data/seed";
 afterEach(() => {
   calls.length = 0;
   rpcCalls.length = 0;
+  rowNow = {};
   rpcAnswer = { data: null, error: { code: "PGRST202" } };
 });
 
@@ -92,6 +95,40 @@ describe("#4841: what «Тот же клиент» writes on the server", () => 
     await applyOp({ k: "lead.prospect", ...base }, "co-1", "u-1");
     expect(calls.map((x) => x.table)).toEqual(expect.arrayContaining(["customers", "properties"]));
     expect(where("leads")).toEqual([[["eq", "id", "l-1"], ["or", "customer_id.is.null,customer_id.eq.c-1"]]]);
+  });
+});
+
+describe("#5152: two phones link one lead at once", () => {
+  const link = { k: "lead.link", leadId: "l-1", customerId: "c-1", propertyId: "p-1", byHand: true, activate: true } as const;
+  const wins = { k: "lead.convert", leadId: "l-1", needCustomer: false, customerId: "c-1", contactId: "k-1", propertyId: "p-1", noteId: "n-1", name: "Ana", phone: "(555) 010-0100", sourceId: "", address: "1 Main St", city: "Reno", note: "ok" } as const;
+  const customers = () => calls.filter((x) => x.table === "customers" && x.op === "update");
+  it("the link is refused — the archived client is not woken", async () => {
+    rpcAnswer = { data: null, error: { code: "22023" } };
+    await expect(applyOp({ ...link }, "co-1", "u-1")).rejects.toBeTruthy();
+    expect(customers()).toEqual([]);
+  });
+  it("the link is written — he is active, only from the archive («не обслуживаем» set meanwhile stays); without `activate` nobody is touched", async () => {
+    rpcAnswer = { data: {}, error: null };
+    await applyOp({ ...link }, "co-1", "u-1");
+    expect(customers()).toMatchObject([{ row: { status: "active" }, where: [["eq", "id", "c-1"], ["eq", "status", "archived"]] }]);
+    calls.length = 0;
+    await applyOp({ ...link, activate: undefined }, "co-1", "u-1");
+    expect(customers()).toEqual([]);
+  });
+  it("a server before the function: the same, after the lead", async () => {
+    await applyOp({ ...link }, "co-1", "u-1");
+    expect(calls.map((x) => x.table)).toEqual(["leads", "customers"]);
+  });
+  it("the win's note and «active» go to the client the lead has, not to the one this phone meant", async () => {
+    rowNow = { leads: { customer_id: "c-other" } };
+    await applyOp({ ...wins }, "co-1", "u-1");
+    expect(calls.find((x) => x.table === "notes")?.row).toMatchObject({ id: "n-1", subject_id: "c-other" });
+    expect(customers().map((x) => x.where)).toEqual([[["eq", "id", "c-other"], ["eq", "status", "prospect"]]]);
+  });
+  it("nobody was first: as before", async () => {
+    rowNow = { leads: { customer_id: "c-1" } };
+    await applyOp({ ...wins }, "co-1", "u-1");
+    expect(calls.find((x) => x.table === "notes")?.row).toMatchObject({ subject_id: "c-1" });
   });
 });
 

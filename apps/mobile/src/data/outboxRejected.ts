@@ -38,6 +38,9 @@ export const REJECT_REASONS = {
   // #795 (migration 20261118130000, save_estimate_version 9 arguments): another phone saved or sent the estimate first — the
   // edits are kept on the card for «Сделать копию»; the server's hint is row_version_conflict (rejectedOf names it so)
   estimate_changed_meanwhile: "est.rej.changedMeanwhileWhy",
+  // #5152: any other refusal of an estimate's save (its client or address is not on the server: the lead's link was refused first) —
+  // what was typed is kept on the card. Our own name, no server hint
+  estimate_not_saved: "est.rej.notSaved.why",
   // #795 PR-2 (migration 20261118140000, update_customer_checked / save_*_people with a base): another phone changed the
   // client's fields or people (the lead's people) first — the edit is not written over theirs; the server's hint is
   // row_version_conflict (rejectedOf names it so)
@@ -153,11 +156,13 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
   // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»
   const changed = op.k === "estimate.save" && hint === "row_version_conflict";
-  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed)) {
+  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged")) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
     };
+    // #5152: one card per estimate (each save carries the whole of it); a new one is not on the server — its lead or client opens
+    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
     return changed
       ? { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.changedMeanwhile", reason: "estimate_changed_meanwhile", estimateEdit }
       : { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason: "estimate_signed_meanwhile", estimateEdit };

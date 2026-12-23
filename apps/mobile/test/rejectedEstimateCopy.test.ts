@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
 import { rejectedOf } from "../src/data/outboxRejected";
-import { copyOfRejectedEstimate } from "../src/data/rejectedEstimateCopy";
+import { copyOfRejectedEstimate, copyPlaceOf } from "../src/data/rejectedEstimateCopy";
 
 const doc = {
   options: [
@@ -26,6 +26,33 @@ describe("unit:rejectedEstimateCopy — #2478", () => {
   it("another refusal of a save keeps nothing extra", () => {
     const rej = rejectedOf({ id: "ob-1", op: { ...save, k: "estimate.send" } as never, tries: 4 } as never, "refused", at, null, "estimate_lines_mismatch");
     expect(rej && "estimateEdit" in rej).toBe(false);
+  });
+  it("#5152: a refusal nobody named (the client's address was never made) keeps all that was typed; one card per estimate", () => {
+    const rej = rejectedOf({ id: "ob-1", op: save, tries: 4 } as never, "refused", at, null, undefined);
+    expect(rej).toMatchObject({ what: "estimate", reason: "estimate_not_saved", href: "/lead/lead-1", estimateEdit: { title: "Gutters (test)", doc, costs: { l2: 300 } } });
+    expect(rejectedOf({ id: "ob-2", op: save, tries: 4 } as never, "refused", at, null, "customer_merged")).toMatchObject({ id: rej!.id, reason: "estimate_not_saved" });
+    // an estimate that is on the server already opens itself
+    expect(rejectedOf({ id: "ob-3", op: { ...save, base: { rowVersion: 2 } } as never, tries: 4 } as never, "refused", at, null, undefined)?.href).toBe("/estimate/e-1");
+  });
+  describe("#5152: where the copy goes", () => {
+    const edit = { customerId: "A", propertyId: "pA", leadId: "L" };
+    const c = (id: string, x: object = {}) => ({ id, name: `Client ${id}`, status: "active", ...x });
+    const db = (x: object) => ({ customers: [c("A"), c("B")], properties: [], leads: [{ id: "L" }], ...x }) as never;
+    it("its own client and address when both are there", () => {
+      expect(copyPlaceOf(db({ properties: [{ id: "p0", customerId: "A" }, { id: "pA", customerId: "A" }], leads: [{ id: "L", customerId: "B" }] }), edit)).toEqual({ customerId: "A", propertyId: "pA", name: "Client A" });
+    });
+    it("the address was never made: the client the lead has now, at the lead's address", () => {
+      expect(copyPlaceOf(db({ properties: [{ id: "p1", customerId: "B" }, { id: "p2", customerId: "B" }], leads: [{ id: "L", customerId: "B", propertyId: "p2" }] }), edit)).toMatchObject({ customerId: "B", propertyId: "p2" });
+    });
+    it("the lead has no client: the edits' client at his first address; merged — the card that is kept", () => {
+      expect(copyPlaceOf(db({ properties: [{ id: "p1", customerId: "A" }] }), edit)).toMatchObject({ customerId: "A", propertyId: "p1" });
+      expect(copyPlaceOf(db({ customers: [c("A", { mergedIntoId: "B" }), c("B")], properties: [{ id: "p1", customerId: "B" }] }), edit)).toMatchObject({ customerId: "B", propertyId: "p1" });
+    });
+    it("no address, no client, «не обслуживаем» — nowhere: the card keeps the edits", () => {
+      expect(copyPlaceOf(db({}), edit)).toBeNull();
+      expect(copyPlaceOf(db({ customers: [] }), edit)).toBeNull();
+      expect(copyPlaceOf(db({ customers: [c("A", { status: "do_not_service" })], properties: [{ id: "pA", customerId: "A" }] }), edit)).toBeNull();
+    });
   });
   it("the copy: new ids for options and lines, costs back on their lines, everything else the same", () => {
     const rej = rejectedOf({ id: "ob-1", op: save, tries: 4 } as never, "refused", at, null, "estimate_signed_meanwhile")!;

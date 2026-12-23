@@ -82,7 +82,7 @@ import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
 import { publishFlow } from "@/features/publishLink";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
-import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
+import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
 import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
@@ -2059,24 +2059,15 @@ export function StoreProvider({
 
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
-    const undoLink = writeLeadLinkOnly(l, plan, byHand);
-    // an archived client the person chose is a client again: a new request has come from it
-    if (!byHand || plan.customer.status !== "archived") return undoLink;
-    const undoActive = mutate(
-      "customer.status",
-      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...c, status: "active" as const, statusReason: undefined } : c)) }),
-      { k: "customer.status", id: plan.customer.id, status: "active", from: "archived" },
-    );
-    return undoTogether([undoLink, undoActive]);
-  };
-  const writeLeadLinkOnly = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand: boolean): Undo => {
     const now = new Date().toISOString();
     const language = requestLanguage(l);
+    // an archived client the person chose is a client again: a new request has come from it. One op with the link (#5152): refused — he stays archived
+    const activate = byHand && plan.customer.status === "archived";
     return mutate(
       "lead.link",
       (d) => ({
         ...d,
-        customers: d.customers.map((c) => (c.id === plan.customer.id ? withRequestLanguage(c, language, now) : c)),
+        customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...withRequestLanguage(c, language, now), ...(activate ? { status: "active" as const, statusReason: undefined } : {}) } : c)),
         properties: plan.property ? [...d.properties, plan.property] : d.properties,
         leads: d.leads.map((x) => (x.id === l.id ? { ...x, customerId: plan.customer.id, propertyId: plan.propertyId, lastActivityAt: now } : x)),
       }),
@@ -2084,6 +2075,7 @@ export function StoreProvider({
         k: "lead.link", leadId: l.id, customerId: plan.customer.id, propertyId: plan.propertyId,
         ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
         ...(byHand ? { byHand: true } : {}),
+        ...(activate ? { activate: true } : {}),
       },
     );
   };
@@ -2326,9 +2318,14 @@ export function StoreProvider({
         const rec = rejectedOps.find((x) => x.id === rid);
         const store = valueRef.current;
         if (!rec?.estimateEdit || !store) return null;
-        const copy = copyOfRejectedEstimate(rec.estimateEdit, uid);
+        // #5152: the client or the address of the edits may not be on the server (a refused link of a lead) — where the copy goes instead
+        const place = rec.reason === "estimate_not_saved" ? copyPlaceOf(dbRef.current, rec.estimateEdit) : rec.estimateEdit;
+        if (!place) return null;
+        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, customerId: place.customerId, propertyId: place.propertyId }, uid);
         const estimateId = uid();
         const saved = store.saveEstimate({ id: estimateId, ...copy });
+        // not made (no right here): the card stays, it is the only place the edits are
+        if (!dbRef.current.estimates.some((e) => e.id === estimateId)) return null;
         const gone = dismissRejected(rid);
         return { estimateId, undo: undoTogether([saved, gone]) };
       },

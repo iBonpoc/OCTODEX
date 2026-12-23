@@ -2,7 +2,7 @@ import type { Mode } from "@/data/store";
 import { estimateWaitOf } from "./estimateRemind";
 import { estimateSigns } from "./listSigns";
 import { timing, type StatusName } from "@octo/design-tokens";
-import { canCopyRejectedEstimate, seeCosts } from "./access";
+import { mayCopyRejected, seeCosts } from "./access";
 import { contractStatement, invoiceOwes } from "@octo/estimating-engine";
 import { daysOverdue, daysSince, isOverdue, minutesSince, visitContext } from "@/data/selectors";
 import type { CancelledVisit, DB, ID, Role, Task } from "@/data/types";
@@ -120,6 +120,8 @@ export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: Rej
   r.reason === "estimate_signed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.choice.why" : "est.rej.choice.whyOffice") :
   // #795: another phone saved or sent it first — the edits kept here the same way
   r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.changed.why" : "est.rej.changed.whyOffice") :
+  // #5152: the estimate is not on the server, all of it is kept here; no client or address to put it to — how to get one
+  r.reason === "estimate_not_saved" && r.estimateEdit ? (mayCopy ? "est.rej.notSaved.why" : role === "tech" ? "est.rej.notSaved.whyOffice" : "est.rej.notSaved.whyPlace") :
   // a refusal we can explain: its own words (outboxRejected REJECT_REASONS)
   r.reason ? rejectReasonKey(r.reason, r.kind) :
   // settings changed by someone else first: not «the module is off» — read again, make the change again (review #374 №3)
@@ -171,7 +173,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       // the right to copy is the role's alone (access.canCopyRejectedEstimate looks at the role and his visits, never at the mode), so «cloud» here
       // gives the same answer as the window's `store.mode` (#2674 Ж2)
       id: `rej-${r.id}`, kind: "rejected", refId: r.id, name: "", label: rejectedLabel(r), params: r.what === "module" ? { count: r.count ?? 0 } : {}, chip: "att.rejectedChip",
-      status: "bad", amountCents: r.amountCents, score: REJECTED_SCORE, href: r.href, ...(r.what === "module" || r.reason ? { hint: rejectedHint(r, role, r.estimateEdit ? canCopyRejectedEstimate(db, { role, mode: "cloud", me: db.me }, r.estimateEdit.propertyId, now) : true) } : {}),
+      status: "bad", amountCents: r.amountCents, score: REJECTED_SCORE, href: r.href, ...(r.what === "module" || r.reason ? { hint: rejectedHint(r, role, r.estimateEdit ? mayCopyRejected(db, { role, mode: "cloud", me: db.me }, r, now) : true) } : {}),
       ...(r.estimateEdit && rejectedKeepUntil(r.at) != null ? { hintUntil: rejectedKeepUntil(r.at)! } : {}),
     });
   }

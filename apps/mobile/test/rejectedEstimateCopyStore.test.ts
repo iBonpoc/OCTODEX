@@ -163,4 +163,33 @@ describe("unit:rejectedEstimateCopyStore — #2478", () => {
     expect(copy("nope")).toBeNull();
     expect(copy("ob-8")).toBeNull();
   });
+  it("#5152: another phone linked the lead first — the link and the estimate behind it are refused; what was typed is on the card, the draft goes to the lead's client", async () => {
+    const seed = company();
+    const [a, b] = seed.customers.filter((c) => !c.mergedIntoId && c.status !== "do_not_service" && seed.properties.some((p) => p.customerId === c.id));
+    const place = seed.properties.find((p) => p.customerId === b!.id)!;
+    const lead = seed.leads.find((l) => !l.customerId)!;
+    const doc = signedDoc(seed).doc!;
+    const item = (id: string, op: object) => ({ id, op, at: new Date(0).toISOString(), tries: 4, owner: OWNER });
+    const NEW = { est: "11111111-1111-4111-8111-111111111111", prop: "22222222-2222-4222-8222-222222222222" };
+    storage.set("octo.outbox.v1", JSON.stringify([
+      item("ob-link", { k: "lead.link", leadId: lead.id, customerId: a!.id, propertyId: NEW.prop, newProperty: { address: "1 New St", city: "Reno" }, byHand: true }),
+      item("ob-est", { k: "estimate.save", id: NEW.est, versionId: "v1", customerId: a!.id, propertyId: NEW.prop, leadId: lead.id, title: "Typed offline (test)", doc, costs: {}, totalCents: 100, depositCents: 0, marginPct: null }),
+    ]));
+    const theirs = { ...seed, leads: seed.leads.map((l) => (l.id === lead.id ? { ...l, customerId: b!.id, propertyId: place.id } : l)) };
+    const r = await signedIn(theirs);
+    const no = { message: "no", status: 400, code: "22023" };
+    for (let k = 0; k < 12 && !(valueOf(r).rejectedOps as { reason?: string }[]).some((x) => x.reason === "estimate_not_saved"); k++) {
+      for (const x of server.sends.splice(0)) x.d.reject(Object.assign(new Error("no"), no));
+      server.loads.splice(0).forEach((d) => d.resolve(theirs));
+      await tick();
+    }
+    const card = (valueOf(r).rejectedOps as { id: string; reason?: string; estimateEdit?: { title: string } }[]).find((x) => x.reason === "estimate_not_saved")!;
+    expect(card.estimateEdit?.title).toBe("Typed offline (test)");
+    server.loads.splice(0).forEach((d) => d.resolve(theirs));
+    await settle();
+    const out = (valueOf(r).copyRejectedEstimate as (id: string) => { estimateId: string } | null)(card.id)!;
+    await settle();
+    expect(valueOf(r).db.estimates.find((x) => x.id === out.estimateId)).toMatchObject({ status: "draft", title: "Typed offline (test)", customerId: b!.id, propertyId: place.id, leadId: lead.id });
+    expect((valueOf(r).rejectedOps as { id: string }[]).some((x) => x.id === card.id)).toBe(false);
+  }, 40_000);
 });

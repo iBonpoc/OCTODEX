@@ -153,6 +153,17 @@ describe("Б2′: право на копию — по назначению, а �
     expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/asigne/);
     expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/puede hacer/);
   });
+  it("#5152: сметы на сервере нет — окно говорит, у какого клиента будет черновик; ни слова про «копию» и «правки другого»; некуда — подсказка, как исправить", () => {
+    const t = (k: string, p?: Record<string, unknown>) => (ru as Record<string, string>)[k]!.replace("{name}", String(p?.name ?? ""));
+    const q = signedMeanwhileAsk(t, "", false, "Sarah Mitchell");
+    expect(q.title).toBe("Смета не сохранена на сервере");
+    expect(q.text).toContain("Sarah Mitchell");
+    expect(q.actions[0]).toMatchObject({ key: "copy", label: "Сделать черновик", tone: "primary" });
+    const r = { what: "estimate", href: "/lead/l1", reason: "estimate_not_saved", estimateEdit: {} } as never;
+    expect(canChooseSignedMeanwhile(r, true)).toBe(true);
+    expect(canChooseSignedMeanwhile(r, false)).toBe(false);
+    expect([rejectedHint(r, "director", true), rejectedHint(r, "director", false), rejectedHint(r, "tech", false)]).toEqual(["est.rej.notSaved.why", "est.rej.notSaved.whyPlace", "est.rej.notSaved.whyOffice"]);
+  });
   it("М4: заголовок без даты — «до ваших правок»", () => {
     expect((ru as Record<string, string>)["est.rej.choice.titleNoDate"]).toBe("Клиент подписал смету до ваших правок");
   });
