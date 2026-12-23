@@ -68,11 +68,11 @@ const tick = async () => {
 };
 let root: Root<P> | null = null;
 
-async function signedIn(): Promise<Root<P>> {
+async function signedIn(change: (d: DB) => DB = (d) => d): Promise<Root<P>> {
   Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
   const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
   await settle();
-  server.loads.splice(0).forEach((d) => d.resolve({ ...makeSeed(), me: "u1" }));
+  server.loads.splice(0).forEach((d) => d.resolve(change({ ...makeSeed(), me: "u1" })));
   await settle();
   expect(valueOf(r).mode).toBe("cloud");
   return r;
@@ -112,5 +112,24 @@ describe("unit:archiveOwesStore — a client who owes is not made inactive (#304
     expect(valueOf(r).db.customers.find((c) => c.id === free.id)!.status).toBe("archived");
     await tick();
     expect(server.sends.find((x) => x.op.k === "customer.status")?.op).toMatchObject({ k: "customer.status", id: free.id, status: "archived" });
+  });
+  it("#5119 out of the archive: only from the archive — a «do not service» set meanwhile stays; any other change goes as before", async () => {
+    let id = "";
+    let other = "";
+    const r = await signedIn((d) => {
+      [id, other] = d.customers.filter((c) => (c.status ?? "active") === "active").map((c) => c.id) as [string, string];
+      return { ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, status: "archived" as const } : c)) };
+    });
+    valueOf(r).setCustomerStatus(id, "active");
+    await tick();
+    const sent = server.sends.find((x) => x.op.k === "customer.status")!;
+    expect(sent.op).toMatchObject({ id, status: "active", from: "archived" });
+    sent.d.resolve();
+    await settle();
+    valueOf(r).setCustomerStatus(other, "do_not_service", "e2e");
+    await tick();
+    const next = server.sends.filter((x) => x.op.k === "customer.status").at(-1)!.op;
+    expect(next).toMatchObject({ id: other, status: "do_not_service" });
+    expect(next).not.toHaveProperty("from");
   });
 });
