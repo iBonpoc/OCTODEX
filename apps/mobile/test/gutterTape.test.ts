@@ -13,7 +13,8 @@ vi.mock("react-native", () => ({ PanResponder: { create: () => ({ panHandlers: {
 vi.mock("react-native-svg", () => ({ default: () => null, Line: () => null, Path: () => null, Text: () => null }));
 vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({ c: {} }) }));
 vi.mock("@/ui/overlays", () => ({ useSheetHold: () => ({ current: false }) }));
-vi.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
+vi.mock("react-native-reanimated", () => ({ default: { View: () => null }, useReducedMotion: () => false }));
+vi.mock("react-native-worklets", () => ({ scheduleOnRN: () => {} }));
 vi.mock("@/ui/haptics", () => ({ haptics: { selection: () => {} } }));
 
 describe("the tape", () => {
