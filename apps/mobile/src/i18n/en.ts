@@ -3592,7 +3592,7 @@ export const en: Dict = {
   "ds.brand.logo": "GoRix logo",
   "ds.brand.moves": "Launch and the dot’s moves",
   "ds.brand.replay": "Play",
-  "ds.brand.launch": "Ordinary launch — the mark stands, the dot bounces once (380), exit: growth 220 and fade 160",
+  "ds.brand.launch": "Ordinary launch — nothing moves: once the app is ready the mark fades (160)",
   "ds.brand.launchFirst": "First launch after install — the dot along the G (600) and a bounce, up to 1200 in all",
   "ds.brand.firstScreen": "First screen",
   "ds.brand.wait": "Wait — after 1000, at least 500; the dot drives along the G, a 1600 loop, always with a word",

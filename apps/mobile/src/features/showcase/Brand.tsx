@@ -12,23 +12,22 @@ import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 
 type Move = "first" | "normal" | "wait" | "intro" | null;
 
-/** the launch as the app does it (DS §18.2 «Запуск» v4.4, #1394): the mark on the theme's bg; the first launch — the dot
- *  along the G and its bounce, an ordinary one — the bounce; then the exit over «the first screen» (the boot layer's hook) */
+/** the launch as the app does it (DS §18.2 «Запуск» v4.5, #5132): the mark on the theme's bg; the first launch — the dot
+ *  along the G and its bounce, an ordinary one — nothing moves; then the exit over «the first screen» (the boot layer's hook) */
 function LaunchDemo({ kind, onDone }: { kind: "first" | "normal"; onDone: () => void }) {
   const { t } = useI18n();
   const { c } = useTheme();
-  const [play, setPlay] = useState<"first" | "bounce" | null>(kind === "first" ? "first" : null);
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(false);
   const onGone = useCallback(() => {
     setGone(true);
     onDone();
   }, [onDone]);
-  const leave = useBootLeave(leaving, onGone);
-  // an ordinary launch: the mark stands a moment (the app getting ready), then the bounce
+  const leave = useBootLeave(leaving, kind, onGone);
+  // an ordinary launch: the mark stands a moment (the app getting ready), then goes
   useEffect(() => {
     if (kind !== "normal") return;
-    const id = setTimeout(() => setPlay("bounce"), motion.durBase);
+    const id = setTimeout(() => setLeaving(true), motion.durBase);
     return () => clearTimeout(id);
   }, [kind]);
   const played = useCallback(() => setLeaving(true), []);
@@ -41,7 +40,7 @@ function LaunchDemo({ kind, onDone }: { kind: "first" | "normal"; onDone: () => 
       {gone ? null : (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }, leave.layer]}>
           <Animated.View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, leave.mark]}>
-            <BrandLaunch size={component.brand.wait} play={play} onDone={played} />
+            <BrandLaunch size={component.brand.wait} play={kind === "first" ? "first" : null} onDone={played} />
           </Animated.View>
         </Animated.View>
       )}
