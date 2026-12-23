@@ -25,7 +25,7 @@ import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, dsCode, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
@@ -37,7 +37,7 @@ import { DENOM, fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import { storyOf } from "../canvas/scene";
 import { FACADES, facadeKey, isFacade, type Facade } from "./facade";
 import { dsLengthLine } from "../canvas/dsLength";
-import { resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
+import { fieldBendOf, roofStoryOf, resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
 import { ELBOW_ANGLES, offsetRest, offsetRow, offsetsPatch, offsetStylesOf, rectElbowAngle, rectElbowPatch, roundElbow, roundElbowPatch, roundElbowRest, type OffsetStyle } from "../canvas/fittingRows";
 import { drawnLengthIn, type CornerChoice, type DrawnDownspout, type DrawnRun, type FoundCorner } from "../geometry";
 
@@ -403,6 +403,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
   const ln = dsLengthLine(ds, runStory, rulesOver);
   // #1974, #2664: the rows say the company's defaults (its bends, its round elbow and offset), as the estimate counts
   const elbowRules = useMemo(() => resolveGutterRules(rulesOver), [rulesOver]);
+  const bends = useMemo(() => fieldBendOf(ds, elbowRules).bends, [ds, elbowRules]);
   // the height by the storey is said in the empty field («По этажу: 10»), not on a line of its own under it (review #3090: two «высоты» in a row);
   // the line stays only where something has to be done — a pipe onto the lower roof has no height by the storey
   const auto = forNew || ln.stories === 0 ? t(k("heightAuto")) : t(k("heightAutoFt"), { ft: ln.ft });
@@ -465,6 +466,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
           design- and crm-review 11.12): what is changed on site first — the elbows and offsets; then the storey and its own height in one
           row; the bottom and the top; the bottom's length; the kind last — on a drawn one a page behind «Сменить вид ›» */}
       <Elbows ds={ds} onAttrs={onAttrs} rules={elbowRules} />
+      {/* #5149: a downspout bent on site has no elbow to buy (0 above), and its bends are letters on the canvas — both numbers said together */}
+      {bends > 0 ? <View testID="attr-bends"><T v="caption" tone="mut">{t(k("bendsLine"), { n: bends, code: dsCode(ds, elbowRules) })}</T></View> : null}
       <Offsets ds={ds} onAttrs={onAttrs} rules={elbowRules} />
       {forNew ? <FieldRow><DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} /></FieldRow> : (
         <>
@@ -482,6 +485,10 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       <Choice label={t(k("bottom"))} testID="attr-bottom" offered={ch.offer.bottoms} items={bottoms.map((b) => ({ key: b, label: t(k(`b.${b}`)), top: b === "none" }))} value={ds.bottom.kind} onChange={(kind) => onAttrs({ bottom: bottomPicked(ds.bottom, kind, ch.ds.bottomLenFt) })} />
       <Choice label={t(k("head"))} testID="attr-head" items={DS_HEADS.map((h) => ({ key: h, label: t(k(`h.${h}`)), top: h === "none" }))} value={head} onChange={(h) => onAttrs({ head: h === "none" ? undefined : h, funnel: undefined })} />
       </FieldRow>
+      {/* #5149: onto which roof — the length is down to it. A 2nd-storey downspout has one roof below; its own height wins over it */}
+      {ds.bottom.kind === "lower_roof" && !forNew && !ln.own && dsStoryShown(ds, runStory) > 2 ? (
+        <Choice label={t(k("roofStory"))} testID="attr-roof-story" items={(["1", "2", "3"] as const).slice(0, dsStoryShown(ds, runStory) - 1).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(roofStoryOf(ds, dsStoryShown(ds, runStory))) as "1"} onChange={(n) => onAttrs({ roofStory: n === "1" ? undefined : Number(n) })} />
+      ) : null}
       {BOTTOM_HAS_LEN.has(ds.bottom.kind) ? <FieldRow><BottomLen key={`${ds.id}.${ds.bottom.kind}`} ds={ds} onAttrs={onAttrs} /></FieldRow> : null}
       {onKind && !forNew ? (
         <>
