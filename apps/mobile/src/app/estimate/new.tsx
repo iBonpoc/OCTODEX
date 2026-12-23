@@ -839,8 +839,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     toast.show(t("est.var.copied", { name, from: option.name }));
   };
   // what stands on the screen now — «Вернуть» is pressed later than the deletion, the person may have gone on
-  const shown = useRef({ options: doc.options, chosen: option.id });
-  shown.current = { options: doc.options, chosen: option.id };
+  const shown = useRef({ options: doc.options, chosen: option.id, open: !!openId });
+  shown.current = { options: doc.options, chosen: option.id, open: !!openId };
   const removeOption = (id: string) => {
     if (doc.options.length < 2) return;
     if (!leaveRow()) return;
@@ -861,14 +861,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // #5146: down to one — say what the client sees now
     toast.show(t(rest.options.length < 2 ? "est5146.var.oneLeft" : "est.var.deleted"), localUndo(() => {
       const now = shown.current;
-      const r = removed && putOptionBack(now.options, removed, at, now.chosen, wasChosen);
+      // to the one put back — only when it was the chosen one; a line open meanwhile keeps the person where he types
+      const take = wasChosen && !now.open;
+      const back = removed;
+      const r = back && putOptionBack(now.options, back, at, now.chosen, take);
       if (!r) return;
-      const back = removed!;
-      // going to it leaves the open line first; a line with a wrong number keeps its option — the deleted one is back all the same
-      const go = wasChosen && latest.current.leaveRow();
-      // from the document as that line left it, not from `now`
-      setDoc((d) => ({ ...d, options: putOptionBack(d.options, back, at, now.chosen, wasChosen)?.options ?? d.options }));
-      setCur(go || !wasChosen ? r.cur : r.options.findIndex((o) => o.id === now.chosen));
+      setDoc((d) => ({ ...d, options: putOptionBack(d.options, back, at, now.chosen, take)?.options ?? d.options }));
+      setCur(r.cur);
     }));
   };
   /** «Из шаблона…» (the empty editor) and «⋯ → Добавить из шаблона…»: the open row settles first, then the list of templates */
