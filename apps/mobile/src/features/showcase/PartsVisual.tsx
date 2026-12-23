@@ -61,7 +61,7 @@ export function PartsVisual() {
           icon={{ icon: "phone", a11y: t("ds.proto.call"), onPress: said(t("ds.proto.call")), testID: "showcase-vis-pair-icon" }}
         />
       </Card>
-      {/* the round buttons: 40, 32 inside a card; the row of actions — the icon and the word (§12.2а п.8) */}
+      {/* the round buttons: 40, 32 inside a card, 44 with a caption */}
       <Card>
         <RowView gap={rhythm.cardGap}>
           <IconButton icon="plus" label={t("ds.proto.edit")} onPress={said("40")} testID="showcase-vis-round40" />
