@@ -29,8 +29,8 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { ru } from "@/i18n/ru";
 import {
-  canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
-  MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type ManualWinReason,
+  canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, leadClientMatch, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
+  MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type LeadClientAnswer, type LeadClientMatch, type ManualWinReason,
 } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { canSeeClientMoney, canServe, leadOfProspect, notServed } from "@/features/clients";
@@ -69,6 +69,7 @@ import { NowCard } from "@/ui/nowCard";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
 import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
+import { matchSigns, useLeadMatch } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
 
@@ -102,6 +103,15 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // #4841: the lead's client is a hidden «prospect» (its card is this one): no «Open client» — nothing to open
   const own = db.customers.find((c) => c.id === l.customerId);
   const hiddenClient = !!own && !!leadOfProspect(db, own);
+  // #4841: a lead without a client gets one with the visit and with «Сделать клиентом» — the question «Это он / Новый клиент» comes first
+  const match = useLeadMatch();
+  const [answer, setAnswer] = useState<LeadClientAnswer | undefined>();
+  const withClient = async (next: "book" | "won") => {
+    const r = await match.ask(l.id);
+    if (!r.go) return;
+    setAnswer(r.answer);
+    setSheet(next);
+  };
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   // a form starts fresh at each opening — a counter that grows at the opening, not a key that flips at the close (#1163)
   const openCall = useOpening(sheet === "call");
@@ -263,7 +273,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     const base = { reason };
     switch (a.key) {
       case "book_visit":
-        return { ...base, testID: "lead-next-book", label, onPress: () => setSheet("book") };
+        return { ...base, testID: "lead-next-book", label, onPress: () => void withClient("book") };
       case "reply":
         return { ...base, testID: "lead-next-reply", label, onPress: () => setSheet("reply") };
       case "call_back":
@@ -326,7 +336,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         ],
       }
     : undefined;
-  const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : setSheet("book"));
+  const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : void withClient("book"));
   const more: MoreAction = [
     { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
@@ -452,14 +462,15 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       {enRoute.sheet}
       <ReplySheet leadId={sheet === "reply" ? l.id : null} onClose={() => setSheet(null)} />
       <CallResultSheet key={`call-${openCall}`} l={l} visible={sheet === "call"} onClose={() => setSheet(null)} onAnswered={() => (isOpenLead(l) ? setSheet("next") : undefined)} />
-      <NextStepSheet office={office} l={l} visible={sheet === "next"} onClose={() => setSheet(null)} onBook={() => setSheet("book")} onEstimate={makeEstimate} onCloseLead={() => setSheet("close")} />
-      <BookSheet key={`book-${openBook}`} l={l} visible={sheet === "book"} onClose={() => setSheet(null)} />
+      <NextStepSheet office={office} l={l} visible={sheet === "next"} onClose={() => setSheet(null)} onBook={() => void withClient("book")} onEstimate={makeEstimate} onCloseLead={() => setSheet("close")} />
+      <BookSheet key={`book-${openBook}`} l={l} visible={sheet === "book"} onClose={() => setSheet(null)} answer={answer} />
+      {match.sheet}
       <SnoozeSheet key={`snooze-${openSnooze}`} l={l} visible={sheet === "snooze"} onClose={() => setSheet(null)} />
       <StatusSheet
         l={l}
         visible={sheet === "status"}
         onClose={() => setSheet(null)}
-        onMakeClient={office ? () => setSheet("won") : undefined}
+        onMakeClient={office ? () => void withClient("won") : undefined}
         onCloseLead={() => setSheet("close")}
         onSnooze={() => setSheet("snooze")}
       />
@@ -476,7 +487,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           testID="lead-make-client"
           onPress={() => {
             const text = `${t("lead.wonManualNote")}: ${t(`lead.win.${winReason}` as DictKey)}${winText.trim() ? ` — ${winText.trim()}` : ""}`;
-            toast.show(q(t("lead.convertedToast", { name: l.name })), store.convertLead(l.id, text));
+            toast.show(q(t("lead.convertedToast", { name: l.name })), store.convertLead(l.id, text, answer));
             setSheet(null);
           }}
         />
@@ -538,6 +549,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   );
 }
 
+const NO_MATCH: LeadClientMatch = { act: "none", ask: [], hints: [] };
 /** clients / leads found by the same phone or email — first in the overview, when there are any (object-cards «Лид») */
 function LeadDups({ l }: { l: Lead }) {
   const store = useStore();
@@ -546,7 +558,7 @@ function LeadDups({ l }: { l: Lead }) {
   const toast = useToast();
   // #4841 «Это он»: a lead with no client of its own goes to the existing one (with «Вернуть»; the people of the lead are not moved)
   const thisIsHim = (c: { id: string; name: string }) =>
-    !l.customerId && role !== "tech" ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `lead-link-${c.id}`, onPress: () => { const undo = store.linkLeadToClient(l.id, c.id); if (undo !== NO_UNDO) toast.show(t("lead.linkedToast", { name: c.name }), undo); } } : undefined;
+    !l.customerId && role !== "tech" ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `lead-link-${c.id}`, onPress: () => { const undo = store.linkLeadToClient(l.id, c.id); if (undo !== NO_UNDO) toast.show(t(db.customers.find((x) => x.id === c.id)?.status === "archived" ? "leadMatch.linkedActive" : "lead.linkedToast", { name: c.name }), undo); } } : undefined;
   // a tech sees only the duplicate leads he may see (canSeeLead, review #442) — one rule, unit-tested
   const dups = leadDuplicatesFor(db, role, l);
   // «do not service» (04 §4, §12): the client of this lead, or a client with the same phone / email
@@ -554,6 +566,11 @@ function LeadDups({ l }: { l: Lead }) {
   const closed = notServed([...(own ? [own] : []), ...dups.customers.filter((c) => c.id !== l.customerId)]);
   const closedIds = new Set(closed.map((c) => c.id));
   const clients = dups.customers.filter((c) => c.id !== l.customerId && !closedIds.has(c.id));
+  // #4841: the same rule that links or asks — here it says why, and the address or the name alone is only «Похоже на клиента …»
+  const match = useMemo(() => (role === "tech" ? NO_MATCH : leadClientMatch(db, l)), [db, l, role]);
+  const shown = new Set(dups.customers.map((c) => c.id));
+  const like = [...match.ask, ...match.hints].filter((f) => !shown.has(f.customer.id));
+  const signsOf = (id: string) => { const f = match.ask.find((x) => x.customer.id === id); return f ? matchSigns(f, t) : undefined; };
   return (
     <ListGroup title={t("proto.leads.dups")} testID="lead-dups">
       {closed.map((c) => (
@@ -573,11 +590,23 @@ function LeadDups({ l }: { l: Lead }) {
           key={c.id}
           testID={`lead-dup-client-${c.id}`}
           lead={{ initials: initials(c.name) }}
-          title={t("lead.alreadyClient", { name: c.name })}
-          subtitle={t("lead.alreadyClientHint")}
+          title={leadOfProspect(db, c) ? t("leadMatch.isLead", { name: c.name }) : t("lead.alreadyClient", { name: c.name })}
+          subtitle={match.act === "link" && match.customer?.id === c.id ? t("lead.alreadyClientHint") : signsOf(c.id) ?? t("leadMatch.contact")}
           status={{ status: "warn", label: t("proto.leads.dupSign") }}
           verb={thisIsHim(c)}
           onPress={() => router.push(`/client/${c.id}`)}
+        />
+      ))}
+      {like.map((f) => (
+        <GroupRow
+          key={f.customer.id}
+          testID={`lead-like-${f.customer.id}`}
+          lead={{ initials: initials(f.customer.name) }}
+          title={t("leadMatch.like", { name: f.customer.name })}
+          subtitle={matchSigns(f, t)}
+          status={f.customer.status === "do_not_service" ? { status: "bad", label: t("client.st.doNotService") } : undefined}
+          verb={thisIsHim(f.customer)}
+          onPress={() => router.push(`/client/${f.customer.id}`)}
         />
       ))}
       {dups.leads.map((d) => (

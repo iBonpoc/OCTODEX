@@ -6,7 +6,7 @@
  * Every mutation returns `undo` for the 5-second "Undo" toast (DS rule 10). In cloud mode an op is sent
  * only after that window, so Undo simply drops it from the outbox.
  */
-import { clientPropertyFor, existingClientFor } from "@/features/leads";
+import { clientPropertyFor, leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
@@ -24,10 +24,11 @@ import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
+import { leavesOrphans } from "./undoRefs";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
-import { canArchive } from "@/features/clients";
+import { canArchive, canServe } from "@/features/clients";
 import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
@@ -497,7 +498,7 @@ interface StoreCtx {
    * Estimate visit for a lead: the date, time, length and tech the person picked (docs/14 §7.3; no "tomorrow 10:00").
    * Reuses the lead's client and property if it already has them (no second client); otherwise makes a prospect first.
    */
-  bookLead: (id: ID, at: BookAt) => Undo;
+  bookLead: (id: ID, at: BookAt, answer?: LeadClientAnswer) => Undo;
   /** #4841 «Это он»: a lead without a client goes to the chosen existing client (no new one); «Вернуть» takes it back */
   linkLeadToClient: (leadId: ID, customerId: ID) => Undo;
   /** the office cancels a visit before the tech is on site; S4a / S9a roll the lead / job back (docs/specs/03 §4) */
@@ -587,13 +588,13 @@ interface StoreCtx {
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
   /** client + property for an estimate from a lead (creates a prospect card the first time) */
-  leadEstimateTarget: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => { customerId: ID; propertyId: ID; undo: Undo } | null;
+  leadEstimateTarget: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }, answer?: LeadClientAnswer) => { customerId: ID; propertyId: ID; undo: Undo } | null;
   /** #1112: where a lead's estimate goes, nothing written (the client is made at the save — leadEstimateTarget) */
-  leadEstimatePlan: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => LeadEstimatePlan | null;
+  leadEstimatePlan: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }, answer?: LeadClientAnswer) => LeadEstimatePlan | null;
   /** #1138: may the person make a NEW estimate at this property (a tech: only where he works, as the server) */
   mayMakeEstimateAt: (propertyId: ID | undefined) => boolean;
   /** manual "make a client" with a reason (paper contract, verbal, paid…) */
-  convertLead: (leadId: ID, reasonText: string) => Undo;
+  convertLead: (leadId: ID, reasonText: string, answer?: LeadClientAnswer) => Undo;
   /** New client entered by hand (not from a lead): active client with one property. */
   /** `language` (#5046): the language of the client's documents, only when picked by hand (absent — the company's) */
   addCustomer: (c: { name: string; phone: string; email?: string; sourceId: ID; address: string; city: string; language?: DocLang }) => { id: ID; propertyId: ID; undo: Undo };
@@ -1791,7 +1792,8 @@ export function StoreProvider({
         return {
           value: r.value,
           // asked on the end state (of the whole undoTogether): the carrier must be writable from it
-          ...(folded ? { check: (final: DB) => !!rebuilt(outboxRef.current.find((x) => x.id === carrierId())!, final) } : {}),
+          // #4841: a client or a property this action made and something later stands on stays — too late
+          check: (final: DB) => !leavesOrphans(prev, next, final) && (!folded || !!rebuilt(outboxRef.current.find((x) => x.id === carrierId())!, final)),
           commit: () => {
             done = true;
             if (oid) undoneOps.current.add(oid);
@@ -2032,12 +2034,13 @@ export function StoreProvider({
   });
 
   /**
-   * #4841: the lead goes to an existing client — the one found by its phone / email (`existingClientFor`, one match, not archived / «do not
-   * service»), or the one chosen by hand (`customerId`). The property: the client's own (the lead's street, else its first), else a new one
+   * #4841: the lead goes to an existing client — the one the rule links by itself (`leadClientMatch`), or the one the person chose («Это
+   * он», `answer.link`); `answer.not` — the clients the person said «no» to («Новый клиент»): none of them. The property: the client's own (the lead's street, else its first), else a new one
    * (the ids given keep the builder's). Built, not written.
    */
-  const leadLinkPlan = (d: DB, l: Lead, want?: { customerId?: ID; propertyId?: ID }, chosen?: ID) => {
-    const customer = chosen ? d.customers.find((c) => c.id === chosen && !c.mergedIntoId) : (() => { const m = existingClientFor(d, l); return m.kind === "one" && m.linkable ? m.customer : undefined; })();
+  const leadLinkPlan = (d: DB, l: Lead, want?: { customerId?: ID; propertyId?: ID }, answer?: LeadClientAnswer) => {
+    const chosen = answer && "link" in answer ? answer.link : undefined;
+    const customer = chosen ? d.customers.find((c) => c.id === chosen && !c.mergedIntoId) : leadClientMatch(d, l, answer && "not" in answer ? answer.not : []).customer;
     // a tech cannot change a lead's client (the server refuses it: t12_lead_member_guard, properties_insert is staff only)
     if (!customer || l.customerId || role === "tech") return null;
     const own = clientPropertyFor(d, customer.id, l);
@@ -2047,8 +2050,22 @@ export function StoreProvider({
     return { customer, propertyId, property };
   };
 
+  /** #4841: an answer that cannot go on: the client chosen for an estimate / a visit / a win is marked «do not service» (the server refuses) */
+  const answerStops = (d: DB, answer?: LeadClientAnswer) => !!answer && "link" in answer && !canServe(d, answer.link);
+
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
+    const undoLink = writeLeadLinkOnly(l, plan, byHand);
+    // an archived client the person chose is a client again: a new request has come from it
+    if (!byHand || plan.customer.status !== "archived") return undoLink;
+    const undoActive = mutate(
+      "customer.status",
+      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...c, status: "active" as const, statusReason: undefined } : c)) }),
+      { k: "customer.status", id: plan.customer.id, status: "active" },
+    );
+    return undoTogether([undoLink, undoActive]);
+  };
+  const writeLeadLinkOnly = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand: boolean): Undo => {
     const now = new Date().toISOString();
     const language = requestLanguage(l);
     return mutate(
@@ -2072,7 +2089,7 @@ export function StoreProvider({
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return NO_UNDO;
-    const plan = leadLinkPlan(d0, l, undefined, customerId);
+    const plan = leadLinkPlan(d0, l, undefined, { link: customerId });
     return plan ? writeLeadLink(l, plan, true) : NO_UNDO;
   };
 
@@ -2081,7 +2098,7 @@ export function StoreProvider({
    * the estimate is saved (leadTarget, one «Вернуть» for both). The lead has a client: its ids. None yet: the prospect
    * it would get (`pending`), with the ids given (a draft's) or new ones.
    */
-  const leadPlan = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): LeadEstimatePlan | null => {
+  const leadPlan = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }, answer?: LeadClientAnswer): LeadEstimatePlan | null => {
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return null;
@@ -2089,15 +2106,15 @@ export function StoreProvider({
       const propertyId = leadEstimatePropertyId(d0, l);
       if (propertyId) return { pending: false, customerId: l.customerId, propertyId };
     }
-    // #4841: an existing client by phone / email — no new prospect
-    const link = leadLinkPlan(d0, l, want);
+    // #4841: an existing client (the rule's or the person's choice) — no new prospect
+    const link = leadLinkPlan(d0, l, want, answer);
     if (link) return link.property ? { pending: true, customerId: link.customer.id, propertyId: link.propertyId, customer: link.customer, property: link.property } : { pending: false, customerId: link.customer.id, propertyId: link.propertyId };
     const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
     return { pending: true, customerId: ids.customerId, propertyId: ids.propertyId, ...leadProspect(l, ids, d0) };
   };
 
   /** The lead's client and property; makes a prospect client + property the first time (S3) — with the ids given (#1112: the builder's). */
-  const leadTarget = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): { customerId: ID; propertyId: ID; undo: Undo } | null => {
+  const leadTarget = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }, answer?: LeadClientAnswer): { customerId: ID; propertyId: ID; undo: Undo } | null => {
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return null;
@@ -2105,9 +2122,10 @@ export function StoreProvider({
       const propertyId = leadEstimatePropertyId(d0, l);
       if (propertyId) return { customerId: l.customerId, propertyId, undo: NO_UNDO };
     }
-    // #4841: an existing client by phone / email — the lead goes to it (one «Вернуть»), no second client
-    const link = leadLinkPlan(d0, l, want);
-    if (link) return { customerId: link.customer.id, propertyId: link.propertyId, undo: writeLeadLink(l, link) };
+    if (answerStops(d0, answer)) return null;
+    // #4841: an existing client (the rule's or the person's choice) — the lead goes to it (one «Вернуть»), no second client
+    const link = leadLinkPlan(d0, l, want, answer);
+    if (link) return { customerId: link.customer.id, propertyId: link.propertyId, undo: writeLeadLink(l, link, !!answer && "link" in answer) };
     const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
     const now = new Date().toISOString();
     const undo = mutate(
@@ -2863,13 +2881,13 @@ export function StoreProvider({
         );
         return { id, undo };
       },
-      bookLead: (id, at) => {
+      bookLead: (id, at, answer) => {
         const l = dbRef.current.leads.find((x) => x.id === id);
         if (!l || !isOpenLeadStatus(l.status)) return NO_UNDO;
         // S4 (docs/specs/03 §1): an inspection is a visit of the lead at the property, without a job.
         // One planned inspection at a time (double tap, second booking): reschedule lives in the Plan.
         if (hasPlannedInspection(dbRef.current, l)) return NO_UNDO;
-        const target = leadTarget(id);
+        const target = leadTarget(id, undefined, answer);
         if (!target) return NO_UNDO;
         const ids = { visitId: at.visitId ?? uid() };
         const now = new Date().toISOString();
@@ -3499,19 +3517,20 @@ export function StoreProvider({
           k: "estimate.revoke", id,
         });
       },
-      leadEstimateTarget: (leadId, want) => leadTarget(leadId, want),
+      leadEstimateTarget: (leadId, want, answer) => leadTarget(leadId, want, answer),
       linkLeadToClient,
-      leadEstimatePlan: (leadId, want) => leadPlan(leadId, want),
+      leadEstimatePlan: (leadId, want, answer) => leadPlan(leadId, want, answer),
       // #1138: may the person make a new estimate at this property (a tech: where he works — estimates_insert); a module
       // asks before it writes anything for an estimate (review of #1169 Б1)
       mayMakeEstimateAt: (propertyId) => canMakeEstimateAt(dbRef.current, { role, mode, me: dbRef.current.me }, propertyId),
-      convertLead: (leadId, reasonText) => {
+      convertLead: (leadId, reasonText, answer) => {
         const d0 = dbRef.current;
         const l = d0.leads.find((x) => x.id === leadId);
         if (!l || l.status === "won") return NO_UNDO;
         // #4841: a lead of a person who is a client already goes to that client first (`lead.link`), then is won there — no second client
-        const link = !l.customerId ? leadLinkPlan(d0, l) : null;
-        const undoLink = link ? writeLeadLink(l, link) : NO_UNDO;
+        if (!l.customerId && answerStops(d0, answer)) return NO_UNDO;
+        const link = !l.customerId ? leadLinkPlan(d0, l, undefined, answer) : null;
+        const undoLink = link ? writeLeadLink(l, link, !!answer && "link" in answer) : NO_UNDO;
         const linkedCustomer = link ? link.customer.id : l.customerId;
         const ids = { customerId: linkedCustomer ?? uid(), contactId: uid(), propertyId: (link ? link.propertyId : l.propertyId) ?? uid(), noteId: uid() };
         const needCustomer = !linkedCustomer;

@@ -1,0 +1,91 @@
+/** unit:leadClientMatch — #4841: who of the clients a lead may be: linked by itself, asked «Это он / Новый клиент», only a hint, or no one */
+import { describe, expect, it } from "vitest";
+import type { Customer, Lead, Property } from "../src/data/types";
+import { CROWD, sameAddress } from "../src/features/clientDuplicates";
+import { clientPropertyFor, leadClientMatch, sameName, sharesName } from "../src/features/leads";
+import { cleanDrafts, draftCtx, draftTarget, findDraft } from "../src/features/estimateDraft";
+import { newDoc } from "../src/features/estimateDoc";
+
+const c = (id: string, name: string, x: Partial<Customer> = {}): Customer => ({ id, name, phone: "", balanceCents: 0, status: "active", ...x }) as Customer;
+const p = (id: string, customerId: string, address: string, zip = "91101", unit?: string): Property => ({ id, customerId, address, city: `Pasadena, CA ${zip}`, place: { city: "Pasadena", zip }, unit, stories: 1 }) as Property;
+const lead = (x: Partial<Lead> = {}): Lead => ({ id: "l1", name: "Maria Lopez", phone: "(626) 555-0101", city: "", status: "new", receivedAt: "2026-12-20T12:00:00Z", ...x }) as Lead;
+const at = { address: "12 Oak Street", city: "Pasadena", zip: "91101" };
+const run = (customers: Customer[], l: Lead, properties: Property[] = [], not?: string[]) => {
+  const m = leadClientMatch({ customers, properties }, l, not);
+  return { act: m.act, link: m.customer?.id, ask: m.ask.map((f) => [f.customer.id, f.signs.join("+")]), hints: m.hints.map((f) => [f.customer.id, f.signs.join("+")]) };
+};
+
+describe("linked by itself: one live client, sure", () => {
+  it("the same email, whatever the name", () => expect(run([c("a", "Bob Stone", { email: "M@x.com " })], lead({ phone: "", email: "m@x.com" }))).toMatchObject({ act: "link", link: "a" }));
+  it("the same phone and a name in common", () => expect(run([c("a", "Lopez, M.", { phone: "+1 626 555 0101" })], lead())).toMatchObject({ act: "link", link: "a" }));
+});
+describe("asked before the action", () => {
+  it("a phone under another name", () => expect(run([c("a", "Bob Stone", { phone: "6265550101" })], lead())).toMatchObject({ act: "ask", ask: [["a", "phone"]] }));
+  it("«LLC» is no one's name", () => {
+    expect(sharesName("Lopez LLC", ["Stone LLC"])).toBe(false);
+    expect(run([c("a", "Stone Co", { phone: "6265550101" })], lead({ name: "Lopez Co" }))).toMatchObject({ act: "ask" });
+  });
+  it("two clients with the phone or the email", () => expect(run([c("a", "Maria Lopez", { phone: "6265550101" }), c("b", "Bob", { email: "m@x.com" })], lead({ email: "m@x.com" })).ask.map((x) => x[0])).toEqual(["a", "b"]));
+  it.each(["archived", "do_not_service"] as const)("a client %s, however sure", (status) => expect(run([c("a", "Maria Lopez", { phone: "6265550101", email: "m@x.com", status })], lead({ email: "m@x.com" }))).toMatchObject({ act: "ask", link: undefined, ask: [["a", "email+phone+name"]] }));
+  it("the address and the name together", () => expect(run([c("a", "Jose Lopez")], lead(at), [p("p1", "a", "12 Oak St")])).toMatchObject({ act: "ask", ask: [["a", "address+name"]] }));
+});
+describe("only a hint", () => {
+  it("the address alone; the whole name alone", () => {
+    expect(run([c("a", "Bob Stone")], lead(at), [p("p1", "a", "12 Oak St")])).toMatchObject({ act: "none", hints: [["a", "address"]] });
+    expect(run([c("a", "Lopez Maria")], lead())).toMatchObject({ act: "none", hints: [["a", "name"]] });
+  });
+  it("a surname alone, one word, a typo — nothing", () => {
+    expect(run([c("a", "Jose Lopez"), c("b", "Maria Lopes")], lead())).toMatchObject({ act: "none", hints: [] });
+    expect(sameName("Mike", ["Mike"])).toBe(false);
+  });
+  it("beside a sure client the hint stays a hint", () => expect(run([c("a", "Maria Lopez", { phone: "6265550101" }), c("b", "Bob Stone")], lead(at), [p("p1", "b", "12 Oak St")])).toMatchObject({ act: "link", link: "a", hints: [["b", "address"]] }));
+});
+describe("no one", () => {
+  it("a lead with a client; a merged card", () => {
+    expect(run([c("a", "Maria Lopez", { phone: "6265550101" })], lead({ customerId: "z" })).act).toBe("none");
+    expect(run([c("a", "Maria Lopez", { phone: "6265550101", mergedIntoId: "z" })], lead()).act).toBe("none");
+  });
+  it("«Новый клиент» is not asked again — only another client is", () => {
+    const a = c("a", "Bob Stone", { phone: "6265550101" });
+    expect(run([a], lead(), [], ["a"])).toMatchObject({ act: "none", ask: [] });
+    expect(run([a, c("b", "Ann Reed", { phone: "6265550101" })], lead(), [], ["a"])).toMatchObject({ act: "ask", ask: [["b", "phone"]] });
+  });
+  it("a manager's phone on many cards is not a sign; the one with the name is", () => {
+    const many = Array.from({ length: CROWD + 1 }, (_, i) => c(`c${i}`, `Tenant${i} Unit`, { phone: "6265550101" }));
+    expect(run(many, lead())).toMatchObject({ act: "none", ask: [], hints: [] });
+    expect(run([...many, c("m", "Maria Lopez", { phone: "6265550101" })], lead())).toMatchObject({ act: "link", link: "m" });
+  });
+  it("many namesakes are not hints", () => expect(run(Array.from({ length: CROWD + 1 }, (_, i) => c(`c${i}`, "Maria Lopez")), lead()).hints).toEqual([]));
+});
+describe("the same address", () => {
+  it("street words, a unit only when both have one, ZIP before the city", () => {
+    expect(sameAddress(at, p("x", "a", "12 oak st.", "91101", "4"))).toBe(true);
+    expect(sameAddress({ ...at, address: "12 Oak St Apt 4" }, p("x", "a", "12 Oak St", "91101", "4"))).toBe(true);
+    expect(sameAddress({ ...at, address: "12 Oak St", unit: "5" }, p("x", "a", "12 Oak St", "91101", "4"))).toBe(false);
+    expect(sameAddress(at, p("x", "a", "12 Oak St", "90001"))).toBe(false);
+    expect(sameAddress({ ...at, zip: "" }, p("x", "a", "12 Oak St"))).toBe(true);
+    expect(sameAddress({ address: "Oak St", city: "Pasadena" }, p("x", "a", "Oak St"))).toBe(false);
+  });
+  it("«12 Oak Street» of a lead is the client's «12 Oak St», not a second property", () => {
+    const db = { properties: [p("p0", "a", "1 Elm Ave"), p("p1", "a", "12 Oak St")] };
+    expect(clientPropertyFor(db, "a", at)?.id).toBe("p1");
+    expect(clientPropertyFor(db, "a", { ...at, zip: "90001" })).toBeUndefined();
+  });
+});
+describe("a lead's estimate draft survives the lead getting its client", () => {
+  const draft = (x: object = {}) => ({ ctx: "new|l1|||", at: new Date().toISOString(), estimateId: "e1", customerId: "ghost", propertyId: "ghost-p", title: "Roof", doc: newDoc(), checkPrice: [], ...x });
+  it("found by the lead alone, also one an older build kept under a client", () => {
+    const ctx = draftCtx({ leadId: "l1", customerId: "a", propertyId: "p1" });
+    expect(ctx).toBe(draftCtx({ leadId: "l1" }));
+    for (const old of ["new|l1|||", "new|l1|a|p1|"]) expect(findDraft(cleanDrafts([draft({ ctx: old })]), ctx, Date.now(), () => false)?.estimateId).toBe("e1");
+    expect(cleanDrafts([draft({ ctx: "new||a|p1|" })])[0]!.ctx).toBe("new||a|p1|");
+  });
+  it("«Новый клиент» is kept with it", () => expect(cleanDrafts([draft({ notClients: ["a", 5] })])[0]!.notClients).toEqual(["a"]));
+  it("the client it was to make is gone — the lead's client of now; one chosen by hand stays", () => {
+    const has = { customer: (id: string) => id !== "ghost", property: (id: string, cid: string) => id === "p1" && cid === "a" };
+    const now = { customerId: "a", propertyId: "p1" };
+    expect(draftTarget(draft(), has, now)).toEqual(now);
+    expect(draftTarget({ customerId: "b", propertyId: "pb" }, has, now)).toEqual({ customerId: "b", propertyId: "pb" });
+    expect(draftTarget({ customerId: "a", propertyId: "gone" }, has, now)).toEqual(now);
+  });
+});

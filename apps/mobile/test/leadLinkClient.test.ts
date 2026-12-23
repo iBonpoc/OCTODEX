@@ -56,6 +56,7 @@ import { StoreProvider } from "../src/data/store";
 import type { DB } from "../src/data/types";
 import { docLanguageFor, estimateLanguage, invoiceLanguage, peopleOf } from "../src/data/people";
 import { makeSeed } from "../src/data/seed";
+import { canArchive } from "../src/features/clients";
 
 type Value = { db: DB; mode: string; refresh: () => Promise<void>; [k: string]: unknown };
 type P = { children: null };
@@ -364,5 +365,91 @@ describe("unit:leadLinkClient — #4841: a lead of a person who is a client alre
     call(r, "leadEstimateTarget", lead.id);
     await settle();
     expect(d().customers.length).toBe(n + 1);
+  });
+
+  describe("#4841, the answer to «Это он / Новый клиент» goes into the action", () => {
+    const unsure = async (r: Root<P>, status?: string) => {
+      const x = await leadOfClient(r, status ? { status } : {});
+      call(r, "updateLead", x.lead.id, { name: "Zed Unrelated" });
+      await settle();
+      return { ...x, of: () => x.d().leads.find((l) => l.id === x.lead.id)!, n: x.d().customers.length, statusOf: () => x.d().customers.find((c) => c.id === x.client.id)!.status };
+    };
+    const book = { start: "2027-03-01T17:00:00.000Z", durationMin: 60, techId: null };
+    it.each([
+      ["bookLead", (id: string, a: unknown) => [id, book, a]],
+      ["convertLead", (id: string, a: unknown) => [id, "Signed (test)", a]],
+      ["leadEstimateTarget", (id: string, a: unknown) => [id, undefined, a]],
+    ] as const)("%s: «Это он» — his, one «Вернуть» takes all back; «Новый клиент» — a new one", async (fn, args) => {
+      const r = await demo();
+      const x = await unsure(r);
+      const was = x.of().status;
+      const undo = undoOf(call(r, fn, ...args(x.lead.id, { link: x.client.id })));
+      await settle();
+      expect(x.of().customerId).toBe(x.client.id);
+      expect(x.d().customers.length).toBe(x.n);
+      expect(undo()).toBe(true);
+      await settle();
+      expect(x.of().customerId).toBeUndefined();
+      expect(x.of().status).toBe(was);
+      call(r, fn, ...args(x.lead.id, { not: [x.client.id] }));
+      await settle();
+      expect(x.of().customerId).not.toBe(x.client.id);
+      expect(x.d().customers.length).toBe(x.n + 1);
+    });
+    it("the plan of the builder follows the answer and writes nothing", async () => {
+      const r = await demo();
+      const x = await unsure(r);
+      expect((call(r, "leadEstimatePlan", x.lead.id, undefined, { link: x.client.id }) as { customerId: string }).customerId).toBe(x.client.id);
+      expect((call(r, "leadEstimatePlan", x.lead.id, undefined, { not: [x.client.id] }) as { customerId: string }).customerId).not.toBe(x.client.id);
+      await settle();
+      expect(x.of().customerId).toBeUndefined();
+      expect(x.d().customers.length).toBe(x.n);
+    });
+    it("an archived client chosen is active again; «Вернуть» puts him back in the archive", async () => {
+      const r = await demo();
+      const x = await unsure(r);
+      const free = x.d().customers.find((c) => !c.mergedIntoId && c.id !== x.client.id && (c.status ?? "active") === "active" && canArchive(x.d(), c.id))!;
+      call(r, "setCustomerStatus", free.id, "archived");
+      const st = () => x.d().customers.find((c) => c.id === free.id)!.status;
+      expect(st()).toBe("archived");
+      const undo = undoOf(call(r, "linkLeadToClient", x.lead.id, free.id));
+      await settle();
+      expect(st()).toBe("active");
+      expect(undo()).toBe(true);
+      await settle();
+      expect(st()).toBe("archived");
+      expect(x.of().customerId).toBeUndefined();
+    });
+    it("a «do not service» client chosen: no visit, no win, no estimate, nothing written", async () => {
+      const r = await demo();
+      const x = await unsure(r, "do_not_service");
+      const visits = x.d().visits.length;
+      const a = { link: x.client.id };
+      call(r, "bookLead", x.lead.id, book, a);
+      call(r, "convertLead", x.lead.id, "Signed (test)", a);
+      expect(call(r, "leadEstimateTarget", x.lead.id, undefined, a)).toBeNull();
+      await settle();
+      expect(x.of().customerId).toBeUndefined();
+      expect(x.of().status).not.toBe("won");
+      expect(x.d().visits.length).toBe(visits);
+      expect(x.d().customers.length).toBe(x.n);
+    });
+    it("two leads of one person: the second goes to the first one's prospect; «Вернуть» of the first then takes nothing from under it", async () => {
+      const r = await demo();
+      const d = () => valueOf(r).db;
+      const [a, b] = d().leads.filter((l) => !l.customerId && l.status !== "won");
+      for (const l of [a!, b!]) call(r, "updateLead", l.id, { name: "Zed Fresh", phone: "(555) 000-7777", email: undefined, people: undefined });
+      await settle();
+      const first = call(r, "leadEstimateTarget", a!.id) as { customerId: string; undo: () => unknown };
+      await settle();
+      const second = call(r, "leadEstimateTarget", b!.id) as { customerId: string };
+      await settle();
+      expect(second.customerId).toBe(first.customerId);
+      expect(first.undo()).toBe(false); // «Уже не отменить»: the second lead stands on this client
+      await settle();
+      const live = d().leads.find((l) => l.id === b!.id)!;
+      expect(d().customers.some((c) => c.id === live.customerId)).toBe(true);
+      expect(d().properties.some((p) => p.id === live.propertyId)).toBe(true);
+    });
   });
 });

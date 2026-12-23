@@ -1,6 +1,6 @@
 /**
  * #4841: the `lead.link` op (a lead goes to an existing client): no client is made; a property only when the client has none; the lead
- * gets customer_id / property_id. And `existingClientFor` (spec 04 S3): one / many / none, merged, archived / «do not service».
+ * gets customer_id / property_id. And `leadClientMatch` (spec 04 S3, #4841): link / ask / none, merged, archived / «do not service».
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -26,7 +26,7 @@ vi.mock("../src/cloud/client", () => ({
 }));
 
 import { applyOp } from "../src/cloud/ops";
-import { existingClientFor, clientPropertyFor } from "../src/features/leads";
+import { clientPropertyFor, leadClientMatch } from "../src/features/leads";
 import { makeSeed } from "../src/data/seed";
 
 afterEach(() => {
@@ -68,7 +68,7 @@ describe("lead.link (a server before the function: the two writes as before)", (
   });
 });
 
-describe("existingClientFor (spec 04 S3)", () => {
+describe("leadClientMatch (spec 04 S3, #4841)", () => {
   const world = () => {
     const db = makeSeed();
     const client = db.customers.find((c) => c.phone && !c.mergedIntoId)!;
@@ -78,40 +78,40 @@ describe("existingClientFor (spec 04 S3)", () => {
   it("one client by the phone and the same name, in any format: linkable; a phone alone (another name) — found, not linkable by itself", () => {
     const { db, client, lead } = world();
     const fmt = { ...lead, name: client.name, phone: `+1 ${client.phone.replace(/\D/g, "").slice(-10)}` };
-    expect(existingClientFor(db, { ...fmt, name: "Zed Unrelated" })).toMatchObject({ kind: "one", linkable: false });
-    expect(existingClientFor(db, { ...fmt, name: client.name.toUpperCase() })).toMatchObject({ kind: "one", linkable: true });
-    expect(existingClientFor(db, { ...fmt, name: `${client.name.split(" ")[0]} Someone` })).toMatchObject({ kind: "one", linkable: true });
-    expect(existingClientFor(db, fmt)).toMatchObject({ kind: "one", customer: { id: client.id }, linkable: true });
+    expect(leadClientMatch(db, { ...fmt, name: "Zed Unrelated" })).toMatchObject({ act: "ask" });
+    expect(leadClientMatch(db, { ...fmt, name: client.name.toUpperCase() })).toMatchObject({ act: "link" });
+    expect(leadClientMatch(db, { ...fmt, name: `${client.name.split(" ")[0]} Someone` })).toMatchObject({ act: "link" });
+    expect(leadClientMatch(db, fmt)).toMatchObject({ act: "link", customer: { id: client.id } });
   });
   it("none: a phone nobody has; a lead that already has a client", () => {
     const { db, lead } = world();
-    expect(existingClientFor(db, { ...lead, phone: "(555) 000-9999" })).toEqual({ kind: "none" });
-    expect(existingClientFor(db, { ...lead, customerId: "c-x" })).toEqual({ kind: "none" });
+    expect(leadClientMatch(db, { ...lead, phone: "(555) 000-9999" })).toMatchObject({ act: "none" });
+    expect(leadClientMatch(db, { ...lead, customerId: "c-x" })).toMatchObject({ act: "none" });
   });
   it("archived or «do not service»: found, but not linkable by itself", () => {
     const { db, client, lead: lead0 } = world();
     const lead = { ...lead0, name: client.name };
     for (const status of ["archived", "do_not_service"] as const) {
       const d = { ...db, customers: db.customers.map((c) => (c.id === client.id ? { ...c, status } : c)) };
-      expect(existingClientFor(d, lead)).toMatchObject({ kind: "one", linkable: false });
+      expect(leadClientMatch(d, lead)).toMatchObject({ act: "ask" });
     }
   });
   it("a merged card is not a client; two clients with the phone: many", () => {
     const { db, client, lead } = world();
     const other = db.customers.find((c) => c.id !== client.id && !c.mergedIntoId)!;
     const merged = { ...db, customers: db.customers.map((c) => (c.id === client.id ? { ...c, mergedIntoId: other.id } : c)) };
-    expect(existingClientFor(merged, lead)).toEqual({ kind: "none" });
+    expect(leadClientMatch(merged, lead)).toMatchObject({ act: "none" });
     const two = { ...db, customers: db.customers.map((c) => (c.id === other.id ? { ...c, phone: client.phone, people: undefined } : c)) };
-    expect(existingClientFor(two, lead)).toMatchObject({ kind: "many" });
+    expect(leadClientMatch(two, lead)).toMatchObject({ act: "ask", ask: [{}, {}] });
   });
   it("the property: the lead's street first, else the client's first, else none", () => {
     const { db, client } = world();
     const mine = db.properties.filter((p) => p.customerId === client.id);
-    expect(clientPropertyFor(db, client.id, { address: mine[0]!.address })?.id).toBe(mine[0]!.id);
+    expect(clientPropertyFor(db, client.id, { address: mine[0]!.address, city: "" })?.id).toBe(mine[0]!.id);
     // another street: none (a new property is made — a visit never goes to another address); no street at all: the first
-    expect(clientPropertyFor(db, client.id, { address: "1 Nowhere Rd" })).toBeUndefined();
-    expect(clientPropertyFor(db, client.id, { address: "" })?.id).toBe(mine[0]!.id);
-    expect(clientPropertyFor({ ...db, properties: [] }, client.id, { address: "x" })).toBeUndefined();
+    expect(clientPropertyFor(db, client.id, { address: "1 Nowhere Rd", city: "" })).toBeUndefined();
+    expect(clientPropertyFor(db, client.id, { address: "", city: "" })?.id).toBe(mine[0]!.id);
+    expect(clientPropertyFor({ ...db, properties: [] }, client.id, { address: "x", city: "" })).toBeUndefined();
   });
 });
 

@@ -15,7 +15,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Labeled } from "@/features/fields";
 import { SelectField } from "@/ui/selectField";
 import { ActionRow } from "@/ui/multiValueField";
-import { isClosedLead, isOpenLead, isSnoozed, leadStatusView, missingForEstimate, type MissingItem } from "@/features/leads";
+import { isClosedLead, isOpenLead, isSnoozed, leadStatusView, missingForEstimate, type LeadClientAnswer, type MissingItem } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { bookStart, dayAtHour, snoozeUntil, SNOOZE_MONTHS, BOOK_DAYS } from "@/features/lead/bookRules";
 import { Button, ChoiceChips, IconButton, Stepper, Steps, TextField } from "@/ui/controls";
@@ -104,7 +104,7 @@ export function NextStepSheet({
 }
 
 /** Estimate visit: date, start, length, tech, note. No "tomorrow 10:00" by default — the person picks. */
-export function BookSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
+export function BookSheet({ l, visible, onClose, answer }: { l: Lead; visible: boolean; onClose: () => void; /** #4841: «Это он» / «Новый клиент», asked before the form */ answer?: LeadClientAnswer }) {
   // the visit form (docs/specs/03 §7.1): date → person with the day's load → free slots → length → note
   const store = useStore();
   const { db } = store;
@@ -122,7 +122,7 @@ export function BookSheet({ l, visible, onClose }: { l: Lead; visible: boolean; 
       init={{ durationMin: scheduleSettingsOf(db.company).inspectionMin, techId: initialTech, propertyId: l.propertyId }}
       onSave={(v) => {
         const visitId = uid();
-        const undo = store.bookLead(l.id, { ...v, visitId });
+        const undo = store.bookLead(l.id, { ...v, visitId }, answer);
         toast.show(q(t("lead.book.saved", { date: day(v.start), time: time(v.start) })), undo);
         return visitId;
       }}

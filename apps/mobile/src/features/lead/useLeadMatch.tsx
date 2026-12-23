@@ -1,0 +1,125 @@
+/**
+ * #4841 «Это он / Новый клиент»: the one question before a lead without a client gets one — the inspection, the estimate, «Сделать
+ * клиентом», an estimate from a module's thing. WHEN to ask is the rule's (`leadClientMatch`, act `ask`); a sure match is linked by itself,
+ * nothing found — a new client, both without a question. The answer goes into the action itself: one write, one «Вернуть»; a closed
+ * question changes nothing. Two outcomes stop the action: the question closed, and a client marked «do not service» — the lead is linked
+ * to it (with «Вернуть») and the reason is said. A tech is never asked (he cannot change a lead's client).
+ *   const match = useLeadMatch(); … const r = await match.ask(leadId); if (r.go) store.bookLead(id, at, r.answer); … {match.sheet}
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { space } from "@octo/design-tokens";
+import { View } from "react-native";
+import { NO_UNDO } from "@/data/undo";
+import { useStore } from "@/data/store";
+import type { DB, Lead } from "@/data/types";
+import { canServe, leadOfProspect } from "@/features/clients";
+import { leadClientMatch, type FoundClient, type LeadClientAnswer, type LeadClientMatch } from "@/features/leads";
+import { useI18n, type DictKey } from "@/i18n";
+import { Button } from "@/ui/controls";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { Sheet, useToast } from "@/ui/overlays";
+import { T } from "@/ui/primitives";
+import { initialsOf } from "@/ui/peopleFieldRule";
+
+export type LeadMatchResult = { go: true; answer?: LeadClientAnswer } | { go: false; /** the reason and its «Вернуть» are on a toast already */ said?: true };
+
+/** «Тот же телефон · другое имя»: why this client is shown */
+export function matchSigns(f: FoundClient, t: (k: DictKey) => string): string {
+  const words = f.signs.map((s) => t(`leadMatch.${s}` as DictKey));
+  if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name")) words.push(t("leadMatch.otherName"));
+  const s = words.join(" · ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** one client found for the lead, with «Это он» — the same row in the question and on the lead's card */
+export function FoundClientRow({ f, title, subtitle, onPick, onOpen, testID }: { f: FoundClient; title?: string; subtitle?: string; onPick?: () => void; onOpen?: () => void; testID: string }) {
+  const { db } = useStore();
+  const { t } = useI18n();
+  const c = f.customer;
+  const ofLead = leadOfProspect(db, c);
+  const status = c.status === "do_not_service" ? { status: "bad" as const, label: t("client.st.doNotService") } : c.status === "archived" ? { status: "neutral" as const, label: t("client.st.archived") } : undefined;
+  return (
+    <GroupRow
+      testID={testID}
+      lead={{ initials: initialsOf(c.name) }}
+      title={title ?? (ofLead ? t("leadMatch.isLead", { name: c.name }) : c.name)}
+      subtitle={subtitle ?? matchSigns(f, t)}
+      status={status}
+      verb={onPick ? { label: t("lead.thisIsHim"), a11y: t("lead.thisIsHimA11y", { name: c.name }), testID: `${testID}-pick`, onPress: onPick } : undefined}
+      onPress={onOpen}
+    />
+  );
+}
+
+export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[]) => Promise<LeadMatchResult>; sheet: ReactNode; asking: boolean } {
+  const store = useStore();
+  const { t } = useI18n();
+  const toast = useToast();
+  const latest = useRef(store);
+  latest.current = store;
+  const [open, setOpen] = useState<{ lead: Lead; match: LeadClientMatch; not: readonly string[] } | null>(null);
+  // the list stays drawn while the sheet slides away
+  const [visible, setVisible] = useState(false);
+  const resolver = useRef<((r: LeadMatchResult) => void) | null>(null);
+  const result = useRef<LeadMatchResult>({ go: false });
+  /** the answer is given once the sheet has gone: the next sheet or screen never meets a leaving one (#743) */
+  const settle = useCallback(() => {
+    const r = resolver.current;
+    resolver.current = null;
+    setOpen(null);
+    r?.(result.current);
+  }, []);
+  useEffect(() => () => {
+    resolver.current?.({ go: false });
+    resolver.current = null;
+  }, []);
+  const ask = useCallback((leadId: string, not: readonly string[] = []): Promise<LeadMatchResult> => {
+    const { db, role } = latest.current;
+    const pass: LeadMatchResult = not.length ? { go: true, answer: { not: [...not] } } : { go: true };
+    const lead = db.leads.find((l) => l.id === leadId);
+    const match = lead && role !== "tech" ? leadClientMatch(db as DB, lead, not) : null;
+    if (!lead || match?.act !== "ask") return Promise.resolve(pass);
+    // one question at a time: a second press while it is up changes nothing
+    if (resolver.current) return Promise.resolve({ go: false });
+    result.current = { go: false };
+    setOpen({ lead, match, not });
+    setVisible(true);
+    return new Promise((done) => (resolver.current = done));
+  }, []);
+  const close = (r: LeadMatchResult) => {
+    result.current = r;
+    setVisible(false);
+  };
+  const pick = (f: FoundClient) => {
+    if (!open || !visible) return;
+    const c = f.customer;
+    if (canServe(store.db, c.id)) return close({ go: true, answer: { link: c.id } });
+    // «не обслуживаем»: the lead is his, and nothing new is made for him — the reason is on the lead's card too
+    const undo = store.linkLeadToClient(open.lead.id, c.id);
+    if (undo !== NO_UNDO) toast.show(t("leadMatch.stopped", { name: c.name }), undo);
+    close({ go: false, said: true });
+  };
+  const sheet = (
+    <Sheet visible={visible} onClose={() => close({ go: false })} onExited={settle} title={t("leadMatch.title")}>
+      {open ? (
+        <View testID="lead-match" style={{ gap: space[4] }}>
+          <T v="body" tone="mut">{t("leadMatch.hint", { name: open.lead.name })}</T>
+          <ListGroup>
+            {open.match.ask.map((f) => (
+              <FoundClientRow key={f.customer.id} f={f} testID={`lead-match-${f.customer.id}`} onPick={() => pick(f)} />
+            ))}
+          </ListGroup>
+          <Button
+            label={t("leadMatch.new")}
+            icon="plus"
+            variant="secondary"
+            full
+            testID="lead-match-new"
+            onPress={() => visible && close({ go: true, answer: { not: [...open.not, ...open.match.ask.map((f) => f.customer.id)] } })}
+          />
+        </View>
+      ) : null}
+    </Sheet>
+  );
+  return { ask, sheet, asking: visible };
+}

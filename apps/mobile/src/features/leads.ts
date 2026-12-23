@@ -10,6 +10,7 @@ import { businessHoursOf, companyTz } from "@/features/scheduleSettings";
 import type { StatusName } from "@octo/design-tokens";
 import { LEAD_SETTINGS_DEFAULT, type LeadSettings } from "./leadSettings";
 import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, type Lead, type LeadStatus, type Person, type Property, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
+import { CROWD, sameAddress } from "./clientDuplicates";
 import { memberName } from "./team";
 import type { DictKey } from "@/i18n";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
@@ -97,38 +98,91 @@ export function findDuplicates(db: DB, q: { phone?: string; phones?: string[]; e
 }
 
 /**
- * #4841 (spec 04 S3: «повторная заявка существующего клиента привязывается к нему, нового не создаётся»): the existing client of a lead that
- * has none yet — found by any phone / email of the lead's people, the same keys as `findDuplicates`; a merged card is not a client.
- * `one` — a single match: `linkable` unless the client is archived or «do not service» (then it is only a warning + «Это он» by hand);
- * `many` — never chosen for the person, only by a choice («Это он» on the card).
+ * #4841 (spec 04 S3: «повторная заявка существующего клиента привязывается к нему, нового не создаётся»): who of the clients a lead
+ * without a client may be. ONE rule for every way a lead gets its client (the estimate, the inspection, «Сделать клиентом», a module):
+ *   link — one live client, the same email, or the same phone and a name in common: the lead goes to it by itself, with «Вернуть»;
+ *   ask  — before the action: a phone under another name (a household, a landlord, an office line), several clients, an archived or a
+ *          «do not service» one, the address and the name together;
+ *   none — nothing, or only `hints`: the address alone (a neighbour) or the name alone (a namesake). They never stop the action.
+ * `not` — the clients the person has already said «no» to («Новый клиент»): they do not count, only another one is asked about.
  */
-export type ExistingClient = { kind: "none" } | { kind: "one"; customer: Customer; linkable: boolean } | { kind: "many"; customers: Customer[] };
-export function existingClientFor(db: DB, l: Lead): ExistingClient {
-  if (l.customerId) return { kind: "none" };
-  const mine = peopleForLead(db, l);
-  const { customers } = findDuplicates(db, { phones: phonesOfPeople(mine), emails: mine.flatMap((p) => p.emails.map((e) => e.address)) }, l.id);
-  if (customers.length === 0) return { kind: "none" };
-  if (customers.length > 1) return { kind: "many", customers };
-  const c = customers[0]!;
-  // by itself only when the person is the same one: an email in common, or a name in common (a first or last name) — a phone alone can be a
-  // household, a landlord, an office line: then it is only a warning and «Это он» by hand (crm review #4933)
-  const sameEmail = mine.some((p) => p.emails.some((e) => emailKey(e.address) && peopleOf(c).some((x) => x.emails.some((y) => emailKey(y.address) === emailKey(e.address)))));
-  const sameName = sharesName(l.name, [c.name, ...peopleOf(c).map((p) => p.name)]);
-  return { kind: "one", customer: c, linkable: c.status !== "archived" && c.status !== "do_not_service" && (sameEmail || sameName) };
+export type MatchSign = "email" | "phone" | "address" | "name";
+export interface FoundClient {
+  customer: Customer;
+  signs: MatchSign[];
 }
-const nameTokens = (n: string | undefined) => (n ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 2);
+export interface LeadClientMatch {
+  act: "none" | "link" | "ask";
+  /** link: the client */
+  customer?: Customer;
+  /** ask: the clients to choose from */
+  ask: FoundClient[];
+  /** «Похоже на клиента …» — never stops the action */
+  hints: FoundClient[];
+}
+/** what the person answered: this client, or a new one (none of these) */
+export type LeadClientAnswer = { link: string } | { not: string[] };
+
+export function leadClientMatch(db: Pick<DB, "customers" | "properties">, l: Lead, not: readonly string[] = []): LeadClientMatch {
+  const none: LeadClientMatch = { act: "none", ask: [], hints: [] };
+  if (l.customerId) return none;
+  const mine = leadPeopleOf(l);
+  const phones = new Set(phonesOfPeople(mine).map(phoneKey).filter((p) => p.length === 10));
+  const emails = new Set(mine.flatMap((p) => p.emails.map((e) => emailKey(e.address))).filter(Boolean));
+  const live = db.customers.filter((c) => !c.mergedIntoId && !not.includes(c.id));
+  const at = new Set((l.address ?? "").trim() ? db.properties.filter((p) => sameAddress(l, p)).map((p) => p.customerId) : []);
+  const names = (c: Customer) => [c.name, ...peopleOf(c).map((p) => p.name)];
+  let found = live
+    .map((customer) => {
+      const people = peopleOf(customer);
+      const signs: MatchSign[] = [];
+      if (people.some((p) => p.emails.some((e) => emails.has(emailKey(e.address))))) signs.push("email");
+      if (people.some((p) => p.phones.some((x) => phones.has(phoneKey(x.number))))) signs.push("phone");
+      if (at.has(customer.id)) signs.push("address");
+      // beside another sign a first or a last name in common is enough; alone — the whole name
+      if (signs.length ? sharesName(l.name, names(customer)) : sameName(l.name, names(customer))) signs.push("name");
+      return { customer, signs };
+    })
+    .filter((x) => x.signs.length);
+  // a phone, an email or an address of more cards than CROWD is an office's or a building's: not a sign by itself (spec 04 §13)
+  for (const k of ["email", "phone", "address"] as const)
+    if (found.filter((x) => x.signs.includes(k)).length > CROWD) found = found.map((x) => (x.signs.includes("name") ? x : { ...x, signs: x.signs.filter((s) => s !== k) })).filter((x) => x.signs.length);
+  const by = (x: FoundClient, k: MatchSign) => x.signs.includes(k);
+  const strong = found.filter((x) => by(x, "email") || by(x, "phone"));
+  const both = found.filter((x) => !strong.includes(x) && by(x, "address") && by(x, "name"));
+  const weak = found.filter((x) => !strong.includes(x) && !both.includes(x));
+  const crowd = (k: MatchSign) => weak.filter((x) => by(x, k)).length > CROWD;
+  const hints = weak.filter((x) => x.signs.some((k) => !crowd(k)));
+  const [one] = strong;
+  if (one && strong.length === 1 && isServable(one.customer) && (by(one, "email") || by(one, "name"))) return { act: "link", customer: one.customer, ask: [], hints: [...both, ...hints] };
+  const ask = [...strong, ...both];
+  return { act: ask.length ? "ask" : "none", ask, hints };
+}
+const isServable = (c: Customer) => c.status !== "archived" && c.status !== "do_not_service";
+
+/** words that are no one's name: «Smith LLC» and «Jones LLC» have nothing in common */
+const NOT_A_NAME = new Set(["llc", "inc", "co", "corp", "ltd", "lp", "llp", "company", "and", "the", "of", "mr", "mrs", "ms", "dr"]);
+const nameTokens = (n: string | undefined) => (n ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 2 && !NOT_A_NAME.has(x));
 /** a first or a last name in common (case and punctuation aside) */
 export function sharesName(a: string | undefined, others: (string | undefined)[]): boolean {
   const mine = new Set(nameTokens(a));
   return others.some((o) => nameTokens(o).some((t) => mine.has(t)));
 }
+/** the same name whole: the same words in any order, two at least («Mike» is not a sign); no guess at a typo (director, 23.12) */
+export function sameName(a: string | undefined, others: (string | undefined)[]): boolean {
+  const key = (n: string | undefined) => [...new Set(nameTokens(n))].sort();
+  const mine = key(a);
+  return mine.length >= 2 && others.some((o) => key(o).join(" ") === mine.join(" "));
+}
 
 /** the property of an existing client a lead's work goes to: the one with the lead's street (the client's first when the lead has no street); none — the caller makes one */
-export function clientPropertyFor(db: DB, customerId: string, l: Pick<Lead, "address">): Property | undefined {
+export function clientPropertyFor(db: Pick<DB, "properties">, customerId: string, l: Pick<Lead, "address" | "city" | "zip">): Property | undefined {
   const mine = db.properties.filter((p) => p.customerId === customerId);
   const street = (x: string | undefined) => (x ?? "").trim().toLowerCase().replace(/\s+/g, " ");
   // the lead's street: that property or none (a new one is made — a visit never goes to another address); no street at all: the client's first
-  return street(l.address) ? mine.find((p) => street(p.address) === street(l.address)) : mine[0];
+  if (!street(l.address)) return mine[0];
+  // «12 Oak Street» is «12 Oak St»; the same words as typed also when one of the two has no city or ZIP to compare
+  return mine.find((p) => sameAddress(l, p)) ?? mine.find((p) => street(p.address) === street(l.address) && !(l.zip?.trim() && p.place?.zip?.trim() && l.zip.trim().slice(0, 5) !== p.place.zip.trim().slice(0, 5)));
 }
 
 /**
