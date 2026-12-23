@@ -280,7 +280,7 @@ export interface GroupRowProps {
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
-export type RowLine = { text: string; address?: boolean; testID?: string };
+export type RowLine = { text: string; address?: boolean; /** #5105: the line wraps whole (an address is never cut on a detailed row) */ wrap?: boolean; testID?: string };
 /** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
 export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
@@ -288,7 +288,7 @@ export type RowVerb = { label: string; onPress: () => void; testID?: string; a11
  * The inside of a GroupRow — the lead, the title 15/600 over its line 13 `mut`, the figure or columns, a StatusPill and «›» — for a
  * row whose press is its owner's (an estimate's line: it opens in place, it is held to be carried). One look for every row (#2387).
  */
-export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, nameWhole, whole, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "extraStatus" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "nameWhole" | "whole" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
+export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, nameWhole, whole, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids, onLeadWidth }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "extraStatus" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "nameWhole" | "whole" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
   /** a row that counts for nothing now (a hidden line, a line on the client's choice): the title and the figure `mut` */
   quiet?: boolean;
   padRight?: number;
@@ -296,6 +296,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   below?: ReactNode;
   /** testIDs of the parts (the tests read them); `subtitleInner` — a second name of the line (an estimate's «по желанию клиента») */
   ids?: { title?: string; subtitle?: string; subtitleInner?: string; value?: string };
+  /** the time column's width, for what stands under the words */
+  onLeadWidth?: (w: number) => void;
 }) {
   const { c } = useTheme();
   const chevronColumn = useContext(ChevronColumn);
@@ -360,7 +362,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
       ) : "time" in lead ? (
         // minWidth, not width: a larger system text grows the column (and pushes the name) instead of cutting «10:20» or running into
         // the name (#3655, DS §4.3); the hours of a group still stand in one column at the usual size
-        <View style={{ minWidth: lead.stack ? component.listRow.timeStackW : component.listRow.timeW, flexShrink: 0 }}>
+        <View onLayout={onLeadWidth ? (e) => onLeadWidth(e.nativeEvent.layout.width) : undefined} style={{ minWidth: lead.stack ? component.listRow.timeStackW : component.listRow.timeW, flexShrink: 0 }}>
           {lead.stack ? (
             // #3653/#3655: the calendar — «8:30» with «AM» as two small letters in a column beside it
             <TimeStack size="lg" text={lead.time} testID="row-time" />
@@ -444,8 +446,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
           </View>
         ) : null}
         {lines?.map((x, i) => (
-          <View key={i} testID={x.testID} style={x.address ? { flexDirection: "row", minWidth: 0 } : undefined}>
-            {x.address && x.text.indexOf(", ") > 0 ? (
+          <View key={i} testID={x.testID} style={x.address && !x.wrap ? { flexDirection: "row", minWidth: 0 } : undefined}>
+            {x.address && !x.wrap && x.text.indexOf(", ") > 0 ? (
               <>
                 <T v="caption" tone="mut" tabular numberOfLines={1} style={{ flexShrink: 1 }}>
                   {x.text.slice(0, x.text.indexOf(", "))}
@@ -455,7 +457,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                 </T>
               </>
             ) : (
-              <T v="caption" tone="mut" tabular numberOfLines={whole ? undefined : 1}>
+              <T v="caption" tone="mut" tabular numberOfLines={x.wrap || whole ? undefined : 1}>
                 {x.text}
               </T>
             )}
@@ -480,7 +482,12 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                 {value}
               </T>
             ) : null}
-            {low && status ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
+            {low && status ? (
+              // #5124 (one left line — the name, line 2, the mark, the verb): the plain pill's side padding taken off when it opens the line
+              <View style={value && !figureRight ? undefined : { marginLeft: -component.statusPill.padL, flexShrink: 1 }}>
+                <StatusPill status={status.status} label={status.label} draft={status.draft} />
+              </View>
+            ) : null}
             {lowState && !(low && !figureRight && (status || statusBelow)) ? stateLine : null}
             {extra && !(low && !figureRight && (status || statusBelow)) ? (
               <T v="caption" tone="mut" numberOfLines={whole ? undefined : 1} style={{ flexShrink: 1, flexGrow: 1, flexBasis: whole ? "100%" : 0, minWidth: "40%" }}>
@@ -558,13 +565,16 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   const verbButton = verb ? <Button label={verb.label} variant="secondary" onPress={verb.onPress} testID={verb.testID} accessibilityLabel={verb.a11y} /> : null;
   const right = actions.length || (verb && !verbUnder);
   const [down, setDown] = useState(false);
+  // where the words start under this lead: a time column is as wide as its hours (grows with a bigger system text)
+  const [timeW, setTimeW] = useState<number>(lead && "time" in lead && lead.stack ? component.listRow.timeStackW : component.listRow.timeW);
+  const textX = !lead || "done" in lead ? (lead ? component.listRow.inset : space[4]) : space[4] + ("time" in lead ? timeW : component.avatar.md) + space[3];
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const more = rowActions(swipe);
   const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: [whole ? extraStatus?.label : undefined, subtitle, ...(lines ?? []).map((x) => x.text), whole ? undefined : extraStatus?.label, extra].filter(Boolean).join(", ") || undefined, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
   const check = lead && "done" in lead ? lead : null;
-  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} extraStatus={extraStatus} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} nameWhole={nameWhole} whole={whole} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} />;
+  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} extraStatus={extraStatus} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} nameWhole={nameWhole} whole={whole} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} onLeadWidth={verbUnder ? setTimeW : undefined} />;
   const tap = onPress || onLong ? (
     <Press
       onPress={onPress}
@@ -613,7 +623,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
     <View style={{ backgroundColor: c.surf }}>
       {row}
       {/* under the words, where they start; the row's neighbour, not its child (no button in a button) */}
-      <View style={{ paddingLeft: lead ? component.listRow.inset : space[4], paddingRight: space[4], paddingBottom: space[3] }}>{verbButton}</View>
+      <View style={{ paddingLeft: textX, paddingRight: space[4], paddingBottom: space[3] }}>{verbButton}</View>
     </View>
   ) : (
     row

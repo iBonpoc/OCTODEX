@@ -95,8 +95,10 @@ exports.run = async (h) => {
   // the office sees the money in the panel (the sum of the job in work)
   const owes = db.customers.find((c) => db.invoices.some((i) => i.customerId === c.id && i.totalCents > i.paidCents) && db.jobs.some((j) => j.customerId === c.id && j.status !== "done"));
   await h.go(`/clients?open=${owes.id}`);
-  await panel(h).getByTestId("client-in-work").first().waitFor();
-  h.expect(/\$\d/.test(await panel(h).innerText()), "the office: the sums in the panel");
+  // #5105: a job with a visit ahead is that visit's row («Впереди»), not said again under «В работе»; the money — «Долг всего»
+  await panel(h).getByTestId("client-debt").first().waitFor();
+  h.expect(/\$\d/.test(await panel(h).getByTestId("client-debt").first().innerText()), "the office: the sums in the panel");
+  h.expect((await panel(h).getByTestId("client-ahead").count()) > 0, "the job going is told by its visit");
   // «Открыть» → the card's own screen
   await p.getByTestId("list-panel-open").locator("visible=true").click();
   await p.waitForURL(new RegExp(`/client/${owes.id}$`));

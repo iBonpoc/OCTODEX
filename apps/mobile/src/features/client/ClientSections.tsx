@@ -1,10 +1,9 @@
 /**
- * The client's sections (DS §12.12 «Клиент», #2350): «Обзор» (the gate code plate, the upcoming visits, «В работе» without the job
- * the «Сейчас» card already holds, «Последнее общение», «Закрыто»), «Работы» (the jobs with their visits, the closed ones and the
- * leads as groups — no second row of chips; the tech — his visits), «Сметы», «Счета» (the three figures, invoices, payments with who
- * took them, advances), «Объекты» (route, gate code with rights, access, people, jobs; the billing address last), «Журнал» (notes
- * «видно команде», open tasks, the feed by day). The «Сейчас» card (`ClientNowCard`) stands over the strip with the main step inside.
- * Built from src/ui only (GroupedList / ListGroup / GroupRow 56, StatGrid, NowCard, NumberTrio, Empty, Button).
+ * The client's sections (#5105, one template for the six cards; DS §12.12 «Клиент»): «Обзор» (the upcoming visits, the debt, «Адреса»,
+ * tasks, the last talk), «Работы» (each live job with its visits, the closed ones, the leads; the tech — his visits), «Сметы», «Счета»,
+ * «История» (notes, tasks, files, the feed by day). The money stands once, in one card over the strip (`ClientSum`); every row of a
+ * visit, job, estimate and invoice is the detailed one of features/recordRows.
+ * Built from src/ui only (GroupedList / ListGroup / GroupRow, HeadSummary, NumberTrio, Empty, ActionRow).
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
@@ -13,7 +12,7 @@ import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
 import { creditLeft, creditNoteChip } from "@/features/payments/creditNote";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
@@ -41,12 +40,11 @@ import { useDialThenAsk } from "@/features/comms/dial";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { billingLine } from "@/features/clientForm";
 import { canSeeGateCode, propertyPeople, propertyTitle } from "@/features/properties";
-import { canPlan, canReschedule, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
+import { canPlan, canReschedule, isAssigned, isOpenVisit } from "@/features/schedule";
 import { memberName } from "@/features/team";
-import { plateHalves } from "@/features/planSlots";
-import { visitMissed, visitStatus } from "@/features/visitStatus";
+import { visitMissed } from "@/features/visitStatus";
 import { OBJECT_ICON, OBJECT_WORD, objectTitle, splitOpenVisits } from "@/features/objectRow";
-import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
+import { companyTz } from "@/features/scheduleSettings";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { mailtoHref } from "@/features/contactLinks";
 import {
@@ -56,34 +54,40 @@ import {
   clientStateOf,
   clientTileKeys,
   clientToBill,
-  jobChain,
   jobFigures,
   owedByJob,
   wholeFigures,
-  workProgress,
   type ClientNow,
   type ClientState,
   type ClientTile,
   tripGo,
   clientDebt,
+  unpaidInvoices,
   debtSubtitle,
+  dueJobOf,
   remindedWords,
 } from "@/features/client/nextStep";
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
+import { HeadSummary } from "@/ui/headSummary";
+import { estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
 import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { creditText, creditWord } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
-import { NowCard } from "@/ui/nowCard";
-import { StatGrid, StatTile } from "@/ui/statTile";
-import { statShown } from "@/ui/statTileLogic";
-import { Sheet, useToast } from "@/ui/overlays";
+import { Menu, Sheet, useToast } from "@/ui/overlays";
+import type { PeopleFocus } from "@/features/client/ClientSheets";
 import { Empty, ListRow } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
 import { Icon } from "@/ui/primitives";
 import { clientMediaOf } from "@/features/client/clientMedia";
 import type { MainAction } from "@/ui/templates";
+
+/** #5105: the words of the detailed rows (features/recordRows) */
+export function useRowWords(): RowWords {
+  const { t, tn, day, time } = useI18n();
+  return { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso) => day(iso), time };
+}
 
 /** what the five sections and the header share: read once per render of the client's screen */
 export function useClientFacts(c: Customer) {
@@ -145,52 +149,43 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).
 
 /* ============================== Обзор ============================== */
 
-/** #3061: the overview's look on the stand — «A» no tiles (crm-review, recommended), «B» a «Деньги» group with cents (design-review) */
-const OVERVIEW_LOOK: "A" | "B" = "A";
-
-export function ClientOverview({ c, f, onSection, withNow, nowShown }: {
+export function ClientOverview({ c, f, onSection, onRoute, places }: {
+  /** #5124: the addresses stand in the card's «⌄», not here; the 1280 panel has no «⌄» and keeps them */
+  places?: boolean;
   c: Customer;
   f: ClientFacts;
-  onSection: (k: "work" | "estimates" | "money" | "places" | "log") => void;
-  /** the «Сейчас» card inside the section (the 1280 list's panel); on the client's screen it stands over the strip */
-  withNow?: boolean;
-  /** the «Сейчас» card stands over the section (the client's screen): its invoice is not repeated here */
-  nowShown?: boolean;
+  onSection: (k: "work" | "estimates" | "money" | "log") => void;
+  onRoute: (p: Property) => void;
 }) {
-  const { t, money, moneyWhole, time } = useI18n();
+  const { t, moneyWhole, money, day } = useI18n();
   const ago = useAgo();
   const when = useWhen();
+  const words = useRowWords();
   const store = useStore();
   const toast = useToast();
   const { db, r, office } = f;
-  const money$ = canSeeClientMoney(f.role);
-  // #3061: no tiles in variant A — the money is the «Сейчас» card's and the «Счета» tab's (crm-review: the tiles argued with the card)
-  const nowJob = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.job : undefined;
-  const nowJobs = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt && j.id !== nowJob?.id);
-  // the visits ahead (DS «Сегодня 8:30–12:30 · Bathroom remodel · Alex»): the next two, not the one the card holds
-  const nowVisitId = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.visit.id : undefined;
-  // v2 макет 3: the card's own visit is a row too — the card holds the job, the rows the days (not the visit twice: the card has no visit line)
-  void nowVisitId;
-  // #3072 (leader): one visit row for the whole app (useClientVisitRow) and one bound — every open visit (a missed one is «важно
-  // сейчас» too), the overview keeps two
-  // #4317 (founder: a missed visit is not «впереди»): the open visits whose day is over and nobody started — «Требует внимания»
-  // with «Перенести»; «Впереди» — the next two of the rest
-  // #3400: the debt besides what the «Сейчас» card says (r.invoices: none for the tech)
-  const held = (withNow || nowShown) && (f.now?.kind === "unpaid" || f.now?.kind === "overdue") ? f.now.invoice.id : undefined;
-  const debt = clientDebt(r.invoices, held, (i) => foreignJob(db, i.jobId));
+  const [newProp, setNewProp] = useState<Property | null>(null);
+  // the visits ahead: every open visit but the missed ones (#4317: «Требует внимания» with «Перенести»), the overview keeps two
+  const debt = clientDebt(r.invoices, undefined, (i) => foreignJob(db, i.jobId));
   const split = splitOpenVisits(f.visits.filter(isOpenVisit), (v) => visitMissed(v, db.members, Date.now(), companyTz(db.company)));
   const ahead = split.ahead.slice(0, 2);
+  const needStep = split.needStep.slice(0, 2);
   const visitRow = useClientVisitRow(f);
+  // the jobs going on that no row above speaks of (no visit ahead) — never lost from the overview
+  const shownJobs = new Set([...ahead, ...needStep].map((v) => v.jobId));
+  const nowJobs = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt && !shownJobs.has(j.id));
+  // what moves with the client and has no row elsewhere on this page: an estimate with him or a draft, a lead just come
+  const waiting = f.now?.kind === "waiting" || f.now?.kind === "draft" ? f.now.estimate : undefined;
+  const lead = f.now?.kind === "lead" ? f.now.lead : undefined;
   const openTasks = r.tasks.filter((x) => !x.doneAt);
-  const dw = useDayWord();
   const toggleTask = (x: (typeof openTasks)[number]) => {
     const res = store.saveTask({ ...x, doneAt: x.doneAt ? undefined : new Date().toISOString() });
     toast.show(t("task.done"), res.undo);
   };
+  const addProperty = office || canServe(db, c.id) ? () => setNewProp(newProperty(c.id)) : undefined;
 
-  // archive: on the client's screen the «Сейчас» card says it with its «Вернуть в активные»; «не обслуживаем» has no step — the plate
   const plate =
-    f.state === "noService" || (f.state === "archived" && withNow) ? (
+    f.state === "noService" || f.state === "archived" ? (
       <ListGroup testID="client-plate">
         <GroupRow
           lead={{ icon: f.state === "archived" ? "box" : "alert" }}
@@ -198,50 +193,51 @@ export function ClientOverview({ c, f, onSection, withNow, nowShown }: {
           subtitle={f.state === "archived" ? t("proto.client.archivedHint") : [c.statusReason, t("client.noServiceHint")].filter(Boolean).join(" · ")}
         />
       </ListGroup>
-    ) : withNow ? (
-      <ClientNowCard f={f} />
     ) : null;
   return (
     <View style={{ gap: space[4] }} testID="client-overview">
       {plate}
-      {/* #3060 (founder 27.11: «всё в одном блоке слито… или все вместе, или все раздельно»): every record of every section of the client
-          is its own frame (#3017, #3022) — the overview's note, gate code and visits ahead too.
-          #2363 F12/F20/F21: the pinned note, the access words and the visits ahead — quiet:
-          a gate code is not a status, so no warm fill; the note takes 2 lines, never cut in the middle of a word */}
-      {/* #3061: every group says what it is — «Важно знать» (the pinned notes, the access), «Впереди» (the visits) — no row without
-          its title; every record its own frame (#3060) */}
+      {/* #3060: every record is its own frame (#3017, #3022) */}
       <GroupedList testID="client-top">
-        {/* #3068 (founder 27.11: «в обзоре не нравится… важно знать… код ворот… заметка… прикреплена, откреплена»): no «Важно знать» —
-            the access, the people and the notes of a place are in «Объекты», the client's pinned notes first in «Журнал» */}
         <ListGroup separate title={t("today.attention")} testID="client-need-step">
-          {split.needStep.slice(0, 2).map((v) => visitRow(v, `client-need-step-${v.id}`, true))}
+          {needStep.map((v) => visitRow(v, `client-need-step-${v.id}`, true))}
         </ListGroup>
         <ListGroup separate title={t("ov3061.ahead")} testID="client-ahead">
           {ahead.map((v) => visitRow(v, `client-ahead-${v.id}`))}
         </ListGroup>
+        <ListGroup separate title={t("proto.client.now")} testID="client-ov-now">
+          {waiting ? (
+            <GroupRow
+              key={waiting.id}
+              testID={`client-ov-estimate-${waiting.id}`}
+              {...estimateRow(waiting, f.office ? cashOr(isForeign(waiting), waiting.totalCents, moneyWhole) : "", { status: estView[waiting.status].s, label: t(estView[waiting.status].l) }, words)}
+              onPress={() => router.push(`/estimate/${waiting.id}`)}
+            />
+          ) : null}
+          {lead ? (
+            <GroupRow
+              key={lead.id}
+              testID={`client-ov-lead-${lead.id}`}
+              lead={{ icon: OBJECT_ICON.lead }}
+              title={t("proto.client.leadFrom", { source: sourceName(db, lead.source) })}
+              subtitle={[ago(lead.receivedAt), lead.service].filter(Boolean).join(" · ")}
+              subtitleLines={2}
+              chevron
+              onPress={() => router.push(`/lead/${lead.id}`)}
+            />
+          ) : null}
+        </ListGroup>
       </GroupedList>
-      {OVERVIEW_LOOK === "B" && office
-        ? (() => {
-            // #3061 вариант Б (design-review): «Деньги» — долг и оплачено, с центами (#2672); нечего сказать — нет блока
-            const drawn = [
-              f.m.owesCents > 0 ? <StatTile key="debt" testID="client-tile-debt" label={t("proto.client.tile.debt")} value={money(f.m.owesCents)} icon="invoice" warn={f.overdue ? t("card.sign.overdueDays", { d: f.overdue.days }) : undefined} onPress={() => onSection("money")} /> : null,
-              f.m.paidTotalCents > 0 ? <StatTile key="paid" testID="client-tile-paid" label={t("proto.client.tile.paid")} value={money(f.m.paidTotalCents)} icon="wallet" onPress={f.hasMoney ? () => onSection("money") : undefined} /> : null,
-            ].filter(Boolean);
-            return drawn.length ? (
-              <GroupedList testID="client-ov-money">
-                <ListGroup bare title={t("ov3061.money")}>
-                  <StatGrid testID="client-tiles">{drawn}</StatGrid>
-                </ListGroup>
-              </GroupedList>
-            ) : null;
-          })()
-        : null}
       <ClientDupCards c={c} />
       {debt ? (
         <GroupedList>
           <ListGroup separate title={t("c3400.debtTotal", { sum: cashOr(debt.totalHidden, debt.totalCents, debt.totalCents < 100 ? money : moneyWhole) })} testID="client-debt">
             {debt.rows.map(({ invoice: inv, owesCents, hidden }) => {
               const ic = invoiceChip(inv);
+              const reminder = remindersOf(db, inv.id)[0];
+              const reminded = reminder ? remindedWords(-dayOffsetOf(isoDayKey(reminder.at))) : undefined;
+              const late = !!inv.dueDate && inv.dueDate < f.today;
+              const when = [inv.dueDate ? t(late ? "c3400.overdueSince" : "c3400.due", { date: day(inv.dueDate) }) : null, reminded ? t(reminded.key, reminded.params) : null].filter(Boolean).join(" · ");
               return (
                 <GroupRow
                   key={inv.id}
@@ -250,6 +246,9 @@ export function ClientOverview({ c, f, onSection, withNow, nowShown }: {
                   title={objectTitle("invoice", t(OBJECT_WORD.invoice), inv.number)}
                   subtitle={debtSubtitle(inv, findJob(db, inv.jobId)?.title, t)}
                   subtitleLines={2}
+                  // #5053: the last reminder stands right here — without it the client is reminded twice
+                  // the whole line: cut, it lost the date of the overdue and the reminder
+                  lines={when ? [{ text: when, wrap: true }] : undefined}
                   figureRight
                   // whole dollars on an overview (rule 31); less than a dollar keeps its cents
                   value={cashOr(hidden, owesCents, owesCents < 100 ? money : moneyWhole)}
@@ -261,26 +260,33 @@ export function ClientOverview({ c, f, onSection, withNow, nowShown }: {
           </ListGroup>
         </GroupedList>
       ) : null}
-      {/* a new client: the «Сейчас» card says «Работ пока нет» with its «Новая смета»; the panel of the 1280 list says it here */}
-      {withNow && f.state === "new" && !r.estimates.length ? <Empty icon="wrench" title={t("proto.client.noJobs")} hint={t("proto.client.noJobsHint")} testID="client-new-empty" /> : null}
       <GroupedList testID="client-overview-groups">
         <ListGroup separate title={t("proto.client.inWork")} testID="client-in-work">
           {nowJobs.map((j) => (
             <GroupRow
               key={j.id}
               testID={`client-job-${j.id}`}
-              lead={{ icon: OBJECT_ICON.job }}
-              // #4317 (DS §12.18): the kind and the number are the title, the job's name and its state the line
-              title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
-              // the status as a word of the line: a pill and a sum would leave the title no room at 390
-              subtitle={[j.title, t(jobStatusView[j.status].label), jobVisitLine(f.visits, j, t), r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
-              subtitleLines={2}
-              // rule 31 (founder 13.12: «в обзорах можно не делать центы»): whole dollars on the overview
-              value={office ? cashOr(foreignJob(db, j.id), j.amountCents, moneyWhole) : undefined}
+              {...jobRow(db, j, f.visits.filter((v) => v.jobId === j.id), office ? jobSum(db, j, moneyWhole, t("c3072.noPrice")) : undefined, words)}
               onPress={() => router.push(`/job/${j.id}`)}
             />
           ))}
         </ListGroup>
+        {places ? <ListGroup separate title={t("proto.client.addresses")} testID="client-places">
+          {r.properties.map((p) => (
+            <GroupRow
+              key={p.id}
+              testID={`client-property-${p.id}`}
+              lead={{ icon: "home2" }}
+              title={propertyTitle(p)}
+              subtitle={[p.label, propertySub(p)].filter(Boolean).join(" · ") || undefined}
+              // the street may take 2 lines beside the route button (an address is never cut)
+              wrap
+              actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }]}
+              onPress={() => router.push(`/property/${p.id}`)}
+            />
+          ))}
+          {addProperty ? <GroupRow testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={addProperty} /> : null}
+        </ListGroup> : null}
         <ListGroup separate title={t("ov3061.tasks")} count={openTasks.length > 2 ? openTasks.length : undefined} testID="client-tasks">
           {openTasks.slice(0, 2).map((x) => (
             <GroupRow
@@ -299,11 +305,13 @@ export function ClientOverview({ c, f, onSection, withNow, nowShown }: {
           ))}
         </ListGroup>
       </GroupedList>
-      {/* #3247 (founder 01.12): a module's action on the client is its icon in the row of actions («Замер», clientMeasure.ts) —
-          no second row of the same thing here */}
+      <PropertySheet value={newProp} onClose={() => setNewProp(null)} />
     </View>
   );
 }
+
+/** a job's sum in a list: «—» for a foreign deal, «Без цены» for none (#3072: «$0.00» reads as «free») */
+const jobSum = (db: DB, j: Job, moneyWhole: (c: number) => string, noPrice: string) => (foreignJob(db, j.id) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : noPrice);
 
 const placeName = (db: DB, j: Job) => {
   const p = db.properties.find((x) => x.id === j.propertyId);
@@ -319,201 +327,76 @@ function jobVisitLine(visits: Visit[], j: Job, t: (k: DictKey, p?: Record<string
 }
 
 /**
- * «Сейчас» (DS §12.12 «Клиент»): what is with the client this minute, with the job's three figures «Смета · Оплачено · Остаток» and
- * the ONE main step inside (its reason beside it). The title opens the record. Nothing going on — the step alone (a new client:
- * «Работ пока нет» + «Новая смета»).
+ * #5105 «Сумма одной карточкой»: what is left to collect of the job going now (the same figures as «Сейчас» had: the engine's
+ * contract statement, whole dollars that add up), with «Смета» and «Оплачено» beside it; no such job — the debt («К оплате»).
+ * `main` — the one step on 820/1280 (on a phone it is the bottom bar). The tech sees no money: only the step.
  */
-export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }) {
-  const { t, money, moneyWhole, time, day } = useI18n();
-  const ago = useAgo();
-  const when = useWhen();
-  const { db } = f;
-  const n = f.now;
-  const tech = (v: { techId: string | null }) => memberName(db, v.techId, t) ?? t("proto.client.noTech");
-  /** v2 макет 3: «Смета ✓ · задаток ✓ · работа» on the left, the work «3 из 5 · 62 %» on the right */
-  const words = (j: Job) => {
-    const e = f.r.estimates.find((x) => x.id === j.estimateId);
-    const word = { estimate: t("px2.cv.estimate"), deposit: t("px2.cv.deposit"), work: t("px2.cv.work") } as const;
-    const chain = jobChain(j, e, f.r.invoices).map((x) => (x.done ? `${word[x.key]} ✓` : word[x.key])).join(" · ");
-    const w = workProgress(f.visits.filter((v) => v.jobId === j.id));
-    return { caption: chain, value: w ? t("px2.cv.ofPct", { n: w.done, m: w.total, p: w.pct }) : undefined };
+export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: MainAction; /** 820/1280: no bottom bar says it */ showOverdue?: boolean }) {
+  const { t, money, moneyWhole: whole } = useI18n();
+  // #5105: nothing paid / left is «$0», not «$0.00» (less than a dollar still keeps its cents, rule 31)
+  const moneyWhole = (cents: number) => (cents === 0 ? "$0" : whole(cents));
+  const { db, r, office, now: n } = f;
+  const step = main ? { label: main.label, onPress: main.onPress, testID: main.testID ?? "client-next", outline: main.outline } : undefined;
+  let label: string | undefined, figure: string | undefined, aside: string[] | undefined, note: string | undefined;
+  const job = n?.kind === "working" || n?.kind === "scheduled" ? n.job : undefined;
+  const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: r.invoices }) : null;
+  const x = exact ? wholeFigures(exact) : null;
+  const nameOf = (j: Job) => r.estimates.find((e) => e.id === j.estimateId)?.title || j.title || j.number || "";
+  // what the client is owed by the job's credit notes: said whether the card shows the job's figure or the debt (#5093, #5122)
+  const owedWords = () => {
+    const owed = x ? owedByJob({ ...db, invoices: r.invoices }, job!) : null;
+    return owed && owed.cents > 0 ? `${t(owed.word)} ${(x!.exact ? money : moneyWhole)(owed.cents)}` : undefined;
   };
-  /** the job's pill: «◷ Идёт» on site; else the estimate it was made from («✓ Смета принята»); else the job's own status */
-  const jobPill = (j: Job, going: boolean) => {
-    const e = f.r.estimates.find((x) => x.id === j.estimateId);
-    if (going) return { status: "info" as const, label: t("px2.cv.going") };
-    if (e) return { status: estView[e.status].s, label: t(e.status === "approved" ? "px2.cv.accepted" : estView[e.status].l), draft: estView[e.status].d };
-    return { status: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) };
-  };
-  /** the card's name: the estimate's (the figures are its), else the job's */
-  const jobName = (j: Job) => f.r.estimates.find((x) => x.id === j.estimateId)?.title || j.title;
-  const figures = (j: Job) => {
-    const exact = f.office ? jobFigures(j, { ...db, invoices: f.r.invoices }) : null;
-    if (!exact) return undefined;
-    // whole dollars that add up (#3631): «Остаток» is the difference of the shown sums; to the cent when they cannot say it (#5093)
-    const x = wholeFigures(exact);
+  // the card opens the job it speaks of
+  let opens: Job | undefined;
+  if (x && !(x.remaining === 0 && f.m.owesCents > 0)) {
+    // the job is named: the figure is this job's, not the client's whole debt
+    opens = job;
+    label = t("c5105.left", { job: nameOf(job!) });
+    // whole dollars that add up (#3631); to the cent when they cannot say it (#5093)
     const m = x.exact ? money : moneyWhole;
-    const e = f.r.estimates.find((e) => e.id === j.estimateId);
-    const contract = { value: m(x.contract), label: t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e ? "proto.client.stEstimate" : "w2b.job.contract") };
-    const paid = { value: m(x.paid), label: t("cl6.money.paid") };
-    const left = { value: m(x.remaining), label: t("w2b.client.left") };
-    // #5093: with a credit — four figures, the sum − paid − credit = left
-    return x.credit ? ([contract, paid, { value: creditText(x.credit, m), label: t(creditWord(x.credit, "office")) }, left] as const) : ([contract, paid, left] as const);
-  };
-  // #5093: what the client is owed by the job's credit notes — a line under the figures, never one of them
-  const owedLine = (j: Job) => {
-    const exact = f.office ? jobFigures(j, { ...db, invoices: f.r.invoices }) : null;
-    const o = exact ? owedByJob({ ...db, invoices: f.r.invoices }, j) : null;
-    return exact && o && o.cents > 0 ? { caption: t(o.word), value: (wholeFigures(exact).exact ? money : moneyWhole)(o.cents) } : undefined;
-  };
-  if (f.role === "tech" && f.techVisit) {
-    const v = f.techVisit;
-    const j = findJob(db, v.jobId);
-    return (
-      <NowCard
-        testID="client-now"
-        kicker={`${t("proto.client.yourVisit")} · ${when(v.start)}`}
-        title={j?.title ?? t("prop.h.visit")}
-        sub={[visitWhen(v, time, t("plan5.allDay")), t("proto.client.points", { n: v.checklist.length })].join(" · ")}
-        main={main}
-        onPress={() => router.push(`/visit/${v.id}`)}
-      />
-    );
+    figure = m(x.remaining);
+    const contract = hasApprovedChangeOrder(db, job!.id)
+      ? `${t("chg.estimatePlus")} ${m(x.contract)}`
+      : t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: m(x.contract) });
+    // #5093: with a credit — the sum − paid − credit = left; what the client is owed — a line under the figures
+    aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...(x.credit ? [`${t(creditWord(x.credit, "office"))} ${creditText(x.credit, m)}`] : [])];
+    note = owedWords();
+  } else if (office && f.m.owesCents > 0) {
+    const jobId = dueJobOf(unpaidInvoices(r.invoices).map((u) => u.invoice));
+    opens = r.jobs.find((j) => j.id === jobId);
+    label = opens ? t("c5105.dueJob", { job: nameOf(opens) }) : t("c5105.due");
+    // the same rule as «Долг всего»: a deal whose sums this person does not see — «—»
+    const hidden = !!clientDebt(r.invoices, undefined, (i) => foreignJob(db, i.jobId))?.totalHidden;
+    figure = cashOr(hidden, f.m.owesCents, f.m.owesCents < 100 ? money : moneyWhole);
+    note = owedWords();
   }
-  if (!n) {
-    if (main && f.state === "archived")
-      return <NowCard testID="client-now" kicker={t("proto.client.now")} title={t("proto.client.archivedTitle")} sub={t("proto.client.archivedHint")} main={main} />;
-    if (main) return <NowCard testID="client-now" kicker={t("proto.client.now")} title={f.state === "new" ? t("proto.client.noJobs") : t("proto.client.nowNothing")} main={main} />;
-    return f.state === "new" || f.state === "archived" || f.state === "noService" ? null : <NowCard testID="client-now" kicker={t("proto.client.now")} empty={t("proto.client.nowNothing")} />;
-  }
-  switch (n.kind) {
-    case "working":
-    case "scheduled":
-      // v2 макет 3: no kicker, «Bathroom remodel ✓ Смета принята», the way in words, three figures «word 12 / figure 22», the step
-      return (
-        <NowCard
-          testID="client-now"
-          bare
-          kicker={t("proto.client.now")}
-          status={jobPill(n.job, n.kind === "working")}
-          title={jobName(n.job)}
-          words={words(n.job)}
-          trio={figures(n.job)}
-          trioLine={owedLine(n.job)}
-          trioLook="plain"
-          main={main}
-          onPress={() => router.push(`/visit/${n.visit.id}`)}
-        />
-      );
-    case "overdue":
-    case "unpaid": {
-      // #3400: «$960 · INV-0102 · до <date>», the job under it; the button's reason is the screen's (ClientCard)
-      const inv = n.invoice;
-      const late = n.kind === "overdue";
-      const ic = invoiceChip(inv);
-      // #5053: the last reminder stands right here — without it the client is reminded twice
-      const reminder = remindersOf(db, inv.id)[0];
-      const reminded = reminder ? remindedWords(-dayOffsetOf(isoDayKey(reminder.at))) : undefined;
-      const line = [
-        cashOr(foreignJob(db, inv.jobId), n.owesCents, n.owesCents < 100 ? money : moneyWhole),
-        inv.number,
-        inv.dueDate ? t(late ? "c3400.overdueSince" : "c3400.due", { date: day(inv.dueDate) }) : null,
-      ].filter(Boolean).join(" · ");
-      return (
-        <NowCard
-          testID="client-now"
-          kicker={t("proto.client.now")}
-          status={{ status: late ? "bad" : ic.s, label: t(ic.l, ic.p) }}
-          title={t(late ? "proto.client.overdueTitle" : "c3400.unpaid")}
-          sub={[line, reminded && t(reminded.key, reminded.params), findJob(db, inv.jobId)?.title].filter(Boolean).join("\n")}
-          main={main}
-          onPress={() => router.push(`/invoice/${inv.id}`)}
-        />
-      );
-    }
-    case "waiting":
-    case "draft":
-      return (
-        <NowCard
-          testID="client-now"
-          kicker={t("proto.client.now")}
-          status={{ status: estView[n.estimate.status].s, label: t(estView[n.estimate.status].l), draft: estView[n.estimate.status].d }}
-          title={n.estimate.title || n.estimate.number || t("cc.kind.estimate")}
-          sub={[n.estimate.number, f.office ? cashOr(isForeign(n.estimate), n.estimate.totalCents, moneyWhole) : null, n.estimate.sentAt ? day(n.estimate.sentAt) : null].filter(Boolean).join(" · ")}
-          main={main}
-          onPress={() => router.push(`/estimate/${n.estimate.id}`)}
-        />
-      );
-    case "lead":
-      return (
-        <NowCard
-          testID="client-now"
-          kicker={`${t("proto.client.now")} · ${ago(n.lead.receivedAt)}`}
-          title={t("proto.client.leadFrom", { source: sourceName(db, n.lead.source) })}
-          sub={n.lead.service}
-          main={main}
-          onPress={() => router.push(`/lead/${n.lead.id}`)}
-        />
-      );
-  }
+  const late = showOverdue && office && f.overdue && figure ? f.overdue : null;
+  const lateWord = late ? t("card.sign.overdueDays", { d: late.days }) : undefined;
+  const lateInvoice = late ? unpaidInvoices(r.invoices)[0]?.invoice : undefined;
+  const jobId = opens?.id;
+  const open = jobId ? { onPress: () => router.push(`/job/${jobId}`), testID: "client-sum-open" } : undefined;
+  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} note={note} open={open} main={step} row={lateWord && lateInvoice ? { label: lateWord, tone: "bad", onPress: () => router.push(`/invoice/${lateInvoice.id}`), testID: "client-sum-overdue" } : null} />;
 }
 
 /* ============================== Работы ============================== */
 
-/** where the job is along «Смета · Депозит · Работа · Счёт»: the first step not done */
-export function projectStep(e: Estimate | undefined, j: Job, invoices: Invoice[]): number {
-  const live = invoices.filter((i) => i.status !== "void" && i.jobId === j.id);
-  const steps = [
-    !e || e.status === "approved",
-    !e?.depositCents || !!e.depositPaidAt || live.some((i) => i.kind === "deposit" && i.paidCents >= i.totalCents),
-    j.status === "done",
-    live.length > 0 && live.every((i) => i.paidCents >= i.totalCents) && j.status === "done",
-  ];
-  const at = steps.findIndex((x) => !x);
-  return at === -1 ? steps.length : at;
-}
-
 /** «Выезды» — the client's visits, newest first (the tech's «Работы», the office's own section — #2363 q76) */
-/**
- * One row of a client's visit for the whole app (#3072, leader 27.11: «раскладка строки выезда одна на всё приложение»): the job is
- * the title, «вс, 29 нояб. · 1:00–3:00 PM · Alex, Dmitry» (+ the place with 2+ properties) the line, the status (icon + word) on the
- * right; two lines when they must on 390. `testID` — the row's own (`client-visit-<id>` by default).
- */
+/** one row of a client's visit — the detailed row of every list (features/recordRows, #5105) */
 export function useClientVisitRow(f: ClientFacts) {
-  const { t, day, time } = useI18n();
-  const { db, r } = f;
-  return (v: Visit, testID = `client-visit-${v.id}`, step = false) => {
-    const job = findJob(db, v.jobId);
-    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), undefined, companyTz(db.company));
-    const people = (v.assigneeIds?.length ? v.assigneeIds : [v.techId]).map((id) => memberName(db, id, t)?.split(" ")[0]).filter(Boolean).join(", ");
-    const end = new Date(new Date(v.start).getTime() + (v.durationMin || 0) * 60_000).toISOString();
-    // «1:00–3:00 PM», but «10:00 AM–1:00 PM» across noon (rule 7; design review #3072: «10:00–1:00 PM» read as the night);
-    // the range is glued (no-break space, no-break hyphen) so 390 never splits it
-    const [from, to] = plateHalves(time(v.start), time(end));
-    const range = `${from}\u2011${to}`.replace(/ /g, "\u00a0");
-    return (
-      <GroupRow
-        key={v.id}
-        testID={testID}
-        // #4317 (DS §12.18): «Выезд · пт, 20 нояб.» — the kind and the day; the job, the time and the people under it
-        lead={{ icon: OBJECT_ICON.visit }}
-        title={objectTitle("visit", t(OBJECT_WORD.visit), day(v.start))}
-        // design + crm review: the time and the people first (a visit's main facts after its day), the job after — on 390 a long job
-        // name gives way, never the time
-        subtitle={[v.allDay ? null : range, people, job?.title, r.properties.length > 1 && job ? placeName(db, job) : null].filter(Boolean).join(" · ")}
-        subtitleLines={2}
-        // a missed visit's one step (DS §5.5 «глагол решения»): «Перенести» opens the visit, whose main step it is
-        // only who can plan (director, dispatcher) moves a visit — the visit screen has «Перенести» only for them (crm review)
-        verb={step && canPlan([f.role]) && canReschedule(v) ? { label: t("vw.reschedule"), onPress: () => router.push(`/visit/${v.id}`), testID: `${testID}-reschedule` } : undefined}
-        status={{ status: st.status, label: t(st.label) }}
-        // #4763 (design review 19.12): a long status («Опаздывает · не выехал») squeezed the day and the time to «…» on 390 — the status
-        // stands in the row's last line, the day and the time keep the whole width
-        statusBelow
-        wrap
-        onPress={() => router.push(`/visit/${v.id}`)}
-      />
-    );
-  };
+  const { t } = useI18n();
+  const words = useRowWords();
+  const { db } = f;
+  return (v: Visit, testID = `client-visit-${v.id}`, step = false) => (
+    <GroupRow
+      key={v.id}
+      testID={testID}
+      {...visitRow(db, v, words)}
+      // a missed visit's one step (DS §5.5): «Перенести» opens the visit, whose main step it is; only who can plan moves a visit
+      verb={step && canPlan([f.role]) && canReschedule(v) ? { label: t("vw.reschedule"), onPress: () => router.push(`/visit/${v.id}`), testID: `${testID}-reschedule` } : undefined}
+      onPress={() => router.push(`/visit/${v.id}`)}
+    />
+  );
 }
 
 export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: string }) {
@@ -571,67 +454,58 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
 }
 
 export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
-  const { t, tn, moneyWhole, day } = useI18n();
-  const when = useWhen();
+  const { t, day, moneyWhole } = useI18n();
+  const words = useRowWords();
   const { db, r, office } = f;
+  const visitRowOf = useClientVisitRow(f);
   if (f.role === "tech") {
     // the tech: his own visits only (client-card.html §7 «Работы» → «Выезды»)
     return <ClientVisits f={f} customerId={c.id} />;
   }
   const live = r.jobs.filter((j) => !j.cancelledAt && j.status !== "done");
   const closed = r.jobs.filter((j) => j.status === "done" || j.cancelledAt);
-  // #3060 (founder 27.11: «всё в одном блоке слито»; design + crm review): each job is its own frame; its visits are a line under it —
-  // «2 выезда · следующий вс, 29 нояб.» — the list of visits itself is the section «Выезды» (nothing twice)
-  const visitsLine = (j: Job) => {
-    const vis = f.visits.filter((v) => v.jobId === j.id);
-    if (!vis.length) return undefined;
-    const now = Date.now();
-    const next = vis.filter((v) => Date.parse(v.start) >= now).sort((a, b) => a.start.localeCompare(b.start))[0];
-    const last = vis.filter((v) => Date.parse(v.start) < now).sort((a, b) => b.start.localeCompare(a.start))[0];
-    const at = next ? t("c3060.nextVisit", { when: day(next.start) }) : last ? t("c3060.lastVisit", { when: day(last.start) }) : null;
-    return [tn("px1.visitsN", vis.length, { n: vis.length }), at].filter(Boolean).join(" · ");
-  };
-  const project = (j: Job) => (
+  const planner = f.role === "director" || f.role === "dispatcher";
+  // #5105: «Выезды» are here — the missed ones on top, then each live job with all its visits, then the visits outside a live job
+  const { needStep } = splitOpenVisits(f.visits.filter(isOpenVisit), (v) => visitMissed(v, db.members, Date.now(), companyTz(db.company)));
+  const missed = new Set(needStep.map((v) => v.id));
+  const rest = f.visits.filter((v) => !missed.has(v.id));
+  const liveIds = new Set(live.map((j) => j.id));
+  const openFirst = (a: Visit, b: Visit) => Number(isOpenVisit(b)) - Number(isOpenVisit(a)) || (isOpenVisit(a) ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start));
+  const loose = rest.filter((v) => !liveIds.has(v.jobId ?? "") && isOpenVisit(v)).sort(openFirst);
+  const past = rest.filter((v) => !liveIds.has(v.jobId ?? "") && !isOpenVisit(v)).sort(openFirst);
+  const jobLine = (j: Job) => (
     <GroupRow
       key={j.id}
       testID={`client-job-${j.id}`}
-      lead={{ icon: OBJECT_ICON.job }}
-      title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
-      subtitle={[j.title, t(jobStatusView[j.status].label), r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
-      extra={visitsLine(j)}
-      // #3072 (design review, rule 2): the status as an icon — beside the sum in the name's line (#3033) — and its word first in the line
-      status={{ status: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) }}
-      // the sum in the name's own line (#3033), so the visits' line under it is not cut on 390
-      valueTop
-      // #3072: a job without a price is «Без цены», not «$0.00» (reads as «free»)
-      value={office ? (foreignJob(db, j.id) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")) : undefined}
+      {...jobRow(db, j, f.visits.filter((v) => v.jobId === j.id), office ? jobSum(db, j, moneyWhole, t("c3072.noPrice")) : undefined, words)}
       valueMark={!foreignJob(db, j.id) && !j.amountCents}
       onPress={() => router.push(`/job/${j.id}`)}
     />
   );
+  const newJob = () => router.push(`/job/new?customerId=${c.id}&then=schedule` as Href);
   return (
     <View style={{ gap: space[4] }} testID="client-work">
-      {r.jobs.length === 0 && r.leads.length === 0 ? <Empty icon="wrench" title={t("client.empty.jobs")} hint={t("proto.client.noJobsHint")} /> : null}
+      {r.jobs.length === 0 && r.leads.length === 0 && !f.visits.length ? <Empty icon="wrench" title={t("client.empty.jobs")} hint={t("proto.client.noJobsHint")} /> : null}
+      {planner && !live.length && canServe(db, c.id) ? <ActionRow testID="client-visit-plan" label={t("c3072.plan")} icon="plusCircle" onPress={newJob} /> : null}
       <GroupedList>
-        {/* #3072 (design review): every group titled, its number a CountPill (as «Впереди», «Прошли») — not «· N» in the words */}
-        <ListGroup separate title={t("c3072.active")} count={live.length || undefined} testID="client-projects">
-          {live.map(project)}
+        <ListGroup separate title={t("today.attention")} count={needStep.length || undefined} testID="client-visits-need-step">
+          {needStep.map((v) => visitRowOf(v, `client-visit-${v.id}`, true))}
+        </ListGroup>
+        {live.map((j) => (
+          <ListGroup separate key={j.id} title={j.title || j.number || t("cc.kind.job")} testID={`client-work-job-${j.id}`}>
+            {jobLine(j)}
+            {rest.filter((v) => v.jobId === j.id).sort(openFirst).map((v) => visitRowOf(v))}
+            {planner ? <GroupRow testID={`client-visit-plan-${j.id}`} lead={{ icon: "plus" }} title={t("c5105.addVisit")} onPress={() => router.push(`/job/schedule?jobId=${j.id}` as Href)} /> : null}
+          </ListGroup>
+        ))}
+        <ListGroup separate title={t("c5105.noJob")} testID="client-visits-ahead">
+          {loose.map((v) => visitRowOf(v))}
         </ListGroup>
         <ListGroup separate title={t("c3072.closed")} count={closed.length || undefined} testID="client-closed-jobs">
-          {closed.map((j) => (
-            <GroupRow
-              key={j.id}
-              testID={`client-job-${j.id}`}
-              lead={{ icon: OBJECT_ICON.job }}
-              title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
-              subtitle={[j.title, r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ") || undefined}
-              status={{ status: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) }}
-              figureRight
-              value={foreignJob(db, j.id) ? NO_MONEY : j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")}
-              valueMark={!foreignJob(db, j.id) && !j.amountCents}
-              onPress={() => router.push(`/job/${j.id}`)}
-            />
-          ))}
+          {closed.map(jobLine)}
+        </ListGroup>
+        <ListGroup separate title={t("c3072.past")} count={past.length || undefined} testID="client-visits-past">
+          {past.map((v) => visitRowOf(v))}
         </ListGroup>
         <ListGroup separate title={t("c3072.leads")} count={r.leads.length || undefined} testID="client-leads">
           {r.leads.map((l) => (
@@ -655,7 +529,8 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
 
 /** the client's estimates, newest first: the title, the number and when, the sum and the status (DS §12.12 «Сметы 1») */
 export function ClientEstimates({ f }: { f: ClientFacts }) {
-  const { t, moneyWhole, day } = useI18n();
+  const { t, moneyWhole } = useI18n();
+  const words = useRowWords();
   const list = [...f.r.estimates].sort((a, b) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? ""));
   return (
     <View style={{ gap: space[4] }} testID="client-estimates">
@@ -667,12 +542,7 @@ export function ClientEstimates({ f }: { f: ClientFacts }) {
             <GroupRow
               key={e.id}
               testID={`client-estimate-${e.id}`}
-              lead={{ icon: OBJECT_ICON.estimate }}
-              title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
-              subtitle={[e.title, e.sentAt ? day(e.sentAt) : null].filter(Boolean).join(" · ") || undefined}
-              figureRight
-              value={cashOr(isForeign(e), e.totalCents, moneyWhole)}
-              status={{ status: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
+              {...estimateRow(e, cashOr(isForeign(e), e.totalCents, moneyWhole), { status: estView[e.status].s, label: t(estView[e.status].l) }, words)}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />
           ))}
@@ -685,7 +555,8 @@ export function ClientEstimates({ f }: { f: ClientFacts }) {
 /* ============================== Деньги ============================== */
 
 export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
-  const { t, money, moneyWhole, day } = useI18n();
+  const { t, moneyWhole, day } = useI18n();
+  const words = useRowWords();
   const { db, r } = f;
   const voided = (db.voidInvoices ?? []).filter((i) => i.customerId === c.id);
   return (
@@ -729,12 +600,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
               <GroupRow
                 key={inv.id}
                 testID={`client-invoice-${inv.id}`}
-                lead={{ icon: OBJECT_ICON.invoice }}
-                title={objectTitle("invoice", t(OBJECT_WORD.invoice), inv.number)}
-                subtitle={[inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title, inv.sentAt ? day(inv.sentAt) : null].filter(Boolean).join(" · ")}
-                figureRight
-                value={moneyWhole(inv.totalCents)}
-                status={{ status: ic.s, label: t(ic.l, ic.p) }}
+                {...invoiceRow(inv, [inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · "), moneyWhole(inv.totalCents), { status: ic.s, label: t(ic.l, ic.p) }, words)}
                 onPress={() => router.push(`/invoice/${inv.id}`)}
               />
             );
@@ -977,8 +843,10 @@ const PHONE_KEY: Record<string, DictKey> = { mobile: "phone.mobile", home: "phon
  * phone with its type, ★ the main one and its own «тел» / «смс»; «Адреса · N» with «путь»; «Сведения» — the number, created and
  * responsible (not in the model: prototype), source, tax, where invoices go. A phone calls through dialThenAsk («Чем кончился?»).
  */
-export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void }) {
+export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onAddAddress }: { c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void; /** a way out of the sheet (an address, the client's form) */ onOpen: (href: Href) => void; /** #5105: «＋ Добавить» at the end of the contacts — the office */ onAdd?: (what: PeopleFocus) => void; /** #5124: «＋ Адрес» — the office */ onAddAddress?: () => void }) {
   const { t } = useI18n();
+  const addRef = useRef<ComponentRef<typeof View>>(null);
+  const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const dial = useDialThenAsk();
   const people = peopleOf(c);
   const { db, r, office } = f;
@@ -989,17 +857,21 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
         {people.flatMap((p, pi) => {
           // the client himself is the header's name: his phones come first, without his name again (#2350, audit 2.4)
           const self = pi === 0 && (!p.name || p.name === c.name);
-          // #4259 (design review PR5): another person is ONE row with his first phone and its circles — «Tom Mitchell · Супруг(а) ·
-          // (626) 555-0144» ☎ · SMS; on its own line under him the number read as the client's third phone
+          // #4259 (design review PR5): another person is ONE row with his first phone and its circles — on its own line under him the
+          // number read as the client's third phone. #5105: no initials circle — the name, under it «Супруг(а) · (626) 555-0144» on
+          // the same left edge; a long name takes two lines, the line under it wraps whole
           const first = self ? undefined : p.phones[0];
+          const who = [t(`person.role.${p.role}` as DictKey), first?.number].filter(Boolean).join(" · ");
+          // a language of the person's own, other than the client's
+          const lang = p.language && p.language !== people[0]?.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null;
           return [
           self ? null : <GroupRow
             key={`h${p.id}`}
             compact
+            wrap
             testID={`client-person-${p.id}`}
-            lead={{ initials: initials(p.name || c.name) }}
             title={p.name || c.name}
-            subtitle={[t(`person.role.${p.role}` as DictKey), p.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null, first?.number].filter(Boolean).join(" · ")}
+            lines={[{ text: who, wrap: true }, ...(lang ? [{ text: lang }] : [])]}
             actions={first ? [
               { icon: "phone", a11y: `${t("client.call")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-call-${p.id}-0`, onPress: () => dial(first.number, () => onCall(p, first.number)) },
               ...(first.label === "mobile" ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-sms-${p.id}-0`, onPress: () => onSms(p) }] : []),
@@ -1029,17 +901,46 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
           )),
         ];
         })}
+        {onAdd ? (
+          <View ref={addRef} collapsable={false}>
+            <GroupRow compact testID="client-add-contact" lead={{ icon: "plus" }} title={t("c5105.add")} onPress={() => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h }))} />
+          </View>
+        ) : null}
       </ListGroup>
+      {onAdd ? (
+        <Menu<PeopleFocus>
+          visible={!!addAt}
+          anchor={addAt}
+          title={t("c5105.add")}
+          items={[
+            { key: "phone", label: t("co.phone"), icon: "phone" },
+            { key: "email", label: t("co.email"), icon: "mail" },
+            { key: "person", label: t("c5105.person"), icon: "users" },
+          ]}
+          onSelect={onAdd}
+          onClose={() => setAddAt(null)}
+        />
+      ) : null}
       <ListGroup title={`${t("proto.client.addresses")} · ${r.properties.length}`} testID="client-addresses">
         {r.properties.map((p) => (
           <GroupRow
             key={p.id}
             compact
+            testID={`client-address-${p.id}`}
             title={propertyTitle(p)}
-            subtitle={[p.city, p.label].filter(Boolean).join(" · ")}
+            subtitle={[p.city, p.label].filter(Boolean).join(" · ") || undefined}
+            // #5124: the gate code is not lost with the addresses of «Обзор» — by the same right as on the address's screen; a line of
+            // its own, never cut, and the words of the way in under it
+            lines={[
+              ...(p.gateCode ? [{ text: canSeeGateCode(db, f.role, p.id) ? t("proto.client.gateIs", { code: p.gateCode }) : t("proto.client.gateLater"), wrap: true, testID: `client-address-gate-${p.id}` }] : []),
+              ...(p.accessNotes?.trim() ? [{ text: `${t("proto.client.access")} · ${p.accessNotes.trim()}`, wrap: true, testID: `client-address-access-${p.id}` }] : []),
+            ]}
+            wrap
             actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, testID: `client-address-route-${p.id}`, onPress: () => onRoute(p) }]}
+            onPress={() => onOpen(`/property/${p.id}` as Href)}
           />
         ))}
+        {onAddAddress ? <GroupRow compact testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={onAddAddress} /> : null}
       </ListGroup>
       {/* #3023 (founder: «сведения пересобрать… адрес для счетов, налог»; design review 27.11): what the invoices need — only when it is
           not the default (a billing address of its own, no sales tax); the value large, its name small under it, as iOS Contacts */}
@@ -1059,7 +960,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
               compact
               title={t("lead4368.noSource")}
               subtitle={t("proto.client.tile.source")}
-              verb={{ label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-source-set" }}
+              verb={{ label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => onOpen(`/client/edit?id=${c.id}` as Href), testID: "client-source-set" }}
               testID="client-source-none"
             />
           ) : null}

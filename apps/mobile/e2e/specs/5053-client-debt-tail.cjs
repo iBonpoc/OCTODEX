@@ -24,8 +24,8 @@ exports.run = async (h) => {
   await h.go("/client/c4");
   await tid("client-debt").waitFor({ timeout: 8000 });
   await h.shot("card");
-  const now = await flat("client-now");
-  h.expect(/INV-0102/.test(now) && /напоминали 3 дн назад/.test(now), `С1: «Сейчас» says when the client was reminded (${now})`);
+  const now = await flat("client-debt-i2");
+  h.expect(/INV-0102/.test(now) && /напоминали 3 дн назад/.test(now), `С1: the debt says when the client was reminded (${now})`);
   const row = await flat("client-debt-i5053a");
   h.expect(/Interior painting/.test(row) && !/Остаток по работе/.test(row), `С2: the job without the invoice's plain name (${row})`);
 

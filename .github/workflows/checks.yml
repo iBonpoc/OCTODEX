@@ -356,7 +356,7 @@ jobs:
     if: needs.changes.outputs.app == 'true' && needs.changes.outputs.e2e != 'none'
     runs-on: ubuntu-24.04
     # a part takes ~10 min; the limit only catches a hung run. View «all» (a PR's own specs × 6 views in one job) gets more.
-    timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 45 }}
+    timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 60 }}
     strategy:
       fail-fast: false
       matrix:
