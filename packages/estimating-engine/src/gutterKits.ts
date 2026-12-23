@@ -168,13 +168,15 @@ export const SPIKE_LENGTHS = ["6.5", "7", "7.5", "8", "9", "10"] as const;
 export const DEFAULT_SPIKE_LENGTH_IN: Record<string, string> = { "5": "7", "6": "8", "7": "9", "8": "10" };
 
 /** Rivets, sealant points and touch-up paint per joint (spec П18.8, «проверить»). #4704 (the founder 19.12: «На угол у нас идет пусть
- *  будет 5 заклепок»): every corner 5 (was 6 cut, 8 strip and prefab). */
+ *  будет 5 заклепок»): every corner 5 (was 6 cut, 8 strip and prefab). #5149 (the founder 16.11, spec 33-gutters-consumption §2.14 п.1, 2,
+ *  5, 8 and §2.15 п.13): an end cap goes on with a clip, no fasteners (was 2); an outlet 2 (was 4); every corner 1 sealant point (was 2); a
+ *  section joint's screws come with the slip joint (was 4), its sealant stays 2. A company that saved its own numbers keeps them. */
 export const DEFAULT_JOINTS: Record<JointKind, JointRule> = {
-  endcap: { rivets: 2, sealant: 1 },
-  outlet: { rivets: 4, sealant: 1 },
-  corner_cut: { rivets: 5, sealant: 2, paint: true },
-  corner_strip: { rivets: 5, sealant: 2, paint: true },
-  corner_prefab: { rivets: 5, sealant: 2 },
-  section: { rivets: 4, sealant: 2 },
+  endcap: { rivets: 0, sealant: 1 },
+  outlet: { rivets: 2, sealant: 1 },
+  corner_cut: { rivets: 5, sealant: 1, paint: true },
+  corner_strip: { rivets: 5, sealant: 1, paint: true },
+  corner_prefab: { rivets: 5, sealant: 1 },
+  section: { rivets: 0, sealant: 2 },
   ds: { rivets: 2, sealant: 0 },
 };
