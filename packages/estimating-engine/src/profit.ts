@@ -32,7 +32,7 @@ export interface OptionProfit {
 function qtyOf(l: CustomLine): string | null {
   try {
     const q = dec(jobLineQty(l.quantity));
-    return q.isFinite() ? q.toString() : null;
+    return Number.isFinite(q.toNumber()) ? q.toString() : null;
   } catch {
     return null;
   }
@@ -40,7 +40,7 @@ function qtyOf(l: CustomLine): string | null {
 
 /** A known line: a cost is set ($0 too) and the client sees a price. A visible line with no price yet is not — its cost
  *  alone would show a false loss; one hidden from the client at $0 is an expense on purpose. */
-const isKnown = (l: CustomLine): boolean => l.unitCostCents !== undefined && (l.unitPriceCents !== 0 || l.clientVisible === false);
+const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents) && (l.unitPriceCents !== 0 || l.clientVisible === false);
 
 /** The discount over the lines by their totals, in whole cents: the leftover cents go by the largest remainder, in order when equal. */
 function shareDiscount(discount: number, totals: number[], subtotal: number): number[] {

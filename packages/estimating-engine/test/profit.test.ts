@@ -78,6 +78,12 @@ describe("optionProfit: lines without a price, with a minus, being typed", () =>
     const o = option([line({ id: "a", unitCostCents: 6000 }), line({ id: "b", unitPriceCents: 0, unitCostCents: 5000 })]);
     expect(optionProfit(o, settings()).total).toMatchObject({ costCents: 6000, profitCents: 4000, known: 1, counted: 2 });
   });
+  it("a cost that is no number (a broken document) is unknown, never $0", () => {
+    for (const bad of [null, NaN] as unknown as number[]) {
+      const o = option([line({ id: "a", unitCostCents: 6000 }), line({ id: "b", unitCostCents: bad })]);
+      expect(optionProfit(o, settings()).total).toMatchObject({ profitCents: 4000, known: 1, counted: 2 });
+    }
+  });
   it("a line hidden from the client at $0 is an expense: known", () => {
     const o = option([line({ id: "a", unitCostCents: 6000 }), line({ id: "h", unitPriceCents: 0, unitCostCents: 1000, clientVisible: false })]);
     expect(optionProfit(o, settings()).total).toMatchObject({ costCents: 7000, profitCents: 3000, known: 2, counted: 2 });
@@ -94,7 +100,7 @@ describe("optionProfit: lines without a price, with a minus, being typed", () =>
   it("a quantity still being typed: the line is not known, the rest is counted, no error", () => {
     const a = line({ id: "a", unitCostCents: 6000 });
     const want = optionProfit(option([a]), settings({ discount: pct("0.1") })).total;
-    for (const quantity of ["", "abc", "-", "NaN", "Infinity"]) {
+    for (const quantity of ["", "abc", "-", "NaN", "Infinity", "1e400"]) {
       const r = optionProfit(option([line({ id: "t", quantity, unitCostCents: 1 }), a]), settings({ discount: pct("0.1") })).total;
       expect(r, quantity).toEqual({ ...want, counted: 2 });
     }
