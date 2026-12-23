@@ -3614,7 +3614,12 @@ export function StoreProvider({
           : mutate(
           "customer.status",
           (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, status, statusReason: status === "do_not_service" ? reason : undefined } : c)) }),
-          { k: "customer.status", id, status, reason: status === "do_not_service" ? reason : undefined },
+          {
+            k: "customer.status", id, status, reason: status === "do_not_service" ? reason : undefined,
+            // #5119: out of the archive only — a «do not service» another phone has set meanwhile is never lifted by it.
+            // His own change still waits here: the server may hold another status yet, so this one goes unconditioned, as before
+            ...(status === "active" && dbRef.current.customers.find((c) => c.id === id)?.status === "archived" && !outboxRef.current.some((o) => o.op.k === "customer.status" && o.op.id === id) ? { from: "archived" as const } : {}),
+          },
         ),
       // a repeat (a double tap, the pair already merged / marked) queues nothing: a second op would outlive its «Отменить»
       mergeCustomers: (keepId, dropId) => {
