@@ -1,9 +1,9 @@
 /**
  * e2e 5149 — downspouts by the storey and one rule of 40 ft (#5149, audit 23.12). Every view. The drawing is put in before the app loads:
  * two storeys over one wall of 36′ (storey 1 has its downspout, storey 2 none) and a line of 60′ with both downspouts at one end.
- * - «Воде далеко до слива: 55′ (норма 40′), возможен перелив», its button-word «Оставить так»; a press → «Передвинуть downspout» → the finding is
+ * - С4 (spec 33-gutters-ds-auto §7а): «Воде далеко до слива: 55′ (норма 40′), возможен перелив», its button-word «Оставить так»; a press → «Передвинуть downspout» → the finding is
  *   gone, still two downspouts, «Вернуть» on the toast;
- * - storey 2: «Нет downspout» → «Поставить downspout» → it stands on storey 2's gutter, storey 1's is untouched.
+ * - С1: storey 2: «Нет downspout» → «Поставить downspout» → it stands on storey 2's gutter, storey 1's is untouched.
  */
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";

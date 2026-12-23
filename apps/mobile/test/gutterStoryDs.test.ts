@@ -36,7 +36,7 @@ const fromEnd = (d: Drawing) => d.downspouts.map((s) => Math.min(s.atIn, runLeng
 const place = (d: Drawing, s: DrawnDownspout) => pointOn(d.runs.find((r) => r.id === s.runId)!, s.atIn);
 
 describe("unit:gutterStoryDs — each storey's downspouts on its own line", () => {
-  it("one wall of 36′, two storeys: one each — in either order of drawing", () => {
+  it("С1: one wall of 36′, two storeys: one each — in either order of drawing", () => {
     for (const order of [[1, 2], [2, 1]]) {
       const d = draw(order.map((s) => run(`r${s}`, [0, 0], [ft(36), 0], s)));
       expect([on(d, 1).length, on(d, 2).length], String(order)).toEqual([1, 1]);
@@ -48,7 +48,7 @@ describe("unit:gutterStoryDs — each storey's downspouts on its own line", () =
     const [p, q] = d.downspouts.map((s) => place(d, s));
     expect(Math.hypot(p![0] - q![0], p![1] - q![1])).toBeGreaterThanOrEqual(24);
   });
-  it("a house of 124′ (36×26) with gutters on both storeys: 4 + 4 = 8, each on its own storey, no finding", () => {
+  it("С2: a house of 124′ (36×26) with gutters on both storeys: 4 + 4 = 8, each on its own storey, no finding", () => {
     const d = draw([...box(36, 26, 1), ...box(36, 26, 2)]);
     expect([on(d, 1).length, on(d, 2).length]).toEqual([4, 4]);
     expect(drawingChecks(d)).toEqual([]);
@@ -78,7 +78,7 @@ describe("unit:gutterStoryDs — each storey's downspouts on its own line", () =
 });
 
 describe("unit:gutterStoryDs — one rule of the number", () => {
-  it("exactly 40′ — one; 40′ 1″ — two; 56′ — two; 124′ — four", () => {
+  it("С3: exactly 40′ — one; 40′ 1″ — two; 56′ — two; 124′ — four", () => {
     expect([ft(40), ft(40) + 1, ft(56), ft(124)].map((L) => dsNeed(L, AUTO_DS_SPACING_IN))).toEqual([1, 2, 2, 4]);
     for (const L of [ft(40), ft(40) + 1, ft(56)]) {
       const d = draw([run("a", [0, 0], [L, 0])]);
@@ -159,7 +159,7 @@ describe("unit:gutterStoryDs — the program never finds fault with what it put"
 
 describe("unit:gutterStoryDs — «Передвинуть»: enough, but far", () => {
   const both: Drawing = { runs: [run("a", [0, 0], [ft(60), 0])], downspouts: [ds("x", "a", ft(60) - 36), ds("y", "a", ft(60) - 120)] };
-  it("60′ with both at one end: 50′ of 40′; one moves to the other end, the number and the other one stay", () => {
+  it("С4: 60′ with both at one end: 50′ of 40′; one moves to the other end, the number and the other one stay", () => {
     const [h] = drawingChecks(both);
     expect(h).toMatchObject({ code: "far_ds", lengthIn: ft(50), limitIn: ft(40) });
     const d = fixHint(both, h!, O);
@@ -192,7 +192,7 @@ describe("unit:gutterStoryDs — what is saved does not change by itself", () =>
     runs: [...box(36, 26, 1), ...box(36, 26, 2)].map((r) => ({ ...r, attrs: { ...r.attrs, dsAuto: true as const } })),
     downspouts: [ds("o1", "s1w0", ft(18), { auto: true }), ds("o2", "s1w2", ft(18), { auto: true }), ds("o3", "s1w1", ft(13), { auto: true }), ds("o4", "s1w3", ft(13), { auto: true })],
   };
-  it("opened and saved: the same rows; an edit elsewhere leaves this house alone", () => {
+  it("С5: opened and saved: the same rows; an edit elsewhere leaves this house alone", () => {
     const back = fromElements(toElements(old, "m"));
     // (reading fills the mount's default, as before — read again, nothing else appears)
     expect(toElements(fromElements(toElements(back, "m")), "m")).toEqual(toElements(back, "m"));
