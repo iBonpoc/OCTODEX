@@ -22,7 +22,7 @@ exports.run = async (h) => {
     await top().waitFor({ timeout: 8000 });
     await settle(p);
   };
-  const noToast = async (where) => h.expect(!/Напоминание отправлено/.test(await p.locator("body").innerText()), `${where}: nothing says it was sent`);
+  const noToast = async (where) => h.expect(!/Напоминание отправлено/.test(await p.locator("body").innerText()), `${where}: nothing says it was sent`); // i18n-old: ok
 
   // С1: an overdue invoice
   const overdue = () => ({ invoices: base.db.invoices.filter((i) => i.id === "i1").map((i) => ({ ...i, dueDate: "2026-01-02" })) });
