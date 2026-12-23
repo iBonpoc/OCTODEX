@@ -125,6 +125,19 @@ describe("unit:demoDatesRefresh — #4680", () => {
     expect(kept()).toBe(22);
   });
 
+  it("a renamed checklist template does not keep the visits old; a changed invoice keeps its payment's date", async () => {
+    const old = oldDemo(30, "ru");
+    const db: DB = {
+      ...old,
+      checklistTemplates: old.checklistTemplates!.map((t) => ({ ...t, name: "Мой список" })),
+      invoices: old.invoices.map((i) => (i.id === "i3" ? { ...i, title: "My title" } : i)),
+    };
+    const got = await open(db);
+    expect(demoToday(Date.parse(got.visits.find((v) => v.id === "v1")!.start))).toBe(demoToday());
+    expect(got.payments.find((p) => p.id === "pay3")!.at).toBe(old.payments.find((p) => p.id === "pay3")!.at);
+    expect(Date.now() - Date.parse(got.payments.find((p) => p.id === "pay4")!.at)).toBeLessThan(DAY);
+  });
+
   it("a demo of today is not rewritten", async () => {
     const seed = makeSeed();
     const got = await open(seed);

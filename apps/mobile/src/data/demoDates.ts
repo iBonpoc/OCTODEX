@@ -5,9 +5,8 @@
  * the seed of that moment, not by a flag.
  */
 import { demoToday } from "@/features/zone";
-import type { Lang } from "@/i18n/translate";
 import { normalizeDB } from "./normalize";
-import { demoTemplate, makeSeed } from "./seed";
+import { makeSeed } from "./seed";
 import type { DB } from "./types";
 
 const MINUTE = 60_000;
@@ -29,8 +28,8 @@ function seededAt(db: DB, now: number): number | null {
   return found.length ? Math.max(...found) : null;
 }
 
-/** the language the demo was seeded in: its checklist template carries it (#1223) */
-const seedLang = (db: DB): Lang => (["ru", "es"] as const).find((l) => db.checklistTemplates?.some((x) => x.name === demoTemplate(l).name)) ?? "en";
+/** the languages a demo may have been seeded in: its checklist texts come in it (#1223), and the person may rename them */
+const LANGS = ["en", "ru", "es"] as const;
 
 const MOMENT = /^\d{4}-\d{2}-\d{2}T/;
 function same(a: unknown, b: unknown): boolean {
@@ -49,16 +48,26 @@ const byId = (list: unknown) => new Map((Array.isArray(list) ? (list as Row[]) :
 export function refreshDemoDates(db: DB, now: number = Date.now()): DB {
   const from = seededAt(db, now);
   if (from === null || demoToday(from) === demoToday(now)) return db;
-  const lang = seedLang(db);
+  const made = (at: number) => LANGS.map((l) => normalizeDB(makeSeed(l, at), "demo") as unknown as Record<string, unknown>);
   const current = normalizeDB(db, "demo") as unknown as Record<string, unknown>;
-  const was = normalizeDB(makeSeed(lang, from), "demo") as unknown as Record<string, unknown>;
-  const fresh = normalizeDB(makeSeed(lang, now), "demo") as unknown as Record<string, unknown>;
+  const was = made(from);
+  const fresh = made(now);
   const out = { ...current };
-  for (const [key, list] of Object.entries(current)) {
+  /** invoices the person changed: the money taken on them keeps its date too (the invoice says when it was paid) */
+  const keptInvoices = new Set<string>();
+  // invoices before payments
+  const keys = Object.keys(current).sort((a, b) => Number(b === "invoices") - Number(a === "invoices"));
+  for (const key of keys) {
+    const list = current[key];
     if (!Array.isArray(list)) continue;
-    const seeded = byId(was[key]);
-    const made = byId(fresh[key]);
-    out[key] = (list as Row[]).map((r) => (made.has(r.id) && same(r, seeded.get(r.id)) ? made.get(r.id) : r));
+    const seeded = was.map((d) => byId(d[key]));
+    const next = fresh.map((d) => byId(d[key]));
+    out[key] = (list as (Row & { invoiceId?: string })[]).map((r) => {
+      const l = key === "payments" && r.invoiceId && keptInvoices.has(r.invoiceId) ? -1 : seeded.findIndex((m) => same(r, m.get(r.id)));
+      const made = l < 0 ? undefined : next[l]!.get(r.id);
+      if (!made && key === "invoices") keptInvoices.add(r.id);
+      return made ?? r;
+    });
   }
   return out as unknown as DB;
 }
