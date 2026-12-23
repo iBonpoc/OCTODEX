@@ -72,7 +72,7 @@ export function HeadSummary({
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: space[3] }}>
               <View style={{ flexShrink: 1, minWidth: 0 }}>
                 {label ? (
-                  <T v="caption" tone="mut" numberOfLines={1}>
+                  <T v="caption" tone="mut" numberOfLines={aside ? 2 : 1}>
                     {label}
                   </T>
                 ) : null}

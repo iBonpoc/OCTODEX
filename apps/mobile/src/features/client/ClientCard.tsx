@@ -323,7 +323,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         actions={office ? [{ icon: "pencil", label: t("ue.edit"), a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" }] : undefined}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
         // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
-        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientSum f={f} main={barOn ? undefined : mainStep} /></>}
+        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientSum f={f} main={barOn ? undefined : mainStep} showOverdue={!barOn} /></>}
         sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}

@@ -2,9 +2,9 @@ const { objCreate, objSection } = require("../objectScreen.cjs");
 /**
  * e2e 311 — an empty client says what to do (S-42, #882), DS (#2350, the Object template): a client with no address, no task and
  * no estimate, every view, by testID:
- * - «＋ → Объект» opens the address form (the section «Объекты» is drawn from two addresses on, v2 — nextStep.clientSectionKeys);
+ * - «＋ → Объект» opens the address form; an old address `?s=properties` opens «Обзор», where the addresses are (#5105);
  * - «＋ → Новая задача» opens the task form;
- * - «Сметы»: the empty state; the one main step «Новая смета» in «Сейчас» opens the estimate for the client — with an address,
+ * - «Сметы»: the empty state; the one main step «Новая смета» in the bottom bar (a phone) or the money card opens the estimate for the client — with an address,
  *   the estimate is for that address.
  */
 const DB_KEY = "octo.db.v5";
@@ -24,9 +24,9 @@ exports.run = async (h) => {
   await h.seed(DB_KEY, s);
 
   await h.go(`/client/${CID}?s=properties`);
-  // an old address of the properties still opens the client (on «Обзор»: no «Объекты» with no address)
+  // an old address of the properties still opens the client, on «Обзор»
   await tid("client-screen-sections-overview").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("client-screen-sections-places").count()) === 0, "no «Объекты» section with no address");
+  await tid("client-add-property").waitFor({ timeout: 8000 });
   await objCreate(p, "client-screen", "client-create-property");
   await h.sheet().getByPlaceholder("Улица и дом", { exact: true }).waitFor({ timeout: 4000 });
   await h.shot("property-form");

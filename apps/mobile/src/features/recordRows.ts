@@ -13,6 +13,7 @@ import { memberName } from "@/features/team";
 import { visitStatus } from "@/features/visitStatus";
 import { companyTz, lateAfterOf } from "@/features/scheduleSettings";
 import { isOpenVisit } from "@/features/schedule";
+import { dayOffsetOf, isoDayKey } from "@/features/calendar";
 import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 import { jobStatusView } from "@/features/jobs";
 import type { GroupRowProps, RowLine } from "@/ui/groupedList";
@@ -71,8 +72,8 @@ export function visitRow(db: DB, v: Visit, w: RowWords): Row {
 /** «2 выезда · следующий ср, 23 дек.» */
 export function visitsOfJob(visits: Visit[], w: RowWords): string | undefined {
   if (!visits.length) return undefined;
-  const now = Date.now();
-  const next = visits.filter((v) => isOpenVisit(v) && Date.parse(v.start) >= now).sort((a, b) => a.start.localeCompare(b.start))[0];
+  // the next one by the day, not the hour: a late visit of today is still «the next, today»
+  const next = visits.filter((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0).sort((a, b) => a.start.localeCompare(b.start))[0];
   return [w.tn("px1.visitsN" as never, visits.length, { n: visits.length }), next ? w.t("c5105.next", { when: w.dayMid(next.start) }) : null].filter(Boolean).join(" · ");
 }
 
@@ -96,9 +97,10 @@ export function jobRow(db: DB, j: Job, visits: Visit[], sum: string | undefined,
 
 /** who signed and when (the client, then the company), else when it was sent */
 export function estimateSignedLine(e: Estimate, w: RowWords): string | undefined {
-  const signed = [e.approval ? { who: e.approval.signerName, at: e.approval.at } : null, e.countersign ? { who: e.countersign.signerName, at: e.countersign.at } : null]
-    .filter((x): x is { who: string; at: string } => !!x?.who)
-    .map((x) => w.t("c5105.signed", { who: x.who, when: w.dayMid(x.at) }));
+  const signed = [
+    e.approval?.signerName ? w.t("c5105.signed", { who: e.approval.signerName, when: w.dayMid(e.approval.at) }) : null,
+    e.countersign?.signerName ? w.t("c5105.signedCo", { who: e.countersign.signerName, when: w.dayMid(e.countersign.at) }) : null,
+  ].filter((x): x is string => !!x);
   if (signed.length) return signed.join("\n");
   return e.sentAt ? w.t("c5105.sent", { when: w.dayMid(e.sentAt) }) : undefined;
 }

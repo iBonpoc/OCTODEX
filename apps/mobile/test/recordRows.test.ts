@@ -33,7 +33,7 @@ describe("the detailed rows of a record's lists (#5105)", () => {
   });
   it("an estimate: who signed and when — the client, then the company; unsigned — when sent", () => {
     const signed = { number: "EST-1", title: "Bath", approval: { signerName: "Sarah", at: "2026-12-14T10:00:00Z" }, countersign: { signerName: "Alex", at: "2026-12-15T10:00:00Z" } } as unknown as Estimate;
-    expect(estimateRow(signed, "$1", { status: "ok", label: "ok" }, w).lines!.map((x) => x.text)).toEqual(["c5105.signed(Sarah,d14)", "c5105.signed(Alex,d15)"]);
+    expect(estimateRow(signed, "$1", { status: "ok", label: "ok" }, w).lines!.map((x) => x.text)).toEqual(["c5105.signed(Sarah,d14)", "c5105.signedCo(Alex,d15)"]);
     const sent = { number: "EST-2", sentAt: "2026-12-10T10:00:00Z" } as Estimate;
     expect(estimateRow(sent, "$1", { status: "info", label: "s" }, w).lines!.map((x) => x.text)).toEqual(["c5105.sent(d10)"]);
   });

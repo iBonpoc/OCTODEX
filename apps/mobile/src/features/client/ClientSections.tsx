@@ -61,6 +61,7 @@ import {
   type ClientTile,
   tripGo,
   clientDebt,
+  unpaidInvoices,
   debtSubtitle,
   remindedWords,
 } from "@/features/client/nextStep";
@@ -197,6 +198,8 @@ export function ClientOverview({ c, f, onSection, onRoute }: {
         </ListGroup>
         <ListGroup separate title={t("ov3061.ahead")} testID="client-ahead">
           {ahead.map((v) => visitRow(v, `client-ahead-${v.id}`))}
+        </ListGroup>
+        <ListGroup separate title={t("proto.client.now")} testID="client-ov-now">
           {waiting ? (
             <GroupRow
               key={waiting.id}
@@ -270,7 +273,7 @@ export function ClientOverview({ c, f, onSection, onRoute }: {
               lead={{ icon: "home2" }}
               title={propertyTitle(p)}
               subtitle={[p.label, propertySub(p)].filter(Boolean).join(" · ") || undefined}
-              subtitleLines={2}
+              // the street may take 2 lines beside the route button (an address is never cut)
               wrap
               actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }]}
               onPress={() => router.push(`/property/${p.id}`)}
@@ -322,23 +325,27 @@ function jobVisitLine(visits: Visit[], j: Job, t: (k: DictKey, p?: Record<string
  * contract statement, whole dollars that add up), with «Смета» and «Оплачено» beside it; no such job — the debt («К оплате»).
  * `main` — the one step on 820/1280 (on a phone it is the bottom bar). The tech sees no money: only the step.
  */
-export function ClientSum({ f, main }: { f: ClientFacts; main?: MainAction }) {
+export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: MainAction; /** 820/1280: no bottom bar says it */ showOverdue?: boolean }) {
   const { t, money, moneyWhole } = useI18n();
   const { db, r, office, now: n } = f;
   const step = main ? { label: main.label, onPress: main.onPress, testID: main.testID ?? "client-next", outline: main.outline } : undefined;
   let label: string | undefined, figure: string | undefined, aside: string[] | undefined;
   const job = n?.kind === "working" || n?.kind === "scheduled" ? n.job : undefined;
   const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, r.invoices) : null;
-  if (exact) {
-    const x = wholeFigures(exact);
-    label = t("c5105.left");
+  const x = exact ? wholeFigures(exact) : null;
+  if (x && !(x.remaining === 0 && f.m.owesCents > 0)) {
+    // the job is named: the figure is this job's, not the client's whole debt
+    label = t("c5105.left", { job: r.estimates.find((e) => e.id === job!.estimateId)?.title || job!.title || job!.number || "" });
     figure = moneyWhole(x.remaining);
     aside = [t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "w2b.job.contract", { sum: moneyWhole(x.contract) }), t("c5105.paid", { sum: moneyWhole(x.paid) })];
   } else if (office && f.m.owesCents > 0) {
     label = t("c5105.due");
     figure = f.m.owesCents < 100 ? money(f.m.owesCents) : moneyWhole(f.m.owesCents);
   }
-  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} main={step} />;
+  const late = showOverdue && office && f.overdue && figure ? f.overdue : null;
+  const lateWord = late ? t("card.sign.overdueDays", { d: late.days }) : undefined;
+  const lateInvoice = late ? unpaidInvoices(r.invoices)[0]?.invoice : undefined;
+  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} main={step} row={lateWord && lateInvoice ? { label: lateWord, tone: "bad", onPress: () => router.push(`/invoice/${lateInvoice.id}`), testID: "client-sum-overdue" } : null} />;
 }
 
 /* ============================== Работы ============================== */
