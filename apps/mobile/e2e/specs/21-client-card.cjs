@@ -24,7 +24,7 @@ exports.run = async (h) => {
   await expectOneAccent(h, "client card");
   // #2626 п.2: the money card shows one job's figures («Оплачено» of that job); only the client's total is «Оплачено всего»
   const now = (await vis("client-sum").innerText()).replace(/\s+/g, " ");
-  h.expect(/Осталось получить/.test(now) && /Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `the money card: the job's own «Оплачено» (${now.slice(0, 160)})`);
+  h.expect(/Bathroom remodel · осталось получить/.test(now) && /Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `the money card: the job's own «Оплачено» (${now.slice(0, 160)})`);
   // the header's panel (contacts, addresses, facts) — the number, the main person's phones first, then the spouse
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
   // #5105: the number and the first tag over the name, the status and «2 работы · 2 адреса» under it
