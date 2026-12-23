@@ -8,7 +8,7 @@
   "scripts": {
     "test": "npm test --workspaces --if-present && npm test --prefix design/gorix-ds",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "check": "npm run typecheck && npm test && npm run check:scenarios && bash supabase/tests/run.sh",
+    "check": "npm run typecheck && npm test && npm run check:scenarios && node scripts/imageGuard.cjs && bash supabase/tests/run.sh",
     "prepare": "git config core.hooksPath scripts/hooks || true",
     "check:pr": "node scripts/checkPr.cjs",
     "check:scenarios": "node scripts/scenarioLocal.cjs",
