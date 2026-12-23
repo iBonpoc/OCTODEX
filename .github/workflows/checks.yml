@@ -173,6 +173,46 @@ jobs:
           PUSH_SHA: ${{ github.sha }}
         run: node scripts/e2eScope.cjs
 
+  # the app's unit tests in 4 parts side by side: in one job they took 6–8 of the 10 minutes of every PR and every push to main
+  # (founder 23.12.2026: «как мы можем ускорить работу»). The same tests, none left out: vitest's --shard splits the files.
+  unit:
+    name: Unit tests part ${{ matrix.part }}
+    needs: pause
+    if: needs.pause.outputs.light != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # every red test at once, not one part per push
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # #621: the base the old-labels guard (apps/mobile/test/i18nStale.test.ts) compares src/i18n with — the PR's base,
+      # the commit before a push to main; the night and a run by hand compare the commit with itself (nothing changed)
+      - name: The base for the old-labels guard
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] && git fetch -q --no-tags --depth=1 origin "$BASE"; then
+            echo "I18N_BASE=$BASE" >> "$GITHUB_ENV"
+          else
+            echo "I18N_BASE=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          fi
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          npm test -w apps/mobile -- --shard=${{ matrix.part }}/4 2>&1 | tee "$RUNNER_TEMP/unit.log"
+      - name: How to fix (unit tests)
+        if: failure()
+        run: node scripts/failureHint.cjs --log "$RUNNER_TEMP/unit.log"
+
   fast:
     name: Types, unit and database tests
     needs: pause
@@ -196,23 +236,13 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/viewLane.cjs
-      # #621: the base the old-labels guard (apps/mobile/test/i18nStale.test.ts) compares src/i18n with — the PR's base,
-      # the commit before a push to main; the night and a run by hand compare the commit with itself (nothing changed)
-      - name: The base for the old-labels guard
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] && git fetch -q --no-tags --depth=1 origin "$BASE"; then
-            echo "I18N_BASE=$BASE" >> "$GITHUB_ENV"
-          else
-            echo "I18N_BASE=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          fi
-      - name: Types + unit tests
+      # the app's own unit tests run beside this job, in parts (job «unit» above)
+      - name: Types + unit tests of the packages
         run: |
           set -o pipefail
-          (npm run typecheck && npm test) 2>&1 | tee "$RUNNER_TEMP/unit.log"
+          (npm run typecheck && npm test -w packages/design-tokens -w packages/estimating-engine && npm test --prefix design/gorix-ds) 2>&1 | tee "$RUNNER_TEMP/unit.log"
       # #4741 мера Д: a red unit step says how to fix it (scripts/failureHint.cjs; advice only, never fails the job)
-      - name: How to fix (unit tests)
+      - name: How to fix (types, packages)
         if: failure()
         run: node scripts/failureHint.cjs --log "$RUNNER_TEMP/unit.log"
       # the built libfaketime (when Ubuntu's mirrors do not resolve) is kept between runs; scripts/dbTools.sh decides what is needed
@@ -431,7 +461,7 @@ jobs:
       - name: How to fix
         if: failure()
         run: node scripts/failureHint.cjs --kind numbers
-      # #5107: a new picture outside the app's assets, the e2e references, the DS and docs/design is red (CHECKS §12)
+      # #5107: a new picture outside the app's assets, the e2e references, the DS and docs/design/approved is red (CHECKS §12)
       - name: No new screenshots in git
         if: success() || failure()
         env:
@@ -518,7 +548,7 @@ jobs:
 
   checks:
     name: checks
-    needs: [pause, changes, fast, bundle, build-web, e2e, rule22, scenarios, numbers]
+    needs: [pause, changes, fast, unit, bundle, build-web, e2e, rule22, scenarios, numbers]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -576,7 +606,7 @@ jobs:
           [ "${{ needs.scenarios.result }}" != "failure" ] && [ "${{ needs.scenarios.result }}" != "cancelled" ] || { echo "::error::scenarios=${{ needs.scenarios.result }}"; exit 1; }
           # numbers (#2099) runs on pull requests only, like rule22
           [ "${{ needs.numbers.result }}" != "failure" ] && [ "${{ needs.numbers.result }}" != "cancelled" ] || { echo "::error::numbers=${{ needs.numbers.result }}"; exit 1; }
-          [ "${{ needs.fast.result }}" = "success" ] && [ "$e2e" = "success" ] && [ "$bundle" = "success" ] || { echo "::error::changes=${{ needs.changes.result }} fast=${{ needs.fast.result }} bundle=${{ needs.bundle.result }} build-web=${{ needs.build-web.result }} e2e=${{ needs.e2e.result }}"; exit 1; }
+          [ "${{ needs.fast.result }}" = "success" ] && [ "${{ needs.unit.result }}" = "success" ] && [ "$e2e" = "success" ] && [ "$bundle" = "success" ] || { echo "::error::changes=${{ needs.changes.result }} fast=${{ needs.fast.result }} unit=${{ needs.unit.result }} bundle=${{ needs.bundle.result }} build-web=${{ needs.build-web.result }} e2e=${{ needs.e2e.result }}"; exit 1; }
 
   # A red nightly run opens (or adds to) one issue, so the director sees it in the morning (docs/ai/CHECKS.md §1).
   nightly-alert:

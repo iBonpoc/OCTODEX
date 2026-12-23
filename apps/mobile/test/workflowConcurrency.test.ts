@@ -60,7 +60,7 @@ describe("Checks: the «labeled» run queues behind the run in progress (#2480)"
   });
   it("a live run still goes red on a failed or cancelled needed job", () => {
     expect(job).toMatch(/needs\.rule22\.result \}\}" != "cancelled"/);
-    expect(job).toMatch(/needs\.fast\.result \}\}" = "success" \] && \[ "\$e2e" = "success"/);
+    expect(job).toMatch(/needs\.fast\.result \}\}" = "success" \] && \[ "\$\{\{ needs\.unit\.result \}\}" = "success" \] && \[ "\$e2e" = "success"/);
     expect(job).toMatch(/needs\.pause\.result \}\}" = "success"/);
   });
 });
