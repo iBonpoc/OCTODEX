@@ -47,7 +47,10 @@ const live = (i: Invoice) => i.status !== "void";
  */
 export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Invoice[], creditNotes: CreditNote[] | undefined) {
   const d = { invoices: invoices.filter(live), creditNotes };
-  return { ...contractStatement(job.amountCents, contractInvoices(d, job.id)), toInvoice: contractToInvoiceCents(d, job), restKind: restInvoiceKind(d, job.id) };
+  const st = contractStatement(job.amountCents, contractInvoices(d, job.id));
+  const toInvoice = contractToInvoiceCents(d, job);
+  // «Осталось получить» = not invoiced yet + owed on the invoices: with a credit note the price − paid is too low (#5074)
+  return { ...st, toInvoice, remaining: sumCents([toInvoice, st.due]), restKind: restInvoiceKind(d, job.id) };
 }
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");

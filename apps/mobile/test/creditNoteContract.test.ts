@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { contractToInvoiceCents, jobCreditCents } from "../src/features/contractKind";
 import { contractInvoice, withTaxSplit } from "../src/features/contractInvoice";
 import { clientNextStep, clientToBill, jobStatement } from "../src/features/client/nextStep";
-import { removeLimitCents } from "../src/features/changeOrder/changeOrderSheetRule";
+import { newInvoiceCents, removeLimitCents } from "../src/features/changeOrder/changeOrderSheetRule";
 import { lineChangeRefusal } from "../src/features/jobLines";
 import { makeSeed } from "../src/data/seed";
 import type { CreditNote, DB, Estimate, Invoice, Job } from "../src/data/types";
@@ -44,6 +44,8 @@ describe("unit:creditNoteToBill — #5074", () => {
     const creditNotes = [cn];
     expect(contractToInvoiceCents({ invoices, creditNotes }, job)).toBe(80000);
     expect(jobStatement(job, invoices, creditNotes).toInvoice).toBe(80000);
+    // «Осталось получить» beside it: the note went back to the client, all of the $800 is still to come (was $300)
+    expect(jobStatement(job, invoices, creditNotes).remaining).toBe(80000);
     expect(clientNextStep({ estimates: [est], jobs: [job], invoices, creditNotes, role: "director" })).toMatchObject({ kind: "bill", toInvoiceCents: 80000 });
     expect(clientToBill([est], [job], invoices, creditNotes)).toBe(80000);
     const d = { ...makeSeed(), jobs: [job], invoices, creditNotes, changeOrders: [] } as DB;
@@ -70,6 +72,15 @@ describe("unit:creditNoteToBill — #5074", () => {
   });
   it("предел минуса доп. работ: сумма $3,300, оплачено $3,000, кредит-нота $500 — снять можно $800, дальше новая кредит-нота", () => {
     expect(removeLimitCents({ jobs: [job], invoices: [billed], creditNotes: [cn] }, "j1")).toBe(80000);
+  });
+  it("предел минуса: платёж в пути держит итоговый (как стор и сервер) — $3,000 в пути, снять без кредит-ноты нечего", () => {
+    const fin: Invoice = { ...billed, id: "f1", kind: "final", paidCents: 0 };
+    const pendingPayments = [{ id: "pp1", invoiceId: "f1", amountCents: 300000 }] as DB["pendingPayments"];
+    expect(removeLimitCents({ jobs: [{ ...job, amountCents: 300000 }], invoices: [fin], pendingPayments }, "j1")).toBe(0);
+  });
+  it("«Новый счёт $100 уйдёт клиенту» сказано и после кредит-ноты: итоговый $3,000 оплачен, нота $500, сумма $2,500, доп. работы +$100", () => {
+    const d = { jobs: [{ ...job, amountCents: 250000 }], invoices: [{ ...billed, kind: "final" as const }], creditNotes: [cn] };
+    expect(newInvoiceCents(d, "j1", 10000)).toBe(10000);
   });
   it("строки работы без сметы: ниже выставленного за вычетом кредит-нот нельзя (сервер tg_job_total_floor)", () => {
     const own = { ...job, estimateId: undefined } as Job;
