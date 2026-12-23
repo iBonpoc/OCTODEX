@@ -6,7 +6,7 @@ import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { VisitFormSheet } from "@/features/VisitForm";
 import { uid } from "@/features/estimateDoc";
 import { useMemo, useState } from "react";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { router } from "expo-router";
 import { leadOfProspect } from "@/features/clients";
 import { useStore } from "@/data/store";
@@ -23,7 +23,8 @@ import { ButtonPair } from "@/ui/pairs";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, ListRow, RowView } from "@/ui/surfaces";
-import { smsWithBody } from "./LeadParts";
+import { openSms } from "@/features/sendEstimate";
+import { openThen } from "@/features/sendOrder";
 
 const useQ = () => {
   const store = useStore();
@@ -44,8 +45,8 @@ export function CallResultSheet({ l, visible, onClose, onAnswered, onExited }: {
   };
   const sms = () => {
     store.callResult(l.id, "no_answer");
-    Linking.openURL(smsWithBody(l.phone, t("lead.call.missedText", { name: l.name.split(" ")[0] ?? l.name }))).catch(() => {});
-    store.touchLead(l.id, "sms");
+    // #5142: the SMS goes into the lead's history only when it opened; else it says so
+    void openThen(openSms(l.phone, t("lead.call.missedText", { name: l.name.split(" ")[0] ?? l.name })), () => store.touchLead(l.id, "sms"), () => toast.show(t("w6.msg.noApp")));
     onClose();
   };
   // closed without an answer: the call still counts as an attempt (never lost from the history)
