@@ -24,9 +24,8 @@ exports.run = async (h) => {
   const j1 = db.jobs.find((j) => j.id === "j1");
   h.expect(await kicker().count() === 1, "the job: one line over its name");
   const jl = (await kicker().first().innerText()).trim();
-  // #5105 (the card template): «JOB-0001 · Sarah Mitchell» — the number and whose it is, no kind word
-  const jc = db.customers.find((c) => c.id === j1.customerId).name;
-  h.expect(jl === [j1.number, jc].filter(Boolean).join(" · "), `the job: «${j1.number} · ${jc}» (${jl})`);
+  // #5105 (the card template): «JOB-0001» — the number, no kind word; the client is «‹ Sarah Mitchell» (opened otherwise — after it)
+  h.expect(jl === j1.number, `the job: «${j1.number}» (${jl})`);
   await h.shot("job");
 
   const c = db.customers[0];

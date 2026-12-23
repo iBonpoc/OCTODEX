@@ -3,7 +3,7 @@ import { joinAddress } from "@/features/addressLine";
 import { visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
-import { router, useLocalSearchParams, type Href } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
 import { space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
@@ -18,6 +18,11 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { expenseTitle } from "@/features/expenseAmount";
 import { ContractStatement } from "@/features/ContractStatement";
+import { AccessNote } from "@/ui/accessNote";
+import { PeopleSheet, type PeopleFocus } from "@/features/client/ClientSheets";
+import { useDayWord } from "@/features/useDayWord";
+import { isOverdue } from "@/data/store";
+import { daysOverdue } from "@/data/selectors";
 import { jobServable, jobStatusView } from "@/features/jobs";
 import { peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
@@ -27,7 +32,7 @@ import { enRouteSms, filterJobHistory, jobHistory, jobPhotoTarget, nextOpenVisit
 import { usePhotoPick } from "@/features/usePhotoPick";
 import type { PickedPhoto } from "@/data/photoShrink";
 import { canSeeGateCode } from "@/features/properties";
-import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
+import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
 import { contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
@@ -50,7 +55,6 @@ import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
 import { useConfirm } from "@/ui/confirmDialog";
 import { Button, TextField } from "@/ui/controls";
 import { ActionRow } from "@/ui/multiValueField";
-import type { IconRowItem } from "@/ui/iconRow";
 import { T } from "@/ui/primitives";
 import { Card, Empty, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { CardBar } from "@/ui/actionBar";
@@ -96,8 +100,9 @@ const SECTION_LABEL: Record<JobSectionKey, DictKey> = {
 /**
  * Работа — the «Объект» template (BUILD-SPEC §2.5, object-cards.html «Работа», design/gorix-ds/GORIX-DS.md §12.11 №6).
  * Screen's job: what is with the job and its next step — the card template of #5105 (docs/design/2026-12-23-cards/SPEC.md, the same
- * as the client's): «JOB-0001 · клиент · ◷ статус» over the name, «2 выезда · Alex» under it → the actions «Смета · Наряд» → the
- * sum's card «Смета» with «Оплачено · Остаток» (the office) → five tabs «Обзор · Выезды · Деньги · Файлы · История» → the bottom bar
+ * as the client's): «JOB-0001 · ◷ статус» over the name, the job's tail and «2 выезда · Alex Petrov» under it with «Наряд» beside →
+ * the sum's card «Осталось получить» with «Смета · Оплачено», a tap opens «Деньги» (the office) → the overdue invoice's line → five
+ * tabs «Обзор · Выезды · Деньги · Файлы · История» → the bottom bar
  * of a phone (call · SMS · route and the ONE main step by the state table, §2.5; on 820/1280 the step stands in the sum's card).
  * Nothing twice. Rare and dangerous — «⋯», what is made from the job — «＋».
  */
@@ -155,6 +160,14 @@ export default function JobScreen() {
   const [noteText, setNoteText] = useState("");
   const [focusNote, setFocusNote] = useState(false);
   const [restSent, setRestSent] = useState(false);
+  // «⌄»: the contacts sheet (#5105); «＋ Добавить» closes it and opens the client's own form in its place (one sheet at a time)
+  const [info, setInfo] = useState(false);
+  const [addPeople, setAddPeople] = useState<PeopleFocus | undefined>();
+  // what to do once the contacts sheet has left the screen (one sheet at a time, as the client's card)
+  const afterInfo = useRef<(() => void) | null>(null);
+  // a row of «Связано» goes to another screen: the sheet does not stay over it
+  useFocusEffect(useCallback(() => () => setInfo(false), []));
+  const dayWord = useDayWord();
   const [calling, setCalling] = useState<CallPreset | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   // #3131 В3а: «＋ → Доп. работы» opens the sheet of this job
@@ -163,6 +176,11 @@ export default function JobScreen() {
   // #3124 В1: the same look as the client card («⋯ → Вид»), one value on the device
   const [look, setLook] = useClientLook();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
+  const leaveInfo = (then: () => void) => {
+    if (!info) return then();
+    afterInfo.current = then;
+    setInfo(false);
+  };
   // the choice goes to `?tab=` (as the client's card): «назад» leaves the job, not the section
   const open = useCallback((k: JobSectionKey) => {
     setFocusNote(false);
@@ -324,6 +342,8 @@ export default function JobScreen() {
   // the one handler of «Выезжаю» for every card (features/card/useEnRoute): the question, the visit's step, the SMS to the client
   const enRouteFor = (v: Visit | undefined) => enRoute.run(v, { customerId: c?.id, tel });
   const todayWhen = todayV ? `${day(todayV.start)} ${visitWhen(todayV, time, t("plan5.allDay"), false)}` : nextWhen;
+  // the quiet line of a step on a visit of today: «Выезд сегодня в 1:30 PM»
+  const todayReason = todayV ? (todayV.allDay ? t("c5105.visitTodayAll") : t("c5105.visitToday", { time: time(todayV.start) })) : "";
   const label = (a: MainAction0) => mainLabel(t as never, a, moneyWhole);
   const step: Step | null = (() => {
     if (!main0) return null;
@@ -344,13 +364,13 @@ export default function JobScreen() {
           : { main: { label: label(main0), onPress: complete, reason: t("proto.job.completeWhy"), testID: "job-next-complete" } };
       case "on_my_way":
         // the step is DONE here, by the same handler as «⋯» «Сообщить «В пути»» (which then leaves the menu)
-        return todayVisit ? { main: { label: label(main0), onPress: () => enRouteFor(todayV), reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
+        return todayVisit ? { main: { label: label(main0), onPress: () => enRouteFor(todayV), reason: todayReason, testID: "job-next-start" } } : null;
       case "arrived":
       case "start":
       case "finish_visit":
       case "reschedule":
         // the card does not do this step (the visit's own screen has the gates: photos, signature) — the button says what it does
-        return todayVisit ? { main: { label: t("proto.job.openVisit"), onPress: () => openVisit(todayVisit.id), reason: t("proto.job.nextVisit", { when: todayWhen, who: nextWho }), testID: "job-next-start" } } : null;
+        return todayVisit ? { main: { label: t("proto.job.openVisit"), onPress: () => openVisit(todayVisit.id), reason: todayReason, testID: "job-next-start" } } : null;
       default:
         return null;
     }
@@ -428,7 +448,7 @@ export default function JobScreen() {
   // the job writes the contact down (wave 6: the call's outcome on this job; 6-3: the SMS in the client's language) — the row only shows it
   const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : route());
   // «⌄»: the row's own number and person (its mail and route open the phone's own app — ObjectFold)
-  const onFoldContact = (a: ContactAction, personId?: string) => (a.kind === "call" ? call(a.value, personId) : sms(a.value, personId));
+  const onFoldContact = (a: ContactAction, personId?: string) => leaveInfo(() => (a.kind === "call" ? call(a.value, personId) : sms(a.value, personId)));
   const contact =
     c || tel || addr ? (
       <ContactRow
@@ -454,8 +474,11 @@ export default function JobScreen() {
       name={who ?? ""}
       places={p ? [{ id: p.id, title: propertyTitle(p), sub: p.city || undefined, addr }] : []}
       onContact={onFoldContact}
+      peopleTitle={c ? `${t("proto.client.contacts")} · ${peopleOf(c).length}` : undefined}
+      placesTitle={t("c5105.addr1")}
+      onAdd={c && office && !foreign ? (what) => leaveInfo(() => setAddPeople(what)) : undefined}
       // with the bottom bar (a phone) the client's row is gone — the client and the property are the «⌄» panel's «Связано» rows
-      related={{ of: { type: "job", id: j.id }, hide: footerOn ? ["job"] : ["customer", "property", "job"] }}
+      related={{ of: { type: "job", id: j.id }, hide: footerOn ? ["job", "property"] : ["customer", "property", "job"] }}
       facts={
         // one group of rows (design review PR2): «Команда · Тип работы · Метки · Направление»
         <View testID="job-kind">
@@ -486,37 +509,35 @@ export default function JobScreen() {
   const owed = owedByJob(db, j);
   const e0 = estimates[0];
   const workOrder = () => makeWorkOrder(j.id);
+  // «Смета $3,420» (the estimate with its change orders) or, with none, «Сумма $680»
+  const sumWord = (sum: string) => (hasApprovedChangeOrder(db, j.id) ? `${t("chg.estimatePlus")} ${sum}` : t(e0 ? "c5105.estimate" : "c5105.total", { sum }));
   const summary = (
     <HeadSummary
       testID="job-now"
-      label={figs ? t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") : undefined}
-      figure={figs ? figMoney(figs.contract) : undefined}
-      // #4102 п.6а: nothing came in — «Не оплачено», not «Оплачено $0»; #5093: the sum − paid − credit = left
-      aside={
-        figs
-          ? [
-              figs.paid > 0 ? t("c5105.paid", { sum: figMoney(figs.paid) }) : t("ds4102.notPaid"),
-              ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : []),
-              `${t("w2b.client.left")} ${figMoney(figs.remaining)}`,
-            ]
-          : undefined
-      }
+      label={figs ? t("c5105.toGet") : undefined}
+      figure={figs ? figMoney(figs.remaining) : undefined}
+      // #5093: the sum − paid − credit = left
+      aside={figs ? [sumWord(figMoney(figs.contract)), t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }), ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : [])] : undefined}
       // #3867: what the client is owed stands beside the rest, never instead of it
       note={figs && owed.cents > 0 ? `${t(owed.word)} ${figMoney(owed.cents)}` : undefined}
+      open={figs ? { onPress: () => open("money"), testID: "job-now-open" } : null}
       main={step && !footerOn ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
       reason={!footerOn ? jobHint?.text : undefined}
       reasonTone={!footerOn && jobHint && jobHint.tone !== "info" ? jobHint.tone : undefined}
       second={step?.second && !footerOn ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
     />
   );
-  // the row of actions (SPEC 23.12 п.3, DS §12.2а): what stands by the job — its estimate (the office's) and the crew's paper,
-  // no prices (#4260, in the app's language). The job has no form of its own — no «Изменить»
-  const acts: IconRowItem[] = [
-    ...(showMoney && e0 && canOpen(store.role, `/estimate/${e0.id}`) ? [{ icon: "invoice" as const, label: t("cc.kind.estimate"), a11y: t("cc.kind.estimate"), onPress: () => router.push(`/estimate/${e0.id}`), testID: "job-act-estimate" }] : []),
-    { icon: "doc" as const, label: t("wo.title"), a11y: t("wo.title"), onPress: () => void workOrder(), testID: "job-pdf" },
-  ];
-  // under the name one short line — «2 выезда · Alex» (the status stands in the kind line over it)
-  const fact = jobShortLine(visits.length, tn("px1.visitsN" as never, visits.length, { n: visits.length }), crew, headRest, !!next);
+  // the invoice overdue the longest — its own line under the sum's card, with the way to it
+  const late = showMoney ? invoices.filter((i) => i.status !== "void" && i.paidCents < i.totalCents && isOverdue(i.dueDate)).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0] : undefined;
+  const lateCard = late ? (
+    <Card>
+      <StatusNote tone="bad" v="body" testID="job-overdue" action={{ label: t("c5105.open"), onPress: () => router.push(`/invoice/${late.id}`), testID: "job-overdue-open" }}>
+        {t("c5105.overdue", { n: late.number ?? "", d: daysOverdue(late.dueDate) })}
+      </StatusNote>
+    </Card>
+  ) : null;
+  // under the name: the tail of the job's name, then «2 выезда · Alex Petrov» (the status stands in the kind line over the name)
+  const fact = jobShortLine(headRest, visits.length, tn("px1.visitsN" as never, visits.length, { n: visits.length }), crew);
   const words: RowWords = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso) => day(iso), time };
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
@@ -550,9 +571,9 @@ export default function JobScreen() {
   const coSection =
     coView.kind === "add" ? (
       // none yet: one quiet button under «Позиции» — never a second main step (the tech's main one is «Начать выезд»; crm review)
-      <View testID="job-ov-co-add">
-        <ActionRow label={t("chg.ov.add")} icon="plus" onPress={() => setChangeOrderOpen(true)} />
-      </View>
+      <ListGroup testID="job-ov-co-add">
+        <ActionRow label={t("chg.ov.add")} icon="plus" tone="acc" inGroup onPress={() => setChangeOrderOpen(true)} />
+      </ListGroup>
     ) : coView.kind === "list" ? (
       <View testID="job-ov-co" style={{ gap: space[2] }}>
         <SectionTitle
@@ -602,9 +623,9 @@ export default function JobScreen() {
           </ListGroup>
         ) : null}
         {canAddChangeOrder ? (
-          <View testID="job-ov-co-more">
-            <ActionRow label={t("chg.ov.add")} icon="plus" onPress={() => setChangeOrderOpen(true)} />
-          </View>
+          <ListGroup testID="job-ov-co-more">
+            <ActionRow label={t("chg.ov.add")} icon="plus" tone="acc" inGroup onPress={() => setChangeOrderOpen(true)} />
+          </ListGroup>
         ) : null}
       </View>
     ) : null;
@@ -612,37 +633,42 @@ export default function JobScreen() {
   /* ---------- sections ---------- */
   // AccessNote (BUILD-SPEC §1): the first block of the overview; the tech sees the code on the visit day and the day before
   const accessText = p?.accessNotes?.trim();
-  const codeLine = p?.gateCode ? (gate ? `${t("prop.gate")}: ${p.gateCode}` : t("proto.job.gateLater")) : undefined;
-  const accessTitle = codeLine && gate ? codeLine : (accessText ?? codeLine);
-  const accessHint = codeLine && gate ? accessText : accessText ? codeLine : undefined;
-  const access = accessTitle ? (
-    <ListGroup separate title={t("job3.access")} testID="job-access">
-      <GroupRow lead={{ icon: "key" }} wrap title={accessTitle} lines={accessHint ? [{ text: accessHint, wrap: true }] : undefined} />
-    </ListGroup>
+  const access = p ? (
+    <AccessNote
+      testID="job-access"
+      label={t("job3.access")}
+      codeWord={t("prop.gate")}
+      text={accessText || undefined}
+      code={gate ? p.gateCode || undefined : undefined}
+      locked={p.gateCode && !gate ? t("proto.job.gateLater") : undefined}
+    />
   ) : null;
   /** the detailed row of a visit, as in every list (features/recordRows) */
   const visitLine = (v: Visit, testID: string) => <GroupRow key={v.id} testID={testID} {...visitRow(db, v, words, visitDueCents(db, v))} onPress={() => openVisit(v.id)} />;
   const profitWords = `${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`;
+  const ahead = visits.filter((v) => isOpenVisit(v));
   const overview = (
     <>
       {foreign ? <View testID="job-foreign"><StatusNote tone="info">{t("foreign.note")}</StatusNote></View> : null}
       {!servable ? <Banner tone="warn" testID="job-no-service" title={t("client.st.doNotService")} hint={`${t("job5.noService")} ${t("job5.noServiceHint")}`} /> : null}
       {access}
-      {next ? (
-        <ListGroup separate title={t("c5105.nextVisit")} testID="job-ov-next">
-          {visitLine(next, `job-ov-next-${next.id}`)}
-        </ListGroup>
+      {/* «Впереди» — every visit still to do, the nearest first */}
+      {ahead.length ? (
+        <View style={{ gap: space[2] }} testID="job-ov-next">
+          <SectionTitle title={t("c5105.ahead")} />
+          <ListGroup separate>{ahead.map((v) => visitLine(v, `job-ov-next-${v.id}`))}</ListGroup>
+        </View>
       ) : null}
       {/* «Позиции · N» — the job's own lines (the technician reads them, changes nothing — server: app.is_staff) */}
       <JobLinesBlock job={j} />
       {/* #4259: «Связано», the team and «Тип работы · Метки · Направление» are in «⌄» (one panel on every object) */}
+      {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here */}
+      {coSection}
       {showMoney && (j.amountCents > 0 || expenses.length > 0) ? (
         <ListGroup separate testID="job-facts">
           <GroupRow testID="job-profit" title={t("proto.job.profitNow")} value={profitWords} chevron onPress={() => open("money")} />
         </ListGroup>
       ) : null}
-      {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here */}
-      {coSection}
       {j.description ? (
         <View style={{ gap: space[1] }}>
           <SectionTitle title={t("job3.desc")} />
@@ -672,41 +698,45 @@ export default function JobScreen() {
     </>
   );
 
-  /* ---------- «Деньги»: the estimate and the invoices, the expenses, the supplier orders — each under its title with its «＋» ---------- */
+  /* ---------- «Деньги»: «Сметы», «Счета», «Расходы», «Заказы поставщику» — each under its title with its «＋» at the right ---------- */
+  // #5105: a row of «Деньги» says its number and its sum in one line («EST-0005 · $3,420»)
   const estimateCard = (e: Estimate) => {
     const v = estView[e.status];
-    return <GroupRow key={e.id} testID={`job-estimate-${e.id}`} {...estimateRow(e, cashOr(isForeign(e), e.totalCents, moneyWhole), { status: v.s, label: t(v.l) }, words)} onPress={() => router.push(`/estimate/${e.id}`)} />;
+    const sum = cashOr(isForeign(e), e.totalCents, moneyWhole);
+    const row = estimateRow(e, sum, { status: v.s, label: t(v.l) }, words);
+    return <GroupRow key={e.id} testID={`job-estimate-${e.id}`} {...row} title={[e.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => router.push(`/estimate/${e.id}`)} />;
   };
   const newEstimate = office && estimateHref && !j.estimateId && makes.some((m) => m.id === "estimate") ? () => router.push(estimateHref as never) : undefined;
   const ordersShown = (canEditOrders(store.role) && !db.purchaseOrdersLegacy) || orders.length > 0;
+  const titleAdd = (testID: string, label: string, onPress: () => void) => <Button testID={testID} label={label} icon="plus" size="sm" variant="ghost" tone="acc" onPress={onPress} />;
   const moneySection = (
     <>
-      {/* «Прибыль сейчас ›» of «Обзор» leads here: the profit stands first, the expenses it is made of — below */}
-      {showMoney && (j.amountCents > 0 || expenses.length > 0) ? (
-        <ListGroup separate testID="job-money-profit">
-          <GroupRow title={t("proto.job.profitNow")} value={profitWords} />
-        </ListGroup>
-      ) : null}
       {/* #4986 PR-3: another person's deal — its sums and invoices are not the salesman's (the server gives none; never «К оплате $0») */}
       {showMoney ? (
         <View style={{ gap: space[3] }} testID="job-money">
-          <SectionTitle title={t("c5105.estInv")} />
+          {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
+          {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
+            <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
+          ) : null}
           {estimates.length || changeOrders.length ? (
             <ListGroup separate testID="job-estimates">
               {estimates.map(estimateCard)}
               {changeOrders.map((co, i) => changeOrderCard(co, i))}
             </ListGroup>
           ) : invoices.length === 0 ? (
-            // #5124 п.14: a job with no estimate says so, with the way out; with an invoice already there is nothing to say
+            // #5124 п.14: a job with no estimate says so
             <View testID="job-money-no-estimate">
-              <Empty
-                icon="invoice"
-                title={t("visitP2.att.noEstimateChip")}
-                action={newEstimate ? <Button testID="job-rel-new-estimate" label={t("path.estimateNew")} icon="plus" size="sm" variant="secondary" onPress={newEstimate} /> : undefined}
-              />
+              <Empty icon="invoice" title={t("visitP2.att.noEstimateChip")} />
             </View>
           ) : null}
-          {j.amountCents > 0 || invoices.length ? <ContractStatement jobId={j.id} hideContract quiet split /> : estimates.length ? <Empty icon="invoice" title={t("job6.noInvoices")} /> : null}
+          {j.amountCents > 0 || invoices.length ? (
+            <ContractStatement jobId={j.id} hideContract quiet split />
+          ) : (
+            <>
+              <SectionTitle title={t("client.invoices")} />
+              <Empty icon="invoice" title={t("job6.noInvoices")} />
+            </>
+          )}
         </View>
       ) : !foreign ? (
         // the technician: only «К оплате» and the invoices of his job (13 §3.4 «Деньги», 15-flows §4 в. 3)
@@ -730,34 +760,27 @@ export default function JobScreen() {
       ) : null}
       {showMoney ? (
         <View style={{ gap: space[3] }}>
-          <SectionTitle
-            title={t("jobs.expenses")}
-            right={
-              <View testID="job-expense-sum">
-                <T v="body" w="semibold" tabular>
-                  {moneyWhole(pr.expenses)}
-                </T>
-              </View>
-            }
-          />
+          <SectionTitle title={t("jobs.expenses")} right={<View testID="job-add-expense">{titleAdd("job-add-expense-btn", t("c5105.receipt"), addExpense)}</View>} />
           {expenses.length ? (
             <ListGroup separate testID="job-expenses">
               {expenses.map((x) => (
                 <GroupRow
                   key={x.id}
                   testID={`job-expense-${x.id}`}
+                  chevron
                   onPress={() => router.push(`/expense/${x.id}?jobId=${j.id}`)}
-                  lead={{ icon: "wallet" }}
-                  title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
-                  subtitle={`${t(`exp.cat.${x.category}` as DictKey)} · ${day(x.at)}`}
-                  value={moneyWhole(x.amountCents)}
+                  lead={{ icon: "receipt" }}
+                  title={`${expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))} · ${moneyWhole(x.amountCents)}`}
+                  subtitle={`${t(`exp.cat.${x.category}` as DictKey)} · ${dayWord(x.at, true)}`}
                 />
               ))}
             </ListGroup>
           ) : null}
-          <View testID="job-add-expense">
-            <ActionRow label={t("c5105.expense")} icon="plus" onPress={addExpense} />
-          </View>
+          {j.amountCents > 0 || expenses.length > 0 ? (
+            <ListGroup separate testID="job-money-profit">
+              <GroupRow title={t("c5105.profit")} value={profitWords} />
+            </ListGroup>
+          ) : null}
         </View>
       ) : null}
       {ordersShown ? <JobOrdersBlock job={j} /> : null}
@@ -828,12 +851,7 @@ export default function JobScreen() {
   /* ---------- the strip: what the role sees; the counts as before (job.jpg «Выезды 2», «Счета 1» — now on «Деньги») ---------- */
   // without the sums «Деньги» is what there is to take, the invoices and the orders: none of them — no tab
   const keys = jobSectionKeys({ sums: showMoney, invoices: !foreign && (invoices.length > 0 || payCents > 0), orders: ordersShown });
-  const counts: Partial<Record<JobSectionKey, number>> = {
-    visits: visits.length,
-    money: foreign ? 0 : invoices.filter((i) => i.status !== "void").length,
-    files: photos.length,
-    history: filterJobHistory(jobHistory(db, j.id, store.role), "note").length,
-  };
+  const counts: Partial<Record<JobSectionKey, number>> = { visits: visits.length };
   const asked = jobSectionOf(tab);
   const current: JobSectionKey = keys.includes(asked) ? asked : "overview";
   const body = current === "visits" ? visitsSection : current === "money" ? moneySection : current === "files" ? photosSection : current === "history" ? historySection : overview;
@@ -844,7 +862,7 @@ export default function JobScreen() {
       testID="job-bar"
       // the next visit is already the line under the title — never twice (and never cut): the hint says only a reason that line does not
       // the news in the status tone (the bar's hint: strong), the quiet reason in text
-      hint={jobHint ? (jobHint.tone === "info" ? { text: jobHint.text, tone: "info" } : { strong: jobHint.text, tone: jobHint.tone }) : undefined}
+      hint={jobHint ? (jobHint.tone === "info" ? { text: jobHint.text, tone: "info" } : { strong: jobHint.text.split(" · ")[0]!, text: jobHint.text.split(" · ").slice(1).join(" · ") || undefined, tone: jobHint.tone }) : undefined}
       side={cardSide({
         t,
         id: "job-contact",
@@ -875,18 +893,30 @@ export default function JobScreen() {
           // #3770 (the founder 03.12: «В работах я вообще не увидел статус»): the status under the name in its tone, as on every
           // object (§12.13) and in both looks — it left the «Сейчас» card (nothing twice, #2350)
           status: { name: st.status, label: t(st.label) },
-          // #5105 «номер и чьё это»: «JOB-0001 · Sarah Mitchell» over the name; #4102 п.2: the only place of the number
-          record: [j.number, c?.name].filter(Boolean).join(" · ") || undefined,
+          // #5105: the number over the name (the client is the row's «‹ Sarah Mitchell»); #4102 п.2: the only place of the number
+          record: j.number || undefined,
+          recordOwner: c?.name,
           // the client's row, the sum the summary's (DS §12.13.0; nothing twice, #2350)
           details,
+          open: info,
+          onToggle: setInfo,
+          detailsSheet: {
+            title: t("c5105.contactsAddr"),
+            onExited: () => {
+              const then = afterInfo.current;
+              afterInfo.current = null;
+              then?.();
+            },
+          },
           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
         }}
         subtitle={fact}
         statusLine
+        subtitleAside={<Button testID="job-pdf" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void workOrder()} />}
+        now={lateCard}
         contact={look === "line" || footerOn ? undefined : contact}
         cardBar={cardBar}
         summary={look === "line" ? undefined : summary}
-        actions={acts}
         sections={look === "line" ? [] : keys.map((k) => ({ key: k, label: t(SECTION_LABEL[k]), count: counts[k] || undefined }))}
         section={current}
         onSection={open}
@@ -907,6 +937,7 @@ export default function JobScreen() {
       </ObjectScreen>
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
+      {c ? <PeopleSheet visible={!!addPeople} focus={addPeople} customer={c} onClose={() => setAddPeople(undefined)} /> : null}
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
       <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && (!foreign && canWriteChangeOrder(db, store.role, j.id))} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} onCreditNote={setCreditOf} />
       {creditNote ? <CreditNoteChoice note={creditNote} visible={creditOpen} onClose={() => setCreditOpen(false)} /> : null}

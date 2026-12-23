@@ -1,10 +1,11 @@
 /**
  * e2e 5352 — «Работа» on the card template (#5105, docs/design/2026-12-23-cards/SPEC.md), every view. j1 (Bathroom remodel, JOB-0001,
  * estimate EST-0005 approved) of the demo:
- * A) «JOB-0001 · клиент» over the name, «N выездов · имя» under it; the actions «Смета · Наряд»; the sum's card «Оплачено · Остаток»;
+ * A) «JOB-0001» over the name (the client is «‹» — else after the number), the tail of the name and «N выездов · имя» under it with
+ *    «Наряд»; the sum's card «Осталось получить · Смета · Оплачено», a tap opens «Деньги»; «⌄» — a sheet «Контакты и адрес»;
  * B) five tabs «Обзор · Выезды · Деньги · Файлы · История», no counts, all seen whole at 390;
- * C) «Обзор» — «Доступ», «Ближайший выезд» (the detailed row), «Прибыль сейчас» → «Деньги»;
- * D) «Деньги» — the estimate, the invoices, «＋ Расход», «Заказы поставщику»; no «Остаток» row in the statement;
+ * C) «Обзор» — «Доступ», «Впереди» (every visit to do, detailed rows), «Прибыль сейчас» → «Деньги»;
+ * D) «Деньги» — the estimate, the invoices, «＋ Расход по чеку», «＋ Заказ»; «Выставлено · оплачено», «Ещё не выставлено»;
  * E) an old `?tab=` opens the new place;
  * F) the technician: no sums of the job, no estimate, «Деньги» — only «К оплате» and his invoices.
  */
@@ -31,19 +32,42 @@ exports.run = async (h) => {
 
   // A) the head
   const kicker = await tid("screen-head-kicker").innerText();
-  h.expect(kicker.includes(job.number) && kicker.includes(client.name), `${w}: «${job.number} · ${client.name}» over the name (${kicker})`);
+  h.expect(kicker.trim() === job.number, `${w}: «${job.number}» over the name, the client is «‹» (${kicker})`);
   const sub = await tid("job-screen-subtitle").innerText();
   h.expect(/\d+ выезд/.test(sub), `${w}: the visits and who under the name (${sub})`);
-  h.expect((await vis("job-act-estimate").count()) === 1 && (await vis("job-pdf").count()) === 1, `${w}: the actions «Смета · Наряд»`);
+  h.expect(/vanity, toilet, tile\n\d+ выезд[а-я]* · Alex Petrov/.test(sub), `${w}: the tail of the name, then the visits and who (${JSON.stringify(sub)})`);
+  h.expect((await vis("job-act-estimate").count()) === 0 && (await vis("job-pdf").count()) === 1, `${w}: «Наряд» beside the lines, no row of actions`);
   const sum = await tid("job-now").innerText();
-  h.expect(/(Оплачено|Не оплачено)/.test(sum) && /Остаток \$/.test(sum), `${w}: «Оплачено · Остаток» in the sum's card (${sum.replace(/\n/g, " | ")})`);
+  h.expect(/Осталось получить[\s\S]*\$3,078[\s\S]*Смета \$3,420[\s\S]*Оплачено \$342/.test(sum), `${w}: the sum's card (${sum.replace(/\n/g, " | ")})`);
+  await tid("job-now-open").click();
+  await tid("job-section-money").waitFor({ timeout: 5000 });
+  await h.go("/job/j1");
+  await tid("job-head-toggle").click();
+  await tid("job-head-details").waitFor({ timeout: 5000 });
+  h.expect((await vis("job-fold-add").count()) === 1, `${w}: «⌄» — «＋ Добавить» by the contacts`);
+  h.expect((await vis("related-property").count()) === 0 && (await vis("related-estimate").count()) === 1, `${w}: «Связано» — the estimate, not the address again`);
+  // «＋ Добавить»: the sheet goes, the client's own form opens in its place (one sheet at a time)
+  await tid("job-fold-add").click();
+  await tid("menu-items").waitFor({ timeout: 3000 });
+  await p.getByTestId("menu-items").getByText("Телефон", { exact: true }).click();
+  h.expect(await waited(p.getByTestId("job-head-details").first().waitFor({ state: "hidden", timeout: 5000 })), `${w}: the contacts sheet is gone under the form`);
+  await h.sheet().locator("input").first().waitFor({ timeout: 5000 });
+  await require("../sheet.cjs").pressEscUntilClosed(p, h.sheet());
+  // a row of «Связано» goes to its screen; the sheet does not stay over it
+  await h.go("/job/j1");
+  await tid("job-head-toggle").click();
+  await tid("related-estimate").click();
+  await p.waitForURL(/\/estimate\//, { timeout: 8000 });
+  h.expect(await waited(p.getByTestId("job-head-details").locator("visible=true").first().waitFor({ state: "hidden", timeout: 5000 })), `${w}: no sheet over the estimate`);
+  await h.go("/job/j1");
+  await tid("job-screen").waitFor({ timeout: 8000 });
 
-  // B) five tabs, whole; the counts of before (job.jpg «Выезды 2», «Счета 1»)
+  // B) five tabs, whole; a count only on «Выезды»
   for (const k of tabs) h.expect((await vis(`job-screen-sections-${k}`).count()) === 1, `${w}: tab «${k}»`);
   for (const k of ["estimates", "invoices", "expenses", "orders", "photos", "notes"]) h.expect((await p.getByTestId(`job-screen-sections-${k}`).count()) === 0, `${w}: no tab «${k}»`);
   const count = async (k) => (await tid(`job-screen-sections-${k}`).innerText()).replace(/\D/g, "");
   h.expect((await count("visits")) === String(db.visits.filter((v) => v.jobId === "j1").length), `${w}: «Выезды N» (${await count("visits")})`);
-  h.expect((await count("money")) === String(db.invoices.filter((i) => i.jobId === "j1" && i.status !== "void").length), `${w}: «Деньги N» — the invoices (${await count("money")})`);
+  h.expect((await count("money")) === "" && (await count("files")) === "" && (await count("history")) === "", `${w}: no other counts`);
   if (w === 390) {
     const last = await tid("job-screen-sections-history").boundingBox();
     h.expect(last.x + last.width <= 390, `390: «История» is seen whole (${Math.round(last.x + last.width)})`);
@@ -54,7 +78,7 @@ exports.run = async (h) => {
   // C) «Обзор»
   h.expect((await vis("job-access").count()) === 1, `${w}: «Доступ»`);
   const next = await tid(`job-ov-next-${visit.id}`).innerText();
-  h.expect(/Выезд/.test(next) && /\d:\d\d/.test(next), `${w}: «Ближайший выезд» says the day and the hours (${next.replace(/\n/g, " | ")})`);
+  h.expect(/Выезд/.test(next) && /\d:\d\d/.test(next), `${w}: «Впереди» says the day and the hours (${next.replace(/\n/g, " | ")})`);
   await h.shot("overview");
   await tid("job-profit").click();
   await tid("job-section-money").waitFor({ timeout: 5000 });
@@ -63,7 +87,7 @@ exports.run = async (h) => {
   h.expect((await vis(`job-estimate-${job.estimateId}`).count()) === 1, `${w}: the estimate's row`);
   for (const inv of db.invoices.filter((i) => i.jobId === "j1")) h.expect((await vis(`statement-invoice-${inv.id}`).count()) === 1, `${w}: the invoice ${inv.number}`);
   h.expect((await vis("statement-remaining").count()) === 0, `${w}: «Остаток» is not said a third time`);
-  h.expect((await vis("job-add-expense").count()) === 1 && (await vis("job-orders-make").count()) === 1, `${w}: «＋ Расход», «＋ Заказ поставщику»`);
+  h.expect((await vis("job-add-expense").count()) === 1 && (await vis("job-orders-make").count()) === 1, `${w}: «＋ Расход по чеку», «＋ Заказ»`);
   await h.shot("money");
 
   // E) an old address of a section
@@ -78,7 +102,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j1?tab=money");
   await tid("job-due").waitFor({ timeout: 8000 });
-  h.expect((await vis("job-estimates").count()) + (await vis("job-add-expense").count()) + (await vis("job-act-estimate").count()) + (await vis("job-now-figure").count()) === 0, `${w}: tech — no estimate, expenses or sum of the job`);
+  h.expect((await vis("job-estimates").count()) + (await vis("job-add-expense").count()) + (await vis("job-now-figure").count()) === 0, `${w}: tech — no estimate, expenses or sum of the job`);
   await h.shot("tech-money");
   await review(h, { db, tid, vis, p, w });
 };
@@ -97,6 +121,23 @@ async function review(h, { db, tid, vis, p, w }) {
     await h.go(path);
     await tid("job-screen").waitFor({ timeout: 8000 });
   };
+
+  // the overdue invoice: its own line under the sum, with the way to it
+  await h.seed("octo.role.v1", "director");
+  await open("/job/j2");
+  const late = db.invoices.find((i) => i.jobId === "j2" && i.paidCents < i.totalCents);
+  h.expect((await tid("job-overdue").innerText()).includes(late.number), `${w}: the overdue invoice is said (${late.number})`);
+  await tid("job-overdue-open").click();
+  await p.waitForURL((u) => u.pathname === `/invoice/${late.id}`, { timeout: 8000 });
+  // opened from the list: «‹» does not name the client — the number line does
+  if (w < 820) {
+    await h.go("/jobs");
+    await tid("job-row-j1").click();
+    await tid("job-screen").waitFor({ timeout: 8000 });
+    const name = db.customers.find((c) => c.id === db.jobs.find((j) => j.id === "j1").customerId).name;
+    h.expect(await waited(tid("screen-head-kicker").getByText(name, { exact: false }).waitFor({ timeout: 3000 })), `${w}: from «Работы» — the client after the number`);
+  }
+  await h.seed("octo.role.v1", "tech");
 
   // 3) the technician: no totals of the lines
   await open("/job/j2");
@@ -130,17 +171,20 @@ async function review(h, { db, tid, vis, p, w }) {
   h.expect(true, `${w}: the expense is on JOB-0005`);
   await restore();
 
-  // 5) exact cents in the statement; 7) the profit on the first screen of «Деньги»
+  // 5) exact cents in the statement; 7) the profit under the expenses
   await patch((d) => {
     d.jobs = d.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: j.amountCents + 49 } : j));
   });
   await open("/job/j1");
   await tid("job-profit").click();
   await tid("job-money-profit").waitFor({ timeout: 5000 });
+  // #5105 (approved pictures): the profit is the card under the expenses it is made of
   const pb = await tid("job-money-profit").boundingBox();
-  h.expect(pb.y + pb.height < (w < 820 ? 730 : 900), `${w}: «Прибыль» is seen at once on «Деньги» (${Math.round(pb.y)})`);
+  const xb = await tid("job-add-expense").boundingBox();
+  h.expect(pb.y > xb.y, `${w}: «Прибыль» under «Расходы» (${Math.round(pb.y)} > ${Math.round(xb.y)})`);
   const inv = db.invoices.find((i) => i.jobId === "j1");
-  const exact = `$${(inv.totalCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+  // «$342» as in the approved picture; cents that are there are never dropped
+  const exact = `$${(inv.totalCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }).replace(/\.00$/, "")}`;
   h.expect((await tid(`statement-invoice-${inv.id}`).innerText()).includes(exact), `${w}: the invoice to the cent (${exact})`);
   h.expect(/\.49/.test(await tid("statement-bill-balance").innerText()), `${w}: the button says the rest to the cent`);
   await patch((d) => {

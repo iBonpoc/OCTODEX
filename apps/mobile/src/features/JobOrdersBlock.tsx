@@ -13,13 +13,15 @@ import { canEditOrders, ordersOfJob, PO_DRAFT, PO_TONE, receivedCount } from "./
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { ActionRow } from "@/ui/multiValueField";
+import { Button } from "@/ui/controls";
+import { useDayWord } from "@/features/useDayWord";
 import { SectionTitle } from "@/ui/surfaces";
 
 export function JobOrdersBlock({ job }: { job: Job }) {
   const store = useStore();
   const { db, role } = store;
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
+  const dayWord = useDayWord();
   const toast = useToast();
   const orders = ordersOfJob(db, job.id).filter((o) => o.status !== "cancelled");
   const office = canEditOrders(role) && !db.purchaseOrdersLegacy;
@@ -36,7 +38,10 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   };
   return (
     <View style={{ gap: space[2] }} testID="job-orders">
-      <SectionTitle title={t("po.jobBlock")} />
+      <SectionTitle
+        title={t("po.jobBlock")}
+        right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={make} /></View> : undefined}
+      />
       {orders.length ? (
         <ListGroup separate>
           {orders.map((o) => {
@@ -45,16 +50,21 @@ export function JobOrdersBlock({ job }: { job: Job }) {
               <GroupRow
                 key={o.id}
                 testID={`job-po-${o.id}`}
-                lead={{ icon: "truck" }}
-                title={name}
+                lead={{ icon: "cart" }}
+                title={[o.number, name].filter(Boolean).join(" · ")}
                 subtitle={[
-                  o.number,
-                  o.status === "draft" ? undefined : t("po.receivedOf", { done: receivedCount(o), n: o.lines.length }),
+                  tn("c5105.posN" as never, o.lines.length, { n: o.lines.length }),
+                  o.fulfillment === "pickup" ? t("c5105.pickup") : t("c5105.delivery"),
+                  o.status === "draft" || !receivedCount(o) ? undefined : t("po.receivedOf", { done: receivedCount(o), n: o.lines.length }),
                 ].filter(Boolean).join(" · ")}
+                subtitleLines={2}
                 // spec 37 §6: where to pick it up, on the row (the tech) — the address is never cut
-                lines={o.fulfillment === "pickup" && o.status !== "draft" ? [{ text: t("po.pickupAt", { where: [o.supplierName, o.supplierAddress].filter(Boolean).join(", ") }), wrap: true }] : undefined}
-                status={{ status: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey), draft: PO_DRAFT[o.status] }}
-                statusBelow
+                lines={[
+                  { text: dayWord(o.sentAt ?? o.createdAt, true) },
+                  ...(o.fulfillment === "pickup" && o.status !== "draft" && (o.supplierAddress || !office) ? [{ text: t("po.pickupAt", { where: [o.supplierName, o.supplierAddress].filter(Boolean).join(", ") }), wrap: true }] : []),
+                ]}
+                extraStatus={{ status: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey) }}
+                wrap
                 chevron
                 onPress={() => router.push(`/purchase-order/${o.id}`)}
               />
@@ -64,11 +74,6 @@ export function JobOrdersBlock({ job }: { job: Job }) {
       ) : (
         <T v="caption" tone="mut">{t("po.empty")}</T>
       )}
-      {office && job.status !== "done" ? (
-        <View testID="job-orders-make">
-          <ActionRow label={t("po.order")} icon="plus" onPress={make} />
-        </View>
-      ) : null}
     </View>
   );
 }

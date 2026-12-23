@@ -110,7 +110,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
 
   return (
     <View style={{ gap: space[2] }}>
-      <SectionTitle title={t("job5.lines.title")} right={editable ? <Button testID="job-lines-add" label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" onPress={() => open()} /> : undefined} />
+      <SectionTitle title={t("job5.lines.title")} right={editable ? <Button testID="job-lines-add" label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={() => open()} /> : undefined} />
       {lines.length ? (
         <Card>
           {lines.map((l) => (

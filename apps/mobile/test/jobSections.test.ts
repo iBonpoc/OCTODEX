@@ -18,12 +18,10 @@ describe("вкладки карточки работы (#5105)", () => {
     expect(jobSectionOf(undefined)).toBe("overview");
     expect(jobSectionOf("toString")).toBe("overview");
   });
-  it("строка под названием: выезды и имена; без выездов — хвост названия", () => {
-    expect(jobShortLine(2, "2 выезда", ["Alex Petrov", "Alex Petrov", "Dmitry K"], "tile")).toBe("2 выезда · Alex, Dmitry");
-    expect(jobShortLine(1, "1 выезд", [], "tile")).toBe("1 выезд");
-    expect(jobShortLine(0, "0 выездов", [], "tile")).toBe("tile");
-    expect(jobShortLine(0, "0 выездов", [])).toBeUndefined();
-    // every visit is over — no «Ближайший выезд» says the job's name, the tail stays here
-    expect(jobShortLine(2, "2 выезда", ["Alex Petrov"], "tile", false)).toBe("tile · 2 выезда · Alex");
+  it("the lines under the name: the tail, then «N выездов · the people», each once", () => {
+    expect(jobShortLine("tile", 2, "2 выезда", ["Alex Petrov", "Alex Petrov", "Dmitry K"])).toBe("tile\n2 выезда · Alex Petrov, Dmitry K");
+    expect(jobShortLine(undefined, 1, "1 выезд", [])).toBe("1 выезд");
+    expect(jobShortLine("tile", 0, "0 выездов", [])).toBe("tile");
+    expect(jobShortLine(undefined, 0, "0 выездов", [])).toBeUndefined();
   });
 });

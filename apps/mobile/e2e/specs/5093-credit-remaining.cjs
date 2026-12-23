@@ -49,10 +49,10 @@ exports.run = async (h) => {
     const own = c.which === "own";
     await h.seed(KEY, seeded(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), c.which));
 
-    // the job's head: whole dollars; what the client is owed stands beside «Остаток», not instead of it
+    // the job's head: whole dollars; what the client is owed stands beside what is left, not instead of it
     await h.go("/job/j1");
     const head = await flat("job-now");
-    has(head, [c.sum, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`, `Остаток ${c.left}`, ...(own ? ["Клиенту причитается $500"] : [])], `${c.which}, the job's head`);
+    has(head, [c.sum, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`, `Осталось получить ${c.left}`, ...(own ? ["Клиенту причитается $500"] : [])], `${c.which}, the job's head`);
     h.expect(own || !/клиенту/i.test(head), `${c.which}: nothing owed to the client (${head})`);
     await h.shot(`${c.which}-head`);
 
@@ -65,7 +65,7 @@ exports.run = async (h) => {
     // the sum stands on one line beside a long word («−» was left alone on 390)
     const sumH = await tid("statement-credit").getByText(new RegExp(`500\\.00$`)).last().evaluate((el) => el.getClientRects().length > 1 || el.getBoundingClientRect().height > 30);
     h.expect(!sumH, `${c.which}: the credit's sum is not broken into two lines`);
-    // #5105: «Остаток» is said once on the job card — the sum's card above (checked in the head), not in the statement again
+    // #5105: «Осталось получить» is said once on the job card — the sum's card above (checked in the head), not in the statement again
     h.expect((await p.getByTestId("statement-remaining").locator("visible=true").count()) === 0, `${c.which}: no «Остаток» row in the statement`);
     if (own) has(await flat("statement-owed"), ["Клиенту причитается", "$500.00"], "own, the statement");
     else h.expect((await p.getByTestId("statement-owed").count()) === 0, "other: nothing owed in the statement");
@@ -119,7 +119,7 @@ exports.run = async (h) => {
   await whole("co-job-credit", "waiting, the office's card");
   await h.go("/job/j1");
   const head = await flat("job-now");
-  h.expect(head.includes("Остаток $800") && !/клиенту/i.test(head), `refunded: the head (${head})`);
+  h.expect(head.includes("Осталось получить $800") && !/клиенту/i.test(head), `refunded: the head (${head})`);
 
   // cents that whole dollars cannot say: all of the head to the cent, what the client is owed too
   const c = seeded(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), "own");
@@ -128,7 +128,7 @@ exports.run = async (h) => {
   c.db.creditNotes = c.db.creditNotes.map((n) => ({ ...n, amountCents: 149 }));
   await h.seed(KEY, c);
   await h.go("/job/j1");
-  has(await flat("job-now"), ["$100.49", "Оплачено $100.50", "Переплата клиента +$1.49", "Остаток $1.48", "Клиенту причитается $1.49"], "cents, the head");
+  has(await flat("job-now"), ["$100.49", "Оплачено $100.50", "Переплата клиента +$1.49", "Осталось получить $1.48", "Клиенту причитается $1.49"], "cents, the head");
   await h.shot("cents-head");
 
   // #5122 (money review): the job is paid off, the client owes on another invoice — the card turns to «К оплате» and still says

@@ -23,7 +23,7 @@ exports.run = async (h) => {
 
   await p.getByTestId("statement-progress").click();
   await h.sheet().getByTestId("statement-progress-issue").click();
-  await h.expectText(/Выставлено \| \$255\.00/, "a stage invoice of 50%");
+  await h.expectText(/Выставлено · оплачено \| \$255\.00/, "a stage invoice of 50%");
   // the store writes its copy a moment after the screen shows it: wait for the invoices themselves
   const pick = async (n) => {
     await p.waitForFunction((k) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.invoices ?? []).filter((i) => i.jobId === "j3").length >= k, n);
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   h.expect(mine.length === 1 && mine[0].totalCents === 25500 && mine[0].taxCents === 500 && mine[0].subtotalCents === 25000, `the stage invoice: $250.00 + $5.00 tax (${JSON.stringify(mine)})`);
 
   await p.getByTestId("statement-bill-balance").click();
-  await h.expectText(/Выставлено \| \$510\.00/, "the rest billed");
+  await h.expectText(/Выставлено · оплачено \| \$510\.00/, "the rest billed");
   mine = await pick(2);
   const fin = mine.find((i) => i.kind === "final");
   h.expect(fin && fin.totalCents === 25500 && fin.taxCents === 500, `the balance takes the rest of the tax (${JSON.stringify(fin)})`);

@@ -65,8 +65,9 @@ export function Button({
   tone,
 }: {
   /** #4661 PR-3 (DS Б1): «bad» — a `secondary` whose words are `status.bad.text` (the cell stays `surf2`): work goes, but nothing is
-   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete) */
-  tone?: "bad";
+   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete). #5105: «acc» — a `ghost` whose words are
+   *  `accText` («＋ Смета» at a section's title) */
+  tone?: "bad" | "acc";
   /** #4661 PR-3 (DS §7.4 «Загрузка»): the screen says its work is going — the same look as a press that returns a Promise */
   loading?: boolean;
   /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
@@ -117,7 +118,7 @@ export function Button({
   const bg = off
     ? c.surf2
     : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
-  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : c.ink;
+  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : tone === "acc" ? c.accText : c.ink;
   return (
     <Press
       testID={testID}

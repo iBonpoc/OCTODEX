@@ -49,11 +49,11 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(st));
   });
   await h.go("/job/j3");
-  // #5105: «Ближайший выезд» is a block of «Обзор»
+  // #5105: «Впереди» is a block of «Обзор»
   const now = p.getByTestId("job-ov-next").locator("visible=true").first();
   await now.waitFor({ timeout: 8000 });
   const nextLine = (await now.innerText()).replace(/\s+/g, " ");
-  h.expect(/Ближайший выезд/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00 AM/.test(nextLine), `«Ближайший выезд» says «Весь день» (${nextLine})`);
+  h.expect(/Впереди/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00 AM/.test(nextLine), `«Впереди» says «Весь день» (${nextLine})`);
 
   // «Сегодня» of the director (the crew cards: «Дальше: …»): no «12:00 AM»
   await h.go("/today");

@@ -92,7 +92,7 @@ exports.run = async (h) => {
   await h.shot("expense-corrected");
   await h.go("/job/j1");
   await vis("job-screen-sections-money").click();
-  await vis("job-expense-sum").waitFor({ timeout: 8000 });
+  await vis("job-section-money").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-expense-x2").locator("visible=true").count()) === 0, "the first job does not have it any more");
 
   // С4: the technician — another person's expense: no such screen; from the visit — its job

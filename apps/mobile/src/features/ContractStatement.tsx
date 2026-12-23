@@ -20,8 +20,10 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { ActionRow } from "@/ui/multiValueField";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
 import { invoiceTitle } from "@/features/invoiceTitle";
+import { paymentWayName } from "@/features/payments/payWays";
 import { invoiceRow, type RowWords } from "@/features/recordRows";
 
 /**
@@ -139,14 +141,25 @@ export function ContractStatement({
         {invoices.map((i) => {
           const chip = invoiceChip(i);
           const what = [invoiceTitle(i, t), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : null].filter(Boolean).join(" · ");
-          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...invoiceRow(i, what, money(i.totalCents), { status: chip.s, label: t(chip.l, chip.p) }, words)} onPress={() => router.push(`/invoice/${i.id}`)} />;
+          const sum = money(i.totalCents).replace(/\.00$/, "");
+          const row = invoiceRow(i, what, sum, { status: chip.s, label: t(chip.l, chip.p) }, words);
+          // #5105: «INV-0105 · $342», and how it was paid beside the date («Оплачен 15 дек. · карта»)
+          const way = i.paidCents >= i.totalCents ? db.payments.filter((x) => x.invoiceId === i.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
+          const lines = way ? row.lines?.map((l, n) => (n === 0 ? { ...l, text: `${l.text} · ${paymentWayName(way, t).toLocaleLowerCase()}` } : l)) : row.lines;
+          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...row} lines={lines} title={[i.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => router.push(`/invoice/${i.id}`)} />;
         })}
       </ListGroup>
     ) : null;
 
+  const billable = st.toInvoice > 0 && canBill(store.role);
   return (
     <View style={{ gap: space[2] }}>
-      {split ? detailed : <SectionTitle title={t("inv.statement")} />}
+      {split ? (
+        // #5105: «Счета» with «＋ Счёт на этап» at the right; the sums, the button that bills the rest, then the invoices
+        <SectionTitle title={t("client.invoices")} right={billable ? <Button testID={progressButton.testID} label={progressButton.label} icon="plus" size="sm" variant="ghost" tone="acc" onPress={progressButton.onPress} /> : undefined} />
+      ) : (
+        <SectionTitle title={t("inv.statement")} />
+      )}
       <Card>
         {/* #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — above the figures */}
         {/* hidden with the sum (the job screen: its head says the sum, its «Сметы» lists the change orders — not twice) */}
@@ -161,16 +174,23 @@ export function ContractStatement({
           : null}
         {/* #5093: with a credit the rows must add up here, so the sum stands first even where the head says it */}
         {hideContract ? (st.credit !== 0 ? row(t("inv.contract"), st.contract, false, "statement-sum") : null) : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
-        {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
-        {row(t("inv.paid"), st.paid, false, "statement-paid")}
+        {split ? (
+          <View testID="statement-paid">{row(t("c5105.invPaid"), `${money(st.invoiced)} · ${money(st.paid)}`, false, "statement-invoiced")}</View>
+        ) : (
+          <>
+            {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
+            {row(t("inv.paid"), st.paid, false, "statement-paid")}
+          </>
+        )}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
         {st.credit !== 0 ? row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit") : null}
-        {buttonSays ? null : <Divider />}
-        {buttonSays ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
+        {split ? (st.toInvoice > 0 ? row(t("c5105.notBilled"), st.toInvoice, false, "statement-to-invoice") : null) : null}
+        {split || buttonSays ? null : <Divider />}
+        {buttonSays || (split && st.toInvoice === st.remaining) ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {/* what the client is owed by the credit notes: beside what is left, never out of it */}
         {owed.cents > 0 ? row(t(owed.word), owed.cents, false, "statement-owed") : null}
         {/* #5105: said once — not under the button that says it, nor under «Остаток» of the same sum */}
-        {st.toInvoice > 0 && !(split && st.toInvoice === st.remaining) ? (
+        {st.toInvoice > 0 && !split ? (
           <T v="caption" tone="mut">
             {t("inv.toInvoice", { amount: money(st.toInvoice) })}
           </T>
@@ -199,7 +219,24 @@ export function ContractStatement({
         </ListGroup>
       ) : null}
       <VoidInvoiceCards list={(db.voidInvoices ?? []).filter((i) => i.jobId === jobId)} testPrefix="statement" />
-      {st.toInvoice > 0 && canBill(store.role) ? (
+      {split && billable && !hasFinal ? (
+        <ListGroup>
+          <ActionRow
+            testID="statement-bill-balance"
+            label={t("inv.billBalance", { amount: money(st.toInvoice) })}
+            icon="invoice"
+            tone="acc"
+            inGroup
+            onPress={() => {
+              if (balanceSent) return;
+              setBalanceSent(true);
+              if (!issue("final", st.toInvoice, "Final balance")) setBalanceSent(false);
+            }}
+          />
+        </ListGroup>
+      ) : null}
+      {split ? detailed : null}
+      {!split && st.toInvoice > 0 && canBill(store.role) ? (
         // two buttons in a row when they fit (DS §7.4, #2350): «Промежуточный» on the left, «Выставить остаток» on the right
         <ButtonPair
           main={
