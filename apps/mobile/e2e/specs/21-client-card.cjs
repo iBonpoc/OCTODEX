@@ -27,9 +27,15 @@ exports.run = async (h) => {
   h.expect(/Bathroom remodel · осталось получить/.test(now) && /Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `the money card: the job's own «Оплачено» (${now.slice(0, 160)})`);
   // the header's panel (contacts, addresses, facts) — the number, the main person's phones first, then the spouse
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
-  // #5105: the number and the first tag over the name, the status and «2 работы · 2 адреса» under it
-  h.expect(/CLT-0001 · VIP/.test(await vis("screen-head-kicker").innerText()), "the first tag beside the number");
-  h.expect(/Активный[\s\S]*2 работы · 2 адреса/.test(await vis("client-screen-subtitle").innerText()), "the status and the short line under the name");
+  // #5124: «CLT-0001 · Активный» over the name, one line of facts under it
+  h.expect(/CLT-0001/.test(await vis("screen-head-kicker").innerText()) && /Активный/.test(await vis("client-header-status").innerText()), "the number and the status over the name");
+  h.expect((await vis("client-header-status").boundingBox()).y < (await vis("client-screen-subtitle").boundingBox()).y, "the status over the line of facts");
+  h.expect(/VIP · 2 работы · 2 адреса/.test(await vis("client-screen-subtitle").innerText()), "one line of facts under the name");
+  // #5124: «Изменить» is the pencil of the top bar, left of «⋯» — no row of its own
+  const pen = await vis("client-act-edit").boundingBox();
+  const dots = await vis(`${S}-more`).boundingBox();
+  h.expect(pen.x < dots.x && Math.abs(pen.y - dots.y) < 8, `the pencil left of «⋯» (${pen.x},${pen.y} / ${dots.x},${dots.y})`);
+  h.expect((await p.getByTestId(`${S}-actions`).count()) === 0 && (await p.getByTestId("client-places").locator("visible=true").count()) === 0, "no row of actions, no addresses on «Обзор»");
   const people = await inner("client-people");
   h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`); // i18n-old: ok — demo data, not the removed trial look
 
@@ -87,7 +93,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   // the store is written to disk a moment after the tap: wait for the saved tags (VIP, Постоянный, Избранный — in order)
   h.expect(await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === "c1")?.tagIds?.length === 3, null, { timeout: 5000 }).then(() => true, () => false), "three tags saved");
-  h.expect(/VIP/.test(await vis("screen-head-kicker").innerText()), "the first tag still beside the number");
+  h.expect(/VIP/.test(await vis("client-screen-subtitle").innerText()), "the first tag still in the line under the name");
 
   // the status at the header — the one StatusPicker (DS §9 А10): archive at once; "do not service" asks for a reason
   await vis("client-header-status").click();

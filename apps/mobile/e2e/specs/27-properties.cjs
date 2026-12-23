@@ -1,13 +1,13 @@
 const { objCreate, objMore } = require("../objectScreen.cjs");
 /**
- * Properties inside a client (wave C2, docs/specs/04 §7.3): DS (#2350) «＋ → Объект» of the client, «Адреса» of the overview (#5105), the property card
+ * Properties inside a client (wave C2, docs/specs/04 §7.3): DS (#2350) «＋ → Объект» of the client, «Адреса» of the header's «⌄» (#5124), the property card
  * (address, now at the property, access notes + gate code, people of the property), and "‹ Client" above it.
  */
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/client/c1");
-  // #5105: the client's addresses are «Адреса» of the overview; «＋» of the header makes one
-  await p.getByTestId("client-places").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // #5124: the client's addresses are in the header's «⌄»; «＋» of the header makes one
+  await p.getByTestId("client-header-toggle").locator("visible=true").first().waitFor({ timeout: 8000 });
 
   // + property
   await objCreate(p, "client-screen", "client-create-property");
@@ -28,7 +28,8 @@ exports.run = async (h) => {
   h.expect(pr.city === "Pasadena, CA 91105", `city line: ${pr.city}`);
   await h.go("/client/c1");
   // «Адреса» lists the client's three properties, the new one with its unit
-  const row = p.getByTestId(`client-property-${pr.id}`).locator("visible=true").first();
+  await p.getByTestId("client-header-toggle").locator("visible=true").first().click();
+  const row = p.getByTestId(`client-address-${pr.id}`).locator("visible=true").first();
   await row.waitFor({ timeout: 5000 });
   h.expect(/77 Maple Dr, #3/.test(await row.innerText()), "the new property in the client's «Адреса»");
   h.expect(/3 адреса/.test(await p.getByTestId("client-screen-subtitle").locator("visible=true").first().innerText()), "«3 адреса» under the name");

@@ -1,9 +1,9 @@
 /**
- * e2e 3068 — the client's places (#3068; #5105: «Объекты» are «Адреса» of the overview, what a place holds is on its own screen).
+ * e2e 3068 — the client's places (#3068; #5105: «Объекты» are «Адреса» of the header's «⌄» (#5124), what a place holds is on its own screen).
  * Every view. The spec puts its own client (h.seed, CHECKS §9 №10/№12) — it depends on no demo client:
  * T3068 Whitfield, two places — «Home» (gate code 1975, a team note of the place, a job, a visit ahead) and «Rental» (a tenant with a
  * mobile, a job), a billing address.
- * A) the overview: both places under «Адреса», each with its route, «＋ Адрес» below; no gate code on the client's card;
+ * A) the overview has no addresses; «⌄»: both places under «Адреса», each with its route and its gate code, «＋ Адрес» below;
  * B) «Home» — a tap opens the place: the gate code, the way in, its job; «Rental» — its people with the tenant;
  * C) the billing address is in the header's panel; an old address `?tab=places` opens the overview.
  * Finds things by testID; waits on what it checks.
@@ -60,22 +60,25 @@ exports.run = async (h) => {
   // A) the overview
   await h.go(`/client/${C}`);
   await tid("client-ahead").waitFor({ timeout: 8000 });
-  h.expect(!/1975/.test(await tid(S).innerText()), "no gate code on the client's card");
-  const places = await tid("client-places").innerText();
+  h.expect((await count("client-places")) === 0, "no addresses on «Обзор»");
+  await tid("client-header-toggle").click();
+  await tid("client-addresses").waitFor({ timeout: 5000 });
+  const places = await tid("client-addresses").innerText();
+  h.expect(/1975/.test(places), "the gate code is not lost");
   h.expect(/742 Fairview Ave/.test(places) && /Home/.test(places) && /1815 S Myrtle Ave/.test(places), `both places under «Адреса» (${places.slice(0, 160)})`);
-  h.expect((await count(`client-property-route-${HOME}`)) === 1 && (await count(`client-property-route-${RENTAL}`)) === 1, "each with its route");
+  h.expect((await count(`client-address-route-${HOME}`)) === 1 && (await count(`client-address-route-${RENTAL}`)) === 1, "each with its route");
   h.expect((await count("client-add-property")) === 1, "«＋ Адрес» for the office");
   await h.shot("places");
 
   // C) the billing address, an old link
-  await tid("client-header-toggle").click();
   await tid("client-for-invoices").waitFor({ timeout: 5000 });
   h.expect(/PO Box 4410/.test(await tid("client-for-invoices").innerText()), "the billing address is in the header's panel");
   await h.go(`/client/${C}?tab=places`);
-  await tid("client-places").waitFor({ timeout: 8000 });
+  await tid("client-ahead").waitFor({ timeout: 8000 });
 
   // B) what a place holds — on its screen, a tap away
-  await tid(`client-property-${HOME}`).click();
+  await tid("client-header-toggle").click();
+  await tid(`client-address-${HOME}`).click();
   await p.waitForURL(new RegExp(`/property/${HOME}`), { timeout: 8000 });
   await tid("property-screen").waitFor({ timeout: 8000 });
   const home = await tid("property-screen").innerText();

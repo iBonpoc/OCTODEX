@@ -301,14 +301,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
-          // #3850 + #5105: «CLT-0001 · VIP» over the name — the number and the first tag; no kind word (#3023: «‹ Клиенты» says it);
-          // all the tags are in «⋯ Метки»
-          record: [c.number?.trim(), firstTag].filter(Boolean).join(" · ") || undefined,
+          // #3850 + #5124: «CLT-0001 · ◷ Активный» over the name (number · status); no kind word (#3023: «‹ Клиенты» says it)
+          record: c.number?.trim() || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
           status: { name: chip.s, label: statusWord, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
-          details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
+          details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} onAddAddress={office || canServe(db, c.id) ? () => setNewProp(newProperty(c.id)) : undefined} />,
           // #4259: one «⌄» on every object — the same panel in place and over the page (no separate contacts strip)
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
           labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
@@ -316,13 +315,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
         contact={barOn ? undefined : contact}
         cardBar={cardBar}
-        // #5105: under the name — the status and a short line «2 работы · 2 адреса»
-        statusLine="under"
-        subtitle={[r.jobs.length ? tn("c5105.jobsN" as never, r.jobs.length, { n: r.jobs.length }) : null, r.properties.length ? tn("c5105.addrN" as never, r.properties.length, { n: r.properties.length }) : null].filter(Boolean).join(" · ")}
-        // #5105 (DS §12.2а): «Изменить» is the row of actions, not «⋯»
-        actions={office ? [{ icon: "pencil", label: t("ue.edit"), a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" }] : undefined}
+        // #5124: under the name one line of facts — «VIP · 2 работы · 2 адреса» (the first tag; all of them are in «⋯ Метки»)
+        statusLine
+        subtitle={[firstTag, r.jobs.length ? tn("c5105.jobsN" as never, r.jobs.length, { n: r.jobs.length }) : null, r.properties.length ? tn("c5105.addrN" as never, r.properties.length, { n: r.properties.length }) : null].filter(Boolean).join(" · ")}
+        // #5124 (founder 23.12): «Изменить» is the pencil of the top bar, left of «⋯» — no row of its own
+        edit={office ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" } : undefined}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
-        // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
+        // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the header
         now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientSum f={f} main={barOn ? undefined : mainStep} showOverdue={!barOn} /></>}
         sections={look === "line" ? [] : sections}
         section={current}

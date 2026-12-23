@@ -18,9 +18,9 @@ import { ObjectHeader, objectHeadSub, type ObjectHeaderProps } from "../objectHe
 import { Card, Screen, useFooterShown } from "../surfaces";
 import { ViewTabs } from "../viewTabs";
 import { T } from "../primitives";
-import { CreateButton, MoreButton, TemplateFrame } from "./parts";
+import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { SECOND_KEY, moreItems, objectColumns, objectContactShown, objectStepPlace, templateLayout } from "./templateRules";
-import type { CreateAction, MainAction, MoreAction, TemplateHelp } from "./types";
+import type { CreateAction, IconAction, MainAction, MoreAction, TemplateHelp } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
 import { useDevice } from "@/theme/ThemeProvider";
 
@@ -66,7 +66,7 @@ export interface ObjectScreenProps<S extends string> {
   subtitle?: string;
   /** #3012: the status from the header and `subtitle` as ONE line under the name («✓ Оплачено · $342.00») — the screen asks for it
    *  (the invoice). A screen with its own status in `lead` (the visit's pill) does not: its status would be said twice (#3013 review) */
-  statusLine?: boolean | "stack" | "under";
+  statusLine?: boolean | "stack";
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
   lead?: ReactNode;
   /** DS §12.13.0 part 3 (#4015): the person's row (`ContactRow`) right under the header — instead of the quick actions row */
@@ -86,6 +86,8 @@ export interface ObjectScreenProps<S extends string> {
   onMore: (key: string) => void;
   create?: CreateAction;
   onCreate?: (key: string) => void;
+  /** #5124 (founder 23.12): «Изменить» as the pencil of the top bar — «＋» · ✎ · «⋯»; it stays when the header folds */
+  edit?: IconAction;
   back: () => void;
   /** the showcase frame instead of the Screen */
   preview?: boolean;
@@ -127,7 +129,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const below = place === "bar";
   // 820/1280 (no footer): the step stands first UNDER the strip — the strip still never moves between the sections
   const underStrip = place === "underStrip";
-  const right = <ObjectRight create={p.create} onCreate={p.onCreate} items={items} onMore={onMore} testID={p.testID} />;
+  const right = <ObjectRight create={p.create} onCreate={p.onCreate} edit={p.edit} items={items} onMore={onMore} testID={p.testID} />;
   // the selected pill stays one object while the section is the same (03 §2.5: the strip's items memoised)
   const tabs = useMemo(
     () => (p.sections.length ? <ViewTabs testID={`${p.testID}-sections`} items={p.sections} value={p.section} onChange={p.onSection} label={p.sectionsLabel} look={p.sectionsLook} /> : null),
@@ -142,22 +144,9 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // beside a grey tail read as one grey line — the founder «не увидел статус»)
   // #4822 (founder 19.12, DS §12.13.0 п.2): the status stands in the kind line over the name («Смета · EST-0001 · ◷ Отправлена»);
   // under the name only the fact line, quiet 13 («$895.86 · маржа 63%»)
-  // #5105 (founder 23.12, the one card template): `under` — the status stands UNDER the name with the short line beside it
-  const statusUnder = p.statusLine === "under";
   const status = p.header.status ? objectHeadSub(p.header).line2 : undefined;
   const statusLine =
-    statusUnder && (status || p.subtitle) ? (
-      <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[2] }}>
-        {status}
-        {p.subtitle ? (
-          <View testID={`${p.testID}-subtitle-text`} style={{ flexShrink: 1 }}>
-            <T v="caption" tone="mut">
-              {p.subtitle}
-            </T>
-          </View>
-        ) : null}
-      </View>
-    ) : p.statusLine && p.subtitle ? (
+    p.statusLine && p.subtitle ? (
       <View testID={`${p.testID}-subtitle`}>
         <View testID={`${p.testID}-subtitle-text`}>
           <T v="caption" w="medium" tone="mut">
@@ -170,8 +159,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const headEmpty = !open && !p.header.toggleInRow && !p.actions?.length && !p.lead && !p.header.link && !p.header.address && !p.header.actions?.length;
   const top = (
     <View style={{ gap: space[4] }}>
-      {/* (under the name it goes with the big block: faded, not seen through the folded row) */}
-      {statusUnder && statusLine ? <HeaderFade>{statusLine}</HeaderFade> : statusLine}
+      {statusLine}
       {/* v2 «Объект»: the quick actions stand right under the big block (its 4 + the column's 12 — v2 6 + 6), not a gap further */}
       <View style={{ gap: space[1], marginTop: statusLine && headEmpty ? -space[4] : 0 }}>
         {/* #4822 п.Б: a panel opened from the row («Связано») unfolds UNDER the row, where the finger pressed */}
@@ -200,7 +188,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const head = {
     kind: "object" as const,
     kicker: p.header.record,
-    kickerStatus: statusUnder ? undefined : status,
+    kickerStatus: status,
     // the status is in the kind line now (#4822): right of the rule only what the object is, its tags and the sum
     sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
     expand: p.header.details
@@ -220,7 +208,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
  * «＋» · «⋯» of the object's row: once the header has folded (DS «С 112 — строка «← Sarah Mitchell ⌄ · ⋯», «＋» уходит в «⋯»»)
  * the «＋» items move to the top of «⋯» and the «＋» circle leaves the row.
  */
-function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: CreateAction; onCreate?: (k: string) => void; items: MoreAction; onMore: (k: string) => void; testID: string }) {
+function ObjectRight({ create, onCreate, edit, items, onMore, testID }: { create?: CreateAction; onCreate?: (k: string) => void; edit?: IconAction; items: MoreAction; onMore: (k: string) => void; testID: string }) {
   const folded = useHeaderStage() === 2;
   const plusKeys = useMemo(() => new Set((create?.items ?? []).map((i) => i.key)), [create]);
   const merged = useMemo(() => (folded && create && onCreate ? [...create.items, ...items] : items), [folded, create, onCreate, items]);
@@ -228,6 +216,7 @@ function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: Cre
   return (
     <>
       {create && onCreate && !folded ? <CreateButton create={create} onCreate={onCreate} testID={`${testID}-create`} /> : null}
+      {edit ? <HeaderIcons icons={[edit]} /> : null}
       <MoreButton items={merged} onMore={pick} testID={`${testID}-more`} />
     </>
   );

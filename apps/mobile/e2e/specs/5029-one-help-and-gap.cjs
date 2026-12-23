@@ -149,8 +149,7 @@ exports.run = async (h) => {
   h.expect(ratio >= 3, `С2: the frame of «?» against the page ${ratio.toFixed(2)}:1 (${colors.frame} on ${colors.ground})`);
 
   if (h.layout.width < 820) {
-    // #5105: the row of actions stands between the status line and the money card
-    const tag = await tid("client-screen-actions").boundingBox();
+    const tag = await tid("client-screen-subtitle").boundingBox();
     // the card is the padded box around the sum's own testID
     const card = await tid("client-sum").locator("..").boundingBox();
     const gap = card.y - (tag.y + tag.height);

@@ -144,7 +144,9 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).
 
 /* ============================== Обзор ============================== */
 
-export function ClientOverview({ c, f, onSection, onRoute }: {
+export function ClientOverview({ c, f, onSection, onRoute, places }: {
+  /** #5124: the addresses stand in the card's «⌄», not here; the 1280 panel has no «⌄» and keeps them */
+  places?: boolean;
   c: Customer;
   f: ClientFacts;
   onSection: (k: "work" | "estimates" | "money" | "log") => void;
@@ -263,8 +265,7 @@ export function ClientOverview({ c, f, onSection, onRoute }: {
             />
           ))}
         </ListGroup>
-        {/* #5105: «Объекты» is here — every address with its route; its access, people, notes and jobs are a tap away */}
-        <ListGroup separate title={t("proto.client.addresses")} testID="client-places">
+        {places ? <ListGroup separate title={t("proto.client.addresses")} testID="client-places">
           {r.properties.map((p) => (
             <GroupRow
               key={p.id}
@@ -279,7 +280,7 @@ export function ClientOverview({ c, f, onSection, onRoute }: {
             />
           ))}
           {addProperty ? <GroupRow testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={addProperty} /> : null}
-        </ListGroup>
+        </ListGroup> : null}
         <ListGroup separate title={t("ov3061.tasks")} count={openTasks.length > 2 ? openTasks.length : undefined} testID="client-tasks">
           {openTasks.slice(0, 2).map((x) => (
             <GroupRow
@@ -811,7 +812,7 @@ const PHONE_KEY: Record<string, DictKey> = { mobile: "phone.mobile", home: "phon
  * phone with its type, ★ the main one and its own «тел» / «смс»; «Адреса · N» with «путь»; «Сведения» — the number, created and
  * responsible (not in the model: prototype), source, tax, where invoices go. A phone calls through dialThenAsk («Чем кончился?»).
  */
-export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void }) {
+export function ClientDetails({ c, f, onCall, onSms, onRoute, onAddAddress }: { c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void; /** #5124: «＋ Адрес» */ onAddAddress?: () => void }) {
   const { t } = useI18n();
   const dial = useDialThenAsk();
   const people = peopleOf(c);
@@ -869,11 +870,16 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
           <GroupRow
             key={p.id}
             compact
+            testID={`client-address-${p.id}`}
             title={propertyTitle(p)}
-            subtitle={[p.city, p.label].filter(Boolean).join(" · ")}
+            // #5124: the gate code is not lost with the addresses of «Обзор» — by the same right as on the address's screen
+            subtitle={[p.city, p.label, p.gateCode ? (canSeeGateCode(db, f.role, p.id) ? t("proto.client.gateIs", { code: p.gateCode }) : t("proto.client.gateLater")) : null].filter(Boolean).join(" · ")}
+            wrap
             actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, testID: `client-address-route-${p.id}`, onPress: () => onRoute(p) }]}
+            onPress={() => router.push(`/property/${p.id}`)}
           />
         ))}
+        {onAddAddress ? <GroupRow compact testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={onAddAddress} /> : null}
       </ListGroup>
       {/* #3023 (founder: «сведения пересобрать… адрес для счетов, налог»; design review 27.11): what the invoices need — only when it is
           not the default (a billing address of its own, no sales tax); the value large, its name small under it, as iOS Contacts */}

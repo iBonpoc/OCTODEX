@@ -198,7 +198,7 @@ function ClientAside({ c, outside, onOpen, onClose }: { c: Customer; outside: bo
     ) : undefined;
   return (
     <ListPanel title={c.name || "—"} outside={outside} actions={actions} onOpen={onOpen} onClose={onClose}>
-      <ClientOverview c={c} f={f} onSection={onOpen} onRoute={(p) => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(propertyMapQuery(p))}`).catch(() => {})} />
+      <ClientOverview c={c} f={f} places onSection={onOpen} onRoute={(p) => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(propertyMapQuery(p))}`).catch(() => {})} />
     </ListPanel>
   );
 }
