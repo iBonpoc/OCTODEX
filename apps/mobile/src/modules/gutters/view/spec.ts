@@ -7,7 +7,7 @@
  */
 import { outletOf } from "../draw/outletPick";
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, downspoutOrderIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasuredDownspout, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, downspoutOrderIn, dsRoundedIn, typedHeightIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasuredDownspout, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -129,9 +129,10 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   // #495 а PR-2: a rain chain is no pipe — no size, elbows or bottom on the crew's list of downspouts (its mark stays on the drawing, its
   // Rain Chain and adapter are the estimate's lines)
   const ordered = (md: MeasuredDownspout, runStory: number): Pick<SpecDs, "orderIn" | "typedIn"> => {
-    if (!rules.dsPerStory) return { orderIn: downspoutLengthIn(md, runStory, rules) + fieldBendOf(md, rules).addedIn };
-    const orderIn = downspoutOrderIn(md, runStory);
-    return { orderIn, ...(md.heightIn !== undefined && md.heightIn !== orderIn ? { typedIn: md.heightIn } : {}) };
+    // before 10 ft a storey: the length with the bends, rounded as that estimate rounded it
+    const orderIn = rules.dsPerStory ? downspoutOrderIn(md, runStory) : dsRoundedIn(downspoutLengthIn(md, runStory, rules) + fieldBendOf(md, rules).addedIn, rules.dsRoundUpFt);
+    const typed = typedHeightIn(md);
+    return { orderIn, ...(typed !== undefined && typed !== orderIn ? { typedIn: typed } : {}) };
   };
   const ds = d.downspouts.filter((s) => nos.ds.has(s.id) && !s.chain).map((s): SpecDs => {
     const story = storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
@@ -176,7 +177,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   // #495 а PR-2: as the engine counts a chain (`toMeasurement` → `chains`): its own length, else its storey × the storey height
   const chains = d.downspouts.filter((s) => s.chain && nos.ds.has(s.id) && s.install !== false).map((s): SpecChain => {
     const story = dsStoryOf(s, storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story));
-    return { n: nos.ds.get(s.id)!, id: s.id, story, lengthIn: s.heightIn ?? story * rules.storyHeightIn };
+    return { n: nos.ds.get(s.id)!, id: s.id, story, lengthIn: typedHeightIn(s) ?? story * rules.storyHeightIn };
   });
   return { runs, corners, ds, outlets, ...(chains.length ? { chains } : {}), parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
 }

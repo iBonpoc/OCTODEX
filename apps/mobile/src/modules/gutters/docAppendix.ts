@@ -9,7 +9,7 @@
  * made or updated (`makeEstimate`, the setting «in the estimate»); the INVOICE's pages are asked by the core when it prints
  * (`ModuleDef.docPages`, the setting «in the invoice»). Both are on by default.
  */
-import { computeGutterParts, type GutterRulesOverride, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { DB, Estimate, Job } from "@/data/types";
 import { PAGE_LIMITS, type DocAttachPage } from "@/features/docPages";
 import type { DictKey } from "@/i18n";
@@ -17,6 +17,7 @@ import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
+import { linesVersion } from "./estimateVersion";
 import { jobMeasurements } from "./purchase";
 import { readLenFormat, readRules, readUse, rulesOfVersion } from "./settings";
 import { partGroups } from "./view/spec";
@@ -44,29 +45,6 @@ export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: 
     head: [t("mod.gutters.docAppx.item"), t("mod.gutters.docAppx.details"), t("mod.gutters.docAppx.qty")],
     rows: groups.flatMap((g) => [[g.title], ...g.rows.map((r) => [r.title, r.props.join(" · "), r.qty])]),
   };
-}
-
-/** the version of the parts rule that wrote this measurement's lines in the estimate — of the option the client signed first; none — older than the mark */
-function linesVersion(est: Pick<Estimate, "doc" | "approval"> | undefined, measurementId: string): unknown {
-  const options = [...(est?.doc?.options ?? [])].sort((a, b) => Number(b.id === est?.approval?.optionId) - Number(a.id === est?.approval?.optionId));
-  for (const o of options) for (const l of o.lines) {
-    const src = l.source as { module?: unknown; measurementId?: unknown; engineVersion?: unknown } | undefined;
-    if (src?.module === KEY && src.measurementId === measurementId && src.engineVersion !== undefined) return src.engineVersion;
-  }
-  return undefined;
-}
-
-/**
- * #5149: the rules for what the CLIENT is given of a measurement (its drawing's PDF): counted as the estimate they signed — else the one they
- * were sent — says it; a finished estimate's papers never change by themselves. No such estimate (none, a draft, declined) — none: today's.
- */
-export function clientRules(db: Pick<DB, "estimates" | "company">, measurementId: string): GutterRulesOverride | undefined {
-  const mine = db.estimates.filter((e) => e.status !== "draft" && e.status !== "declined" && (e.doc?.options ?? []).some((o) => o.lines.some((l) => {
-    const src = l.source as { module?: unknown; measurementId?: unknown } | undefined;
-    return src?.module === KEY && src.measurementId === measurementId;
-  })));
-  const est = mine.find((e) => e.status === "approved" || e.status === "awaiting_countersign") ?? mine[mine.length - 1];
-  return est ? rulesOfVersion(db.company?.modules?.[KEY]?.settings, linesVersion(est, measurementId)) : undefined;
 }
 
 /** the invoice's pages (`ModuleDef.docPages`): one appendix page for each measurement of the job's estimate, in the client's language */

@@ -3,7 +3,7 @@
  * height by the storeys, as the engine counts them before its extension and bends (`downspoutLengthIn`: the downspout's own storey, else
  * its gutter's; onto a lower roof — a storey less; «Своя высота» wins). Pure — unit-tested (test/gutterDsStory.test.ts).
  */
-import { DEFAULT_GUTTER_RULES, downspoutOrderIn, dsStoriesDown, dsStoryOf, resolveGutterRules, type GutterRulesOverride, type MeasuredDownspout } from "@octo/estimating-engine";
+import { DEFAULT_GUTTER_RULES, downspoutOrderIn, dsStoriesDown, dsStoryOf, resolveGutterRules, typedHeightIn, type GutterRulesOverride, type MeasuredDownspout } from "@octo/estimating-engine";
 import type { DsAttrs } from "./attrs";
 
 /** `orderFt` — the estimate's feet (the engine's `downspoutOrderIn`), never rounded here; `noRoof` — «onto the lower roof» from the 1st storey with no
@@ -13,7 +13,7 @@ export type DsLengthLine = { own: boolean; ft: number; stories: number; orderFt:
 /** «onto the lower roof» from the 1st storey, no height typed — one rule for the window and «Проверка чертежа» (the engine's advice
  *  `lower_roof_from_first_story`) */
 export const roofFromFirst = (ds: Pick<DsAttrs, "story" | "heightIn" | "bottom">, runStory: number): boolean =>
-  ds.bottom?.kind === "lower_roof" && ds.heightIn === undefined && dsStoryOf(ds, runStory) <= 1;
+  ds.bottom?.kind === "lower_roof" && typedHeightIn(ds) === undefined && dsStoryOf(ds, runStory) <= 1;
 
 /**
  * The HEIGHT the window says: by the storeys (or «Своя высота»), by the company's rules. What the estimate takes is
@@ -23,7 +23,8 @@ export function dsLengthLine(ds: Pick<DsAttrs, "story" | "heightIn" | "bottom">,
   const rules = over ? resolveGutterRules(over) : DEFAULT_GUTTER_RULES;
   const r1 = (x: number) => Math.round(x * 10) / 10;
   const orderFt = downspoutOrderIn({ ...ds, id: "", runId: "", shape: "rect", size: "", material: "" } as MeasuredDownspout, runStory) / 12;
-  if (ds.heightIn !== undefined) return { own: true, ft: r1(ds.heightIn / 12), stories: 0, orderFt, noRoof: false };
+  const typed = typedHeightIn(ds);
+  if (typed !== undefined) return { own: true, ft: r1(typed / 12), stories: 0, orderFt, noRoof: false };
   const stories = dsStoriesDown(ds, dsStoryOf(ds, runStory));
   return { own: false, ft: r1((stories * rules.storyHeightIn) / 12), stories, orderFt, noRoof: roofFromFirst(ds, runStory) };
 }

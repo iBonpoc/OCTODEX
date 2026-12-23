@@ -81,6 +81,14 @@ describe("engine:gutterDs10ft — 10 ft of downspout a storey", () => {
     expect(count(1, [{ heightIn: 168 }, { heightIn: 114, ...ext(48) }], { dsShareOffcuts: false })).toMatchObject({ ft: 30, sticks: 4 });
     expect(count(1, [ext(48), ext(48)])).toMatchObject({ ft: 20, sticks: 3 });
   });
+  it("a length that is empty (`null`) or 0 is not typed: 10 ft a storey, the sticks and the straps too; before version 16 it counted as 0", () => {
+    for (const heightIn of [null as never, 0]) {
+      expect(count(2, [{ heightIn }]), String(heightIn)).toEqual(count(2, [{}]));
+      expect(downspoutOrderIn(pipe({ heightIn }), 2)).toBe(240);
+      expect(count(1, [{ heightIn }], { dsPerStory: false }).ft).toBe(10); // only what the bends took, as it was signed
+    }
+    expect(downspoutOrderIn(pipe({ heightIn: 120.4 }), 1)).toBe(120); // whole inches, as `computeGutterParts` reads it
+  });
   it("one place: the line is the sum of `downspoutOrderIn`", () => {
     expect(downspoutOrderIn(pipe({ story: 3 }), 1)).toBe(360);
     expect(downspoutOrderIn(pipe({ heightIn: 168 }), 3)).toBe(240);

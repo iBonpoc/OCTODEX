@@ -5,12 +5,12 @@
  * - the gutter stock: the coil in feet (seamless) or the sections (a count of the company's length) — the drawn total, the corner
  *   allowances and the fixed waste of each stock (#1355), never pounds (the founder 13.12: the supplier converts); it is the same price
  *   item as the estimate's gutter line (`PART_BY_KEY`: coil / section → gutter), so it REPLACES that line (the core's rule);
- * - the downspout: the sticks (whole pieces of `dsStickIn`; 10 ft a storey, #5149 — a job of an older estimate too: what is bought today is bought by today's rule) in feet of the same item as the estimate's downspout line;
+ * - the downspout: the sticks (whole pieces of `dsStickIn`; 10 ft a storey, #5149; a job of an older estimate — by that estimate's rule, estimateVersion.ts) in feet of the same item as the estimate's downspout line;
  * - rivets, screws, paint and the rest bought only: their own items, when the price list has them.
  * Parts the client pays for (`both`) stay the estimate's lines (a hand-changed quantity is kept). A part without an item is left out,
  * as the core does. Each line notes where its number comes from, in the supplier's language (en, rule 7): the runs, the waste, the corners.
  */
-import { computeGutterParts, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DB, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
@@ -18,7 +18,8 @@ import { fmtLen } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { findPriced, partView } from "./prices";
-import { readRules, toRulesOverride } from "./settings";
+import { linesVersion, partsByRules } from "./estimateVersion";
+import { readRules, rulesOfVersion } from "./settings";
 
 const en = tFor("en");
 /** the order's quantities: no float tails (12.000000001 ft) */
@@ -99,12 +100,12 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   const g = { elements: (Array.isArray(all) ? all : []) as ElementRow[] };
   const settings = db.company?.modules?.gutters?.settings;
   const method = readRules(settings).corner;
-  const over = toRulesOverride(settings);
-  const splashEachIn = over.splashCoilIn ?? 0;
+  const est = db.estimates.find((e) => e.id === job.estimateId);
   return ids.flatMap((id) => {
     const d = fromElements(g.elements.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
     const m = toMeasurement(d, { method });
-    return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, splashEachIn);
+    const over = rulesOfVersion(settings, linesVersion(est, id));
+    return purchaseLinesOf(partsByRules(m, over), m, db.catalog, over.splashCoilIn ?? 0);
   });
 }

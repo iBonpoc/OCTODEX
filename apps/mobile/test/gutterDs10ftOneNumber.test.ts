@@ -19,10 +19,10 @@ import { summaryOf } from "../src/modules/gutters/draw/summary";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { toMeasurement } from "../src/modules/gutters/geometry";
 import { matchAttrs } from "../src/modules/gutters/prices";
-import { purchaseLinesOf } from "../src/modules/gutters/purchase";
+import { gutterPurchaseLines, purchaseLinesOf } from "../src/modules/gutters/purchase";
 import { readRules, toRulesOverride } from "../src/modules/gutters/settings";
 import { houseCards } from "../src/modules/gutters/view/houseRows";
-import { clientRules } from "../src/modules/gutters/docAppendix";
+import { estimateRules, lastWritten, linesVersion, partsByRules } from "../src/modules/gutters/estimateVersion";
 import { drawingPdfHtml } from "../src/modules/gutters/view/drawingPdf";
 import { pdfSpecRows } from "../src/modules/gutters/view/pdfSpec";
 import { dsTotals, measureSpec } from "../src/modules/gutters/view/spec";
@@ -39,10 +39,9 @@ const house = (W: number, H: number, story: number, ds: Record<string, unknown> 
     ...c.map((_, i) => ({ id: `d${i}`, measurementId: "m", kind: "downspout", geom: { runId: `r${i}`, atIn: 24 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind: "none" }, ...ds } })),
   ] as never);
 };
-const numbers = (d: ReturnType<typeof house>) => {
-  const over = toRulesOverride(undefined);
+const numbers = (d: ReturnType<typeof house>, over = toRulesOverride(undefined)) => {
   const m = toMeasurement(d, { method: readRules(undefined).corner });
-  const parts = computeGutterParts(m, over).parts;
+  const parts = partsByRules(m, over);
   const pipe = parts.find((p) => p.key.startsWith("ds."))! as PartQty;
   const item = { id: "ds", kind: "material", name: "ds", unit: "ft", priceCents: 850, costCents: 850, vendorTaxBps: 0, markupBps: 0, attributes: matchAttrs(pipe) } as unknown as CatalogItem;
   const lines = linesFromParts(parts, [item], (p) => p.key, () => "l", "r", "m") as ModuleLine[];
@@ -86,18 +85,55 @@ describe("unit:gutterDs10ftOneNumber — one number to order everywhere", () => 
     expect(first({ heightIn: 120 })).toEqual(["10′", false, false]);
     expect(first({ heightIn: 168 })).toEqual(["20′ · длина 14′", true, false]);
   });
-  it("the client's drawing of an estimate sent or signed before 10 ft a storey says what it said then — 46′; of a draft or none — today's", () => {
-    const d = house(40, 30, 1);
-    const db = (status?: string, engineVersion?: string) => ({ company: { modules: { gutters: { settings: {} } } }, estimates: status ? [{ id: "e", status, doc: { options: [{ id: "o", lines: [{ source: { module: "gutters", measurementId: "m", engineVersion } }] }] } }] : [] }) as never;
-    const said = (over: ReturnType<typeof clientRules>) => {
-      const m = toMeasurement(d, { method: "cut" });
-      const rules = over ?? toRulesOverride(undefined);
-      return pdfSpecRows(t, measureSpec(d, computeGutterParts(m, rules).parts, { rules, m }), "ftin").find((r) => r.group === "ds")!.qty.replace(/\u00a0/g, " ");
-    };
-    for (const s of ["approved", "awaiting_countersign", "sent"]) for (const v of ["14", "15", undefined]) expect(said(clientRules(db(s, v), "m")), `${s} ${v}`).toMatch(/46′$/);
-    expect(said(clientRules(db("approved", "16"), "m"))).toMatch(/40′$/);
-    expect(clientRules(db("draft", "15"), "m")).toBeUndefined();
-    expect(clientRules(db("approved", "15"), "other")).toBeUndefined();
-    expect(clientRules(db(), "m")).toBeUndefined();
+});
+
+type Line = { module: string; measurementId: string; engineVersion?: string; at?: string; gone?: boolean };
+const src = (engineVersion?: string, x: Partial<Line> = {}): Line => ({ module: "gutters", measurementId: "m", ...(engineVersion ? { engineVersion } : {}), ...x });
+const est = (id: string, status: string, ...lines: Line[]) => ({ id, status, doc: { options: [{ id: "o", lines: lines.map((source) => ({ source })) }] } });
+const dbOf = (...estimates: ReturnType<typeof est>[]) => ({ company: { modules: { gutters: { settings: {} } } }, estimates }) as never;
+
+describe("unit:gutterDs10ftOneNumber — an estimate sent or signed before 10 ft a storey is counted by ITS version everywhere", () => {
+  it("signed or sent of version 14, 15 or none: 80 ft and $680 in the card, the review, the crew's sheet, the client's drawing and the order — as in the estimate", () => {
+    for (const s of ["approved", "awaiting_countersign", "sent"]) for (const v of ["14", "15", undefined]) {
+      const { window: _w, real: _r, ...x } = numbers(house(40, 30, 1), estimateRules(dbOf(est("e", s, src(v))), "m")!);
+      expect(x, `${s} ${v}`).toEqual({ estimate: 80, order: 80, plate: 80, review: 80, crew: 80, client: 80, cents: 68000 });
+    }
+    expect(numbers(house(40, 30, 1), estimateRules(dbOf(est("e", "approved", src("16"))), "m")!)).toMatchObject(all(40));
+  });
+  it("a draft not updated, a declined one, none, another measurement: today's; the client's drawing of a draft — by its version", () => {
+    expect(estimateRules(dbOf(est("e", "draft", src("15"))), "m")).toBeUndefined();
+    expect(estimateRules(dbOf(est("e", "draft", src("15"))), "m", true)).toMatchObject({ dsPerStory: false });
+    expect(estimateRules(dbOf(est("e", "draft", src("16"))), "m", true)).toEqual(toRulesOverride({}));
+    expect(estimateRules(dbOf(est("e", "declined", src("15"))), "m", true)).toBeUndefined();
+    expect(estimateRules(dbOf(est("e", "approved", src("15"))), "other")).toBeUndefined();
+    expect(estimateRules(dbOf(), "m", true)).toBeUndefined();
+  });
+  it("several estimates: the signed one before the sent one; of two signed — the one written last, in either order of the list", () => {
+    const old = est("a", "approved", src("15", { at: "2026-12-01T00:00:00Z" })), now = est("b", "approved", src("16", { at: "2026-12-23T00:00:00Z" }));
+    const legacy = (...e: ReturnType<typeof est>[]) => estimateRules(dbOf(...e), "m")!.dsPerStory === false;
+    expect([legacy(old, now), legacy(now, old)]).toEqual([false, false]);
+    const sentOld = { ...old, status: "sent" }, sentNow = { ...now, status: "sent" };
+    expect([legacy(sentOld, sentNow), legacy(sentNow, sentOld)]).toEqual([false, false]);
+    expect([legacy(old, sentNow), legacy(sentNow, old)]).toEqual([true, true]);
+    expect(lastWritten([old, now, { ...now, id: "c" }] as never[], "m")).toMatchObject({ id: "c" }); // a tie — the later in the list
+  });
+  it("a line kept by hand after its part was gone does not say the version", () => {
+    expect(linesVersion(est("e", "approved", src("15", { gone: true }), src("16")) as never, "m")).toBe("16");
+  });
+  it("the job's supplier order is counted by the job's estimate: 80 ft of version 15, 40 of 16", () => {
+    const c = [[0, 0], [480, 0], [480, 360], [0, 360]];
+    const elements = [
+      ...c.map((a, i) => ({ id: `r${i}`, measurementId: "m", kind: "run", geom: { a, b: c[(i + 1) % 4] }, attrs: { story: 1 } })),
+      ...c.map((_, i) => ({ id: `d${i}`, measurementId: "m", kind: "downspout", geom: { runId: `r${i}`, atIn: 24 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind: "none" } } })),
+    ];
+    const pipe = computeGutterParts(toMeasurement(house(40, 30, 1), { method: "cut" })).parts.find((p) => p.key.startsWith("ds."))!;
+    const item = { id: "ds", kind: "material", name: "ds", unit: "ft", priceCents: 850, attributes: matchAttrs(pipe) };
+    const ft = (v: string) => gutterPurchaseLines({ id: "j", estimateId: "e" } as never, { ...(dbOf(est("e", "approved", src(v))) as object), catalog: [item] } as never, { elements }).find((l) => l.catalogItemId === "ds")!.qty;
+    expect([ft("15"), ft("16")]).toEqual(["80", "40"]);
+  });
+  it("an empty or a 0 length is not typed, a broken inch is rounded as the engine does: the window, the review and the estimate agree", () => {
+    for (const heightIn of [null, 0]) expect(numbers(house(40, 30, 1, { heightIn }))).toMatchObject(all(40));
+    expect(numbers(house(40, 30, 1, { heightIn: 120.4 }))).toMatchObject(all(40));
+    expect(dsLengthLine({ bottom: { kind: "none" }, heightIn: 0 } as never, 1)).toMatchObject({ own: false, ft: 10 });
   });
 });

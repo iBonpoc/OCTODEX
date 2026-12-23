@@ -3,6 +3,7 @@
  * A house 40 × 30 of one storey with 4 downspouts bent on site: the plate says 40′ (it was 50); the window — «В смету: 10 ft», a typed
  * 14 ft — 20; the review — 40′ on the right, 10′ each; a typed
  * 14 ft — «20′ · длина 14′». From the 1st storey «Onto lower roof» is not offered; one drawn so is said in «Проверка чертежа», its row opens the downspout.
+ * The same drawing with a SIGNED estimate of version 15: the card's sum and the review are that estimate's — 80′, not 40.
  */
 const { attrKeys, enableGutters, showSection } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
@@ -42,6 +43,29 @@ exports.run = async (h) => {
   await says("view-house-ds-0-0", "10′$", "each one: 10′, no length beside (nobody typed one)");
   await tid("view-house-ds-0").first().scrollIntoViewIfNeeded();
   await h.shot("review");
+
+  // a signed estimate of the count before: the card and the review say ITS number
+  const sum = async () => Number(((await tid("view-total").first().innerText()).match(/\$([\d,]+)/) || ["", "0"])[1].replace(/,/g, ""));
+  const signed = async (engineVersion) => {
+    const s = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    const was = s.db.estimates.filter((e) => e.id !== "e2e5149est");
+    const line = { id: "l1", name: "Downspout", kind: "material", group: "material", quantity: "80", unit: "ft", unitPriceCents: 850, taxable: false, source: { module: "gutters", measurementId: M, key: "k", qty: "80", priceCents: 850, engineVersion, at: "2026-12-20T00:00:00.000Z" } };
+    s.db.estimates = engineVersion ? [...was, { ...was[0], id: "e2e5149est", number: "EST-5149", status: "approved", approval: undefined, doc: { ...was[0].doc, options: [{ id: "o", name: "Option", lines: [line] }] } }] : was;
+    await h.seed(KEY, s);
+    await h.go(`/module/gutters/view?m=${M}`);
+    await tid("view-screen").first().waitFor({ timeout: 8000 });
+    await tid("view-total").first().waitFor({ timeout: 8000 });
+    const cents = await sum();
+    await showSection(p, "view-house");
+    await tid("view-house-ds-0").first().waitFor({ timeout: 8000 });
+    return cents;
+  };
+  const today = await signed("16");
+  await says("view-house-ds-0", "[^\\d]40′", "signed by today's rule: 40′");
+  const before = await signed("15");
+  await says("view-house-ds-0", "[^\\d]80′", "signed before 10 ft a storey: 80′, as in the estimate");
+  h.expect(today > 0 && before > today, `the card's sum is the signed estimate's count (${before} against ${today})`);
+  await signed(null);
 
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });

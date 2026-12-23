@@ -665,9 +665,17 @@ class Acc {
   }
 }
 
+/** the length a person typed, whole inches; none, an empty (`null`) or a 0 field — not typed: the downspout is counted by its storeys (#5149) */
+export function typedHeightIn(ds: { heightIn?: number | null }): number | undefined {
+  const w = typeof ds.heightIn === "number" && Number.isFinite(ds.heightIn) ? Math.round(ds.heightIn) : 0;
+  return w > 0 ? w : undefined;
+}
+
 /** Downspout length (inches) by the rules: what the wall fasteners and an old one's tear-off are counted by. */
 export function downspoutLengthIn(ds: MeasuredDownspout, story: number, rules: GutterRules): number {
-  if (ds.heightIn !== undefined) return ds.heightIn + rules.dsExtensionIn;
+  // before 10 ft a storey an empty or 0 length counted as 0 — an estimate of then stays as it was
+  const typed = rules.dsPerStory ? typedHeightIn(ds) : ds.heightIn;
+  if (typed !== undefined) return typed + rules.dsExtensionIn;
   const st = dsStoryOf(ds, story);
   const stories = rules.dsPerStory ? dsStoriesDown(ds, st) : ds.bottom.kind === "lower_roof" ? Math.max(st - 1, 0) : st;
   return stories * rules.storyHeightIn + rules.dsExtensionIn;
@@ -678,7 +686,7 @@ export const DS_PIECE_IN = 120;
 /** what is cut for a downspout, inches: the length the person typed, else exactly 10 ft a storey — never the company's storey height, its extra
  *  pipe or the bends */
 export function downspoutNeedIn(ds: MeasuredDownspout, runStory: number): number {
-  return ds.heightIn ?? dsStoriesDown(ds, dsStoryOf(ds, runStory)) * DS_PIECE_IN;
+  return typedHeightIn(ds) ?? dsStoriesDown(ds, dsStoryOf(ds, runStory)) * DS_PIECE_IN;
 }
 /**
  * The downspout of the ESTIMATE, inches — the one number of the estimate, the drawing's review, the crew's sheet, the canvas and the window
@@ -855,7 +863,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   input = {
     ...input,
     runs: input.runs.map((r) => ({ ...r, story: storey(r.id, r.story), lengthIn: whole(r.id, "lengthIn", r.lengthIn)!, guardsIn: whole(r.id, "guardsIn", r.guardsIn), hangerSpacingIn: spacingOrNone(r.id, r.hangerSpacingIn) })),
-    downspouts: input.downspouts.map((d) => ({ ...d, heightIn: whole(d.id, "heightIn", d.heightIn), bottom: { ...d.bottom, lengthIn: whole(d.id, "bottom.lengthIn", d.bottom.lengthIn) } })),
+    downspouts: input.downspouts.map((d) => ({ ...d, heightIn: rules.dsPerStory && !d.heightIn ? undefined : whole(d.id, "heightIn", d.heightIn), bottom: { ...d.bottom, lengthIn: whole(d.id, "bottom.lengthIn", d.bottom.lengthIn) } })),
     chains: input.chains?.map((c) => ({ ...c, story: storey(c.id, c.story), lengthIn: whole(c.id, "lengthIn", c.lengthIn) })),
   };
   // «Только снять» (spec 73): what only comes off leaves the measurement here — only its tear-off is counted (below). A corner with
@@ -1138,7 +1146,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
       }
       continue;
     }
-    if (ds.bottom.kind === "lower_roof" && dsStoryOf(ds, run.story) <= 1 && ds.heightIn === undefined) advice.push({ code: "lower_roof_from_first_story", downspoutId: ds.id });
+    if (ds.bottom.kind === "lower_roof" && dsStoryOf(ds, run.story) <= 1 && typedHeightIn(ds) === undefined) advice.push({ code: "lower_roof_from_first_story", downspoutId: ds.id });
     // the wall's length (fasteners) and the downspout's: bending on site eats downspout (§2.2); what is billed — 10 ft a storey
     const lenIn = downspoutLengthIn(ds, run.story, rules);
     const fb = fieldBendOf(ds, rules);
