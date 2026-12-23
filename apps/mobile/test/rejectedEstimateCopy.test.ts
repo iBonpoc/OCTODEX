@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
 import { rejectedOf } from "../src/data/outboxRejected";
-import { copyOfRejectedEstimate } from "../src/data/rejectedEstimateCopy";
+import { copyOfRejectedEstimate, copyPlaceOf } from "../src/data/rejectedEstimateCopy";
 
 const doc = {
   options: [
@@ -26,6 +26,42 @@ describe("unit:rejectedEstimateCopy — #2478", () => {
   it("another refusal of a save keeps nothing extra", () => {
     const rej = rejectedOf({ id: "ob-1", op: { ...save, k: "estimate.send" } as never, tries: 4 } as never, "refused", at, null, "estimate_lines_mismatch");
     expect(rej && "estimateEdit" in rej).toBe(false);
+  });
+  it("#5152: a refusal nobody named (the client's address was never made) keeps all that was typed; one card per estimate", () => {
+    const rej = rejectedOf({ id: "ob-1", op: save, tries: 4 } as never, "refused", at, null, undefined);
+    expect(rej).toMatchObject({ what: "estimate", reason: "estimate_not_saved", href: "/lead/lead-1", estimateEdit: { title: "Gutters (test)", doc, costs: { l2: 300 } } });
+    expect(rejectedOf({ id: "ob-2", op: save, tries: 4 } as never, "refused", at, null, "customer_merged")).toMatchObject({ id: rej!.id, reason: "estimate_not_saved" });
+    // an estimate that is on the server already opens itself
+    expect(rejectedOf({ id: "ob-3", op: { ...save, base: { rowVersion: 2 } } as never, tries: 4 } as never, "refused", at, null, undefined)).toMatchObject({ href: "/estimate/e-1", labelKey: "est.rej.editsNotSaved" });
+    // the property deleted meanwhile (t26): what was typed is kept too
+    expect(rejectedOf({ id: "ob-4", op: save, tries: 4 } as never, "refused", at, null, "property_deleted")?.estimateEdit?.doc).toEqual(doc);
+  });
+  describe("#5152: where the copy goes", () => {
+    const edit = { customerId: "A", propertyId: "pA", leadId: "L" };
+    const c = (id: string, x: object = {}) => ({ id, name: `Client ${id}`, status: "active", ...x });
+    const db = (x: object) => ({ customers: [c("A"), c("B")], properties: [], leads: [{ id: "L" }], ...x }) as never;
+    it("its own client and address when both are there; the address is told", () => {
+      expect(copyPlaceOf(db({ properties: [{ id: "p0", customerId: "A", address: "1 Main St", city: "Reno, NV" }, { id: "pA", customerId: "A", address: "1 Main St", city: "Reno, NV" }] }), edit)).toEqual({ customerId: "A", propertyId: "pA", name: "Client A", address: "1 Main St, Reno" });
+    });
+    it("the lead is another client's: only to him; he is «не обслуживаем» or has no address — nowhere, never back to the first one", () => {
+      const both = [{ id: "pA", customerId: "A", address: "1 Main St", city: "Reno, NV" }, { id: "p1", customerId: "B", address: "1 Main St", city: "Reno, NV" }];
+      const leads = [{ id: "L", customerId: "B" }];
+      expect(copyPlaceOf(db({ properties: both, leads }), edit)).toMatchObject({ customerId: "B", propertyId: "p1" });
+      expect(copyPlaceOf(db({ properties: [both[0]], leads }), edit)).toBeNull();
+      expect(copyPlaceOf(db({ customers: [c("A"), c("B", { status: "do_not_service" })], properties: both, leads }), edit)).toBeNull();
+    });
+    it("the address was never made: the client the lead has now, at the lead's address", () => {
+      expect(copyPlaceOf(db({ properties: [{ id: "p1", customerId: "B", address: "1 Main St", city: "Reno, NV" }, { id: "p2", customerId: "B", address: "1 Main St", city: "Reno, NV" }], leads: [{ id: "L", customerId: "B", propertyId: "p2" }] }), edit)).toMatchObject({ customerId: "B", propertyId: "p2" });
+    });
+    it("the lead has no client: the edits' client at his first address; merged — the card that is kept", () => {
+      expect(copyPlaceOf(db({ properties: [{ id: "p1", customerId: "A", address: "1 Main St", city: "Reno, NV" }] }), edit)).toMatchObject({ customerId: "A", propertyId: "p1" });
+      expect(copyPlaceOf(db({ customers: [c("A", { mergedIntoId: "B" }), c("B")], properties: [{ id: "p1", customerId: "B", address: "1 Main St", city: "Reno, NV" }] }), edit)).toMatchObject({ customerId: "B", propertyId: "p1" });
+    });
+    it("no address, no client, «не обслуживаем» — nowhere: the card keeps the edits", () => {
+      expect(copyPlaceOf(db({}), edit)).toBeNull();
+      expect(copyPlaceOf(db({ customers: [] }), edit)).toBeNull();
+      expect(copyPlaceOf(db({ customers: [c("A", { status: "do_not_service" })], properties: [{ id: "pA", customerId: "A", address: "1 Main St", city: "Reno, NV" }] }), edit)).toBeNull();
+    });
   });
   it("the copy: new ids for options and lines, costs back on their lines, everything else the same", () => {
     const rej = rejectedOf({ id: "ob-1", op: save, tries: 4 } as never, "refused", at, null, "estimate_signed_meanwhile")!;
