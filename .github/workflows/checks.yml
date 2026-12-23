@@ -409,7 +409,8 @@ jobs:
   numbers:
     name: Unique numbers (migrations, e2e, T)
     needs: [pause, changes]
-    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request' && needs.changes.outputs.lane != 'view'
+    # a look-only PR too: the picture guard below must see it; only the numbers step is skipped there
+    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -420,6 +421,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Numbers the PR adds are its own
+        if: needs.changes.outputs.lane != 'view'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
