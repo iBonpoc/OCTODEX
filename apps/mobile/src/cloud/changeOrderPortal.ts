@@ -53,6 +53,8 @@ export interface PortalJobTotalRaw {
   creditNotesCents: number;
   /** #5139: what is left of them for the client; absent — not known (an older server): the page does not say it */
   creditNotesLeftCents?: number;
+  /** «в следующий счёт» is chosen for all of what is left */
+  creditNotesLeftNext?: boolean;
   /** this change order's own invoice (Ф4/Ф5), its number */
   billedInvoiceNumber?: string;
   /** the company's day (YYYY-MM-DD): an invoice's «overdue» on an anonymous page is the company's, not the browser's */
@@ -170,6 +172,7 @@ export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"
       invoices,
       creditNotesCents: whole(r.credit_notes_cents) ? r.credit_notes_cents : 0,
       ...(whole(r.credit_notes_left_cents) && r.credit_notes_left_cents >= 0 ? { creditNotesLeftCents: r.credit_notes_left_cents } : {}),
+      ...(r.credit_notes_left_next === true ? { creditNotesLeftNext: true } : {}),
       billedInvoiceNumber: str(r.billed_invoice_number),
       ...(typeof r.company_today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.company_today) ? { companyToday: r.company_today } : {}),
     },
@@ -272,6 +275,7 @@ function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): Portal
     })),
     creditNotesCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map((n) => n.amountCents)),
     creditNotesLeftCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map(creditLeft)),
+    ...(((l) => l.length > 0 && l.every((n) => n.autoCredit))((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).filter((n) => creditLeft(n) > 0)) ? { creditNotesLeftNext: true } : {}),
     ...(billed ? { billedInvoiceNumber: billed } : {}),
   };
 }

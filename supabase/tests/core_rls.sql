@@ -25525,8 +25525,8 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'credit_notes_left_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its seven keys');
+              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'credit_notes_left_cents', 'credit_notes_left_next', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its nine keys');
 -- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
 select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
   'T4918 company_today is the company''s day');
@@ -27296,6 +27296,12 @@ select tst.ok((public.portal_change_order(:'t5139_tok') -> 'job_total' ->> 'cred
 reset role;
 -- the estimate's page: one sum, only for a signed estimate of a live job
 select tst.set_token(tst.co_id('739', '51'), 'tok_t5139_0123456789abcdef');
+select tst.ok((:'t5139_jt'::jsonb ->> 'credit_notes_left_next')::boolean = false, 'T5139 … and waits for the choice');
+update public.credit_notes set auto_credit = true where id = :'t5139_cn';
+set role anon;
+select tst.ok((public.portal_change_order(:'t5139_tok') -> 'job_total' ->> 'credit_notes_left_next')::boolean, 'T5139 «в следующий счёт» chosen: said so');
+select tst.ok(public.portal_estimate('tok_t5139_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T5139 not signed yet: no sum of the notes');
+reset role;
 -- signed (the signing itself is not what is checked here)
 set session_replication_role = replica;
 update public.estimates set status = 'approved' where id = tst.co_id('739', '51');
@@ -27305,7 +27311,15 @@ select public.portal_estimate('tok_t5139_0123456789abcdef') as t5139_e \gset
 reset role;
 select tst.ok(:'t5139_e'::jsonb ->> 'status' = 'approved' and :'t5139_e'::jsonb -> 'credit_notes_total' = to_jsonb(30000), 'T5139 the estimate''s page: Σ the job''s credit notes, whole cents');
 select tst.ok(position('CN-' in :'t5139_e') = 0 and position(:'t5139_cn' in :'t5139_e') = 0, 'T5139 … no number and no id of a note');
-select tst.server(format($q$update public.jobs set deleted_at = now() where id = %L$q$, tst.co_id('739', '31')));
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('739', '31');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_estimate('tok_t5139_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T5139 a cancelled job: none');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'scheduled', deleted_at = now() where id = tst.co_id('739', '31');
+set session_replication_role = origin;
 set role anon;
 select tst.ok(public.portal_estimate('tok_t5139_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T5139 a deleted job: none');
 reset role;

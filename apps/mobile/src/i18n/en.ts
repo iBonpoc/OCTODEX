@@ -6284,6 +6284,8 @@ export const en: Dict = {
   "c5093.then.office": "Refund the credit to the client or apply it to an invoice",
   "c5093.earlier.client": "Credit due to you for earlier extra work",
   "c5093.earlier.office": "Due for earlier extra work",
+  "c5093.earlierNext.client": "Earlier extra work: will be applied to the next invoice",
+  "c5093.earlierNext.office": "Earlier extra work: will be applied to the next invoice",
   "c5093.due.office": "Due for this extra work",
   "c5093.due.officeIf": "Due for this extra work, if approved",
   "c5093.due.client": "Credit due to you for this extra work",

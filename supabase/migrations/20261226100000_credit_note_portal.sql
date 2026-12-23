@@ -7,6 +7,10 @@
 -- Sums, rights and the rule of what is left do not change. Rule 16: additions only.
 -- rule16: a column with a default and new keys of an answer; older phones and pages read as before
 
+-- first of all: no refund changes while the notes are filled in (the order of t45_credit_refund — the refund, then the note), else one that
+-- settles right now could stay «on its way»
+do $$ begin lock table public.refunds in share row exclusive mode; end $$;
+
 alter table public.credit_notes add column refund_pending_cents bigint not null default 0;
 alter table public.credit_notes add constraint credit_notes_refund_pending_check
   check (refund_pending_cents >= 0 and refund_pending_cents <= refunded_cents);
@@ -138,6 +142,11 @@ begin
                                            join public.change_orders x on x.id = n.change_order_id and x.company_id = n.company_id
                                           where x.job_id = j.id and n.company_id = co.company_id and x.id <> co.id
                                             and x.status = 'approved' and x.deleted_at is null), 0),
+    -- … and «в следующий счёт» is chosen for all of what is left
+    'credit_notes_left_next', coalesce((select bool_and(n.auto_credit) from public.credit_notes n
+                                          join public.change_orders x on x.id = n.change_order_id and x.company_id = n.company_id
+                                         where x.job_id = j.id and n.company_id = co.company_id and x.id <> co.id and n.status = 'open'
+                                           and x.status = 'approved' and x.deleted_at is null), false),
     -- this change order's own invoice («a separate invoice INV-…»): its number while it stands (not void, not deleted)
     'billed_invoice_number', (select nullif(b.number, '') from public.invoices b
                                where b.id = co.billed_invoice_id and b.company_id = co.company_id

@@ -19,7 +19,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { creditDueKey, creditRows, creditThen, payWayText, showsPay } from "./jobTotal";
+import { creditDueKey, creditRows, creditThen, earlierDueKey, earlierWaits, payWayText, showsPay } from "./jobTotal";
 import { creditText } from "@/features/contractKind";
 import { refundLines } from "@/features/payments/creditNote";
 import { portalJobTotal } from "./portalJobTotal";
@@ -238,7 +238,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                 {jobTotal.pay.earlierDueCents > 0 ? (
                   <View testID="cop-job-due-earlier">
                     <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                      <T v="body" w="semibold" style={{ flex: 1 }}>{t("c5093.earlier.client")}</T>
+                      <T v="body" w="semibold" style={{ flex: 1 }}>{t(earlierDueKey(jobTotal.pay, "client"))}</T>
                       <T v="body" w="semibold" tabular>{money(jobTotal.pay.earlierDueCents)}</T>
                     </RowView>
                   </View>
@@ -247,7 +247,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
             ) : null}
           </Card>
           {/* what becomes of the credit; its own card below says it once it is there */}
-          {creditThen(jobTotal) && !memoBelow ? (
+          {creditThen(jobTotal) && (!memoBelow || earlierWaits(jobTotal)) ? (
             <View testID="cop-job-credit-then">
               <T v="caption" tone="mut">{t("c5093.then.client")}</T>
             </View>

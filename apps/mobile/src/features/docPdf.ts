@@ -10,7 +10,7 @@ import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, creditText, creditWord, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, earlierDueKey, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { refundLines } from "@/features/payments/creditNote";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -306,7 +306,7 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
       `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>` +
       (v.pay.creditDueCents > 0 ? `<div class="b">${esc(v.pay.earlierCredit || v.pay.next ? `${t(creditDueKey({ pending: v.pending, pay: v.pay }, "client"))} ${money(v.pay.creditDueCents)}` : t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>` : "") +
       // #5139: what is left of the earlier change orders' notes, apart from this one's
-      (v.pay.earlierDueCents > 0 ? `<div class="b">${esc(`${t("c5093.earlier.client")} ${money(v.pay.earlierDueCents)}`)}</div>` : "") +
+      (v.pay.earlierDueCents > 0 ? `<div class="b">${esc(`${t(earlierDueKey(v.pay, "client"))} ${money(v.pay.earlierDueCents)}`)}</div>` : "") +
       (creditThen(v) ? `<div class="s">${esc(t("c5093.then.client"))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
@@ -451,7 +451,7 @@ export function creditNoteMessage(n: CreditNote, company: PortalData["company"],
       number: n.number,
       amount: docMoney(n.amountCents),
       // «Возвращено $30.00, возврат в пути $120.00»; none — «Возврат $0.00»
-      refund: (refundLines(n).length ? refundLines(n) : [{ word: "cn.doc.refunded" as const, cents: 0 }]).map((x) => `${t(x.word)} ${docMoney(x.cents)}`).join(", "),
+      refund: (refundLines(n).length ? refundLines(n) : [{ word: "cn.doc.refunded" as const, cents: 0 }]).map((x, k) => `${k ? t(x.word).replace(/^./, (c) => c.toLowerCase()) : t(x.word)} ${docMoney(x.cents)}`).join(", "),
       applied: docMoney(n.appliedCents),
       left: docMoney(left),
     }),

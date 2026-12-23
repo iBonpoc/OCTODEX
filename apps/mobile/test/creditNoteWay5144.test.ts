@@ -13,7 +13,8 @@ import { companyForPortal } from "../src/cloud/portal";
 import { withRefundsOnWay } from "../src/cloud/repo";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrder, CreditNote, DB, Invoice } from "../src/data/types";
-import { changeOrderJobTotal } from "../src/features/changeOrder/jobTotal";
+import { owedByJob } from "../src/features/client/nextStep";
+import { changeOrderJobTotal, creditThen, earlierDueKey } from "../src/features/changeOrder/jobTotal";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { changeOrderHtml, creditNoteHtml, creditNoteMessage } from "../src/features/docPdf";
 import { refundLines } from "../src/features/payments/creditNote";
@@ -45,7 +46,8 @@ describe("unit:creditNoteWay5144 — a refund by a credit note", () => {
       expect(text).toMatch(new RegExp(`${way}\\|+\\$120\\.00`));
       const sms = creditNoteMessage(n, co, lang).text;
       expect(sms).toContain(`${done} $30.00`);
-      expect(sms).toContain(`${way} $120.00`);
+      // one sentence: the second part goes on in lower case
+      expect(sms).toContain(`, ${way[0]!.toLowerCase()}${way.slice(1)} $120.00`);
     }
     expect(creditNoteMessage(note({ refundedCents: 0, refundPendingCents: 0 }), co, "ru").text).toContain("Возврат $0.00");
   });
@@ -89,6 +91,29 @@ describe("unit:creditNoteWay5144 — what is left of the earlier notes (#5139)",
     db.creditNotes = [];
     expect(changeOrderJobTotal(db, co, t)!.pay).toMatchObject({ creditDueCents: 10_000, earlierDueCents: 30_000 });
   });
+  it("«в следующий счёт» chosen for every earlier note — that is said, not «owed»; one still waits — owed", () => {
+    const { db, co } = world();
+    db.creditNotes![0]!.autoCredit = true;
+    db.jobs.find((j) => j.id === co.jobId)!.amountCents = 60_000;
+    const v = changeOrderJobTotal(db, co, t)!;
+    expect(v.pay).toMatchObject({ earlierDueCents: 15_000, earlierNext: true });
+    expect([earlierDueKey(v.pay!, "client"), earlierDueKey(v.pay!, "office")]).toEqual(["c5093.earlierNext.client", "c5093.earlierNext.office"]);
+    expect(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "ru" })).toContain("По прежним доп. работам будет зачтено в следующий счёт $150.00");
+    db.creditNotes = [...db.creditNotes!, note({ id: "n0", jobId: co.jobId, changeOrderId: "c0", refundedCents: 0, amountCents: 1_000 })];
+    expect(changeOrderJobTotal(db, co, t)!.pay).toMatchObject({ earlierDueCents: 16_000, earlierNext: false });
+  });
+  it("its own + the earlier ones = what the job says the client is owed", () => {
+    const { db, co } = world();
+    const pay = changeOrderJobTotal(db, co, t)!.pay!;
+    expect(pay.creditDueCents + pay.earlierDueCents).toBe(owedByJob(db, db.jobs.find((j) => j.id === co.jobId)!).cents);
+  });
+  it("its own note is used up, the earlier one waits, something is left to pay — what becomes of the credit is still said", () => {
+    const base = { paidCents: 0, creditCents: 0, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, earlierDueCents: 15_000, earlierNext: false, next: false };
+    const v = (x: object) => ({ rows: [], pending: false, way: null, pay: { ...base, ...x } });
+    expect(creditThen(v({}))).toBe(true);
+    expect(creditThen(v({ earlierNext: true }))).toBe(false);
+    expect(creditThen(v({ leftCents: 0 }))).toBe(false);
+  });
   it("the PDF says it in the client's language", () => {
     const { db, co } = world();
     const c = companyForPortal(db, "Acme");
@@ -106,6 +131,7 @@ describe("unit:creditNoteWay5144 — what is left of the earlier notes (#5139)",
     })!;
     const pay = (x: object) => portalJobTotal(raw(x), t)!.pay!;
     expect(pay({ credit_notes_left_cents: 15_000 })).toMatchObject({ creditDueCents: 10_000, earlierDueCents: 15_000, creditCents: -40_000, leftCents: 0 });
+    expect(pay({ credit_notes_left_cents: 15_000, credit_notes_left_next: true })).toMatchObject({ earlierDueCents: 15_000, earlierNext: true });
     expect(pay({}).earlierDueCents).toBe(0);
     expect(pay({ credit_notes_left_cents: "junk" }).earlierDueCents).toBe(0);
     expect(pay({ credit_notes_left_cents: 99_000 }).earlierDueCents).toBe(30_000);

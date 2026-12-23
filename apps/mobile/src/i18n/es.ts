@@ -6284,6 +6284,8 @@ export const es: Dict = {
   "c5093.then.office": "Reembolse el crédito al cliente o aplíquelo a una factura",
   "c5093.earlier.client": "Crédito a su favor por trabajos adicionales anteriores",
   "c5093.earlier.office": "Al cliente por trabajos adicionales anteriores",
+  "c5093.earlierNext.client": "Trabajos adicionales anteriores: se aplicará a la próxima factura",
+  "c5093.earlierNext.office": "Trabajos adicionales anteriores: se aplicará a la próxima factura",
   "c5093.due.office": "Al cliente por este trabajo",
   "c5093.due.officeIf": "Al cliente por este trabajo, si lo aprueban",
   "c5093.due.client": "Crédito a su favor por este trabajo adicional",
