@@ -95,7 +95,7 @@ const hitZones = async (h) => {
   await h.go("/client/edit?id=c1");
   await p.locator("input").locator("visible=true").first().fill("Sarah-Alexandra Montgomery-Vandenberghe Thompson");
   await tid("client-save").click();
-  await tid("client-now").waitFor({ timeout: 8000 });
+  await tid("client-sum").waitFor({ timeout: 8000 });
   const head = p.getByTestId("screen-head-big").locator("visible=true").first();
   await head.getByText(/Montgomery/).first().waitFor({ timeout: 8000 });
   // the title measures the new name a few frames later and the marks move with it: measure until they stand (poll, not a pause)
@@ -131,7 +131,7 @@ exports.run = async (h) => {
   const help = p.getByRole("button", { name: "Справка: Sarah Mitchell", exact: true }).locator("visible=true");
 
   await h.go("/client/c1");
-  await tid("client-now").waitFor({ timeout: 8000 });
+  await tid("client-sum").waitFor({ timeout: 8000 });
   await help.first().waitFor({ timeout: 5000 });
   h.expect((await help.count()) === 1, `С1: one «?» (${await help.count()})`);
   const q = await help.first().boundingBox();
@@ -150,7 +150,8 @@ exports.run = async (h) => {
 
   if (h.layout.width < 820) {
     const tag = await tid("client-screen-subtitle").boundingBox();
-    const card = await tid("client-now").boundingBox();
+    // the card is the padded box around the sum's own testID
+    const card = await tid("client-sum").locator("..").boundingBox();
     const gap = card.y - (tag.y + tag.height);
     h.expect(gap <= 17, `С3: one gap between the tag's line and the first card (${Math.round(gap)})`);
   }

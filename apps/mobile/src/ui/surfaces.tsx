@@ -936,7 +936,9 @@ export function Screen({
       state={kind === "editor" ? (head?.kind === "editor" && head.state ? head.state : subtitle) : undefined}
       stateStatus={head?.kind === "editor" ? head.stateStatus : undefined}
       chevron={
-        objHead?.expand
+        objHead?.expand?.sheet
+          ? { open: false, label: objHead.expand.expandLabel, onPress: () => objHead.expand!.onToggle(true) }
+          : objHead?.expand
           ? {
               open: panelOpen,
               label: panelOpen ? objHead.expand.collapseLabel : objHead.expand.expandLabel,

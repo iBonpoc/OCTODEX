@@ -1,6 +1,6 @@
 /**
  * e2e 5093 — «сумма · оплачено · кредит · остаток» of a job after a credit note is the same everywhere (spec 82 §15.9а), every view, by testID,
- * on demo j1 / c1: the job's head, the client's «Сейчас», the job's statement, the change order and the client's page of it.
+ * on demo j1 / c1: the job's head, the client's money card, the job's statement, the change order and the client's page of it.
  * - its own note (С23): $3,300.00, paid $3,000.00, a credit note of $500.00 waits — «Кредит выдан +$500», left $800, the client is owed $500;
  * - another job's note (С26): $2,500.00 paid by money, $500.00 by a credit of another job — «Кредит зачтён −$500», left $400.
  */
@@ -72,12 +72,13 @@ exports.run = async (h) => {
 
     // the client's «Сейчас»: four figures, two by two on the phone, one row from 820
     await h.go("/client/c1");
-    has(await flat("client-now-trio"), [`Смета + доп. ${c.sum}`, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`, `Остаток ${c.left}`], `${c.which}, the client card`);
-    const y = async (word) => (await tid("client-now-trio").getByText(word, { exact: true }).first().boundingBox()).y;
-    h.expect((Math.abs((await y("Оплачено")) - (await y("Остаток"))) < 2) === (h.layout.width >= 820), `${c.which}: one row from 820, two on the phone`);
-    if (own) has(await flat("client-now-trio-line"), ["Клиенту причитается", "$500"], "own, the client card");
-    else h.expect((await p.getByTestId("client-now-trio-line").count()) === 0, "other: nothing owed on the client card");
-    await whole("client-now-trio", `${c.which}, the client card`);
+    // #5105: on the client card these are one card — the figure «осталось получить», the rest at its right, what is owed under it
+    has(await flat("client-sum-aside"), [`Смета + доп. ${c.sum}`, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`], `${c.which}, the client card`);
+    has(await flat("client-sum-figure"), [c.left], `${c.which}, the client card`);
+    const card = await flat("client-sum");
+    if (own) has(card, ["Клиенту причитается $500"], "own, the client card");
+    else h.expect(!/клиенту/i.test(card), `other: nothing owed on the client card (${card})`);
+    await whole("client-sum", `${c.which}, the client card`);
     await h.shot(`${c.which}-client`);
 
     // the change order: the office's card, then the client's page in the client's language
@@ -128,6 +129,28 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   has(await flat("job-now"), ["$100.49", "Оплачено $100.50", "Переплата клиента +$1.49", "Остаток $1.48", "Клиенту причитается $1.49"], "cents, the head");
   await h.shot("cents-head");
+
+  // #5122 (money review): the job is paid off, the client owes on another invoice — the card turns to «К оплате» and still says
+  // what the client is owed; a due invoice of a deal this person does not see is «—», never a sum
+  const d = seeded(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), "own");
+  d.db.jobs = d.db.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: 280000, moneyHidden: false } : j));
+  d.db.invoices = d.db.invoices.map((i) => (i.id === "i5" ? { ...i, totalCents: 330000, paidCents: 330000 } : i));
+  d.db.payments = d.db.payments.map((x) => (x.id === "pay5" ? { ...x, amountCents: 330000 } : x));
+  const i5 = d.db.invoices.find((i) => i.id === "i5");
+  d.db.invoices.push({ ...i5, id: "i-5122", number: "INV-5122", jobId: undefined, estimateId: undefined, totalCents: 20000, paidCents: 0, creditedCents: 0, dueDate: "2099-01-01", status: "sent" });
+  await h.seed(KEY, d);
+  await h.go("/client/c1");
+  has(await flat("client-sum-figure"), ["$200"], "paid off job, another invoice due");
+  has(await flat("client-sum"), ["К оплате", "Клиенту причитается $500"], "paid off job, another invoice due");
+  await h.shot("due-owed-client");
+  d.db.invoices = d.db.invoices.map((i) => (i.id === "i-5122" ? { ...i, jobId: "j8" } : i));
+  d.db.jobs = d.db.jobs.map((j) => (j.id === "j8" ? { ...j, moneyHidden: true } : j));
+  await h.seed(KEY, d);
+  await h.seed("octo.role.v1", "sales");
+  await h.go("/client/c1");
+  const hiddenDue = await flat("client-sum");
+  h.expect(hiddenDue.includes("—") && !hiddenDue.includes("$200"), `the due invoice of another's deal: no sum (${hiddenDue})`);
+  await h.seed("octo.role.v1", "director");
 
   // the rights: the tech reads no credit notes — no statement on the approved estimate; another person's deal — no job money by a change order
   await h.seed("octo.role.v1", "tech");
