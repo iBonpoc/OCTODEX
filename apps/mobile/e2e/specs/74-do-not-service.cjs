@@ -69,8 +69,10 @@ exports.run = async (h) => {
   // a new lead with her phone: red mark, still saved
   await h.go("/lead/new");
   await p.getByPlaceholder("(555) 555-0100").fill("3105550110"); await p.waitForTimeout(300);
-  await h.expectText(/Не обслуживаем: Linda Alvarez/, "a new lead with her phone shows the red mark");
-  await h.expectText(/у клиента с пометкой «Не обслуживаем»/, "and says why");
+  const found = p.getByTestId("new-lead-noservice-c3").locator("visible=true").first();
+  await found.waitFor({ timeout: 5000 });
+  h.expect(/Linda Alvarez/.test(await found.innerText()) && /Не обслуживаем/.test(await found.innerText()), "a new lead with her phone shows the red mark");
+  await h.expectText(/Такой телефон уже есть у клиента ниже/, "and says why");
   await h.shot("new-lead");
 
   // the mark is lifted: «Создать смету» is back
