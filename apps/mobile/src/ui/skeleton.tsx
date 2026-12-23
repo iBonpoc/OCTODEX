@@ -68,8 +68,8 @@ export function Arrive({ phase, say, fill, children }: { phase: SkeletonPhase | 
   );
 }
 
-/** the shape of what is coming: `list` — a group's title and its records of three lines (clients, leads, payments); `overview` —
- *  «Главная» of the office and of the technician and a client's card: a low «Дальше» and ONE block of one record (`columns` — the
+/** the shape of what is coming: `list` — records of three lines (clients, leads, payments); `overview` —
+ *  «Главная» of the office and of the technician and a client's card: a low «Дальше» and ONE block of one record of one line (`columns` — the
  *  desktop of the office: they stand in the left column, the crews' column stays empty); `page` — a block and its rows (a page from
  *  the server) */
 export type SkeletonShape = "list" | "overview" | "page";
@@ -90,11 +90,12 @@ export function Skeleton({ shape, label, columns, testID = "skeleton" }: { shape
     <View testID={testID} accessible accessibilityRole="progressbar" accessibilityLabel={label} aria-busy>
       <Animated.View testID={`${testID}-pulse`} style={[{ gap: rhythm.blockGap }, pulse]}>
         {shape === "list" ? (
-          <Group testID={`${testID}-group`}>
+          // no title bar: not every list has groups («Клиенты → Все» starts with a record) — a title only pushes the records down
+          <View testID={`${testID}-group`} style={{ gap: rhythm.cardGap }}>
             {[0, 1, 2, 3, 4].map((i) => (
               <Row key={i} lead="avatar" lines={3} testID={`${testID}-row`} />
             ))}
-          </Group>
+          </View>
         ) : shape === "page" ? (
           <>
             <Card>
@@ -122,7 +123,7 @@ function Overview({ columns, testID }: { columns?: boolean; testID: string }) {
     <>
       <Next testID={`${testID}-next`} />
       <Group testID={`${testID}-block`}>
-        <Row testID={`${testID}-row`} />
+        <Row lines={1} testID={`${testID}-row`} />
       </Group>
     </>
   );
@@ -178,14 +179,14 @@ function Next({ testID }: { testID: string }) {
 }
 
 /** the geometry of a `GroupRow`: the initials, the name and one or two lines under it */
-function Cells({ lead, lines = 2 }: { lead?: "avatar"; lines?: 2 | 3 }) {
+function Cells({ lead, lines = 2 }: { lead?: "avatar"; lines?: 1 | 2 | 3 }) {
   const { c } = useTheme();
   return (
-    <RowView gap={space[3]} style={{ minHeight: component.listRow.h, paddingHorizontal: space[4], paddingVertical: space[2] }}>
+    <RowView gap={space[3]} style={{ minHeight: lines === 1 ? component.rowCompact : component.listRow.h, paddingHorizontal: space[4], paddingVertical: space[2] }}>
       {lead === "avatar" ? <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.round.avatar, backgroundColor: c.surf2 }} /> : null}
       <View style={{ flex: 1 }}>
         <Line v="body" w="55%" />
-        <Line v="caption" w="75%" />
+        {lines > 1 ? <Line v="caption" w="75%" /> : null}
         {lines === 3 ? <Line v="caption" w="60%" /> : null}
       </View>
     </RowView>
@@ -193,7 +194,7 @@ function Cells({ lead, lines = 2 }: { lead?: "avatar"; lines?: 2 | 3 }) {
 }
 
 /** a record in its own frame */
-function Row({ testID, ...cells }: { lead?: "avatar"; lines?: 2 | 3; testID?: string }) {
+function Row({ testID, ...cells }: { lead?: "avatar"; lines?: 1 | 2 | 3; testID?: string }) {
   return (
     <View testID={testID}>
       <Card record style={{ padding: 0, gap: 0 }}>
