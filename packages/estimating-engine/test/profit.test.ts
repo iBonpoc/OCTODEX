@@ -97,6 +97,16 @@ describe("optionProfit: lines without a price, with a minus, being typed", () =>
     // a price below zero: a percent of it would show a loss as a plus
     expect([r.unsectioned.marginPct, r.unsectioned.markupPct]).toEqual([null, null]);
   });
+  it("a discount row with no cost costs $0: $1000 (cost $600) and −$200 → profit $200, 25.0%, 2 of 2", () => {
+    const o = option([line({ id: "a", unitPriceCents: 100000, unitCostCents: 60000, sectionId: "s" }), line({ id: "m", unitPriceCents: -20000 })], [{ id: "s" }]);
+    const r = optionProfit(o, settings());
+    expect(r.total).toEqual({ netCents: 80000, costCents: 60000, profitCents: 20000, marginPct: "25.0", markupPct: "33.3", known: 2, counted: 2 });
+    expectSums(r, ["s"]);
+  });
+  it("a discount row alone is no figure: with no other cost known there is nothing to show, not a loss of $200", () => {
+    const o = option([line({ id: "a", unitPriceCents: 100000 }), line({ id: "m", unitPriceCents: -20000 })]);
+    expect(optionProfit(o, settings()).total).toEqual({ netCents: 0, costCents: 0, profitCents: 0, marginPct: null, markupPct: null, known: 0, counted: 2 });
+  });
   it("a quantity still being typed: the line is not known, the rest is counted, no error", () => {
     const a = line({ id: "a", unitCostCents: 6000 });
     const want = optionProfit(option([a]), settings({ discount: pct("0.1") })).total;

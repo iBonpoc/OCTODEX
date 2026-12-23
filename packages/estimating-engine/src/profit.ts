@@ -42,6 +42,9 @@ function qtyOf(l: CustomLine): string | null {
  *  alone would show a false loss; one hidden from the client at $0 is an expense on purpose. */
 const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents) && (l.unitPriceCents !== 0 || l.clientVisible === false);
 
+/** A discount row: a price below zero with no cost of its own — it takes from the price and costs $0 (the decision of #5156) */
+const isDiscountRow = (l: CustomLine): boolean => l.unitCostCents === undefined && l.unitPriceCents < 0;
+
 /** The discount over the lines by their totals, in whole cents: the leftover cents go by the largest remainder, in order when equal. */
 function shareDiscount(discount: number, totals: number[], subtotal: number): number[] {
   if (discount === 0 || subtotal === 0) return totals.map(() => 0);
@@ -94,6 +97,8 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
   const t = computeCustomOption({ ...o, lines: typed }, s);
   const discounts = shareDiscount(t.discount, t.lineTotals, t.subtotal);
 
+  // discount rows count beside a line whose cost is known; alone they would show a loss made of the discount itself
+  const some = typed.some(isKnown);
   const secs = new Map(countedSections(o).map((x) => [x.id, x]));
   const sums = new Map([...secs.keys()].map((id) => [id, zero()]));
   const total = zero();
@@ -101,7 +106,7 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
   let i = 0; // the place among `typed`, the order of t.lineTotals
   for (const { line, qty } of counted) {
     const at = qty === null ? -1 : i++;
-    const known = at >= 0 && isKnown(line);
+    const known = at >= 0 && (isKnown(line) || (some && isDiscountRow(line)));
     const sec = sectionIdOk(line.sectionId) ? secs.get(line.sectionId) : undefined;
     const into = [total, sec ? sums.get(sec.id)! : unsectioned];
     if (sec && isSubsection(sec)) into.push(sums.get(sec.parentId!)!);
