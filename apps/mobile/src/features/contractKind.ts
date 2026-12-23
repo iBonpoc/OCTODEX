@@ -27,6 +27,10 @@ export function contractToInvoiceCents(d: Pick<DB, "invoices"> & Pick<Partial<DB
 export const jobCreditCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
   sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.amountCents));
 
+/** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
+export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
+  sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.taxCents));
+
 /**
  * review of #2061: what kind the rest of the contract is issued as — a final, unless the job already has a live one
  * (the server keeps one final per job: invoices_one_deposit_final_idx, and refuses a second) → then a progress invoice,
