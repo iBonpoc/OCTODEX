@@ -11,7 +11,7 @@ vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { invoiceHtml } from "../src/features/docPdf";
 import { companyForPortal } from "../src/cloud/portal";
 import { makeSeed } from "../src/data/seed";
-import type { ChangeOrder, DB, Invoice } from "../src/data/types";
+import type { ChangeOrder, CreditNote, DB, Invoice } from "../src/data/types";
 
 /** a job of $1,200.00 by its estimate, a final of $1,080.00 sent 01.12 (deposit $120.00 paid); change order №1 +$450.00 */
 function world(approvedAt: string, billed?: string): { db: DB; fin: Invoice } {
@@ -72,5 +72,56 @@ describe("unit:invoicePdfParts", () => {
     expect(h).not.toContain("Change order");
     const { db: db2 } = world("2026-12-02T18:00:00.000Z");
     expect(invoiceHtml(db2, db2.invoices[0]!, company(db2), { lang: "en" })).not.toContain("Change order");
+  });
+});
+
+/** #5140 (spec 82 §15.9а): the credit notes bill the job back, so the rest of the job is billed again — the final's rows must say it */
+describe("unit:invoicePdfParts — #5140: a final after a credit note adds up", () => {
+  const CO = { jobId: "", lines: [], taxCents: 0, status: "approved" as const, approvalMethod: "manual" as const };
+  /** $3,800 by the estimate, −$500 by change order №1 → $3,300; $3,000 billed and paid; the note of $500 → the final $800 */
+  const after = (o: { note?: Partial<CreditNote> | null; more?: Invoice[]; final?: Partial<Invoice>; co?: boolean } = {}) => {
+    const db = makeSeed();
+    const job = db.jobs.find((j) => j.estimateId && j.customerId)!;
+    job.amountCents = 330_000;
+    const inv = (x: Partial<Invoice>): Invoice => ({ id: "x", customerId: job.customerId!, jobId: job.id, kind: "progress", totalCents: 300_000, paidCents: 0, dueDate: "2026-12-15", sentAt: "2026-11-01T18:00:00.000Z", ...x }) as Invoice;
+    const fin = inv({ id: "fin", kind: "final", number: "INV-0009", totalCents: 80_000, sentAt: "2026-12-01T18:00:00.000Z", ...o.final });
+    db.invoices = [inv({ id: "p1", number: "INV-0001", paidCents: 300_000 }), ...(o.more ?? []).map((x) => inv(x)), fin];
+    db.changeOrders = o.co === false ? [] : [{ ...CO, jobId: job.id, id: "c1", seq: 1, number: "CO-0001", amountCents: -50_000, approvedAt: "2026-11-20T18:00:00.000Z" } as ChangeOrder];
+    db.creditNotes = o.note === null ? [] : [{ id: "n1", number: "CN-0001", customerId: job.customerId!, jobId: job.id, changeOrderId: "c1", amountCents: 50_000, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "2026-11-20T18:00:00.000Z", ...o.note } as CreditNote];
+    return { db, fin };
+  };
+  /** the sums of the work table: after the job's sum every row is added; the last one is the invoice's total */
+  const table = (h: string) => {
+    const work = h.slice(0, h.indexOf("Invoice total") + 200);
+    const rows = [...work.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map((m) => m[1]!.replace(/<[^>]+>/g, "|"));
+    const cents = (r: string) => {
+      const m = r.match(/([−+]?)\$([\d,]+\.\d\d)/);
+      return m ? (m[1] === "−" ? -1 : 1) * Math.round(Number(m[2]!.replace(/,/g, "")) * 100) : NaN;
+    };
+    const from = rows.findIndex((r) => /\$3,300\.00/.test(r));
+    const to = rows.findIndex((r) => /Invoice total/.test(r));
+    return { sum: rows.slice(from, to).reduce((n, r) => n + cents(r), 0), total: cents(rows[to]!) };
+  };
+  it("$3,300 − INV $3,000 + the credit $500 = $800; in the client's words and language", () => {
+    const { db, fin } = after();
+    const h = invoiceHtml(db, fin, company(db), { lang: "en" });
+    expect(table(h)).toEqual({ sum: 80_000, total: 80_000 });
+    expect(h).toMatch(/Credit issued.*?\+\$500\.00/s);
+    expect(invoiceHtml(db, fin, company(db), { lang: "ru" })).toMatch(/Ваша переплата.*?\+\$500\.00/s);
+    expect(invoiceHtml(db, fin, company(db), { lang: "es" })).toMatch(/Crédito emitido.*?\+\$500\.00/s);
+  });
+  it("one «Job total» line instead of the parts — it adds up too", () => {
+    const { db, fin } = after({ co: false });
+    expect(table(invoiceHtml(db, fin, company(db), { lang: "en" }))).toEqual({ sum: 80_000, total: 80_000 });
+  });
+  it("the credit put on another invoice of this job: that invoice is taken off, the credit added — $300", () => {
+    const { db, fin } = after({ note: { appliedCents: 50_000, status: "closed" }, more: [{ id: "p2", number: "INV-0002", totalCents: 50_000, paidCents: 50_000, creditedCents: 50_000 } as Invoice], final: { totalCents: 30_000 } });
+    expect(table(invoiceHtml(db, fin, company(db), { lang: "en" }))).toEqual({ sum: 30_000, total: 30_000 });
+  });
+  it("no credit note, or a progress invoice — no such line", () => {
+    const none = after({ note: null, final: { totalCents: 30_000 } });
+    expect(invoiceHtml(none.db, none.fin, company(none.db), { lang: "en" })).not.toContain("Credit issued");
+    const { db } = after();
+    expect(invoiceHtml(db, db.invoices[0]!, company(db), { lang: "en" })).not.toContain("Credit issued");
   });
 });

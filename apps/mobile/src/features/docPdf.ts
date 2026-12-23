@@ -9,7 +9,7 @@
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, creditText, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { contractInvoices, creditText, creditWord, isContractKind, jobCreditCents } from "@/features/contractKind";
 import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -86,8 +86,13 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
       );
     rows.push({ kind: "tot", cells: [esc(`${t("inv.parts.total")}: ${job!.title}`), money(st.contract)] });
   } else if (job && st && isContractKind(inv.kind) && inv.kind !== "deposit") rows.push({ cells: [esc(`${t("inv.contract")}: ${job.title}`), money(st.contract)] });
-  if (inv.kind === "final" || inv.kind === undefined)
+  if (inv.kind === "final" || inv.kind === undefined) {
     for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
+    // #5140: the credit notes bill the job back (contractStatement), so that much was billed again — without the line the rows do not
+    // add up to the total. The word and the sign as everywhere (#5093); only under the job's sum, not in an invoice with no such rows
+    const credit = job ? jobCreditCents(db, job.id) : 0;
+    if (rows.length && credit > 0) rows.push({ cells: [esc(t(creditWord(-credit, "client"))), creditText(-credit, money)] });
+  }
   if (!rows.length) rows.push({ cells: [esc(inv.title || t(kindKey(inv))), money(inv.totalCents)] });
   return rows;
 }
