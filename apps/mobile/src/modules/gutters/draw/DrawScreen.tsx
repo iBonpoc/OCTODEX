@@ -97,6 +97,8 @@ import { canSeeClientMoney } from "@/features/clients";
 import { makeSaver } from "../canvas/draftStore";
 import { onAppLeave } from "@/data/appActive";
 import { LinkSheet } from "./LinkSheet";
+import { useLeadMatch } from "@/features/lead/useLeadMatch";
+import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { summaryOf } from "./summary";
 import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
@@ -106,7 +108,7 @@ import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
 import { partName } from "../prices";
-import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, makeEstimate, removeMeasurementDetached } from "../estimateLink";
+import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, leadToAsk, makeEstimate, removeMeasurementDetached } from "../estimateLink";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
@@ -1854,6 +1856,20 @@ function DrawCanvas() {
   const focused = useIsFocused();
   const linkedNow = !!(m && (inStore?.leadId ?? m.leadId ?? inStore?.propertyId ?? m.propertyId));
   const lift = usePreventRemove(Platform.OS !== "web" && !exiting && focused && money$ && linkedNow && drawing.runs.length > 0, ({ repeat }) => void leaveBy(repeat));
+  const match = useLeadMatch();
+  /** the estimate of the written drawing, then its editor; a refusal is said and the person stays on the canvas */
+  const makeNow = (id: string, answer?: LeadClientAnswer) => {
+    const row = measurementOf(gutterData(store.db), id);
+    if (!row) return;
+    const r = estimateFromDrawing(store, row.m, row.elements, undefined, answer);
+    if (!r.ok) return void toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
+    const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
+    toast.show(r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.made"), r.undo);
+    router.push(estimateHref(store.db, r.estimateId) as Href);
+  };
+  // the answer comes later: the write runs with the store of then, not of the press
+  const makeRef = useRef(makeNow);
+  makeRef.current = makeNow;
   useEffect(() => {
     if (!exiting) return;
     const go = () => {
@@ -1871,13 +1887,15 @@ function DrawCanvas() {
       const a = estimateAction(store.db, row.m, row.elements.some((e) => e.kind === "run"));
       if (a.kind === "open") return void router.push(estimateHref(store.db, a.estimateId) as Href);
       if (a.kind !== "make" && a.kind !== "update") return;
-      const r = estimateFromDrawing(store, row.m, row.elements);
-      if (!r.ok) return void toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
-      const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-      toast.show(r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.made"), r.undo);
-      return void router.push(estimateHref(store.db, r.estimateId) as Href);
+      // #4841: the lead gets its client with this estimate — «Тот же клиент / Новый клиент» first, when it is not sure
+      const lead = leadToAsk(store.db, row.m);
+      if (!lead) return makeNow(row.m.id);
+      return void match.ask(lead).then((x) => (x.go ? makeRef.current(row.m.id, x.answer) : undefined));
     }
-    if (row && exitStep(store.db, row.m, { drawn: row.elements.some((e) => e.kind === "run"), money: money$ }) === "silent") {
+    // by itself on the way out: never with a question over the screen left — then the lead's step «Сделать смету» asks (#4841)
+    const asks = row ? leadToAsk(store.db, row.m) : null;
+    const unsure = !!asks && store.role !== "tech" && leadClientMatch(store.db, store.db.leads.find((l) => l.id === asks)!).act === "ask";
+    if (row && !unsure && exitStep(store.db, row.m, { drawn: row.elements.some((e) => e.kind === "run"), money: money$ }) === "silent") {
       const r = estimateFromDrawing(store, row.m, row.elements);
       if (r.ok) {
         const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
@@ -2533,6 +2551,7 @@ function DrawCanvas() {
         onStart={() => { if (askDraft) setNewDef(askDraft); setAskDraft(null); setAsking(false); }}
         onClose={(answered) => { setAskDraft(null); setAsking(false); if (!answered) back(); }}
       />
+      {match.sheet}
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} linked={linked} /> : null}
       <ChecksSheet
         visible={checksOpen}
