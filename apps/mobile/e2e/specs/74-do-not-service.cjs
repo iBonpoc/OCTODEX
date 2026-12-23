@@ -54,12 +54,16 @@ exports.run = async (h) => {
 
   // her lead: the red mark, the main button only opens the client
   await h.go("/lead/l5");
-  await h.expectText(/Не обслуживаем: Linda Alvarez/, "the lead has the red mark");
+  // #4841: the found client's card — the name, the red mark under it, the reason and what the mark stops
+  const mark = p.getByTestId("lead-noservice-c3").locator("visible=true").first();
+  await mark.waitFor({ timeout: 8000 });
+  const marked = await mark.innerText();
+  h.expect(/Linda Alvarez[\s\S]*Не обслуживаем[\s\S]*Did not pay twice[\s\S]*не назначаются/.test(marked), `the lead has the red mark with its reason (${marked})`);
   h.expect((await p.getByRole("button", { name: "Составить смету" }).count()) === 0, "no «Составить смету»");
   h.expect((await p.getByRole("button", { name: "Открыть клиента" }).count()) >= 1, "«Открыть клиента» instead");
   await h.shot("lead");
   // B3: the mark is a compact card of the client — it opens her card
-  await p.getByTestId("lead-noservice-c3").locator("visible=true").first().click();
+  await mark.click();
   await p.waitForURL(/\/client\/c3/, { timeout: 5000 });
 
   // a new lead with her phone: red mark, still saved

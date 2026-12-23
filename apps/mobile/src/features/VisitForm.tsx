@@ -262,24 +262,35 @@ export function VisitFormHead({ propertyId, jobId, exceptId }: { propertyId?: ID
 
 /** «Записать осмотр» / «+ Осмотр» / «Перенести» as one sheet; `onSave` returns the visit id (for «Сообщить клиенту?») */
 export function VisitFormSheet({
-  visible, onExited, onClose, title, saveLabel, init, onSave, withNote = true,
+  visible, onExited, onClose, title, saveLabel, init, onSave, withNote = true, hidden, note,
 }: {
   visible: boolean; onExited?: () => void; onClose: () => void; title: string; saveLabel: string;
   init: { durationMin: number; techId?: ID | null; techIds?: ID[]; start?: string; day?: DayKey; exceptId?: ID; propertyId?: ID; jobId?: ID; allDay?: boolean; allowAllDay?: boolean };
-  onSave: (v: VisitFormValue) => ID | null; withNote?: boolean;
+  /** null — the form closes; «keep» (after a question of the caller's) — it stays as filled in */
+  onSave: (v: VisitFormValue) => ID | null | Promise<ID | null | "keep">; withNote?: boolean;
+  /** #4841: the caller's question stands instead of the form for a while: what is filled in is kept */
+  hidden?: boolean;
+  /** a line under the address: whose the visit will be */
+  note?: ReactNode;
 }) {
   const f = useVisitForm(init);
   const [notifyId, setNotifyId] = useState<ID | null>(null);
   const save = () => {
     if (f.past) return;
-    const id = onSave(f.value);
-    if (id) setNotifyId(id);
-    else onClose();
+    const done = (id: ID | null) => {
+      if (id === "keep") return;
+      if (id) setNotifyId(id);
+      else onClose();
+    };
+    const r = onSave(f.value);
+    if (r instanceof Promise) void r.then(done);
+    else done(r);
   };
   return (
     <>
-      <Sheet visible={visible && !notifyId} onExited={onExited} onClose={onClose} title={title} dirty={f.dirty} onSave={f.past ? undefined : save}>
+      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={title} dirty={f.dirty} onSave={f.past ? undefined : save}>
         <VisitFormHead propertyId={init.propertyId} jobId={init.jobId} exceptId={init.exceptId} />
+        {note}
         <VisitFormFields f={f} noteLabel={withNote} />
         <Button label={saveLabel} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />
       </Sheet>
