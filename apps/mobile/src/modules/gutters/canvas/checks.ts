@@ -25,18 +25,21 @@
  *                  length or an angle typed in): that stretch is counted twice. `lengthIn` — the common stretch. Never «Всё верно».
  *  - `mixed_ds`    #4508: the downspouts put up (a pipe, not an outlet only) are of more than one kind (shape and style) or size;
  *                  `variants` — the most first. Kept «Всё верно» on the first downspout; the key names the kinds: a new kind — the hint again.
+ *  - `ds_roof_first` #5149: a downspout «onto the lower roof» from the 1st storey, no height typed: there is no roof below — counted to the ground
+ *                  (10 ft). Never «Всё верно»: the row opens its window to pick another bottom.
  * A hint the contractor marked «Всё верно» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
+import { roofFromFirst } from "./dsLength";
 import { inflowByChain, outletNowhere, runBelow } from "./water";
 import { alongLenIn, drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
 const runBelowId = (d: Pick<Drawing, "runs">, x: DrawnDownspout) => runBelow(d, x)?.id;
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds" | "along_run";
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds" | "along_run" | "ds_roof_first";
 /** #1330 (spec 33 П48 С7–С8): hints that are never right — no «Всё верно»; the row goes to the place (a gutter counted twice is never meant) */
-export const NO_OK_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["along_run"]);
+export const NO_OK_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["along_run", "ds_roof_first"]);
 /** #4508: the hints whose fix is «Сделать одинаковыми» (the row opens it; «Всё верно» is in that sheet) */
 export const MIXED_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["mixed_gutter", "mixed_ds"]);
 /** #4508: what one kind of a mixed drawing is — its key (`runVariant` / `dsVariant`), how many, and the gutters' length */
@@ -216,6 +219,12 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
     const kind = x.bottom?.kind;
     if (!run || x.outletOnly || x.chain || x.install === false || run.attrs.install === false || !kind || !BOTTOM_BY_FT.has(kind) || bottomLenOf(x.bottom.lengthIn) > 0) continue;
     out.push({ code: "ds_bottom_no_len", key: `ds_bottom_no_len:${x.id}:${kind}`, runIds: [x.runId], downspoutId: x.id });
+  }
+  // #5149: only what the engine counts (as above)
+  for (const x of d.downspouts) {
+    const run = byId.get(x.runId);
+    if (!run || x.outletOnly || x.chain || x.install === false || run.attrs.install === false || !roofFromFirst(x, Number(run.attrs.story) || 1)) continue;
+    out.push({ code: "ds_roof_first", key: `ds_roof_first:${x.id}`, runIds: [x.runId], downspoutId: x.id });
   }
   // #4197 PR-2a: an outlet's water falls onto the gutter below — none there, nowhere to go. Only an outlet put up on a gutter put up
   // (one off every gutter is `ds_off_run`; «Только снять» drains nothing). Kept on the downspout itself (no `holder`)

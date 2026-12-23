@@ -5,6 +5,7 @@
 import type { DictKey } from "@/i18n";
 import { dsKindOf, dsKindOfDs } from "../canvas/attrs";
 import type { DrawingHint } from "../canvas/checks";
+import { dsLengthLine } from "../canvas/dsLength";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { partNos } from "../canvas/partNo";
 import { runLengthIn, type Drawing } from "../geometry";
@@ -41,6 +42,15 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
         title: t(k("ds_bottom_no_len"), { b: x ? t(`mod.gutters.attr.b.${x.bottom.kind}` as DictKey) : "" }),
         where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m: i + 1 }) : whereOne,
         est: t(k("ds_bottom_no_lenEst")),
+      };
+    }
+    case "ds_roof_first": {
+      const x = d.downspouts.find((y) => y.id === h.downspoutId);
+      const n = h.downspoutId ? partNos(d).ds.get(h.downspoutId) : undefined;
+      return {
+        title: t(k("ds_roof_first")),
+        where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m: i + 1 }) : whereOne,
+        est: t(k("ds_roof_firstEst"), { ft: x ? dsLengthLine(x, Number(d.runs[i]?.attrs.story) || 1).orderFt : 0 }),
       };
     }
     case "outlet_nowhere": {

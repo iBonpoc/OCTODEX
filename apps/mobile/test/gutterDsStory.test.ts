@@ -43,8 +43,10 @@ describe("the company's rules (the window says what the estimate counts)", () =>
     const rules = resolveGutterRules(over);
     expect(dsLengthLine(ds({ story: 2 }), 1, over).ft * 12 + rules.dsExtensionIn).toBe(downspoutLengthIn(ds({ story: 2 }) as never, 1, rules));
   });
-  it("a storey of 9.5 ft gives 28.5 ft (a tenth, no float tail); onto the lower roof from the first storey — no storeys", () => {
+  it("a storey of 9.5 ft gives 28.5 ft (a tenth, no float tail); onto the lower roof from the first storey — to the ground, and said (#5149)", () => {
     expect(dsLengthLine(ds(), 3, { storyHeightIn: 114 }).ft).toBe(28.5);
-    expect(dsLengthLine(ds({ bottom: { kind: "lower_roof" } }), 1).stories).toBe(0);
+    expect(dsLengthLine(ds({ bottom: { kind: "lower_roof" } }), 1)).toMatchObject({ stories: 1, orderFt: 10, noRoof: true });
+    expect(dsLengthLine(ds({ bottom: { kind: "lower_roof" }, heightIn: 60 }), 1)).toMatchObject({ orderFt: 10, noRoof: false });
+    expect(dsLengthLine(ds({ bottom: { kind: "lower_roof" } }), 2)).toMatchObject({ stories: 1, orderFt: 10, noRoof: false });
   });
 });

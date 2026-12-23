@@ -1,9 +1,10 @@
 /**
  * e2e 5149 (10 ft of downspout a storey, the founder 23.12: «В смете считай 10 фит даунспота на этаж»). Every view.
- * A house 40 × 30 of one storey with 4 downspouts bent on site: the plate says 40′ (it was 50); the window — «В смету и заказ: 10 ft», a typed
- * 14 ft — 20; the review — 40′ on the right, the length with the bends in each row.
+ * A house 40 × 30 of one storey with 4 downspouts bent on site: the plate says 40′ (it was 50); the window — «В смету: 10 ft», a typed
+ * 14 ft — 20; the review — 40′ on the right, 10′ each; a typed
+ * 14 ft — «20′ · длина 14′». From the 1st storey «Onto lower roof» is not offered; one drawn so is said in «Проверка чертежа», its row opens the downspout.
  */
-const { enableGutters, showSection } = require("../gutters.cjs");
+const { attrKeys, enableGutters, showSection } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e5149ft";
 
@@ -38,7 +39,7 @@ exports.run = async (h) => {
   await tid("view-house-ds-0").first().waitFor({ timeout: 8000 });
   await says("view-house-ds-0", "[^\\d]40′", "the review: 40′");
   await tid("view-house-ds-0").first().click();
-  await says("view-house-ds-0-0", "10′ · длина 11′ 6″", "each one: 10′ to order, its length beside");
+  await says("view-house-ds-0-0", "10′$", "each one: 10′, no length beside (nobody typed one)");
   await tid("view-house-ds-0").first().scrollIntoViewIfNeeded();
   await h.shot("review");
 
@@ -50,10 +51,43 @@ exports.run = async (h) => {
   await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
   if (!(await tid("attr-panel").count())) { await tid("draw-selected").waitFor({ timeout: 5000 }); if (!(await tid("attr-panel").count())) await tid("draw-selected").click(); }
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
-  await says("attr-ds-order", "В смету и заказ: 10 ft", "the window: 10 ft to order");
+  await says("attr-ds-order", "В смету: 10 ft", "the window: 10 ft in the estimate");
   await tid("attr-ds-order").first().scrollIntoViewIfNeeded();
   await h.shot("window");
   await tid("attr-ds-length").first().locator("input").fill("14");
-  await says("attr-ds-order", "В смету и заказ: 20 ft", "a typed 14 ft: 20 to order");
+  await says("attr-ds-order", "В смету: 20 ft", "a typed 14 ft: 20 in the estimate");
   await h.shot("window-own");
+
+  // from the 1st storey there is no lower roof to pick
+  const options = await attrKeys(p, "attr-bottom");
+  h.expect(options.includes("extension") && !options.includes("lower_roof"), `«Onto lower roof» is not offered from the 1st storey (${options})`);
+
+  // drawn so before: the check says it and leads to the downspout; a typed length is said in the review
+  const M2 = "e2e5149rf";
+  const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const g2 = st2.db.moduleData.gutters;
+  g2.measurements = [...g2.measurements, { ...g2.measurements.find((x) => x.id === M), id: M2 }];
+  g2.elements = [
+    ...g2.elements,
+    { id: `${M2}-w`, measurementId: M2, kind: "run", geom: { a: [0, 0], b: [360, 0] }, attrs: { story: 1 }, confidence: "drawn" },
+    { id: `${M2}-d0`, measurementId: M2, kind: "downspout", geom: { runId: `${M2}-w`, atIn: 60 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind: "lower_roof" } }, confidence: "drawn" },
+    { id: `${M2}-d1`, measurementId: M2, kind: "downspout", geom: { runId: `${M2}-w`, atIn: 300 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind: "none" }, heightIn: 168 }, confidence: "drawn" },
+  ];
+  await h.seed(KEY, st2);
+  await h.go(`/module/gutters/view?m=${M2}`);
+  await tid("view-screen").first().waitFor({ timeout: 8000 });
+  await showSection(p, "view-house");
+  await tid("view-house-ds-0").first().waitFor({ timeout: 8000 });
+  await tid("view-house-ds-0").first().click();
+  await says("view-house-ds-0-1", "20′ · длина 14′", "a typed 14 ft in the review");
+  await tid("view-house-ds-0").first().scrollIntoViewIfNeeded();
+  await h.shot("review-typed");
+  await h.go(`/module/gutters/draw?m=${M2}&checks=1`);
+  const row = tid(`draw-check-ds_roof_first:${M2}-d0`).first();
+  await row.waitFor({ timeout: 8000 });
+  await says(`draw-check-ds_roof_first:${M2}-d0`, "крыши ниже нет.*10 ft, до земли", "the check says it");
+  await h.shot("roof-first");
+  await row.click();
+  await tid("attr-panel").first().waitFor({ timeout: 8000 });
+  await says("attr-ds-order", "В смету: 10 ft", "its window: to the ground");
 };

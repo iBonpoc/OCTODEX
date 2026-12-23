@@ -9,7 +9,7 @@
  * made or updated (`makeEstimate`, the setting «in the estimate»); the INVOICE's pages are asked by the core when it prints
  * (`ModuleDef.docPages`, the setting «in the invoice»). Both are on by default.
  */
-import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, type GutterRulesOverride, type PartQty } from "@octo/estimating-engine";
 import type { DB, Estimate, Job } from "@/data/types";
 import { PAGE_LIMITS, type DocAttachPage } from "@/features/docPages";
 import type { DictKey } from "@/i18n";
@@ -46,6 +46,29 @@ export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: 
   };
 }
 
+/** the version of the parts rule that wrote this measurement's lines in the estimate — of the option the client signed first; none — older than the mark */
+function linesVersion(est: Pick<Estimate, "doc" | "approval"> | undefined, measurementId: string): unknown {
+  const options = [...(est?.doc?.options ?? [])].sort((a, b) => Number(b.id === est?.approval?.optionId) - Number(a.id === est?.approval?.optionId));
+  for (const o of options) for (const l of o.lines) {
+    const src = l.source as { module?: unknown; measurementId?: unknown; engineVersion?: unknown } | undefined;
+    if (src?.module === KEY && src.measurementId === measurementId && src.engineVersion !== undefined) return src.engineVersion;
+  }
+  return undefined;
+}
+
+/**
+ * #5149: the rules for what the CLIENT is given of a measurement (its drawing's PDF): counted as the estimate they signed — else the one they
+ * were sent — says it; a finished estimate's papers never change by themselves. No such estimate (none, a draft, declined) — none: today's.
+ */
+export function clientRules(db: Pick<DB, "estimates" | "company">, measurementId: string): GutterRulesOverride | undefined {
+  const mine = db.estimates.filter((e) => e.status !== "draft" && e.status !== "declined" && (e.doc?.options ?? []).some((o) => o.lines.some((l) => {
+    const src = l.source as { module?: unknown; measurementId?: unknown } | undefined;
+    return src?.module === KEY && src.measurementId === measurementId;
+  })));
+  const est = mine.find((e) => e.status === "approved" || e.status === "awaiting_countersign") ?? mine[mine.length - 1];
+  return est ? rulesOfVersion(db.company?.modules?.[KEY]?.settings, linesVersion(est, measurementId)) : undefined;
+}
+
 /** the invoice's pages (`ModuleDef.docPages`): one appendix page for each measurement of the job's estimate, in the client's language */
 export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: string }, db: DB, data: unknown): DocAttachPage[] {
   if (!moduleActive(db.company, KEY)) return [];
@@ -60,22 +83,13 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   const method = readRules(settings).corner;
   // #5149: counted by the norms of the version that wrote the estimate's lines — the invoice's list stays what the client signed
   const est = db.estimates.find((e) => e.id === x.job.estimateId);
-  const versionOf = (id: string): unknown => {
-    // the option the client signed first
-    const options = [...(est?.doc?.options ?? [])].sort((a, b) => Number(b.id === est?.approval?.optionId) - Number(a.id === est?.approval?.optionId));
-    for (const o of options) for (const l of o.lines) {
-      const src = l.source as { module?: unknown; measurementId?: unknown; engineVersion?: unknown } | undefined;
-      if (src?.module === KEY && src.measurementId === id && src.engineVersion !== undefined) return src.engineVersion;
-    }
-    return undefined;
-  };
   const t = tFor(x.lang) as Tr;
   // the same length format as in the estimate's page (ViewScreen)
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   return ids.flatMap((id) => {
     const d = fromElements(els.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
-    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, versionOf(id))).parts, fmt);
+    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts, fmt);
     return page ? [page] : [];
   });
 }

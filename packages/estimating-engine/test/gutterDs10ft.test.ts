@@ -3,7 +3,7 @@
  * обрезков не красиво, только на экстендеры разные используют обрезки». The estimate and the supplier's sticks are the same feet.
  */
 import { describe, expect, it } from "vitest";
-import { computeGutterParts, downspoutOrderIn, dsKindSticks, resolveGutterRules, type GutterRulesOverride, type MeasuredDownspout } from "../src/gutterParts.js";
+import { computeGutterParts, downspoutOrderIn, dsKindSticks, type GutterRulesOverride, type MeasuredDownspout } from "../src/gutterParts.js";
 
 const pipe = (x: Partial<MeasuredDownspout> = {}): MeasuredDownspout => ({ id: "d", runId: "r", shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", color: "white", bottom: { kind: "none" }, ...x });
 const count = (story: number, dss: Partial<MeasuredDownspout>[], over?: GutterRulesOverride) => {
@@ -43,16 +43,36 @@ describe("engine:gutterDs10ft — 10 ft of downspout a storey", () => {
     expect(bent.work.map((p) => [p.key, p.qty])).toEqual([["labor.downspout.story1", "1"]]);
     expect(count(2, [{}]).straps).toBe(4);
   });
-  it("the company's storey: 8 and 9 ft — still 10 a storey; 12 ft — the pieces it needs; its extra pipe takes one more", () => {
-    expect(count(2, [{}], { storyHeightIn: 96 }).ft).toBe(20);
-    expect(count(3, [{}], { storyHeightIn: 108 }).ft).toBe(30);
-    expect(count(1, [{}], { storyHeightIn: 144 }).ft).toBe(20);
-    expect(count(1, [{}], { dsExtensionIn: 6 })).toMatchObject({ ft: 20, orderFt: 20 });
+  it("no length typed — exactly 10 ft a storey: neither the company's storey height nor its extra pipe adds a piece", () => {
+    for (const storyHeightIn of [96, 108, 132, 144]) expect(count(1, four, { storyHeightIn }), `${storyHeightIn}″`).toMatchObject({ ft: 40, orderFt: 40, sticks: 4 });
+    expect(count(1, four, { dsExtensionIn: 6 })).toMatchObject({ ft: 40, orderFt: 40, sticks: 4 });
+    expect(count(3, [{}], { storyHeightIn: 132 }).ft).toBe(30);
+    // a typed one — the typed feet up, the extra pipe not on top
+    expect(count(1, [{ heightIn: 120 }], { dsExtensionIn: 6 })).toMatchObject({ ft: 10, orderFt: 10 });
+    expect(count(1, [{ heightIn: 168 }], { dsExtensionIn: 60 })).toMatchObject({ ft: 20, orderFt: 20 });
   });
-  it("sticks of 20 ft hold two storeys' pieces: four of one storey — 2 sticks, 40 ft; an odd one — a whole stick", () => {
-    expect(count(1, four, { dsStickIn: 240 })).toMatchObject({ ft: 40, orderFt: 40, sticks: 2 });
-    expect(count(1, [{}], { dsStickIn: 240 })).toMatchObject({ ft: 10, orderFt: 20 });
-    expect(count(2, [{}], { dsStickIn: 180 })).toMatchObject({ ft: 20, orderFt: 30 });
+  it("sticks of 15 and 20 ft: a pipe takes the whole sticks its length needs; the rest is an offcut, for an extension only", () => {
+    expect(count(1, [{ heightIn: 168 }], { dsStickIn: 180 })).toMatchObject({ ft: 20, sticks: 1 });
+    expect(count(2, [{}], { dsStickIn: 180 })).toMatchObject({ ft: 20, sticks: 2 });
+    expect(count(1, four, { dsStickIn: 240 })).toMatchObject({ ft: 40, sticks: 4 });
+    expect(count(2, four, { dsStickIn: 240 })).toMatchObject({ ft: 80, sticks: 4 });
+    expect(count(1, [{ bottom: { kind: "extension", lengthIn: 48 } }], { dsStickIn: 180 })).toMatchObject({ ft: 10, sticks: 1 });
+    expect(count(1, [{ bottom: { kind: "extension", lengthIn: 48 } }], { dsStickIn: 180, dsShareOffcuts: false })).toMatchObject({ ft: 10, sticks: 1 });
+  });
+  it("«onto the lower roof» from the 1st storey: there is no roof below — to the ground, 10 ft, and it is said", () => {
+    const low = (story: number, bottom: MeasuredDownspout["bottom"], heightIn?: number) => computeGutterParts({ runs: [{ id: "r", lengthIn: 480, profile: "k", size: "5", material: "aluminum", color: "white", story, hanger: "hidden", ends: [{ kind: "cap" }, { kind: "cap" }] } as never], corners: [], downspouts: [pipe({ bottom, ...(heightIn ? { heightIn } : {}) })] });
+    const x = low(1, { kind: "lower_roof" });
+    expect([x.parts.find((p) => p.key.startsWith("ds."))?.qty, x.parts.find((p) => p.key.startsWith("dsstick."))?.qty]).toEqual(["10", "1"]);
+    expect(x.advice.map((a) => a.code)).toContain("lower_roof_from_first_story");
+    expect(low(2, { kind: "lower_roof" }).advice.map((a) => a.code)).not.toContain("lower_roof_from_first_story");
+  });
+  it("`dsPerStory: false` — a document of an older estimate: the feet, the sticks, the joints and the fasteners of version 15", () => {
+    const old = { dsPerStory: false };
+    expect(count(1, four, old)).toMatchObject({ ft: 80, sticks: 5 });
+    expect(count(2, four, old)).toMatchObject({ ft: 120, sticks: 9 });
+    expect(count(1, [{ heightIn: 168 }], old)).toMatchObject({ ft: 20, sticks: 2 });
+    expect(count(1, [{ bottom: { kind: "lower_roof" } }], old)).toMatchObject({ ft: 10 }); // only what the bends took
+    expect(count(1, four, { ...old, storyHeightIn: 132 })).toMatchObject({ ft: 80, sticks: 5 });
   });
   it("an extension takes an offcut it fits in, else a new stick; the estimate's pipe is the same", () => {
     const ext = (lengthIn: number) => ({ bottom: { kind: "extension" as const, lengthIn } });
@@ -62,9 +82,8 @@ describe("engine:gutterDs10ft — 10 ft of downspout a storey", () => {
     expect(count(1, [ext(48), ext(48)])).toMatchObject({ ft: 20, sticks: 3 });
   });
   it("one place: the line is the sum of `downspoutOrderIn`", () => {
-    const rules = resolveGutterRules(undefined);
-    expect(downspoutOrderIn(pipe({ story: 3 }), 1, rules)).toBe(360);
-    expect(downspoutOrderIn(pipe({ heightIn: 168 }), 3, rules)).toBe(240);
+    expect(downspoutOrderIn(pipe({ story: 3 }), 1)).toBe(360);
+    expect(downspoutOrderIn(pipe({ heightIn: 168 }), 3)).toBe(240);
     expect(() => dsKindSticks([], [], 0)).toThrow();
   });
 });

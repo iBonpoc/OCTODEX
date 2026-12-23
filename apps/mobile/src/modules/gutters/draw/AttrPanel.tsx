@@ -397,15 +397,17 @@ export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnR
 export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief, onKind, onRun, onOutlet, nowhere, below, scope }: { /** #4793: «Только этот downspout, не весь чертёж» under the line of where it stands */ scope?: string; /** #4197 PR-2b: an outlet only — the number of the gutter below its water falls on («Splash guard на нижнем gutter»; none — no row) */ below?: number; /** #4197 PR-2a: an outlet only with no gutter under it (`water.ts` `runBelow`) — its words say the water has nowhere to go */ nowhere?: boolean; /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?»): the action under «Сменить вид ›» — «Убрать downspout, оставить outlet» on a downspout, «Поставить downspout» on an outlet only; done at once (it saves the window, closes it, the toast «Вернуть» 5 s) */ onOutlet?: () => void; /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
-  const bottoms = withCurrent(ch.offer.bottoms, ds.bottom.kind);
+  // #5149: from the 1st storey there is no lower roof — not offered (one drawn so before still says what it is)
+  const offered = forNew || dsStoryShown(ds, storyOf(run?.story)) > 1 ? ch.offer.bottoms : ch.offer.bottoms.filter((b) => b !== "lower_roof");
+  const bottoms = withCurrent(offered, ds.bottom.kind);
   const head = ds.head ?? (ds.funnel ? "funnel" : "none");
   const runStory = storyOf(run?.story);
   const ln = dsLengthLine(ds, runStory, rulesOver);
   // #1974, #2664: the rows say the company's defaults (its bends, its round elbow and offset), as the estimate counts
   const elbowRules = useMemo(() => resolveGutterRules(rulesOver), [rulesOver]);
   // the height by the storey is said in the empty field («По этажу: 10»), not on a line of its own under it (review #3090: two «высоты» in a row);
-  // the line stays only where something has to be done — a pipe onto the lower roof has no height by the storey
-  const auto = forNew || ln.stories === 0 ? t(k("heightAuto")) : t(k("heightAutoFt"), { ft: ln.ft });
+  // the line stays only where something has to be done — a pipe «onto the lower roof» from the 1st storey (`noRoof`)
+  const auto = forNew ? t(k("heightAuto")) : t(k("heightAutoFt"), { ft: ln.ft });
   // #4160: an outlet only (no pipe, the water goes into the gutter below) — what is left of a downspout: its kind and size (the outlet's),
   // «Поставить downspout» with what it is now, the outlet screen under «Ещё»; no elbows, offsets, storey, height, bottom, top, colour
   if (ds.outletOnly && !forNew) return (
@@ -448,7 +450,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         <>
           <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
           {ln.orderFt > 0 ? <View testID="attr-ds-order"><T v="caption" tone="mut">{t(k("dsOrder"), { ft: ln.orderFt })}</T></View> : null}
-          {ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
+          {!ln.noRoof ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
           <View testID="attr-ds-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={onMore} /></View>
         </>
       ) : (
@@ -476,12 +478,12 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
             <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
           </FieldRow>
           {ln.orderFt > 0 ? <View testID="attr-ds-order"><T v="caption" tone="mut">{t(k("dsOrder"), { ft: ln.orderFt })}</T></View> : null}
-          {ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
+          {!ln.noRoof ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
         </>
       )}
       {/* Низ · Верх: two short menus in one row (#3015) */}
       <FieldRow>
-      <Choice label={t(k("bottom"))} testID="attr-bottom" offered={ch.offer.bottoms} items={bottoms.map((b) => ({ key: b, label: t(k(`b.${b}`)), top: b === "none" }))} value={ds.bottom.kind} onChange={(kind) => onAttrs({ bottom: bottomPicked(ds.bottom, kind, ch.ds.bottomLenFt) })} />
+      <Choice label={t(k("bottom"))} testID="attr-bottom" offered={offered} items={bottoms.map((b) => ({ key: b, label: t(k(`b.${b}`)), top: b === "none" }))} value={ds.bottom.kind} onChange={(kind) => onAttrs({ bottom: bottomPicked(ds.bottom, kind, ch.ds.bottomLenFt) })} />
       <Choice label={t(k("head"))} testID="attr-head" items={DS_HEADS.map((h) => ({ key: h, label: t(k(`h.${h}`)), top: h === "none" }))} value={head} onChange={(h) => onAttrs({ head: h === "none" ? undefined : h, funnel: undefined })} />
       </FieldRow>
       {BOTTOM_HAS_LEN.has(ds.bottom.kind) ? <FieldRow><BottomLen key={`${ds.id}.${ds.bottom.kind}`} ds={ds} onAttrs={onAttrs} /></FieldRow> : null}

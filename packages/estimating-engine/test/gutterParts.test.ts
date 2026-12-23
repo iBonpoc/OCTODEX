@@ -380,11 +380,11 @@ describe("П18: downspouts — style, sticks with offcuts, extension", () => {
     expect(q(parts, "dsstick.rect.3x4.alu.white")).toBe("6");
     expect(q(one({}, [{ heightIn: 144 }, { heightIn: 144 }, { heightIn: 144 }], { dsShareOffcuts: false }).parts, "dsstick.rect.3x4.alu.white")).toBe("6");
   });
-  it("company extension adds to every downspout", () => {
+  it("the company's extra pipe is no piece of the estimate or the order (#5149); an older document's downspout has it", () => {
     const { parts } = one({}, [{}], { dsExtensionIn: 12 });
-    // the company's extra pipe takes one more piece: 132″ → 20 ft in the estimate and in the order
-    expect(q(parts, "ds.rect.3x4.alu.white")).toBe("20");
-    expect(q(parts, "dsstick.rect.3x4.alu.white")).toBe("2");
+    expect([q(parts, "ds.rect.3x4.alu.white"), q(parts, "dsstick.rect.3x4.alu.white")]).toEqual(["10", "1"]);
+    const old = one({}, [{}], { dsExtensionIn: 12, dsPerStory: false }).parts;
+    expect([q(old, "ds.rect.3x4.alu.white"), q(old, "dsstick.rect.3x4.alu.white")]).toEqual(["20", "2"]);
   });
   it("downspout joints with screws instead of rivets", () => {
     const { parts } = one({}, [{}], v13({ dsJoin: "screw" })); // #4704: the v13 strap kit — its #8 screws share the plain line

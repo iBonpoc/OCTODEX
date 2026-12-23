@@ -60,6 +60,7 @@ import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
+import { clientRules } from "../docAppendix";
 import { LinkSheet } from "../draw/LinkSheet";
 import { measureSpec } from "./spec";
 import { houseCards } from "./houseRows";
@@ -309,10 +310,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const tt = tFor(docLang);
     // whose and where — or «Черновик · без адреса» (#2159), in the document's language
     const dw = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
+    // #5149: the client's paper says what the estimate they were sent or signed says; the crew's — today's count
+    const over = kind === "client" && measured ? clientRules(store.db, m.id) : undefined;
     const html = drawingPdfHtml({
       kind,
       drawing,
-      spec,
+      spec: over && measured ? measureSpec(drawing, computeGutterParts(measured, over).parts, { rules: over, m: measured }) : spec,
       t: tt,
       opts: { lang: docLang },
       company,

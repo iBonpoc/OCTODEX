@@ -134,6 +134,26 @@ describe("unit:docAppendix — the invoice's pages and the switches", () => {
     expect(sealant("14", { v: 1, use: { pointsPerTube: 10 } })).toEqual(tubes(1));
     expect(sealant("15", { v: 1, use: { pointsPerTube: 5 } })).toEqual(tubes(2));
   });
+  it("#5149 (К1): an invoice of an estimate signed before 10 ft a storey lists the downspouts that were signed — feet, sticks, joints; a new one — 40′", () => {
+    // four plain one-storey downspouts bent on site: 80 ft in the estimates of version 14 and 15 (and of no version), 40 since 16
+    const list = (engineVersion?: string, settings?: unknown) => {
+      const w = world(settings);
+      if (engineVersion) (w.db.estimates[0]!.doc!.options[0]!.lines[0]!.source as unknown as Record<string, unknown>).engineVersion = engineVersion;
+      const run = { id: "r1", a: [0, 0], b: [1200, 0], lengthIn: 1200, attrs: DEFAULT_RUN_ATTRS };
+      const downspouts = [1, 2, 3, 4].map((i) => ({ id: `d${i}`, runId: "r1", atIn: i * 200, shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", color: "white", bottom: { kind: "extension", lengthIn: 48 } }));
+      const rows = gutterDocPages({ job: w.job, lang: "en" }, w.db, { elements: toElements({ runs: [run], downspouts } as never, "m1") })[0]!.rows!;
+      return rows.filter((r) => /downspout|rivet|strap|screw|extension/i.test(r[0]!) && r[2]).map((r) => `${r[0]}: ${r[2]}`);
+    };
+    // the lines as the invoice had them before 10 ft a storey (frozen from main 8a748a4ec)
+    const signed = (feet: number, zip: number) => [`2×3 Plain Square Downspout: ${feet}′`, "2×3 Downspout Extension: 4 ea", "2×3 Downspout Band: 8 ea", "5″ Hidden Hanger with Screw: 51 ea", `#8 × 1/2″ Zip Screw: ${zip} ea`, "#10 × 1 1/2″ Hanger Screw: 16 ea"];
+    expect(list("14")).toEqual(signed(80, 100));
+    expect(list(undefined)).toEqual(signed(80, 100));
+    expect(list("15")).toEqual(signed(80, 88));
+    expect(list("16")).toEqual(signed(40, 88));
+    // rivets by the joint: the joints are the signed ones too (3 a downspout, 2 since)
+    const byJoint = { v: 1, use: { dsJoin: "rivet" } };
+    expect([list("15", byJoint), list("16", byJoint)].map((x) => x.find((y) => /rivet/i.test(y))?.match(/(\d+) ea$/)?.[1])).toEqual(["32", "24"]);
+  });
   it("«in the invoice» off — no appendix; a company without the module — none", () => {
     const off = world({ v: 1, use: { appendixInvoice: false } });
     expect(gutterDocPages({ job: off.job, lang: "en" }, off.db, off.data)).toEqual([]);

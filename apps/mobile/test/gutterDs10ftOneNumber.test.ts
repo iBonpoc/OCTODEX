@@ -22,6 +22,8 @@ import { matchAttrs } from "../src/modules/gutters/prices";
 import { purchaseLinesOf } from "../src/modules/gutters/purchase";
 import { readRules, toRulesOverride } from "../src/modules/gutters/settings";
 import { houseCards } from "../src/modules/gutters/view/houseRows";
+import { clientRules } from "../src/modules/gutters/docAppendix";
+import { drawingPdfHtml } from "../src/modules/gutters/view/drawingPdf";
 import { pdfSpecRows } from "../src/modules/gutters/view/pdfSpec";
 import { dsTotals, measureSpec } from "../src/modules/gutters/view/spec";
 import { tFor } from "../src/i18n/translate";
@@ -72,10 +74,30 @@ describe("unit:gutterDs10ftOneNumber — one number to order everywhere", () => 
   it("a length typed by the person, 14 ft: 20 each — 80 ft everywhere", () => {
     expect(numbers(house(40, 30, 1, { heightIn: 168 }))).toMatchObject(all(80));
   });
-  it("the review says each one's own length beside what is ordered", () => {
+  it("the length is said beside only when the person typed another: 14 ft → «20′ · длина 14′»; by the storeys or a typed 10 ft — «10′» alone", () => {
+    const first = (ds: Record<string, unknown>) => {
+      const d = house(40, 30, 1, ds);
+      const m = toMeasurement(d, { method: "cut" });
+      const spec = measureSpec(d, computeGutterParts(m).parts, { m });
+      const crew = drawingPdfHtml({ kind: "crew", drawing: d, spec, t, opts: { lang: "ru" }, company: { name: "A", licenses: [], contacts: [] }, who: "B", rough: false, date: "Dec 23, 2026", fmt: "ftin" } as never);
+      return [houseCards(t, tn, spec, "ftin").find((c) => c.key === "ds-0")!.facts[0]!.value.replace(/\u00a0/g, " "), /длина 14′ × 4/.test(crew.replace(/\u00a0/g, " ")), /<small>/.test(crew)];
+    };
+    expect(first({})).toEqual(["10′", false, false]);
+    expect(first({ heightIn: 120 })).toEqual(["10′", false, false]);
+    expect(first({ heightIn: 168 })).toEqual(["20′ · длина 14′", true, false]);
+  });
+  it("the client's drawing of an estimate sent or signed before 10 ft a storey says what it said then — 46′; of a draft or none — today's", () => {
     const d = house(40, 30, 1);
-    const m = toMeasurement(d, { method: "cut" });
-    const facts = houseCards(t, tn, measureSpec(d, computeGutterParts(m).parts, { m }), "ftin").find((c) => c.key === "ds-0")!.facts;
-    expect(facts[0]!.value.replace(/\u00a0/g, " ")).toMatch(/^10′ · длина 11′ 6″/);
+    const db = (status?: string, engineVersion?: string) => ({ company: { modules: { gutters: { settings: {} } } }, estimates: status ? [{ id: "e", status, doc: { options: [{ id: "o", lines: [{ source: { module: "gutters", measurementId: "m", engineVersion } }] }] } }] : [] }) as never;
+    const said = (over: ReturnType<typeof clientRules>) => {
+      const m = toMeasurement(d, { method: "cut" });
+      const rules = over ?? toRulesOverride(undefined);
+      return pdfSpecRows(t, measureSpec(d, computeGutterParts(m, rules).parts, { rules, m }), "ftin").find((r) => r.group === "ds")!.qty.replace(/\u00a0/g, " ");
+    };
+    for (const s of ["approved", "awaiting_countersign", "sent"]) for (const v of ["14", "15", undefined]) expect(said(clientRules(db(s, v), "m")), `${s} ${v}`).toMatch(/46′$/);
+    expect(said(clientRules(db("approved", "16"), "m"))).toMatch(/40′$/);
+    expect(clientRules(db("draft", "15"), "m")).toBeUndefined();
+    expect(clientRules(db("approved", "15"), "other")).toBeUndefined();
+    expect(clientRules(db(), "m")).toBeUndefined();
   });
 });

@@ -2531,7 +2531,7 @@ function DrawCanvas() {
           // #4189 (design / crm review 11.12): a bottom with no length — the downspout itself picked, brought into sight and its window
           // opened on the length's field once the sheet has gone (2 presses to fix instead of 4)
           // #4197 PR-2a: an outlet with nowhere for its water — the same: the outlet picked, its window («Поставить downspout») after the sheet
-          if ((h.code === "ds_bottom_no_len" || h.code === "outlet_nowhere") && h.downspoutId) {
+          if ((h.code === "ds_bottom_no_len" || h.code === "ds_roof_first" || h.code === "outlet_nowhere") && h.downspoutId) {
             const d = cur.current.drawing;
             const x = d.downspouts.find((y) => y.id === h.downspoutId);
             const r = x && d.runs.find((y) => y.id === x.runId);
