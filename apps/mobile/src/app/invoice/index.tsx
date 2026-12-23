@@ -1,10 +1,10 @@
-import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { shortAddress } from "@/features/shortAddress";
 import { telHref } from "@/features/contactLinks";
 import { openContact } from "@/ui/listCard";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { useKeptPlace } from "@/nav/useKeptPlace";
 import { useHelp } from "@/features/help/useHelp";
 import type { DB, Invoice } from "@/data/types";
 import { asInvoiceFilter, canSeeInvoiceList, invoiceList, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
@@ -59,7 +59,8 @@ export default function Invoices() {
   // the filter lives in the address (a link, «Все ›», «back» keep it); none — the debts
   const f: InvoiceFilter = asInvoiceFilter(fParam);
   const tile: MoneyTile | undefined = gParam === "waiting" || gParam === "overdue" ? gParam : undefined;
-  const [q, setQ] = useState("");
+  // one client's invoices (from the client's card) are another list: it keeps nothing of, and takes nothing from, «Счета»
+  const { q, setQ, place } = useKeptPlace(customer ? `/invoice?customer=${customer}` : "/invoice");
   const client = customer ? db.customers.find((c) => c.id === customer) : undefined;
   const now = Date.now();
   const tz = getZone();
@@ -151,6 +152,7 @@ export default function Invoices() {
       separate
       title={client ? client.name : t("nav.money")}
       back={client ? () => (router.canGoBack() ? router.back() : router.setParams({ customer: "" })) : undefined}
+      place={place}
       search={{ placeholder: t("card.filter.searchInvoices"), value: q, onChange: setQ }}
       chips={client ? undefined : chips}
       chipsAs="segment"
