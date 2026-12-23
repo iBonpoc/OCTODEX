@@ -23903,6 +23903,56 @@ select tst.ok((select created_by = 'a0000000-0000-0000-0000-000000000002' and st
 :as_tech691
 select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000005', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y', null, null, null, null, null, array['b6910000-0000-4000-8000-000000000005']::uuid[])$q$,
   'not allowed', 'T702 a person of another client is refused on the address');
+-- T5195: his own measurement goes to the address he added himself («＋ Новый клиент» from the measurement, #4364)
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a5195000-0000-4000-8000-000000000001', 'tech5195@a.test', '{"full_name":"T5195 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values ('ca000000-0000-0000-0000-000000000000', 'a5195000-0000-4000-8000-000000000001', 'tech', 'active');
+\set as_tech5195 'reset role; set request.jwt.claim.sub = ''a5195000-0000-4000-8000-000000000001''; set role authenticated;'
+insert into public.company_modules (company_id, module_key, enabled, paid_until) values
+  ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '30 days'), ('cb000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '30 days')
+  on conflict (company_id, module_key) do update set enabled = true, paid_until = excluded.paid_until;
+:as_tech691
+insert into public.gutter_measurements (id, company_id, label) values ('9e519500-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T5195 his');
+update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000001';
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000001' and property_id = 'd6910000-0000-4000-8000-000000000002'$q$) = 1,
+  'T5195 a tech links his measurement to the address he added himself');
+-- the phone's queue sends the whole row (insert … on conflict do update): new and repeated
+insert into public.gutter_measurements (id, company_id, property_id) values ('9e519500-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000001');
+insert into public.gutter_measurements (id, company_id, property_id) values ('9e519500-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')
+  on conflict (id) do update set property_id = excluded.property_id;
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000002' and property_id = 'd6910000-0000-4000-8000-000000000002'$q$) = 1,
+  'T5195 …new with the address at once, and moved to his other one');
+-- the office's address on his own client is not his
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000003' where id = '9e519500-0000-4000-8000-000000000001'$q$,
+  'this lead or property cannot be linked', 'T5195 not to the office''s address, though the client is his');
+select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('ca000000-0000-0000-0000-000000000000', gen_random_uuid())$q$,
+  'this lead or property cannot be linked', 'T5195 the same words for an address that does not exist');
+-- another tech of the same company: not to the first one's address, and he sees nothing of it
+:as_tech5195
+insert into public.gutter_measurements (id, company_id, label) values ('9e519500-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T5195 another tech''s');
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000003'$q$,
+  'this lead or property cannot be linked', 'T5195 another tech does not link to an address he did not add');
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id in ('9e519500-0000-4000-8000-000000000001', '9e519500-0000-4000-8000-000000000002')$q$) = 0
+          and tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-000000000002'$q$) = 0,
+  'T5195 …and sees neither the measurement nor the address');
+-- another's measurement he sees through his lead: not onto his own address, by an update nor by the queue's full row
+:as_super
+insert into public.leads (id, company_id, source_id, contact_name, phone, assigned_to) values
+  ('19519500-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T5195 Lead', '+13235555195', 'a6910000-0000-4000-8000-000000000001');
+update public.gutter_measurements set lead_id = '19519500-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000003';
+:as_tech691
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000003'$q$) = 1, 'T5195 he sees the other tech''s measurement of his lead');
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000003'$q$,
+  'this lead or property cannot be linked', 'T5195 …and does not take it to his own address');
+select tst.fails_like($q$insert into public.gutter_measurements (id, company_id, lead_id, property_id) values ('9e519500-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '19519500-0000-4000-8000-000000000001', 'd6910000-0000-4000-8000-000000000002')
+  on conflict (id) do update set property_id = excluded.property_id$q$, 'this lead or property cannot be linked', 'T5195 …nor by the whole row of the queue');
+-- another company, both ways
+select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('cb000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')$q$,
+  'not allowed', 'T5195 nothing in a company not his');
+:as_owner_b
+select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('cb000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')$q$,
+  'this lead or property cannot be linked', 'T5195 another company does not link to the address');
+:as_tech691
 -- T703: what a new client is
 select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000004', 'b6910000-0000-4000-8000-000000000004', null, 'ca000000-0000-0000-0000-000000000000', '   ')$q$,
   'a client needs a name', 'T703 no client without a name');
@@ -23923,6 +23973,9 @@ select public.add_customer('c6910000-0000-4000-8000-000000000001', 'b6910000-000
   'ca000000-0000-0000-0000-000000000000', 'T691 New Client');
 select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000006', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y')$q$,
   'not allowed', 'T704 no new address to a client in the trash');
+insert into public.gutter_measurements (id, company_id) values ('9e519500-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000');
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000004'$q$,
+  'this lead or property cannot be linked', 'T5195 the client is in the trash: his address takes no measurement');
 :as_super
 select tst.ok((select deleted_at is not null from public.customers where id = 'c6910000-0000-4000-8000-000000000001'), 'T704 the repeat leaves it in the trash');
 -- T705: rule 18 — anon calls nothing; the helpers are the server's
