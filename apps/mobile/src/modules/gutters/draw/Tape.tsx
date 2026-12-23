@@ -146,7 +146,9 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
    * again only when another mark comes under the centre (`held`), never for the way between two marks.
    */
   const off = useSharedValue(v - base.current);
-  const gliding = useSharedValue(false);
+  /** the number of the running glide, 0 — none; `run` — the last one given: a `cross` / `land` of a stopped glide is dropped */
+  const gliding = useSharedValue(0);
+  const run = useRef(0);
   /** the mark under the centre while the finger holds the tape or it glides; null — at v */
   const [held, setHeld] = useState<number | null>(null);
   /** the finger holds the tape or it glides: the window's value does not move the strip */
@@ -170,7 +172,8 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
   /** where the finger touched (to tell a tap on a division from a drag) */
   const touch = useRef(0);
   const stop = () => {
-    gliding.set(false);
+    run.current += 1;
+    gliding.set(0);
     cancelAnimation(off);
   };
   useEffect(() => stop, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -219,23 +222,24 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
   };
   const stops = () => stopsOf(base.current, live.current.span, live.current.max);
   /** the glide came under another mark: it is drawn red, felt and told to the window as under a finger */
-  const onCross = useRef((_: number) => {});
-  onCross.current = (n: number) => {
-    if (!moving.current) return;
+  const onCross = useRef((_n: number, _id: number) => {});
+  onCross.current = (n: number, id: number) => {
+    if (!moving.current || id !== run.current) return;
     setHeld(set(base.current + n));
   };
-  const onLand = useRef((_: number) => {});
-  onLand.current = (to: number) => {
-    gliding.set(false);
+  const onLand = useRef((_to: number, _id: number) => {});
+  onLand.current = (to: number, id: number) => {
+    if (id !== run.current) return;
+    gliding.set(0);
     set(to, true);
     rest();
   };
-  const cross = useCallback((n: number) => onCross.current(n), []);
-  const land = useCallback((to: number) => onLand.current(to), []);
+  const cross = useCallback((n: number, id: number) => onCross.current(n, id), []);
+  const land = useCallback((to: number, id: number) => onLand.current(to, id), []);
   useAnimatedReaction(
     () => Math.round(off.value),
     (now, was) => {
-      if (gliding.value && was !== null && now !== was) scheduleOnRN(cross, now);
+      if (gliding.value && was !== null && now !== was) scheduleOnRN(cross, now, gliding.value);
     },
   );
   /** a tap on a division: the tape glides to it on the UI thread (`motion.durBase`, `easeOut`; reduce motion — at once) */
@@ -251,11 +255,12 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
     posRef.current = null;
     setHeld(settleAt(from, live.current.max));
     off.set(from - base.current);
-    gliding.set(true);
+    const id = run.current;
+    gliding.set(id);
     off.set(
       withTiming(to - base.current, { duration: motion.durBase, easing: Easing.bezier(...motion.easeOut) }, (done) => {
         "worklet";
-        if (done) scheduleOnRN(land, to);
+        if (done) scheduleOnRN(land, to, id);
       }),
     );
   };

@@ -45,6 +45,10 @@ describe("the tape moves on the UI thread (DS §1.4 п.6)", () => {
     expect(src).not.toMatch(/requestAnimationFrame/);
     expect(src).toMatch(/withTiming\(to - base\.current, \{ duration: motion\.durBase, easing: Easing\.bezier\(\.\.\.motion\.easeOut\) \}/);
   });
+  it("a late `cross` / `land` of a stopped glide does not move the tape under a new touch", () => {
+    expect(src).toMatch(/if \(id !== run\.current\) return;/);
+    expect(src).toMatch(/scheduleOnRN\(land, to, id\)/);
+  });
 });
 
 describe("the frame of Segmented (DS §14.2, §14.3 п.5)", () => {
