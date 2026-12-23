@@ -1182,7 +1182,7 @@ export interface CreditNote {
   taxCents: number;
   /** refunded (done or on its way) and credited to invoices — the rest waits for the office's choice */
   refundedCents: number;
-  /** #5144: of `refundedCents` — still on its way to the client; absent — not known (a server before 20261226100000) */
+  /** #5144: of `refundedCents` — still on its way to the client; absent — not known (a server before 20261226130000) */
   refundPendingCents?: number;
   appliedCents: number;
   /** «Зачесть в следующий счёт»: the client's next sent invoice takes it by itself */

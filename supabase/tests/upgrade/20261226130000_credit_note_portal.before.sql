@@ -1,4 +1,4 @@
--- Before 20261226100000: three credit notes — a refund on its way beside one done, a refund done, none at all.
+-- Before 20261226130000: three credit notes — a refund on its way beside one done, a refund done, none at all.
 set session_replication_role = replica;
 insert into public.companies (id, name) values ('ca514400-0000-4000-8000-000000000001', 'Upgrade Credit Note Co');
 insert into public.customers (id, company_id, display_name) values ('c5144000-0000-4000-8000-0000000000c1', 'ca514400-0000-4000-8000-000000000001', 'Upgrade client');
