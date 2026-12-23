@@ -8,7 +8,9 @@
 -- rule16: a column with a default and new keys of an answer; older phones and pages read as before
 
 -- first of all: no refund changes while the notes are filled in (the order of t45_credit_refund — the refund, then the note), else one that
--- settles right now could stay «on its way»
+-- settles right now could stay «on its way». The office's refund by a note takes them the other way round (the note, then the refund): at
+-- that very moment one of the two is rolled back whole. No queue is held: five seconds, then the release is run again
+set local lock_timeout = '5s';
 do $$ begin lock table public.refunds in share row exclusive mode; end $$;
 
 alter table public.credit_notes add column refund_pending_cents bigint not null default 0;
