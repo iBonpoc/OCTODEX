@@ -889,6 +889,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const next = nextProblem(list, last, docOrder);
     if (!next) return;
     const x = next.line;
+    // as a tap on another row: the open one settles first (its catalog save; a wrong number keeps it open and says why)
+    if (openId !== x.lineId && !leaveRow()) return;
     setProbLast((s) => ({ ...s, [k]: x.lineId }));
     if (x.optionIndex !== cur) setCur(x.optionIndex);
     setOpenId(x.lineId);

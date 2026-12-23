@@ -46,6 +46,16 @@ exports.run = async (h) => {
   /* the trash: not on a folded line */
   h.expect((await count('[data-testid^="est-row-trash-"]')) === 0, "no trash on the folded lines");
 
+  /* a wrong open row keeps the cursor: the line «Нет цены» does not leave it */
+  const all = await vis('[data-testid^="est-title-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-title-", "")));
+  await tid(`est-line-${all[1]}`).click();
+  await vis(`[data-testid="est-qty-${all[1]}"] input`).first().fill("-1");
+  await row.click({ position: { x: 60, y: 22 } });
+  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  h.expect((await idOfOpen()) === all[1], "a wrong row stays open");
+  await vis(`[data-testid="est-qty-${all[1]}"] input`).first().fill("1");
+  await line.fold(h);
+
   /* a press on the line opens the first one at its price; «Далее» goes to the second */
   await row.click({ position: { x: 60, y: 22 } });
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });

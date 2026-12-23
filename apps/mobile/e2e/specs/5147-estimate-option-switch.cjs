@@ -47,12 +47,26 @@ exports.run = async (h) => {
   /* the jump of a banner */
   await tid("est-problem-noPrice").click({ position: { x: 60, y: 22 } });
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
+  // the jump is over when the cursor is in the price (the page glides first): measured earlier, its own glide reads as a move
+  await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid^="est-price-"]'), null, { timeout: 4000 });
   // the other option's lines, then these again — from the top of the page, where the switch is
   await tid("est-variants").scrollIntoViewIfNeeded();
   const other = (await tid("est-items-head").innerText()).includes("· Good") ? 1 : 0;
   await pick(other);
   await tid("est-variants").scrollIntoViewIfNeeded();
   const at = async () => Math.round((await tid("est-variants").boundingBox()).y);
+  // the block stands still (the page's glide to the line is over): 15 frames at one place
+  await p.waitForFunction(() => new Promise((r) => {
+    let last = null, same = 0;
+    const tick = () => {
+      const e = [...document.querySelectorAll('[data-testid="est-variants"]')].find((x) => x.offsetParent);
+      const y = e && Math.round(e.getBoundingClientRect().y);
+      same = y === last ? same + 1 : 0;
+      last = y;
+      same >= 15 ? r(true) : requestAnimationFrame(tick);
+    };
+    tick();
+  }), null, { timeout: 6000 });
   const y = await at();
   await pick(1 - other);
   const moved = await p.waitForFunction(([sel, from]) => {

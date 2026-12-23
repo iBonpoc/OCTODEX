@@ -76,7 +76,7 @@ export function OptionsCard(p: {
   const under = (o: CustomOption) => {
     const gap = o.id === first.id ? null : priceGap(p.totals[o.id] ?? 0, p.totals[first.id] ?? 0);
     const words = [o.recommended ? t("est.var.recommended") : null, gap ? t(gap.dearer ? "est5146.var.dearer" : "est5146.var.cheaper", { sum: docMoney(gap.cents), name: first.name }) : null].filter(Boolean).join(" · ");
-    return words ? [{ text: words, icon: o.recommended ? ("star" as const) : undefined, testID: o.recommended ? `est-var-rec-${o.id}` : `est-var-gap-${o.id}` }] : undefined;
+    return words ? [{ text: words, icon: o.recommended ? ("star" as const) : undefined, wrap: true, testID: o.recommended ? `est-var-rec-${o.id}` : `est-var-gap-${o.id}` }] : undefined;
   };
 
   return (
@@ -106,6 +106,7 @@ export function OptionsCard(p: {
                 lines={under(o)}
                 onPress={() => p.onPick(o.id)}
                 testID={`est-var-total-${o.id}`}
+                current={o.id === p.curId}
                 actions={
                   p.locked || p.clientScreen
                     ? []

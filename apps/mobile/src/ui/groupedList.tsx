@@ -270,11 +270,13 @@ export interface GroupRowProps {
    *  `secondary` Button with its word (40, the zone 44), never an icon; the contact ways (call, SMS) stay icons (`actions`). From 820
    *  it stands at the right end of the row; on a phone under the row's text, so the word and the phone both stay whole */
   verb?: RowVerb;
+  /** #5146: the chosen one of a few whose look is the card's frame — said to the screen reader, the row drawn as ever */
+  current?: boolean;
   testID?: string;
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
-export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey };
+export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** two lines instead of a cut */ wrap?: boolean };
 /** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
 export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
@@ -443,7 +445,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                 </T>
               </RowView>
             ) : (
-              <T v="caption" tone="mut" tabular numberOfLines={1}>
+              <T v="caption" tone="mut" tabular numberOfLines={x.wrap ? 2 : 1}>
                 {x.text}
               </T>
             )}
@@ -545,7 +547,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   );
 }
 
-export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, selected, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
+export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
   /** the word step on a phone: under the text (#3519), from 820 at the right end */
@@ -571,7 +573,8 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
       accessibilityActions={more.map((a) => ({ name: a.key, label: a.label }))}
       onAccessibilityAction={onAction}
       testID={testID}
-      {...({ "aria-current": selected ? "true" : undefined } as object)}
+      {...({ "aria-current": selected || current ? "true" : undefined } as object)}
+      accessibilityState={current === undefined ? undefined : { selected: current }}
       containerStyle={{ flex: 1, minWidth: 0 }}
     >
       {main}
