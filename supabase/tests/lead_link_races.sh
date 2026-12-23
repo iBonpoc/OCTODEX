@@ -60,7 +60,7 @@ SQL
       set session_replication_role = replica; update public.estimates set lead_id = '$(le $k)' where id = :'e'; set session_replication_role = origin;"
   done
   # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
-  for k in 91 92 93 94; do
+  for k in 91 92 93 94 96 97 98; do
     echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
       insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values ('$(pr $k)', '$CO', '$(cu $k)', '$k Race St', 'Pasadena', 1);
       insert into public.leads (id, company_id, source_id, contact_name, phone) values ('$(le $k)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T5118 race $k', '+132355842$k');
@@ -70,6 +70,10 @@ SQL
   # …and a lead with its own place, where the visit goes to
   echo "insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id)
     values ('$(le 95)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T5118 race 95', '+13235584295', '$(cu 94)', '$(pr 94)');"
+  # two open visits of one lead; a job whose visit names the lead too
+  echo "insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(vi 99)', '$CO', '$(le 97)', '$(pr 11)', 'inspection', now() + interval '2 days');
+    insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('$(vi 80)', '$CO', 'T5118 race 98', '$(cu 98)', '$(pr 98)', 'draft');
+    set session_replication_role = replica; update public.visits set job_id = '$(vi 80)' where id = '$(vi 98)'; update public.jobs set status = 'scheduled' where id = '$(vi 80)'; set session_replication_role = origin;"
 } | "${P[@]}" >/dev/null
 
 as() { echo "select set_config('request.jwt.claim.sub', '$1', false);"; }
@@ -131,6 +135,14 @@ race cancel-first "$(at_write cancel-first) select public.cancel_visit('$(vi 93)
 # the visit goes to another lead while the cancel waits for its lead: «again», nothing written
 race visit-moved "select 1 from public.leads where id = '$(le 94)' for update; update public.visits set lead_id = '$(le 95)', property_id = '$(pr 94)' where id = '$(vi 94)'; $(hold visit-moved)" \
   "select public.cancel_visit('$(vi 94)', 'client_cancelled');" ok 40001 "(select status = 'scheduled' and lead_id = '$(le 95)' from public.visits where id = '$(vi 94)')" & pids+=($!)
+race no-show-moved "select 1 from public.leads where id = '$(le 96)' for update; update public.visits set lead_id = '$(le 95)', property_id = '$(pr 94)' where id = '$(vi 96)'; $(hold no-show-moved)" \
+  "select public.visit_no_show('$(vi 96)');" ok 40001 "(select status = 'scheduled' and lead_id = '$(le 95)' from public.visits where id = '$(vi 96)')" & pids+=($!)
+# the two last visits of one lead: the second sees the first cancelled and takes the lead back
+race last-two "select public.cancel_visit('$(vi 97)', 'client_cancelled'); $(hold last-two)" "select public.cancel_visit('$(vi 99)', 'client_cancelled');" ok ok \
+  "(select status = 'contacted' from public.leads where id = '$(le 97)')" & pids+=($!)
+# the whole job is cancelled while the same visit of it is
+race job-and-visit "$(at_write job-and-visit) select public.cancel_visit('$(vi 98)', 'client_cancelled');" "select public.cancel_job('$(vi 80)', 'T5118');" ok ok \
+  "(select j.status = 'cancelled' and v.status = 'cancelled' and l.status = 'contacted' from public.jobs j join public.visits v on v.job_id = j.id join public.leads l on l.id = v.lead_id where j.id = '$(vi 80)')" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link

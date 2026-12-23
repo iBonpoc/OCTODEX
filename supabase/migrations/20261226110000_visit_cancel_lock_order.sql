@@ -1,7 +1,7 @@
 -- #5118: cancelling a visit (or a no-show) at the very moment its lead is linked to a client or written: the two waited for each other and
--- the database stopped one (40P01). Now both take the lead first, then the visit. The rules, the rights and the answers do not change.
+-- the database stopped one (40P01). Now both take the lead first, then the visit; cancel_job, which calls cancel_visit, too. The rules, the rights and the answers do not change.
 -- The job stays after the visit: a tech's step takes the visit, then its job (t85_visit_starts_job) — the same order.
--- rule16: two functions replaced with the same names, arguments and answers
+-- rule16: three functions replaced with the same names, arguments and answers
 
 -- ---- 1. cancel_visit (the body of 20261105300000) ----------------------------------------------------------------------
 create or replace function public.cancel_visit(p_visit_id uuid, p_reason text, p_text text default null)
@@ -26,6 +26,10 @@ begin
     perform 1 from public.leads where id = v_of and company_id = v_company for update;
   end if;
   select * into v from public.visits where id = p_visit_id and company_id = v_company and deleted_at is null for update;
+  -- removed between the check and the lock: the same answer as «not found», never a silent «done»
+  if not found then
+    raise exception 'only the office cancels a visit' using errcode = '42501';
+  end if;
   -- the visit went to another lead while this waited: from the start (the phone sends it again by itself)
   if v.lead_id is distinct from v_of then
     raise exception 'the visit was changed at the same moment' using errcode = '40001';
@@ -175,3 +179,77 @@ end;
 $$;
 revoke all on function public.visit_no_show(uuid, text) from public, anon, authenticated;
 grant execute on function public.visit_no_show(uuid, text) to authenticated;
+
+-- ---- 3. cancel_job (the body of 20261117570000) -----------------------------------------------------------------------
+create or replace function public.cancel_job(p_job uuid, p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_company uuid;
+  j public.jobs;
+  v_why text;
+  v_visit uuid;
+  v_text text := btrim(coalesce(p_reason, ''));
+  v_voided int := 0;
+  v_cancelled int := 0;
+begin
+  -- rights first: no lock, one answer for «not found», «not yours» and «no role»
+  select company_id into v_company from public.jobs where id = p_job and deleted_at is null;
+  if v_company is null or auth.uid() is null or not app.has_role(v_company, array['owner', 'admin', 'office']) then
+    raise exception 'only the office cancels a job' using errcode = '42501';
+  end if;
+  if v_text = '' or char_length(v_text) > 500 then
+    raise exception 'the reason of a cancelled job is 1 to 500 characters' using errcode = '22023';
+  end if;
+
+  -- #5118: the order of cancel_visit — the leads of the visits, the visits, then the job
+  perform 1 from public.leads l
+   where l.company_id = v_company
+     and l.id in (select v.lead_id from public.visits v where v.job_id = p_job and v.company_id = v_company and v.deleted_at is null)
+   order by l.id for update;
+  perform 1 from public.visits v
+   where v.job_id = p_job and v.company_id = v_company and v.deleted_at is null order by v.id for update;
+  select * into j from public.jobs where id = p_job and company_id = v_company and deleted_at is null for update;
+  if j.id is null then
+    raise exception 'only the office cancels a job' using errcode = '42501';
+  end if;
+  if j.status = 'cancelled' then
+    return jsonb_build_object('status', 'cancelled', 'repeat', true, 'visits', 0, 'invoices', 0);
+  end if;
+  if j.status in ('completed', 'closed') then
+    raise exception 'job:done' using errcode = '23514', hint = 'job_done';
+  end if;
+  if exists (select 1 from public.visits v where v.job_id = j.id and v.company_id = v_company and v.deleted_at is null
+                and v.status = 'on_site') then
+    raise exception 'job:visitOnSite' using errcode = '23514', hint = 'job_visit_on_site';
+  end if;
+  v_why := app.job_cancel_reason(v_company, j.id);
+  if v_why is not null then
+    raise exception 'job:%', v_why using errcode = case when v_why = 'noRight' then '42501' else '23514' end,
+      hint = case v_why when 'paid' then 'job_paid' when 'invoiceOpen' then 'job_invoice_open' else v_why end;
+  end if;
+
+  -- S9a: the open visits (cancel_visit takes the job back to «waits for a date» with the last one)
+  for v_visit in
+    select v.id from public.visits v
+     where v.job_id = j.id and v.company_id = v_company and v.deleted_at is null and v.status in ('scheduled', 'en_route')
+     order by v.id
+  loop
+    perform public.cancel_visit(v_visit, 'we_cancelled', null);
+    v_cancelled := v_cancelled + 1;
+  end loop;
+
+  -- the unpaid invoices of the job: an open invoice of a cancelled job would stay «owed» for good
+  update public.invoices i set status = 'void', void_reason = 'job cancelled'
+   where i.job_id = j.id and i.company_id = v_company and i.status in ('draft', 'sent');
+  get diagnostics v_voided = row_count;
+
+  perform set_config('app.status_reason', 'job_cancelled', true);
+  update public.jobs set status = 'cancelled', cancel_reason = v_text, cancelled_at = now()
+   where id = j.id and company_id = v_company;
+  perform set_config('app.status_reason', '', true);
+
+  return jsonb_build_object('status', 'cancelled', 'repeat', false, 'visits', v_cancelled, 'invoices', v_voided);
+end;
+$$;
+revoke all on function public.cancel_job(uuid, text) from public, anon;
+grant execute on function public.cancel_job(uuid, text) to authenticated;
