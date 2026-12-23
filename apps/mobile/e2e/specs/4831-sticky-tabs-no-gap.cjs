@@ -10,12 +10,10 @@ exports.run = async (h) => {
   // #5124 п.2: a short section ends with its content and the strip never reaches the header — the section here is made long
   await h.go("/job/j1");
   await p.getByTestId("job-screen-sections").locator("visible=true").first().waitFor({ timeout: 8000 });
-  await p.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    const one = raw.db.expenses.find((x) => x.jobId === "j1");
-    for (let n = 0; n < 24; n++) raw.db.expenses.push({ ...one, id: `x4831-${n}` });
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  });
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const one = raw.db.expenses.find((x) => x.jobId === "j1");
+  for (let n = 0; n < 24; n++) raw.db.expenses.push({ ...one, id: `x4831-${n}` });
+  await h.seed("octo.db.v5", raw);
   await h.go("/job/j1");
   await objSection(p, "job-screen", "expenses");
   await p.mouse.move(Math.round(h.layout.width / 2), 520);

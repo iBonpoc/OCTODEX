@@ -1,4 +1,5 @@
 const { objSection } = require("../objectScreen.cjs");
+const { settle } = require("../settle.cjs");
 /**
  * e2e 5124 п.2 (founder 23.12: «как-то странно пролистывается»): the scroll of a short tab ends with its content — the body of a tab
  * is not stretched to a screen. It is stretched only to keep the page still: switching to a short tab with the header folded neither
@@ -38,21 +39,21 @@ async function shortTab(h) {
     await h.go(url);
     await p.getByTestId(screen).locator("visible=true").first().waitFor({ timeout: 8000 });
     await objSection(p, screen, short);
-    await p.waitForTimeout(300);
+    await settle(p);
     const a = await measure();
     h.expect(a.tail <= 4, `${w}: ${url} «${short}» ends with its content (${a.tail} px of nothing under it)`);
     // the header folded on a long tab, then the short one: nothing jumps
     await objSection(p, screen, long);
     await scroll(10000);
-    await p.waitForTimeout(400);
+    await settle(p);
     const b = await measure();
     if (b.y === 0) continue; // a wide window: the long tab does not scroll
     await objSection(p, screen, short);
-    await p.waitForTimeout(400);
+    await settle(p);
     const c = await measure();
     h.expect(c.y > 0 && c.band <= b.band + 2, `${w}: ${url} to «${short}» with the page scrolled — the strip stays (${b.band} → ${c.band}, y ${b.y} → ${c.y})`);
     await scroll(0);
-    await p.waitForTimeout(400);
+    await settle(p);
     const d = await measure();
     h.expect(d.tail <= 4, `${w}: ${url} back at the top the room is gone (${d.tail})`);
   }
@@ -70,11 +71,9 @@ async function openJob(h) {
   await p.getByTestId("job-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect(/\/job\/j1\b/.test(p.url()), `it opens the estimate's job (${p.url()})`);
   // the job done: billing the rest is the card's one yellow button — no «Открыть работу» beside it
-  await p.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j1" ? { ...j, status: "done" } : j));
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  });
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j1" ? { ...j, status: "done" } : j));
+  await h.seed("octo.db.v5", raw);
   await h.go("/estimate/e5");
   await p.getByTestId("estimate-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   await p.getByTestId("statement-bill-balance").locator("visible=true").first().waitFor({ timeout: 5000 });
