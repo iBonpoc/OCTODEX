@@ -92,7 +92,7 @@ export default function Triage() {
         return (
           <>
             {/* #2715 Ж5: the main step is what to do with the edits (the estimate it opens is signed and has none of them) */}
-            {rej && choose ? <Button testID={`rejected-choose-${rej.id}`} label={t("est.rej.choice.open")} onPress={() => void rejChoice.choose(rej)} /> : null}
+            {rej && choose ? <Button testID={`rejected-choose-${rej.id}`} label={rejChoice.label(rej)} onPress={() => void rejChoice.choose(rej)} /> : null}
             {/* #4601 C: «Сохранить мои» — the card's step when no estimate choice leads it (one yellow, DS §3.1 п.4) */}
             {it.id === cur?.id ? resave.button : null}
             {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is the row «›» above (rejectedOpenRow), not a third button */}

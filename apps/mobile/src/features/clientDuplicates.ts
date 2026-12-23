@@ -40,6 +40,31 @@ export function addressKey(p: { address: string; unit?: string; city?: string; p
   return [street, words(p.unit), where].join("|");
 }
 
+interface AddressLike { address?: string; unit?: string; city?: string; zip?: string; place?: { city: string; zip?: string } }
+/** an address in parts, normalized once per record (a card asks it of every property on each render) */
+const partsCache = new WeakMap<object, { street: string; unit: string; zip: string; city: string }>();
+function addressParts(p: AddressLike) {
+  let x = partsCache.get(p);
+  if (!x) {
+    const zip = (p.place?.zip ?? p.zip)?.trim().slice(0, 5) || (p.city ?? "").match(/\b\d{5}\b/)?.[0] || "";
+    x = { street: words(p.address), unit: words(p.unit), zip, city: words((p.place?.city ?? p.city ?? "").split(",")[0]).replace(/\b\d{5}\b/g, "").trim() };
+    partsCache.set(p, x);
+  }
+  return x;
+}
+/**
+ * #4841: a lead's address and a property are one place: the same street and house, and the same ZIP (the same city when either has no
+ * ZIP). A lead has no unit: a unit counts only when both have one. No house number, or neither a ZIP nor a city in common — no.
+ */
+export function sameAddress(a: AddressLike, b: AddressLike): boolean {
+  const x = addressParts(a);
+  const y = addressParts(b);
+  if (!/\d/.test(x.street) || !y.street) return false;
+  const street = x.street === y.street ? !x.unit || !y.unit || x.unit === y.unit : `${x.street} ${x.unit}`.trim() === `${y.street} ${y.unit}`.trim();
+  if (!street) return false;
+  return x.zip && y.zip ? x.zip === y.zip : !!x.city && x.city === y.city;
+}
+
 /** A client that takes part: not archived, not merged into another. */
 export const isLiveClient = (c: Customer) => c.status !== "archived" && !c.mergedIntoId;
 const notDup = (a: Customer, b: Customer) => !!a.notDuplicateIds?.includes(b.id) || !!b.notDuplicateIds?.includes(a.id);

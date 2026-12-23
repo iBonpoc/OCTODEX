@@ -2,7 +2,8 @@
  * #5132 (DS §13 «Скелетон»): a skeleton only while there is nothing to show.
  * 1) a signed-in phone that has not read the company yet: «Клиенты» and «Главная» show the skeleton — not «пусто», not zero tiles;
  * 2) the company read — the content; 3) the phone has the copy — no skeleton while the server is read again;
- * 4) the client's page /p/ while the server answers; 5) the technician's «Главная» has its own shape. In the first
+ * 4) the client's page /p/ while the server answers; 5) the office's day with a visit: the top grows down, the rows are as high as
+ * the skeleton's; 6) the technician's «Главная» has its own shape. In the first
  * `spinnerDelayMs` (300) of a waiting screen there is no skeleton. The server is put in by the browser (page.route, no network), the answers of
  * the company's read are held until the spec lets them go.
  */
@@ -19,6 +20,30 @@ exports.run = async (h) => {
   let company = gate();
   let role = "owner";
   let portal = gate();
+  // the company's records; the specs' clock stands at noon of the company's day
+  const now = new Date().toISOString();
+  const later = new Date(Date.now() + 2 * 3600e3).toISOString();
+  const end = new Date(Date.now() + 4 * 3600e3).toISOString();
+  const CU = "d5132000-0000-4000-8000-000000000001";
+  const PR = "d5132000-0000-4000-8000-000000000002";
+  const JOB = "d5132000-0000-4000-8000-000000000003";
+  const VISIT = "d5132000-0000-4000-8000-000000000004";
+  const EST = "d5132000-0000-4000-8000-000000000005";
+  const VER = "d5132000-0000-4000-8000-000000000006";
+  let withVisit = false;
+  const rows = (table) =>
+    ({
+      memberships: [{ user_id: UID, role, status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test" } }],
+      customers: [{ id: CU, company_id: CO, display_name: "Maria Lopez", status: "active", created_at: "2026-11-02T00:00:00Z" }],
+      properties: [{ id: PR, company_id: CO, customer_id: CU, address_line1: "12 Oak St", address_city: "Pasadena" }],
+      // money of an ordinary day without anything to act on: an estimate sent today and a payment of today
+      estimates: [{ id: EST, company_id: CO, customer_id: CU, property_id: PR, title: "Gutters", status: "sent", current_version_id: VER, sent_version_id: VER }],
+      estimate_versions: [{ id: VER, estimate_id: EST, totals: { total: 250000 }, sent_at: now }],
+      payments: [{ id: "d5132000-0000-4000-8000-000000000007", company_id: CO, customer_id: CU, amount_cents: 40000, method: "cash", status: "succeeded", received_at: now, received_by: UID }],
+      jobs: withVisit ? [{ id: JOB, company_id: CO, customer_id: CU, property_id: PR, title: "Gutter install", status: "scheduled", created_at: now }] : [],
+      visits: withVisit ? [{ id: VISIT, company_id: CO, job_id: JOB, property_id: PR, status: "scheduled", starts_at: later, ends_at: end, created_at: now }] : [],
+      visit_assignees: withVisit ? [{ visit_id: VISIT, user_id: UID, created_at: now }] : [],
+    })[table] ?? [];
   await p.route("**/*.supabase.co/**", async (route) => {
     const u = new URL(route.request().url());
     const q = u.search;
@@ -35,9 +60,7 @@ exports.run = async (h) => {
     if (/company_id=eq\./.test(q) || u.pathname === "/rest/v1/companies") {
       await company.wait;
       if (u.pathname === "/rest/v1/companies") return json(route, [{ id: CO, name: "Sunset Gutters", timezone: "America/Los_Angeles" }]);
-      if (u.pathname === "/rest/v1/memberships") return json(route, [{ user_id: UID, role, status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test" } }]);
-      if (u.pathname === "/rest/v1/customers") return json(route, [{ id: "d5132000-0000-4000-8000-000000000001", company_id: CO, display_name: "Maria Lopez", status: "active", created_at: "2026-11-02T00:00:00Z" }]);
-      return json(route, []);
+      return json(route, rows(u.pathname.split("/").pop()));
     }
     return json(route, []);
   });
@@ -78,30 +101,44 @@ exports.run = async (h) => {
   h.expect((await count("clients-empty")) === 0, "not «пусто» while the company is on its way");
   h.expect((await seen("clients-skeleton").getAttribute("aria-label")) === "Загрузка…", "a screen reader hears «Загрузка…»");
   await h.shot("clients");
+  const desktop = h.layout.width >= 1280;
   await h.go("/today");
   await seen("today-skeleton").waitFor({ timeout: 8000 });
-  h.expect((await count("today-tiles")) === 0 && (await count("company-setup")) === 0, "«Главная»: no zero tiles and no «настройте компанию» before the read");
-  // the shape of what comes: «Дальше», then the four low tiles, then the day — as high as the real ones
+  h.expect((await count("today-money")) === 0 && (await count("today-setup")) === 0, "«Главная»: no money and no «Настройка» before the read");
   const box = async (id) => await seen(id).boundingBox();
-  const [next, action, day, tile] = [await box("today-skeleton-next"), await box("today-skeleton-action"), await box("today-skeleton-day"), await box("today-skeleton-tile")];
-  h.expect(next.y < action.y && action.y < day.y, "«Дальше», «Требует действия», «Сегодня у бригад» in this order");
-  h.expect((await count("today-skeleton-tile")) === 4 && Math.abs(tile.height - 100) <= 2, `four low tiles (${tile.height})`);
-  await h.shot("home");
+  const same = (was, is, what, keys = ["x", "y", "width", "height"]) =>
+    h.expect(keys.every((k) => Math.abs(was[k] - is[k]) <= 2), `${what}: skeleton ${JSON.stringify(was)}, loaded ${JSON.stringify(is)}`);
   /** where the blocks stand: «Дальше»'s height and the way from its top to the block under it */
   const places = async (nextId, underId) => {
     const [n, u] = [await box(nextId), await box(underId)];
-    return { h: n.height, y: n.y, step: u.y - n.y };
+    return { h: n.height, x: n.x, y: n.y, w: n.width, step: u.y - n.y };
   };
-  /** the screen does not jump: «Дальше» is as high as the real one of a day with no visits, the block under it stands where it stood */
-  const noJump = (was, is, screen) =>
-    h.expect(Math.abs(was.h - is.h) <= 2 && Math.abs(was.y - is.y) <= 2 && Math.abs(was.step - is.step) <= 2, `«${screen}»: no jump (skeleton ${JSON.stringify(was)}, loaded ${JSON.stringify(is)})`);
-  const officeWas = await places("today-skeleton-next", "today-skeleton-action");
+  const noJump = (was, is, screen) => same(was, is, `«${screen}»: no jump`, ["h", "x", "y", "w", "step"]);
+  // the shape of what comes (#5124): «Дальше», «Сегодня у бригад», «Деньги»; the desktop — «Деньги» left, the crews right
+  const [crews, money] = [await box("today-skeleton-crews"), await box("today-skeleton-money")];
+  h.expect((await count("today-skeleton-visit")) === 3 && (await count("today-skeleton-money-row")) === 3, "three visits, three rows of money");
+  if (desktop) {
+    h.expect((await count("today-skeleton-next")) === 0 && crews.x > money.x + money.width && Math.abs(crews.y - money.y) <= 2, "the desktop: two columns, no «Дальше»");
+  } else {
+    const next = await box("today-skeleton-next");
+    h.expect(next.y < crews.y && crews.y < money.y, "«Дальше», «Сегодня у бригад», «Деньги» in this order");
+  }
+  await h.shot("home");
+  const moneyRow = await box("today-skeleton-money-row");
+  const officeWas = desktop ? undefined : await places("today-skeleton-next", "today-skeleton-crews");
 
   // 2. the company read: a day with no visits
   company.release();
-  await seen("today-attention").waitFor({ timeout: 8000 });
+  await seen("today-money").waitFor({ timeout: 8000 });
   await gone("today-skeleton");
-  noJump(officeWas, await places("today-next", "today-attention"), "Главная");
+  if (desktop) {
+    same(money, await box("today-money"), "«Деньги» stands where it stood", ["x", "y", "width"]);
+    same(crews, await box("today-crews"), "the crews' column stands where it stood", ["x", "y", "width"]);
+  } else {
+    noJump(officeWas, await places("today-next", "today-money"), "Главная");
+    same(crews, await box("today-money"), "the block under «Дальше»", ["x", "width"]);
+  }
+  same(moneyRow, await box("money-estimates"), "a row of «Деньги»", ["height", "width"]);
   await h.go("/clients");
   await h.expectText(/Maria Lopez/, "the company's client");
   h.expect((await count("clients-skeleton")) === 0, "no skeleton with data");
@@ -124,8 +161,26 @@ exports.run = async (h) => {
   await seen("portal-retry").waitFor({ timeout: 8000 });
   await gone("portal-skeleton");
 
-  // 5. a technician's new phone: his «Главная» — «Дальше», the tasks, two tiles
+  // 5. the office's day with a visit: the top is taller and grows down only; the rows are the skeleton's
+  withVisit = true;
+  company = gate();
+  await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.cloud")).forEach((k) => localStorage.removeItem(k)));
+  await h.go("/today");
+  await seen("today-skeleton").waitFor({ timeout: 8000 });
+  const [vCrews, vRow] = [await box("today-skeleton-crews"), await box("today-skeleton-visit")];
+  const top = await box(desktop ? "today-skeleton-money" : "today-skeleton-next");
+  company.release();
+  await seen("crew-row").waitFor({ timeout: 8000 });
+  await gone("today-skeleton");
+  const real = await box("today-next");
+  h.expect(real.height > top.height || desktop, `the day with a visit: «Дальше» is taller (${real.height})`);
+  same(top, real, "the top starts where it stood", ["x", "y", "width"]);
+  same(vRow, await box("crew-row"), "a row of «Сегодня у бригад»", ["width", "height"]);
+  if (desktop) same(vCrews, await box("today-crews"), "the crews' column", ["x", "y", "width"]);
+
+  // 6. a technician's new phone: his «Главная» — «Дальше», the tasks, two tiles
   role = "tech";
+  withVisit = false;
   company = gate();
   await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.cloud")).forEach((k) => localStorage.removeItem(k)));
   await h.go("/visits");
@@ -137,4 +192,20 @@ exports.run = async (h) => {
   company.release();
   await gone("visits-skeleton");
   noJump(techWas, await places("visits-next", "visits-attention"), "Мой день");
+
+  // 7. the technician's day with a visit: the tiles are drawn (a zero tile is not) — as wide and high as the skeleton's
+  withVisit = true;
+  company = gate();
+  await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.cloud")).forEach((k) => localStorage.removeItem(k)));
+  await h.go("/visits");
+  await seen("visits-skeleton").waitFor({ timeout: 8000 });
+  const [wNext, wTile] = [await box("visits-skeleton-next"), await box("visits-skeleton-tile")];
+  company.release();
+  await seen("tile-visits").waitFor({ timeout: 8000 });
+  await gone("visits-skeleton");
+  same(wNext, await box("visits-next"), "«Дальше» of «Мой день» starts where it stood", ["x", "y", "width"]);
+  const realTile = await box("tile-visits");
+  same(wTile, realTile, "a tile of «Мой день»", ["width"]);
+  // its height follows its words (112 bare, more with «Закрыто N»): the skeleton is never the taller one
+  h.expect(realTile.height >= wTile.height - 2, `a tile of «Мой день» is not lower than the skeleton's (${wTile.height} / ${realTile.height})`);
 };

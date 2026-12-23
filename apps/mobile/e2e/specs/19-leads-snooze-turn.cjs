@@ -29,14 +29,14 @@ exports.run = async (h) => {
   h.expect(db.leads.find((l) => l.name === "Kevin Brooks").status === "new", "snooze is not a status");
   h.expect(db.leads.find((l) => l.name === "Angela Rossi").status === "new", "unanswered calls do not move the lead to 'in touch'");
 
-  // «Главная» v2: the tile «Лиды без ответа» counts who waits — Angela (unanswered calls) yes, the snoozed Kevin no
+  // «Главная» (#5124): who waits is in the queue of «Требует действия» — Angela (unanswered calls) yes, the snoozed Kevin no
   await h.go("/today");
-  const tile = p.getByTestId("tile-leads").locator("visible=true").first();
-  const said = await tile.getAttribute("aria-label");
-  h.expect(/Лиды без ответа: 1\b/.test(said ?? ""), `one lead waits for a reply (${said})`);
-  await tile.click();
-  await p.getByTestId("lead-row-l2").locator("visible=true").first().waitFor({ timeout: 5000 });
-  h.expect((await p.getByTestId("lead-row-l1").locator("visible=true").count()) === 0, "snoozed lead does not ask for attention");
+  await p.getByTestId("today-queue-card").locator("visible=true").first().waitFor({ timeout: 5000 });
+  const head = await p.getByTestId("today-queue-card").locator("visible=true").first().innerText();
+  h.expect(/Angela Rossi/.test(head), `the waiting lead stands first (${head})`);
+  await h.go("/triage");
+  await p.getByTestId("list-card").locator("visible=true").first().waitFor({ timeout: 5000 });
+  h.expect(!/Kevin Brooks/.test(await h.text()), "snoozed lead does not ask for attention");
 
   await h.go(`/lead/${db.leads.find((l) => l.name === "Angela Rossi").id}`);
   await h.expectText(/Angela Rossi/, "card opens");

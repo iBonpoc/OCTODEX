@@ -8,7 +8,8 @@
  */
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { rhythm } from "@octo/design-tokens";
+import { layout as pageLayout, rhythm } from "@octo/design-tokens";
+import { useDevice } from "@/theme/ThemeProvider";
 import { Collapsible } from "../collapsible";
 import { GroupedList, ListGroup } from "../groupedList";
 import { NowCard, type NowCardProps } from "../nowCard";
@@ -43,6 +44,9 @@ export interface OverviewScreenProps {
   summary?: SummaryItem[];
   details?: { title: string; children: ReactNode };
   children?: ReactNode;
+  /** #5124 (DS §12.10): the desktop's right column `layout.sidePanel` — «Сегодня у бригад» of the Home; the caller puts the same
+   *  block among its `children` below the desktop */
+  aside?: ReactNode;
   preview?: boolean;
   testID: string;
   /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
@@ -54,9 +58,11 @@ export function OverviewScreen(p: OverviewScreenProps) {
   const onRefresh = usePullRefresh();
   // #5132 (DS §13): the company is not read yet on this device — a skeleton, never zero tiles and «настройте компанию»; its shape is
   // the screen's: the technician's «Мой день» has the tasks block (`attention`), the office's «Главная» has not
+  // (#5124: on the desktop it has the crews' column, `aside`)
   const { t } = useI18n();
   const firstLoad = useFirstLoad();
   const load = useSkeleton(firstLoad && !p.preview);
+  const desktop = useDevice().device === "desktop";
   const layout = templateLayout("overview", {
     icons: !!p.headerIcons?.length,
     create: !!p.create,
@@ -71,11 +77,9 @@ export function OverviewScreen(p: OverviewScreenProps) {
   // the same head for the live screen and the showcase preview (#2922: the showcase showed the old big greeting)
   const head = overviewHead(p.title, g);
   const avatar = g ? (g.onAvatar ? { initials: g.initials, onPress: g.onAvatar, label: g.avatarLabel, testID: "home-profile" } : null) : undefined;
-  const body = load !== "content" ? (
-    load === "skeleton" ? <Skeleton shape={p.attention ? "day" : "overview"} label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} /> : null
-  ) : (
+  const column = (
     // DS §12.12 «Поля и ритм»: between blocks 20
-    <View style={{ gap: rhythm.blockGap }}>
+    <View style={desktop && p.aside ? { gap: rhythm.blockGap, flex: 1, minWidth: 0 } : { gap: rhythm.blockGap }}>
       {p.next ? (
         <NowCard {...p.next} main={layout.body.includes("main") ? p.next.main : undefined} testID={`${p.testID}-next`} />
       ) : null}
@@ -95,6 +99,20 @@ export function OverviewScreen(p: OverviewScreenProps) {
       {p.children}
     </View>
   );
+  const body = load !== "content" ? (
+    load === "skeleton" ? (
+      <Skeleton shape={p.attention ? "day" : "overview"} columns={desktop && !!p.aside} label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} />
+    ) : null
+  ) : desktop && p.aside ? (
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: rhythm.blockGap }}>
+        {column}
+        <View testID={`${p.testID}-aside`} style={{ width: pageLayout.sidePanel, gap: rhythm.blockGap }}>
+          {p.aside}
+        </View>
+      </View>
+    ) : (
+      column
+    );
   const tail = (
     <>
       {p.create && p.onCreate ? <CreateButton create={p.create} onCreate={p.onCreate} testID={`${p.testID}-create`} /> : null}

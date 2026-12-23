@@ -31,9 +31,9 @@ exports.run = async (h) => {
   // spec 24 A (founder 07.11): the funnel is counts; money received lives in «Получено» (the old «Деньги получены» row repeated it)
   for (const key of ["leads", "sent", "signed"]) h.expect(Number.isFinite(await funnelCount(p, key)), `funnel row ${key} shows a count`);
   h.expect(/^Получено: \$/.test((await p.getByRole("button", { name: /^Получено: \$/ }).first().getAttribute("aria-label")) ?? ""), "«Получено» card");
-  // what is owed is the «Должны» tile of «Требует действия» (DS: the sum of all open invoices; was «Счетов: N»)
-  const owed = await p.getByTestId("tile-owed").locator("visible=true").first().getAttribute("aria-label");
-  h.expect(/\$[\d,]+/.test(owed ?? ""), `the owed tile shows the open invoices' sum (${owed})`);
+  // what is owed is the «Должны» row of «Деньги» (#5124: the sum of all open invoices)
+  const owed = await p.getByTestId("money-owed").locator("visible=true").first().innerText();
+  h.expect(/\$[\d,]+/.test(owed), `the owed row shows the open invoices' sum (${owed})`);
 
   // A card payment today must show up in «Получено» for today, week and month.
   const before = await h.db();

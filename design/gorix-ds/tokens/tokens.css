@@ -379,6 +379,8 @@
   --component-tab-bar-badge: 18px;
   --component-tab-bar-badge-text: 12px;
   --component-queue-line-h: 28px;
+  --component-action-strip-w: 300px;
+  --component-action-strip-peek: 66;
   --component-quick-action-row: 44px;
   --component-quick-action-inline: 36;
   --component-quick-action-label-w: 64px;

@@ -139,7 +139,8 @@ export interface ModuleStore {
  * (money through the engine, the offline queue, «Отменить»). A module never writes an estimate any other way.
  */
 export interface ModuleEstimateStore extends ModuleStore {
-  leadEstimateTarget: (leadId: string) => { customerId: string; propertyId: string; undo: import("@/data/undo").GuardedUndo } | null;
+  /** `answer` (#4841) — «Тот же клиент» / «Новый клиент», asked by the screen before (features/lead/useLeadMatch) */
+  leadEstimateTarget: (leadId: string, want?: undefined, answer?: import("@/features/leads").LeadClientAnswer) => { customerId: string; propertyId: string; undo: import("@/data/undo").GuardedUndo } | null;
   /** a new estimate at this property is the person's to make (a tech: where he works — the server's estimates_insert);
    *  asked before anything is written for it (#1138). Missing in an older test store — then «yes». */
   mayMakeEstimateAt?: (propertyId: string | undefined) => boolean;

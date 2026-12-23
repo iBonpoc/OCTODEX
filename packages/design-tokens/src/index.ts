@@ -435,6 +435,9 @@ export const component = {
   tabBar: { icon: 26, fade: 18, badge: 18, badgeText: 12 },
   /** app-only (#2214, DS §15.3б): the offline queue's thin line over the tab bar — its height (the hit area grows to 44 by Press) */
   queueLine: { h: 28 },
+  /** app-only (#5124, DS §12.12 «Очередь дел»): the Home's strip of cards — a card `w` wide on the phone; wider screens fit two and
+   *  leave `peek` of the third */
+  actionStrip: { w: 300, peek: 66 },
   /** QuickActions / IconRow: `row` — a circle 44 with a 12 label under it, the cell `labelW` 64, between cells `gap` 8; `inline` — a circle 36 (zone 44) in the address line */
   quickAction: { row: 44, inline: 36, labelW: 64, gap: 8 },
   /** IconRow (BUILD-PLAN поток Б): between the icon buttons */

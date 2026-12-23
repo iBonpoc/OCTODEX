@@ -1,7 +1,7 @@
 /**
  * A lead and a task of a person who is not at work any more (docs/specs/22 §2, story map S22c; unit attentionOrphans).
  * Demo mode: the spec plants a deleted person (as e2e 98) with a quiet open lead and an open task on a client.
- * - «Требует внимания» (director): «<лид>: ответственный не работает — передайте лид» with «Передать», and
+ * - «Требует действия» (director): «<лид>: ответственный не работает — передайте лид» with «Передать», and
  *   «Задача без исполнителя: <название>» that opens the task's client (never the general list);
  * - the card (or «Передать» on the top card) → the lead → «Кто ведёт» → me: the card is gone;
  * - the task's sheet: the gone person is not chosen and «Сохранить» asks for a choice (#2220: said after a try) → me → the card is gone.

@@ -152,7 +152,7 @@ describe("checks.yml wiring", () => {
   it("view «all» runs only the PR's specs at all 6 views (--all-layouts); other views keep width/theme/shard", () => {
     const e = job("e2e");
     expect(e).toContain("SPECS: ${{ needs.changes.outputs.specs }}");
-    expect(e).toContain("timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 45 }}");
+    expect(e).toContain("timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 60 }}");
     expect(e).toMatch(/if \[ "\$view" = "all" \]; then[\s\S]*node e2e\/run\.cjs --no-build --all-layouts \$SPECS/);
     expect(e).toMatch(/node e2e\/run\.cjs --no-build --width="\$\{view%-\*\}" --theme="\$\{view#\*-\}" --shard=\$\{\{ matrix\.part \}\}\/2/);
   });

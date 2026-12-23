@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 
-import { countUnsentDrafts, holdsLocalOnly, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
+import { countRejected, countUnsentDrafts, holdsLocalOnly, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
+import { onForgetRejected } from "../src/data/outboxOwner";
+import { moduleRejected, tariffRejected } from "../src/data/outboxRejected";
 import { createWriter, liveWriters, type Writer } from "../src/data/persist";
 
 const me = "u1";
@@ -352,5 +354,90 @@ describe("unit:signOutWipe — drafts not saved, asked about before the sign-out
     const { m, s } = three();
     await wipeLeftCompanies(me, { signedIn: () => me, pauseMs: 0, active: () => new Set(["c1"]), s });
     expect([...m.keys()].sort()).toEqual(["octo.drafts.v1.c1.u1", "octo.drafts.v1.c2.u1", "octo.drafts.v1.demo"]);
+  });
+});
+
+describe("unit:signOutWipe — #5152: the refused changes go with «Выйти и стереть»", () => {
+  const REJ = "octo.cloud.v1.rejected";
+  const ASKED = Date.parse("2026-12-22T10:00:00Z");
+  const card = (id: string, userId: string | null, companyId = "c1", extra: object = {}) => ({ id, ...(userId ? { owner: { userId, companyId } } : {}), kind: "estimate.save", what: "estimate", href: "/", error: "", at: "2026-12-20T10:00:00Z", ...extra });
+  const ids = (m: Map<string, string>) => (JSON.parse(m.get(REJ) ?? "[]") as { id: string }[]).map((x) => x.id);
+  const list = () => JSON.stringify([card("a", me), card("b", me, "c2"), card("old", null), card("z", "u2")]);
+  const chosen = { [SIGNOUT_DRAFTS_KEY]: me, [SIGNOUT_CARDS_KEY]: String(ASKED) };
+  it("mine go (every company, and one without an owner), another person's stay; the outbox stays; no mark is left", async () => {
+    const { m, s } = mem({ [REJ]: list(), "octo.outbox.v1": "[1]", ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect(ids(m)).toEqual(["z"]);
+    expect(m.get("octo.outbox.v1")).toBe("[1]");
+    expect([...m.keys()].sort()).toEqual([REJ, "octo.outbox.v1"]);
+  });
+  it("only mine — nothing is left of the record; the open app is told before and after the device", async () => {
+    const { m, s } = mem({ [REJ]: JSON.stringify([card("a", me)]), ...chosen });
+    const told: [string, number, boolean][] = [];
+    const off = onForgetRejected((u, until) => told.push([u, until, m.has(REJ)]));
+    await wipeAfterSignOut(me, { ...nobody, s });
+    off();
+    expect(m.has(REJ)).toBe(false);
+    expect(told.slice(0, 2)).toEqual([[me, ASKED, true], [me, ASKED, false]]);
+  });
+  it("refused after the question (the queue answered while the window was open or the sign-out went): stays — nobody was told of it", async () => {
+    const { m, s } = mem({ [REJ]: JSON.stringify([card("a", me), card("late", me, "c1", { at: "2026-12-22T10:00:05Z" })]), ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect(ids(m)).toEqual(["late"]);
+  });
+  it("nobody chose to erase (another device, an expired session), or a company left: they stay", async () => {
+    const a = mem({ [REJ]: list() });
+    await wipeAfterSignOut(me, { ...nobody, s: a.s });
+    expect(a.m.get(REJ)).toBe(list());
+    const b = mem({ [REJ]: list() });
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), s: b.s, pauseMs: 0 });
+    expect(b.m.get(REJ)).toBe(list());
+  });
+  it("killed after the choice: the next start does it; the same person back in — nothing; a record that cannot be read stays", async () => {
+    const a = mem({ [REJ]: list(), [SIGNOUT_WIPE_KEY]: me, ...chosen });
+    await wipeSignOutIfPending("u2", a.s);
+    expect([...a.m.keys()]).toEqual([REJ]);
+    expect(ids(a.m)).toEqual(["z"]);
+    const back = mem({ [REJ]: list(), [SIGNOUT_WIPE_KEY]: me, ...chosen });
+    await forgetSignOutMark(me, back.s);
+    expect([...back.m.keys()]).toEqual([REJ]);
+    const b = mem({ [REJ]: "{broken", ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s: b.s });
+    expect([...b.m.entries()]).toEqual([[REJ, "{broken"]]);
+  });
+  it("the sign-out writes when they were asked, and only with the choice", async () => {
+    const auth = { getSession: async () => ({ data: { session: null } }), signOut: async () => ({ error: null }) };
+    const { m, s } = mem({});
+    await signOutAndMark(auth, me, () => {}, s, { wipeDrafts: true, askedAt: ASKED });
+    expect(m.get(SIGNOUT_CARDS_KEY)).toBe(String(ASKED));
+    await signOutAndMark(auth, me, () => {}, s);
+    expect(m.has(SIGNOUT_CARDS_KEY)).toBe(false);
+  });
+  it("the window counts every fresh one of mine — money and a price too; not an old one (hidden) or another person's", async () => {
+    const now = Date.parse("2026-12-23T10:00:00Z");
+    const { s } = mem({ [REJ]: JSON.stringify([card("a", me, "c1", { estimateEdit: {} }), card("cash", me, "c2", { amountCents: 5000 }), card("n", null), card("c", "u2"), card("e", me, "c1", { at: "2026-10-01T10:00:00Z" })]) });
+    expect(await countRejected(me, s, now)).toBe(3);
+    expect(await countUnsentDrafts(me, s, now)).toBe(0);
+  });
+  it("a card of changes that still wait in the queue (a module, the plan) is neither counted nor erased: they are not lost", async () => {
+    const who = { userId: me, companyId: "c1" };
+    const cards = [...moduleRejected([], "gutters", 2, "", ASKED - 1000, who), ...tariffRejected([], 3, "", ASKED - 1000, who), card("a", me)];
+    const { m, s } = mem({ [REJ]: JSON.stringify(cards), ...chosen });
+    expect(await countRejected(me, s, ASKED)).toBe(1);
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect(ids(m)).toEqual([cards[0]!.id, cards[1]!.id]);
+  });
+  it("the list cannot be read: not known (null) — the window then erases no card it did not name", async () => {
+    const { s } = mem({});
+    expect(await countRejected(me, { ...s, getItem: async () => { throw new Error("read"); } })).toBeNull();
+    expect(await countRejected(me, mem({ [REJ]: "{broken" }).s)).toBe(0);
+  });
+  it("a kept copy of an unreadable list goes after 30 days, on any start; a fresh one and the outbox's copy stay", async () => {
+    const at = (days: number) => Date.now() - days * 86_400_000;
+    const fresh = `octo.broken.${REJ}.${at(2)}`;
+    const box = `octo.broken.octo.outbox.v1.${at(90)}`;
+    const { m, s } = mem({ [`octo.broken.${REJ}.${at(31)}`]: "{", [fresh]: "{", [box]: "{" });
+    await wipeSignOutIfPending("u2", s);
+    expect([...m.keys()].sort()).toEqual([fresh, box].sort());
   });
 });
