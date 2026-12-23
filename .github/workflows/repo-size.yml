@@ -1,0 +1,19 @@
+# #5107, item 6: once a month — a report of what has grown in the repository (scripts/repoSize.cjs). Changes nothing.
+name: Repo size
+on:
+  schedule:
+    - cron: "23 14 1 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - run: node scripts/repoSize.cjs >> "$GITHUB_STEP_SUMMARY"
