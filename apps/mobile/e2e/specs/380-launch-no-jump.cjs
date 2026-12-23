@@ -1,5 +1,5 @@
 /**
- * e2e 380 — the launch without a jump (DS §18.2 «Запуск» v4.4, #1394), every view, by testID.
+ * e2e 380 — the launch without a jump (DS §18.2 «Запуск» v4.5, #1394), every view, by testID.
  * The fonts are held back so the launch is long enough to watch (a phone's cold start):
  * - the layer's mark is the splash's: 56 high, in the very middle of the screen, on the system theme's bg;
  * - a load longer than durBrandHold starts the wait — the mark stays exactly where it was (no shift up, no new size);
@@ -47,8 +47,8 @@ exports.run = async (h, { BASE }) => {
   await h.shot("app");
 
   // the first launch after install marked the device: the next launches are ordinary (the dot's drive along the G and
-  // its bounce are moves — e2e runs with reduced motion, §14.4; they are checked by the brand rules' unit tests and the
-  // recordings in the PR)
+  // its bounce are moves — e2e runs with reduced motion, §14.4; they are checked by the brand rules' unit tests; the ordinary launch
+  // with the animations on — e2e 5132)
   const seen = await p.evaluate(() => localStorage.getItem("octo.brand.seen.v1"));
   h.expect(seen !== null, `the device is marked after the first launch (${seen})`);
   for (const id of ["boot-first", "boot-bounce"]) h.expect((await p.getByTestId(id).count()) === 0, `${id}: reduced motion — nothing moves`);

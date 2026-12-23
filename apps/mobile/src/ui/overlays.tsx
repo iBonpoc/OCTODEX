@@ -13,6 +13,7 @@ import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
 import { GestureDetector, GestureHandlerRootView, GestureStateManager, State, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { menuPick } from "./menuPick";
 import { exitDuration, scrimLevel, swipeCloses, swipeStart, swipeStep, type SwipeState } from "./sheetSwipe";
+import { enterOpacity, enterShift, sheetEntrance } from "./sheetEnter";
 import { leaveBefore } from "./sheetLeave";
 import { focusBack } from "./sheetFocus";
 import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage } from "./sheetHelp";
@@ -22,7 +23,7 @@ import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
-import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space, z } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
@@ -512,6 +513,28 @@ export function Sheet({
   const open = before ? visible : visible || present;
   // iOS: the sheet is going out by the person's close — its body takes no touches meanwhile (a second answer must not be possible)
   const [goingOut, setGoingOut] = useState(false);
+  // How it comes in (#5132, sheetEnter.ts): `enter` 1 → 0 from the panel's first layout of an opening — the way is the sheet's own
+  // height, known only then; until then the panel is not drawn. Opened again while it was still going out — it is in place at once
+  const enter = useSharedValue(1);
+  const arriving = useRef(true);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const arrive = useCallback(() => {
+    if (!arriving.current || !openRef.current) return;
+    arriving.current = false;
+    const way = sheetEntrance(reduce);
+    enter.value = withTiming(0, { duration: way.duration, easing: Easing.bezier(...way.curve), reduceMotion: way.always ? ReduceMotion.Never : ReduceMotion.System });
+  }, [enter, reduce]);
+  useEffect(() => {
+    if (!open) {
+      arriving.current = true;
+      enter.value = 1;
+      return;
+    }
+    // iOS: a Modal opened again before it was dismissed keeps its views and tells no new layout — the sheet must still show
+    const id = setTimeout(arrive, motion.durBase);
+    return () => clearTimeout(id);
+  }, [open, enter, arrive]);
   const session = useRef(0);
   const exitSpeed = useRef(0);
   const [asked, setAsked] = useState(0);
@@ -810,10 +833,14 @@ export function Sheet({
   useEffect(() => {
     if (visible) scrollTop.current = 0;
   }, [visible]);
-  const follow = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }], opacity: fade.value }));
-  // the scrim goes out as the sheet goes down (1 → 0 over the sheet's height), and with the dissolve
+  const follow = useAnimatedStyle(() => ({
+    transform: [{ translateY: drag.value + enterShift(enter.value, sheetH.value, winH, wide, reduce) }],
+    opacity: fade.value * enterOpacity(enter.value, reduce),
+  }));
+  // the scrim goes out as the sheet goes down (1 → 0 over the sheet's height), and with the dissolve; reduced motion: it comes in
+  // with the sheet's dissolve (its own FadeIn below is off)
   const scrimFollow = useAnimatedStyle(() => {
-    return { opacity: fade.value * scrimLevel(drag.value, sheetH.value || winH) };
+    return { opacity: fade.value * scrimLevel(drag.value, sheetH.value || winH) * (reduce ? enterOpacity(enter.value, true) : 1) };
   });
   // #3847 (web): the keyboard came up or Safari panned — the field being typed in is brought back into the sheet's body
   useEffect(() => {
@@ -858,11 +885,11 @@ export function Sheet({
           </Animated.View>
         </Animated.View>
         <Animated.View
-          entering={reduce ? undefined : SlideInDown.duration(motion.durSlow)}
           ref={rootRef}
           testID="sheet-panel"
           onLayout={(e) => {
             sheetH.value = e.nativeEvent.layout.height;
+            arrive();
             onPanelTop?.(panelTopInWindow(e.nativeEvent.layout.y, kb));
           }}
           style={[{ width: wide ? component.modalW + space[8] * 2 : "100%", maxWidth: "100%", maxHeight: wide ? "100%" : maxH }, // medium / large: the height the sheet wants, but it gives way when the keyboard takes room (the header never leaves the screen)
@@ -1275,7 +1302,8 @@ function OneToast({
   // comes in: rises `space[3]` with opacity, ease-out (transform / opacity only); «Уменьшить движение» — only opacity, faster
   const p = useSharedValue(0);
   useEffect(() => {
-    p.value = withTiming(1, { duration: reduce ? motion.durFast : motion.durBase, easing: Easing.bezier(...motion.easeOut) });
+    // (only opacity is left with reduced motion: the system setting must not skip it, DS §14.5)
+    p.value = withTiming(1, { duration: reduce ? motion.durFast : motion.durBase, easing: Easing.bezier(...motion.easeOut), reduceMotion: reduce ? ReduceMotion.Never : ReduceMotion.System });
   }, [p, reduce]);
   // iOS: a toast is read out once when it comes (Android and the web: the live region)
   useEffect(() => {

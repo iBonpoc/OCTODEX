@@ -3561,7 +3561,7 @@ export const es: Dict = {
   "ds.brand.logo": "Logotipo GoRix",
   "ds.brand.moves": "Inicio y movimientos del punto",
   "ds.brand.replay": "Reproducir",
-  "ds.brand.launch": "Inicio normal — el signo quieto, el punto rebota una vez (380), salida: crece 220 y se desvanece 160",
+  "ds.brand.launch": "Inicio normal — nada se mueve: cuando la app está lista, el signo se desvanece (160)",
   "ds.brand.launchFirst": "Primer inicio tras instalar — el punto recorre la G (600) y rebota, hasta 1200 en total",
   "ds.brand.firstScreen": "Primera pantalla",
   "ds.brand.wait": "Espera — tras 1000, al menos 500; el punto recorre la G, ciclo de 1600, siempre con una palabra",
