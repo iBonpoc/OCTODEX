@@ -34,6 +34,11 @@ describe("layout guard (#4803 stage 1)", () => {
     expect(g.verdict({ ...clean, scrollW: 412 }).map((f) => f.kind)).toEqual(["hscroll"]);
     expect(g.verdict({ ...clean, scrollW: 391 })).toEqual([]); // 1 px of rounding
   });
+  it("hscroll: a block past the screen's side that does not scroll the page is found too (#5087), unless whitelisted by its testID", () => {
+    const m = { ...clean, wide: [{ x: 16, r: 450, testId: "row", text: "Name" }] };
+    expect(g.verdict(m)).toEqual([{ kind: "hscroll", testId: "row", text: "Name", detail: "a block at 16…450 of 390" }]);
+    expect(g.verdict(m, [{ kind: "hscroll", testId: "row", reason: "by design", task: 5087 }])).toEqual([]);
+  });
   it("ellipsis: found unless the whitelist names the testID with its reason and task", () => {
     const m = { ...clean, ellipsis: [{ text: "Выезд ·…", testId: "visit-row" }] };
     expect(g.verdict(m).map((f) => f.kind)).toEqual(["ellipsis"]);
@@ -133,6 +138,11 @@ describe("layout guard: the ghosts of the night of 20.12 (#4803) and the strict 
     const hits = w.filter((e) => e.kind === "hit").map((e) => e.testId).sort();
     expect(hits).toEqual(["crew-plan", "demo-badge", "draw-help", "home-attention-all", "lead-edit-request", "lead-task-new", "screen-head-big"]);
     for (const e of w) expect(Number.isInteger(e.task)).toBe(true);
+  });
+  it("08-layouts takes the guard's width measure, not the page's scrollWidth alone (#5087; spec 5087-layout-guard-blind runs it for real)", () => {
+    const src = text("../e2e/specs/08-layouts.cjs");
+    expect(src).toContain('layoutGuard.collect, { only: "wide" }');
+    expect(src).not.toContain("documentElement.scrollWidth");
   });
   it("checks.yml: the strict kinds on the nightly, main and by hand — not on a PR", () => {
     expect(text("../../../.github/workflows/checks.yml")).toContain("E2E_LAYOUT_STRICT: ${{ github.event_name == 'pull_request' && '' || 'hscroll,underbar,field' }}");
