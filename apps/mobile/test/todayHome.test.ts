@@ -21,7 +21,8 @@ describe("the two Overviews are the template «Обзор»", () => {
     it(`${name}: OverviewScreen with the NowCard step, the header from useHomeHeader, the greeting`, () => {
       expect(s).toMatch(/<OverviewScreen\b/);
       expect(s).not.toMatch(/<Screen\b/);
-      expect(s).toMatch(/\bnext=\{nextCard\}/);
+      // #5124: the office draws the next visit itself, when the queue is empty
+      expect(s).toMatch(name === "visits" ? /\bnext=\{nextCard\}/ : /<NowCard \{\.\.\.nextCard\}/);
       expect(s).toMatch(/useHomeHeader\(\)/);
       // DS §12.13 «Шапка» (#2841, #2844 (б)): the big title is the tab's word; the greeting is in the 13 line (useHomeHeader → kicker)
       expect(s).toMatch(/title=\{t\("nav\.home"\)\}/);
@@ -30,25 +31,24 @@ describe("the two Overviews are the template «Обзор»", () => {
     it(`${name}: nothing own — no Button, Press, Card or ListCard on the screen; rows are GroupRow / FigureRow, tiles StatTile`, () => {
       expect(s).not.toMatch(/<(Button|Press|ListCard|CardGrid)\b/);
       expect(s).toMatch(/<(GroupRow|FigureRow)\b/);
-      // DS §12.12 (21.11): a tile carries an icon, no pastel
-      expect(s).toMatch(/<StatTile\b[^>]*icon=/);
+      // DS §12.12 (21.11): a tile carries an icon, no pastel (the office has no tiles since #5124)
+      if (name === "visits") expect(s).toMatch(/<StatTile\b[^>]*icon=/);
       expect(s).not.toMatch(/pastel=/);
     });
     it(`${name}: no «appear once per session» animation (LAYOUT-RULES §8 п.1: the home is opened 100 times a day)`, () => {
       expect(s).not.toMatch(/react-native-reanimated/);
     });
   }
-  it("the office (DS макет 1): «Требует действия» is the 2 × 2 tiles under the block's title, «Все ›» opens Triage; the crews are rows of one group (rule 12, #2363 F20)", () => {
-    // #4691 п.5: «Все ›» only when there is something to act on
-    expect(today).toMatch(/<ListGroup title=\{t\("todayR\.action"\)\} all=\{attention\.length \? \{.*\/triage.*\bbare\b/);
+  it("the office (#5124): the queue of «Требует действия», the crews as separate rows, «Деньги» in one frame, no tiles", () => {
+    expect(today).toMatch(/<HomeQueue items=\{attention\}/);
     expect(today).toMatch(/<ListGroup title=\{t\("proto\.home\.crews"\)\}/);
     expect(today).not.toMatch(/<ListGroup title=\{t\("proto\.home\.crews"\)\}.*\bbare\b/);
     expect(today).toMatch(/<GroupRow\s+key=\{x\.id\}\s+testID="crew-row"/);
-  });
-  it("the office: four tiles — leads, estimates, owed, received, each with its icon; none yellow (the Home's one yellow is «В пути»)", () => {
-    const tiles = [...today.matchAll(/<StatTile testID="(tile-[a-z]+)" icon="([a-zA-Z]+)"/g)].map((m) => `${m[1]}:${m[2]}`);
-    expect(tiles).toEqual(["tile-leads:leads", "tile-estimates:doc", "tile-owed:dollar", "tile-received:trend"]);
-    expect(today).not.toMatch(/<StatTile\b[^>]*\baccent\b/);
+    const money = [...today.matchAll(/testID="(money-[a-z]+)"/g)].map((m) => m[1]);
+    expect(money).toEqual(["money-owed", "money-estimates", "money-received"]);
+    expect(today).not.toMatch(/<StatTile\b/);
+    // one list for the Home and «Все»: the same reasons and number
+    expect(src("app/(tabs)/triage.tsx")).toMatch(/buildAttention\(db, role, undefined, \{ rejected: rejectedOps, mode \}\)/);
   });
   it("the tech: two tiles, his money and his visits; no bell and no company money (BUILD-SPEC §2.14)", () => {
     expect(visits).toMatch(/testID="tile-collected" icon="dollar"/);
@@ -70,9 +70,10 @@ describe("the two Overviews are the template «Обзор»", () => {
     expect(fn).toMatch(/toast\.show\([^;]*store\.advanceVisit\(v\.id\)\)/);
     expect(fn).toMatch(/enRouteSms/);
   });
-  it("the setup cards are grouped rows, not accent cards with progress bars (§8 п.19)", () => {
+  it("the setup block is grouped rows, not accent cards with progress bars (§8 п.19); «Скрыть» is the quiet button of its head (#5124)", () => {
     expect(setup).toMatch(/<ListGroup\b/);
-    expect(setup).not.toMatch(/<(Card|ProgressBar|Button)\b/);
+    expect(setup).not.toMatch(/<(Card|ProgressBar)\b/);
+    expect(setup).toMatch(/<Button variant="ghost"/);
   });
 });
 
