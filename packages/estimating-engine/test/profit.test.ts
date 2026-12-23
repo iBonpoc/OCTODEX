@@ -126,6 +126,19 @@ describe("optionProfit: sections", () => {
     const u = optionProfit(option([line({ id: "x", unitPriceCents: 100, unitCostCents: 0 }), line({ id: "y", unitPriceCents: 200, unitCostCents: 0, sectionId: "s" })], [{ id: "s" }]), settings({ discount: fixed(1) }));
     expect([u.unsectioned.netCents, u.bySection.s!.netCents]).toEqual([100, 199]);
   });
+  it("equal remainders are equal: $3.01, $0.01, $0.01 less $1.01 — the first takes the last cent", () => {
+    const l = [301, 1, 1].map((unitPriceCents, i) => line({ id: `l${i}`, unitPriceCents, unitCostCents: 0, sectionId: i ? "s" : undefined }));
+    const r = optionProfit(option(l, [{ id: "s" }]), settings({ discount: fixed(101) }));
+    expect([r.unsectioned.netCents, r.bySection.s!.netCents]).toEqual([301 - 101, 2]);
+  });
+  it("broken sections: null, a repeated id, a subsection of nothing, the 41st — their lines go to «без раздела», the sums hold", () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: `s${i}` }));
+    const broken = [null, { id: "a" }, { id: "a", parentId: "b" }, { id: "x", parentId: "gone" }] as unknown as typeof many;
+    const l = ["a", "x", "s36", "s37"].map((sectionId, i) => line({ id: `l${i}`, sectionId, unitCostCents: 0 }));
+    const r = optionProfit(option(l, [...broken, ...many]), settings({ discount: fixed(7) }));
+    expect([r.bySection.a!.counted, r.bySection.x, r.bySection.s35!.counted, r.bySection.s36, r.unsectioned.counted]).toEqual([1, undefined, 0, undefined, 3]);
+    expect(r.unsectioned.netCents + r.bySection.a!.netCents).toBe(r.total.netCents);
+  });
   it("a subsection lies in its section and is not counted twice; Σ of the parts = the whole", () => {
     for (const discount of [null, fixed(1), fixed(103), pct("0.0333"), pct("0.1")]) {
       const r = optionProfit(option(lines(), sections), settings({ discount }));

@@ -45,10 +45,17 @@ const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents) && 
 /** The discount over the lines by their totals, in whole cents: the leftover cents go by the largest remainder, in order when equal. */
 function shareDiscount(discount: number, totals: number[], subtotal: number): number[] {
   if (discount === 0 || subtotal === 0) return totals.map(() => 0);
-  const exact = totals.map((t) => dec(discount).mul(t).div(subtotal));
-  const shares = exact.map((x) => x.floor().toNumber());
+  // whole numbers all the way: a remainder cut to 40 digits would tell two equal ones apart
+  const sign = subtotal < 0 ? -1 : 1;
+  const whole = dec(subtotal).mul(sign);
+  const parts = totals.map((t, i) => {
+    const num = dec(discount).mul(t).mul(sign);
+    const share = num.div(whole).floor();
+    return { i, share: share.toNumber(), rest: num.minus(share.mul(whole)) };
+  });
+  const shares = parts.map((x) => x.share);
   let left = discount - shares.reduce((s, x) => s + x, 0);
-  const order = exact.map((x, i) => ({ i, rest: x.minus(x.floor()) })).sort((a, b) => b.rest.cmp(a.rest) || a.i - b.i);
+  const order = [...parts].sort((a, b) => b.rest.cmp(a.rest) || a.i - b.i);
   for (const { i } of order) {
     if (left <= 0) break;
     shares[i]! += 1;
