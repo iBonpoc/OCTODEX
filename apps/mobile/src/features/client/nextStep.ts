@@ -30,6 +30,8 @@ export interface NextStepInput {
   /** #5074: the credit notes bill a job back — what is left to bill counts them (the jobs' own are picked by the rule) */
   creditNotes: CreditNote[] | undefined;
   role: Role;
+  /** #5303: the technician has a visit he may take this invoice's payment on (visitDue.ts techPayVisit) */
+  onVisit?: (i: Invoice) => boolean;
   /** «Новая смета» of this client's «＋» (role, «do not service»): its address, or none */
   newEstimateHref?: string;
   /** #4846: whose draft this role may send (sales — only the estimate of their own deal); none given — every one */
@@ -58,9 +60,9 @@ export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Inv
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");
 
-export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
+export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, onVisit, newEstimateHref, maySend }: NextStepInput): NextStep | null {
   // 1) money waits: the invoice due first (the overdue ones are the earliest) that this role can take a payment of
-  const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId }) !== "none");
+  const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId, onVisit: onVisit?.(x.invoice) }) !== "none");
   if (unpaid[0]) return { kind: "pay", ...unpaid[0], href: `/invoice/${unpaid[0].invoice.id}` };
 
   // 2) a signed contract with something left to bill: the job's statement has «Выставить остаток» (ContractStatement)

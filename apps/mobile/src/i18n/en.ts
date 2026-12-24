@@ -6998,6 +6998,8 @@ export const en: Dict = {
   "inv.parts.changed": "Changed: {amount} (Change order #{n})",
   "inv.parts.resend": "Send again",
   "inv.parts.resendReason": "The amount changed after it was sent — the client saw the old one",
+  "inv.techPayOnVisit": "You can take the payment on the visit, once you have arrived. Your visit is {date}.",
+  "inv.techOfficePays": "The office takes the payment on this invoice. If you already have the money, hand it to the office.",
   "inv.parts.resent": "Sent again",
   "inv.parts.resendText": "Invoice {number} from {company} has changed: {changes}. Amount due {amount}.",
   // #4045 — витрина: вложенные скругления

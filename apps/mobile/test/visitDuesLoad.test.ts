@@ -54,6 +54,19 @@ describe("unit:visitDuesLoad", () => {
     dues = { data: null, error: { message: "timeout", code: "57014" } };
     await expect(due()).rejects.toMatchObject({ code: "57014" });
   });
+  it("#5303: a payment into an invoice on an open visit does not finish the visit; the server's «completed» does", async () => {
+    rows.payments = [{ id: "p1", invoice_id: "i1", customer_id: "c1", visit_id: "v1", method: "cash", status: "succeeded", amount_cents: 5000, received_at: T }];
+    const step = async (row: object) => {
+      rows.visits = [{ ...rows.visits![0]!, status: "on_site", work_started_at: null, signed_at: null, ...row }];
+      const v = (await loadCompanyDB("co-1", "me")).visits[0]!;
+      expect(v.payment?.amountCents).toBe(5000);
+      return v.step;
+    };
+    expect(await step({})).toBe("on_site");
+    expect(await step({ work_started_at: T })).toBe("working");
+    expect(await step({ work_started_at: T, signed_at: T })).toBe("signed");
+    expect(await step({ status: "completed" })).toBe("paid");
+  });
   it("the office does not ask: it reads the credit notes itself", async () => {
     rows.memberships![0]!.role = "office";
     await due();
