@@ -7,7 +7,7 @@
  *   frame, the caption over the value); a wrong field — its frame is «bad».
  * Finds things by testID; waits on what it checks.
  */
-const GAP = 12; // rhythm.blockGap
+const GAP = 21; // rhythm.blockGap + the room of a field's raised label (#5113)
 const TITLE_OWN = 4; // the big title block's own bottom (surfaces.tsx HeaderBig)
 
 exports.run = async (h) => {

@@ -7,7 +7,7 @@
  * - the client: phones and emails are two rows of the «Связь» block; «Сохранить лид» with no phone — the phone row's frame is «bad».
  * Finds things by testID; waits on what it checks.
  */
-const GAP = 12; // rhythm.blockGap
+const GAP = 21; // rhythm.blockGap + the room of a field's raised label (#5113)
 
 exports.run = async (h) => {
   const p = h.page;
