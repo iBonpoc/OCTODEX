@@ -1,16 +1,13 @@
 /**
- * e2e 5157 — a supplier with a purchase tax set to a group of parts never moves the client's prices without a question. Every view.
- * «Gutters → Цены и прайс → Поставщики по группам»: four gutter parts, cost $100.00, no tax, markup 0 % — $100.00 to the client:
- * - Home Depot (10.25 %) → the question with «$100.00 → $110.25» of three parts and «и ещё 1»; nothing is written before the answer;
- * - closed — no supplier, no tax, the module keeps no choice;
- * - «Да, с налогом» — the supplier and the tax are on the parts, the client's price is $100.00; «Вернуть» takes all of it back;
- * - «Нет, без налога» — the cost stays, the client's price is $110.25;
- * - then another tax (Sherwin-Williams, 9.5 %): nothing to ask, but the prices are said before one row sets it.
+ * e2e 5157 — a supplier with a purchase tax set to a group of parts never moves the client's prices, and nothing is asked (the founder 23.12).
+ * Every view. «Gutters → Цены и прайс → Поставщики по группам»: four gutter parts, cost $100.00, no tax, markup 0 % — $100.00 to the client:
+ * - Home Depot (10.25 %) — set at once, no window: the tax is on the parts, the cost $90.70, the client's price $100.00;
+ * - «Вернуть» takes all of it back: the cost, the tax, the supplier, the module's choice;
+ * - Home Depot, then another tax (Sherwin-Williams, 9.5 %) — the price is $100.00 still.
  * By testID and the store; waits on what it checks.
  */
 const { enableGutters, stands } = require("../gutters.cjs");
 const { undo } = require("../estimateLine.cjs");
-const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -24,7 +21,7 @@ exports.run = async (h) => {
     // eslint-disable-next-line no-new-func
     return !!db && new Function("g", "db", `return (${f})(g, db)`)(db.catalog.filter((x) => x.id.startsWith("cat-e2e-5157")), db);
   }, [KEY, src], { timeout: 8000 }).then(() => h.expect(true, what), () => { throw new Error(what); });
-  const gone = () => p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="gpr-sup-tax"], [data-testid^="sup-pick-"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
+  const gone = () => p.waitForFunction(() => ![...document.querySelectorAll('[data-testid^="sup-pick-"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   const pick = async (supplier) => {
     const row = tid("gpr-sup-gutter");
     for (let i = 0; i < 3; i++) {
@@ -33,7 +30,7 @@ exports.run = async (h) => {
       if (await tid(`sup-pick-${supplier}`).waitFor({ timeout: 2500 }).then(() => true, () => false)) break;
     }
     await tid(`sup-pick-${supplier}`).click();
-    await tid("gpr-sup-tax").waitFor({ timeout: 5000 });
+    await gone();
   };
 
   await h.go("/today");
@@ -45,34 +42,16 @@ exports.run = async (h) => {
   await h.go("/module/gutters/prices");
 
   await pick("sup-hd");
-  const said = (await tid("gpr-sup-tax").innerText()).replace(/\s+/g, " ");
-  h.expect(/4 деталей/.test(said) && /10\.25/.test(said) && (said.match(/\$100\.00 → \$110\.25/g) || []).length === 3 && /и ещё 1/.test(said), `the question says the prices now and after (${said})`);
-  h.expect((await items()).every((x) => !x.supplierId && !x.vendorTaxBps), "nothing is written before the answer");
-  await tid("gpr-sup-tax-more").getByRole("button").click();
-  await p.getByText("Gutter 4 (test): $100.00 → $110.25").first().waitFor({ timeout: 5000 });
-  await h.shot("ask");
-  await pressEscUntilClosed(p, tid("gpr-sup-tax"));
-  await gone();
-  h.expect((await items()).every((x) => !x.supplierId && !x.vendorTaxBps) && !((await h.db()).company.modules.gutters.settings?.suppliers || {}).gutter, "closed — no supplier");
-
-  await pick("sup-hd");
-  await tid("gpr-sup-tax-with").click();
-  await until(`(g) => g.length === 4 && g.every((x) => x.supplierId === "sup-hd" && x.vendorTaxBps === 1025)`, "«Да, с налогом»: the supplier and the tax");
+  await until(`(g) => g.length === 4 && g.every((x) => x.supplierId === "sup-hd" && x.vendorTaxBps === 1025 && x.costCents === 9070)`, "the supplier and his tax at once, what is paid in all as it was");
   h.expect((await items()).every((x) => price(x) === 10000), "the client's price is the same");
+  h.expect((await p.getByRole("dialog").locator("visible=true").count()) === 0, "no window, nothing is asked");
+  await h.shot("set");
   h.expect(await undo(h), "the toast has «Вернуть»");
   await until(`(g, db) => g.every((x) => !x.supplierId && !x.vendorTaxBps && x.costCents === 10000) && !(db.company.modules.gutters.settings.suppliers || {}).gutter`, "«Вернуть»: the cost, the tax and the supplier as they were");
 
   await pick("sup-hd");
-  await tid("gpr-sup-tax-without").click();
-  await until(`(g) => g.every((x) => x.supplierId === "sup-hd" && x.vendorTaxBps === 1025 && x.costCents === 10000)`, "«Нет, без налога»: the cost stays, the tax on top");
-  await gone();
-
+  await until(`(g) => g.every((x) => x.supplierId === "sup-hd")`, "the supplier again");
   await pick("sup-sw");
-  const moved = (await tid("gpr-sup-tax-other").innerText()).replace(/\s+/g, " ");
-  h.expect(/9\.5%/.test(moved) && /\$110\.25 → \$109\.50/.test(moved), `another tax: the prices are said (${moved})`);
-  h.expect((await p.getByTestId("gpr-sup-tax-with").locator("visible=true").count()) === 0, "…and nothing is asked");
-  await stands(tid("gpr-sup-tax-set"));
-  await h.shot("other");
-  await tid("gpr-sup-tax-set").getByRole("button").click();
-  await until(`(g) => g.every((x) => x.supplierId === "sup-sw" && x.vendorTaxBps === 950)`, "the supplier with his tax");
+  await until(`(g) => g.every((x) => x.supplierId === "sup-sw" && x.vendorTaxBps === 950)`, "another supplier with another tax");
+  h.expect((await items()).every((x) => price(x) === 10000), "…and the client's price is the same");
 };

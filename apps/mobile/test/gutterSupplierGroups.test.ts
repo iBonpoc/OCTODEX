@@ -19,7 +19,7 @@ import { withSuppliers } from "../src/modules/gutters/prices/makeMissing";
 import { draftsForJob } from "../src/features/purchaseOrders";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { materialRows, missingItems } from "../src/modules/gutters/prices";
-import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierTaxPlan, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
+import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
 
 const C = "11111111-1111-4111-8111-111111111111";
 const name = (p: PartQty) => p.key;
@@ -76,8 +76,9 @@ describe("unit:gutterSupplierGroups — С1: a group's supplier goes into its it
     expect(own).toEqual([]);
     expect(write.length).toBe(group("gutter").length);
     for (const it of write) expect([it.supplierId, it.vendor]).toEqual(["coil", "COIL"]);
-    // #5157: the supplier's tax at once, as the server puts it (t94) — the screen asks before (`supplierTaxPlan`)
+    // #5157: the supplier's tax at once, as the server puts it (t94), the client's price as it was
     expect(write.every((x) => x.vendorTaxBps === 825)).toBe(true);
+    write.forEach((x) => expect(Math.abs(catalogUnitPrice(x) - catalogUnitPrice(group("gutter").find((y) => y.id === x.id)!)), x.name).toBeLessThanOrEqual(1));
     // a supplier without a tax of his own leaves the item's as it was
     expect(supplierWrites(group("gutter"), FAST).write.map((x) => [x.vendorTaxBps, x.costCents])).toEqual(group("gutter").map((x) => [x.vendorTaxBps, x.costCents]));
   });
@@ -157,52 +158,48 @@ describe("unit:gutterSupplierGroups — С4: «Создать позиции с�
   });
 });
 
-describe("unit:gutterSupplierGroups — #5157: the supplier's tax never moves the client's price without a question", () => {
+describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the client's price, and nothing is asked (the founder 23.12)", () => {
   const TAXED = sup("taxed", 1025);
   /** the issue's example: the cost $100, no tax, markup 0 % */
   const one = (x: Partial<CatalogItem> = {}): CatalogItem => ({ ...group("gutter")[0]!, id: "g1", costCents: 10000, priceCents: 10000, vendorTaxBps: 0, markupBps: 0, supplierId: undefined, attributes: { part: "gutter" }, ...x });
-  it("$100 and 10.25 %: asked, «now → after» is $100 → $110.25; «Да, с налогом» keeps the price, «Нет» adds the tax", () => {
-    const plan = supplierTaxPlan([one()], TAXED);
-    expect(plan.ask.map((x) => [x.from, x.to])).toEqual([[10000, 11025]]);
-    expect(plan.other).toEqual([]);
-    const [kept] = supplierWrites([one()], TAXED, { answer: "withTax" }).write;
-    expect([kept!.vendorTaxBps, catalogUnitPrice(kept!)]).toEqual([1025, 10000]);
-    const [up] = supplierWrites([one()], TAXED, { answer: "withoutTax" }).write;
-    expect([up!.vendorTaxBps, up!.costCents, catalogUnitPrice(up!)]).toEqual([1025, 10000, 11025]);
+  const put = (items: CatalogItem[], s = TAXED, all = false) => supplierWrites(items, s, { all });
+  it("$100 and 10.25 %: $90.70 + the tax — $100 as before; $100 + 8 % → $97.96 + 10.25 % — $108 as before", () => {
+    for (const [tax, cost, price] of [[0, 9070, 10000], [800, 9796, 10800]] as const) {
+      const was = one({ vendorTaxBps: tax });
+      const [w] = put([was]).write;
+      expect([w!.supplierId, w!.vendorTaxBps, w!.costCents, catalogUnitPrice(w!), catalogUnitPrice(was)]).toEqual(["taxed", 1025, cost, price, price]);
+    }
   });
-  it("another tax on it now: nothing to ask, but the price moves — told apart; the same tax, no tax, no cost, labor — nothing", () => {
-    const plan = supplierTaxPlan([one({ vendorTaxBps: 800 }), one({ id: "g2", vendorTaxBps: 1025 }), one({ id: "g3", costCents: undefined })], TAXED);
-    expect(plan.ask).toEqual([]);
-    expect(plan.other.map((x) => [x.it.id, x.from, x.to])).toEqual([["g1", 10800, 11025]]);
-    expect(supplierTaxPlan([one()], FAST)).toEqual({ ask: [], other: [] });
-    expect(supplierTaxPlan([one()], sup("zero", 0))).toEqual({ ask: [], other: [] });
+  it("to a supplier with 0 % too; one without a tax of its own, the same tax, no cost — nothing but the link", () => {
+    expect(put([one({ vendorTaxBps: 1025 })], sup("zero", 0)).write[0]).toMatchObject({ vendorTaxBps: 0, costCents: 11025 });
+    expect(put([one({ vendorTaxBps: 800 })], FAST).write[0]).toMatchObject({ vendorTaxBps: 800, costCents: 10000 });
+    expect(put([one({ vendorTaxBps: 1025 })]).write[0]).toMatchObject({ vendorTaxBps: 1025, costCents: 10000 });
+    expect(put([one({ costCents: undefined })]).write[0]).toMatchObject({ priceCents: 10000, costCents: undefined });
   });
-  it("only the items that get the supplier are asked about: an item with its own one — only with «Поставить всем»", () => {
-    const items = [one(), one({ id: "g2", supplierId: "local" })];
-    expect(supplierTaxPlan(items, TAXED).ask.map((x) => x.it.id)).toEqual(["g1"]);
-    expect(supplierTaxPlan(items, TAXED, { all: true }).ask.map((x) => x.it.id)).toEqual(["g1", "g2"]);
+  it("any cost and markup: the price within one cent of the cost (whole cents, #1926), never more", () => {
+    for (let cost = 1; cost < 3000; cost += 7) for (const markup of [0, 1500, 10000]) {
+      const was = one({ costCents: cost, markupBps: markup });
+      const d = Math.abs(catalogUnitPrice(put([was]).write[0]!) - catalogUnitPrice(was));
+      expect(d, `${cost} + ${markup}`).toBeLessThanOrEqual(Math.ceil((1.1025 * (1 + markup / 10000)) / 2));
+    }
   });
-  describe("colours of one part share a price (price group)", () => {
+  describe("colours of one part share a cost (price group)", () => {
     const g = { ...group("gutter")[0]!.attributes, priceGroup: "gg" };
     const white = one({ id: "white", attributes: g });
     const brown = (x: Partial<CatalogItem> = {}) => one({ id: "brown", attributes: g, supplierId: "local", ...x });
-    it("one of them has its own supplier: «Только остальным» leaves both — the shared cost never moves the price of the one that stays", () => {
-      const r = supplierWrites([white, brown()], TAXED, { answer: "withTax" });
-      expect([r.write, r.own.map((x) => x.id), r.held.map((x) => x.id)]).toEqual([[], ["brown"], ["white"]]);
-      expect(supplierTaxPlan([white, brown()], TAXED)).toEqual({ ask: [], other: [] });
+    const ids = (xs: CatalogItem[]) => xs.map((x) => x.id);
+    it("one has its own supplier: «Только остальным» leaves both, «Поставить всем» moves both, the prices the same", () => {
+      const r = put([white, brown()]);
+      expect([ids(r.write), ids(r.own), ids(r.held)]).toEqual([[], ["brown"], ["white"]]);
+      const all = put([white, brown()], TAXED, true).write;
+      expect(all.map((x) => [x.costCents, catalogUnitPrice(x)])).toEqual([[9070, 10000], [9070, 10000]]);
       // a supplier whose tax changes nothing is set as before
-      expect(supplierWrites([white, brown()], FAST).write.map((x) => x.id)).toEqual(["white"]);
+      expect(ids(put([white, brown()], FAST).write)).toEqual(["white"]);
     });
-    it("«Поставить всем»: they move together and are asked about together", () => {
-      expect(supplierTaxPlan([white, brown()], TAXED, { all: true }).ask.map((x) => x.it.id)).toEqual(["white", "brown"]);
-      const w = supplierWrites([white, brown()], TAXED, { all: true, answer: "withTax" }).write;
-      expect(new Set(w.map((x) => x.costCents)).size).toBe(1);
-      expect(w.map(catalogUnitPrice)).toEqual([10000, 10000]);
-    });
-    it("the other colour has this supplier's tax already: the shared cost is without it — nothing to ask, the cost stays, the price is told", () => {
-      const items = [white, brown({ supplierId: "taxed", vendorTaxBps: 1025 })];
-      expect(supplierTaxPlan(items, TAXED)).toMatchObject({ ask: [], other: [{ from: 10000, to: 11025 }] });
-      expect(supplierWrites(items, TAXED, { answer: "withTax" }).write[0]).toMatchObject({ id: "white", costCents: 10000, vendorTaxBps: 1025 });
+    it("another tax on one of them, or this supplier there already: one cost cannot keep both prices — held, said by the screen", () => {
+      expect(ids(put([white, brown({ vendorTaxBps: 800 })], TAXED, true).held)).toEqual(["white", "brown"]);
+      const r = put([white, brown({ supplierId: "taxed", vendorTaxBps: 1025 })]);
+      expect([ids(r.write), ids(r.held)]).toEqual([[], ["white"]]);
     });
     it("«Создать позиции»: a new colour takes the supplier of the part that is there, its cost and tax untouched", () => {
       const fresh = one({ id: "new", attributes: g, supplierId: "taxed", vendorTaxBps: 0 });

@@ -31,7 +31,7 @@ export function withSuppliers(db: DB, items: readonly CatalogItem[]): CatalogIte
     const peer = g ? db.catalog.find((c) => c.id !== it.id && priceGroupOf(c) === g) : undefined;
     const s = supplierOf(db, peer ? peer.supplierId : it.supplierId);
     if (!s?.active) return plain;
-    return peer ? { ...plain, supplierId: s.id, vendor: s.name } : withItemSupplier(plain, s, "withTax");
+    return peer ? { ...plain, supplierId: s.id, vendor: s.name } : withItemSupplier(plain, s);
   });
 }
 

@@ -57,16 +57,8 @@ exports.run = async (h) => {
   );
   await dbWhen(`(db) => { const g = db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter"); return g.length > 0 && g.every((x) => !x.supplierId); }`, "С4: the other groups' new items have no supplier");
 
-  // #5157: this supplier's tax would move the client's prices — the question first; «Да, с налогом» keeps them
-  const answer = async (id) => {
-    await tid(`gpr-sup-tax-${id}`).first().waitFor({ timeout: 5000 });
-    const at = tid(`gpr-sup-tax-${id}`).first();
-    await (id === "set" ? at.getByRole("button") : at).click();
-    await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="gpr-sup-tax"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
-  };
   // С1: «Gutters» → Sherwin-Williams: its items, the row; «Вернуть» — all of them back
   await pick("gutter", "sup-sw");
-  await answer("with");
   await dbWhen(
     `(db) => { const g = db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter"); return g.length > 0 && g.every((x) => x.supplierId === "sup-sw"); }`,
     "С1: the gutter items have Sherwin-Williams",
@@ -84,7 +76,6 @@ exports.run = async (h) => {
   // остальным» leaves that item as it is, the others take Sherwin-Williams
   await pick("gutter", "sup-sw"); // the group's supplier first (no item of its own yet: no question)
   h.expect((await p.getByTestId("gpr-sup-ask").locator("visible=true").count()) === 0, "С5: nobody has their own supplier — no question");
-  await answer("with");
   await dbWhen(`(db) => db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter").every((x) => x.supplierId === "sup-sw")`, "С5: Gutters → Sherwin-Williams");
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const ownIt = st.db.catalog.find((x) => x.attributes && x.attributes.part === "gutter");
@@ -110,7 +101,6 @@ exports.run = async (h) => {
   await tid("gpr-sup-ask").first().waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId("gpr-sup-ask-rest").locator("visible=true").count()) === 0, "С5: the same supplier again — no «Только остальным»");
   await tid("gpr-sup-ask-all").first().click();
-  await answer("set"); // ABC Supply has 0 %, the item 9.5 %: its price moves — said before it is written
   await dbWhen(`(db) => db.catalog.filter((x) => x.attributes && x.attributes.part === "gutter").every((x) => x.supplierId === "sup-abc")`, "С5: «Поставить и им» — every gutter item has ABC Supply");
 
   // the office: the groups as they are, no «›», a tap opens nothing

@@ -27351,11 +27351,11 @@ insert into public.suppliers (id, company_id, name, purchase_tax_bps) values
 insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
   ('78800000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 with white', 'ea', 10000, '{"priceGroup":"t788:with"}'),
   ('78800000-0000-4000-8000-0000000000b2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 with brown', 'ea', 10000, '{"priceGroup":"t788:with"}'),
-  ('78800000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 without', 'ea', 10000, '{}');
+  ('78800000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 other tax', 'ea', 10800, '{}');
 insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps)
-select id, company_id, 10000, 0, 0 from public.catalog_items where name like 'T788 %' on conflict (item_id) do nothing;
+select id, company_id, 10000, case when name = 'T788 other tax' then 800 else 0 end, 0 from public.catalog_items where name like 'T788 %' on conflict (item_id) do nothing;
 :as_owner_a
--- «Да, с налогом»: the cost without the tax ($100.00 / 1.1025 = $90.70), the client's price stays
+-- the phone keeps what is paid in all: the cost without the tax ($100.00 / 1.1025 = $90.70), the client's price stays
 do $t$
 declare i uuid;
 begin
@@ -27363,16 +27363,16 @@ begin
     update public.catalog_items set supplier_id = '78800000-0000-4000-8000-0000000000a1' where id = i;
     perform public.catalog_set_item_costs(i, '{"unit_cost_cents": 9070, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 10000, "vendor_tax_bps": 0}');
   end loop;
-  -- «Нет, без налога»: only the tax
+  -- another tax before (8 %): $108.00 in all, $97.96 + 10.25 %
   update public.catalog_items set supplier_id = '78800000-0000-4000-8000-0000000000a1' where id = '78800000-0000-4000-8000-0000000000b3';
-  perform public.catalog_set_item_costs('78800000-0000-4000-8000-0000000000b3', '{"vendor_tax_bps": 1025}', '{"vendor_tax_bps": 0}');
+  perform public.catalog_set_item_costs('78800000-0000-4000-8000-0000000000b3', '{"unit_cost_cents": 9796, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 10000, "vendor_tax_bps": 800}');
 end $t$;
 :as_super
 select tst.ok((select count(*) = 2 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
                 where i.name like 'T788 with %' and c.unit_cost_cents = 9070 and c.vendor_tax_bps = 1025 and i.unit_price_cents between 9999 and 10001),
-  'T788 «with the tax»: both colours at the net cost, the client''s price the same');
-select tst.ok((select i.unit_price_cents = 11025 and c.unit_cost_cents = 10000 and c.vendor_tax_bps = 1025 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
-                where i.name = 'T788 without'), 'T788 «without the tax»: the cost stays, the client''s price $110.25 — as the phone said');
+  'T788 no tax before: both colours at the net cost, the client''s price the same');
+select tst.ok((select i.unit_price_cents between 10799 and 10801 and c.unit_cost_cents = 9796 and c.vendor_tax_bps = 1025 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+                where i.name = 'T788 other tax'), 'T788 another tax before: the client''s price $108.00 as it was, on the server as on the phone');
 rollback;
 \echo 'T788 ok'
 
