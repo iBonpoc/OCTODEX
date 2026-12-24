@@ -7,7 +7,7 @@ import { DEFAULT_GUTTER_RULES, downspoutOrderIn, dsStoriesDown, dsStoryOf, resol
 import type { DsAttrs } from "./attrs";
 
 /** `orderFt` — the estimate's feet (the engine's `downspoutOrderIn`), never rounded here; `noRoof` — «onto the lower roof» from the 1st storey with no
- *  height typed: there is no roof below, it is counted to the ground (`roofFromFirst`) */
+ *  height typed: there is no roof below, it is counted to the ground (`roofFromFirst`); an estimate sent before version 16 — not said */
 export type DsLengthLine = { own: boolean; ft: number; stories: number; orderFt: number; noRoof: boolean };
 
 /** «onto the lower roof» from the 1st storey, no height typed — one rule for the window and «Проверка чертежа» (the engine's advice
@@ -27,7 +27,7 @@ export function dsLengthLine(ds: Pick<DsAttrs, "story" | "heightIn" | "bottom">,
   const typed = typedHeightIn(ds);
   if (typed !== undefined) return { own: true, ft: r1(typed / 12), stories: 0, orderFt, noRoof: false };
   const stories = dsStoriesDown(ds, dsStoryOf(ds, runStory));
-  return { own: false, ft: r1((stories * rules.storyHeightIn) / 12), stories, orderFt, noRoof: roofFromFirst(ds, runStory) };
+  return { own: false, ft: r1((stories * rules.storyHeightIn) / 12), stories, orderFt, noRoof: rules.dsPerStory && roofFromFirst(ds, runStory) };
 }
 
 /** the feet said beside a downspout on the drawing («D5 · 20′»): the estimate's own (`orderFt`), so the drawing and the estimate never say two

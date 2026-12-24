@@ -80,8 +80,8 @@ describe("unit:gutterChecksBottomLen — С3: the check and the engine agree", (
   });
 });
 
-describe("unit:gutterChecksBottomLen — С4: no «Всё верно»; the words in three languages", () => {
-  it("a «Всё верно» key never hides it (none is ever written; even a stray one: the kind is part of the key)", () => {
+describe("unit:gutterChecksBottomLen — С4: no «Оставить так»; the words in three languages", () => {
+  it("a «Оставить так» key never hides it (none is ever written; even a stray one: the kind is part of the key)", () => {
     const x: Drawing = { runs: [R1], downspouts: [ds("d1", "r1", { kind: "drain" })] };
     // a stray key of another kind (an old flex one, before #4191) — the drain is a new place, said
     const kept = markOk(x, { key: "ds_bottom_no_len:d1:flex", downspoutId: "d1" });

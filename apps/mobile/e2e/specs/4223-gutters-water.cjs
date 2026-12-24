@@ -5,7 +5,7 @@
  * - «Проверка чертежа»: «Под outlet нет gutter — воде некуда уйти» · «Outlet № 2 · Gutter № 3», only for Outlet № 2;
  * - a press: the sheet closes, Outlet № 2 is picked and its window says «Ниже нет gutter — воде некуда уйти» (not «вода уходит в нижний
  *   gutter»);
- * - «Всё верно»: the hint leaves the list («Проверить» one less), the key is kept on the outlet in the store.
+ * - «Оставить так»: the hint leaves the list («Проверить» one less), the key is kept on the outlet in the store.
  * Every view. Finds things by testID; waits on what it checks.
  */
 const { enableGutters, winClose } = require("../gutters.cjs");
@@ -72,12 +72,12 @@ exports.run = async (h) => {
   await winClose(p);
   if (!wide) await p.getByTestId("attr-outlet-nowhere").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
 
-  // С27: «Всё верно» — kept on the outlet itself
+  // С27: «Оставить так» — kept on the outlet itself
   await openChecks();
   await tid(`draw-check-ok-${HINT}`).click();
   await p.waitForFunction(([k, id, key]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.id === id && (e.attrs?.checkOk || []).includes(key)), [KEY, O2, HINT], { timeout: 8000 })
     .catch(() => h.expect(false, "С27: the key is kept on the outlet in the store"));
-  await tid("draw-checks-kept").filter({ hasText: /Отмечено верным/ }).waitFor({ timeout: 5000 });
+  await tid("draw-checks-kept").filter({ hasText: /Оставлено так/ }).waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
   if (before > 1) await tid("draw-checks").filter({ hasText: `Проверить ${before - 1}` }).waitFor({ timeout: 8000 });
   else await tid("draw-checks").waitFor({ state: "detached", timeout: 8000 });
