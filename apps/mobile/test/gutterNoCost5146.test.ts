@@ -99,6 +99,14 @@ describe("#5146 «Обновить смету» и себестоимость, �
     const gone = old.filter((x) => x.id !== item.id);
     expect(resyncLines(was, linesFromParts(parts, gone, name, uid), () => false, gone)[at]!.unitCostCents).toBeUndefined();
   });
+  it("себестоимость у позиции уже убрана в базе: старая выдуманная в строке уходит (и с налогом поставщика), вписанная и $0 остаются", () => {
+    const item = made.find((x) => x.id === next[at]!.catalogItemId)!;
+    for (const [tax, was, want] of [[0, item.priceCents, undefined], [1025, Math.round(item.priceCents * 1.1025), undefined], [0, item.priceCents + 1, item.priceCents + 1], [0, 0, 0]] as const) {
+      const catalog = made.map((x) => (x.id === item.id ? { ...x, vendorTaxBps: tax, markupBps: 1500, markupFromCompany: true } : x));
+      const lines = next.map((l, i) => (i === at ? { ...l, unitCostCents: was } : l));
+      expect(resyncLines(lines, linesFromParts(parts, catalog, name, uid), () => false, catalog)[at]!.unitCostCents).toBe(want);
+    }
+  });
   it("закупку вписали в прайс — «Обновить смету» берёт её", () => {
     const real = made.map((x) => (x.id === next[at]!.catalogItemId ? { ...x, placeholder: false, costCents: 700, markupBps: 1500 } : x));
     expect(resyncLines(next, linesFromParts(parts, real, name, uid), () => false, real)[at]!.unitCostCents).toBe(700);
