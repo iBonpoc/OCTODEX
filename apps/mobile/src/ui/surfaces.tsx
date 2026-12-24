@@ -918,10 +918,13 @@ export function Screen({
       ) : backMore ? (
         <HeaderBack testID="back-more" onPress={toMore} label={t("nav.more")} />
       ) : null
+    ) : backMore ? (
+      // #5230: a root with its own head (the calendar) opened from «Ещё» goes back like every section, not to the avatar
+      <HeaderBack testID="back-more" onPress={toMore} label={t("nav.more")} />
     ) : avatar ? (
       <HeaderAvatar {...avatar} />
     ) : null;
-  const parent = kind === "object" ? (hasUp && upLabel ? { label: upLabel, onPress: goUp } : backMore ? { label: t("nav.more"), onPress: toMore } : undefined) : undefined;
+  const parent = kind === "object" && hasUp && upLabel ? { label: upLabel, onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
      the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */

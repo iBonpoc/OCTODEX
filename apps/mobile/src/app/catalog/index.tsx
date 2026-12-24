@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { usableItems } from "@/features/catalogMatch";
 import { seeCosts } from "@/features/access";
 import { router } from "expo-router";
+import { hidesPrices } from "@/features/techPrices";
 import { useStore } from "@/data/store";
 import type { CatalogItem, CatalogKind } from "@/data/types";
 import { useI18n } from "@/i18n";
@@ -40,6 +41,8 @@ export default function Catalog() {
     [db.catalog, q, kind],
   );
   const canEdit = role !== "tech";
+  // #5146: the technician finds an item here, its price — in the estimate he makes himself
+  const noPrice = hidesPrices(role);
   // #1837: the cost, the margin and «в убыток» only for who sees our costs (the server's app.can_view_costs), not by role
   const costs = seeCosts(db, role, mode);
   // groups by kind only when «All» is chosen (otherwise the chip already says the kind)
@@ -49,11 +52,12 @@ export default function Catalog() {
    * (only what is known: no «Себестоимость —» tiles in every card) · on the right the price per unit; a loss — «В убыток» under it.
    */
   const row = (it: CatalogItem) => {
-    // money only through the estimates chat's function (engine inside); the tech sees the selling price, never cost or margin (spec 06 §7.6)
+    // money only through the estimates chat's function (engine inside); the tech sees no price here (#5146), never cost or margin (spec 06 §7.6)
     const eco = catalogItemEconomics(it, db.catalog);
     const loss = eco.marginPct !== null && eco.marginPct.startsWith("-");
     const tax = it.vendorTaxBps ? t("card.vendorTax", { pct: (it.vendorTaxBps / 100).toString() }) : "";
     const line = [
+      noPrice ? it.unit : undefined,
       // spec 36: the supplier's name from the list, else the old text
       supplierName(db, it) ? [supplierName(db, it), tax].filter(Boolean).join(" · ") : undefined,
       it.kind === "kit" && it.components?.length ? t("card.kitItems", { n: it.components.length }) : undefined,
@@ -68,7 +72,7 @@ export default function Catalog() {
         title={it.name}
         subtitle={line || undefined}
         lead={{ icon: KIND_ICON[it.kind] }}
-        value={`${money(eco.priceCents)} / ${it.unit}`}
+        value={noPrice ? undefined : `${money(eco.priceCents)} / ${it.unit}`}
         // a long name («Debris haul-away (pickup load)») takes a second line, never «…» (Д-строка-2)
         wrap
         status={costs && loss ? { status: "bad", label: t("card.sign.loss"), iconOnly: true } : undefined}
