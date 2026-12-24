@@ -135,6 +135,7 @@ export function NoticesSection() {
           <StatusNote tone="info" testID="showcase-status-info">{t("ds.status.info")}</StatusNote>
           <StatusNote tone="warn" testID="showcase-status-warn">{t("ds.status.warn")}</StatusNote>
           <StatusNote tone="bad" v="body" testID="showcase-status-bad">{t("ds.status.bad")}</StatusNote>
+          <StatusNote tone="bad" v="body" action={{ label: t("c5105.open"), onPress: () => toast.show(t("ds.note.toastText")), testID: "showcase-status-action" }}>{t("ds.status.bad")}</StatusNote>
         </View>
       </Card>
       <Card>

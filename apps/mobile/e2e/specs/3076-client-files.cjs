@@ -8,6 +8,7 @@ const { atMinute, todayKey, addDays } = require("../companyTime.cjs");
 const zlib = require("node:zlib");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
+const { pressUndo } = require("../gutters.cjs");
 // a small one-colour PNG as a data address (it survives a reload, unlike a `blob:`)
 const px = (hex) => {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -87,7 +88,7 @@ exports.run = async (h) => {
   const looseIn = (n) => p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.files ?? []).filter((f) => f.customerId === "c1" && f.kind === "photo" && !f.visitId).length === n, n, { timeout: 5000 }).then(() => true, () => false);
   h.expect(await looseIn(1), "the client's photo is in db.files with the client, no visit");
   await h.shot(4);
-  await h.click("Вернуть");
+  await pressUndo(p);
   await loose.waitFor({ state: "detached" });
   h.expect(await looseIn(0), "«Вернуть» took it back");
 

@@ -15,7 +15,7 @@ exports.run = async (h) => {
   raw.db.invoices = raw.db.invoices.filter((i) => i.jobId !== "j3");
   await h.seed("octo.db.v5", raw);
   await h.go("/job/j3");
-  await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
+  await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
 
   await p.getByTestId("statement-progress").click();
   const sheet = h.sheet();

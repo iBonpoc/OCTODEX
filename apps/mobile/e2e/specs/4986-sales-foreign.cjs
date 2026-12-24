@@ -41,7 +41,7 @@ exports.run = async (h) => {
 
   // the job: its lines without prices, no «＋ Позиция»
   await h.go("/job/j3");
-  await p.getByTestId("job-kind").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByTestId("job-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-lines-add").locator("visible=true").count()) === 0, "no «＋ Позиция» on another person's job");
   h.expect(!/\$\d/.test(await p.locator("body").innerText()), "no sum on another person's job");
   h.expect((await p.getByTestId("job-foreign").locator("visible=true").count()) === 1, "the job says why: another salesperson's deal");

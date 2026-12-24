@@ -15,6 +15,7 @@ const { chromium } = require("playwright");
 const { serveDist } = require("./serve.cjs");
 const { helpers } = require("./h.cjs");
 const settleStats = require("./settle.cjs").stats;
+const { layersOver } = require("./layers.cjs");
 const flaky = require("./flaky.cjs");
 const layoutGuard = require("./layoutGuard.cjs");
 
@@ -159,7 +160,9 @@ async function waitPastCompanyMidnight() {
       problem = String(e.message || e);
       runFailed = true;
       await page.screenshot({ path: path.join(OUT, `${file}-${layout.width}-${layout.theme}-FAIL.png`) }).catch(() => {});
-      console.log(`✗ ${tag}\n  ${String(e.message || e).split("\n").slice(0, 6).join("\n  ")}`);
+      // #5200: a press that did not go through says why only further down its call log («… intercepts pointer events», «not stable»)
+      console.log(`✗ ${tag}\n  ${String(e.message || e).split("\n").slice(0, 30).join("\n  ")}`);
+      console.log(`  ${await layersOver(page).catch((x) => `layers: ${x.message}`)}`);
     }
     await stopTrace(runFailed);
     await ctx.close();
