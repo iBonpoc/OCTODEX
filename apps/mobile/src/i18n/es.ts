@@ -5957,8 +5957,8 @@ export const es: Dict = {
   "est.actions": "Acciones del presupuesto",
   // #4499: «⋯ → Сменить клиента» of a draft estimate (the client row opens the client's card)
   "est.client.change": "Cambiar cliente",
-  "est.client.on": "Mostrar al cliente",
-  "est.client.off": "Mostrar al cliente · salir",
+  "est.client.on": "Vista del cliente",
+  "est.client.viewSub": "en el idioma del cliente: {lang}",
   "est.client.onToast": "Mostrar al cliente activado",
   "est.client.offToast": "Mostrar al cliente desactivado",
   // «Экраны» #1117 (е): «Desde plantilla…» (DS §8.13)
@@ -7508,8 +7508,6 @@ export const es: Dict = {
   "est5146.setCost": "Poner el costo",
   "est5146.askPrice": "Ponga el precio",
   "est5146.askCost": "Ponga el costo",
-  "est5146.exit.q": "Primero salga de «Mostrar al cliente»",
-  "est5146.exit.go": "Salir",
   "est5146.pf.profit": "Ganancia {v}",
   "est5146.pf.loss": "Pérdida {v}",
   "est5146.pf.markup": "recargo {p}%",

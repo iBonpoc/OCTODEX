@@ -1,0 +1,89 @@
+/**
+ * «Как увидит клиент» (#5146 А2, founder 23.12: «Написано „Показ клиенту включен“, но по факту ничего не поменялось»): the client's
+ * page full screen, read only, before anything is sent — for a draft too (no link, nothing saved). The page is `/p/`'s own body
+ * (`PortalBody`, data from `portalFromEstimate` — `clientDoc` inside: no costs, no hidden lines); the header is in the app's
+ * language, the page in the client's (rule 7). «×», Esc and «Назад» close it.
+ */
+import { View } from "react-native";
+import { APP_NAME } from "@/config/product";
+import { space } from "@octo/design-tokens";
+import { portalFromEstimate, type PortalData } from "@/cloud/portal";
+import { useStore } from "@/data/store";
+import type { Customer, Estimate, EstimateDoc, Property } from "@/data/types";
+import { estimateLanguage } from "@/data/people";
+import { PortalBody, portalSubtitle } from "@/app/p/[token]";
+import { activeLines } from "@octo/estimating-engine";
+import { estimateTitle, exemptDoc, mainOption, optionTotals } from "@/features/estimateDoc";
+import { isBlank } from "@/features/estimateRows";
+import { isSignedEstimate } from "./notesTerms";
+import { noPriceIds } from "./noPrice";
+import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
+import { T } from "@/ui/primitives";
+import { ViewScreen } from "@/ui/templates/ViewScreen";
+
+type Props = {
+  estimateId: string;
+  existing: Estimate | undefined;
+  doc: EstimateDoc;
+  title: string;
+  customer: Customer | undefined;
+  property: Property | undefined;
+  leadId: string | undefined;
+  onClose: () => void;
+};
+
+/** what the client would get if the estimate were sent as it stands on the screen; a signed one — as it was signed */
+export function ClientView({ visible, estimateId, existing, doc, title, customer, property, leadId, onClose }: Props & { visible: boolean }) {
+  const store = useStore();
+  const { t } = useI18n();
+  const at = { customerId: customer?.id ?? "", leadId, sentAt: existing?.sentAt };
+  const lang = estimateLanguage(store.db, at);
+  const shown = (): Estimate => {
+    if (existing && isSignedEstimate(existing)) return existing;
+    // the same cleaning as «Готово»: no empty lines, a tax exempt client without tax
+    const clean = exemptDoc({ ...doc, options: doc.options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, !!customer?.taxExempt);
+    return {
+      ...existing,
+      ...at,
+      id: estimateId,
+      propertyId: property?.id ?? "",
+      // not «draft»: the client never sees a draft — this is the page after the send
+      status: "sent",
+      approval: undefined,
+      countersign: undefined,
+      doc: clean,
+      totalCents: optionTotals(clean, mainOption(clean)).total,
+      title: title.trim() || estimateTitle(clean, tFor(lang)("ue.title")),
+    };
+  };
+  const e = shown();
+  // the lead's client to be is not in the store yet: the name and the address of the screen
+  const data: PortalData = {
+    ...portalFromEstimate(store.db, e, store.companyName ?? APP_NAME),
+    customer: { name: customer?.name ?? "" },
+    property: { address: property?.address ?? "", city: property?.city },
+  };
+  return (
+    <ViewScreen visible={visible} testID="est-client-view" title={t("est.client.on")} sub={t("est.client.viewSub", { lang: t(`est.sheet.lang.${data.lang}` as DictKey) })} onClose={onClose}>
+      <I18nOverride lang={data.lang}>
+        <ClientPage data={data} noPriceMarks={e.doc && !isSignedEstimate(e) ? noPriceIds(doc) : undefined} officeNote={t("portalPreview.sign")} />
+      </I18nOverride>
+    </ViewScreen>
+  );
+}
+
+/** inside the client's language: the company and the number (the header of `/p/`), then the page's body */
+function ClientPage({ data, noPriceMarks, officeNote }: { data: PortalData; noPriceMarks?: ReadonlySet<string>; officeNote: string }) {
+  const { t, day } = useI18n();
+  return (
+    <>
+      <View style={{ gap: space[1] }}>
+        <T v="display">{data.company.name || APP_NAME}</T>
+        <T v="body" tone="mut">
+          {portalSubtitle(data, t, day)}
+        </T>
+      </View>
+      <PortalBody data={data} doc={data.doc!} token="" setRemote={() => {}} officeNote={officeNote} view noPriceMarks={noPriceMarks} />
+    </>
+  );
+}

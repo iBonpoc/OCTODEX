@@ -5957,8 +5957,8 @@ export const en: Dict = {
   "est.actions": "Estimate actions",
   // #4499: «⋯ → Сменить клиента» of a draft estimate (the client row opens the client's card)
   "est.client.change": "Change client",
-  "est.client.on": "Show to client",
-  "est.client.off": "Show to client · exit",
+  "est.client.on": "Client view",
+  "est.client.viewSub": "in the client’s language — {lang}",
   "est.client.onToast": "Showing to client",
   "est.client.offToast": "Showing to client off",
   // «Экраны» #1117 (е): «From template…» (DS §8.13)
@@ -7508,8 +7508,6 @@ export const en: Dict = {
   "est5146.setCost": "Set the cost",
   "est5146.askPrice": "Enter a price",
   "est5146.askCost": "Enter a cost",
-  "est5146.exit.q": "Exit “Show to client” first",
-  "est5146.exit.go": "Exit",
   "est5146.pf.profit": "Profit {v}",
   "est5146.pf.loss": "Loss {v}",
   "est5146.pf.markup": "markup {p}%",

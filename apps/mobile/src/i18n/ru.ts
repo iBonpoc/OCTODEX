@@ -5957,8 +5957,8 @@ export const ru = {
   "est.actions": "Действия со сметой",
   // #4499: «⋯ → Сменить клиента» of a draft estimate (the client row opens the client's card)
   "est.client.change": "Сменить клиента",
-  "est.client.on": "Показать клиенту",
-  "est.client.off": "Показать клиенту · выйти",
+  "est.client.on": "Как увидит клиент",
+  "est.client.viewSub": "на его языке — {lang}",
   "est.client.onToast": "Показ клиенту включён",
   "est.client.offToast": "Показ клиенту выключен",
   // «Экраны» #1117 (е): «Из шаблона…» (DS §8.13)
@@ -7509,8 +7509,6 @@ export const ru = {
   "est5146.setCost": "Указать себестоимость",
   "est5146.askPrice": "Впишите цену",
   "est5146.askCost": "Впишите себестоимость",
-  "est5146.exit.q": "Сначала выйдите из «Показать клиенту»",
-  "est5146.exit.go": "Выйти",
   "est5146.pf.profit": "Прибыль {v}",
   "est5146.pf.loss": "Убыток {v}",
   "est5146.pf.markup": "наценка {p}%",
