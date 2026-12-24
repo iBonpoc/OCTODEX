@@ -282,7 +282,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
       below={tabs ? <ColumnGapCtx.Provider value={rhythm.blockGap}><View style={{ gap: rhythm.blockGap }}>{under}{p.children}</View></ColumnGapCtx.Provider> : undefined}
     >
       {top}
-      {tabs ? null : <ColumnGapCtx.Provider value={rhythm.blockGap}><View style={{ gap: rhythm.blockGap, marginTop: p.lead || p.now || p.summary ? rhythm.blockGap - space[3] : 0 }}>{p.children}</View></ColumnGapCtx.Provider>}
+      {tabs ? null : <ColumnGapCtx.Provider value={rhythm.blockGap}><View style={{ gap: rhythm.blockGap }}>{p.children}</View></ColumnGapCtx.Provider>}
     </Screen>
   );
 }

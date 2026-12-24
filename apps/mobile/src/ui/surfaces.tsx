@@ -244,7 +244,7 @@ export function FieldGroup({
 }) {
   const { c } = useTheme();
   const columnGap = useContext(ColumnGapCtx);
-  // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
+  // a group without a title (a form not moved yet) keeps `space[3]` of its own above it: groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
   // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
   const node = useRef<ComponentRef<typeof View>>(null);

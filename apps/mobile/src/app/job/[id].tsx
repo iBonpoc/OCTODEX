@@ -717,29 +717,31 @@ export default function JobScreen() {
     <>
       {/* #4986 PR-3: another person's deal — its sums and invoices are not the salesman's (the server gives none; never «К оплате $0») */}
       {showMoney ? (
-        <View style={{ gap: space[2] }} testID="job-money">
-          {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
-          {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
-            <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
-          ) : null}
-          {estimates.length || changeOrders.length ? (
-            <ListGroup separate testID="job-estimates">
-              {estimates.map(estimateCard)}
-              {changeOrders.map((co, i) => changeOrderCard(co, i))}
-            </ListGroup>
-          ) : invoices.length === 0 ? (
-            // #5124 п.14: a job with no estimate says so
-            <View testID="job-money-no-estimate">
-              <Empty icon="invoice" title={t("visitP2.att.noEstimateChip")} />
-            </View>
-          ) : null}
+        <View style={{ gap: rhythm.blockGap }} testID="job-money">
+          <View style={{ gap: rhythm.headGap }}>
+            {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
+            {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
+              <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
+            ) : null}
+            {estimates.length || changeOrders.length ? (
+              <ListGroup separate testID="job-estimates">
+                {estimates.map(estimateCard)}
+                {changeOrders.map((co, i) => changeOrderCard(co, i))}
+              </ListGroup>
+            ) : invoices.length === 0 ? (
+              // #5124 п.14: a job with no estimate says so
+              <View testID="job-money-no-estimate">
+                <Empty icon="invoice" title={t("visitP2.att.noEstimateChip")} />
+              </View>
+            ) : null}
+          </View>
           {j.amountCents > 0 || invoices.length ? (
             <ContractStatement jobId={j.id} hideContract quiet split />
           ) : (
-            <>
+            <View style={{ gap: rhythm.headGap }}>
               <SectionTitle title={t("client.invoices")} />
               <Empty icon="invoice" title={t("job6.noInvoices")} />
-            </>
+            </View>
           )}
         </View>
       ) : !foreign ? (
