@@ -73,7 +73,9 @@ exports.run = async (h) => {
   // 1280: the panel beside the list first, «Открыть» — the lead's screen
   if (h.layout.width >= 1280) await p.getByTestId("list-panel-open").locator("visible=true").first().click();
   await p.waitForURL(/\/lead\/l1/, { timeout: 8000 });
-  await p.getByRole("button", { name: "Направление" }).first().click();
+  // #5105: the direction is in «Сведения» of «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+  await p.getByRole("button", { name: "Направление" }).locator("visible=true").first().click();
   await p.waitForTimeout(300);
   await h.sheet().getByRole("radio", { name: "Pressure washing" }).click(); // option rows (spec 56 wave 5а)
   await p.waitForTimeout(350);
@@ -81,6 +83,7 @@ exports.run = async (h) => {
   const lead = db.leads.find((l) => l.name === "Kevin Brooks");
   h.expect(lead.serviceCategoryId === wash.id, "direction saved on the lead");
   await h.expectText(/Pressure washing/, "direction shown on the lead");
+  await require("../sheet.cjs").pressEscUntilClosed(p, p.getByTestId("lead-fold").locator("visible=true").first());
 
   // S16, estimate side: an estimate made from the lead takes it
   await require("../objectScreen.cjs").objSection(p, "lead-screen", "estimates");
