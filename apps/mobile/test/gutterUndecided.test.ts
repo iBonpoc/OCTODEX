@@ -31,12 +31,12 @@ describe("#5314 undecided", () => {
     expect(runOpen(nd.run!)).toEqual(["profile", "size", "color"]);
     expect(dsOpen(newDefaultsFromJson(JSON.parse(JSON.stringify(nd)))!.ds!)).toEqual(["kind", "size", "color"]);
   });
-  it("all chosen: no mark, no change of the count", () => {
+  it("С6. all chosen: no mark, no change of the count", () => {
     const d = drawing(CHOSEN);
     expect(openOf(d)).toEqual({ run: [], ds: [] });
     expect(openForCount(d)).toBe(d);
   });
-  it("colour later: every priced line keeps its price and none says white", () => {
+  it("С2. colour later: every priced line keeps its price and none says white", () => {
     const was = lines(drawing(CHOSEN)), now = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "@later" } }));
     const sum = (ls: typeof was) => ls.map((l) => l.unitPriceCents).sort();
     expect(sum(now)).toEqual(sum(was));
@@ -49,7 +49,7 @@ describe("#5314 undecided", () => {
     expect(ls.some((l) => l.source!.key.includes("part=end_cap") || l.source!.key.includes("part=hanger"))).toBe(false);
     expect(ls.some((l) => l.group === "labor" && l.unitPriceCents > 0)).toBe(true);
   });
-  it("chosen for the whole drawing: open ones take it, one set by hand stays; the downspout follows its gutter's colour", () => {
+  it("С4. chosen for the whole drawing: open ones take it, one set by hand stays; the downspout follows its gutter's colour", () => {
     const d0 = drawing(ALL_LATER);
     const hand = { ...d0.runs[0]!, id: "r2", a: [0, 200] as [number, number], b: [480, 200] as [number, number], attrs: drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "black" } }).runs[0]!.attrs };
     const d = chooseOpen({ ...d0, runs: [...d0.runs, hand] }, { run: { profile: "half_round", size: "6", color: "brown" }, ds: { kind: "roundPlain", size: "4" } }, ch);
