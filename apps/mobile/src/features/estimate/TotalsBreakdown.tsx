@@ -53,10 +53,10 @@ function Own({ own }: { own: OwnProfit | null }) {
   const head = ownHead(p, t, docMoney);
   const all = p.known === p.counted;
   return (
-    <View testID="est-tot-own">
+    <View testID="est-tot-own" style={{ paddingTop: space[1] }}>
       <RowView style={{ gap: space[1] }}>
         <Icon name="eyeOff" s={size.iconSm} color={c.mut} />
-        <T v="caption" w="semibold" tone="mut">
+        <T v="caption" tone="mut">
           {t("est.tot.own")}
         </T>
       </RowView>
@@ -64,15 +64,16 @@ function Own({ own }: { own: OwnProfit | null }) {
         <View style={{ gap: space[1] }}>
           {p.known ? (
             <>
+              {all ? null : <Line testID="est-tot-counted" label={t("est5146.own.price")} value={docMoney(p.netCents)} />}
               <Line testID="est-tot-cost" label={t("est.tot.cost")} value={docMoney(p.costCents)} />
-              <Line testID="est-tot-profit" label={t("est.tot.profit")} value={head.loss ? `${t("est.row.loss")} ${docMoney(-p.profitCents)}` : docMoney(p.profitCents)} />
+              <Line testID="est-tot-profit" label={t(head.loss ? "est5146.own.loss" : "est.tot.profit")} value={docMoney(Math.abs(p.profitCents))} />
             </>
           ) : null}
-          {all && p.marginPct !== null ? <Line testID="est-tot-margin" label={t("est5146.own.margin")} value={`${pct(p.marginPct)}%`} /> : null}
           {all && p.markupPct !== null ? <Line testID="est-tot-markup" label={t("est5146.own.markup")} value={`${pct(p.markupPct)}%`} /> : null}
+          {all && p.marginPct !== null ? <Line testID="est-tot-margin" label={t("est5146.own.margin")} value={`${pct(p.marginPct)}%`} /> : null}
           <View testID="est-own-note">
             <T v="caption" tone="mut">
-              {all ? t("est5146.own.how") : t("est5146.own.part", { k: p.known, n: p.counted })}
+              {[all ? "" : t("est5146.own.part", { k: p.known, n: p.counted }), t(own.addOns ? "est5146.own.howAddOns" : "est5146.own.how")].filter(Boolean).join(" ")}
             </T>
           </View>
           {own.sections.length ? (
@@ -99,28 +100,8 @@ function Own({ own }: { own: OwnProfit | null }) {
   );
 }
 
-/**
- * The rows of «Итого ˅» (DS §8.9). `panel` — above the panel's «Итого» line, read like a receipt from the bottom up: the
- * parts of the total right above it (subtotal, discount, tax), then the deposit and «если клиент включит…», then «Только
- * для вас»; else (the totals card, under its own rows) — the given rows, then «Только для вас».
- */
-export function TotalsBreakdown({ client, own, testID, panel }: { client: TotalsRow[]; own: OwnProfit | null; testID?: string; panel?: boolean }) {
-  const parts = client.filter((r) => r.key === "subtotal" || r.key === "discount" || r.key === "tax");
-  const rest = client.filter((r) => r.key === "deposit" || r.key === "ifAll");
-  if (panel)
-    return (
-      <View testID={testID} style={{ gap: space[1] }}>
-        <Own own={own} />
-        {own && rest.length ? <Divider /> : null}
-        {rest.map((r) => (
-          <Row key={r.key} r={r} />
-        ))}
-        {(own || rest.length) && parts.length ? <Divider /> : null}
-        {parts.map((r) => (
-          <Row key={r.key} r={r} />
-        ))}
-      </View>
-    );
+/** Under the totals card's own rows (DS §8.9): the given rows, then «Только для вас». */
+export function TotalsBreakdown({ client, own, testID }: { client: TotalsRow[]; own: OwnProfit | null; testID?: string }) {
   return (
     <View testID={testID} style={{ gap: space[1] }}>
       {client.map((r) => (

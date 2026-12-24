@@ -61,7 +61,7 @@ exports.run = async (h) => {
   await card.getByTestId("est-tot-cost").waitFor({ timeout: 3000 });
   const said = async (id) => (await card.getByTestId(id).innerText()).replace(/\s+/g, " ");
   h.expect(/\$1,200\.00/.test(await said("est-tot-cost")), "open: the cost $1,200.00");
-  h.expect(/в минус \$200\.00/.test(await said("est-tot-profit")), "open: the profit «в минус $200.00»");
+  h.expect(/Убыток \$200\.00/.test(await said("est-tot-profit")), "open: the loss «Убыток $200.00»");
   h.expect(/−20%/.test(await said("est-tot-margin")) && /−16\.7%/.test(await said("est-tot-markup")), "open: the margin −20%, the markup −16.7%");
   h.expect((await card.getByTestId("est-own-sections").count()) === 0, "no sections — no «По разделам»");
   await card.scrollIntoViewIfNeeded();
@@ -84,6 +84,7 @@ exports.run = async (h) => {
   const front = await said("est-own-sec-own-s1");
   h.expect(/Прибыль \$400\.00/.test(front) && /себестоимость \$600\.00/.test(front) && /наценка 66\.7%/.test(front) && /маржа 40%/.test(front), `the section says its profit, cost, markup, margin (${front})`);
   h.expect(/Нет цены или себестоимости/.test(await said("est-own-sec-own-s2")), "the section with no cost says so");
+  h.expect(/\$1,000\.00/.test(await said("est-tot-counted")), "partly known: the price of the lines counted");
   h.expect((await card.getByTestId("est-tot-margin").count()) === 0, "partly known: no margin of the whole");
   await card.getByTestId("est-own-sections").scrollIntoViewIfNeeded();
   await h.shot("own-sections");

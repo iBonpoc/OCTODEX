@@ -1900,7 +1900,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               testID="est-deposit-row"
               note={<>{totalNote("deposit")}{typedNote("deposit")}</>}
             />
-            {/* from 820 (no panel): «если клиент включит всё на выбор» and «Только для вас» here; a phone has them in the panel's «Итого ˅» */}
+            {/* «если клиент включит всё на выбор» and «Только для вас» — every width (founder 21.11, С5: no «Итого» sheet) */}
             {ifAllRows.length || own ? (
               <View style={{ padding: space[4] }}>
                 <TotalsBreakdown client={ifAllRows} own={own} testID="est-card-breakdown" />

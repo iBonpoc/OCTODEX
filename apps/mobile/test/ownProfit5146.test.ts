@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, computeCustomOption, type CustomLine, type CustomOption, type CustomSettings } from "@octo/estimating-engine";
 import { ownHead, ownPartFacts, ownProfit } from "@/features/estimate/ownProfit";
+import { autoGroups } from "@/features/sectionLayout";
 import { tFor } from "@/i18n/translate";
 
 const L = (id: string, cents: number, over: Partial<CustomLine> = {}): CustomLine => ({ id, name: id, group: "service", quantity: "1", unit: "ea", unitPriceCents: cents, ...over });
@@ -75,6 +76,25 @@ describe("by sections", () => {
     expect(ownPartFacts(c!.part, t, money)).toEqual({ facts: ["Нет цены или себестоимости"], loss: false });
     expect(ownPartFacts(d!.part, t, money)).toEqual({ facts: ["Убыток $5.00", "себестоимость $25.00", "наценка −20%", "маржа −25%"], loss: true });
     expect(ownPartFacts({ ...g!.part, known: 1, counted: 2 }, t, money).facts).toEqual(["Прибыль $70.00", "себестоимость $70.00", "по 1 из 2"]);
+  });
+  it("a discount of the estimate and a discount row: the sections still add up to the whole, to the cent", () => {
+    const x = of(O([...o.lines, L("off", -333, { sectionId: "s2" })], sections), S({ discount: { kind: "pct", value: "0.07" } }))!;
+    for (const k of ["profitCents", "netCents", "costCents", "known", "counted"] as const) expect(x.sections.reduce((n, r) => n + r.part[k], 0)).toBe(x.total[k]);
+  });
+  it("a discount row beside a line with no cost: the section says the discount, never a loss", () => {
+    const x = of(O([L("a", 100000, { unitCostCents: 60000, sectionId: "s1" }), L("c", 10000, { sectionId: "s2" }), L("off", -2000, { sectionId: "s2" })], sections))!;
+    expect(ownPartFacts(x.sections[1]!.part, t, money)).toEqual({ facts: ["Скидка $20.00", "по 1 из 2"], loss: false });
+  });
+  it("an estimate shown in groups by kind (`autoGroups`): the same whole, each kind its own", () => {
+    const plain = O([L("a", 10000, { group: "material", unitCostCents: 6000 }), L("b", 5000, { group: "labor", unitCostCents: 1000 })]);
+    const x = ownProfit({ option: autoGroups(plain)!, settings: S(), show: true, title: (s) => s.kind ?? "?", loose: "" })!;
+    expect(x.total).toEqual(of(plain)!.total);
+    expect(x.sections.map((r) => [r.title, r.part.profitCents])).toEqual([["material", 4000], ["labor", 4000]]);
+  });
+  it("an add-on not taken is out of the figures, and it is said", () => {
+    const x = of(O([L("a", 10000, { unitCostCents: 6000 }), L("b", 5000, { unitCostCents: 100, optional: true })]))!;
+    expect([x.total.counted, x.addOns]).toEqual([1, true]);
+    expect(of(O([L("a", 10000, { unitCostCents: 6000 }), L("b", 5000, { unitCostCents: 100, optional: true, selected: true })]))!.addOns).toBe(false);
   });
   it("no sections, or one that holds everything: no list — it would repeat the whole", () => {
     expect(of(O([L("a", 10000, { unitCostCents: 6000 })]))!.sections).toEqual([]);

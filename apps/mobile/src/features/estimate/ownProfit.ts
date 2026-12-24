@@ -10,6 +10,8 @@ export interface OwnProfit {
   total: ProfitPart;
   /** the top sections with lines, then «Без раздела»; empty when one part holds everything */
   sections: { id: string; title: string; part: ProfitPart }[];
+  /** an add-on not taken is out of the figures (`addOnsOut`) — said under them */
+  addOns: boolean;
 }
 
 export function ownProfit(x: { option: CustomOption; settings: CustomSettings; show: boolean; title: (s: EstimateSection) => string; loose: string }): OwnProfit | null {
@@ -22,10 +24,10 @@ export function ownProfit(x: { option: CustomOption; settings: CustomSettings; s
     ...countedSections(x.option).filter((s) => !isSubsection(s)).map((s) => ({ id: s.id, title: x.title(s), part: p.bySection[s.id]! })),
     { id: "", title: x.loose, part: p.unsectioned },
   ].filter((r) => r.part.counted > 0);
-  return { total: p.total, sections: parts.length > 1 ? parts : [] };
+  return { total: p.total, sections: parts.length > 1 ? parts : [], addOns: addOnsOut(x.option) };
 }
 
-type Words = "est5146.pf.profit" | "est5146.pf.loss" | "est5146.pf.markup" | "est5146.pf.margin" | "est5146.own.of" | "est5146.own.cost" | "est5146.own.missing";
+type Words = "est5146.pf.profit" | "est5146.pf.loss" | "est5146.pf.markup" | "est5146.pf.margin" | "est5146.own.of" | "est5146.own.cost" | "est5146.own.missing" | "est5146.own.off";
 type Tr = (k: Words, p?: Record<string, string | number>) => string;
 type Money = (cents: number) => string;
 
@@ -39,9 +41,14 @@ export function ownHead(p: ProfitPart, t: Tr, money: Money): { words: string; lo
   return { words: [...facts, ...(full(p) ? [] : [ofN(p, t)])].join(" · "), loss };
 }
 
+/** what the figures leave out besides the lines with no price or cost: an add-on the client has not taken */
+export const addOnsOut = (o: Pick<CustomOption, "lines">): boolean => o.lines.some((l) => !!l.optional && !l.selected);
+
 /** the facts of a section: «Прибыль $70.00», «себестоимость $70.00», «наценка 100%», «маржа 50%»; partly known — «по N из M» in place of the percents */
 export function ownPartFacts(p: ProfitPart, t: Tr, money: Money): { facts: string[]; loss: boolean } {
   if (!p.known) return { facts: [t("est5146.own.missing")], loss: false };
+  // a section of a discount and lines with no cost yet: the discount is no loss of it
+  if (p.discountOnly) return { facts: [t("est5146.own.off", { v: money(-p.netCents) }), ...(full(p) ? [] : [ofN(p, t)])], loss: false };
   const pct = full(p);
   const { facts, loss } = profitFacts({ profit: p.profitCents, markupPct: pct ? p.markupPct : null, marginPct: pct ? p.marginPct : null }, t, money)!;
   return { facts: [facts[0]!, t("est5146.own.cost", { v: money(p.costCents) }), ...facts.slice(1), ...(pct ? [] : [ofN(p, t)])], loss };
