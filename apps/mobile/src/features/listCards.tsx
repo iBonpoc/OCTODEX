@@ -3,6 +3,7 @@
  * of the main lists, shared with the lists behind the «Today» figures. Same facts, same amount, same status — only the screen's
  * own actions (status picker, call result, reply) are passed in by the screen that has them.
  */
+import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { paymentWayName } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/properties";
 import { estimateWaitOf } from "./estimateRemind";
@@ -103,7 +104,7 @@ export function LeadListCard({ l, density, showResp, onStatus, onContact, onRepl
 }
 
 export function EstimateListCard({ e, density, panel }: { e: Estimate; density: Density; panel?: PanelRow }) {
-  const { db } = useStore();
+  const { db, role } = useStore();
   const { t, money, day } = useI18n();
   const c = db.customers.find((x) => x.id === e.customerId);
   const prop = db.properties.find((x) => x.id === e.propertyId);
@@ -121,7 +122,7 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
       title={c?.name ?? "—"}
       when={when}
       lead={{ kind: "icon", icon: "doc" }}
-      value={e.moneyHidden ? t("foreign.hiddenShort") : amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
+      value={e.moneyHidden || officeEstimate(e, { role, me: db.me }) ? t("foreign.hiddenShort") : amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
       valueLabel={amount.option ?? t("card.val.total")}
       // read only: an estimate has no hand moves in the store (statusMoves); new statuses come from estimateStatusView
       status={{ tone: v.s, label: t(v.l), draft: v.d }}
@@ -173,7 +174,7 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       // #4591 (DS §12.12 «Рамка срочности»): no coloured edge in a list row — the sign's icon and word say it
       edge={null}
       facts={{ num: i.number, phone: c?.phone, email: c?.phone ? undefined : c?.email, addr, work: what || undefined, due: open ? day(i.dueDate) : undefined }}
-      figures={open ? [{ label: t("card.fig.total"), value: money(i.totalCents) }, { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
+      figures={open ? [...(hidesPrices(role) ? [] : [{ label: t("card.fig.total"), value: money(i.totalCents) }]), { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
       progress={open && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: t("inv.paidPart", { amount: money(i.paidCents) }) } : undefined}
       // contact buttons only open the phone / map / mail: nothing is written for an invoice
       contact={{ phone: c?.phone, email: c?.email, addr }}

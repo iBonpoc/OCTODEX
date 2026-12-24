@@ -7344,6 +7344,10 @@ export const es: Dict = {
   "foreign.hiddenShort": "Oculto",
   "foreign.handOffWhy": "La oficina cobra este trabajo con su factura",
   "foreign.visitNote": "Trabajo de otro vendedor: la firma del cliente y el pago los toman su autor y la oficina",
+  // #5146: the technician does not see the prices
+  "techPrice.estimate": "La oficina hizo este presupuesto y los precios están ocultos.",
+  "techPrice.sign": "Los precios están ocultos. El cliente los verá cuando pulse «{button}».",
+  "techPrice.due": "La visita muestra el importe a cobrar en el paso de pago.",
   // #890 PR-3 (волна 1): «?» вкладок — где я · для чего · что делать (DS Б7)
   "helpscr.home": "Su jornada: el asunto más urgente, dónde trabajan hoy las cuadrillas y el dinero. Deslice los asuntos o use las flechas; «Todo» es la lista completa. El calendario completo está en Calendario.",
   "helpscr.visits": "Su día: la próxima visita y luego la cola de hoy. Al salir, toque «En camino»; el botón pasa al siguiente paso de la visita. «Ruta» abre el mapa y el teléfono llama al cliente (ambos están en la próxima visita).",
