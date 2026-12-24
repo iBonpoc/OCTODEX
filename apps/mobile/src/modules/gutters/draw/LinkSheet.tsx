@@ -167,7 +167,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
               <>
                 <View testID="link-new" style={{ gap: space[2] }}>
                   <T v="caption" tone="mut">{t("mod.gutters.link.new")}</T>
-                  <View testID="link-new-phone"><TextField type="phone" value={phone} onChangeText={setPhone} label={t("mod.gutters.link.newPhone")} placeholder="(555) 555-0100" action={{ icon: "copy", label: t("field.pastePhone"), onPress: paste, testID: "link-phone-paste" }} /></View>
+                  <View testID="link-new-phone"><TextField type="phone" required value={phone} onChangeText={setPhone} label={t("mod.gutters.link.newPhone")} placeholder="(555) 555-0100" action={{ icon: "copy", label: t("field.pastePhone"), onPress: paste, testID: "link-phone-paste" }} /></View>
                   <View testID="link-new-name"><TextField type="name" value={name} onChangeText={setName} label={t("mod.gutters.link.newName")} placeholder={t("mod.gutters.link.newName")} /></View>
                   <View testID="link-new-save"><Button label={t("mod.gutters.link.newSave")} disabled={!phoneOk} onPress={newLead} /></View>
                 </View>

@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { CalendarEvent, CalendarEventKind, ID } from "@/data/types";
-import { withOptional } from "@/ui/floatLabelRule";
+import { CaptionField as Field } from "@/features/fields";
 import { useI18n, type DictKey } from "@/i18n";
 import { addDays, todayKey, type DayKey } from "@/features/calendar";
 import { uid } from "@/features/estimateDoc";
@@ -20,6 +20,7 @@ import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { FieldAnchor, FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 /**
  * «Событие» and «Выходной» of the Plan (docs/specs/13-app-structure.md §3.2, §2.4; wave 5 PR-B): a name, the person (a day
@@ -35,22 +36,6 @@ export type EventSheetState = { kind: CalendarEventKind; event?: CalendarEvent; 
 
 const STEP = 30;          // the start moves by half an hour
 const DAY_MIN = 24 * 60;
-
-function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
-  const { t } = useI18n();
-  const label = withOptional(word, optional, t("w3760.optional"));
-  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
-  const inside = labelInside(label, children);
-  if (inside) return inside;
-  return (
-    <View style={{ gap: space[1] }}>
-      <T v="caption" tone="mut">
-        {label}
-      </T>
-      {children}
-    </View>
-  );
-}
 
 export function EventSheet({ state, onClose }: { state: EventSheetState; onClose: () => void }) {
   const h = useHeldSheet(state);
@@ -78,7 +63,7 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
   const [startMin, setStartMin] = useState(init.startMin);
   const [duration, setDuration] = useState(init.duration);
   const [description, setDescription] = useState(e?.description ?? "");
-  const form = useRequiredForm();
+  const form = useRequiredForm(kind === "time_off" ? SHEET_REQUIRED.timeOff : SHEET_REQUIRED.event);
   // the start every half hour of the day (the one it has, off the grid, stays); a past day can be picked (a record after the fact)
   const startItems = useMemo(() => [...new Set([...Array.from({ length: DAY_MIN / STEP }, (_, i) => i * STEP), startMin])].sort((a, b) => a - b), [startMin]);
   const minDay = useMemo(() => { const back = addDays(todayKey(), -366); return init.day < back ? init.day : back; }, [init.day]);
@@ -182,7 +167,7 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
             </FieldAnchor>
           </Field>
         )}
-        <Field label={t("plan5.ev.description")} optional>
+        <Field label={t("plan5.ev.description")}>
           <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("plan5.ev.descriptionPh")} field={form.field("description")} testID="ev-description" />
         </Field>
         {/* always live: the errors come only when the person tries to save (#2220); apart from the fields — 12 + 16 (DS §11 п.17, #3772) */}

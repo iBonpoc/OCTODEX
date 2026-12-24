@@ -328,7 +328,7 @@ export function StatusSheet({ visible, customer, onClose, preset }: { visible: b
       <T v="caption" tone="mut">
         {t(`client.stHint.${st}` as DictKey)}
       </T>
-      {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("client.reasonPlaceholder")} /> : null}
+      {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("client.reasonPlaceholder")} required /> : null}
       <Button label={t("ue.save")} icon="check" onPress={save} idle={!dirty} disabled={!ok} />
     </Sheet>
   );

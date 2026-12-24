@@ -4,6 +4,7 @@
  * 5 s, rule 5), copy them and edit their lines in the builder (/estimate/new?editTemplate=, §12 №10, №11). A template
  * is made from an estimate («Сохранить как шаблон») or added from a module's starters («Шаблоны модулей», §12, E3c).
  */
+import { CaptionField } from "@/features/fields";
 import { keepCosts } from "@/features/access";
 import { hidesPrices } from "@/features/techPrices";
 import { useRef, useState } from "react";
@@ -152,10 +153,11 @@ export default function EstimateTemplates() {
             ) : null}
             {edit ? (
               <>
-                <T v="caption" tone="mut">{t("est.tpl.name")}</T>
-                <View testID="est-tpl-name">
-                  <TextField type="text" label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
-                </View>
+                <CaptionField label={t("est.tpl.name")} required>
+                  <View testID="est-tpl-name">
+                    <TextField type="text" required label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
+                  </View>
+                </CaptionField>
                 {!open.archivedAt ? (
                   <>
                     <View testID="est-tpl-edit">
