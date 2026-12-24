@@ -236,7 +236,7 @@ describe("somebody else's money on its way (ACH)", () => {
     expect(dueUnknown(i)).toBe(true);
     expect(dueUnknown({ ...i, payState: "paid" })).toBe(false);
     const p = { id: "pay", invoiceId: "f", customerId: "c", amountCents: 30000, method: "cash" as const, at: "2026-12-24T18:00:00Z", receiptNumber: "RCT-1" };
-    const doc = (inv: Invoice) => receiptHtml({ ...h(true), invoices: [inv], customers: [{ id: "c", name: "Test Client" }], properties: [], members: [], company: null, creditApplications: [], payments: [p] } as unknown as DB, p, { name: "Co", contacts: [] } as never, { lang: "en" });
+    const doc = (inv: Invoice) => receiptHtml({ ...h(true), invoices: [inv], customers: [{ id: "c", name: "Test Client" }], properties: [], members: [], company: null, creditApplications: [], payments: [p] } as unknown as DB, p, { name: "Co", contacts: [], licenses: [] } as never, { lang: "en" });
     expect(doc(i)).toContain("$300.00");
     expect(doc(i)).not.toMatch(/\$0\.00|Balance remaining|Invoice total/i);
     // the sums known: as before
