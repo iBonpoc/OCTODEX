@@ -2,15 +2,15 @@
 -- the office made and the estimate templates without prices — what to do and how much of it. After 20261226220000 (change orders).
 -- An estimate he made himself stays his, with its prices (features/techPrices.ts officeEstimate: by created_by).
 --   * app.tech_estimate_priced(estimate): his own; or one the client signs on HIS phone now (#3744: the client reads what they sign, offline
---     too, so it comes with the record): sent, viewed or waiting for the company, he works at the address and may sign contracts.
+--     too, so it comes with the record): sent (the link not taken back: then nobody signs), viewed or waiting for the company, he works at the address and may sign contracts.
 --   * estimate_versions / _options / _line_items / _approvals _select: the office side as before (a salesman — not another's deal, #4986); a
 --     technician — only a priced one, of an estimate not his only the version that was sent. Written as a permission: a role added
 --     later gets no price by itself. can_read_estimate is not asked for the office side any more: company_id is the same down the
 --     composite keys, so app.is_staff(company_id) says it once.
 --   * public.tech_estimate_versions / _options / _line_items / _approvals (company): the others of the estimates he sees (as
 --     estimates_select), as (id, doc) by a WHITE list: no price, sum or discount; of the tax — its rate (his own change order
---     on the job is counted with it, change_order_save refuses another sum). Of the client's choice — the add-ons and the
---     deposit (he takes it, as before).
+--     on the job is counted with it, change_order_save refuses another sum). Of the client's choice — the add-ons,
+--     of a signed one the deposit too (he takes it, as before).
 --   * estimate_templates_select: the office side; public.tech_estimate_templates(company) — the same templates, a line without its price
 --     (a $0 line says 0). A linked line takes the catalog's price on the phone as before; another one he prices himself.
 --   * change_order_delete: a technician deletes only a draft of his own that nobody saved after him; else change_order_conflict (a hint
@@ -27,7 +27,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.estimates e
                   where e.id = p_estimate_id and app.has_role(e.company_id, array['tech'])
                     and (e.created_by = (select auth.uid())
-                         or (e.deleted_at is null and e.status in ('sent', 'viewed', 'awaiting_countersign')
+                         or (e.deleted_at is null and (e.status = 'awaiting_countersign' or (e.status in ('sent', 'viewed') and e.link_revoked_at is null))
                              and app.can_sign_contracts(e.company_id) and app.is_property_assignee(e.property_id))));
 $$;
 -- by the row's own columns, not looked up by its id: a statement does not see the row it writes (insert … returning of his own version)
@@ -59,11 +59,12 @@ alter policy estimate_line_items_select on public.estimate_line_items using (
   or app.tech_option_priced(option_id));
 alter policy estimate_approvals_select on public.estimate_approvals using (
   (app.is_staff(company_id) and (not app.has_role(company_id, array['sales']) or not app.sales_foreign_estimate(estimate_id)))
-  or app.tech_estimate_priced(estimate_id));
+  or app.tech_version_row_priced(estimate_id, version_id));
 alter policy estimate_templates_select on public.estimate_templates using (app.is_staff(company_id));
 
 -- the document of an estimate (p_template — of a template) by a white list of keys. An estimate keeps the tax's rate; a template keeps its settings (the technician's own
--- estimate starts with them) and the catalog item of a line (its price is the catalog's); a line priced $0 there says so
+-- estimate starts with them) and the catalog item of a line (its price is the catalog's); a line priced $0 there says so. Of a module's mark on a line —
+-- everything but its price: by the rule's version and the time the crew's sheet counts the parts as the estimate did (#5149)
 create function app.estimate_doc_no_prices(p_doc jsonb, p_template boolean)
 returns jsonb language sql immutable set search_path = '' as $$
   select case when jsonb_typeof(p_doc) = 'object' then
@@ -86,9 +87,10 @@ returns jsonb language sql immutable set search_path = '' as $$
                                select jsonb_agg((select coalesce(jsonb_object_agg(e.key, case when e.key = 'source' then (
                                                           select coalesce(jsonb_object_agg(x.key, x.value), '{}'::jsonb)
                                                             from jsonb_each(case when jsonb_typeof(e.value) = 'object' then e.value else '{}'::jsonb end) x
-                                                           where x.key in ('module', 'key', 'measurementId', 'variant', 'section', 'gone')) else e.value end), '{}'::jsonb)
+                                                           where x.key in ('module', 'key', 'measurementId', 'revisionId', 'at', 'engineVersion', 'variant', 'section', 'qty', 'unit', 'gone', 'keepName')) else e.value end), '{}'::jsonb)
                                                    from jsonb_each(l.value) e
-                                                  where e.key in ('id', 'name', 'description', 'group', 'quantity', 'unit', 'optional', 'selected', 'clientVisible', 'sectionId')
+                                                  where (e.key in ('id', 'name', 'description', 'group', 'quantity', 'unit', 'optional', 'selected', 'clientVisible', 'sectionId')
+                                                         and jsonb_typeof(e.value) not in ('object', 'array'))
                                                      or (e.key = 'source' and not p_template)
                                                      or (e.key = 'catalogItemId' and p_template)
                                                      or (e.key = 'unitPriceCents' and p_template and e.value = '0'::jsonb)) order by l.ordinality)
@@ -102,7 +104,7 @@ revoke all on function app.estimate_doc_no_prices(jsonb, boolean) from public, a
 
 -- the estimates a technician sees (estimates_select) that are not his own: the addresses of his visits first, the rule once per address
 create function app.tech_office_estimates(p_company_id uuid)
-returns table (id uuid, current_version_id uuid, sent_version_id uuid) language sql stable security definer set search_path = '' as $$
+returns table (id uuid, status text, current_version_id uuid, sent_version_id uuid) language sql stable security definer set search_path = '' as $$
   with places as materialized (
     select p.property_id from (
       select distinct v.property_id
@@ -112,7 +114,7 @@ returns table (id uuid, current_version_id uuid, sent_version_id uuid) language 
          and app.has_role(p_company_id, array['tech'])) p
      where app.is_property_assignee(p.property_id)
   )
-  select e.id, e.current_version_id, e.sent_version_id
+  select e.id, e.status, e.current_version_id, e.sent_version_id
     from places p join public.estimates e on e.property_id = p.property_id
    where e.company_id = p_company_id and e.deleted_at is null and e.created_by is distinct from (select auth.uid());
 $$;
@@ -157,10 +159,10 @@ returns table (id text, doc jsonb) language sql stable security definer set sear
            'signer_name', a.signer_name, 'signer_user_id', a.signer_user_id, 'signer_title', a.signer_title, 'signer_his', a.signer_his,
            'signature_svg', a.signature_svg,
            'selection', (select jsonb_object_agg(e.key, e.value) from jsonb_each(case when jsonb_typeof(a.selection) = 'object' then a.selection end) e
-                          where e.key in ('addon_ids', 'deposit')))
-    from app.tech_office_estimates(p_company_id) e
-    join public.estimate_approvals a on a.estimate_id = e.id and a.deleted_at is null
-   where not app.tech_estimate_priced(e.id)
+                          where e.key = 'addon_ids' or (e.key = 'deposit' and h.status = 'approved')))
+    from app.tech_office_estimates(p_company_id) h
+    join public.estimate_approvals a on a.estimate_id = h.id and a.deleted_at is null
+   where not app.tech_version_row_priced(a.estimate_id, a.version_id)
    order by 1;
 $$;
 create function public.tech_estimate_templates(p_company_id uuid)

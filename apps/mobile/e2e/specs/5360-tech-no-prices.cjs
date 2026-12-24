@@ -3,6 +3,8 @@
  * a job's lines, the price list, an estimate the office made (never «$0»: «Сумма скрыта», «—»); what he takes on the visit and an
  * estimate he made himself stay with their sums. The office sees everything as before.
  */
+const { objMoreHas } = require("../objectScreen.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();

@@ -28633,7 +28633,6 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
 rollback;
 \echo 'T794 a technician reads the change orders of his jobs without prices, his save keeps the office''s ok'
 
-\echo 'ALL TESTS PASSED'
 
 -- ---------------------------------------------------------------- T795 (20261226230000, #5146): a technician — an estimate the office made and
 -- the templates without prices. The tables give him his own estimates, and the one the client signs on his phone now; the rest comes from
@@ -28645,7 +28644,8 @@ create function tst.t795_doc(p_note text) returns jsonb language sql immutable a
     'options', jsonb_build_array(jsonb_build_object('id', 'o1', 'name', 'Good', 'recommended', true, 'totalCents', 9000,
       'sections', '[{"id": "s1", "title": "Front", "sumCents": 9000}]'::jsonb,
       'lines', '[{"id": "l1", "name": "Gutter", "description": "6 in", "group": "material", "quantity": "40", "unit": "ft", "unitPriceCents": 200, "unitCostCents": 90,
-                  "catalogItemId": "cat-1", "sectionId": "s1", "source": {"module": "gutters", "key": "k", "measurementId": "m-1", "priceCents": 200, "testPrice": true}},
+                  "catalogItemId": "cat-1", "sectionId": "s1", "source": {"module": "gutters", "key": "k", "measurementId": "m-1", "engineVersion": "16", "at": "2026-12-20", "section": "gutter", "qty": "40", "unit": "ft",
+                             "name": "Gutter", "priceCents": 200, "testPrice": true}},
                  {"id": "l2", "name": "Clean up", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "clientVisible": false}]'::jsonb)))
 $$;
 -- an estimate of the office at the address of his visit: x — its id's last pair (the version x+1, the option x+2)
@@ -28734,7 +28734,7 @@ select tst.ok((select doc - 'sent_at' - 'locked_at' - 'row_version' from public.
                   '{"note": "Note 72", "terms": "Pay on time", "savedAt": "2026-12-20T20:00:00Z", "settings": {"tax": {"enabled": true, "rateBps": 1000, "groups": {}}},
                     "options": [{"id": "o1", "name": "Good", "recommended": true, "sections": [{"id": "s1", "title": "Front"}],
                       "lines": [{"id": "l1", "name": "Gutter", "description": "6 in", "group": "material", "quantity": "40", "unit": "ft", "sectionId": "s1",
-                                 "source": {"module": "gutters", "key": "k", "measurementId": "m-1"}},
+                                 "source": {"module": "gutters", "key": "k", "measurementId": "m-1", "engineVersion": "16", "at": "2026-12-20", "section": "gutter", "qty": "40", "unit": "ft"}},
                                 {"id": "l2", "name": "Clean up", "group": "labor", "quantity": "1", "unit": "ea", "clientVisible": false}]}]}'::jsonb), 'T795 the document: exactly these keys');
 select tst.ok((select array_agg(distinct k order by k) from public.tech_estimate_options(tst.co_id('795', '01')) r, jsonb_object_keys(r.doc) k) = array['created_at', 'id', 'name', 'position', 'version_id']
           and (select array_agg(distinct k order by k) from public.tech_estimate_line_items(tst.co_id('795', '01')) r, jsonb_object_keys(r.doc) k)
@@ -28742,6 +28742,8 @@ select tst.ok((select array_agg(distinct k order by k) from public.tech_estimate
 select tst.ok((select doc -> 'selection' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '72')::text) = '{"addon_ids": ["l9"], "deposit": 4500}'
           and (select doc ->> 'signature_svg' = '<svg>c</svg>' and doc ->> 'signer_name' = 'T795 Client' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '72')::text),
               'T795 of the client''s choice: the add-ons and the deposit he takes');
+select tst.ok((select doc -> 'selection' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '68')::text) = '{"addon_ids": ["l9"]}',
+              'T795 not signed by the company yet: no deposit to take');
 select tst.ok(tst.cnt('select 1 from public.estimate_templates') = 0, 'T795 the table gives him no template');
 select tst.ok((select doc -> 'doc' #- '{options,0,sections}' from public.tech_estimate_templates(tst.co_id('795', '01')))
               = '{"note": "Tpl",
@@ -28759,14 +28761,26 @@ set session_replication_role = origin;
 select tst.co_as('795', '13'); set role authenticated;
 select tst.ok(tst.t795_table() = '64,68,80 | 65,69,81 | 66,70,82 | 68,80', 'T795 may sign: a sent one and one waiting for the company, whole: ' || tst.t795_table());
 select tst.ok(tst.t795_reader('795') = '60,72,76 | 61,73,77 | 62,74,78 | 72', 'T795 …the others without prices: ' || tst.t795_reader('795'));
--- the office made a new version after the sent one: the sent one is what the client signs
+-- the office made a new version after the sent one: the sent one is what the client signs; an earlier signature — without its sums
 reset role;
 set session_replication_role = replica;
+insert into public.estimate_approvals (company_id, estimate_id, version_id, decision, signer_name, channel, party, selection)
+values (tst.co_id('795', '01'), tst.co_id('795', '64'), tst.co_id('795', '91'), 'approved', 'T795 Client', 'on_site', 'customer', '{"addon_ids": [], "total": 7777, "deposit": 7}');
 insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs, totals) values (tst.co_id('795', '91'), tst.co_id('795', '01'), tst.co_id('795', '64'), 2, tst.t795_doc('Next'), '{"total": 1}');
 set session_replication_role = origin;
 select tst.co_as('795', '13'); set role authenticated;
 select tst.ok(tst.cnt(format('select 1 from public.estimate_versions where id = %L', tst.co_id('795', '91'))) = 0 and tst.cnt(format('select 1 from public.estimate_versions where id = %L', tst.co_id('795', '65'))) = 1,
               'T795 only the sent version, not the office''s next one');
+select tst.ok(tst.cnt(format('select 1 from public.estimate_approvals where estimate_id = %L', tst.co_id('795', '64'))) = 0
+          and (select doc -> 'selection' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '64')::text) = '{"addon_ids": []}',
+              'T795 a signature on another version: no sum, no deposit');
+-- the office took the link back: nobody signs it, so its prices are not given
+reset role;
+set session_replication_role = replica;
+update public.estimates set link_revoked_at = now() where id = tst.co_id('795', '64');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '68,80 | 69,81 | 70,82 | 68,80', 'T795 the link taken back: without prices: ' || tst.t795_table());
 
 -- other people: a technician without a visit, a technician whose visit is cancelled, another company, a switched-off one, a subcontractor, anon
 reset role; select tst.co_as('795', '14'); set role authenticated;
@@ -28828,3 +28842,5 @@ select tst.ok(md5((select string_agg(table_name || '.' || column_name, ',' order
   'T795 a new column of an estimate''s tables: decide whether a technician reads it (the readers of 20261226230000), then this list''s hash');
 rollback;
 \echo 'T795 a technician reads the office''s estimates and the templates without prices ok'
+
+\echo 'ALL TESTS PASSED'

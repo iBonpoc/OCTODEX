@@ -2,8 +2,9 @@
  * #5146: the prices a technician's phone got before the server stopped giving them do not stay in its copy of the company. The full read
  * replaces the copy; until it lands (no network, the first start of a new version, an office person made a technician) the copy itself
  * is cleaned — once, by the mark the read of a technician leaves (`DB.techPrices`). Marked as the server's readers mark the records: a
- * price that is gone is «not known», never $0. What stays: his own estimates, what the client signs on his phone now, the deposit and
- * the sum to take on a visit. Only the copy: the queue of what is not sent yet is another record and is not read or written here. Pure.
+ * price that is gone is «not known», never $0. What stays: his own estimates, what the client signs on his phone now, the deposit,
+ * the sum to take on a visit and the price list (its prices are what he prices his own estimate with). Only the copy: the queue of what
+ * is not sent yet is another record and is not read or written here. Pure.
  */
 import { DEFAULT_TAX } from "@octo/estimating-engine";
 import { coSignedVia } from "@/data/changeOrders";
@@ -41,14 +42,20 @@ function docOf(doc: EstimateDoc, template: boolean): EstimateDoc {
 function estimate(e: Estimate, d: DB): Estimate {
   if (e.pricesHidden || e.createdBy === d.me) return e;
   // the client reads what they sign, without the network too (#3744)
-  if ((e.status === "sent" || e.status === "awaiting_countersign") && canCountersign(d, d.me)) return e;
+  // — the prices, never our costs (an office person made a technician)
+  if (((e.status === "sent" && !e.linkRevokedAt) || e.status === "awaiting_countersign") && canCountersign(d, d.me)) {
+    const { marginPct: _g, ...own } = e;
+    return own.doc && Array.isArray(own.doc.options)
+      ? { ...own, doc: { ...own.doc, options: own.doc.options.map((o) => ({ ...o, lines: o.lines.map(({ unitCostCents: _u, ...l }) => l) })) } }
+      : own;
+  }
   const { depositCents, marginPct: _m, approval, ...rest } = e;
-  const signed = !!approval;
   return {
     ...rest,
     pricesHidden: true,
     totalCents: 0,
-    ...(signed && depositCents !== undefined ? { depositCents } : {}),
+    // signed by both: the deposit is his to take
+    ...(e.status === "approved" && depositCents !== undefined ? { depositCents } : {}),
     ...(approval ? { approval: (({ taxCents: _t, ...a }) => ({ ...a, totalCents: 0 }))(approval) } : {}),
     ...(e.lines ? { lines: e.lines.map((l) => ({ ...l, totalCents: 0 })) } : {}),
     ...(e.doc && Array.isArray(e.doc.options) ? { doc: docOf(e.doc, false) } : {}),
@@ -95,6 +102,8 @@ export function withoutTechPrices(d: DB, role: string | null | undefined): DB {
     ...(d.changeOrders ? { changeOrders: d.changeOrders.map((c) => changeOrder(c, d)) } : {}),
     ...(d.jobLines ? { jobLines: d.jobLines.map((l) => jobLine(l, d)) } : {}),
     activities: d.activities.map(activity),
+    // the bell of an office person made a technician
+    notices: d.notices.map(({ totalCents: _t, depositCents: _d, ...n }) => n),
     jobs: jobs(d.jobs),
     ...(d.cancelledJobs ? { cancelledJobs: jobs(d.cancelledJobs) } : {}),
   };

@@ -103,9 +103,10 @@ import { StoreProvider } from "../src/data/store";
 import { cloudCacheKey } from "../src/data/cacheKey";
 import { OUTBOX_KEY } from "../src/data/outboxOwner";
 import { makeSeed } from "../src/data/seed";
+import { TECH_PRICES } from "../src/data/techCache";
 import type { DB } from "../src/data/types";
 
-type Value = { db: DB; setOnline: (v: boolean) => number };
+type Value = { db: DB; setOnline: (v: boolean) => number; deleteChangeOrder: (id: string) => () => void };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
 const ME = "u1";
@@ -143,8 +144,7 @@ describe("unit:techCacheStore (#5146)", () => {
     const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
     await settle();
     await vi.waitFor(() => expect(kept().techPrices).toBeGreaterThan(0));
-    // no read has landed
-    expect(server.loads.length === 0 || valueOf(r).db.estimates.length === 1).toBe(true);
+    // no read has landed (none of them is answered here): the copy is clean by itself
     for (const d of [valueOf(r).db, kept()]) {
       expect(d.estimates[0]).toMatchObject({ id: est.id, pricesHidden: true, totalCents: 0 });
       expect(d.estimates[0]!.doc!.options.flatMap((o) => o.lines).every((l) => l.unitPriceCents === 0)).toBe(true);
@@ -153,6 +153,58 @@ describe("unit:techCacheStore (#5146)", () => {
     // sent as it was made: the queue holds it, or it is on its way
     const inQueue = (JSON.parse(storage.get(OUTBOX_KEY) ?? "[]") as { op: unknown }[]).map((x) => x.op);
     expect([...inQueue, ...server.sends.map((x) => x.op)]).toContainEqual(waiting.op);
+  });
+
+  it("the read that lands after the cleaning is kept, not written over by the clean copy", async () => {
+    seedOld("tech");
+    signIn("tech");
+    storage.delete(OUTBOX_KEY);
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    expect(server.loads.length).toBeGreaterThan(0);
+    const fresh = { ...makeSeed(), me: ME, techPrices: TECH_PRICES, estimates: [{ ...makeSeed().estimates[0]!, id: "e-read", createdBy: ME }] };
+    fresh.members = [{ ...fresh.members[0]!, id: ME, roles: ["tech"] }];
+    server.loads.splice(0).forEach((d) => d.resolve(fresh));
+    await settle();
+    await vi.waitFor(() => expect(kept().estimates.map((e) => e.id)).toEqual(["e-read"]));
+    expect(valueOf(r).db.estimates.map((e) => e.id)).toEqual(["e-read"]);
+  });
+
+  it("an office person made a technician while the app runs: cleaned at once; made office again — the copy is not touched", async () => {
+    const est = seedOld("office");
+    signIn("office");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    expect(valueOf(r).db.estimates[0]).toMatchObject({ totalCents: est.totalCents });
+    signIn("tech");
+    r.render();
+    await settle();
+    expect(valueOf(r).db.estimates[0]).toMatchObject({ pricesHidden: true, totalCents: 0 });
+    await vi.waitFor(() => expect(kept().estimates[0]).toMatchObject({ pricesHidden: true, totalCents: 0 }));
+    const was = JSON.stringify(kept().estimates);
+    signIn("office");
+    r.render();
+    await settle();
+    expect(JSON.stringify(kept().estimates)).toBe(was);
+  });
+
+  it("a draft of extra work that is not his: «Удалить» does nothing and queues nothing; his own goes to the queue", async () => {
+    signIn("tech");
+    const db = { ...makeSeed(), me: ME, techPrices: TECH_PRICES };
+    const co = (id: string, more: object) => ({ id, jobId: "j2", status: "draft" as const, lines: [], amountCents: 100, taxCents: 0, priceHidden: true as const, ...more });
+    storage.set(key, JSON.stringify({ day: "cloud", role: "tech", db: { ...db, changeOrders: [co("co-office", {}), co("co-mine", { mine: true })],
+      visits: db.visits.map((v) => (v.jobId === "j2" ? { ...v, start: new Date().toISOString(), assigneeIds: [ME], techId: ME } : v)) } }));
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    valueOf(r).deleteChangeOrder("co-office");
+    await settle();
+    expect(valueOf(r).db.changeOrders!.map((c) => c.id)).toEqual(["co-office", "co-mine"]);
+    valueOf(r).deleteChangeOrder("co-mine");
+    await settle();
+    expect(valueOf(r).db.changeOrders!.map((c) => c.id)).toEqual(["co-office"]);
+    const ops = [...(JSON.parse(storage.get(OUTBOX_KEY) ?? "[]") as { op: { k: string; id: string } }[]).map((x) => x.op), ...server.sends.map((x) => x.op as { k: string; id: string })];
+    expect(ops.filter((o) => o.k === "co.delete").every((o) => o.id === "co-mine")).toBe(true);
+    expect(ops.some((o) => o.k === "co.delete")).toBe(true);
   });
 
   it("the office: the copy is as it was", async () => {

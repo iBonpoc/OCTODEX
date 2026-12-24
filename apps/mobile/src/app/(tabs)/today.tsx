@@ -127,7 +127,7 @@ export default function Today() {
   const aw = awaitingCounts(db);
   const got = receivedSoFar(idx, "today", today);
   // another salesman's deal (#4986) has no sum here — not counted, not added
-  const sentEstimates = db.estimates.filter((e) => e.status === "sent" && !e.moneyHidden);
+  const sentEstimates = db.estimates.filter((e) => e.status === "sent" && !e.moneyHidden && !e.pricesHidden);
   const estCents = sentEstimates.reduce((s, e) => s + e.totalCents, 0);
   const estDays = Math.max(0, ...sentEstimates.map((e) => daysSince(e.sentAt) ?? 0));
 

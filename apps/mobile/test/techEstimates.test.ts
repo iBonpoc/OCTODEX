@@ -27,12 +27,16 @@ vi.mock("../src/cloud/client", () => ({
     },
   },
 }));
-import { loadCompanyDB } from "../src/cloud/repo";
+import { docWithoutPrices, loadCompanyDB } from "../src/cloud/repo";
 import { changeOrderNotHis, changeOrderTax } from "../src/data/changeOrders";
 import { TECH_PRICES, withoutTechPrices } from "../src/data/techCache";
 import type { ChangeOrder, DB, Estimate, EstimateDoc } from "../src/data/types";
 import { cardSteps } from "../src/features/changeOrder/changeOrderSheetRule";
 import { contractTaxOf } from "../src/features/contractInvoice";
+import { clientHistory } from "../src/features/clients";
+import { jobLineOf } from "../src/features/job/jobLine";
+import { moneyOverview } from "../src/features/payments/overview";
+import { estimateRules, lastWrite } from "../src/modules/gutters/estimateVersion";
 import { fromTemplate } from "../src/features/estimateTemplate";
 import { officeEstimate } from "../src/features/techPrices";
 import { workOrderData } from "../src/features/workOrderPdf";
@@ -95,6 +99,13 @@ describe("repo: a technician's estimates", () => {
     expect(t).toMatchObject({ id: "t-1", hiddenPrices: ["l1", "l2"], doc: { settings: { deposit: { kind: "pct", bps: 5000 } } } });
   });
 
+  it("an old quick estimate of the office (lines, no document): hidden, no crash", async () => {
+    give("tech_estimate_versions", { id: "v-1", estimate_id: "e-office", calc_inputs: null, row_version: 1 });
+    give("tech_estimate_approvals");
+    rows.estimates![0]!.status = "draft";
+    expect(byId(await loadCompanyDB("co", ME), "e-office")).toMatchObject({ pricesHidden: true, totalCents: 0, doc: undefined, lines: [{ name: "Gutter", qty: "40" }] });
+  });
+
   it.each(["owner", "admin", "office", "sales"])("%s: the tables, no reader, no mark", async (role) => {
     as(role);
     rows.estimate_versions!.push({ id: "v-1", estimate_id: "e-office", totals: { total: 9000 }, calc_inputs: priced });
@@ -147,6 +158,34 @@ describe("a price that did not come is not $0", () => {
   });
 });
 
+describe("an office person before the first reload: the sums of such an estimate count nowhere", () => {
+  const e = { id: "e-1", customerId: "c-1", propertyId: "p-1", status: "approved", title: "E", totalCents: 0, pricesHidden: true, approvedAt: "2026-12-20T20:00:00Z", sentAt: "2026-12-19T20:00:00Z",
+    approval: { totalCents: 0, optionId: "o1", addonIds: [] } } as unknown as Estimate;
+  const d = { me: "u", estimates: [e], jobs: [{ id: "j-1", estimateId: "e-1", customerId: "c-1", propertyId: "p-1", title: "J", status: "scheduled", amountCents: 9000 }], customers: [], properties: [], leads: [], visits: [], invoices: [], payments: [], notes: [], activities: [], expenses: [], tasks: [], creditNotes: [], purchaseOrders: [], cancelledVisits: [] } as unknown as DB;
+  it("no «$0» in the client's history, the job's line and the money's overview", () => {
+    expect(clientHistory(d, "c-1", "director").filter((x) => x.id.startsWith("est-")).map((x) => x.cents)).toEqual([undefined, undefined]);
+    expect(jobLineOf(d, "j-1", true)).toBeTruthy();
+    expect(JSON.stringify(jobLineOf(d, "j-1", true))).not.toMatch(/"id":"estimate:e-1"[^}]*"cents"/);
+    expect(moneyOverview({ ...d, advances: [] }, [{ ...e, status: "sent" }])).toEqual(moneyOverview({ ...d, advances: [] }, []));
+  });
+});
+
+describe("Gutters: the parts of a sent or signed estimate are counted by the rule that wrote it (#5149)", () => {
+  it("the document without prices gives the same rules as the whole one", async () => {
+    const line = (src: object) => ({ id: "l1", name: "Gutter", group: "material", quantity: "40", unit: "ft", source: { module: "gutters", key: "k", measurementId: "m-1", section: "gutter", qty: "40", unit: "ft", name: "Gutter", engineVersion: "16", at: "2026-12-20T20:00:00Z", ...src } });
+    const signed = (doc: unknown) => ({ company: null, estimates: [{ id: "e", status: "approved", doc }] }) as unknown as DB;
+    const whole = signed({ ...priced, options: [{ id: "o1", name: "Good", lines: [{ ...line({ priceCents: 200 }), unitPriceCents: 200 }] }] });
+    // what the server's reader keeps of the mark (T795 — exactly these keys)
+    const { name: _n, ...kept } = line({}).source;
+    const read = signed(docWithoutPrices({ ...bare, options: [{ id: "o1", name: "Good", lines: [{ ...line({}), source: kept }] }] }).doc);
+    const cleaned = signed(withoutTechPrices({ ...whole, me: ME, members: [], jobs: [], activities: [], notices: [], catalog: [], estimates: whole.estimates.map((x) => ({ ...x, createdBy: "u-office" })) } as unknown as DB, "tech").estimates[0]!.doc);
+    expect(estimateRules(whole, "m-1")).toBeTruthy();
+    expect(estimateRules(read, "m-1")).toEqual(estimateRules(whole, "m-1"));
+    expect(estimateRules(cleaned, "m-1")).toEqual(estimateRules(whole, "m-1"));
+    expect(lastWrite(read.estimates[0]!, "m-1")).toBe("2026-12-20T20:00:00Z");
+  });
+});
+
 describe("a change order he may delete", () => {
   const steps = (co: Partial<ChangeOrder>) => cardSteps({ status: "draft", signed: false, role: "tech", canWrite: true, showMoney: false, notHis: changeOrderNotHis(co) }).more;
   it("his own and one just made here — yes; the office's — no", () => {
@@ -167,7 +206,7 @@ describe("the phone's old copy", () => {
   const old = (more: Partial<DB> = {}): DB => ({
     me: ME, members: [{ id: ME, kind: "employee", canSignContracts: true }], catalog: [{ id: "cat-1", kind: "material", unit: "ft", priceCents: 300 }],
     jobs: [{ id: "j-1", customerId: "c-1", propertyId: "p-1", title: "J", status: "scheduled", amountCents: 9000, contractTaxCents: 800, estimateId: "e-1" }], visits: [], customers: [{ id: "c-1", name: "C" }], properties: [{ id: "p-1", customerId: "c-1", address: "1 Test St" }],
-    estimates: [est({ approval: { optionId: "o1", addonIds: [], signerName: "C", signature: "", at: "", channel: "on_site", totalCents: 9000, depositCents: 4500, taxCents: 800 } }), est({ id: "e-draft", status: "draft" }), est({ id: "e-sign", status: "sent" }), est({ id: "e-mine", createdBy: ME })],
+    estimates: [est({ approval: { optionId: "o1", addonIds: [], signerName: "C", signature: "", at: "", channel: "on_site", totalCents: 9000, depositCents: 4500, taxCents: 800 } }), est({ id: "e-draft", status: "draft" }), est({ id: "e-revoked", status: "sent", linkRevokedAt: "2026-12-20T20:00:00Z" }), est({ id: "e-sign", status: "sent" }), est({ id: "e-mine", createdBy: ME })],
     estimateTemplates: [{ id: "t-1", name: "T", costs: { l1: 90 }, doc: JSON.parse(JSON.stringify(priced)) as EstimateDoc }],
     jobLines: [{ id: "jl", jobId: "j-2", position: 0, name: "Gutter", quantity: "4", unitPriceCents: 200, taxable: true, totalCents: 800, catalogItemId: "cat-1" }],
     changeOrders: [
@@ -175,14 +214,14 @@ describe("the phone's old copy", () => {
       { id: "co-draft", jobId: "j-1", status: "draft", lines: [{ id: "a", name: "A", quantity: "1", unitPriceCents: 700 }], amountCents: 770, taxCents: 70 },
       { id: "co-new", jobId: "j-1", status: "draft", local: true, lines: [{ id: "a", name: "A", quantity: "1", unitPriceCents: 100 }], amountCents: 100, taxCents: 0 }],
     activities: [{ id: "ac", subjectType: "job", subjectId: "j-1", kind: "edited", at: "", actorId: "", meta: { number: "CO-1", amount_cents: "770" } }],
-    invoices: [], payments: [], expenses: [], creditNotes: [], notes: [], files: [], ...more,
+    invoices: [], payments: [], expenses: [], creditNotes: [], notes: [], files: [], notices: [{ id: "n", kind: "estimate.approved", estimateId: "e-1", customer: "C", totalCents: 9000, depositCents: 4500, at: "", read: false }], ...more,
   }) as unknown as DB;
 
   it("a technician's: no price of the office is left in it, what he needs stays", () => {
     const d = withoutTechPrices(old(), "tech");
     const by = (id: string) => d.estimates.find((e) => e.id === id)!;
     expect(by("e-1")).toMatchObject({ pricesHidden: true, totalCents: 0, depositCents: 4500, doc: { settings: { discount: null, tax: { rateBps: 1000 } } } });
-    expect(by("e-draft")).toMatchObject({ pricesHidden: true });
+    for (const id of ["e-draft", "e-revoked"]) expect(by(id)).toMatchObject({ pricesHidden: true, totalCents: 0 });
     expect(by("e-draft").depositCents).toBeUndefined();
     // his own and the one the client signs now
     for (const id of ["e-sign", "e-mine"]) expect(by(id)).toMatchObject({ totalCents: 9000, doc: { options: [{ lines: [{ unitPriceCents: 200 }] }] } });
@@ -191,9 +230,16 @@ describe("the phone's old copy", () => {
     expect(d.changeOrders).toMatchObject([{ amountHidden: true, amountCents: 0 }, { priceHidden: true, amountCents: 770 }, { local: true, amountCents: 100 }]);
     expect(d.activities[0]!.meta).toEqual({ number: "CO-1" });
     expect(contractTaxOf(d, d.jobs[0]!)).toBeNull();
+    expect(d.notices).toEqual([{ id: "n", kind: "estimate.approved", estimateId: "e-1", customer: "C", at: "", read: false }]);
+    // what the client signs has its prices, never our cost
+    expect(JSON.stringify(by("e-sign"))).not.toMatch(/unitCostCents|marginPct/);
     // nothing of the office's numbers anywhere but where they stay on purpose
     const rest = JSON.stringify({ ...d, estimates: [by("e-1"), by("e-draft")], jobs: [], catalog: [], changeOrders: [d.changeOrders![0]] });
     for (const n of ["9000", "8000", "unitCostCents", "\"unitPriceCents\":200", "\"unitPriceCents\":700", "\"800\"", "770", "0.4", "\"costs\""]) expect(rest).not.toContain(n);
+  });
+  it("an old quick estimate signed without its record: the deposit to take stays", () => {
+    const d = withoutTechPrices(old({ estimates: [est({ approval: undefined, doc: undefined })] }), "tech");
+    expect(d.estimates[0]).toMatchObject({ pricesHidden: true, totalCents: 0, depositCents: 4500 });
   });
   it("once: a clean or freshly read copy is not touched; the office's and the demo's are never", () => {
     const d = withoutTechPrices(old(), "tech");
