@@ -96,7 +96,7 @@ export default function Profile() {
             {/* 7а-3 «в»: the company was closed by its owner, and what still waits for it (docs/specs/22 §3.6) */}
             <ClosedCompanies />
             <RowView style={{ flexWrap: "wrap" }}>
-              <Button label={t("company.create")} icon="plus" variant="secondary" onPress={() => router.push("/auth/company")} />
+              <Button label={t("company.create")} icon="plus" onPress={() => router.push("/auth/company")} />
               <Button testID="account-sign-out" label={t("account.signOut")} variant="ghost" onPress={signOutAsk.ask} />
             </RowView>
           </>
@@ -105,7 +105,7 @@ export default function Profile() {
             <T v="caption" tone="mut">
               {t("account.demo")}
             </T>
-            <Button label={t("account.signIn")} icon="user" variant="secondary" onPress={() => router.push("/auth/sign-in")} />
+            <Button label={t("account.signIn")} icon="user" onPress={() => router.push("/auth/sign-in")} />
           </>
         )}
         {/* E2b-2 (docs/specs/07): the employee's own signature for contracts */}
