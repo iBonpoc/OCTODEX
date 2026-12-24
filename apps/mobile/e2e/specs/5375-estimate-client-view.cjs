@@ -31,6 +31,10 @@ exports.run = async (h) => {
   await tid(`est-act-hide-${b}`).click();
   await tid(`sort-frame-l:${b}`).waitFor({ timeout: 3000 });
   await line.fold(h);
+  await tid("est-add-new").getByRole("button").click();
+  const c = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
+  await vis(`[data-testid="est-name-${c}"] input`).first().fill("Trim (тестовые)");
+  await line.fold(h);
   await p.getByTestId("ue-title").locator("visible=true").first().locator("input").fill("Gutter clean (тестовые)");
   const before = await stored();
 
@@ -43,8 +47,11 @@ exports.run = async (h) => {
   const text = await view.innerText();
   h.expect(/Как увидит клиент/.test(text), "the header, in the app's language");
   // c2 of the demo reads English: the page is in it
-  h.expect(/на его языке — английский/.test(text), `the header says the client's language (${text.slice(0, 80)})`);
   h.expect(/Total/.test(text) && /Signature/i.test(text) && !/Итого|Подпись/.test(text), "the page in the client's language");
+  h.expect((await view.getByTestId(`est-client-line-${c}-noprice`).count()) === 1 && !/\$0\.00/.test(text), `a hand-made line with no price says «No price», never $0.00 (${(await view.getByTestId(`est-client-line-${c}`).innerText()).replace(/\n/g, " | ")})`);
+  // the page as the client's: nothing for the office, no button that does not answer
+  h.expect((await view.getByTestId("portal-preview-note").count()) === 0 && (await view.getByTestId("sign-next").count()) === 0 && (await view.getByTestId("portal-pdf").count()) === 0, "no office note, no «turn on the consent», no dead PDF");
+  h.expect(/на языке клиента — английский/.test(text), "«на языке клиента»");
   h.expect(/Gutter clean/.test(text) && /\$100\.00/.test(await view.getByTestId("est-client-total").innerText()), "the typed line and the total");
   h.expect((await view.getByTestId(`est-client-line-${b}`).count()) === 0 && !/Haul-away/.test(text), "the hidden line is not there");
   h.expect(!/Себестоимость|Прибыль|Маржа|Только для вас|Cost|Profit|Margin|\$40|\$30/i.test(text), "nothing of ours: no cost, no profit");
@@ -78,4 +85,22 @@ exports.run = async (h) => {
   } else {
     h.expect(false, "the demo has a signed estimate with a document");
   }
+
+  // the browser's «Назад» closes the view only (inside the app: the editor was opened from the card)
+  const draft = "e-5375";
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const from = raw.db.estimates.find((e) => e.id === signed);
+  raw.db.estimates.push({ ...from, id: draft, number: "EST-5375", status: "draft", token: undefined, approval: undefined, countersign: undefined, sentAt: undefined, depositPaidAt: undefined });
+  await h.seed("octo.db.v5", raw);
+  await h.go(`/estimate/${draft}`);
+  await tid("est-act-edit").click();
+  await tid("est-menu").waitFor({ timeout: 8000 });
+  await line.editorMenu(h, "est-menu-client");
+  await tid("est-client-view").waitFor({ timeout: 5000 });
+  await p.goBack();
+  await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
+  h.expect(/\/estimate\/new/.test(p.url()) && (await tid("est-menu").count()) === 1, `«Назад» closed the view only (${p.url()})`);
+  // and the next «Назад» leaves the editor as before
+  await p.goBack();
+  await p.waitForFunction(() => !location.pathname.startsWith("/estimate/new"), null, { timeout: 5000 });
 };

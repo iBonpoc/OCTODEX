@@ -10,7 +10,7 @@ import { T } from "@/ui/primitives";
 import { ToggleRow } from "@/ui/toggleRow";
 
 /** E-SIGN consent, then the client's name and finger signature (client page and on-site signing). */
-export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign: (name: string, svg: string) => void; defaultName?: string; busy?: boolean; /** #4822 п.Б: the client ticked the consent — they are signing now (the screen hides its office bar) */ onActive?: (on: boolean) => void }) {
+export function SignBlock({ onSign, defaultName = "", busy, onActive, noHint }: { /** #5146: the office's «as the client sees it» — without the «turn on the consent» line */ noHint?: boolean; onSign: (name: string, svg: string) => void; defaultName?: string; busy?: boolean; /** #4822 п.Б: the client ticked the consent — they are signing now (the screen hides its office bar) */ onActive?: (on: boolean) => void }) {
   const { t } = useI18n();
   const [name, setName] = useState(defaultName);
   const [consent, setConsent] = useState(false);
@@ -38,7 +38,7 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
           <StackBackGestureOff />
           <SignaturePad consent="est.signConsent" confirmLabel={t("portal.approve")} disabled={!ready} onConfirm={(svg) => onSign(name.trim(), svg)} />
         </Animated.View>
-      ) : (
+      ) : noHint ? null : (
         <Next text={t("portal.needConsent")} />
       )}
     </View>

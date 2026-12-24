@@ -1,27 +1,44 @@
 /**
  * Шаблон «Просмотр» (DS §12.3): полный экран только для чтения поверх того, откуда открыт, — «Как увидит клиент» (#5146).
  * Шапка — название, строка под ним и «×» справа (`SheetHead`), одна колонка формы; главного шага, «⋯», крошек и нижней панели нет.
- * «×», Esc и системное «Назад» закрывают. Не `Screen`: тот живёт по адресу экрана под ним (крошки, «назад» по истории).
+ * «×», Esc и системное «Назад» закрывают; «Назад» браузера и свайп тоже закрывают только просмотр — экран под ним остаётся. Не `Screen`: тот живёт по адресу экрана под ним (крошки, «назад» по истории).
  */
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { layout, space } from "@octo/design-tokens";
+import { useIsFocused, usePreventRemove } from "expo-router";
+import { component, layout, radius, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
+import { useTheme } from "@/theme/ThemeProvider";
 import { FullscreenOverlay } from "../overlays";
 import { Background } from "../surfaces";
 import { SheetHead } from "./screenHeader";
 
-export function ViewScreen({ visible, title, sub, onClose, testID, children }: { visible: boolean; title: string; sub?: string; onClose: () => void; testID: string; children: ReactNode }) {
+export function ViewScreen({ visible, title, sub, onClose, testID, preview, children }: { visible: boolean; title: string; sub?: string; onClose: () => void; testID: string; /** the showcase frame instead of the full screen */ preview?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const { c } = useTheme();
+  // the screen under the window is not removed while it is open: that «back» closes the window (the same hold as a form's, ./useLeaveGuard)
+  const focused = useIsFocused();
+  usePreventRemove(visible && focused && !preview, () => onClose());
   const column = { width: "100%" as const, maxWidth: layout.formMax, alignSelf: "center" as const };
+  const head = <SheetHead title={title} sub={sub} onClose={onClose} closeLabel={t("common.close")} />;
+  if (preview)
+    return (
+      <View testID={testID} style={{ borderRadius: radius.card, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.bg, padding: space[4], gap: space[3] }}>
+        {head}
+        {children}
+      </View>
+    );
   return (
     <FullscreenOverlay visible={visible} onClose={onClose}>
       <Background />
       <View testID={testID} style={{ flex: 1, paddingTop: insets.top }}>
-        <View style={[column, { paddingHorizontal: space[4], paddingVertical: space[2] }]}>
-          <SheetHead title={title} sub={sub} onClose={onClose} closeLabel={t("common.close")} />
+        {/* the side padding outside the column, as under the scroll: from 820 the header stands on the cards' edges */}
+        <View style={{ paddingHorizontal: space[4], paddingVertical: space[2] }}>
+          <View style={column}>
+            {head}
+          </View>
         </View>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: insets.bottom + space[6] }}>
           <View style={[column, { gap: space[3] }]}>{children}</View>

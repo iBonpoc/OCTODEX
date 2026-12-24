@@ -21,6 +21,7 @@ import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Empty, FieldGroup } from "@/ui/surfaces";
 import { CalendarScreen, EditorScreen, ListScreen, ModulePage, ObjectScreen, OverviewScreen } from "@/ui/templates";
+import { ViewScreen } from "@/ui/templates/ViewScreen";
 
 /** demo people and sums (not UI words); a list row — whole dollars (rule 31, #3029) */
 const DEMO = [
@@ -207,6 +208,13 @@ export function PartsTemplates() {
           <TextField testID="tpl-editor-name" type="title" value={name} onChangeText={setName} placeholder={t("ds.tpl.namePh")} label={t("ds.tpl.namePh")} />
         </FieldGroup>
       </EditorScreen>
+
+      <Heading title={t("ds.tpl.view")} hint={t("ds.tpl.viewHint")} />
+      <ViewScreen preview visible testID="tpl-view" title={t("est.client.on")} sub={t("est.client.viewSub", { lang: t("est.sheet.lang.en") })} onClose={said(t("common.close"))}>
+        <T v="body" tone="mut">
+          {t("ds.tpl.viewText")}
+        </T>
+      </ViewScreen>
 
       <Heading title={t("ds.tpl.calendar")} hint={t("ds.tpl.calendarHint")} />
       <CalendarScreen

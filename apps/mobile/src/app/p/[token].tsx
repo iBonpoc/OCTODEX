@@ -198,8 +198,9 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   token: string;
   back?: () => void;
   setRemote: (d: PortalData | null) => void;
-  officeNote: string;
-  /** #5146: the office looks before anything is sent — nothing of the page answers, the PDF neither */
+  officeNote?: string;
+  /** #5146: the office looks before anything is sent — the client's page without the office's note, the «turn on the consent» hint
+   *  and the PDF button (no dead buttons), nothing on it answers */
   view?: boolean;
   /** #4134: in that view — the lines without a price, said so (the client's own page cannot have them) */
   noPriceMarks?: ReadonlySet<string>;
@@ -400,7 +401,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                 <SectionTitle title={t("portal.sign")} />
               </View>
               <Card>
-                {data.preview ? (
+                {data.preview && !view ? (
                   <View testID="portal-preview-note">
                     <T v="caption" tone="mut">
                       {officeNote}
@@ -409,17 +410,18 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                 ) : null}
                 {/* the office's preview: the block as the client will see it, nothing in it answers */}
                 <ReadOnly value={!!data.preview}>
-                  <SignBlock onSign={sign} busy={busy} />
+                  <SignBlock onSign={sign} busy={busy} noHint={view} />
                 </ReadOnly>
               </Card>
             </>
           )}
         </>
       )}
-      <View testID="portal-pdf">
-        {/* the office's look before sending: the button stands where the client has it, off — no file is made (the send checks first) */}
-        <Button label={data.status === "approved" ? t("est.portal.downloadSigned") : t("portal.pdf")} icon="invoice" variant="secondary" full disabled={view} onPress={pdf} />
-      </View>
+      {view ? null : (
+        <View testID="portal-pdf">
+          <Button label={data.status === "approved" ? t("est.portal.downloadSigned") : t("portal.pdf")} icon="invoice" variant="secondary" full onPress={pdf} />
+        </View>
+      )}
       <SimulatedCheckout
         visible={!!payingInv}
         amountCents={payingInv ? invoiceOwes(payingInv) : 0}
