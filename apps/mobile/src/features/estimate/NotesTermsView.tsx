@@ -1,15 +1,15 @@
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useState } from "react";
 import { View } from "react-native";
-import { size, space } from "@octo/design-tokens";
+import { space } from "@octo/design-tokens";
 import type { Company, EstimateDoc } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { DOC_LANG_LABEL, type DocLang } from "@/i18n/translate";
-import { useTheme } from "@/theme/ThemeProvider";
 import { Button, TextField } from "@/ui/controls";
-import { Icon, T } from "@/ui/primitives";
+import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
-import { Card, Divider, ListRow, RowView } from "@/ui/surfaces";
+import { Card, Divider, ListRow } from "@/ui/surfaces";
+import { StatusNote } from "@/ui/statusNote";
 import { TERMS_MAX, cleanTerms } from "@/features/estimateTerms";
 import { mentionsArbitration } from "@/features/termsArbitration";
 import { firstWords, termsFallbackToEnglish, termsShown, termsToWrite } from "./notesTerms";
@@ -17,16 +17,10 @@ import { firstWords, termsFallbackToEnglish, termsShown, termsToWrite } from "./
 /** «согласуйте с юристом» under a Terms text that speaks of arbitration (#1325: a warning only, nothing is blocked) */
 export function ArbitrationWarn({ text, testID, short }: { text: string | undefined; testID?: string; short?: boolean }) {
   const { t } = useI18n();
-  const { c } = useTheme();
   if (!mentionsArbitration(text)) return null;
   return (
     <View testID={testID}>
-      <RowView style={{ alignItems: "flex-start", gap: space[1] }}>
-        <Icon name="alert" s={size.iconSm} color={c.status.warn.text} />
-        <T v="caption" tone="warn" style={{ flex: 1 }}>
-          {t(short ? "est.nt.arbShort" : "est.terms.arbitrationWarn")}
-        </T>
-      </RowView>
+      <StatusNote tone="warn">{t(short ? "est.nt.arbShort" : "est.terms.arbitrationWarn")}</StatusNote>
     </View>
   );
 }

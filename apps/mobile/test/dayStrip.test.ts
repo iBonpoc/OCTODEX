@@ -34,12 +34,13 @@ describe("DayStrip (BUILD-SPEC §1, поток В)", () => {
     expect(pillLook(false, true)).toEqual({ fill: "surf", edge: "transparent", num: "accText", head: "mut", bold: true });
     expect(pillLook(false, false)).toEqual({ fill: "surf", edge: "transparent", num: "ink", head: "mut", bold: false });
   });
-  it("the dot: none on an empty day, warn when a visit has nobody, accText on the picked one", () => {
+  it("the dot: none on an empty day, warn when a visit has nobody (the picked day too, #5205), else accText on the picked one", () => {
     expect(pillDot(undefined, false)).toBe("none");
     expect(pillDot({ n: 0, unassigned: 0 } as never, true)).toBe("none");
     expect(pillDot({ n: 2, unassigned: 1 } as never, false)).toBe("warn");
     expect(pillDot({ n: 2, unassigned: 0 } as never, false)).toBe("mut");
-    expect(pillDot({ n: 2, unassigned: 1 } as never, true)).toBe("accText");
+    expect(pillDot({ n: 2, unassigned: 1 } as never, true)).toBe("warn");
+    expect(pillDot({ n: 2, unassigned: 0 } as never, true)).toBe("accText");
   });
   it("the pill takes its sizes from the tokens (46 × 64, dot 4) and PlanParts only re-exports the strip", () => {
     const ui = readFileSync(join(__dirname, "..", "src", "ui", "dayStrip.tsx"), "utf8");
