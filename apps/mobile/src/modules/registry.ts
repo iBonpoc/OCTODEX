@@ -318,6 +318,8 @@ export interface ModuleDef {
    * the supplier order names it («Color code not set»). Undefined — not the module's property
    */
   variantWord?: (attr: string, t: (k: import("@/i18n").DictKey) => string) => string | undefined;
+  /** #5146, #5288: the line's cost is one an older build of the module made up from its sample price, not a known one. Pure */
+  madeUpCost?: (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine) => boolean;
   /** starter checklist templates the office may add (optional; a module without them adds none) */
   checklistTemplates?: StarterChecklist[];
   /** starter estimate templates the office may add (optional; docs/specs/07 §12) */
@@ -482,6 +484,10 @@ export function variantWordOf(db: import("@/data/types").DB, attr: string, t: (k
   }
   return attr;
 }
+
+/** #5288: a module made this line's cost up (ModuleDef.madeUpCost). Every module, usable or not: the cost is no truer after its trial */
+export const madeUpCostOf = (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine): boolean =>
+  allModules().some((d) => d.madeUpCost?.(catalog, line) ?? false);
 
 /** #4471: the lead's step from a module — the first active module that has one; a module that fails gives none (as purchaseLines) */
 export function moduleLeadStep(db: import("@/data/types").DB, leadId: string, now = Date.now()): (ModuleLeadStep & { module: string }) | null {
