@@ -128,7 +128,10 @@ export type ClientFacts = ReturnType<typeof useClientFacts>;
 /** the main step of the client (the chain + the card's own steps) */
 export function clientStepOf(f: ClientFacts, newEstimateHref: string | undefined) {
   const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, creditNotes: f.db.creditNotes, role: f.role, newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
-  return clientMainStep({ role: f.role, state: f.state, step, now: f.now, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
+  // #5305: the billed job's visit of today, this person on it, not done — the job's card says «Выезжаю» then, and so does the client's
+  const due = step?.kind === "bill" ? f.visits.find((v) => v.jobId === step.job.id && isAssigned(v, f.db.me) && isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) === 0) : undefined;
+  const billTrip = due ? { visitId: due.id, go: tripGo(due, 0) } : undefined;
+  return clientMainStep({ role: f.role, state: f.state, step, now: f.now, billTrip, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
 }
 
 /** «2 дн. назад», «сегодня», «вчера»; older than a week — the date (LAYOUT-RULES §8 п.13) */

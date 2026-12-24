@@ -69,7 +69,7 @@ export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, n
       const job = jobs.find((j) => j.estimateId === estimate.id && !j.cancelledAt);
       if (!job || job.amountCents <= 0) continue;
       const toInvoiceCents = jobStatement(job, invoices, creditNotes).toInvoice;
-      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, href: `/job/${job.id}` };
+      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, href: `/job/${job.id}?tab=money` };
     }
   }
 
@@ -328,10 +328,11 @@ export function clientTileKeys(role: Role, state: ClientState, toBillCents: numb
  */
 export type ClientMainStep = NextStep | { kind: "restore" } | { kind: "trip"; visitId: string; /** «Выезжаю» (today, not started) or «Открыть выезд» (tomorrow / already on the way) */ go: boolean } | { kind: "tellTime"; visit: NowVisit; job: Job } | { kind: "remind"; estimate: Estimate };
 
-export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string; techVisitGo?: boolean }): ClientMainStep | null {
+export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string; techVisitGo?: boolean; /** #5305: this person's visit of today on the job to bill, not done — it stands first, as on the job's card */ billTrip?: { visitId: string; go: boolean } }): ClientMainStep | null {
   if (o.state === "archived") return o.role === "tech" ? null : { kind: "restore" };
   if (o.state === "noService") return null;
   if (o.role === "tech") return o.techVisitId ? { kind: "trip", visitId: o.techVisitId, go: o.techVisitGo ?? true } : null;
+  if (o.step?.kind === "bill" && o.billTrip) return { kind: "trip", ...o.billTrip };
   if (o.step && o.step.kind !== "estimate") return o.step;
   if (o.now?.kind === "scheduled" && !o.now.visit.customerNotifiedAt && o.role !== "sales") return { kind: "tellTime", visit: o.now.visit, job: o.now.job };
   // an estimate is with the client and nothing else moves: remind him (BUILD-SPEC §2.4 «смета ждёт → Напомнить про смету»)
