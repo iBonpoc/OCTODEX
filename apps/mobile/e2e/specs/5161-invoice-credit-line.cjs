@@ -67,19 +67,19 @@ exports.run = async (h) => {
   h.expect(cents(await tid("portal-part-invoiced").innerText()) === 380000, "/p/: and it is said");
 
   // the rows would not give the invoice ($900.00 against at most $800.00), or sales on another's deal: the parts alone, no made-up sum
-  const change = (fn) => p.evaluate((f) => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    new Function("d", f)(raw.db);
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  }, fn);
+  const change = async (fn) => {
+    const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    fn(raw.db);
+    await h.seed("octo.db.v5", raw);
+  };
   const partsAlone = async (what) => {
     await h.go("/invoice/e2e-fin");
     await tid("invoice-parts").waitFor({ timeout: 8000 });
     for (const id of ["invoice-credit", "invoice-less-e2e-p1", "invoice-parts-total"]) h.expect((await p.getByTestId(id).count()) === 0, `${what}: no ${id}`);
   };
-  await change('d.invoices.find((i) => i.id === "e2e-fin").totalCents = 90000;');
+  await change((d) => { d.invoices.find((i) => i.id === "e2e-fin").totalCents = 90000; });
   await partsAlone("the rows do not add up");
-  await change('d.invoices.find((i) => i.id === "e2e-fin").totalCents = 80000; d.jobs.find((j) => j.id === "e2e-j").moneyHidden = true;');
+  await change((d) => { d.invoices.find((i) => i.id === "e2e-fin").totalCents = 80000; d.jobs.find((j) => j.id === "e2e-j").moneyHidden = true; });
   await h.seed("octo.role.v1", "sales");
   await partsAlone("sales, another's deal");
 
