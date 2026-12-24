@@ -48,6 +48,7 @@ import { companyTz } from "@/features/scheduleSettings";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { mailtoHref } from "@/features/contactLinks";
 import {
+  billTripOf,
   clientMainStep,
   clientNextStep,
   clientNowOf,
@@ -129,7 +130,8 @@ export type ClientFacts = ReturnType<typeof useClientFacts>;
 /** the main step of the client (the chain + the card's own steps) */
 export function clientStepOf(f: ClientFacts, newEstimateHref: string | undefined) {
   const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, creditNotes: f.db.creditNotes, role: f.role, onVisit: (i) => !!techPayVisit(f.db, i), newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
-  return clientMainStep({ role: f.role, state: f.state, step, now: f.now, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
+  const billTrip = billTripOf(f.visits, step, f.db.me, (v) => dayOffsetOf(isoDayKey(v.start)));
+  return clientMainStep({ role: f.role, state: f.state, step, now: f.now, billTrip, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
 }
 
 /** «2 дн. назад», «сегодня», «вчера»; older than a week — the date (LAYOUT-RULES §8 п.13) */

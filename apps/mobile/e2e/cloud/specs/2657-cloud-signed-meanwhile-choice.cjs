@@ -3,7 +3,7 @@
  * the founder's call В3 — docs/notes/review-v2/founder-answers-1.md:467, C11 — estimate audit decisions (in git)), against a real Supabase. The refusal itself (estimate_signed_meanwhile) and the kept edits are #2659's
  * (unit tests); here is the screen: the cards that hold the edits (`estimateEdit`) are put into the phone's list of refusals
  * (as the store writes them), by testID:
- * - «Что с правками?» on the card of «Профиль и аккаунт» opens the window (rej-choice) — «Позже» closes it, the card stays;
+ * - «Что с правками?» on the card of «Профиль и настройки» opens the window (rej-choice) — «Позже» closes it, the card stays;
  * - «Сбросить» takes the card away (with «Вернуть»), nothing new on the server;
  * - «Сделать копию» destroys nothing, so no «Вернуть» (director's call D, #2674 Б1): the editor of a NEW DRAFT (/estimate/new?id=…) opens, the card goes, the copy reaches the server as a draft
  *   with the same client and title; the estimate the card was about is not touched.

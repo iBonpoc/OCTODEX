@@ -69,11 +69,11 @@ describe("a module's tab takes the place of «План» (founder 16.11, #1487; 
 
 describe("«Ещё» (phone) and the side menu (820/1280) by rights (13 §2.3, §4)", () => {
   it("owner/admin «Ещё»: everything but the tabs", () => {
-    expect(menu("director")).toEqual(["messages", "jobs", "tasks", "estimates", "invoices", "catalog", "suppliers", "purchase-orders", "payments", "reports", "money", "team", "company", "settings", "help"]);
+    expect(menu("director")).toEqual(["messages", "jobs", "tasks", "estimates", "invoices", "catalog", "suppliers", "purchase-orders", "payments", "reports", "money", "team", "company", "help"]);
   });
   it("the side menu: the tabs too, but never «Ещё» itself", () => {
     const side = menuGroups("director", true).flatMap((g) => g.items.map((i) => i.id));
-    expect(side).toEqual(["home", "messages", "plan", "leads", "jobs", "clients", "tasks", "estimates", "invoices", "catalog", "suppliers", "purchase-orders", "payments", "reports", "money", "team", "company", "settings", "help"]);
+    expect(side).toEqual(["home", "messages", "plan", "leads", "jobs", "clients", "tasks", "estimates", "invoices", "catalog", "suppliers", "purchase-orders", "payments", "reports", "money", "team", "company", "help"]);
     expect(side).not.toContain("more");
   });
   it("office: no Team; Company settings to read (spec 26 §3: only the director changes them)", () => {

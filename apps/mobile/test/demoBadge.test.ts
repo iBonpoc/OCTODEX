@@ -32,6 +32,10 @@ describe("the «Демо» strip", () => {
   it("no version line over the headers any more: it is at the bottom of «Ещё» and in «Настройки → О приложении»", () => {
     const s = readFileSync(join(__dirname, "..", "src", "ui", "surfaces.tsx"), "utf8");
     expect(s).not.toMatch(/VersionBadge|VersionLine/);
-    for (const f of [["app", "(tabs)", "more.tsx"], ["app", "settings", "index.tsx"]]) expect(readFileSync(join(__dirname, "..", "src", ...f), "utf8"), f.join("/")).toMatch(/<VersionLine\b/);
+    expect(readFileSync(join(__dirname, "..", "src", "app", "(tabs)", "more.tsx"), "utf8")).toMatch(/<VersionLine\b/);
+    // spec 87 §3 (#5230): «О приложении» says the version once — the build line under the logo, no second VersionLine
+    const about = readFileSync(join(__dirname, "..", "src", "app", "settings", "index.tsx"), "utf8");
+    expect(about).toContain('t("brand.about.version"');
+    expect(about).not.toMatch(/<VersionLine\b/);
   });
 });

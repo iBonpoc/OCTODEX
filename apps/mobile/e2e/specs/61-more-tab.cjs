@@ -38,7 +38,7 @@ exports.run = async (h) => {
   await screen().waitFor({ timeout: 3000 });
   h.expect((await p.locator('[data-testid="more-profile"]:visible').count()) === 1, "the profile card");
   h.expect(/Онлайн · всё сохранено/.test(await p.locator('[data-testid="more-sync"]:visible').innerText()), "the connection status");
-  for (const id of ["messages", "jobs", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company", "settings"]) h.expect((await tile(id).count()) === 1, `director: tile «${id}»`);
+  for (const id of ["messages", "jobs", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company"]) h.expect((await tile(id).count()) === 1, `director: tile «${id}»`);
   for (const id of ["home", "plan", "clients", "finance", "leads", "more"]) h.expect((await tile(id).count()) === 0, `the tab «${id}» is not repeated`);
   await h.shot("more");
 
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   await h.go("/more");
   await screen().waitFor({ timeout: 3000 });
   for (const id of ["invoices", "payments", "reports", "money", "team", "company"]) h.expect((await tile(id).count()) === 0, `tech: no tile «${id}»`);
-  for (const id of ["jobs", "estimates", "catalog", "messages", "settings"]) h.expect((await tile(id).count()) === 1, `tech: tile «${id}»`);
+  for (const id of ["jobs", "estimates", "catalog", "messages"]) h.expect((await tile(id).count()) === 1, `tech: tile «${id}»`);
   h.expect((await tile("leads").count()) === 0, "tech: «Лиды» is a tab, not a tile");
   await setRole(h, "director");
 

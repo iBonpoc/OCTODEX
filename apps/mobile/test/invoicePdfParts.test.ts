@@ -35,11 +35,11 @@ describe("unit:invoicePdfParts", () => {
     const h = invoiceHtml(db, fin, company(db), { lang: "ru" });
     expect(h).toContain("Смета EST-0042");
     expect(h).toContain("$1,200.00");
-    expect(h).toContain("Доп. работы №1 · CO-0001");
+    expect(h).toContain("Изменение заказа №1 · CO-0001");
     expect(h).toContain("+$450.00");
-    expect(h).toContain("Смета + доп. работы");
+    expect(h).toContain("Новая цена");
     expect(h).toContain("$1,650.00");
-    expect(h).toContain("Изменён: +$450.00 (Доп. работы №1)");
+    expect(h).toContain("Изменён: +$450.00 (Изменение заказа №1)");
     expect(h).not.toContain(">Договор:");
   });
   it("на языке клиента: английский и испанский", () => {
@@ -50,7 +50,7 @@ describe("unit:invoicePdfParts", () => {
     expect(en).toContain("Changed: +$450.00 (Change order #1)");
     const es = invoiceHtml(db, fin, company(db), { lang: "es" });
     expect(es).toContain("Presupuesto EST-0042");
-    expect(es).toContain("Modificada: +$450.00 (Trabajo adicional n.º 1)");
+    expect(es).toContain("Modificada: +$450.00 (Orden de cambio n.º 1)");
   });
   it("доп. работы одобрены до отправки счёта — части есть, «Изменён» нет", () => {
     const { db, fin } = world("2026-11-30T18:00:00.000Z");
@@ -128,6 +128,17 @@ describe("unit:invoicePdfParts — #5140: a final after a credit note adds up", 
   it("the note after a paid final: the job's sum is lower, the final's is not — the line makes them agree", () => {
     const { db, fin } = after({ final: { totalCents: 80_000, paidCents: 80_000 }, note: { createdAt: "2026-12-06T18:00:00.000Z" } });
     expect(table(invoiceHtml(db, fin, company(db), { lang: "en" }))).toEqual({ sum: 80_000, total: 80_000 });
+  });
+  it("#5161: a change order billed on its own invoice after the final — that invoice is taken off, the final is still $300", () => {
+    const { db, fin } = after({ note: null, final: { totalCents: 30_000, paidCents: 30_000 }, more: [{ id: "own", number: "INV-0011", totalCents: 20_000, sentAt: "2026-12-05T18:00:00.000Z" } as Invoice] });
+    const job = db.jobs.find((j) => j.id === fin.jobId)!;
+    db.changeOrders = [...db.changeOrders!, { ...CO, jobId: job.id, id: "c2", seq: 2, number: "CO-0002", amountCents: 20_000, approvedAt: "2026-12-05T18:00:00.000Z", billedInvoiceId: "own" } as ChangeOrder];
+    db.jobs = db.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: 350_000 } : j));
+    const h = invoiceHtml(db, fin, company(db), { lang: "en" });
+    expect(h).toMatch(/Less INV-0011.*?−\$200\.00/s);
+    const rows = [...h.slice(0, h.indexOf("Invoice total")).matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map((m) => m[1]!.replace(/<[^>]+>/g, "|"));
+    const cents = (r: string) => { const m = r.match(/([−+]?)\$([\d,]+\.\d\d)/); return m ? (m[1] === "−" ? -1 : 1) * Math.round(Number(m[2]!.replace(/,/g, "")) * 100) : 0; };
+    expect(rows.slice(rows.findIndex((r) => /\$3,500\.00/.test(r))).reduce((n, r) => n + cents(r), 0)).toBe(30_000);
   });
   it("no credit note, or a progress invoice — no such line", () => {
     const none = after({ note: null, final: { totalCents: 30_000 } });

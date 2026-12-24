@@ -1,6 +1,6 @@
 /**
  * e2e 2715 (cloud) — the window «Клиент подписал смету …» from «Требует действия» (/triage), tail Ж2 of the review of #2674;
- * the same window from «Профиль и аккаунт» is 2657. A card that holds the edits (`estimateEdit`, as the store writes it) is put into
+ * the same window from «Профиль и настройки» is 2657. A card that holds the edits (`estimateEdit`, as the store writes it) is put into
  * the phone's list of refusals; by testID (rule 19):
  * - it is the top card of «Требует действия», its main step «Сделать копию…» (rejected-choose-*) opens the window (rej-choice);
  * - «Сделать копию с правками» opens the editor of a NEW DRAFT (/estimate/new?id=…), the copy reaches the server as a draft of the same

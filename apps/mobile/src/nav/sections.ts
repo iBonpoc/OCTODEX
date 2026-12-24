@@ -42,6 +42,8 @@ export interface Section {
   tab?: boolean;
   /** the phone's «Ещё» tab itself: never a section in «Ещё» or in the side menu */
   phoneOnly?: boolean;
+  /** no row in «Ещё» or the side menu: the page is opened another way (the profile card) */
+  noRow?: boolean;
   /** who sees it (13 §4); undefined = everyone */
   roles?: readonly Role[];
   /** not for a subcontractor: in the app he is a «tech» (appRoles), so the role alone does not tell (P4c, PushSettings) */
@@ -83,7 +85,8 @@ export const SECTIONS: readonly Section[] = [
   { id: "team", label: "nav.team", icon: "crew", group: "bottom", roles: ["director"] },
   // spec 26 §3 (07.11): the office (dispatcher) sees the company settings read-only; only the director changes them
   { id: "company", label: "nav.companySettings", icon: "home2", group: "bottom", roles: ["director", "dispatcher"] },
-  { id: "settings", label: "nav.mySettings", icon: "settings", group: "bottom" },
+  // #5230 (spec 87 §3): no row of its own — the profile card opens «Профиль и настройки»
+  { id: "settings", label: "nav.profile", icon: "settings", group: "bottom", noRow: true },
   // «Помощь и поддержка» (7а-1; App Store 1.5): for everyone, last in the menu
   { id: "help", label: "support.title", icon: "help", group: "bottom" },
   { id: "more", label: "nav.more", icon: "more", group: "bottom", phoneOnly: true },
@@ -150,7 +153,7 @@ export function tabOf(id: SectionId | undefined, role: Role, modTab = false, sub
 export function menuGroups(role: Role, wide = false, sub = false, modTab = false): { group: MenuGroup; items: Section[] }[] {
   const order: MenuGroup[] = ["top", "work", "docs", "money", "bottom"];
   return order
-    .map((group) => ({ group, items: SECTIONS.filter((s) => s.group === group && !s.phoneOnly && (wide || !isTab(s, modTab)) && visible(s, role, sub)) }))
+    .map((group) => ({ group, items: SECTIONS.filter((s) => s.group === group && !s.phoneOnly && !s.noRow && (wide || !isTab(s, modTab)) && visible(s, role, sub)) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -158,7 +161,8 @@ export function menuGroups(role: Role, wide = false, sub = false, modTab = false
 const HOME_ROUTES = new Set(["today", "triage", "visits", ""]);
 
 /** the role has this section as a tab or in its ☰ */
-export const hasSection = (role: Role, id: SectionId) => tabs(role).some((s) => s.id === id) || menuGroups(role, true).some((g) => g.items.some((s) => s.id === id));
+export const hasSection = (role: Role, id: SectionId) =>
+  tabs(role).some((s) => s.id === id) || menuGroups(role, true).some((g) => g.items.some((s) => s.id === id)) || SECTIONS.some((s) => s.id === id && s.noRow);
 
 /** Which section a top-level route belongs to (the tab or menu item lit for it). */
 export function sectionOfRoute(route: string): SectionId | undefined {

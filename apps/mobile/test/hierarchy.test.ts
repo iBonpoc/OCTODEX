@@ -137,7 +137,7 @@ describe("navigation hierarchy: back = one level up", () => {
   it("LOG п.17: Tasks and Help are «Ещё» roots (above); «Удалить аккаунт» → «Мои настройки»; the legal texts → «Помощь»", () => {
     expect(navContext("/settings/delete-account", {}, db, "tech")).toMatchObject({ section: "settings", kind: "acct.title", up: { href: "/settings/profile" } });
     // spec 26: «Профиль и аккаунт» — its own title in the trail, not «Удалить аккаунт»
-    expect(navContext("/settings/profile", {}, db, "director")).toMatchObject({ section: "settings", kind: "fix.settings.profile" });
+    expect(navContext("/settings/profile", {}, db, "director")).toMatchObject({ section: "settings", kind: "nav.profile" });
     expect(navContext("/settings/profile", {}, db, "director").up).toBeUndefined();
     expect(navContext("/legal/terms", {}, db, "tech")).toMatchObject({ section: "help", kind: "legal.terms.title", up: { href: "/help" } });
     expect(navContext("/legal/privacy", {}, db, "director").kind).toBe("legal.privacy.title");
@@ -146,8 +146,8 @@ describe("navigation hierarchy: back = one level up", () => {
     expect(navContext("/legal/terms", {}, db, "director", { appOpen: false })).toEqual({});
     expect(navContext("/legal/terms", {}, db, "director", { appOpen: true }).up?.href).toBe("/help");
   });
-  it("the design showcase (#1150): its list goes back to the settings, a section — to the list (not to «Профиль и аккаунт»)", () => {
-    expect(navContext("/settings/design-system", {}, db, "director")).toMatchObject({ section: "settings", up: { href: "/settings" } });
+  it("the design showcase (#1150): its list goes back to the settings, a section — to the list (to the list, then to «Профиль и настройки»)", () => {
+    expect(navContext("/settings/design-system", {}, db, "director")).toMatchObject({ section: "settings", up: { href: "/settings/profile" } });
     expect(navContext("/settings/design-system/buttons", {}, db, "director")).toMatchObject({ section: "settings", up: { href: "/settings/design-system" } });
     // #2040 (audit С-07): a section's own link is its name, not «Дизайн-система» again
     expect(navContext("/settings/design-system/buttons", {}, db, "director").kind).toBe("ds.scr.buttons");

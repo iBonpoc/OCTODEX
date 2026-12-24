@@ -55,7 +55,7 @@ exports.run = async (h) => {
     if (path === "/money") await h.expectText(/Нет доступа к этому экрану/, "toast «Нет доступа»");
   }
   // his own screens still open
-  for (const path of ["/visits", "/plan", "/clients", "/jobs", "/estimates", "/catalog", "/settings"]) {
+  for (const path of ["/visits", "/plan", "/clients", "/jobs", "/estimates", "/catalog", "/settings/profile"]) {
     await h.go(path);
     h.expect(at(h) === path, `tech opens ${path} (got ${at(h)})`);
   }

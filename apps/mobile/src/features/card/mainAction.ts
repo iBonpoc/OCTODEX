@@ -58,7 +58,7 @@ export type MainAction =
   | { key: "start" }
   | { key: "finish_visit" }
   | { key: "mark_done" }
-  | { key: "create_invoice" }
+  | { key: "create_invoice"; /** #5305: the contract has an invoice already — «Bill the balance» */ rest: boolean }
   | { key: "new_estimate" }
   | { key: "restore" };
 export type MainKey = MainAction["key"];
@@ -245,6 +245,8 @@ export interface JobFacts {
   payableCents: number;
   /** part of the contract not invoiced yet (no invoice, or the deposit paid and the rest not billed) */
   unbilled: boolean;
+  /** #5305: the contract has an invoice already (`contractStarted`) */
+  invoiced?: boolean;
   /** #4986 PR-3: another person's deal of a salesman — no collect, invoice or close of it (the visit's own steps stay) */
   foreign?: boolean;
 }
@@ -262,7 +264,7 @@ export function jobMain(f: JobFacts): MainAction | null {
   }
   if (f.status === "done") {
     if (f.payableCents > 0) return { key: "collect", cents: f.payableCents };
-    return f.unbilled && canBill(f.role) ? { key: "create_invoice" } : null;
+    return f.unbilled && canBill(f.role) ? { key: "create_invoice", rest: !!f.invoiced } : null;
   }
   const step = visitStep(f.visitToday, f.role, f.payableCents);
   if (step) return step;
@@ -304,7 +306,7 @@ export function clientMain(step: ClientMainStep | null): MainAction | null {
     case "pay":
       return { key: "collect", cents: step.owesCents };
     case "bill":
-      return { key: "create_invoice" };
+      return { key: "create_invoice", rest: step.invoiced };
     case "send":
       return { key: "send" };
     case "estimate":
