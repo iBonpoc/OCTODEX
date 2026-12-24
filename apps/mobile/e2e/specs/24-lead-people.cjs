@@ -39,6 +39,16 @@ exports.run = async (h) => {
   h.expect(/\(626\) 555-0199/.test(await contact()), "second phone on the card");
   h.expect(/Ann Becker/.test(await contact()), "spouse on the card");
 
+  // «＋ Добавить» closes «⌄» for the form and gives the panel back after it
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("lead-fold-people"));
+  await openFold();
+  await tid("lead-fold-add").click();
+  await tid("menu-items").getByText("Контактное лицо").click();
+  await h.sheet().getByTestId("people-save").waitFor({ timeout: 4000 });
+  await h.sheet().getByRole("button", { name: "Закрыть" }).last().click();
+  await tid("lead-fold-people").waitFor({ timeout: 8000 });
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("lead-fold-people"));
+
   // the spouse's phone finds this lead from the inbox search
   await h.go("/inbox?tab=leads");
   await listSearch(p, "5550177");

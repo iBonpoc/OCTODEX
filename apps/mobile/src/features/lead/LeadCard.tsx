@@ -187,7 +187,11 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   useFocusEffect(useCallback(() => () => setInfo(false), []));
   // the lead's edit sheets — asked by «⌄», the card over the sections, the pencil, the bar and «Чего не хватает»
   const [edit, setEdit] = useState<LeadEdit>(null);
-  const open_ = (e: NonNullable<LeadEdit>) => leaveInfo(() => setEdit(e));
+  // «Направление» is a choice made on the way through «⌄»: the panel comes back after it, as after «＋ Добавить»
+  const open_ = (e: NonNullable<LeadEdit>) => {
+    if (e.kind === "direction" && infoOpen.current) backToInfo.current = true;
+    leaveInfo(() => setEdit(e));
+  };
   const formGone = () => {
     if (!backToInfo.current) return;
     backToInfo.current = false;
@@ -444,17 +448,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
         </View>
         {waits ? null : <LeadDups l={l} />}
-        {/* the list's panel at 1280 has no «⌄»: the people, the address and «Сведения» stay in its body */}
-        {frame ? (
-          <View testID="lead-contact" style={{ gap: space[2] }}>
-            {contact}
-            <ListGroup>
-              <GroupRow lead={{ icon: "pin" }} title={addr || t("lead.noAddress")} onPress={() => open_({ kind: "address" })} testID="lead-address-row" />
-              {canEditPeople ? <GroupRow lead={{ icon: "plus" }} title={t("lead.addPerson")} onPress={() => open_({ kind: "people", people: "person" })} testID="lead-add-person" /> : null}
-            </ListGroup>
-            <LeadFacts l={l} onEdit={open_} />
-          </View>
-        ) : null}
+        {/* the list's panel at 1280 has no head, so no «⌄»: the same panel stands in its body — every person, the address, «Сведения» */}
+        {frame ? fold : null}
         <View style={{ gap: space[2] }} testID="lead-recent">
           <SectionTitle title={t("lead.recent")} right={events.length > 3 ? <Button testID="lead-recent-all" label={t("lead.recent.all")} size="sm" variant="ghost" tone="acc" onPress={() => onSection("history")} /> : undefined} />
           <ListGroup separate>

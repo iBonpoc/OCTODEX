@@ -14,7 +14,7 @@ import type { ContactWay, Lead, LostReason, Person, Task, Timeframe } from "@/da
 import { peopleForLead } from "@/data/people";
 import { PeopleEditSheet, type PeopleFocus } from "@/features/client/ClientSheets";
 import { useAgo } from "@/features/client/ClientSections";
-import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
+import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
@@ -83,7 +83,7 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
 }
 
 /* ======================= overview ======================= */
-export type LeadEditKind = "contact" | "address" | "request" | "cost" | "source" | "assignee" | "people";
+export type LeadEditKind = "contact" | "address" | "request" | "cost" | "source" | "assignee" | "people" | "direction";
 /** what an edit sheet opens on: `people` — the phone, the email or a new person; `zip` — the address sheet in its ZIP (#4493) */
 export type LeadEdit = { kind: LeadEditKind; people?: PeopleFocus; zip?: boolean } | null;
 
@@ -100,6 +100,8 @@ export function LeadEditSheets({ l, edit, onExited, onClose }: { l: Lead; edit: 
   const openAddress = useOpening(kind === "address");
   const openRequest = useOpening(kind === "request");
   const openCost = useOpening(kind === "cost");
+  const toast = useToast();
+  const { t } = useI18n();
   return (
     <>
       <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={kind === "contact"} onClose={onClose} />
@@ -107,6 +109,7 @@ export function LeadEditSheets({ l, edit, onExited, onClose }: { l: Lead; edit: 
       <RequestSheet key={`RequestSheet-${openRequest}`} l={l} visible={kind === "request"} onClose={onClose} />
       <PeopleEditSheet visible={kind === "people"} focus={edit?.people} onExited={onExited} mainName={l.name} people={peopleForLead(db, l)} clientLang={l.customerId ? undefined : l.language} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={onClose} />
       <CostSheet key={`CostSheet-${openCost}`} l={l} visible={kind === "cost"} onClose={onClose} />
+      <ServiceCategorySheet value={l.serviceCategoryId} visible={kind === "direction"} onExited={onExited} onClose={onClose} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
       <AssigneeSheet l={l} visible={kind === "assignee"} onClose={onClose} />
       <SourceSheet
         visible={kind === "source"}
@@ -177,7 +180,6 @@ export function LeadFacts({ l, inFold, onEdit }: { l: Lead; inFold?: boolean; on
   const store = useStore();
   const { db, role } = store;
   const { t, money } = useI18n();
-  const toast = useToast();
   const src = sourceOf(db, l.sourceId);
   const assignee = db.members.find((m) => m.id === l.assigneeId);
   const staff = canSeeLeadCost(role);
@@ -214,7 +216,8 @@ export function LeadFacts({ l, inFold, onEdit }: { l: Lead; inFold?: boolean; on
         />
       </ListGroup>
       <InterestPicker l={l} />
-      <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
+      {/* the list opens in place of «⌄», never over it (#743) */}
+      <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => store.updateLead(l.id, { serviceCategoryId: id })} onOpen={() => onEdit({ kind: "direction" })} />
     </View>
   );
 }
@@ -224,6 +227,8 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
+  // a lead with a client: the office renames the client, never the lead apart from it
+  const named = !l.customerId || !canSeeLeadCost(store.role);
   const [d, setD] = useState({ name: l.name, preferredContact: l.preferredContact });
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
   const [d0] = useState(d);
@@ -234,9 +239,11 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   };
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.sec.contact")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={ok ? save : undefined}>
-      <Labeled label={t("lead.name")}>
-        <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("lead.name")} icon="user" />
-      </Labeled>
+      {named ? (
+        <Labeled label={t("lead.name")}>
+          <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("lead.name")} icon="user" />
+        </Labeled>
+      ) : null}
       <Labeled label={t("lead.prefersLabel")}>
         <ChoiceChips<ContactWay | "">
           value={d.preferredContact ?? ""}
