@@ -144,8 +144,11 @@ function Tabs<K extends string>({
         onScroll={(e) => setOffset(e.nativeEvent.contentOffset.x)}
         onLayout={(e) => setView(e.nativeEvent.layout.width)}
         onContentSizeChange={(w) => setContent(w)}
-        contentContainerStyle={{ paddingHorizontal: bleed, gap: gapW, alignItems: "center", ...(fit ? { flexGrow: 1 } : null) }}
+        contentContainerStyle={{ paddingHorizontal: bleed, alignItems: "center" }}
       >
+        {/* #5200: the pills share THIS row's width, and the tail stands after it — in one row the tail took the width back, the pills
+            shrank, no tail was needed, they grew, and so without end (no tab could be pressed) */}
+        <View style={{ flexDirection: "row", gap: gapW, alignItems: "center", ...(fit ? { minWidth: Math.max(0, view - bleed * 2) } : null) }}>
         {items.map((it) => {
           const sel = it.key === value;
           return (
@@ -161,7 +164,8 @@ function Tabs<K extends string>({
               onHoverIn={() => setHover(it.key)}
               onHoverOut={() => setHover((h) => (h === it.key ? null : h))}
               onLayout={(e: LayoutChangeEvent) => {
-                const { x, width: w } = e.nativeEvent.layout;
+                const { width: w } = e.nativeEvent.layout;
+                const x = e.nativeEvent.layout.x + bleed; // a place in the scrolled content, its side padding included
                 setBoxes((p) => (p[it.key]?.x === x && p[it.key]?.w === w ? p : { ...p, [it.key]: { x, w } }));
               }}
               // the zone is the whole 44 (a real box, not a hit slop: a slop is cut at the strip's edge and the web has none;
@@ -224,7 +228,8 @@ function Tabs<K extends string>({
             </Press>
           );
         })}
-        {tail > gapW ? <View pointerEvents="none" style={{ width: tail - gapW }} /> : null}
+        </View>
+        {tail ? <View pointerEvents="none" style={{ width: tail }} /> : null}
       </ScrollView>
       {Platform.OS !== "web" && edges.left ? edge("left") : null}
       {Platform.OS !== "web" && edges.right ? edge("right") : null}
