@@ -198,6 +198,15 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
   };
 }
 
+/** #5146: a technician's change order (public.tech_change_orders): no price of a line, no tax; the sum only while the client can
+ *  sign it — absent is «not known», never 0. Where the client signed comes with it (he reads no approvals).
+ *  `own` — his own draft nobody else has saved: it comes whole, with his prices */
+export function techChangeOrderFromRow(r: Row): ChangeOrder {
+  const sigs = coSignaturesOf(r.signed_via ? [{ change_order_id: r.id, channel: r.signed_via }] : []);
+  const co = changeOrderFromRow(r, [], sigs);
+  return r.own === true ? co : { ...co, priceHidden: true, ...(typeof r.amount_cents === "number" ? {} : { amountHidden: true as const }) };
+}
+
 const activityRowsOf = (companyId: string, cols: string) =>
   pages<Row>(() => supabase.from("activities").select(cols).eq("company_id", companyId).is("deleted_at", null), [{ col: "at", asc: false }, { col: "id", asc: false }], 2000);
 
@@ -281,7 +290,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // #5146: a technician reads the lines of his jobs without prices, and the journal's rows with a sum without it, from
   // readers of his own (public.tech_*: (id, doc)). null — not a technician, or a server before the migration: the tables
   const technician = mems.find((m) => m.user_id === userId)?.role === "tech";
-  const [techLines, techActivities] = await Promise.all(["tech_job_line_items", "tech_activities"].map((fn) => (technician ? foreign(fn) : null)));
+  const [techLines, techActivities, techOrders] = await Promise.all(["tech_job_line_items", "tech_activities", "tech_change_orders"].map((fn) => (technician ? foreign(fn) : null)));
   // the server has the readers (a salesman and a migrated base): only then is another's estimate «without money» here
   const [fJobs, fVersions, fOptions, fLines, fApprovals, fJobLines, fJobTags, fValues, fActivities] = await Promise.all(
     ["sales_foreign_jobs", "sales_foreign_estimate_versions", "sales_foreign_estimate_options", "sales_foreign_estimate_line_items",
@@ -398,8 +407,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     throw e;
   });
   // spec 82 (#3131, migration 20261117830000): «Доп. работы» of the jobs this person sees (RLS); costs stay on the server.
-  // A server before the migration has no table: none on the phone
-  const coRows = await live<Row>("change_orders", CHANGE_ORDER_COLS)
+  // A server before the migration has no table: none on the phone. #5146: a technician's — from his reader, without prices
+  const coRows = techOrders ?? await live<Row>("change_orders", CHANGE_ORDER_COLS)
     .then((r) => r as Row[], (e) => {
       if (isMissingTable(e)) return [] as Row[];
       throw e;
@@ -420,12 +429,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       });
   // the office's costs of the lines (change_order_line_costs, only who sees costs — RLS): never lost on the phone, so a save
   // of the editor sends them back as they are (review of PR-B п.13)
-  const coCosts = coRows.length
+  const coCosts = coRows.length && !techOrders
     ? await every<Row>("change_order_line_costs", "change_order_id, line_id, unit_cost_cents", key("change_order_id", "line_id")).catch(orNoTable)
     : [];
   // #3828: which approved change orders carry the client's signature — the row's id, change order and channel only (never
   // the signature, the name or the IP). RLS shows them to the office only: for others the answer is empty, not an error
-  const coSigRows = coRows.some((r) => r.status === "approved")
+  const coSigRows = !techOrders && coRows.some((r) => r.status === "approved")
     ? await pages<Row>(
         () => supabase.from("change_order_approvals").select("id, change_order_id, channel").eq("company_id", companyId)
           .eq("decision", "approved").not("signature_svg", "is", null),
@@ -1035,7 +1044,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     moduleData,
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
-    changeOrders: coRows.map((r) => ({ ...changeOrderFromRow(r, coCosts, coSigs), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
+    changeOrders: coRows.map((r) => ({ ...(techOrders ? techChangeOrderFromRow(r) : changeOrderFromRow(r, coCosts, coSigs)), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
     creditNotes: cnRows.map(creditNoteFromRow),
     creditApplications: caRows.map(creditApplicationFromRow),
     ...(["owner", "admin", "office"].includes(s(mems.find((m) => m.user_id === userId)?.role)) ? {} : { creditNotesPartial: true }),

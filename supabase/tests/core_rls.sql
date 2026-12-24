@@ -4094,7 +4094,7 @@ begin
                         'sales_foreign_activities(uuid)', 'sales_foreign_estimate_approvals(uuid)', 'sales_foreign_estimate_line_items(uuid)',  -- #4986
                         'sales_foreign_estimate_options(uuid)', 'sales_foreign_estimate_versions(uuid)', 'sales_foreign_job_field_values(uuid)',  -- #4986
                         'sales_foreign_job_line_items(uuid)', 'sales_foreign_job_tags(uuid)', 'sales_foreign_jobs(uuid)',  -- #4986
-                        'tech_activities(uuid)', 'tech_job_line_items(uuid)',  -- #5146
+                        'tech_activities(uuid)', 'tech_change_orders(uuid)', 'tech_job_line_items(uuid)',  -- #5146
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
                         'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
@@ -20930,6 +20930,10 @@ $$;
 create function tst.co_ver(p_id uuid) returns bigint language sql stable security definer set search_path = '' as $$
   select row_version from public.change_orders where id = p_id;
 $$;
+-- the client's link of a change order a technician sent: his own answer has none (#5146)
+create function tst.co_tok(p_id uuid) returns text language sql stable security definer set search_path = '' as $$
+  select app.change_order_live_token(p_id);
+$$;
 create function tst.co_err(p_sql text) returns text language plpgsql as $$
 declare v_hint text; v_state text;
 begin
@@ -21167,7 +21171,9 @@ select tst.co_fix('509', true, 120000);
 reset role; select tst.co_as('509', '13'); set role authenticated;
 select public.change_order_save(tst.co_id('509', 'a1'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '2', 5000, false, 3000)), null, 10000);
 select tst.ok((public.change_order_approve(tst.co_id('509', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('509', 'a1')), tst.co_ver(tst.co_id('509', 'a1'))) ->> 'status') = 'approved', 'T506 С5 the tech on his visit: created and approved');
-select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 1, 'T506 С5 the tech reads the change order of his job');
+-- #5146: without prices — through his reader, not the table (T794)
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0
+          and tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('509', '01'))) = 1, 'T506 С5 the tech reads the change order of his job');
 select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0 and tst.cnt($q$select 1 from public.change_order_line_costs$q$) = 0,
               'T506 the tech reads no approval and no cost');
 -- his visit cancelled: not «on his visit» any more (security-check of PR-2a п.2, app.tech_visit_counts) — refused, reads nothing
@@ -21178,7 +21184,7 @@ set session_replication_role = origin;
 select tst.co_as('509', '13'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a5'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
               = '42501 ', 'T506 a tech whose visit was cancelled: refused');
-select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …and he reads nothing of the job');
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('509', '01'))) = 0, 'T506 …and he reads nothing of the job');
 reset role;
 set session_replication_role = replica;
 update public.visits set status = 'scheduled' where job_id = tst.co_id('509', '31');
@@ -21187,7 +21193,7 @@ select tst.co_as('509', '14'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a2'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
               = '42501 ', 'T506 С5 a tech with no visit on the job: refused');
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('509', 'a1'))) = '42501 ', 'T506 …approve refused the same');
-select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …and he reads nothing');
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('509', '01'))) = 0, 'T506 …and he reads nothing');
 reset role; select tst.co_as('509', '15'); set role authenticated;
 select public.change_order_save(tst.co_id('509', 'a3'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 2000, false, 900)), null, 2000);
 select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 2, 'T506 sales on his deal: saves and reads');
@@ -21569,7 +21575,7 @@ select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), 
          tst.co_ver(tst.co_id('532', 'a1')));
 select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = 0,
               'T516 a line gone from the document takes its cost with it');
--- a tech (no costs) removes a line: its cost goes too, never sticks to a later line of the same id; his cost keys are dropped
+-- a tech's (no costs) cost keys are dropped; a line removed by who sees no costs: its cost goes too, never sticks to a later line of the same id
 select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('d', '1', 300, false, 50)), null, 300,
          tst.co_ver(tst.co_id('532', 'a1')));
 reset role; select tst.co_as('532', '13'); set role authenticated;
@@ -21578,12 +21584,16 @@ select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), 
 reset role;
 select tst.ok((select array_agg(unit_cost_cents) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = array[50::bigint],
               'T516 a tech''s cost keys change nothing');
+-- #5146: a tech does not change what the office saved last; who sees no costs but may write it — a salesman of the deal
 reset role; select tst.co_as('532', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 300, %s)$q$, tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('e', '1', 300)),
+                                tst.co_ver(tst.co_id('532', 'a1')))) = '22023 change_order_conflict', 'T516 a tech removes no line of the office''s');
+reset role; select tst.co_as('532', '15'); set role authenticated;
 select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('e', '1', 300)), null, 300,
          tst.co_ver(tst.co_id('532', 'a1')));
 reset role;
 select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = 0,
-              'T516 a tech removing a line: its cost goes with it');
+              'T516 who sees no costs removes a line: its cost goes with it');
 rollback;
 \echo 'T516 a change order''s costs survive a save without them ok'
 
@@ -21927,9 +21937,12 @@ reset role; select tst.co_as('547', '13'); set role authenticated;
 select public.change_order_save(tst.co_id('547', 'a1'), tst.co_id('547', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
 select public.change_order_save(tst.co_id('547', 'a2'), tst.co_id('547', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
 select public.change_order_save(tst.co_id('547', 'a3'), tst.co_id('547', '31'), tst.co_doc(tst.co_line('a', '1', 900)), null, 900);
-select public.send_change_order(tst.co_id('547', 'a1')) ->> 'token' as t541_tok \gset
-select public.send_change_order(tst.co_id('547', 'a2')) ->> 'token' as t541_tok2 \gset
-select public.send_change_order(tst.co_id('547', 'a3')) ->> 'token' as t541_tok3 \gset
+select public.send_change_order(tst.co_id('547', 'a1'));
+select tst.co_tok(tst.co_id('547', 'a1')) as t541_tok \gset
+select public.send_change_order(tst.co_id('547', 'a2'));
+select tst.co_tok(tst.co_id('547', 'a2')) as t541_tok2 \gset
+select public.send_change_order(tst.co_id('547', 'a3'));
+select tst.co_tok(tst.co_id('547', 'a3')) as t541_tok3 \gset
 select tst.ok(tst.co_err(format($q$select public.revoke_change_order_link(%L)$q$, tst.co_id('547', 'a1'))) = '42501 ',
               'T541 a tech cannot revoke a link (the office does)');
 reset role; select tst.co_as('547', '12'); set role authenticated;
@@ -21947,7 +21960,8 @@ select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, 
               and tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t541_tok')) = '22023 change_order_link',
               'T543 an ended link: no sign, no decline');
 reset role; select tst.co_as('547', '13'); set role authenticated;
-select tst.ok((public.send_change_order(tst.co_id('547', 'a1')) ->> 'token') <> :'t541_tok', 'T544 sent again after a revoke: a new link');
+select public.send_change_order(tst.co_id('547', 'a1'));
+select tst.ok(tst.co_tok(tst.co_id('547', 'a1')) <> :'t541_tok', 'T544 sent again after a revoke: a new link');
 -- the office declines by the client's word (sent → declined), the reason on one line
 select tst.ok((public.decline_change_order(tst.co_id('547', 'a2'), E'too\nmuch') ->> 'status') = 'declined', 'T545 the office declines: declined');
 select tst.ok((public.decline_change_order(tst.co_id('547', 'a2'), 'again') ->> 'status') = 'replay', 'T545 decline again: replay');
@@ -22072,7 +22086,7 @@ reset role;
 select row_version as t560_ver, (select count(*) from public.activities where subject_id = tst.co_id('560', '31')) as t560_acts
   from public.change_orders where id = tst.co_id('560', 'a1') \gset
 reset role; select tst.co_as('560', '13'); set role authenticated;
-select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) = :'t560_tok', 'T560 the tech on the job: the live link, the same as the send gave');
+select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) is null, 'T560 the tech on the job: no link — the page behind it shows the prices (#5146)');
 reset role; select tst.co_as('560', '12'); set role authenticated;
 select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) = :'t560_tok', 'T560 the office: the same link');
 reset role;
@@ -28492,5 +28506,129 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
               = 'actor_id,at,body,company_id,contact_id,created_at,created_by,deleted_at,direction,id,kind,meta,row_version,subject_id,subject_type,updated_at,updated_by', 'T793 the columns of activities: ' || (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'activities'));
 rollback;
 \echo 'T793 a technician reads the lines of his jobs without prices and the journal without sums ok'
+
+-- ---------------------------------------------------------------- T794 (20261226220000, #5146): a technician — the change orders of his
+-- jobs without prices. The table is not his; the reader gives a white list, the whole sum only while the client can sign it on
+-- his phone; his save never changes what the office priced; the client's link is not given to him.
+begin;
+select tst.co_fix('794', true, 120000, 9600, 80000);
+select tst.co_as('794', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('794', 'a' || n), tst.co_id('794', '31'),
+         tst.co_doc(tst.co_line('a', '2', 5000, true, 3000) || '{"unit": "ea", "description": "at $50 each", "priceNote": 5000}'::jsonb,
+                    tst.co_line('b', '1', 700) || '{"isOptional": true, "selected": false}'::jsonb), 'Reason ' || n, 10800)
+  from unnest(array[1, 2, 3, 4, 5, 6]) n;
+select public.send_change_order(tst.co_id('794', 'a' || n)) from unnest(array[2, 5]) n;
+select public.change_order_approve(tst.co_id('794', 'a3'), 'manual', null, false, 10800, null);
+select public.change_order_approve(tst.co_id('794', 'a4'), 'on_site', '<svg>s</svg>', true, 10800, null);
+select public.decline_change_order(tst.co_id('794', 'a5'), 'too much');
+select public.change_order_delete(tst.co_id('794', 'a6'));
+select tst.ok((select array_agg(amount_cents) from public.change_orders where deleted_at is null) = array[10800, 10800, 10800, 10800, 10800]::bigint[],
+              'T794 the office reads the sums as before');
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 the reader is a technician''s only: the office — nothing');
+
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T794 the table gives a technician no change order');
+select tst.ok((select array_agg((doc ->> 'status') || ' ' || coalesce(doc ->> 'amount_cents', 'hidden') || ' ' || coalesce(doc ->> 'signed_via', '-') order by id)
+                 from public.tech_change_orders(tst.co_id('794', '01')))
+              = array['draft 10800 -', 'sent 10800 -', 'approved 10800 -', 'approved hidden on_site', 'declined hidden -'],
+  'T794 the sum only while the client can sign it: a draft, a sent one, one agreed by word; signed and declined — no key; a deleted one is not there');
+select tst.ok((select doc - 'row_version' - 'amount_cents' = jsonb_build_object('id', tst.co_id('794', 'a1'), 'job_id', tst.co_id('794', '31'), 'number', 'CO-0001', 'seq', 1, 'reason', 'Reason 1', 'status', 'draft',
+                 'doc', '{"lines": [{"id": "a", "name": "Item a", "quantity": 2, "unit": "ea"}, {"id": "b", "name": "Item b", "quantity": 1, "isOptional": true, "selected": false}]}'::jsonb)
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a1')::text),
+  'T794 exactly these keys: no price, no tax, no note of the line');
+-- his phone's save: the office's prices stay, whatever sum and version he names
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, 'Reason 1', 2, %s)$q$, tst.co_id('794', 'a1'), tst.co_id('794', '31'),
+                                tst.co_doc(tst.co_line('a', '2', 1)), v)) = '22023 change_order_conflict', 'T794 his save of the office''s draft is refused (version ' || v || ')')
+  from (select unnest(array[tst.co_ver(tst.co_id('794', 'a1'))::text, 'null']) v) x;
+select tst.ok(tst.co_amt(tst.co_id('794', 'a1')) = 10800, 'T794 …and its sum is as the office left it');
+-- his own: made, changed again, sent; after the office saved it — not his to change
+select public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
+select tst.ok((public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '3', 1000)), null, 3000) ->> 'amount_cents')::bigint = 3000,
+              'T794 a change order of his own is saved again');
+select tst.ok((select doc -> 'own' = 'true' and (doc ->> 'amount_cents')::bigint = 3000 and doc -> 'tax_cents' = '0' and doc -> 'doc' -> 'lines' -> 0 -> 'unitPriceCents' = '1000'
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'b1')::text), 'T794 his own draft nobody else saved comes with his prices');
+select public.change_order_save(tst.co_id('794', 'b2'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
+select tst.ok(public.send_change_order(tst.co_id('794', 'b2')) -> 'token' = 'null'::jsonb, 'T794 he sends it; the link (its page shows the prices) is not in the answer');
+select tst.ok(public.change_order_link(tst.co_id('794', 'b2')) is null, 'T794 …nor given when asked for');
+reset role; select tst.co_as('794', '12'); set role authenticated;
+select tst.ok((select status from public.change_orders where id = tst.co_id('794', 'b2')) = 'sent' and char_length(public.change_order_link(tst.co_id('794', 'b2'))) = 48, 'T794 …it is sent, the office has its link');
+select public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '3', 2000)), null, 6000, tst.co_ver(tst.co_id('794', 'b1')));
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3000, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
+                                tst.co_doc(tst.co_line('a', '3', 1000)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict'
+          and (select not doc ? 'own' and not doc ? 'tax_cents' and doc::text !~ 'unitPriceCents|taxable' and (doc ->> 'amount_cents')::bigint = 6000
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'b1')::text)
+          and tst.co_amt(tst.co_id('794', 'b1')) = 6000, 'T794 the office priced his change order: his save does not take that back');
+-- the office priced it, he sent it, the office took the link back: a draft again — still not his to change
+select public.send_change_order(tst.co_id('794', 'b1'));
+reset role; select tst.co_as('794', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('794', 'b1'));
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
+                                tst.co_doc(tst.co_line('a', '3', 1)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict', 'T794 …sent by him and taken back by the office: the same');
+-- nothing left to sign: the answer is the same whatever sum is named
+select tst.ok((select array_agg(distinct tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, %s, null)$q$, tst.co_id('794', 'a4'), c))) from unnest(array[1, 10800]) c)
+              = array['22023 change_order_conflict']
+          and (select array_agg(distinct tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, %s, null)$q$, tst.co_id('794', 'a5'), c))) from unnest(array[1, 10800]) c)
+              = array['22023 change_order_locked'], 'T794 a signed and a declined one: answered by the status, not by the sum');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, 1, null)$q$, tst.co_id('794', 'a2'))) = '22023 change_order_conflict',
+              'T794 one the client can still sign: another sum is refused as before');
+-- the client signs on his phone the sum the reader gave
+select tst.ok(public.change_order_approve(tst.co_id('794', 'a1'), 'on_site', '<svg>s</svg>', true,
+                (select (doc ->> 'amount_cents')::bigint from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a1')::text),
+                (select (doc ->> 'row_version')::bigint from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a1')::text)) ->> 'status' = 'approved',
+              'T794 the client signs the office''s change order on his phone');
+select tst.ok((public.change_order_approve(tst.co_id('794', 'a3'), 'on_site', '<svg>s</svg>', true, 10800, null) ->> 'signature_added')::boolean, 'T794 agreed by word, the client signs on his phone');
+select tst.ok((select not doc ? 'amount_cents' and doc ->> 'approval_method' = 'manual' and doc ->> 'signed_via' = 'on_site'
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a3')::text), 'T794 …then its sum is not given any more');
+select tst.ok(public.change_order_approve(tst.co_id('794', 'a3'), 'on_site', '<svg>s</svg>', true, 10800, null) ->> 'status' = 'replay', 'T794 the queue sends his signature again: a replay');
+-- the client signed by the link first: his signature is not kept, and he is told so (not a silent replay)
+reset role; select tst.co_tok(tst.co_id('794', 'b2')) as t794_tok \gset
+reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t794_tok', '<svg>s</svg>', true, 1000);
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>t</svg>', true, 1000, null)$q$, tst.co_id('794', 'b2'))) = '22023 change_order_conflict',
+              'T794 signed by the link meanwhile: a conflict');
+-- a completed job
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'completed' where id = tst.co_id('794', '31');
+set session_replication_role = origin;
+select tst.co_as('794', '13'); set role authenticated;
+select tst.ok((select doc ->> 'amount_cents' from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a2')::text) = '10800', 'T794 a completed job still takes a signature: the sum is there');
+-- the other people: a technician without a visit, both salesmen, another company, anon
+reset role; select tst.co_as('794', '14'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 a technician without a visit on the job — nothing');
+reset role; select tst.co_as('794', '15'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 7 and tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0
+          and char_length(public.change_order_link(tst.co_id('794', 'a2'))) = 48, 'T794 the salesman of the deal: the table and the link as before');
+reset role; select tst.co_as('794', '16'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0 and tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 another salesman — nothing');
+reset role; reset request.jwt.claim.sub;
+select tst.co_fix('795', true, 120000);
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 a technician of another company — nothing');
+-- his visit is cancelled, or he is switched off: nothing
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'cancelled' where job_id = tst.co_id('794', '31');
+set session_replication_role = origin;
+select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 his visit cancelled — nothing, as before');
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'on_site' where job_id = tst.co_id('794', '31');
+update public.memberships set status = 'disabled' where user_id = tst.co_id('794', '13');
+set session_replication_role = origin;
+select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 switched off — nothing');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.tech_change_orders(uuid)', 'execute'), 'T794 anon has no tech_change_orders');
+-- a new column of a change order is decided here: does a technician see it (the reader's list)?
+select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'change_orders')
+              = 'amount_cents,approval_method,approved_at,approved_by,billed_invoice_id,company_id,created_at,created_by,declined_at,declined_reason,deleted_at,doc,id,job_id,number,reason,row_version,seq,signer_name,status,tax_cents,updated_at,updated_by',
+  'T794 the columns of change_orders');
+rollback;
+\echo 'T794 a technician reads the change orders of his jobs without prices, his save keeps the office''s ok'
 
 \echo 'ALL TESTS PASSED'

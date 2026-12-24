@@ -19,6 +19,8 @@ type ContractJob = Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" 
  */
 function contractTaxParts(d: D, job: ContractJob): { tax: number; base: { contractCents: number; taxCents: number } } | null {
   const cos = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved");
+  // #5146: a technician's change orders come without their tax: unknown, not 0
+  if (cos.some((c) => c.priceHidden)) return null;
   const coCents = cos.reduce((s, c) => s + c.amountCents, 0);
   const coTax = cos.reduce((s, c) => s + c.taxCents, 0);
   const baseTax = contractTaxOf(d, job);

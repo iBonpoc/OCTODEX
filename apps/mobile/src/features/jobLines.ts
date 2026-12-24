@@ -8,7 +8,7 @@ import { DEFAULT_TAX_PPM, bpsFromPpm, dec, jobLineQty, jobLinesBelowInvoiced, jo
 import type { DB, ID, Job, JobLineItem } from "@/data/types";
 import { findJob } from "@/data/jobs";
 import { contractInvoices, jobCreditCents } from "@/features/contractKind";
-import { approvedChangeOrdersCents } from "@/data/changeOrders";
+import { approvedChangeOrdersCents, changeOrderSumHidden } from "@/data/changeOrders";
 
 type D = Pick<DB, "jobs" | "jobLines" | "invoices" | "customers" | "properties"> & Pick<Partial<DB>, "creditNotes">;
 
@@ -31,9 +31,11 @@ export function jobClientExempt(d: Pick<DB, "customers" | "properties">, j: Pick
   return !!d.customers.find((c) => c.id === cid)?.taxExempt;
 }
 
-/** #5146: the server gave the job's lines without prices (a technician). Then nothing is counted from them and neither the
- *  lines nor the tax change on this phone: a hidden price is not $0. One such line is enough */
-export const jobPricesHidden = (d: Pick<DB, "jobLines">, jobId: ID): boolean => (d.jobLines ?? []).some((l) => l.jobId === jobId && !!l.priceHidden);
+/** #5146: the server gave the job's lines without prices, or an approved change order (a part of the job's sum) without its sum
+ *  (a technician). Then nothing is counted from them and neither the lines nor the tax change on this phone: a hidden price is
+ *  not $0. One of them is enough */
+export const jobPricesHidden = (d: Pick<DB, "jobLines"> & Pick<Partial<DB>, "changeOrders">, jobId: ID): boolean =>
+  (d.jobLines ?? []).some((l) => l.jobId === jobId && !!l.priceHidden) || changeOrderSumHidden(d, jobId);
 
 /** the job's total from these lines and tax (engine) */
 export function totalOf(lines: Pick<JobLineItem, "quantity" | "unitPriceCents" | "taxable">[], tax: JobTaxOf) {
