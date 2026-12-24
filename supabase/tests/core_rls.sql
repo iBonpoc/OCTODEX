@@ -28890,7 +28890,7 @@ select tst.ok(tst.cnt('select 1 from public.job_tags') = 1 and tst.cnt('select 1
 -- what he takes, and the payment: as before
 select tst.ok((select jsonb_agg((x ->> 'amount_cents')::int order by (x ->> 'amount_cents')::int) from jsonb_array_elements(public.visit_dues(tst.co_id('796', '01'))) x) = '[20000, 70000]', 'T796 to take: the rest of the deposit and of the job');
 select tst.ok(tst.co_err(format($q$insert into public.payments (company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, 'cash', 100, 'succeeded', 'k1', %L)$q$,
-                         tst.co_id('796', '01'), :'t796_void', tst.co_id('796', '21'), tst.co_id('796', '41'), tst.co_id('796', '13'))) ~ '^(42501|23514)', 'T796 no payment into a void invoice');
+                         tst.co_id('796', '01'), :'t796_void', tst.co_id('796', '21'), tst.co_id('796', '41'), tst.co_id('796', '13'))) = '23514 invoice_void', 'T796 no payment into a void invoice');
 select tst.ok(public.record_visit_payment(tst.co_id('796', '41'), tst.co_id('796', '74'), tst.co_id('796', '75'), 'cash', null, 90000, null,
                 jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('796', '75'), 'invoice_id', :'t796_dep', 'amount_cents', 20000), jsonb_build_object('payment_id', tst.co_id('796', '76'), 'amount_cents', 70000))) ->> 'status' = 'paid',
               'T796 he takes the money on the visit');

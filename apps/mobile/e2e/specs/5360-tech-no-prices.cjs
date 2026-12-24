@@ -112,6 +112,35 @@ exports.run = async (h) => {
     await seen("co-screen");
     h.expect((await objMoreHas(p, "co-screen", "co-act-delete")) === may, `the tech: «Удалить» of ${id} — ${may ? "his own" : "not his"}`);
   }
+  // PR 5: the job and its invoices as the server gives them — only what is still to take. The visit takes the same sum and the money
+  await h.seed("octo.db.v5", db0);
+  const v2 = db0.db.visits.find((v) => v.id === "v2");
+  const j2 = JSON.parse(JSON.stringify(db0));
+  j2.db.visits.find((v) => v.id === "v2").step = "signed";
+  await h.seed("octo.db.v5", j2);
+  await h.go("/visit/v2");
+  const dueBefore = await text("visit-amount-due");
+  const total = db0.db.invoices.find((i) => i.id === "i1").totalCents;
+  Object.assign(j2.db.jobs.find((j) => j.id === v2.jobId), { amountHidden: true, amountCents: total });
+  j2.db.invoices = j2.db.invoices.map((i) => (i.jobId === v2.jobId ? { ...i, amountHidden: true, payState: "unpaid", subtotalCents: undefined, taxCents: undefined } : i));
+  // …and one paid before (his phone does not know how much), one whose money is on its way
+  const more = (id, payState) => ({ id, number: `INV-${id}`, title: id === "p1" ? "Rough-in" : "Second stage", kind: "progress", customerId: "c2", jobId: v2.jobId, totalCents: 0, paidCents: 0, dueDate: "2999-01-01", sentAt: v2.start, amountHidden: true, payState });
+  j2.db.invoices.push(more("p1", "paid"), more("p2", "unpaid"));
+  await h.seed("octo.db.v5", j2);
+  await h.go("/visit/v2");
+  h.expect((await text("visit-amount-due")) === dueBefore, `the tech: the visit takes the same without the job's sum (${await text("visit-amount-due")} / ${dueBefore})`);
+  await h.go("/job/j2");
+  h.expect(!/\$0\b/.test((await text("job-invoice-p2"))), `the tech: money on its way — not «$0» (${await text("job-invoice-p2")})`);
+  await h.shot("job-hidden");
+  await h.go("/invoice/i1");
+  const card = await text("invoice-balance");
+  h.expect(/\$[1-9]/.test(card) && (card.match(/\$/g) ?? []).length === 1, `the tech: an invoice — what to take, no total, nothing about what came in (${card})`);
+  await h.shot("invoice-hidden");
+  await h.go("/invoice/p1");
+  const paidCard = await text("invoice-balance");
+  h.expect(!paidCard.includes("$") && /Сумма скрыта/.test(paidCard), `the tech: a paid invoice — paid, its sum hidden (${paidCard})`);
+  // the office before its first reload: such a job is «—», not a sum of what is left
+  await h.seed("octo.db.v5", es);
   // the office before its first reload: no «$0» for what did not come
   await h.seed("octo.role.v1", "director");
   await h.go("/estimate/e5");
