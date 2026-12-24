@@ -67,7 +67,7 @@ import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
+  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -108,6 +108,7 @@ import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
 import { opOnForeignDeal } from "@/data/salesForeign";
+import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
 import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
@@ -851,9 +852,11 @@ export function StoreProvider({
       .catch(() => {}); // not removed now: the next sign-in tries again
   }, [dbReady, mode, auth.userId, cacheKey]);
   const db = useMemo(() => {
-    const d = withoutTermWhere(normalizeDB(saved.db, mode), mode);
+    // #5146: the prices a technician's copy still holds are not shown even before the clean copy is written (below)
+    const d = withoutTechPrices(withoutTermWhere(normalizeDB(saved.db, mode), mode), roleRef.current);
     return mode === "cloud" ? withGateCodes(d, gateCodes) : d;
-  }, [saved.db, mode, gateCodes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved.db, mode, gateCodes, company?.role]);
   // the company's time zone for the whole app (docs/specs/03 П4b): set during render, before any screen reads a day
   setZone(db.company?.timezone);
   const setDb = useCallback(
@@ -868,6 +871,11 @@ export function StoreProvider({
     },
     [setSaved, mode, cacheKey],
   );
+  // #5146: …and the copy on the device is cleaned at once, before any read (without the network too); what waits to be sent is another record
+  useEffect(() => {
+    if (mode !== "cloud" || !dbReady || (saved.db.techPrices ?? 0) === (db.techPrices ?? 0)) return;
+    setDb(db);
+  }, [mode, dbReady, saved.db, db, setDb]);
   // #4680: once per start, the demo's untouched records take today's dates (never in the middle of a day's work)
   const demoDated = useRef(false);
   useEffect(() => {
@@ -3372,7 +3380,7 @@ export function StoreProvider({
       },
       deleteChangeOrder: (id) => {
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
-        if (!co || co.status !== "draft") return NO_UNDO;
+        if (!co || co.status !== "draft" || changeOrderNotHis(co)) return NO_UNDO;
         // change_order_delete: only the right is checked (a draft of a closed job may go); without it — nothing queued
         if (!changeOrderWriter(dbRef.current, role, co.jobId)) return NO_UNDO;
         return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });

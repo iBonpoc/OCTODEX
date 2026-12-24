@@ -14,7 +14,7 @@ import type { IconKey } from "@/ui/primitives";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { docLanguageFor } from "@/data/people";
-import { coSignedVia } from "@/data/changeOrders";
+import { changeOrderNotHis, coSignedVia } from "@/data/changeOrders";
 import { companyForPortal } from "@/cloud/portal";
 import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
@@ -88,7 +88,7 @@ export default function ChangeOrderScreen() {
     back();
   };
   // the steps by the status and the role — the rule is cardSteps (test/changeOrderSheet.test.ts)
-  const steps = cardSteps({ status: co.status, approvalMethod: co.approvalMethod, signed: !!coSignedVia(co), role: store.role, canWrite: canWriteChangeOrder(db, store.role, job.id), showMoney, sumUnknown: co.amountHidden });
+  const steps = cardSteps({ status: co.status, approvalMethod: co.approvalMethod, signed: !!coSignedVia(co), role: store.role, canWrite: canWriteChangeOrder(db, store.role, job.id), showMoney, sumUnknown: co.amountHidden, notHis: changeOrderNotHis(co) });
   const STEP: Record<CardStep, { label: string; icon: IconKey; destructive?: true }> = {
     sign: { label: t("chg.way.onSite"), icon: "signature" },
     agree: { label: t("chg.way.manual"), icon: "userCheck" },

@@ -205,7 +205,7 @@ function EditSheet({ c, active, onClose }: { c: ServiceCategory | null; active: 
   };
   return (
     <Sheet visible={!!c} onClose={onClose} title={original} dirty={dirty} onSave={save}>
-      <TextField type="title" value={name} onChangeText={setName} placeholder={t("dir.ownPlaceholder")} />
+      <TextField type="title" required value={name} onChangeText={setName} placeholder={t("dir.ownPlaceholder")} />
       {taken ? (
         <StatusNote tone="warn">{t("dir.taken")}</StatusNote>
       ) : null}

@@ -6,6 +6,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { TextField } from "./controls";
 import { Press, T, Icon } from "./primitives";
 import type { FieldBinding } from "./requiredForm";
+import { CaptionedCtx } from "./requiredCtx";
+import { RequiredMark } from "./requiredMark";
 import {
   formatBps,
   formatCents,
@@ -38,6 +40,8 @@ type Common = {
   unitWord?: string;
   placeholder?: string;
   field?: FieldBinding;
+  /** #5229: empty is not taken — the red «*» after the label */
+  required?: boolean;
   testID?: string;
   /** the bar's «‹» and «›» and Enter on the web: the neighbours in the form; none — the arrow is off */
   onPrev?: () => void;
@@ -132,6 +136,7 @@ export function NumberField(props: NumberFieldProps) {
   }, [off, over]);
   const sign: { before?: string; after?: string } = props.bare ? {} : SIGN[props.kind];
   const unit = props.unit ?? sign.after;
+  const required = !!(props.required || props.field?.required);
   return (
     <View style={{ gap: space[1] }}>
       {/* one line (#2426): a label in two lines would push its frame below the row's other frames — a long word is cut, the
@@ -140,8 +145,10 @@ export function NumberField(props: NumberFieldProps) {
       <View onLayout={props.onLabelHeight ? (e) => props.onLabelHeight?.(e.nativeEvent.layout.height) : undefined}>
         <T v="caption" tone="mut" numberOfLines={props.onLabelHeight ? undefined : 1}>
           {props.label}
+          <RequiredMark on={required} />
         </T>
       </View>
+      <CaptionedCtx.Provider value>
       <TextField
         type={props.kind === "money" ? "money" : props.kind === "percent" ? "percent" : props.kind === "integer" ? "integer" : "number"}
         value={text}
@@ -179,7 +186,9 @@ export function NumberField(props: NumberFieldProps) {
           if (p.state !== "ok") return;
           setText(spec.toText(p.value));
         }}
+        required={required}
       />
+      </CaptionedCtx.Provider>
       {Platform.OS === "ios" ? <NumberBar id={accessoryID} onPrev={props.onPrev} onNext={props.nextLabel ? undefined : props.onNext} action={props.nextLabel && props.onNext ? { label: props.nextLabel, onPress: props.onNext } : undefined} /> : null}
     </View>
   );

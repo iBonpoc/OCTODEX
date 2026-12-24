@@ -6,7 +6,6 @@ import { useStore } from "@/data/store";
 import { SOURCE_KINDS, type Source, type SourceKind } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled } from "@/features/fields";
-import { withOptional } from "@/ui/floatLabelRule";
 import { sourceGroups, sourceInUse, sourceOf } from "@/features/leads";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { CheckMark } from "@/ui/checkMark";
@@ -19,8 +18,7 @@ import { StatusNote } from "@/ui/statusNote";
 export const sourceKindLabel = (k: SourceKind): DictKey => `src.kind.${k}` as DictKey;
 
 /** Field that shows the chosen source; tap opens the picker. */
-/** `optional` — « · необязательно» after the label (#4368: a new lead / client has no source until it is known) */
-export function SourceField({ value, onChange, label, field, optional, testID }: { value: string; onChange: (id: string) => void; label?: string; field?: FieldBinding; optional?: boolean; testID?: string }) {
+export function SourceField({ value, onChange, label, field, testID }: { value: string; onChange: (id: string) => void; label?: string; field?: FieldBinding; testID?: string }) {
   const { db } = useStore();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -31,11 +29,11 @@ export function SourceField({ value, onChange, label, field, optional, testID }:
     <View testID={testID}>
       <SelectField
         testID={testID ? `${testID}-field` : undefined}
-        label={withOptional(label ?? t("lead.source"), optional, t("w3760.optional"))}
+        label={label ?? t("lead.source")}
         value={s ? value : null}
         items={s ? [{ key: value, label: s.name }] : []}
         // the label says what is chosen; «· необязательно» leaves no room for «Выберите источник» (RU) — one word
-        placeholder={optional ? t("company.chooseShort") : t("src.choose")}
+        placeholder={t("src.choose")}
         onChange={onChange}
         onOpen={() => setOpen(true)}
         opens="list"
@@ -132,7 +130,7 @@ function SourceForm({ value, onDone }: { value: Omit<Source, "id"> & { id?: stri
   return (
     <View style={{ gap: space[3] }}>
       <Labeled label={t("src.name")}>
-        <TextField type="company" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("src.namePh")} />
+        <TextField type="company" value={d.name} onChangeText={(v) => set({ name: v })} required placeholder={t("src.namePh")} />
       </Labeled>
       {taken ? (
         <StatusNote tone="warn">{t("src.taken")}</StatusNote>

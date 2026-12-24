@@ -4,6 +4,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "./haptics";
 import { Icon, Press, T } from "./primitives";
 import { useReadOnly } from "./readOnly";
+import { RequiredMark, useRequiredName } from "./requiredMark";
 
 /**
  * «Сделано» of a task or a checklist item (DS §9 А4, spec 56 §6): a mark of a deed, not a choice. The circle 22 on the left
@@ -18,7 +19,10 @@ export function DoneCircle({
   disabled,
   look,
   testID,
+  required,
 }: {
+  /** #5229: an item the work is not closed without — the red «*» after its words */
+  required?: boolean;
   done: boolean;
   onChange: (done: boolean) => void;
   /** read aloud («Позвонить Смитам»); without `title` the circle stands alone */
@@ -33,6 +37,7 @@ export function DoneCircle({
 }) {
   const { c } = useTheme();
   const ro = useReadOnly();
+  const requiredName = useRequiredName();
   const off = !!(disabled || ro);
   const list = look === "list";
   const k = component.checkList;
@@ -48,7 +53,8 @@ export function DoneCircle({
       disabled={off}
       visibleHeight={s}
       accessibilityRole="checkbox"
-      accessibilityLabel={label}
+      accessibilityLabel={requiredName(label, !!required, "input")}
+      {...((required ? { "aria-required": true } : null) as object)}
       accessibilityState={{ checked: done, disabled: off }}
       // web: React Native Web does not write aria-checked from the state — without it the mark is silent there (as Toggle, P4c)
       {...({ "aria-checked": done, "aria-disabled": off || undefined } as object)}
@@ -58,6 +64,7 @@ export function DoneCircle({
       {title ? (
         <T v="body" tone={done ? "mut" : "ink"} numberOfLines={list ? 3 : undefined} style={{ flex: 1, textDecorationLine: done ? "line-through" : "none" }}>
           {title}
+          <RequiredMark on={required} />
         </T>
       ) : null}
     </Press>
