@@ -41,8 +41,10 @@ export const isoDayKey = (iso: string, tz: string = getZone()): DayKey => dayKey
 /** days from the company's today to a day (0 = today) — the form's day chips */
 export const dayOffsetOf = (k: DayKey, today: DayKey = todayKey()): number => daysBetween(today, k);
 
-/** «Пт, 20 ноября» — the grey line over a root title (Главная, План; #2363 F27): the weekday short with a capital, the month in full */
+/** «Пт, 20 ноября» — the grey line over a root title (Главная, План; #2363 F27): the weekday short with a capital, the month in full;
+ *  a day of another year says its year — the Calendar's 30 title is the month alone (#5212) */
 export function headDay(k: DayKey, lang: string): string {
-  const s = formatDayKey(k, { weekday: "short", day: "numeric", month: "long" }, lang === "en" ? "en-US" : lang === "es" ? "es-US" : "ru-RU");
+  const year = k.slice(0, 4) === todayKey().slice(0, 4) ? undefined : "numeric";
+  const s = formatDayKey(k, { weekday: "short", day: "numeric", month: "long", year }, lang === "en" ? "en-US" : lang === "es" ? "es-US" : "ru-RU").replace(/\s?г\.$/, "");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

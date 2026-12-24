@@ -97,6 +97,16 @@ exports.run = async (h) => {
   await p.getByTestId(`plan-month-pick-${titleDay}`).locator("visible=true").first().click();
   await oneLine("another month from the picker");
   await h.shot("plan-title-other-month");
+  // another year: the title stays the month alone, the year stands in the date line over it
+  await p.getByTestId("plan-month-title").locator("visible=true").first().click();
+  for (let i = 0; i < 4; i++) await p.getByTestId("plan-month-pick-next").locator("visible=true").first().click();
+  const nextYear = Number(today.slice(0, 4)) + 1;
+  await p.getByTestId(`plan-month-pick-${nextYear}-01-15`).locator("visible=true").first().click();
+  await oneLine("a month of another year");
+  const header = (await p.getByTestId("screen-title").locator("visible=true").first().innerText()).trim();
+  h.expect(/^Январь/.test(header) && !header.includes(String(nextYear)), `the title is the month alone (${header})`);
+  h.expect(await p.getByText(`15 января ${nextYear}`).locator("visible=true").count() > 0, "the date line says the other year");
+  await h.shot("plan-title-other-year");
 
   // Tech: only own visits in the week.
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));

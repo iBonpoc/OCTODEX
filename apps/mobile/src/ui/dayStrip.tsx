@@ -210,12 +210,16 @@ export function useMonthHead(date: DayKey, onPick: (k: DayKey) => void, step: 7 
   const loc = localeOf(lang);
   const today = todayKey();
   const [open, setOpen] = useState(false);
-  const month = date.slice(0, 4) === today.slice(0, 4) ? formatDayKey(date, { month: "long" }, loc) : formatDayKey(date, { month: "long", year: "numeric" }, loc);
-  const title = month.charAt(0).toUpperCase() + month.slice(1);
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  // #5212: the 30 title is the month alone — «Декабрь 2027» did not fit one line on the phone; the year of another year stands in the
+  // date line over it (`headDay`), in the folded title and in the screen reader's words (`full`)
+  const title = cap(formatDayKey(date, { month: "long" }, loc));
+  const full = date.slice(0, 4) === today.slice(0, 4) ? title : cap(formatDayKey(date, { month: "long", year: "numeric" }, loc));
   return {
     title,
+    full,
     open,
-    label: t("tpl.pickDay", { x: title }),
+    label: t("tpl.pickDay", { x: full }),
     toggle: () => setOpen((o) => !o),
     close: () => setOpen(false),
     go: (n: number) => onPick(step === "month" ? addMonths(date, n) : addDays(date, n * 7)),
