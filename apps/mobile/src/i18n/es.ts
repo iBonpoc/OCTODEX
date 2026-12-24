@@ -90,6 +90,7 @@ export const es: Dict = {
   "nav.calls.voicemail": "Buzón de voz",
   "nav.messages.hint": "SMS y correos enviados desde la app.",
   "more.msg.threads": "Conversaciones",
+  "more.msg.row": "Mensajes y llamadas",
   "nav.messages.empty": "Aún no hay mensajes",
   "nav.messages.emptyHint": "Los SMS y correos desde la ficha de un prospecto o cliente aparecerán aquí.",
   "nav.comms.call": "Llamada",

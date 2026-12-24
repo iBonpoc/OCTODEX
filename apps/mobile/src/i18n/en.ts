@@ -90,6 +90,7 @@ export const en: Dict = {
   "nav.calls.voicemail": "Voicemail",
   "nav.messages.hint": "Texts and emails sent from the app.",
   "more.msg.threads": "Conversations",
+  "more.msg.row": "Messages & calls",
   "nav.messages.empty": "No messages yet",
   "nav.messages.emptyHint": "Texts and emails from a lead or client card will show up here.",
   "nav.comms.call": "Call",

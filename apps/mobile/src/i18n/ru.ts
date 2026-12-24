@@ -89,6 +89,7 @@ export const ru = {
   "nav.calls.voicemail": "Автоответчик",
   "nav.messages.hint": "SMS и письма, отправленные из приложения.",
   "more.msg.threads": "Переписка",
+  "more.msg.row": "Сообщения и звонки",
   "nav.messages.empty": "Сообщений пока нет",
   "nav.messages.emptyHint": "SMS и письма из карточки лида или клиента появятся здесь.",
   "nav.comms.call": "Звонок",

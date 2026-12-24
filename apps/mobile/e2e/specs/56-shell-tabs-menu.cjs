@@ -6,7 +6,7 @@
  */
 const TABS = { director: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], dispatcher: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], sales: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], tech: ["Главная", "Календарь", "Клиенты", "Лиды"] };
 /** 820/1280: no bottom tabs — the places on the side rail; «Ещё» is not there */
-const WIDE_PLACES = ["Главная", "Календарь", "Сообщения", "Клиенты", "Лиды"];
+const WIDE_PLACES = ["Главная", "Календарь", "Сообщения и звонки", "Клиенты", "Лиды"];
 const HOME = { director: "/today", dispatcher: "/triage", sales: "/leads", tech: "/visits" };
 /** i18n-old: ok — «Настройки приложения» is in the «must not» list: no row of its own (spec 87 §3) */
 /** ☰ by role (13 §4): [must have, must not have]; on the phone «Лиды» is a tab, not a row of «Ещё» (see below) */
@@ -28,7 +28,7 @@ exports.run = async (h) => {
   const openMenu = m.open;
   const wide = h.layout.width >= 820;
   // phone: the 5 bottom tabs; 820/1280: the same places on the side rail (13 §2.5)
-  const SIDE = { Главная: "home", Календарь: "plan", Сообщения: "messages", Клиенты: "clients", Лиды: "leads" };
+  const SIDE = { Главная: "home", Календарь: "plan", "Сообщения и звонки": "messages", Клиенты: "clients", Лиды: "leads" };
   const phone = m.phone;
   const place = (name) => (wide ? p.getByTestId(`side-${SIDE[name]}`) : p.getByRole("tab", { name, exact: true }));
   const lit = async (name) => (wide ? (await place(name).getAttribute("aria-current")) === "page" : (await p.getByRole("tab", { name, selected: true }).count()) === 1);
@@ -134,8 +134,8 @@ exports.run = async (h) => {
   if (phone) {
     await openMenu();
     h.expect((await menu().getByRole("button", { name: "Звонки", exact: true }).count()) === 0, "no «Звонки» row in «Ещё»");
-    await menu().getByRole("button", { name: "Сообщения", exact: true }).click();
-  } else await place("Сообщения").click();
+    await menu().getByRole("button", { name: "Сообщения и звонки", exact: true }).click();
+  } else await place("Сообщения и звонки").click();
   await p.getByTestId("messages-view-calls").locator("visible=true").click();
   await p.waitForTimeout(600);
   h.expect(path(h) === "/messages", `«Звонки» is a view of «Сообщения» (${path(h)})`);

@@ -57,7 +57,8 @@ const PLANNERS: readonly Role[] = ["director", "dispatcher"];
 export const SECTIONS: readonly Section[] = [
   { id: "home", label: "nav.home", icon: "home", group: "top", tab: true },
   { id: "plan", label: "nav.plan", icon: "plan", group: "work", tab: true },
-  { id: "messages", label: "nav.messages", icon: "sms", group: "top" },
+  // «и звонки»: the calls are a view of it (docs/specs/87 §3); the screen's own title stays «Сообщения»
+  { id: "messages", label: "more.msg.row", icon: "sms", group: "top" },
   // the tech sees his own leads — assigned to him or brought by him (13 §2.3, §4; canSeeLead and RLS leads_select);
   // a subcontractor does not (he never gets leads: features/leadAssignee.ts)
   // DS §12.11 (BUILD-PLAN §2 п.1): «Лиды» is the fifth tab
