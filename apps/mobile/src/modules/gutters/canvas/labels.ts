@@ -29,7 +29,12 @@ export interface LabelWant {
   /** #4248: what the label says (a length, a downspout's word, a corner's degrees): labels of different kinds keep `apart` px between them,
    *  so «AAA» beside «№2 · 20′ 9″» never reads as one label (design-review #4248); none — no extra room */
   kind?: string;
+  /** #5149: fuller ways to say the same («D5 · 20′» with its fittings), best first: taken once EVERY label has its place, each label by itself —
+   *  so a fuller word never hides another, and one with no room costs the others nothing. The picked one (`must`) takes them at its turn */
+  forms?: readonly LabelForm[];
 }
+/** a fuller way to say a label: its size and its best places */
+export interface LabelForm { w: number; h: number; first?: readonly [number, number][] }
 export interface PlacedLabel {
   id: string;
   /** centre, screen px */
@@ -37,6 +42,8 @@ export interface PlacedLabel {
   y: number;
   w: number;
   h: number;
+  /** which of the `forms` it is said by; none — its own size */
+  form?: number;
 }
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
@@ -137,7 +144,7 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
   };
   // a label of another kind is kept `apart` px off (the box looked up grown by it: a neighbour in the next cell is seen too)
   const grow = (b: Box, d: number): Box => ({ x0: b.x0 - d, y0: b.y0 - d, x1: b.x1 + d, y1: b.y1 + d });
-  const free = (b: Box, kind: string | undefined, d: number) => keys(d > 0 ? grow(b, d) : b).every((k) => !(grid.get(k) ?? []).some((q) => overlaps(d > 0 && q.kind !== kind ? grow(b, d) : b, q)));
+  const free = (b: Box, kind: string | undefined, d: number, self?: Box) => keys(d > 0 ? grow(b, d) : b).every((k) => !(grid.get(k) ?? []).some((q) => q !== self && overlaps(d > 0 && q.kind !== kind ? grow(b, d) : b, q)));
   const inside = (b: Box) => b.x0 >= 0 && b.y0 >= 0 && b.x1 <= viewport.w && b.y1 <= viewport.h;
   // a mark is avoided where there is room; a label with no room but over a mark still shows (a length is never lost)
   const markBoxes = marks.map((m) => boxOf(m.at[0], m.at[1], m.r * 2, m.r * 2));
@@ -172,33 +179,74 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
   };
   const order = [...want].sort((p, q) => q.priority - p.priority || (p.id < q.id ? -1 : 1));
   const out: PlacedLabel[] = [];
-  for (const l of order) {
-    const cs = candidates(l, gap);
-    let d = apart;
+  /** the best clear place of a size among `cs`, `d` px off the labels of other kinds; `lie` — over a line rather than none; `strict` — off the
+   *  marks only; `self` — its own box now (it is about to leave it) */
+  const pick = (cs: readonly [number, number][], w: number, h: number, kind: string | undefined, d: number, lie: boolean, strict = false, self?: Box) => {
     const ok = (x: number, y: number) => {
-      const b = boxOf(x, y, l.w, l.h);
-      return inside(b) && free(b, l.kind, d);
+      const b = boxOf(x, y, w, h);
+      return inside(b) && free(b, kind, d, self);
     };
     const clear = (x: number, y: number, marks: boolean, lines: boolean) => {
-      const b = boxOf(x, y, l.w, l.h);
+      const b = boxOf(x, y, w, h);
       return (!marks || offMarks(b)) && (!lines || offLines(b));
     };
     // best: off the marks and off every line; then off the lines only (a mark is covered rather than a length lost); a
     // label that `must` show may then lie over a line, any other is hidden (#1185); the speed bench draws all
-    // #4248: first with `apart` off the labels of other kinds; a label with no such place takes one as before (the room is a preference:
-    // a word is never lost for it — e2e 210, «AAA» between «№1» and «90°» by a corner)
-    const pick = () =>
-      cs.find(([x, y]) => ok(x, y) && clear(x, y, true, true)) ??
-      cs.find(([x, y]) => ok(x, y) && clear(x, y, false, true)) ??
-      (l.must || lines.length === 0 ? (cs.find(([x, y]) => ok(x, y) && clear(x, y, true, false)) ?? cs.find(([x, y]) => ok(x, y))) : undefined);
-    const at = (apart > 0 ? pick() ?? ((d = 0), pick()) : pick()) ?? (keepAll ? cs[0] : undefined);
+    return cs.find(([x, y]) => ok(x, y) && clear(x, y, true, true)) ??
+      (strict ? undefined : cs.find(([x, y]) => ok(x, y) && clear(x, y, false, true))) ??
+      (lie ? (cs.find(([x, y]) => ok(x, y) && clear(x, y, true, false)) ?? cs.find(([x, y]) => ok(x, y))) : undefined);
+  };
+  // #4248: first with `apart` off the labels of other kinds; a label with no such place takes one as before (the room is a preference:
+  // a word is never lost for it — e2e 210, «AAA» between «№1» and «90°» by a corner)
+  const rooms = apart > 0 ? [apart, 0] : [0];
+  const boxes = new Map<string, Box & { kind?: string }>();
+  const put = (l: LabelWant, at: [number, number], w: number, h: number) => {
+    const kb = { ...boxOf(at[0], at[1], w, h), kind: l.kind };
+    boxes.set(l.id, kb);
+    for (const k of keys(kb)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(kb);
+  };
+  /** the fullest form with a clear place: beside its anchor (`first`) for every form before any farther place */
+  const fuller = (l: LabelWant, self?: Box): { at: [number, number]; i: number } | undefined => {
+    const all = l.forms!.map((f) => ({ f, near: f.first ?? [], far: candidates({ ...l, w: f.w, h: f.h, first: undefined }, gap) }));
+    for (const d of rooms) for (const near of [true, false]) for (const [i, x] of all.entries()) {
+      const at = pick(near ? x.near : x.far, x.f.w, x.f.h, l.kind, d, false, true, self);
+      if (at) return { at, i };
+    }
+    return undefined;
+  };
+  for (const l of order) {
+    let got = l.must && l.forms ? fuller(l) : undefined;
+    // the picked one says it all even over a line, as its short word would
+    if (!got && l.must && l.forms) for (const [i, f] of l.forms.entries()) {
+      const at = pick(candidates({ ...l, w: f.w, h: f.h, first: f.first }, gap), f.w, f.h, l.kind, 0, true);
+      if (at) { got = { at, i }; break; }
+    }
+    if (got) {
+      const f = l.forms![got.i]!;
+      put(l, got.at, f.w, f.h);
+      out.push({ id: l.id, x: got.at[0], y: got.at[1], w: f.w, h: f.h, form: got.i });
+      continue;
+    }
+    const cs = candidates(l, gap);
+    let at: [number, number] | undefined;
+    for (const d of rooms) if ((at = pick(cs, l.w, l.h, l.kind, d, !!l.must || lines.length === 0))) break;
+    at ??= keepAll ? cs[0] : undefined;
     if (!at) continue;
-    const b = boxOf(at[0], at[1], l.w, l.h);
-    const kb = { ...b, kind: l.kind };
-    for (const k of keys(b)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(kb);
+    put(l, at, l.w, l.h);
     out.push({ id: l.id, x: at[0], y: at[1], w: l.w, h: l.h });
   }
-  return out;
+  // everything that has a place stands: each fuller word, where there is room for it
+  const byId = new Map(want.map((l) => [l.id, l]));
+  return out.map((p) => {
+    const l = byId.get(p.id)!;
+    if (!l.forms || p.form !== undefined) return p;
+    const old = boxes.get(l.id)!, got = fuller(l, old);
+    if (!got) return p;
+    for (const k of keys(old)) grid.set(k, grid.get(k)!.filter((q) => q !== old));
+    const f = l.forms[got.i]!;
+    put(l, got.at, f.w, f.h);
+    return { id: p.id, x: got.at[0], y: got.at[1], w: f.w, h: f.h, form: got.i };
+  });
 }
 
 /** an estimate of a label's width without measuring text: tabular digits of the app font ≈ 0.6 em */

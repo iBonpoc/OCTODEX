@@ -36,7 +36,7 @@ exports.run = async (h) => {
     h.expect(ok, `${what} (${JSON.stringify(await tid(id).allInnerTexts())})`);
   };
 
-  const dsWords = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]')].filter((e) => e.getClientRects().length).map((e) => (e.textContent || "").replace(/\u00a0/g, " ").trim()));
+  const dsWords = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]')].filter((e) => e.getClientRects().length).map((g) => [...g.querySelectorAll("text")].map((x) => (x.textContent || "").replace(/\u00a0/g, " ").trim()).join(" · ")));
 
   // the review: what is ordered on the right, each one's length with the bends in its row
   await h.go(`/module/gutters/view?m=${M}`);
@@ -82,6 +82,8 @@ exports.run = async (h) => {
   // the founder 23.12: «даунспоты должны быть туда подписаны длиной» — each says its own feet; together they are the plate's 40′
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]')].filter((e) => /10′/.test(e.textContent || "")).length >= 4, null, { timeout: 6000 });
   h.expect(JSON.stringify((await dsWords()).map((w) => w.split(" · ").slice(0, 2).join(" · ")).sort()) === JSON.stringify([1, 2, 3, 4].map((n) => `D${n} · 10′`)), `every downspout says its length (${await dsWords()})`);
+  // …and none loses its fittings for it (they stood there before the length did)
+  h.expect((await dsWords()).every((w) => /^D\d · 10′ · [A-Z]/.test(w)), `the fittings stay beside the length (${await dsWords()})`);
   await h.shot("canvas-lengths");
 
   const mark = await p.getByTestId("draw-svg").first().locator(`[id="mark-${M}-d0"]`).first().boundingBox();

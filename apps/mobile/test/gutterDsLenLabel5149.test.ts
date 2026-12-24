@@ -8,7 +8,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 import { computeGutterParts, type GutterRulesOverride } from "@octo/estimating-engine";
 import { dsLabelFt } from "../src/modules/gutters/canvas/dsLength";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
-import { overlaps, segmentHitsBox } from "../src/modules/gutters/canvas/labels";
+import { layoutLabels, overlaps, segmentHitsBox, type LabelWant, type PlacedLabel } from "../src/modules/gutters/canvas/labels";
 import { buildScene, fitView, zoomAt, type Story } from "../src/modules/gutters/canvas/scene";
 import { rulesOfVersion } from "../src/modules/gutters/settings";
 import { blueprint } from "../src/modules/gutters/view/blueprint";
@@ -63,14 +63,33 @@ describe("unit:gutterDsLenLabel5149", () => {
     const box = (l: { x: number; y: number; w: number; h: number }) => ({ x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 });
     for (const [i, p] of s.labels.entries()) for (const q of s.labels.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.text} / ${q.text}`).toBe(false);
   });
-  it("a word made shorter stands beside its mark, not where the long one would (a house at 390)", () => {
+  it("a house at 390: every downspout keeps its fittings, under its length, beside its mark — the edge of the screen takes none of them", () => {
     const c: P[] = [[0, 0], [ft(40), 0], [ft(40), ft(30)], [0, ft(30)]];
     const box4: Drawing = { runs: c.map((p, i) => run(`w${i}`, p, c[(i + 1) % 4]!, 1)), downspouts: c.map((_, i) => ds(`d${i}`, `w${i}`, 60, { dsStyle: "plain" })) };
     const s = scene(box4, {}, 1, { view: { k: 0.3, ox: 123, oy: 440 }, viewport: { w: 390, h: 844 }, faceOff: 8, cornerText: (_k, _s, a) => `${a}°` });
-    const side = s.labels.filter((x) => x.id === "ds:d1" || x.id === "ds:d3"); // on the walls that stand up the screen
-    expect(side.map((l) => l.text)).toEqual(["D2 · 10′", "D4 · 10′"]);
-    // the mark's radius, the room of a label and the face line — not half of a word that is not there
-    for (const l of side) expect(Math.abs(l.x - s.ds.find((x) => `ds:${x.id}` === l.id)!.at[0]) - l.w / 2, l.text).toBeLessThanOrEqual(20);
+    const words = s.labels.filter((x) => x.id.startsWith("ds:")).sort((p, q) => (p.id < q.id ? -1 : 1));
+    expect(words.map((l) => l.rows)).toEqual([1, 2, 3, 4].map((n) => [`D${n} · 10′`, "AAA"]));
+    expect(words.map((l) => l.text)).toEqual([1, 2, 3, 4].map((n) => `D${n} · 10′ · AAA`));
+    // on the walls that stand up the screen: the mark's radius, the room of a label and the face line — not half of a longer word
+    for (const l of [words[1]!, words[3]!]) expect(Math.abs(l.x - s.ds.find((x) => `ds:${x.id}` === l.id)!.at[0]) - l.w / 2, l.text).toBeLessThanOrEqual(20);
+  });
+  it("the fittings give way one by one: only the word with no room loses them; a fuller word never hides a label", () => {
+    const at = (id: string, x: number, y: number): LabelWant => ({ id, a: [x, y], b: [x, y], w: 60, h: 18, priority: 0, forms: [{ w: 60, h: 36 }, { w: 110, h: 18 }] });
+    const boxed = (x: number, y: number) => [{ a: [x - 45, y - 30], b: [x + 45, y - 30] }, { a: [x - 45, y + 30], b: [x + 45, y + 30] }, { a: [x - 45, y - 30], b: [x - 45, y + 30] }, { a: [x + 45, y - 30], b: [x + 45, y + 30] }] as { a: [number, number]; b: [number, number] }[];
+    const tight = layoutLabels([at("a", 100, 100), at("b", 300, 300)], { w: 400, h: 400 }, 4, false, [], boxed(100, 100));
+    expect(tight.map((p) => [p.id, p.form])).toEqual([["a", undefined], ["b", 0]]);
+    // a crowd of them, 24 px apart: exactly the labels that stand without the fittings stand with them
+    const crowd = Array.from({ length: 60 }, (_, i) => at(`c${String(i).padStart(2, "0")}`, 40 + (i % 6) * 62, 40 + Math.floor(i / 6) * 24));
+    const ids = (ls: LabelWant[]) => layoutLabels(ls, { w: 400, h: 320 }, 4).map((p) => p.id).sort();
+    const full = layoutLabels(crowd, { w: 400, h: 320 }, 4);
+    expect(full.map((p) => p.id).sort()).toEqual(ids(crowd.map(({ forms: _, ...l }) => l)));
+    const box = (l: PlacedLabel) => ({ x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 });
+    for (const [i, p] of full.entries()) for (const q of full.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.id} / ${q.id}`).toBe(false);
+  });
+  it("the picked one says it all, though there is no clear place", () => {
+    const n = 14;
+    const dense: Drawing = { runs: Array.from({ length: n }, (_, i) => run(`r${i}`, [0, i * 36], [ft(30), i * 36], 2)), downspouts: Array.from({ length: n }, (_, i) => ds(`d${i}`, `r${i}`, ft(15), { dsStyle: "plain" })) };
+    expect(scene(dense, {}, 1, { selected: "d7" }).labels.find((l) => l.id === "ds:d7")?.text).toBe("D8 · 20′ · AAA");
   });
   it("zoomed out: a downspout's length never costs a gutter its own", () => {
     const lens = (d: Drawing) => scene(d, {}, 0.5).labels.filter((l) => l.id.startsWith("len:")).length;

@@ -108,14 +108,17 @@ const CornerMark = memo(function CornerMark({ k, color, fill, halo }: { k: Scene
 });
 
 const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: string; ink: string; tr?: number }) {
+  const rows = l.rows ?? [l.text], fs = l.kind === "corner" ? font.size.micro : FS;
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
     <G id={`lbl-${l.id}`} transform={`rotate(${tr} ${l.x} ${l.y})`}>
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
-      {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275) */}
-      <SvgText x={l.x} y={l.y + (l.kind === "corner" ? font.size.micro : FS) * 0.35} fontSize={l.kind === "corner" ? font.size.micro : FS} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
-        {l.text}
-      </SvgText>
+      {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275); a downspout's fittings stand under its length (#5149) */}
+      {rows.map((row, i) => (
+        <SvgText key={i} x={l.x} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
+          {row}
+        </SvgText>
+      ))}
     </G>
   );
 });
