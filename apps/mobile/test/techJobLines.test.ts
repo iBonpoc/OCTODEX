@@ -34,6 +34,7 @@ import type { Op } from "../src/cloud/ops";
 import type { DB, Invoice, Job, JobLineItem } from "../src/data/types";
 import { jobPricesHidden, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
 import { contractInvoice, contractTaxOf, withTaxSplit } from "../src/features/contractInvoice";
+import { visitDueCents } from "../src/features/visitDue";
 import { workOrderData } from "../src/features/workOrderPdf";
 
 const ME = "u-tech";
@@ -113,6 +114,7 @@ describe("a hidden price is not $0", () => {
     const d = base([line()]);
     const fresh = { id: "l-2", jobId: "j-1", position: 1, name: "New", quantity: "1", unitPriceCents: 100, taxable: true };
     expect(withJobLine(d, fresh).jobs[0]!.amountCents).toBe(54000);
+    expect(visitDueCents(withJobTax(d, "j-1", { taxEnabled: false, taxRateBps: 0 }), { jobId: "j-1" })).toBe(54000);
     expect(withJobTax(d, "j-1", { taxEnabled: false, taxRateBps: 0 }).jobs[0]!.amountCents).toBe(54000);
     expect(withoutJobLine(base([line(), line({ id: "l-2" })]), "l-2").jobs[0]!.amountCents).toBe(54000);
   });
@@ -139,6 +141,7 @@ describe("no change of a job's lines or tax while its prices are hidden", () => 
     { k: "jobLine.save", line: { id: "l-1", jobId: "j-1" } },
     { k: "jobLine.save", isNew: true, line: { id: "l-new", jobId: "j-1" } },
     { k: "jobLine.remove", id: "l-1" },
+    { k: "jobLine.restore", id: "l-1" },
     { k: "job.update", id: "j-1", taxEnabled: false, taxRateBps: 0 },
   ])("refused: %o", (o) => expect(opOnForeignDeal(d, op(o))).toBe(true));
   it.each([
@@ -150,7 +153,7 @@ describe("no change of a job's lines or tax while its prices are hidden", () => 
 
 describe("«Наряд» of a technician", () => {
   it("the unit and the materials without the price list's item", () => {
-    const w = workOrderData(base([line({ unit: "ft", material: true })]), "j-1", { role: "director", mode: "cloud" as never, me: ME })!;
+    const w = workOrderData(base([line({ unit: "ft", material: true })]), "j-1", { role: "tech", mode: "cloud" as never, me: ME })!;
     expect(w.lines).toEqual([expect.objectContaining({ name: "Gutter", qty: "100", unit: "ft", material: true })]);
   });
 });

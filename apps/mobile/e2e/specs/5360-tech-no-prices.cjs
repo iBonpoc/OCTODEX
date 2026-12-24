@@ -46,7 +46,7 @@ exports.run = async (h) => {
   await h.seed("octo.db.v5", hid);
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j2");
-  await p.getByText("Офис не добавил позиций в эту работу.").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByText(/Офис не добавил позиций в эту работу/).locator("visible=true").first().waitFor({ timeout: 8000 });
   await h.seed("octo.db.v5", db0);
 
   await h.go("/catalog");

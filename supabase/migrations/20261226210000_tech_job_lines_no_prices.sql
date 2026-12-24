@@ -9,7 +9,7 @@
 --   * activities_select: an entry with a sum in meta leaves the technician's branch; public.tech_activities(company) gives it with
 --     the meta cleaned (app.meta_without_money). The office, sales and the lead branch — as in 20261220210000.
 -- What a technician takes on a visit is counted from the job and its invoices (public.visit_dues): unchanged.
--- An app without these readers gets no lines of a job (an empty list) until it is updated; the payment on a visit is as before.
+-- An app without these readers gets no lines of a job (an empty list) and no journal entry with a sum until it is updated; the payment on a visit is as before.
 -- Rule 16: two policies altered in place, new functions only; nothing is dropped or renamed.
 -- Rule 18: revoke all from public, anon; execute to authenticated.
 

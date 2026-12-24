@@ -28342,22 +28342,23 @@ insert into public.visit_assignees (company_id, visit_id, user_id) values
   ('cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000eb', 'a7930000-0000-4000-8000-000000000006');
 insert into public.job_line_items (id, company_id, job_id, name, quantity, unit_price_cents) values
   ('f7930000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000fb', 'T793 line of B', 1, 900);
-insert into public.customers (id, company_id, display_name) values ('c7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T793 Client');
+insert into public.customers (id, company_id, display_name) values
+  ('c7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T793 Client'), ('c7930000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T793 Other client');
 insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
   ('d7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c7930000-0000-4000-8000-000000000001', '1 T793 St', 'Pasadena');
--- f1 — his; f2 — the other technician's; f3 — his, deleted; f4 — his visit deleted; f5 — he was taken off the visit
+-- f1 — his; f2 — the other technician's; f3 — his, deleted; f4 — his visit deleted; f5 — he was taken off the visit; f6 — his visit 20 days ago (its lines — as the job, its journal — not any more)
 insert into public.jobs (id, company_id, number, customer_id, property_id, status, title, contract_total_cents, created_by, deleted_at)
 select ('e7930000-0000-4000-8000-0000000000f' || n)::uuid, 'ca000000-0000-0000-0000-000000000000', 'T793-J' || n, 'c7930000-0000-4000-8000-000000000001',
        'd7930000-0000-4000-8000-000000000001', 'scheduled', 'T793 job ' || n, 98765, 'a7930000-0000-4000-8000-000000000004', case when n = 3 then now() end
-  from generate_series(1, 5) n;
+  from generate_series(1, 6) n;
 insert into public.visits (id, company_id, job_id, property_id, kind, starts_at, deleted_at)
 select ('e7930000-0000-4000-8000-0000000000e' || n)::uuid, 'ca000000-0000-0000-0000-000000000000', ('e7930000-0000-4000-8000-0000000000f' || n)::uuid,
-       'd7930000-0000-4000-8000-000000000001', 'install', now(), case when n = 4 then now() end
-  from generate_series(1, 5) n;
+       'd7930000-0000-4000-8000-000000000001', 'install', now() - case when n = 6 then interval '20 days' else interval '0' end, case when n = 4 then now() end
+  from generate_series(1, 6) n;
 insert into public.visit_assignees (company_id, visit_id, user_id, deleted_at)
 select 'ca000000-0000-0000-0000-000000000000', ('e7930000-0000-4000-8000-0000000000e' || n)::uuid,
        case when n = 2 then 'a7930000-0000-4000-8000-000000000002' else 'a7930000-0000-4000-8000-000000000001' end::uuid, case when n = 5 then now() end
-  from generate_series(1, 5) n;
+  from generate_series(1, 6) n;
 insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, deleted_at) values
   ('b7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'material', 'T793 item', 'ft', 1234, null),
   ('b7930000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'service', 'T793 old item', 'hr', 4321, now());
@@ -28374,7 +28375,9 @@ insert into public.activities (id, company_id, subject_type, subject_id, kind, b
   ('ac793000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_approved', '{"number": "CO-1", "amount_cents": 5555, "nested": {"total": 5555, "by": "client"}}'),
   ('ac793000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_declined', '{"number": "CO-1"}'),
   ('ac793000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f2', 'edited', 'change_order_approved', '{"number": "CO-2", "amount_cents": 5555}'),
-  ('ac793000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c7930000-0000-4000-8000-000000000001', 'edited', 'T793 client', '{"number": "R-1", "paid": 5555}');
+  ('ac793000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c7930000-0000-4000-8000-000000000001', 'edited', 'T793 client', '{"number": "R-1", "paid": 5555}'),
+  ('ac793000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c7930000-0000-4000-8000-000000000002', 'edited', 'T793 not his client', '{"paid": 5555}'),
+  ('ac793000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f6', 'edited', 'T793 old visit', '{"amount_cents": 5555}');
 set session_replication_role = default;
 \set as_tech793   'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000001''; set role authenticated;'
 \set as_office793 'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000003''; set role authenticated;'
@@ -28394,7 +28397,7 @@ select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'e79
 select tst.ok((select array_agg(id || ' ' || (doc ->> 'body') || ' ' || (doc -> 'meta')::text order by id) from public.tech_activities('ca000000-0000-0000-0000-000000000000'))
               = array['ac793000-0000-4000-8000-000000000001 change_order_approved {"nested": {"by": "client"}, "number": "CO-1"}',
                       'ac793000-0000-4000-8000-000000000004 T793 client {"number": "R-1"}'],
-  'T793 the reader: the entries of his job and its client without a sum at any depth; another''s job — not');
+  'T793 the reader: the entries of his job and its client without a sum at any depth; another''s job, another client, an old visit — not');
 select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'c7930000-0000-4000-8000-000000000001'$q$) = 0, 'T793 …nor does the table give the client''s entry with a sum');
 -- his own writes to the journal go on (on conflict do nothing asks the select policy too)
 insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, actor_id, meta) values
