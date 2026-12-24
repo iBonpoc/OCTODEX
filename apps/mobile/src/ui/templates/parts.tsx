@@ -12,6 +12,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "../controls";
 import { HeaderButton, HeaderIcon } from "../headerIcon";
 import { Menu, Sheet, type MenuItem } from "../overlays";
+import { ActionList } from "../actionList";
 import { T } from "../primitives";
 import { RowView } from "../surfaces";
 import type { CreateAction, IconAction, MoreAction } from "./types";
@@ -79,7 +80,11 @@ export function ConfirmSheet({ ask, onClose }: { ask: { title: string; text: str
 export function MoreButton({ items, onMore, a11y, testID = "tpl-more" }: { items: MoreAction; onMore: (key: string) => void; a11y?: string; testID?: string }) {
   const { t } = useI18n();
   const [ask, setAsk] = useState<{ title: string; text: string; yes: string; onYes: () => void } | null>(null);
+  // DS Б0: more than 6 — the same items in a sheet `fit` (as the status menu), none is cut
+  const [sheet, setSheet] = useState(false);
+  const chosen = useRef<string | null>(null);
   if (!items.length) return null;
+  const long = items.length > component.select.menuMaxItems;
   const pick = (k: string) => {
     const item = items.find((i) => i.key === k);
     if (asksFirst(item)) setAsk({ title: t("tpl.confirmTitle", { x: item!.label }), text: t("tpl.confirmText"), yes: item!.label, onYes: () => onMore(k) });
@@ -87,7 +92,14 @@ export function MoreButton({ items, onMore, a11y, testID = "tpl-more" }: { items
   };
   return (
     <>
-      <MenuButton icon="more" a11y={a11y ?? t("tpl.more")} items={items} onSelect={pick} testID={testID} />
+      {long ? (
+        <View testID={testID}>
+          <HeaderButton icon="more" label={a11y ?? t("tpl.more")} onPress={() => setSheet(true)} />
+          <Sheet visible={sheet} onClose={() => setSheet(false)} title={a11y ?? t("tpl.more")} onExited={() => { const k = chosen.current; chosen.current = null; if (k) pick(k); }}>
+            <ActionList label={a11y ?? t("tpl.more")} items={items.map((i) => ({ key: i.key, title: i.label, icon: i.icon, danger: i.destructive, group: i.destructive ? 1 : 0, onPress: () => { chosen.current = i.key; } }))} testID="menu-items" />
+          </Sheet>
+        </View>
+      ) : <MenuButton icon="more" a11y={a11y ?? t("tpl.more")} items={items} onSelect={pick} testID={testID} />}
       <ConfirmSheet ask={ask} onClose={() => setAsk(null)} />
     </>
   );

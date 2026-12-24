@@ -75,9 +75,7 @@ export function CatalogPicker({ visible, onClose, onPick, exclude }: { visible: 
  * «Новый лид», «Без клиента — черновик» — each only when the caller takes it; then «Недавние» (today's visit's client first), then
  * «Все»; a row says «Клиент» / «Лид» and «недавний». The search reads the name, the address, the phone (from 3 digits), the company.
  */
-export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title, onPickLead, onNewLead, onDraft, onNone, exclude }: {
-  /** #4841: «Без клиента»; the client it is at now is not offered */
-  onNone?: () => void; exclude?: string;
+export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title, onPickLead, onNewLead, onDraft }: {
   visible: boolean;
   onClose: () => void;
   onPick: (customerId: string, propertyId: string) => void;
@@ -100,7 +98,6 @@ export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title,
     ...(onNew ? [{ key: "new", label: t("clients.new"), queryLabel: (q: string) => t("pick.newClientQ", { q }), icon: "users" as const, testID: "est-client-new" }] : []),
     ...(onNewLead ? [{ key: "lead", label: t("pick.newLead"), icon: "user" as const, testID: "pick-new-lead" }] : []),
     ...(onDraft ? [{ key: "draft", label: t("pick.draft"), icon: "draft" as const, testID: "pick-draft" }] : []),
-    ...(onNone ? [{ key: "none", label: "Без клиента", icon: "unlink" as const, testID: "pick-none" }] : []),
   ];
   return (
     <PickerSheet<string>
@@ -108,9 +105,9 @@ export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title,
       title={title ?? t("est.for")}
       testID="est-client-pick"
       value={null}
-      items={rows.filter((r) => !exclude || r.customerId !== exclude).map((r) => ({ key: r.key, label: r.label, subtitle: r.subtitle, match: r.match, recent: r.recent }))}
+      items={rows.map((r) => ({ key: r.key, label: r.label, subtitle: r.subtitle, match: r.match, recent: r.recent }))}
       actions={actions}
-      onAction={(k, typed) => (k === "new" ? onNew?.(typed) : k === "lead" ? onNewLead?.(typed) : k === "none" ? onNone?.() : onDraft?.())}
+      onAction={(k, typed) => (k === "new" ? onNew?.(typed) : k === "lead" ? onNewLead?.(typed) : onDraft?.())}
       onSelect={(k) => {
         const r = rows.find((x) => x.key === k);
         if (r?.kind === "lead" && r.leadId) onPickLead?.(r.leadId);

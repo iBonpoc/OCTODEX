@@ -349,7 +349,6 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
     ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
-    ...(l.customerId && office && l.status !== "won" ? [{ key: "moveClient", label: "Не тот клиент?", icon: "users" as const, testID: "lead-act-move" }] : []),
     // #4530: the client's call we missed — a mark (the phone's own call log is out of reach); «Ответить» comes first again
     { key: "missedIn", label: t("lead.call.inMissed"), icon: "phone" as const, testID: "lead-act-missed-call" },
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
@@ -358,6 +357,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
     // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
+    ...(l.customerId && office ? [{ key: "moveClient", label: t("est.client.change"), icon: "user" as const, testID: "lead-act-move" }] : []),
     ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {

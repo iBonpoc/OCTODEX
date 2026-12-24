@@ -30,6 +30,8 @@ export interface PickerItem<K extends string> {
   recent?: boolean;
   /** read by the search, not shown (a phone, a company): from 3 digits the phone's digits match, any part */
   match?: string;
+  /** a group of its own over «Недавние», with these words («Похожие на этого лида») */
+  group?: string;
 }
 
 /** #3247 (DS А3 «создание из поиска»): an action row over the list — always shown, the search does not hide it; `queryLabel` —
@@ -81,7 +83,10 @@ export function PickerSheet<K extends string>({
   actions,
   onAction,
   many,
+  note,
 }: {
+  /** a line under the search: what is chosen now («Сейчас: Sarah Mitchell») */
+  note?: string;
   visible: boolean;
   title: string;
   items: PickerItem<K>[];
@@ -149,6 +154,7 @@ export function PickerSheet<K extends string>({
         search ? (
           <View testID={`${testID}-search`} accessibilityRole="search">
             <TextField type="search" icon="search" value={q} onChangeText={change} placeholder={t("ui.picker.search")} label={t("ui.picker.search")} />
+            {note ? <View style={{ paddingTop: space[2] }}><T v="body" tone="mut">{note}</T></View> : null}
             {many && !picking ? (
               <View testID={`${testID}-many`} style={{ paddingTop: space[1], alignItems: "flex-start" }}>
                 <Button label={many.start} icon="check" variant="ghost" size="sm" onPress={() => setPicking(true)} />
@@ -195,8 +201,9 @@ export function PickerSheet<K extends string>({
             {[
               { rows: found.filter((i) => i.top) },
               // #3247 (DS А3): «Недавние» over «Все» — titled only when there are recent ones
-              { rows: found.filter((i) => !i.top && i.recent), title: t("ui.picker.recent") },
-              { rows: found.filter((i) => !i.top && !i.recent), title: found.some((i) => !i.top && i.recent) ? t("ui.picker.all") : undefined },
+              { rows: found.filter((i) => !!i.group), title: found.find((i) => i.group)?.group },
+              { rows: found.filter((i) => !i.group && !i.top && i.recent), title: t("ui.picker.recent") },
+              { rows: found.filter((i) => !i.group && !i.top && !i.recent), title: found.some((i) => !!i.group || (!i.top && i.recent)) ? t("ui.picker.all") : undefined },
             ].map(({ rows: group, title: gt }, g) =>
               group.length ? (
                 <View key={g} style={{ gap: space[1] }}>
