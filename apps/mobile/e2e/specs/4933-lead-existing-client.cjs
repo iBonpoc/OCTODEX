@@ -37,7 +37,7 @@ exports.run = async (h) => {
   const zipField = typedIn("91103");
   await zipField.click();
   // painted: the search is deferred, two frames after a key it has answered
-  const painted = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)))));
+  const painted = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   // the screen has brought the field into view: it stands
   let y0 = NaN;
   for (let i = 0; i < 40; i++) { await painted(); const y = (await zipField.boundingBox()).y; if (y === y0) break; y0 = y; }
