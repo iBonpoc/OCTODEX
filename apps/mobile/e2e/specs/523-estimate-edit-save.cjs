@@ -358,19 +358,12 @@ exports.run = async (h) => {
     h.expect(others.length === 2, "the demo has two more clients with an address");
     const [theirs, chosen] = others.map((c) => ({ customerId: c.id, propertyId: st.db.properties.find((x) => x.customerId === c.id).id, name: c.name }));
     const at = ({ customerId, propertyId }) => ({ customerId, propertyId });
-    st.db.customers = st.db.customers.map((c) => (c.id === theirs.customerId ? { ...c, taxExempt: true, language: "es" } : c.id === first.customerId ? { ...c, language: "en" } : c));
+    // his language is another one: the company's Terms nobody touched follow him
+    const speaks = (c, language) => ({ ...c, people: (c.people?.length ? c.people : [{ id: `p523-${c.id}`, name: c.name, role: "main", phones: [], emails: [] }]).map((x, i) => (i ? x : { ...x, language, languageSource: undefined })) });
+    const [termsFirst, termsHis] = ["Terms 523 (test)", "Condiciones 523 (test)"];
+    st.db.company.estimate = { ...st.db.company.estimate, termsByLang: { en: termsFirst, es: termsHis } };
+    st.db.customers = st.db.customers.map((c) => (c.id === theirs.customerId ? { ...speaks(c, "es"), taxExempt: true } : c.id === first.customerId ? speaks(c, "en") : c));
     await h.seed(DB, st);
-    // the company's Terms as a new estimate of each of them gets them
-    const termsOf = async (x) => {
-      await h.seed(DRAFTS, []);
-      await h.go(`/estimate/new?customerId=${x.customerId}&propertyId=${x.propertyId}`);
-      await tid("ue-title").waitFor({ timeout: 8000 });
-      await titleInput().fill("Условия 523");
-      await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || "[]").some((d) => d.title === "Условия 523"), DRAFTS, { timeout: 5000 });
-      return (await drafts()).find((d) => d.title === "Условия 523").doc.terms;
-    };
-    const [termsFirst, termsHis] = [await termsOf(first), await termsOf(theirs)];
-    h.expect(!!termsFirst && !!termsHis && termsFirst !== termsHis, "the Terms differ by the client's language");
     const taxed = { ...e6orig.doc, savedAt: undefined, terms: termsFirst, settings: { ...e6orig.doc.settings, tax: { ...e6orig.doc.settings.tax, enabled: true } } };
     const card = () => tid("est-client-card").innerText();
     const isHis = (e, title) => e.title === title && e.customerId === theirs.customerId && e.propertyId === theirs.propertyId && e.doc.settings.tax.enabled === false && e.doc.terms === termsHis;

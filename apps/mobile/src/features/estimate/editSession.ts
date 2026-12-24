@@ -73,13 +73,19 @@ export const gateAtOpen = (p: { hasEditDraft: boolean; live?: Live; base?: strin
 /**
  * #795, #5245: the server's version a save says it was made from. The one now on the phone when the person was asked about that very save and
  * answered «Мои правки» (`mine`), or when it is still the save the edit began from (the same mark, a draft) and only its version moved — this
- * phone's own save sent after the editor opened. Not a draft any more — someone sent it meanwhile: a conflict, as before. Else the one the edit began from: the server decides. Lines the server refused have no version of theirs.
+ * phone's own save sent after the editor opened; or the client signed it and the person said «Сохранить и снять подпись» (always asked: the
+ * `await` gate). Sent meanwhile — a conflict, as before. Else the one the edit began from: the server decides. Lines the server refused have no version of theirs.
  */
 export function baseOfSave(p: { base?: EstimateBase; mark?: string; live?: Pick<Estimate, "doc" | "serverVersion" | "status">; mine: boolean }): EstimateBase | undefined {
   const now = p.live?.serverVersion;
   if (!now || isStaleVersion(p.live)) return p.base;
-  return p.mine || (p.live?.status === "draft" && !!p.mark && p.mark === markOf(p.live)) ? now : p.base;
+  return p.mine || ((p.live?.status === "draft" || p.live?.status === "awaiting_countersign") && !!p.mark && p.mark === markOf(p.live)) ? now : p.base;
 }
+
+/** #5245: nobody edited here, and the Terms on the screen went over to the estimate's new client — «Готово» saves them. Only over the save this
+ *  editor opened with: another save there has Terms of its own, and an editor only looked at never writes over it */
+export const termsFollowed = (p: { dirty: boolean; mark?: string; live?: Pick<Estimate, "doc">; terms: string | undefined }): boolean =>
+  !p.dirty && !!p.live?.doc && p.mark === markOf(p.live) && p.terms !== p.live.doc.terms;
 
 /** Р4: the conflict's answer — only «Мои правки» is mine; «Назад», Esc (null) and «Их версию» are not */
 export const takeMine = (k: string | null): boolean => k === "mine";

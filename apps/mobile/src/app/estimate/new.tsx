@@ -65,7 +65,7 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { clientOpened, clientToFollow } from "@/data/estimateClient";
 import { draftCtx, editClient, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
-import { barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "@/features/estimate/editSession";
+import { barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
@@ -1039,7 +1039,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** the estimate's client as of the last render: what a question on the screen was opened over may be old by its answer */
   const clientNow = useRef<EstimateClientAt | undefined>(undefined);
   clientNow.current = existing;
-  const clientMoved = () => !!existing && (clientNow.current?.customerId !== existing.customerId || clientNow.current.propertyId !== existing.propertyId);
+  const clientMoved = () => !!existing && !!clientNow.current && (clientNow.current.customerId !== existing.customerId || clientNow.current.propertyId !== existing.propertyId);
+  /** …and what the person pressed is not done: why (the screen shows him by then, the next press goes with him) */
+  const sayMoved = () => {
+    const his = db.customers.find((x) => x.id === clientNow.current?.customerId);
+    toast.show(his ? t("ue.clientChanged", { name: his.name }) : t("k1.conflictQ"));
+  };
   useEffect(() => {
     if (!next || !nextClient || !existing) return;
     const other = !sameClient(db, customerId, next.customerId);
@@ -1073,6 +1078,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setTitle(fresh.title);
     setCustomerId(fresh.customerId);
     setPropertyId(fresh.propertyId);
+    setClientFrom(clientOpened(live));
     setTemplateId(fresh.templateId);
     // (Б-1 of review 3: every part of the held state as in the snapshot — a «проверить цену» or «в каталог» of the edit left on the
     // screen made the screen differ from the snapshot, and the draft was overwritten with the signed estimate)
@@ -1119,6 +1125,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** «Сделать копию с правками» (#2381 §11 п.2): a NEW estimate from the edits — the same client and property, no lead (it is won),
    *  no template; the edit's draft goes only once the copy is in; «Отменить» on the toast takes the copy out and the draft back */
   const copyWithEdits = (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }) => {
+    // #5245: the client changed under the question — never a copy to the first one
+    if (clientMoved()) return void sayMoved();
     const id = uid();
     const was = drafts.list.find((x) => x.ctx === ctx);
     // Р8: the copy is a NEW estimate — the company's Terms in its client's language (termsForNew), not the signed one's
@@ -1203,7 +1211,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // goes to the send of the estimate as it is. An estimate kept aside (signed, «Оставить черновик») is shown as saved — closes too
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
     // (or its Terms went over to the client it got since — #5245)
-    const stale = !!existing?.doc && !!customer && (JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc) || (!dirty && !keptAside && doc.terms !== existing.doc.terms));
+    const stale = !!existing?.doc && !!customer && (JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc) || (!keptAside && termsFollowed({ dirty, mark: baseSavedAt, live: existing, terms: doc.terms })));
     if (existing && (keptAside || doneAction({ existing: true, dirty, stale, status: existing.status }) === "close")) {
       if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
       return void back();
@@ -1260,11 +1268,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       savingRef.current = false;
       return;
     }
-    // #5245: the client changed while a question was open — the tax and Terms here are the first one's: the screen shows the new one (it said
-    // so), the next press saves
+    // #5245: the client changed while a question was open — the tax and Terms here are the first one's: said, the next press saves
     if (clientMoved()) {
       savingRef.current = false;
-      return;
+      return void sayMoved();
     }
     haptics.success();
     const catalogUndos = writeCatalog(settled.newItems);

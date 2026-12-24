@@ -3,7 +3,7 @@
  * (the screen — e2e 523). Red before the module (no such file), green after; each case names the review point it closes.
  */
 import { describe, expect, it } from "vitest";
-import { baseOfSave, barSteps, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "../src/features/estimate/editSession";
+import { baseOfSave, termsFollowed, barSteps, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "../src/features/estimate/editSession";
 
 const est = (status: string, savedAt?: string) => ({ status, doc: savedAt === undefined ? {} : { savedAt } }) as never;
 
@@ -97,7 +97,7 @@ describe("unit:editSession — the bar of the editor of a document sent to the c
 
 describe("unit:editSession — the server's version a save says (#5245, #795)", () => {
   const v = (rowVersion: number) => ({ versionId: "v1", rowVersion });
-  const live = (mark: string | undefined, rowVersion: number, status: "draft" | "sent" = "draft") => ({ status, doc: { savedAt: mark } as never, serverVersion: v(rowVersion) });
+  const live = (mark: string | undefined, rowVersion: number, status: "draft" | "sent" | "awaiting_countersign" = "draft") => ({ status, doc: { savedAt: mark } as never, serverVersion: v(rowVersion) });
   it("«Мои правки» at «Готово»: the version the person was asked about, not the one the edit began from (red before)", () => {
     expect(baseOfSave({ base: v(3), mark: "t1", live: live("t2", 5), mine: true })).toEqual(v(5));
   });
@@ -113,6 +113,18 @@ describe("unit:editSession — the server's version a save says (#5245, #795)", 
   it("another phone sent it meanwhile (the same mark, not a draft now): the first version — the server refuses, nothing is unsent silently", () => {
     expect(baseOfSave({ base: v(3), mark: "t1", live: live("t1", 4, "sent"), mine: false })).toEqual(v(3));
     expect(baseOfSave({ base: v(3), mark: "t1", live: live("t2", 5, "sent"), mine: true })).toEqual(v(5));
+  });
+  it("signed there meanwhile, «Сохранить и снять подпись» said here: the version now, while the lines are the ones the edit began from", () => {
+    expect(baseOfSave({ base: v(3), mark: "t1", live: live("t1", 5, "awaiting_countersign"), mine: false })).toEqual(v(5));
+    expect(baseOfSave({ base: v(3), mark: "t1", live: live("t2", 5, "awaiting_countersign"), mine: false })).toEqual(v(3));
+  });
+  it("«Готово» with nothing edited saves only the Terms that followed the new client — never over another save", () => {
+    const l = { doc: { savedAt: "t1", terms: "EN" } as never };
+    expect(termsFollowed({ dirty: false, mark: "t1", live: l, terms: "ES" })).toBe(true);
+    expect(termsFollowed({ dirty: false, mark: "t1", live: l, terms: "EN" })).toBe(false);
+    // another phone saved other Terms: the editor only looked at closes, as before
+    expect(termsFollowed({ dirty: false, mark: "t0", live: l, terms: "ES" })).toBe(false);
+    expect(termsFollowed({ dirty: true, mark: "t1", live: l, terms: "ES" })).toBe(false);
   });
   it("lines on the phone the server refused: never taken for its version", () => {
     expect(baseOfSave({ base: v(3), mark: "t1", live: live("t1", -1), mine: true })).toEqual(v(3));
