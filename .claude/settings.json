@@ -18,7 +18,13 @@
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git push origin main --force:*)",
-      "Bash(git push origin main -f:*)"
+      "Bash(git push origin main -f:*)",
+      "mcp__Adobe",
+      "mcp__Canva",
+      "mcp__Figma",
+      "mcp__Wonder",
+      "mcp__Cloudflare_Developer_Platform",
+      "mcp__Gmail"
     ]
   },
   "hooks": {
@@ -35,5 +41,21 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "sales@synced": false,
+    "marketing@synced": false,
+    "finance@synced": false,
+    "legal@synced": false,
+    "data@synced": false,
+    "customer-support@synced": false,
+    "brand-voice@synced": false,
+    "remotion@synced": false,
+    "adobe-for-creativity@synced": false,
+    "figma@synced": false,
+    "workflow-audit@synced": false,
+    "cowork-plugin-management@synced": false,
+    "github@synced": false,
+    "axe-accessibility@synced": false
   }
 }
