@@ -3631,7 +3631,6 @@ export const en: Dict = {
   "ds.icons.active": "Selected state",
   "ds.icons.activeHint": "The same icon, filled: the selected tab, an action that is on",
   "ds.icons.all": "All icons · {n}",
-  "ds.rows.eyeOff": "“Hidden from the client” icon (eyeOff)",
   "ds.rows.swipeToneCard": "Card background",
   "ds.rows.swipeToneSolid": "Row background",
   "ds.rows.swipeToneHint": "A swiped row is opaque and the card's tone: its buttons do not show through under it. Seen on a phone in an estimate, clients and tasks.",

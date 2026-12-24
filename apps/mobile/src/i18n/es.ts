@@ -3631,7 +3631,6 @@ export const es: Dict = {
   "ds.icons.active": "Estado seleccionado",
   "ds.icons.activeHint": "El mismo icono, relleno: la pestaña seleccionada, una acción activa",
   "ds.icons.all": "Todos los iconos · {n}",
-  "ds.rows.eyeOff": "Icono «Oculto al cliente» (eyeOff)",
   "ds.rows.swipeToneCard": "Fondo de la tarjeta",
   "ds.rows.swipeToneSolid": "Fondo de la fila",
   "ds.rows.swipeToneHint": "Una fila deslizada es opaca y del tono de la tarjeta: sus botones no se transparentan debajo. Se ve en el teléfono en el presupuesto, clientes y tareas.",
