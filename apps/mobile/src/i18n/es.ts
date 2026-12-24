@@ -4125,7 +4125,7 @@ export const es: Dict = {
   "mod.gutters.draw.help.zoomPad": "Trackpad: dos dedos — mover, pellizcar — acercar. Ratón: la rueda — mover",
   "mod.gutters.draw.help.more": "Pase el puntero o mantenga un icono para ver su nombre. Estos pasos: en «?» arriba",
   "mod.gutters.draw.help.q": "Cómo dibujar",
-  "mod.gutters.draw.help.brief": "Para que el dibujo se lea bien, cada downspout muestra solo su largo. Tócalo para ver sus codos (AAA). El ángulo recto no lleva número: toca la línea o la esquina para ver «90°». Todo completo está en la vista de la medición.",
+  "mod.gutters.draw.help.brief": "Para que el dibujo se lea, solo se escriben las longitudes: la del gutter en negro o blanco, la del downspout en el color de su marca. «p 2» se escribe desde el segundo piso. Si falta una etiqueta, no cupo: acerque el dibujo o toque la pieza. El downspout elegido muestra sus codos (AAA); la línea o la esquina elegida, «90°». Todo está en la revisión de la medición.",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
   "mod.gutters.draw.select": "Elegir",

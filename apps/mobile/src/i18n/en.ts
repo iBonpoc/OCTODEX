@@ -4125,7 +4125,7 @@ export const en: Dict = {
   "mod.gutters.draw.help.zoomPad": "Trackpad: two fingers — move, pinch — zoom. Mouse: the wheel — move",
   "mod.gutters.draw.help.more": "Hover or hold an icon to see its name. These steps are under «?» at the top",
   "mod.gutters.draw.help.q": "How to draw",
-  "mod.gutters.draw.help.brief": "To keep the drawing readable, a downspout shows only its length. Tap it to see its elbows (AAA). A right angle has no number: tap the line or the corner to see “90°”. Everything is in the measurement review.",
+  "mod.gutters.draw.help.brief": "To keep the drawing readable, only the lengths are written: a gutter's in black or white, a downspout's in the color of its mark. “st 2” is written from the second story up. No label — there was no room for it: zoom in or tap the part. A picked downspout shows its elbows (AAA), a picked line or corner shows “90°”. Everything is in the measurement review.",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
   "mod.gutters.draw.select": "Select",

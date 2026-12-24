@@ -504,6 +504,8 @@ function DrawCanvas() {
   // «вписать» keeps the drawing clear of what lies over the canvas (#1667): the header on top, the toolbar and the summary
   // chips at the bottom, the toolbar at a side — measured below (`covers`), plus the old margin
   const coverRef = useRef<Insets>({ t: 0, r: 0, b: 0, l: 0 });
+  /** `covers` of the last layout, for the words of the canvas: none stands under the header or the plate (#5149) */
+  const [clear, setClear] = useState<Insets>();
   /** the free space of the canvas: what lies over it (the header, the toolbar, the chips) and the room for the labels */
   const freeInsets = useCallback((): Insets => {
     const c = coverRef.current;
@@ -1084,6 +1086,7 @@ function DrawCanvas() {
             dsPad: DS_MARK_R,
             dsText: (n) => t("mod.gutters.ds", { n }),
             brief: true, // #5149: in the work the drawing says the least
+            clear,
             dsLenText,
             outletText: (n) => t("mod.gutters.outlet.no", { n }),
             storyText: (n) => t("mod.gutters.story", { n }),
@@ -1097,7 +1100,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText],
+    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear],
   );
   sceneRef.current = scene;
   // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
@@ -1127,6 +1130,10 @@ function DrawCanvas() {
       // #495 а PR-2: a rain chain has no size — «Downspout № 1 · Rain Chain»
       ? t(many ? "mod.gutters.chain.sel" : "mod.gutters.chain.selOne", { no: nos.ds.get(sel.id) ?? 1, kind: t("mod.gutters.attr.kind.chain").replace("\n", " "), n: storyOf(sel.story ?? drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })
       : t(many ? "mod.gutters.draw.selDsKind" : "mod.gutters.draw.selDsKindOne", { no: nos.ds.get(sel.id) ?? 1, kind: t(`mod.gutters.attr.kind.${dsKindOf(sel.shape, sel.dsStyle).key}`).replace("\n", " "), size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) });
+  /** #5149: on a phone, beside «Проверить N», the picked downspout is short — «D1 · 2×3 · эт 2»: its kind is the icon, its whole name in its window and read aloud */
+  const selShort = sel && !pickedC && !("a" in sel) && !sel.outletOnly && !sel.chain
+    ? [t("mod.gutters.ds", { n: nos.ds.get(sel.id) ?? 1 }), dsSizeText(sel.size), ...(many ? [t("mod.gutters.story", { n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })] : [])].join(" · ")
+    : null;
   /** the picked downspout's kind icon on the bottom bar (#929): the kind seen at a glance, no colour */
   const selDsIcon = pickedC ? (pickedC.kind === "in" ? "cornerIn" : "cornerOut") : sel && !("a" in sel) ? (sel.outletOnly ? "outlet" : dsKindOfDs(sel).icon) : null;
 
@@ -1987,6 +1994,7 @@ function DrawCanvas() {
     return { t: L.header, b: Math.max(0, H - L.colY), l: 0, r: 0 };
   }, [layN, size.h, at, side, ins.left, ins.right]);
   coverRef.current = covers;
+  useEffect(() => setClear(covers), [covers]);
   /** #4750: the view is away from the whole drawing — «Весь рисунок» shows; near it (a few px) it does not */
   const away = useMemo(() => {
     if (!view || !size.w || !drawing.runs.length) return false;
@@ -2429,9 +2437,9 @@ function DrawCanvas() {
             >
               {showPlate ? (
                 summary.kind === "selected" ? (
-                  <View testID="draw-selected" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                  <View testID="draw-selected" style={{ flexDirection: "row", alignItems: "center", gap: space[2], flexShrink: 1, minWidth: 0 }}>
                     {summary.dsIcon ? <View testID="draw-selected-kind"><Icon name={summary.dsIcon} s={sizes.iconSm} color={c.ink} /></View> : null}
-                    <T v="caption" w="semibold" numberOfLines={1}>{summary.text}</T>
+                    <T v="caption" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{(!wide && showChecks && selShort) || summary.text}</T>
                   </View>
                 ) : summary.kind === "nextDs" ? (
                   <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />

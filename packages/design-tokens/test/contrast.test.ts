@@ -155,6 +155,8 @@ describe.each(names)("%s drawing canvas (founder О3: storeys by colour + «эт
       expect(ratio(parse(c.drawing.node), s)).toBeGreaterThanOrEqual(3);
     });
   }
+  // #5149: a downspout's length is written in the colour of its mark on the label's plate — a word, so 4.5
+  it("a word in a storey's colour on the label's plate", () => c.drawing.story.forEach((st, i) => expect(ratio(parse(st), over(c.ov, c.bg)), `story${i + 1}`).toBeGreaterThanOrEqual(4.5)));
   it("four different storeys", () => expect(new Set(c.drawing.story.map((x) => x.toLowerCase())).size).toBe(4));
   // #1628: a storey is told from the alarms on the same canvas (the «Нет водостока» sign is warn) and from the other
   // storeys by colour — ΔE (OKLab × 100) ≥ 8; storey 2 was #8A4F00 against warn text #944600: ΔE 2.7, one colour to the eye
