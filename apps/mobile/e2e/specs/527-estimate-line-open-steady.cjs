@@ -41,9 +41,15 @@ exports.run = async (h) => {
     while (n && n.parentElement && n.getBoundingClientRect().height < 40) n = n.parentElement;
     return n.getBoundingClientRect().top;
   });
-  const kindY = async () => (await box(`est-kind-${id}-button`)).y;
-  const costTop = () => frameTop(`[data-testid="est-cost-${id}"] input`);
-  for (let i = 0; i < 20 && !near(await kindY(), await costTop()); i++) await p.waitForTimeout(250);
+  // the sign of readiness: the two frames on one line (never met — the checks below say by how much)
+  await p.waitForFunction((line) => {
+    const shown = (sel) => [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length);
+    const kind = shown(`[data-testid="est-kind-${line}-button"]`);
+    let cost = shown(`[data-testid="est-cost-${line}"] input`);
+    if (!kind || !cost) return false;
+    while (cost.parentElement && cost.getBoundingClientRect().height < 40) cost = cost.parentElement;
+    return Math.abs(kind.getBoundingClientRect().top - cost.getBoundingClientRect().top) <= 1.5;
+  }, id, { timeout: 8000 }).catch(() => {});
   const [q, u, pr, k, c] = [await box(`est-qty-${id}`), await box(`est-unit-${id}-button`), await box(`est-price-${id}`), await box(`est-kind-${id}-button`), await box(`est-cost-${id}`)];
   h.expect(near(k.x, q.x) && near(k.x + k.width, u.x + u.width), `«Вид» under «Кол-во · Ед.» (${Math.round(k.x)}…${Math.round(k.x + k.width)} vs ${Math.round(q.x)}…${Math.round(u.x + u.width)})`);
   h.expect(near(c.x, pr.x) && near(c.x + c.width, pr.x + pr.width), `the cost under the price (${Math.round(c.x)}…${Math.round(c.x + c.width)} vs ${Math.round(pr.x)}…${Math.round(pr.x + pr.width)})`);
