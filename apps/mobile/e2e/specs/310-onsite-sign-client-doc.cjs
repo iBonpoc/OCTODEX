@@ -49,8 +49,8 @@ exports.run = async (h) => {
 
   // the title is the app's language (the contractor's), the sign block is the client's (es)
   h.expect((await p.getByText("Подпись клиента на месте").locator("visible=true").count()) >= 1, "the title stays in the app's language");
-  await p.getByPlaceholder("Su nombre").locator("visible=true").last().fill("Cliente E2E");
   await p.getByRole("switch", { name: /Acepto firmar/ }).locator("visible=true").last().click();
+  await p.getByPlaceholder("Su nombre").locator("visible=true").last().fill("Cliente E2E");
   const pad = p.getByLabel("El cliente firma aquí").locator("visible=true").last();
   await pad.scrollIntoViewIfNeeded();
   const bb = await pad.boundingBox();

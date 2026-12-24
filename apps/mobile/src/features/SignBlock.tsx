@@ -25,23 +25,30 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
   useEffect(() => () => active.current?.(false), []);
   return (
     <View style={{ gap: space[3] }}>
-      {/* E-SIGN consent: a row with its switch, off by default, the full text as its label (spec 56 §3 row 1) */}
-      <ToggleRow testID="sign-consent" label={t("portal.consent")} value={consent} onChange={setConsent} />
-      {!ready ? (
-        <View testID="sign-next">
-          <T v="caption" tone="mut">
-            {t(consent ? "portal.needName" : "portal.needConsent")}
-          </T>
-        </View>
-      ) : null}
+      {/* E-SIGN consent: a row with its switch, off by default, the full text as its label (spec 56 §3 row 1); while the signature is
+          being sent it stays as given */}
+      <ToggleRow testID="sign-consent" label={t("portal.consent")} value={consent} disabled={busy} onChange={setConsent} />
       {/* #5146 (founder 23.12): the name, the field and the button come only after «I agree»; the consent taken back — the stroke goes, the name stays */}
       {consent ? (
-        <Animated.View testID="sign-form" entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} style={{ gap: space[3] }}>
+        <Animated.View testID="sign-form" accessibilityLiveRegion="polite" entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} style={{ gap: space[3] }}>
           <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" />
+          {/* under the name: the field does not jump while it is typed */}
+          {ready || busy ? null : <Next text={t("portal.needName")} />}
           <StackBackGestureOff />
           <SignaturePad consent="est.signConsent" confirmLabel={t("portal.approve")} disabled={!ready} onConfirm={(svg) => onSign(name.trim(), svg)} />
         </Animated.View>
-      ) : null}
+      ) : (
+        <Next text={t("portal.needConsent")} />
+      )}
     </View>
   );
 }
+
+/** what is left to do before the signature */
+const Next = ({ text }: { text: string }) => (
+  <View testID="sign-next">
+    <T v="caption" tone="mut">
+      {text}
+    </T>
+  </View>
+);
