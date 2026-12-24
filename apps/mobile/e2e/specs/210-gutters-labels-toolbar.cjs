@@ -112,7 +112,7 @@ exports.run = async (h) => {
   // «Назад» / «Вперёд»: the kind picked above goes back first (a plain one is bent on site: its 3 bends «AAA» stay over it,
   // «Расход v2»), then the downspout
   await tid("draw-undo").getByRole("button").click();
-  await waitFor(async () => (await els()).some((e) => e.kind === "downspout" && e.attrs?.dsStyle !== "corrugated") && (await svg().locator('[id^="lbl-ds:"]').evaluateAll((gs) => gs.map((g) => (g.textContent || "").trim()))).join() === "AAA", "«Назад»: the kind goes back (plain: its bends «AAA»)");
+  await waitFor(async () => (await els()).some((e) => e.kind === "downspout" && e.attrs?.dsStyle !== "corrugated") && (await svg().locator('[id^="lbl-ds:"]').evaluateAll((gs) => gs.map((g) => (g.textContent || "").trim()))).join() === "D1 · 10′ · AAA", "«Назад»: the kind goes back (plain: its bends «AAA»)");
   await tid("draw-undo").getByRole("button").click();
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 0, "«Назад»: the downspout goes");
   await tid("draw-redo").getByRole("button").click();

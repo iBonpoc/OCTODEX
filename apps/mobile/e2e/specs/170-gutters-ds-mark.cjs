@@ -55,19 +55,19 @@ exports.run = async (h) => {
   await p.mouse.click(x0 + (x1 - x0) * 0.3, y + 2);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout mark");
   await waitFor(async () => (await texts()).includes("D1"), "«D1» inside the mark");
-  h.expect((await texts()).includes("AAA"), `a plain one: its bends over it, «AAA» (${(await texts()).join(" ")})`);
+  h.expect((await texts()).some((w) => w === "D1 · 10′ · AAA"), `a plain one: its bends over it, «AAA» (${(await texts()).join(" ")})`);
 
   // elbows by style
   // the menu opened by itself when it was put (founder 09.11)
   if (!wide) await tid("attr-panel").waitFor({ timeout: 5000 });
   await pickDsKind(p, "rectRibbed");
   await waitFor(async () => (await live("downspout"))[0]?.attrs?.dsStyle === "corrugated", "the store: corrugated");
-  await waitFor(async () => (await texts()).includes("AAA"), "a corrugated one: its default fittings over it, «AAA»");
+  await waitFor(async () => (await texts()).some((w) => w === "D1 · 10′ · AAA"), "a corrugated one: its default fittings over it, «AAA»");
   await tid("attr-elbow-qty").waitFor({ timeout: 5000 });
   await step("B", 1);
-  await waitFor(async () => (await texts()).includes("AAAB"), "B +1 → «AAAB»");
+  await waitFor(async () => (await texts()).some((w) => w === "D1 · 10′ · AAAB"), "B +1 → «AAAB»");
   await step("A", -1);
-  await waitFor(async () => (await texts()).includes("AAB"), "A −1 → «AAB»");
+  await waitFor(async () => (await texts()).some((w) => w === "D1 · 10′ · AAB"), "A −1 → «AAB»");
   await waitFor(async () => {
     const ds = (await live("downspout"))[0];
     return JSON.stringify(ds?.attrs?.elbows) === JSON.stringify([{ style: "A", qty: 2 }, { style: "B", qty: 1 }]);

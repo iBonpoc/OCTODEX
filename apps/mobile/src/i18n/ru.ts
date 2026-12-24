@@ -3972,6 +3972,7 @@ export const ru = {
   "mod.page.groupSettings": "Настройки",
   "mod.gutters.story": "эт {n}",
   "mod.gutters.ds": "D{n}",
+  "mod.gutters.dsLen": "D{n} · {len}",
   "mod.gutters.runLen": "№\u00a0{n} · {len}",
   "mod.gutters.draw.cornerOut": "наруж.",
   "mod.gutters.draw.cornerIn": "внутр.",

@@ -1,0 +1,75 @@
+/**
+ * #5149 (the founder 23.12: «даунспоты должны быть туда подписаны длиной»): «D5 · 20′» beside every downspout — on the canvas and on paper. The
+ * feet are the ESTIMATE's (`downspoutOrderIn`): the sum of the labels is what `computeGutterParts` counts; nothing is said where that rule says
+ * nothing (an outlet only, a Rain Chain, an estimate sent before 10 ft a storey).
+ */
+import { describe, expect, it, vi } from "vitest";
+vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
+import { computeGutterParts, type GutterRulesOverride } from "@octo/estimating-engine";
+import { dsLabelFt } from "../src/modules/gutters/canvas/dsLength";
+import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
+import { overlaps } from "../src/modules/gutters/canvas/labels";
+import { buildScene, fitView, type Story } from "../src/modules/gutters/canvas/scene";
+import { rulesOfVersion } from "../src/modules/gutters/settings";
+import { blueprint } from "../src/modules/gutters/view/blueprint";
+import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
+import { tFor } from "../src/i18n/translate";
+
+const ft = (n: number) => n * 12;
+const run = (id: string, a: P, b: P, story: number): DrawnRun => ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", color: "white", story, hanger: "hidden" } as DrawnRun["attrs"] });
+const ds = (id: string, runId: string, atIn: number, extra: Partial<DrawnDownspout> = {}) => ({ ...DEFAULT_DS_ATTRS, id, runId, atIn, ...extra }) as DrawnDownspout;
+const house: Drawing = {
+  runs: [run("a", [0, 0], [ft(36), 0], 1), run("b", [0, ft(26)], [ft(36), ft(26)], 2), run("c", [0, ft(52)], [ft(36), ft(52)], 3)],
+  downspouts: [
+    ds("d1", "a", 12), ds("d2", "b", 12), ds("d3", "c", 12),
+    ds("d4", "b", ft(35), { bottom: { kind: "lower_roof" } as DrawnDownspout["bottom"] }), // onto the lower roof — a storey less
+    ds("d5", "c", ft(35), { heightIn: ft(14) }), // typed — whole 10 ft pieces up
+    ds("o1", "c", ft(18), { outletOnly: true }),
+  ],
+};
+const storyOfRun = (d: Drawing, x: DrawnDownspout) => Number(d.runs.find((r) => r.id === x.runId)!.attrs.story);
+const vp = { w: 390, h: 640 };
+const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1) => {
+  const v = fitView(d.runs.flatMap((r) => [r.a, r.b]), vp, 60);
+  return buildScene(d, {
+    view: { ...v, k: v.k * zoom }, viewport: vp, fontSize: 13, padX: 4, gap: 4, apart: 16, selected: null, dsPad: 12, lenWithStory: true,
+    dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n: Story) => `${n}`, runText: (n, len) => `№ ${n} · ${len}`,
+    dsLenText: (x, s, n) => { const f = dsLabelFt(x, s, over); return f > 0 ? `D${n} · ${f}′` : ""; },
+  } as Parameters<typeof buildScene>[1]);
+};
+
+describe("unit:gutterDsLenLabel5149", () => {
+  it("10 ft a storey to the ground, a storey less onto the lower roof, a typed length in 10 ft pieces; an outlet — none", () => {
+    expect(house.downspouts.map((x) => dsLabelFt(x, storyOfRun(house, x)))).toEqual([10, 20, 30, 10, 20, 0]);
+    expect(dsLabelFt(ds("x", "a", 0, { chain: true } as Partial<DrawnDownspout>), 2)).toBe(0);
+    expect(dsLabelFt(ds("x", "a", 0, { install: false } as Partial<DrawnDownspout>), 2)).toBe(0);
+  });
+  it("the labels add up to the downspout of the estimate", () => {
+    const parts = computeGutterParts(toMeasurement(house, { method: "cut" } as never)).parts.filter((p) => p.key.startsWith("ds.") && p.unit === "ft" && p.kind === "material");
+    expect(parts.length).toBeGreaterThan(0);
+    expect(parts.reduce((n, p) => n + Number(p.qty), 0)).toBe(house.downspouts.reduce((n, x) => n + dsLabelFt(x, storyOfRun(house, x)), 0));
+  });
+  it("an estimate sent before 10 ft a storey (version 15): no length, the word as it was", () => {
+    const old = rulesOfVersion({}, "15");
+    expect(house.downspouts.map((x) => dsLabelFt(x, storyOfRun(house, x), old))).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(scene(house, old).labels.filter((l) => l.id.startsWith("ds:")).some((l) => l.text.includes("′"))).toBe(false);
+  });
+  it("the canvas at 390: every downspout says its length, no word on another", () => {
+    const s = scene(house);
+    const said = Object.fromEntries(s.labels.filter((l) => l.id.startsWith("ds:")).map((l) => [l.id, l.text.split(" · ").slice(0, 2).join(" · ")]));
+    expect(said).toEqual({ "ds:d1": "D1 · 10′", "ds:d2": "D2 · 20′", "ds:d3": "D3 · 30′", "ds:d4": "D4 · 10′", "ds:d5": "D5 · 20′" });
+    const box = (l: { x: number; y: number; w: number; h: number }) => ({ x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 });
+    for (const [i, p] of s.labels.entries()) for (const q of s.labels.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.text} / ${q.text}`).toBe(false);
+  });
+  it("zoomed out: a downspout's length never costs a gutter its own", () => {
+    const lens = (d: Drawing) => scene(d, {}, 0.5).labels.filter((l) => l.id.startsWith("len:")).length;
+    expect(lens(house)).toBe(lens({ ...house, downspouts: [] }));
+  });
+  it("on paper, in the client's words; rules not named — the number alone, no length guessed", () => {
+    const words = (rules?: GutterRulesOverride) => blueprint(house, tFor("en"), { rough: false, ...(rules ? { rules } : {}) }).items.flatMap((x) => (x.t === "x" ? [x.s] : []));
+    for (const w of ["D1 · 10′", "D2 · 20′", "D3 · 30′", "D4 · 10′", "D5 · 20′"]) expect(words({})).toContain(w);
+    expect(words({})).toContain("O1");
+    expect(words()).toContain("D5");
+    expect(words().some((w) => /^D\d ·/.test(w))).toBe(false);
+  });
+});

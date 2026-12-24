@@ -2,7 +2,7 @@
  * e2e 5149 (10 ft of downspout a storey, the founder 23.12: «В смете считай 10 фит даунспота на этаж»). Every view.
  * A house 40 × 30 of one storey with 4 downspouts bent on site: the plate says 40′ (it was 50); the window — «В смету: 10 ft», a typed
  * 14 ft — 20; the review — 40′ on the right, 10′ each; a typed
- * 14 ft — «20′ · длина 14′». From the 1st storey «Onto lower roof» is not offered; one drawn so is said in «Проверка чертежа», its row opens the downspout.
+ * 14 ft — «20′ · длина 14′». On the canvas each downspout says its length, «D1 · 10′». From the 1st storey «Onto lower roof» is not offered; one drawn so is said in «Проверка чертежа», its row opens the downspout.
  * The same drawing with a SIGNED estimate of version 15: all as it was then — the card's bigger sum, 46′ in the review, 50′ on the canvas's
  * plate, no «В смету» in the window.
  */
@@ -35,6 +35,8 @@ exports.run = async (h) => {
     const ok = await p.waitForFunction(([i, s]) => [...document.querySelectorAll(`[data-testid="${i}"]`)].some((e) => e.getClientRects().length && new RegExp(s).test((e.textContent || "").replace(/\u00a0/g, " "))), [id, re], { timeout: 6000 }).then(() => true, () => false);
     h.expect(ok, `${what} (${JSON.stringify(await tid(id).allInnerTexts())})`);
   };
+
+  const dsWords = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]')].filter((e) => e.getClientRects().length).map((e) => (e.textContent || "").replace(/\u00a0/g, " ").trim()));
 
   // the review: what is ordered on the right, each one's length with the bends in its row
   await h.go(`/module/gutters/view?m=${M}`);
@@ -71,11 +73,16 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await says("draw-summary", "140′.*50′", "the plate of a signed older estimate: 50′, as then");
+  h.expect(!(await dsWords()).some((w) => /^D\d · \d/.test(w)), "…and no length beside its downspouts: its feet were counted by another rule");
   await signed(null);
 
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await says("draw-summary", "140′.*40′", "the plate: 40′ of downspout");
+  // the founder 23.12: «даунспоты должны быть туда подписаны длиной» — each says its own feet; together they are the plate's 40′
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]')].filter((e) => /10′/.test(e.textContent || "")).length >= 4, null, { timeout: 6000 });
+  h.expect(JSON.stringify((await dsWords()).map((w) => w.split(" · ").slice(0, 2).join(" · ")).sort()) === JSON.stringify([1, 2, 3, 4].map((n) => `D${n} · 10′`)), `every downspout says its length (${await dsWords()})`);
+  await h.shot("canvas-lengths");
 
   const mark = await p.getByTestId("draw-svg").first().locator(`[id="mark-${M}-d0"]`).first().boundingBox();
   await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);

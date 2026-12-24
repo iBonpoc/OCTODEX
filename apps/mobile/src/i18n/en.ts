@@ -3972,6 +3972,7 @@ export const en: Dict = {
   "mod.page.groupSettings": "Settings",
   "mod.gutters.story": "st {n}",
   "mod.gutters.ds": "D{n}",
+  "mod.gutters.dsLen": "D{n} · {len}",
   "mod.gutters.runLen": "#{n} · {len}",
   "mod.gutters.draw.cornerOut": "outside",
   "mod.gutters.draw.cornerIn": "inside",
