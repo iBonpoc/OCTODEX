@@ -22693,8 +22693,9 @@ select tst.ok((select (i.due_date = (now() at time zone 'America/Los_Angeles')::
 select tst.ok((select status from public.email_outbox where change_order_id = tst.co_id('599', 'a1')) = 'skipped_no_email',
               'T599 no email: the letter skipped_no_email, the approval stays');
 rollback;
--- T600 (Р2 + Ф5): a job of its own lines (no estimate), the final paid in full: the new invoice «Change order #1» (no
+-- T600 (Р2 + Ф5): a job of its own lines (no estimate), the final paid in full: the new invoice «Extra work #1» (no
 -- estimate number), the outbox row without an estimate; the office sees the row, a tech does not (as the signed copy).
+-- (#5161: titled «Change order #1» since 20261226260000)
 begin;
 select tst.co_fix('600', false, 100000);
 select tst.co_inv('600', 'final', 100000, 100000);
@@ -29056,7 +29057,9 @@ select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$
 reset role; reset request.jwt.claim.sub;
 select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,f)', 'T798 …nothing changed');
 select tst.ok(not has_function_privilege('anon', 'public.credit_note_pay_back(uuid,boolean)', 'execute'), 'T798 anon has no such door');
+set session_replication_role = replica;
 update public.companies set closed_at = now() where id = tst.co_id('798', '01');
+set session_replication_role = origin;
 select tst.co_as('798', '12'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 a closed company: refused');
 reset role; reset request.jwt.claim.sub;
@@ -29071,6 +29074,9 @@ select tst.co_as('798', '12'); set role authenticated;
 select tst.cn_approve('798', 'a1', -30000) ->> 'credit_note_id' as t798_cn \gset
 select public.change_order_save(tst.co_id('798', 'a2'), tst.co_id('798', '31'), tst.co_doc(tst.co_line('b', '1', -10000)), 'Took off more', -10000);
 select public.send_change_order(tst.co_id('798', 'a2')) ->> 'token' as t798_tok \gset
+select tst.co_as('798', '11');
+select public.credit_note_refund(:'t798_cn', tst.cn_pay(:'t798_f'), 5000, 'x', 'key-t798-0003');
+select tst.co_as('798', '12');
 -- a plus after the paid final: its own invoice of $300.00, in the job's sum
 select tst.cn_approve('798', 'a3', 30000);
 reset role;
@@ -29082,16 +29088,15 @@ grant execute on function tst.t798p(text) to anon;
 select billed_invoice_id as t798_i from public.change_orders where id = tst.co_id('798', 'a3') \gset
 select tst.ok((select title from public.invoices where id = :'t798_i') like 'Change order #3 to estimate %', 'T798 the change order''s own invoice is titled as the document');
 set role anon;
-select tst.ok(tst.t798p(:'t798_tok') = '(30000,0,0,0,0,false)', 'T798 the earlier note $300.00 waits');
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,0,0,false)', 'T798 the earlier note $300.00: $50.00 handed over, the rest waits');
 reset role;
 insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
-  (tst.co_id('798', 'b1'), tst.co_id('798', '01'), tst.co_id('798', '21'), tst.co_id('798', '31'), 'standalone', 'sent', 4000, 4000, now());
+  (tst.co_id('798', 'b1'), tst.co_id('798', '01'), tst.co_id('798', '21'), null, 'standalone', 'sent', 4000, 4000, now());
 select tst.co_as('798', '11'); set role authenticated;
 select public.credit_note_apply(:'t798_cn', :'t798_i', 15000);
 select public.credit_note_apply(:'t798_cn', tst.co_id('798', 'b1'), 4000);
-select public.credit_note_refund(:'t798_cn', tst.cn_pay(:'t798_f'), 5000, 'x', 'key-t798-0003');
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,19000,4000,false)', 'T798 $50.00 handed over; $190.00 credited, of it $40.00 to an invoice outside the job''s sum');
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,19000,4000,false)', 'T798 $190.00 credited, of it $40.00 to an invoice outside the job''s sum');
 reset role;
 select tst.co_as('798', '11'); set role authenticated;
 select tst.ok((public.credit_note_auto(:'t798_cn', true) ->> 'applied_cents') = '6000', 'T798 «to the next invoice»: the open one takes the rest');
