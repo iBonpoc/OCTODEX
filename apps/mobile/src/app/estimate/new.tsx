@@ -10,7 +10,7 @@ import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } f
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -24,6 +24,7 @@ import { swipes } from "@/features/estimate/swipeState";
 import { SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
 import { OptionsCard } from "@/features/estimate/OptionsCard";
 import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
+import { ownProfit } from "@/features/estimate/ownProfit";
 import { allOptionalFor, totalsRows } from "@/features/estimate/totalsRows";
 import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
@@ -958,7 +959,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   /** #5146: «Далее» in the last field to fill of a line that line opened — the next one */
   latest.current.toNextProblem = (id: string) => goProblem(queue.filter((x) => x.lineId !== id));
-  const totalRows = totalsRows({ totals, allOptional, own: seeCosts && !clientScreen, costKnown: costComplete(option) });
+  const ifAllRows = totalsRows({ totals, allOptional }).filter((r) => r.key === "ifAll");
+  // «Только для вас» (#5146): counted only for who sees costs, never on «Экран для клиента»; the sections as they are shown (`layoutOpt`)
+  const own = ownProfit({ option: layoutOpt, settings: counted.settings, show: seeCosts && !clientScreen, title: secTitle, loose: t("est.sec.loose") });
   const toggleClientScreen = (on: boolean) => {
     setClientScreen(on);
     toast.show(t(on ? "est.client.onToast" : "est.client.offToast"));
@@ -1898,9 +1901,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               note={<>{totalNote("deposit")}{typedNote("deposit")}</>}
             />
             {/* from 820 (no panel): «если клиент включит всё на выбор» and «Только для вас» here; a phone has them in the panel's «Итого ˅» */}
-            {totalRows.client.some((r) => r.key === "ifAll") || totalRows.own.length ? (
+            {ifAllRows.length || own ? (
               <View style={{ padding: space[4] }}>
-                <TotalsBreakdown client={totalRows.client.filter((r) => r.key === "ifAll")} own={totalRows.own} testID="est-card-breakdown" />
+                <TotalsBreakdown client={ifAllRows} own={own} testID="est-card-breakdown" />
               </View>
             ) : null}
           </ListGroup>
