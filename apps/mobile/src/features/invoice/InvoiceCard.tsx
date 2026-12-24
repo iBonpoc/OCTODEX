@@ -151,7 +151,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const noPrice = hidesPrices(store.role) || !!inv.amountHidden;
   const showParts = !noPrice && hasChangeOrderParts(parts);
   // #5161: a final is the rest of the job — the invoices before it and the credit, so the rows add up to this invoice (as its PDF, #5140).
-  // Whoever does not read the credit notes (the tech) keeps the parts alone: his rows would not add up
+  // Whoever does not read the job's money (sales on another's deal) keeps the parts alone: his rows would not add up
   const less = job && showParts && seesJobMoney(db, store.role, job.id) ? finalLess(db, inv, job) : null;
   const hasLess = !!less?.adds && (less.prior.length > 0 || less.creditCents > 0);
   const changes = invoiceChanges(db, inv);

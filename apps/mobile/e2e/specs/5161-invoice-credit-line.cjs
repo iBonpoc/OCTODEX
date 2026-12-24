@@ -2,7 +2,7 @@
  * e2e 5161 — after a credit note the sums add up (spec 82 §15.9а, #5161), every view, by testID. The job $3,300.00 (the estimate $3,800.00,
  * change order №1 −$500.00), invoiced $3,000.00, the credit note $500.00, the final $800.00:
  * - the invoice's screen: the parts, «Минус INV-…» −$3,000.00 (opens that invoice), «Переплата клиента» +$500.00 — together $800.00;
- * - the tech does not read the credit notes: the parts alone;
+ * - the tech sees no sums of the job: neither the parts nor the credit (#5146);
  * - the client's page (/p/): under the job's sum «Credit issued» +$500.00 — $3,800.00, as the invoices below.
  */
 const { waited } = require("../sheet.cjs");
@@ -66,9 +66,9 @@ exports.run = async (h) => {
   h.expect(cents(await tid("portal-part-total").innerText()) + cents(line) === 380000, "/p/: the job's sum + the credit = the invoices $3,800.00");
   h.expect(cents(await tid("portal-part-invoiced").innerText()) === 380000, "/p/: and it is said");
 
-  // the tech: no credit notes for him — the parts alone, as before
+  // the tech sees no sums of the job (#5146): neither the parts nor the credit
   await h.seed("octo.role.v1", "tech");
   await h.go("/invoice/e2e-fin");
-  await tid("invoice-parts").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("invoice-credit").count()) + (await p.getByTestId("invoice-less-e2e-p1").count()) === 0, "the tech: the parts alone");
+  h.expect(await waited(p.getByText("INV-0902").locator("visible=true").first().waitFor({ timeout: 8000 })), "the tech opens the invoice");
+  for (const id of ["invoice-parts", "invoice-credit", "invoice-less-e2e-p1", "invoice-parts-total"]) h.expect((await p.getByTestId(id).count()) === 0, `the tech: no ${id}`);
 };
