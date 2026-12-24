@@ -21,7 +21,7 @@ describe("unit:orderChangeWords5161", () => {
     expect(OLD.en.test("Extra work #1") && OLD.es.test("Trabajo adicional n.º 1")).toBe(true);
     expect(OLD.ru.test("Изменение заказа №1")).toBe(false);
   });
-  it("the office's list and the client's page and paper say the same name", () => {
+  it("С1 the office's list and the client's page and paper say the same name", () => {
     expect([ru["chg.row"], ru["inv.parts.co"], ru["rec.kind.co"], ru["chg.p.title"]]).toEqual(["Изменение заказа №{n}", "Изменение заказа №{n}", "Изменение заказа", "Изменение заказа"]);
     expect([en["chg.row"], en["inv.parts.co"], en["rec.kind.co"], en["chg.p.title"]]).toEqual(["Change order #{n}", "Change order #{n}", "Change order", "Change order"]);
     expect([es["chg.row"], es["inv.parts.co"], es["rec.kind.co"], es["chg.p.title"]]).toEqual(["Orden de cambio n.º {n}", "Orden de cambio n.º {n}", "Orden de cambio", "Orden de cambio"]);
