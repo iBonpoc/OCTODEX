@@ -76,7 +76,10 @@ export const fitBoxWidth = (m: FitMeasure, nat: number): number | undefined => (
 /** the room the box had, read only for the width it was laid out at (`box`): a room measured for another width (the box while
  *  re-measuring) would shrink the new words into the old box for a frame — unknown instead (scale 1, the box clips) */
 export type FitRoom = { box: number | undefined; w: number };
-export const roomFor = (r: FitRoom, box: number | undefined): number => (r.box === box ? r.w : 0);
+export const roomFor = (r: FitRoom, box: number | undefined): number => (r.box === box || cramped(r, box) ? r.w : 0);
+/** #5212: a box laid out narrower than it asked for IS the line's room, whatever it asks for next, as long as that is no less —
+ *  its width does not change then, so no new `onLayout` comes («Сентябрь» picked next to «Сегодня» stayed cut under «⌄») */
+const cramped = (r: FitRoom, box: number | undefined): boolean => r.box !== undefined && box !== undefined && r.w < r.box - 0.5 && box >= r.w;
 
 /** where the header is folded (pt of scroll); an editor never folds */
 export function foldEnd(kind: HeaderKind): number {
