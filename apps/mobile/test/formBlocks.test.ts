@@ -12,7 +12,7 @@ const SRC = join(__dirname, "..", "src");
 const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
 
 describe("DS §11 п.17: no emptiness on top — a block is `rhythm.blockGap` below the title or the block above it", () => {
-  it("the form column's gap + the block's own top = rhythm.blockGap (20)", () => {
+  it("the form column's gap + the block's own top = rhythm.blockGap", () => {
     expect(FORM_COLUMN_GAP + BLOCK_TOP).toBe(rhythm.blockGap);
     expect(BLOCK_TOP).toBeGreaterThanOrEqual(0);
     // PR А2: the editor's column (EditorScreen, «Новый лид», the client) has its own gap — the block makes up the rest
@@ -21,7 +21,7 @@ describe("DS §11 п.17: no emptiness on top — a block is `rhythm.blockGap` be
   it("the form column and the block take these numbers, not their own", () => {
     const s = read("ui/surfaces.tsx");
     expect(s).toMatch(/gap: FORM_COLUMN_GAP \}\}/);
-    expect(s).toMatch(/marginTop: block \? blockTop\(columnGap\) :/);
+    expect(s).toMatch(/marginTop: block \? blockTop\(columnGap\) \+ FIELD_ROOM :/);
     const ed = read("ui/templates/EditorScreen.tsx");
     expect(ed).toMatch(/<ColumnGapCtx\.Provider value=\{EDITOR_COLUMN_GAP\}>/);
     expect(ed).toMatch(/gap: EDITOR_COLUMN_GAP \}\}/);
