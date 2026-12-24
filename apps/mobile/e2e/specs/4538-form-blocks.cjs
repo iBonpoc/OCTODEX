@@ -1,13 +1,13 @@
 /**
  * e2e 4538 — forms in blocks, no emptiness on top (DS §11 п.17, founder 13–14.12, «да» 16.12 — вариант А; #4358 PR А1). Every view.
  * «Сметы и оплата» and «Позиция каталога»:
- * - the first block stands right under the screen's title (rhythm.blockGap 20 + the title block's own 4), blocks are 20 apart;
+ * - the first block stands right under the screen's title (rhythm.blockGap + the title block's own 4), blocks are rhythm.blockGap apart;
  * - the screen's hint is in «?» by the title, not a paragraph over the first block;
  * - a field in a block keeps its own frame of the field's height with the label inside (#4728, founder 19.12 #4729; was #4358: no
  *   frame, the caption over the value); a wrong field — its frame is «bad».
  * Finds things by testID; waits on what it checks.
  */
-const GAP = 20; // rhythm.blockGap
+const GAP = 21; // rhythm.blockGap + the room of a field's raised label (#5113)
 const TITLE_OWN = 4; // the big title block's own bottom (surfaces.tsx HeaderBig)
 
 exports.run = async (h) => {
