@@ -27,8 +27,9 @@ export function pillLook(selected: boolean, today: boolean): { fill: "surf"; edg
   return { fill: "surf", edge: selected ? "acc" : "transparent", num: selected ? "ink" : today ? "accText" : "ink", head: selected ? "ink" : "mut", bold: selected || today };
 }
 
-/** the dot under a pill's number: nothing in the day — none; a visit with nobody on it — warn; else muted (on the picked one — accText) */
+/** the mark under a pill's number: nothing in the day — none; a visit with nobody on it — `warn` (drawn as the warning icon, not by
+ *  colour alone, #5205; the picked day too); else a dot, muted (on the picked one — accText) */
 export function pillDot(load: DayLoad | undefined, selected: boolean): "none" | "accText" | "warn" | "mut" {
   if (!load?.n) return "none";
-  return selected ? "accText" : load.unassigned ? "warn" : "mut";
+  return load.unassigned ? "warn" : selected ? "accText" : "mut";
 }
