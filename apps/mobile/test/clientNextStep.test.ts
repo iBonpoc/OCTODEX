@@ -1,7 +1,7 @@
 /** The client card's one main button — the next step along the chain (redesign 20.11.2026, features/client/nextStep.ts). */
 import { describe, expect, it } from "vitest";
 import type { Estimate, Invoice, Job } from "../src/data/types";
-import { clientCurrent, clientMainStep, clientNextStep } from "../src/features/client/nextStep";
+import { billTripOf, clientCurrent, clientMainStep, clientNextStep } from "../src/features/client/nextStep";
 
 const est = (id: string, status: Estimate["status"], o: Partial<Estimate> = {}): Estimate =>
   ({ id, status, customerId: "c", propertyId: "p", title: id, totalCents: 100_000, ...o }) as Estimate;
@@ -53,4 +53,18 @@ describe("#5305 №4: today's visit of the billed job is not done", () => {
   it("«Выезжаю» stands instead of «Выставить остаток», as on the job's card", () =>
     expect(clientMainStep({ role: "director", state: "active", step: bill, now: null, billTrip: { visitId: "v1", go: true } })).toEqual({ kind: "trip", visitId: "v1", go: true }));
   it("no such visit — the bill step", () => expect(clientMainStep({ role: "director", state: "active", step: bill, now: null })).toBe(bill));
+});
+
+describe("#5305 №4: which visit counts", () => {
+  const step = { kind: "bill", estimate: est("e1", "approved"), job: job("j1", { estimateId: "e1" }), toInvoiceCents: 100, href: "/job/j1?tab=money" } as const;
+  const v = (over: object) => ({ id: "v1", jobId: "j1", start: "2026-12-24T17:00:00Z", step: "scheduled", techId: "me", ...over });
+  const of = (x: ReturnType<typeof v>, days = 0) => billTripOf([x], step, "me", () => days);
+  it("today's, mine, not done — it counts", () => expect(of(v({}))).toEqual({ visitId: "v1", go: true }));
+  it("tomorrow's, another's, another job's, closed or done — «Выставить остаток» stays", () => {
+    expect(of(v({}), 1)).toBeUndefined();
+    expect(of(v({ techId: "other" }))).toBeUndefined();
+    expect(of(v({ jobId: "j2" }))).toBeUndefined();
+    expect(of(v({ closed: true }))).toBeUndefined();
+    expect(of(v({ step: "done" }))).toBeUndefined();
+  });
 });

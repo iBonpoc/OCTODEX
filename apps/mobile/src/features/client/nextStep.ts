@@ -11,6 +11,7 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
+import { isAssigned, isOpenVisit } from "@/features/schedule";
 import { contractInvoices, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
@@ -369,6 +370,13 @@ export function jobChain(job: Job, estimate: Estimate | undefined, invoices: Inv
 
 /** «Выезжаю» on the client card only for a visit of TODAY not started; tomorrow's, or one already on the way, is «Открыть выезд» (#4863 crm Б1) */
 export const tripGo = (v: { step: string }, dayOffset: number): boolean => dayOffset === 0 && v.step === "scheduled";
+
+/** #5305 №4: the billed job's visit of today, this person on it, not done — the job's card says «Выезжаю» then; `daysAhead` — the visit's day from today */
+export function billTripOf<V extends { id: string; jobId?: string; start: string; step: string; closed?: boolean; techId: string | null; assigneeIds?: string[] }>(visits: V[], step: NextStep | null, me: string | null | undefined, daysAhead: (v: V) => number): { visitId: string; go: boolean } | undefined {
+  if (step?.kind !== "bill") return undefined;
+  const v = visits.find((x) => x.jobId === step.job.id && isAssigned(x, me) && isOpenVisit(x as never) && daysAhead(x) === 0);
+  return v ? { visitId: v.id, go: tripGo(v, 0) } : undefined;
+}
 
 /** the debt hint over the bar (#4863 design): the news is the sign («Просрочен N дн») in its tone, the last reminder the quiet rest */
 export function payHintOf(sign: { key: string; params?: Record<string, string | number>; tone: string } | undefined, reminderDaysAgo: number | undefined) {
