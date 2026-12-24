@@ -60,6 +60,20 @@ export const REJECT_REASONS = {
   // #3162 (migration 20261117710000): a client who owes is not made inactive — the move the server refused (the phone thought he
   // owed nothing: an invoice came from another phone meanwhile); the client is back «Активный», the card says why
   client_owes: "clients.rej.owes",
+  // #4841 (migration 20261226150000, move_lead_client): the lead stays where the server has it; lead_client_changed — also what an old phone
+  // still writes for the client the lead has left
+  lead_client_changed: "leadMove.rej.changed",
+  lead_client_made_here: "leadMove.rej.madeHere",
+  lead_is_won: "leadMove.rej.won",
+  lead_estimate_sent: "leadMove.rej.sent",
+  lead_has_job: "leadMove.rej.job",
+  lead_visit_started: "leadMove.rej.visit",
+  lead_visit_office: "leadMove.rej.visitOffice",
+  lead_estimate_other_client: "leadMove.rej.otherClient",
+  lead_estimate_not_yours: "leadMove.rej.notYours",
+  lead_unlink_has_work: "leadMove.rej.unlinkWork",
+  lead_unlink_trash: "leadMove.rej.unlinkTrash",
+  lead_client_no_service: "leadMove.rej.noService",
   // spec 37 (migration 20261110090000): purchase orders
   po_receiving: "po.rej.receiving",
   po_cancelled: "po.rej.cancelled",
@@ -156,7 +170,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
   // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»
   const changed = op.k === "estimate.save" && hint === "row_version_conflict";
-  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted")) {
+  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted" || reason === "lead_client_changed")) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
@@ -182,6 +196,10 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   if (op.k === "lead.people" && hint === "row_version_conflict") return { ...base, what: "change", href: `/lead/${op.id}`, labelKey: "client.rej.changedMeanwhileLead", reason: "lead_changed_meanwhile" };
   // #795 PR-3: another phone changed the job (its tax, type, tags, category) first — a card on the job, never a silent loss
   if ((op.k === "job.update" || op.k === "job.tags" || op.k === "job.category") && hint === "row_version_conflict") return { ...base, what: "job", href: `/job/${op.id}`, labelKey: "job.rej.changedMeanwhile", reason: "job_changed_meanwhile" };
+  // #4841: the move the server refused — the lead, its draft and visit are back at the first client: the card says why
+  if (op.k === "lead.move") return { ...base, what: "change", href: `/lead/${op.leadId}`, labelKey: "leadMove.rej.title", ...(reason ? { reason } : {}) };
+  // …and what this phone still wrote for the client the lead has left (a booking, an inspection)
+  if (reason === "lead_client_changed" && "leadId" in op && op.leadId) return { ...base, what: "change", href: `/lead/${op.leadId}`, reason };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
@@ -242,7 +260,7 @@ export function changeHref(op: Op): string {
     case "lead.update": case "lead.people": return `/lead/${op.id}`;
     // a record that was never made on the server cannot open: the place it was made from (review №3)
     case "lead.add": return "/leads";
-    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect": case "lead.link":
+    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect": case "lead.link": case "lead.move":
     case "lead.reply": case "lead.touch": case "lead.close": case "lead.reopen": case "lead.assign": case "lead.cost": case "lead.contactSave": return `/lead/${op.leadId}`;
     case "job.create": return `/client/${op.customerId}`;
     case "customer.create": return "/clients";

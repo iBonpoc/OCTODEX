@@ -85,7 +85,7 @@ exports.run = async (h) => {
 
   // client signs on the tech's phone: «Завершить» turns the body to the pad (DS)
   await visitStep(p, "finish");
-  const pad = p.getByLabel(/расписывается/i).last();
+  const pad = p.getByTestId("signature-pad").locator("visible=true").first();
   await pad.scrollIntoViewIfNeeded();
   await p.waitForTimeout(250);
   const bb = await pad.boundingBox();

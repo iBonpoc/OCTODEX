@@ -1,4 +1,5 @@
 const { atMinute, dayKey, todayKey } = require("../companyTime.cjs");
+const { settle } = require("../settle.cjs");
 /** Plan: Day / Week / Month; arrows and «Сегодня»; tap a month day → Day; tech sees only own visits. */
 exports.run = async (h) => {
   const p = h.page;
@@ -56,6 +57,56 @@ exports.run = async (h) => {
   await p.waitForTimeout(300);
   h.expect(await p.getByText("Свободен").first().isVisible().catch(() => false) || todays.length > 0, "day view opened");
   await h.shot("plan-day");
+
+  // #5212: a root tab's title is ONE line (DS §12.12: smaller, then «…») — «Сегодня» in the same line neither breaks the month mid-word
+  // nor lets the icons after it cover its end.
+  const oneLine = async (when) => {
+    await p.getByTestId("plan-month-today").locator("visible=true").first().waitFor({ timeout: 3000 });
+    const read = () => p.getByTestId("screen-title").locator("visible=true").first().evaluate((box) => {
+      const text = [...box.querySelectorAll("*")].filter((e) => !e.closest('[aria-hidden="true"]') && !e.children.length && e.textContent.trim()).pop();
+      const cs = getComputedStyle(text);
+      return { text: text.textContent, cut: text.scrollWidth > text.clientWidth + 1, lines: Math.round(text.offsetHeight / parseFloat(cs.lineHeight)), over: Math.round(text.getBoundingClientRect().right - box.getBoundingClientRect().right) };
+    });
+    // the fit is measured over a frame or two: read after the layout has been quiet, a few times at most
+    let title;
+    for (let i = 0; i < 10; i++) {
+      await settle(p, { quietMs: 150, maxMs: 600 });
+      title = await read();
+      if (title.lines === 1 && title.over <= 1 && !title.cut) break;
+    }
+    h.expect(title.lines === 1 && title.over <= 1 && !title.cut, `the month in the header is one whole line, nothing over its end, ${when} (${JSON.stringify(title)})`);
+    // #5212: on the phone «Сегодня» is the calendar icon (the word took the month's room), a screen reader still says the word
+    const today = p.getByTestId("plan-month-today").locator("visible=true").first();
+    const said = await today.getAttribute("aria-label");
+    const words = (await today.innerText()).trim();
+    const phone = p.viewportSize().width < 820;
+    h.expect(phone ? words === "" && said === "Сегодня" : words === "Сегодня", `«Сегодня» ${phone ? "is an icon that says its word" : "is a word"} (${JSON.stringify({ words, said })})`);
+  };
+  await h.seed("octo.planMode.v1", "day");
+  await h.go("/plan");
+  // another day of the shown week: the words stay, «Сегодня» takes their room
+  const other = (await p.locator(`[data-testid^="plan-strip-"], [data-testid^="plan-day-"]`).locator("visible=true").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace(/^plan-(strip|day)-/, "")))).find((k) => /^\d{4}-\d\d-\d\d$/.test(k) && k !== today);
+  await p.locator(`[data-testid="plan-strip-${other}"], [data-testid="plan-day-${other}"]`).locator("visible=true").first().click();
+  await oneLine("another day of this week");
+  await h.shot("plan-title-other-day");
+  // another month from the picker, the longest name of the year: the words change while the room is already short
+  const titleDay = `${today.slice(0, 4)}-09-15`;
+  await p.getByTestId("plan-month-title").locator("visible=true").first().click();
+  const steps = 9 - Number(today.slice(5, 7));
+  for (let i = 0; i < Math.abs(steps); i++) await p.getByTestId(steps < 0 ? "plan-month-pick-prev" : "plan-month-pick-next").locator("visible=true").first().click();
+  await p.getByTestId(`plan-month-pick-${titleDay}`).locator("visible=true").first().click();
+  await oneLine("another month from the picker");
+  await h.shot("plan-title-other-month");
+  // another year: the title stays the month alone, the year stands in the date line over it
+  await p.getByTestId("plan-month-title").locator("visible=true").first().click();
+  for (let i = 0; i < 4; i++) await p.getByTestId("plan-month-pick-next").locator("visible=true").first().click();
+  const nextYear = Number(today.slice(0, 4)) + 1;
+  await p.getByTestId(`plan-month-pick-${nextYear}-01-15`).locator("visible=true").first().click();
+  await oneLine("a month of another year");
+  const header = (await p.getByTestId("screen-title").locator("visible=true").first().innerText()).trim();
+  h.expect(/^Январь/.test(header) && !header.includes(String(nextYear)), `the title is the month alone (${header})`);
+  h.expect(await p.getByText(`15 января ${nextYear}`).locator("visible=true").count() > 0, "the date line says the other year");
+  await h.shot("plan-title-other-year");
 
   // Tech: only own visits in the week.
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));

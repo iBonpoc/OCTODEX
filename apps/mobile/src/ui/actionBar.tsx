@@ -54,7 +54,9 @@ export interface CardBarMain {
  * at least `component.cardBar.h` high (a large system font grows a button, never cuts its words; the main step is ONE line — its words are short, test/cardMainLabels.test.ts — and takes two only with a large system font); the bar is `surf` with a hairline on top and the home bar's room under it.
  * The words come from the card (`features/card/mainAction` decides which); nothing here knows an object.
  */
-export function CardBar({ hint, side, main, testID }: {
+export function CardBar({ hint, side, main, testID, hintLines = 1 }: {
+  /** #5105: the visit's «address · since when» takes two lines; by default one — a taller bar covers more of the page (the signature pad) */
+  hintLines?: 1 | 2;
   /** `strong` — the words that carry the news, in the status tone 600 («Waiting 4 min»); `text` — the rest, `mut` («· first 15 min
    *  decide»); `icon` — what the words are about (a clock for time), else the tone's own icon */
   hint?: { strong?: string; text?: string; tone?: StatusName; icon?: IconKey };
@@ -90,7 +92,7 @@ export function CardBar({ hint, side, main, testID }: {
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[1] }}
         >
           {hintIcon ? <Icon name={hintIcon as IconKey} s={cb.hintIcon} color={hint.tone ? c.status[hint.tone].text : c.mut} /> : null}
-          <T v="caption" tone="mut" numberOfLines={1}>
+          <T v="caption" tone="mut" numberOfLines={hintLines} style={{ flexShrink: 1, textAlign: "center" }}>
             {hint.strong ? <T v="caption" w="semibold" tone={hint.tone ?? "ink"}>{hint.strong}</T> : null}
             {hint.strong && hint.text ? " · " : null}
             {hint.text}

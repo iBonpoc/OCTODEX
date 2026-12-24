@@ -108,6 +108,9 @@ export const paymentStatusShown: Record<string, boolean> = {
   voided: false,
 };
 export const paymentShown = (status: string): boolean => paymentStatusShown[status] === true;
+/** #5190: a payment whose day counts for «paid in full»: money that came, given back in full later or not (by a credit note the invoice stays
+ *  closed; given back otherwise it is not closed, and no day is asked). The server's list: portal_change_order `paid_at` */
+export const paymentDated = (status: string): boolean => paymentShown(status) || status === "refunded";
 
 const PAYMENT_METHODS: readonly PaymentMethod[] = ["card", "cash", "check", "zelle", "venmo", "cash_app", "paypal", "ach", "other"];
 /** payments.method → the app's method. tap_to_pay is a card; financing and a method this version does not know — «Other»

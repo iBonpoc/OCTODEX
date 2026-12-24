@@ -22,11 +22,11 @@ describe("AccessNote", () => {
     expect(held).toBe("Доступ. Ворота сбоку. Код откроется в день выезда");
     expect(held).not.toMatch(/4/);
   });
-  it("is drawn from tokens: the warn fill, the key, the label in capitals", () => {
+  it("is drawn from tokens: the warn fill, the key, the word not in capitals (#5105)", () => {
     const s = readFileSync(join(__dirname, "..", "src", "ui", "accessNote.tsx"), "utf8");
     expect(s).toMatch(/c\.status\.warn/);
     expect(s).toMatch(/name="key"/);
-    expect(s).toMatch(/textTransform: "uppercase"/);
+    expect(s).not.toMatch(/textTransform: "uppercase"/);
     expect(s).not.toMatch(/<Press\b/);
   });
 });
