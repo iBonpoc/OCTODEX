@@ -1,5 +1,5 @@
 /**
- * e2e 5146-tech-no-prices — the technician does not see the prices of positions (#5146, founder 24.12), every view, by testID:
+ * e2e 5360 — the technician does not see the prices of positions (#5146, founder 24.12), every view, by testID:
  * a job's lines, the price list, an estimate the office made (never «$0»: «Сумма скрыта», «—»); what he takes on the visit and an
  * estimate he made himself stay with their sums. The office sees everything as before.
  */
