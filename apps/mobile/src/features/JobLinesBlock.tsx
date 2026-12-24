@@ -14,7 +14,7 @@ import { useStore } from "@/data/store";
 import { uid } from "@/features/estimateDoc";
 import type { Job, JobLineItem, Role } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { jobClientExempt, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, rateOnSwitch, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
+import { jobClientExempt, jobPricesHidden, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, rateOnSwitch, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -52,7 +52,9 @@ export function JobLinesBlock({ job }: { job: Job }) {
   const foreign = foreignJob(db, job.id);
   const money = (cents: number) => cashOr(foreign, cents, money0);
   // #5146: the technician — what to do and how much of it, no price of a line
-  const noPrice = foreign || hidesPrices(store.role);
+  // (by the role, or by the lines: the server gave them without prices — a person made office before the first reload)
+  const hidden = jobPricesHidden(db, job.id);
+  const noPrice = foreign || hidden || hidesPrices(store.role);
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [orig, setOrig] = useState<Draft | null>(null);
@@ -62,7 +64,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
   useEffect(() => setRate(jobRateText(job)), [job.taxRateBps, job.taxRatePpm]);
   if (job.estimateId) return null;
   const lines = linesOf(db, job.id);
-  const editable = !foreign && linesEditable(job) && canEditJobMoney(store.role);
+  const editable = !foreign && !hidden && linesEditable(job) && canEditJobMoney(store.role);
   const exempt = jobClientExempt(db, job);
   const totals = totalOf(lines, job);
   // «Отменить» may be refused (an invoice went out meanwhile): then say why, nothing changes
@@ -151,7 +153,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
           </>)}
         </Card>
       ) : (
-        <T v="caption" tone="mut">{t("job5.lines.empty")}</T>
+        <T v="caption" tone="mut">{t(hidesPrices(store.role) ? "techPrice.noLines" : "job5.lines.empty")}</T>
       )}
       {editable && lines.length && exempt && !job.taxEnabled ? (
         <T v="caption" tone="mut">{t("job5.lines.exempt")}</T>

@@ -24,6 +24,31 @@ exports.run = async (h) => {
   await tid(line).scrollIntoViewIfNeeded();
   await h.shot("job");
 
+  // PR 2: as the server gives it to a technician — the line without its price (priceHidden, the sums empty). Never «$0»; the job's sum
+  // and what the visit takes are the job's own. Nobody changes such lines, the office's screen says no «$0.00» either
+  const db0 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const hid = JSON.parse(JSON.stringify(db0));
+  hid.db.jobLines = hid.db.jobLines.map((x) => (x.jobId === "j2" ? { ...x, unitPriceCents: 0, totalCents: 0, taxable: false, catalogItemId: undefined, priceHidden: true } : x));
+  hid.db.visits.find((v) => v.id === "v2").step = "signed";
+  await h.seed("octo.db.v5", hid);
+  await h.go("/job/j2");
+  const hl = await text(line);
+  h.expect(hl.trim().length > 2 && !hl.includes("$"), `the tech: a line the server gave without a price (${hl})`);
+  await h.go("/visit/v2");
+  h.expect(/\$[1-9]/.test(await text("visit-amount-due")), "the tech: hidden lines — the visit still takes its sum");
+  await h.seed("octo.role.v1", "director");
+  await h.go("/job/j2");
+  const ol = await text(line);
+  h.expect(ol.trim().length > 2 && !ol.includes("$"), `the office with lines not reloaded yet: no «$0.00» (${ol})`);
+  h.expect((await p.getByTestId("job-lines-add").count()) === 0 && (await p.getByTestId("job-lines-total").count()) === 0, "and no change or total of them");
+  // a job without lines: a word the technician understands
+  hid.db.jobLines = hid.db.jobLines.filter((x) => x.jobId !== "j2");
+  await h.seed("octo.db.v5", hid);
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/job/j2");
+  await p.getByText(/Офис не добавил позиций в эту работу/).locator("visible=true").first().waitFor({ timeout: 8000 });
+  await h.seed("octo.db.v5", db0);
+
   await h.go("/catalog");
   await seen("catalog-list");
   h.expect(!(await tid("catalog-list").innerText()).includes("$"), "the tech: no price in the price list");

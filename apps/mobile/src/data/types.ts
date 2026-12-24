@@ -242,6 +242,12 @@ export interface JobLineItem {
   unitPriceCents: number;
   taxable: boolean;
   totalCents: number;
+  /** #5146: the server gave this line without its price (a technician). The two sums above are then NOT $0: never shown, counted
+   *  or sent (features/jobLines.ts jobPricesHidden); the job's own sum is the server's */
+  priceHidden?: true;
+  /** with priceHidden: what «Наряд» takes from the catalog item, which is not given either */
+  unit?: string;
+  material?: true;
 }
 
 /** The company's list of job types (13 §3.4 п. 8, server: job_types): a preset (seedKey, translated in the app) or an
