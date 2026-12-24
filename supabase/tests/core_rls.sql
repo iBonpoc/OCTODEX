@@ -25607,8 +25607,8 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its seven keys');
+              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its eight keys');
 -- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
 select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
   'T4918 company_today is the company''s day');
@@ -27370,5 +27370,59 @@ select tst.ok((select count(*) = 2 and bool_and(x ->> 'paid_at' is not null) fro
               'T5139 the invoices paid in full keep theirs');
 rollback;
 \echo 'T5139 the day of payment of a partly credited invoice ok'
+
+-- ================================================================ T5190 (spec 82 §15.9а): the day of payment of an invoice closed by a credit; whose invoice it is
+begin;
+select tst.co_fix('790', true, 200000);
+select tst.co_inv('790', 'progress', 100000, 100000) as t5190_p \gset
+select tst.co_inv('790', 'final', 100000, 100000) as t5190_f \gset
+select tst.co_as('790', '12'); set role authenticated;
+select tst.cn_approve('790', 'a1', -30000) ->> 'credit_note_id' as t5190_cn \gset
+-- the plus goes to the client first (its page), then the office approves it: the final is paid — its own invoice of $300.00
+select public.change_order_save(tst.co_id('790', 'a2'), tst.co_id('790', '31'), tst.co_doc(tst.co_line('b', '1', 30000)), 'More', 30000);
+select public.send_change_order(tst.co_id('790', 'a2')) ->> 'token' as t5190_tok \gset
+select public.change_order_approve(tst.co_id('790', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('790', 'a2')), tst.co_ver(tst.co_id('790', 'a2')));
+reset role;
+select i.id as t5190_i, i.number as t5190_n from public.change_orders c join public.invoices i on i.id = c.billed_invoice_id where c.id = tst.co_id('790', 'a2') \gset
+-- $50.00 of money ten days ago, the rest — the credit today
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, received_at, idempotency_key) values
+  (tst.co_id('790', '01'), :'t5190_i', tst.co_id('790', '21'), 'cash', 5000, 'succeeded', now() - interval '10 days', 'k-t5190');
+select tst.co_as('790', '12'); set role authenticated;
+select public.credit_note_apply(:'t5190_cn', :'t5190_i', 25000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select paid_cents = 30000 and credited_cents = 25000 from public.invoices where id = :'t5190_i'), 'T5190 $50.00 of money and $250.00 of credit close the invoice');
+select tst.ok((select (x ->> 'paid_at')::timestamptz = (select max(a.created_at) from public.credit_applications a where a.invoice_id = :'t5190_i')
+                 from jsonb_array_elements(:'t5190_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5190_n'),
+              'T5190 its day of payment is the credit''s, not the money''s ten days before');
+select tst.ok((:'t5190_jt'::jsonb -> 'billed_separately') = 'true' and :'t5190_jt'::jsonb ->> 'billed_invoice_number' = :'t5190_n', 'T5190 a plus after the paid final — a separate invoice');
+-- the other way round: the credit twenty days ago, the money after it
+update public.credit_applications set created_at = now() - interval '20 days' where invoice_id = :'t5190_i';
+set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select (x ->> 'paid_at')::timestamptz = now() - interval '10 days' from jsonb_array_elements(:'t5190_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5190_n'),
+              'T5190 the credit first, the money after — the money''s day');
+-- the separate invoice voided: no number any more, separate still
+set session_replication_role = replica; update public.invoices set status = 'void', void_reason = 'wrong', voided_at = now() where id = :'t5190_i'; set session_replication_role = origin;
+set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((:'t5190_jt'::jsonb -> 'billed_separately') = 'true' and :'t5190_jt'::jsonb ->> 'billed_invoice_number' is null, 'T5190 voided since — separate all the same, with no number');
+rollback;
+begin;
+-- the plus the unpaid final takes: the final is named, nothing is separate
+select tst.co_fix('791', true, 200000);
+select tst.co_inv('791', 'final', 200000, 0) as t5190_f \gset
+select tst.co_as('791', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('791', 'a2'), tst.co_id('791', '31'), tst.co_doc(tst.co_line('b', '1', 30000)), 'More', 30000);
+select public.send_change_order(tst.co_id('791', 'a2')) ->> 'token' as t5190_tok \gset
+select public.change_order_approve(tst.co_id('791', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('791', 'a2')), tst.co_ver(tst.co_id('791', 'a2')));
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select billed_invoice_id = :'t5190_f' from public.change_orders where id = tst.co_id('791', 'a2')) and (:'t5190_jt'::jsonb -> 'billed_separately') = 'false',
+              'T5190 the final that grew by it is not a separate invoice');
+rollback;
+\echo 'T5190 the day of payment of an invoice closed by a credit ok'
 
 \echo 'ALL TESTS PASSED'

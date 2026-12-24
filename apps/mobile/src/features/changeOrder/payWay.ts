@@ -3,7 +3,7 @@
  * paid — with the final invoice (a minus: taken off it), a separate invoice, back to the client as credit (a minus beyond the
  * final: what the final can take off it, the rest as credit), or a minus taken off what is not billed yet.
  * Approved — what happened, never re-counted by today's invoices (a final paid later does not turn «with the final» into
- * «a separate invoice»): its credit memo; the invoice it made (`billedInvoiceId`); else the invoice paper's own rule
+ * «a separate invoice»): its credit memo; the invoice it went to (`billedInvoiceId`: its own, or the final); else the invoice paper's own rule
  * (`invoiceChanges`): the final paid in full before the approval — a plus went to a separate invoice (the server's, even while
  * this phone does not know its number), a minus to what is not billed yet; otherwise — the final. Waiting / a draft — what an
  * approval now would do (`approveChangeOrderCredit`, spec 82 §14.3 Ф4, Ф5, §15). Declined, $0, a closed job's waiting one —
@@ -54,7 +54,12 @@ export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes
   if (approved) {
     const cn = (d.creditNotes ?? []).find((n) => n.changeOrderId === co.id);
     if (cn) return way("credit", cn.number);
-    if (co.billedInvoiceId) return way("new", numberOf(co.billedInvoiceId));
+    // #5190: the server names the invoice it went to, the final it grew too — a separate one only when it is not the final (a void one,
+    // not among these invoices, was separate and stays so)
+    if (co.billedInvoiceId) {
+      const billed = d.invoices.find((i) => i.id === co.billedInvoiceId);
+      return way(billed && (billed.kind ?? "final") === "final" ? "final" : "new", billed?.number);
+    }
     // #5093: a minus approved offline past what is not paid — its credit note is on the way from the server: as credit, no number yet
     if ((missingCredit(d, job).of[co.id]?.noteCents ?? 0) > 0) return way("credit");
     // the final paid in full before the approval never changes (Ф5): a plus — a separate invoice, a minus — the unbilled part

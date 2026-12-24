@@ -50,6 +50,8 @@ export interface PortalJobTotalRaw {
   creditNotesCents: number;
   /** this change order's own invoice (Ф4/Ф5), its number */
   billedInvoiceNumber?: string;
+  /** #5190: it went to an invoice of its own (not the final), standing or voided since; absent — a server before that migration */
+  billedSeparately?: boolean;
   /** the company's day (YYYY-MM-DD): an invoice's «overdue» on an anonymous page is the company's, not the browser's */
   companyToday?: string;
 }
@@ -165,6 +167,7 @@ export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"
       invoices,
       creditNotesCents: whole(r.credit_notes_cents) ? r.credit_notes_cents : 0,
       billedInvoiceNumber: str(r.billed_invoice_number),
+      ...(r.billed_separately === true ? { billedSeparately: true } : {}),
       ...(typeof r.company_today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.company_today) ? { companyToday: r.company_today } : {}),
     },
   };
@@ -244,7 +247,8 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
 /** the demo's raw facts of the job total — what the server gives (#4918 PR В): the job's approved change orders, its contract
  *  invoices (a payment on its way by `pendingPayments`), its credit notes */
 function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): PortalJobTotalRaw {
-  const billed = co.billedInvoiceId ? db.invoices.find((i) => i.id === co.billedInvoiceId)?.number : undefined;
+  const own = co.billedInvoiceId ? db.invoices.find((i) => i.id === co.billedInvoiceId) : undefined;
+  const billed = own?.number;
   return {
     ...(co.seq !== undefined ? { thisSeq: co.seq } : {}),
     contractTotalCents: job.amountCents,
@@ -265,6 +269,7 @@ function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): Portal
     })),
     creditNotesCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map((n) => n.amountCents)),
     ...(billed ? { billedInvoiceNumber: billed } : {}),
+    ...(co.billedInvoiceId && (!own || (own.kind ?? "final") !== "final") ? { billedSeparately: true } : {}),
   };
 }
 

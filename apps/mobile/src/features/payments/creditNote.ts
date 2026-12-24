@@ -4,6 +4,7 @@
  * decides (public.credit_note_refund / credit_note_apply / credit_note_auto, migration 20261118020000; online only, never
  * queued); the demo's own notes follow the same rules here (the engine's creditRefundLimit / creditApplyLimit).
  */
+import { paidAtIn } from "@/features/invoicePaidAt";
 import { creditApplyLimit, creditNoteRemaining, creditRefundLimit, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import type { CreditApplication, CreditNote, Invoice, Payment } from "@/data/types";
 import { mayRefund, refundable } from "./refund";
@@ -110,7 +111,7 @@ export function applyCreditRefund(
 
 /** The demo's «Зачесть»: a sent invoice of the same client takes the credit (it pays like a payment), in parts. */
 export function applyCreditToInvoice(
-  db: { invoices: Invoice[]; creditNotes?: CreditNote[]; creditApplications?: CreditApplication[] },
+  db: { invoices: Invoice[]; payments?: Payment[]; creditNotes?: CreditNote[]; creditApplications?: CreditApplication[] },
   creditNoteId: string,
   invoiceId: string,
   amountCents: number,
@@ -127,10 +128,12 @@ export function applyCreditToInvoice(
   if (n.status !== "open") return { ok: false, error: "credit_note_closed" };
   const max = creditApplyLimit(creditLeft(n), invoiceOwes(inv));
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > max) return { ok: false, error: "credit_note_above_remaining" };
+  const creditApplications = [...(db.creditApplications ?? []), { id, creditNoteId: n.id, invoiceId: inv.id, amountCents, createdAt: at }];
+  const next = { ...inv, paidCents: sumCents([inv.paidCents, amountCents]), creditedCents: sumCents([inv.creditedCents ?? 0, amountCents]) };
   return {
     ok: true,
-    invoices: db.invoices.map((i) => (i.id === inv.id ? { ...i, paidCents: i.paidCents + amountCents, creditedCents: (i.creditedCents ?? 0) + amountCents } : i)),
+    invoices: db.invoices.map((i) => (i.id === inv.id ? { ...next, paidAt: paidAtIn({ payments: db.payments ?? [], creditApplications }, next) } : i)),
     creditNotes: (db.creditNotes ?? []).map((x) => (x.id === n.id ? sync(x, x.refundedCents, sumCents([x.appliedCents, amountCents])) : x)),
-    creditApplications: [...(db.creditApplications ?? []), { id, creditNoteId: n.id, invoiceId: inv.id, amountCents, createdAt: at }],
+    creditApplications,
   };
 }

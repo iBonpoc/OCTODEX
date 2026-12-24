@@ -30,14 +30,15 @@ export const hasChangeOrderParts = (parts: readonly ContractPart[]) => parts.som
 export const showsContractParts = (d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "id" | "kind">) =>
   (inv.kind === undefined || inv.kind === "final" || inv.kind === "progress") &&
   // the invoice a change order made for itself (Ф4/Ф5, a `progress` on the server) is that change order's, not the job's sum
-  !(d.changeOrders ?? []).some((c) => c.billedInvoiceId === inv.id);
+  // — never the final it grew, which the server names the same way (#5190)
+  !(inv.kind === "progress" && (d.changeOrders ?? []).some((c) => c.billedInvoiceId === inv.id));
 
 export type InvoiceChange = { id: ID; seq?: number; number?: string; cents: number; approvedAt: string };
 
 /**
  * #3852 (spec 82 §14.3 Ф3): the change orders that changed THIS invoice after it went to the client — an unpaid final grows
  * (or shrinks) by an approved change order under the same number. Not a change: a change order approved before the invoice
- * was sent (its sum was already in it), one that made its own invoice (`billedInvoiceId` — Ф4/Ф5), an invoice not counted
+ * was sent (its sum was already in it), one billed by another invoice (`billedInvoiceId` — Ф4/Ф5), an invoice not counted
  * from the job's sum. Oldest first. Pure: test/contractParts.test.ts.
  */
 export function invoiceChanges(d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "id" | "jobId" | "kind" | "sentAt" | "paidAt">): InvoiceChange[] {
@@ -47,7 +48,7 @@ export function invoiceChanges(d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "
   // the phone does not know it yet (an approval on this phone: `billedInvoiceId` is the server's)
   const paid = inv.paidAt ? Date.parse(inv.paidAt) : Infinity;
   return (d.changeOrders ?? [])
-    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !c.billedInvoiceId && !!c.approvedAt && Date.parse(c.approvedAt) > sent && Date.parse(c.approvedAt) < paid && c.amountCents !== 0)
+    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !!c.approvedAt && Date.parse(c.approvedAt) > sent && (c.billedInvoiceId ? c.billedInvoiceId === inv.id : Date.parse(c.approvedAt) < paid) && c.amountCents !== 0)
     .sort((a, b) => a.approvedAt!.localeCompare(b.approvedAt!) || (a.seq ?? Infinity) - (b.seq ?? Infinity))
     .map((c) => ({ id: c.id, seq: c.seq, number: c.number, cents: c.amountCents, approvedAt: c.approvedAt! }));
 }

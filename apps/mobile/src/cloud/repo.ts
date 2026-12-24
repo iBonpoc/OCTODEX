@@ -2,13 +2,14 @@
  * Read the company's data from the OCTODEX database and map it to the app's view model (src/data/types.ts).
  * Tables follow docs/04-domain-model.md v0.3.1 (supabase/migrations). RLS decides what each role sees.
  */
+import { invoicePaidAt } from "@/features/invoicePaidAt";
 import { estimateSavedAt } from "@/features/estimateTax";
 import { normalizeDoc } from "@/features/estimateDoc";
 import { companyFromDb } from "./companyMap";
 import { checklistOf, isMissingTable, itemsByVisit, photoMinsFromDb, templateFromDb, visitSettingsFromDb } from "./checklistMap";
 import { companyModulesFromRows, loadModuleData, withoutTerm } from "@/modules/registry";
 import { planFromRow } from "@/data/plan";
-import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
+import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentDated, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
 import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
 import type { DbRole } from "./auth";
@@ -728,7 +729,17 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   });
 
   const lastPayment = new Map<string, Row>();
-  for (const p of payments) if (p.invoice_id && paymentShown(s(p.status))) lastPayment.set(s(p.invoice_id), p);
+  // #5190: the last by the TIME it came (the rows come by their id); the day of «paid in full» — of the money and the credit (`invoicePaidAt`)
+  const moneyAt = new Map<string, string[]>();
+  for (const p of payments) {
+    const inv = p.invoice_id ? s(p.invoice_id) : "";
+    if (!inv) continue;
+    if (paymentDated(s(p.status))) (moneyAt.get(inv) ?? moneyAt.set(inv, []).get(inv)!).push(s(p.received_at));
+    const last = lastPayment.get(inv);
+    if (paymentShown(s(p.status)) && (!last || Date.parse(s(p.received_at)) >= Date.parse(s(last.received_at)))) lastPayment.set(inv, p);
+  }
+  const creditsOf = new Map<string, CreditApplication[]>();
+  for (const a of caRows.map(creditApplicationFromRow)) (creditsOf.get(a.invoiceId) ?? creditsOf.set(a.invoiceId, []).get(a.invoiceId)!).push(a);
   const toInvoice = (i: Row): Invoice => ({
       id: s(i.id),
       customerId: s(i.customer_id),
@@ -738,7 +749,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       ...(n(i.credited_cents) > 0 ? { creditedCents: n(i.credited_cents) } : {}),
       // no due date = due on receipt: from the day it was sent
       dueDate: s(i.due_date) || s(i.sent_at) || s(i.created_at),
-      paidAt: n(i.paid_cents) >= n(i.total_cents) && lastPayment.get(s(i.id)) ? s(lastPayment.get(s(i.id))?.received_at) : undefined,
+      paidAt: invoicePaidAt({ totalCents: n(i.total_cents), paidCents: n(i.paid_cents), creditedCents: n(i.credited_cents) }, moneyAt.get(s(i.id)) ?? [], creditsOf.get(s(i.id)) ?? []),
       method: lastPayment.has(s(i.id)) ? paymentMethodFromDb(s(lastPayment.get(s(i.id))?.method)) : undefined,
       // the exact kind (review of #865 З3): a standalone / recurring invoice of a job is outside its contract, as on the server
       kind: i.kind === "deposit" || i.kind === "progress" || i.kind === "standalone" || i.kind === "recurring" ? i.kind : "final",
