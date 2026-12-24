@@ -52,7 +52,7 @@ export function sampleItems(rows: readonly { part: PartQty }[], found: (p: PartQ
   return [...out.values()];
 }
 
-/** #4364: «Всё верно» on the sample prices — the ids kept as they are (module settings `samplesOk`); a new sample asks again */
+/** #4364: «Оставить так» on the sample prices — the ids kept as they are (module settings `samplesOk`); a new sample asks again */
 export function samplesKept(raw: unknown): ReadonlySet<string> {
   const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).samplesOk : undefined;
   return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -84,7 +84,7 @@ export function seriesNext(n: Pick<CatalogItem, "id" | "kind">): { at: QuickAt |
   return n.kind === "kit" ? { at: null, route: `/catalog/${n.id}` } : { at: { id: n.id, series: true } };
 }
 
-/** #4766: «Сохранить» on an untouched sample in the series — the module settings with these ids kept (`samplesOk`, as «Всё верно») */
+/** #4766: «Сохранить» on an untouched sample in the series — the module settings with these ids kept (`samplesOk`, as «Оставить так») */
 export function withSamplesKept(raw: unknown, ids: readonly string[]): Record<string, unknown> {
   const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return { ...base, samplesOk: [...new Set([...samplesKept(raw), ...ids])] };

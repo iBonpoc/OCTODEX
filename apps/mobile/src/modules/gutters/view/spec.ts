@@ -310,6 +310,16 @@ export const stickKey = (a: Record<string, string>) => JSON.stringify(Object.ent
 
 export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): PartGroup[] {
   // the sticks of each downspout kind: «2 × 10′ lengths» on that kind's row (key — its properties without the stick)
+  // #5149: said only when they make exactly the pipe's feet (as the client's line, `lineDescribe`) or the rest is said beside them («под extension»);
+  // «4 × 20′ lengths» at 40′ contradict it. An estimate before 10 ft a storey says what it said
+  const feet = new Map<string, Dec>();
+  const free = new Set<string>();
+  for (const p of parts) if (!p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part) {
+    const key = stickKey(p.attrs);
+    feet.set(key, (feet.get(key) ?? dec(0)).add(p.qty));
+    if (p.why?.rule !== "ds_per_story") free.add(key);
+  }
+  const fits = (key: string, st: { n: Dec; stickIn: string; extIn: number }) => free.has(key) || st.extIn > 0 || st.n.mul(st.stickIn).toString() === (feet.get(key) ?? dec(0)).mul(12).toString();
   const sticks = new Map<string, { n: Dec; stickIn: string; extIn: number }>();
   for (const p of parts) if (p.attrs.stickIn && p.section === "downspouts") {
     const key = stickKey(p.attrs);
@@ -325,9 +335,10 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     const g = GROUP_OF[p.section] ?? "fix";
     const v = partView(t, p, fmt, { side: true });
     const st = !p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part ? sticks.get(stickKey(p.attrs)) : undefined;
+    const said = st && fits(stickKey(p.attrs), st);
     const props = [
       ...v.props,
-      ...(st ? [t("mod.gutters.view.sticks", { n: st.n.toString(), len: fmtLen(Number(st.stickIn), fmt) })] : []),
+      ...(said ? [t("mod.gutters.view.sticks", { n: st.n.toString(), len: fmtLen(Number(st.stickIn), fmt) })] : []),
       // #4190: the sticks buy the extension's pipe too — said, or the pipe's feet and its sticks would not agree
       ...((st ? st.extIn : p.attrs.stickIn ? extInOf(p) : 0) > 0 ? [stickExtText(t, st ? st.extIn : extInOf(p))] : []),
       ...(p.use === "purchase" ? [t("mod.gutters.view.buy")] : []),
