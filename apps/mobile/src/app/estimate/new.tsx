@@ -1,3 +1,4 @@
+import { officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Platform, View } from "react-native";
@@ -21,14 +22,14 @@ import { swipeHintDue, useSwipeHint } from "@/features/estimate/swipeHint";
 import { SortableList, type DropResult } from "@/features/SortableList";
 import { withLooseTarget, type Drop } from "@/features/sortable";
 import { swipes } from "@/features/estimate/swipeState";
-import { SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
+import { LooseHeader, SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
 import { OptionsCard } from "@/features/estimate/OptionsCard";
 import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
 import { allOptionalFor, totalsRows } from "@/features/estimate/totalsRows";
 import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
-import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
+import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, looseOwnLines, nameLoose, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
 import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
 import { FieldError, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
@@ -90,7 +91,9 @@ export default function EstimateBuilderScreen() {
   const key = draftsKey(mode === "cloud", auth.company?.companyId, auth.userId);
   const drafts = useEstimateDrafts(key ?? `${"octo.drafts.v1."}unknown`);
   // not the tech's estimate (#868, director's review of #1134 Б2): no access, as on the estimate itself — not its lines
-  if (id && db.estimates.some((e) => e.id === id) && !canSeeEstimate(db, { role, mode, me: db.me }, id))
+  // #5146: the technician does not open the editor of an estimate the office made — its prices are hidden and it is not his to change
+  const opened = id ? db.estimates.find((e) => e.id === id) : undefined;
+  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me })))
     return (
       <Screen title={t("ue.newTitle")}>
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
@@ -1747,9 +1750,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               ) : r.type === "unsectioned" ? (
                 <View key="unsectioned" testID="est-sec-loose" style={hasGroups && i > 0 ? { paddingTop: space[3] } : undefined}>
                   {i > 0 && !hasGroups ? <Divider /> : null}
-                  <T v="caption" tone="mut" w="semibold">
-                    {t("est.sec.loose")}
-                  </T>
+                  <LooseHeader canName={!signed && canAddSection(option) && looseOwnLines(option).length > 0} onName={(title) => setOption((o) => nameLoose(o, title))} />
                 </View>
               ) : (
                 <View key={r.line.id} style={{ paddingLeft: r.depth === 1 ? space[4] : 0 }}>

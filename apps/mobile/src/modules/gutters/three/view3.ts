@@ -19,6 +19,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** the first look: the side that is at the bottom of the drawing in front, a little from the right, from above */
 export const firstLook = (canvasTurn = 0): Look => ({ turn: -canvasTurn - Math.PI / 6, tilt: (35 * Math.PI) / 180, zoom: 1, dx: 0, dy: 0 });
 
+/** looked at as at first — there is nothing to put back */
+export const sameLook = (a: Look, b: Look) => Math.abs(a.turn - b.turn) + Math.abs(a.tilt - b.tilt) + Math.abs(a.zoom - b.zoom) < 1e-3 && Math.hypot(a.dx - b.dx, a.dy - b.dy) < 0.5;
+
 /** a finger moved by dx, dy: the side facing us follows it — right goes right, down goes down (the founder: «я кручу, он в другую сторону крутится») */
 export const turned = (l: Look, dx: number, dy: number): Look => ({
   ...l,
@@ -125,6 +128,40 @@ export function farToNear(t: Tree | null, eye: P3, out: Part[] = []): Part[] {
   out.push(...t.on);
   return farToNear(facing ? t.front : t.back, eye, out);
 }
+
+/** what is under a finger: a downspout first, then a gutter — each within `reach` px and not behind a wall; else the gutter of the wall there.
+ *  `order` — far to near. Null — the roof or the ground. */
+export interface Picked { kind: "gutter" | "ds"; id: string }
+export function pickAt(order: readonly Part[], l: Look, lens: Lens, x: number, y: number, reach: number): Picked | null {
+  let ds: Picked | null = null, gutter: Picked | null = null, dsD = reach, gD = reach, wall: Picked | null = null;
+  for (let i = order.length - 1; i >= 0; i--) {
+    const p = order[i]!;
+    if (p.kind === "edge") continue;
+    const q = p.pts.map((v) => project(v, l, lens));
+    if ("id" in p) {
+      const [a, b] = q as [[number, number], [number, number]];
+      const ux = b[0] - a[0], uy = b[1] - a[1], L = ux * ux + uy * uy;
+      const t = L ? clamp(((x - a[0]) * ux + (y - a[1]) * uy) / L, 0, 1) : 0;
+      const d = Math.hypot(a[0] + ux * t - x, a[1] + uy * t - y);
+      if (p.kind === "ds" ? d < dsD : d < gD) p.kind === "ds" ? ((ds = { kind: "ds", id: p.id }), (dsD = d)) : ((gutter = { kind: "gutter", id: p.id }), (gD = d));
+      continue;
+    }
+    let inside = false;
+    for (let j = 0, k = q.length - 1; j < q.length; k = j++) {
+      const [ax, ay] = q[j]!, [bx, by] = q[k]!;
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+    if (!inside) continue;
+    if (p.kind === "wall") wall = { kind: "gutter", id: p.run };
+    break; // what is behind this face is not seen
+  }
+  return ds ?? gutter ?? wall;
+}
+
+/** how much of the ink a face takes over the ground of the screen, from its lit side to its dark one. The ink is light in the dark theme. A gutter's
+ *  colour stands out from every shade of them by 3 : 1, a wall — from the ground (test/gutterHouse3d.test.ts) */
+export const FACE_INK = { dark: { lit: 0.2, dim: 0.05 }, light: { lit: 0.08, dim: 0.18 } } as const;
+export const faceColor = (name: "dark" | "light", ground: string, ink: string, shade: number) => mix(ground, ink, FACE_INK[name].lit + (FACE_INK[name].dim - FACE_INK[name].lit) * shade);
 
 /** a colour between two of the theme's (#RRGGBB): one opaque colour — a see-through layer over a cut face showed every cut */
 export function mix(a: string, b: string, k: number): string {

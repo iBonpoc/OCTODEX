@@ -3,7 +3,8 @@ import type { Drawing, P } from "../src/modules/gutters/geometry";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import { hipRoof, type P3 } from "../src/modules/gutters/three/roof";
 import { houseOf, ROOF_RISE, STORY_IN, type Part } from "../src/modules/gutters/three/house";
-import { farToNear, firstLook, lensFor, project, TILT_MAX, TILT_MIN, toEye, treeOf, turned, zoomed, ZOOM_MAX } from "../src/modules/gutters/three/view3";
+import { themes } from "@octo/design-tokens";
+import { faceColor, farToNear, firstLook, lensFor, pickAt, project, sameLook, TILT_MAX, TILT_MIN, toEye, treeOf, turned, zoomed, ZOOM_MAX } from "../src/modules/gutters/three/view3";
 
 /** The house in volume (the 3D trial): the roof, the walls, the downspouts, the turn under the finger and what covers what. */
 const ft = (p: number[][]): P[] => p.map(([x, y]) => [x! * 12, y! * 12]);
@@ -54,9 +55,15 @@ describe("the house of a drawing", () => {
     const h = houseOf(two);
     const g = of(h, "gutter");
     expect(g).toHaveLength(12);
-    expect(g[0]!.pts).toEqual([[0, -5, STORY_IN], [672, -5, STORY_IN]]);
+    expect(g[0]!.pts).toEqual([[-5, -5, STORY_IN], [677, -5, STORY_IN]]);
     expect(g[8]!.pts.every((p) => p[2] === 2 * STORY_IN)).toBe(true);
     expect(h).toMatchObject({ open: false, roof: true });
+  });
+  it("the lines meet at every corner: each gutter's end is the start of the next one, square, slanted and inside", () => {
+    for (const ps of Object.values(SHAPES)) for (const o of [ps, [...ps].reverse()]) {
+      const g = of(houseOf({ runs: ring(o), downspouts: [] }), "gutter");
+      g.forEach((x, i) => { const y = g[(i + 1) % g.length]!; for (const k of [0, 1, 2]) expect(x.pts[1]![k]).toBeCloseTo(y.pts[0]![k]!, 6); });
+    }
   });
   it("a downspout stands where the person put it and goes to the ground, or onto the lower roof; an outlet alone has no pipe", () => {
     const d = of(houseOf(two), "ds") as (Part & { id: string })[];
@@ -80,7 +87,39 @@ describe("the house of a drawing", () => {
   });
 });
 
+describe("its colours", () => {
+  const lum = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+  for (const name of ["dark", "light"] as const)
+    it(`${name}: a gutter 3 : 1 to every wall and roof, a wall's line 3 : 1 to the ground and the wall, a wall is not the ground`, () => {
+      const c = themes[name];
+      for (let s = 0; s <= 1.0001; s += 0.05) {
+        const f = faceColor(name, c.bg, c.ink, s);
+        for (const st of [...c.drawing.story]) expect(ratio(st, f), `${st} on ${f}`).toBeGreaterThanOrEqual(3);
+        expect(ratio(c.mut, f)).toBeGreaterThanOrEqual(3);
+        expect(ratio(f, c.bg), f).toBeGreaterThanOrEqual(1.1);
+      }
+      expect(ratio(c.mut, c.bg)).toBeGreaterThanOrEqual(3);
+    });
+});
+
 describe("looking at it", () => {
+  it("«Исходный вид» is there only when something moved", () => {
+    expect(sameLook(firstLook(0.3), firstLook(0.3))).toBe(true);
+    for (const l of [turned(firstLook(), 5, 0), turned(firstLook(), 0, 5), zoomed(firstLook(), 1.1), { ...firstLook(), dx: 3 }]) expect(sameLook(l, firstLook())).toBe(false);
+  });
+  it("a tap: the pipe, the gutter, the wall — its gutter; what a wall hides is not taken; the roof and the ground — nothing", () => {
+    const l = { ...firstLook(), turn: 0, tilt: 0.3 };
+    const order = farToNear(treeOf(h.parts), toEye(l));
+    const tap = (p: P3) => { const [x, y] = project(p, l, lens); return pickAt(order, l, lens, x, y, 22); };
+    expect(tap([240, -5, 60])).toEqual({ kind: "ds", id: "front" });
+    expect(tap([400, -5, STORY_IN])).toEqual({ kind: "gutter", id: "w0" });
+    expect(tap([100, 0, 20])).toEqual({ kind: "gutter", id: "w0" });
+    // the pipe behind the house: the front wall or the roof is over it
+    expect(tap([240, 365, 60])).not.toEqual({ kind: "ds", id: "behind" });
+    expect(tap([240, 180, 120 + 180 * ROOF_RISE])).toBeNull();
+    expect(pickAt(order, l, lens, 2, 2, 22)).toBeNull();
+  });
   const h = houseOf({ runs: ring(SHAPES.box!), downspouts: [ds("front", "w0", 240), ds("behind", "w2", 240)] as never });
   const lens = lensFor(h.parts, 390, 600, 24);
   /** the point of the house nearest to the eye */

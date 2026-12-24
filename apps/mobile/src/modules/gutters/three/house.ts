@@ -13,7 +13,9 @@ export const ROOF_RISE = 5 / 12;
 export const STORY_IN = DS_PIECE_IN;
 
 export type Part =
-  | { kind: "wall" | "roof"; pts: P3[] }
+  /** `run` — the gutter over this wall: a tap on the wall says its length */
+  | { kind: "wall"; pts: P3[]; run: string }
+  | { kind: "roof"; pts: P3[] }
   /** a wall's corner and its foot: thin lines, or a lit wall is lost on the ground of the screen */
   | { kind: "edge"; pts: P3[] }
   /** a gutter or a downspout: a line in its storey's colour; `off` — it only comes off */
@@ -46,6 +48,18 @@ export function roofUnder(roof: readonly P3[][], p: P, z: number): number | null
   return top;
 }
 
+/** a gutter's end, out from the wall by its size; at a corner — where it meets the next gutter, so the two lines close up */
+function gutterEnd(x: DrawnRun, p: P, chain: readonly DrawnRun[], out: ReadonlyMap<string, P>): P {
+  const o = out.get(x.id)!, f = faceOffsetIn(x);
+  const own: P = [p[0] + o[0] * f, p[1] + o[1] * f];
+  const next = chain.filter((y) => y.id !== x.id && (near(y.a, p) || near(y.b, p)));
+  if (next.length !== 1) return own; // a loose end, or three lines in one point: no one corner
+  const n = out.get(next[0]!.id)!, g = faceOffsetIn(next[0]!);
+  const det = o[0] * n[1] - o[1] * n[0];
+  if (Math.abs(det) < 0.2) return own; // nearly one line: they would meet far away
+  return [p[0] + (f * n[1] - g * o[1]) / det, p[1] + (g * o[0] - f * n[0]) / det];
+}
+
 export function houseOf(d: Drawing): House {
   const parts: Part[] = [];
   const roofs: P3[][] = [];
@@ -70,10 +84,12 @@ export function houseOf(d: Drawing): House {
       const inLeft = closed ? ccw === forward : side(x) === "L";
       const o: P = inLeft ? [-left[0], -left[1]] : left;
       out.set(x.id, o);
-      parts.push({ kind: "wall", pts: [[x.a[0], x.a[1], 0], [x.b[0], x.b[1], 0], [x.b[0], x.b[1], z], [x.a[0], x.a[1], z]] });
+      parts.push({ kind: "wall", run: x.id, pts: [[x.a[0], x.a[1], 0], [x.b[0], x.b[1], 0], [x.b[0], x.b[1], z], [x.a[0], x.a[1], z]] });
       for (const [p, q] of [[x.a, x.b], [x.a, x.a], [x.b, x.b]] as const) parts.push({ kind: "edge", pts: [[p[0], p[1], 0], [q[0], q[1], p === q ? z : 0]] });
-      const f = faceOffsetIn(x);
-      parts.push({ kind: "gutter", id: x.id, story: storyOf(x), pts: [[x.a[0] + o[0] * f, x.a[1] + o[1] * f, z], [x.b[0] + o[0] * f, x.b[1] + o[1] * f, z]], ...(x.attrs.install === false ? { off: true as const } : {}) });
+    }
+    for (const x of chain) {
+      const [a, b] = [x.a, x.b].map((p) => gutterEnd(x, p, chain, out)) as [P, P];
+      parts.push({ kind: "gutter", id: x.id, story: storyOf(x), pts: [[a[0], a[1], z], [b[0], b[1], z]], ...(x.attrs.install === false ? { off: true as const } : {}) });
     }
     const roof = closed ? hipRoof(walk.points, z, ROOF_RISE) : [];
     if (!roof.length) open = true;

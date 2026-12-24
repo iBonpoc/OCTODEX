@@ -46,11 +46,11 @@ exports.run = async (h) => {
   h.expect(!(await says(card)).includes("В убытке"), "a row with a margin has no loss sign");
   await h.shot("loss");
 
-  // technician: price yes, cost and margin no, no loss sign
+  // technician: no price (#5146), cost and margin no, no loss sign
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go("/catalog");
   const body = await p.locator("body").innerText();
-  h.expect(/\$[\d,.]+ \//.test(body), "tech sees the selling price");
+  h.expect(!/\$\d/.test(body), "tech sees no price in the list (#5146)");
   h.expect(!body.includes("Себестоимость") && !body.includes("Маржа"), "tech never sees cost or margin");
   h.expect(body.includes(LOSS) && !body.includes("В убытке"), "tech never sees «В убытке»");
 

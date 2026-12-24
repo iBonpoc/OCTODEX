@@ -373,7 +373,8 @@ export function HeaderBar({
                     {parent.label}
                   </T>
                 </Press>
-                <DemoPlate />
+                {/* #5230: a root with a way back (the calendar from «Ещё») has its plate in the big block's small line — one, not two */}
+                {kind === "root" ? null : <DemoPlate />}
               </Animated.View>
             ) : null}
             <Animated.View

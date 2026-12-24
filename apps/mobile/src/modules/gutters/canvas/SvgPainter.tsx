@@ -107,7 +107,7 @@ const CornerMark = memo(function CornerMark({ k, color, fill, halo }: { k: Scene
   );
 });
 
-const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: string; ink: string; tr?: number }) {
+const Label = memo(function Label({ l, bg, ink, len = ink, tr = 0 }: { l: SceneLabel; bg: string; ink: string; /** a downspout's length: the colour of its own mark (#5149) — a wall's is ink */ len?: string; tr?: number }) {
   const rows = l.rows ?? [l.text], fs = l.kind === "corner" ? font.size.micro : FS;
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
@@ -115,7 +115,7 @@ const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: s
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
       {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275); a downspout's fittings stand under its length (#5149) */}
       {rows.map((row, i) => (
-        <SvgText key={i} x={l.x} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
+        <SvgText key={i} x={l.x} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={l.story && i === 0 ? font.families.semibold : font.families.medium} fill={i === 0 ? len : ink} textAnchor="middle">
           {row}
         </SvgText>
       ))}
@@ -146,7 +146,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
         <DsMark key={d.id} d={d} color={story[d.story - 1]!} fill={c.bg} halo={c.drawing.node} tr={tr} />
       ))}
       {scene.labels.map((l) => (
-        <Label key={l.id} l={l} bg={c.ov} ink={c.ink} tr={tr} />
+        <Label key={l.id} l={l} bg={c.ov} ink={c.ink} len={l.story ? story[l.story - 1]! : c.ink} tr={tr} />
       ))}
     </Svg>
   );

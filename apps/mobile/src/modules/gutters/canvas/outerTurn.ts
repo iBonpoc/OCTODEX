@@ -118,7 +118,7 @@ export interface FitLabel {
 }
 
 /** #5149 (the founder 24.12: «всё читалось нормально»): the labels' room takes at most this much from the drawing. Two storeys with long words on both
- *  sides («№ 8 · 40′ · эт 1») left the house a sixth of its size, its marks one on another; past this the words find their places by the layout
+ *  sides («№ 8 · 40′ · эт 2») left the house a sixth of its size, its marks one on another; past this the words find their places by the layout
  *  (the house side, shorter), as on any zoomed drawing. A house with a word on each side is below it: its fit is as before */
 export const LABELS_LEAVE = 0.6;
 /**

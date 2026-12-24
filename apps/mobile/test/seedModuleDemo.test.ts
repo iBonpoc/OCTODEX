@@ -10,7 +10,7 @@ import gutters from "../src/modules/gutters/module";
 import { makeSeed } from "../src/data/seed";
 import { MODULE_DEMO_KEY, moduleActive, moduleDef, registerModule, withModuleDemos } from "../src/modules/registry";
 import { gutterData } from "../src/modules/gutters/data";
-import { DEMO_MEASUREMENT_ID } from "../src/modules/gutters/demo";
+import { DEMO_3D_ID, DEMO_MEASUREMENT_ID } from "../src/modules/gutters/demo";
 import { fromElements } from "../src/modules/gutters/canvas/model";
 import { findCorners } from "../src/modules/gutters/geometry";
 
@@ -32,7 +32,7 @@ describe("unit:seedModuleDemo — the demo with Gutters on (#3615)", () => {
   });
   it("one example measurement at the first demo client's house: two gutters with a corner and a downspout, taped", () => {
     const g = gutterData(makeSeed());
-    expect(g.measurements).toEqual([expect.objectContaining({ id: DEMO_MEASUREMENT_ID, propertyId: "p1", leadId: null, status: "draft", accuracy: "tape" })]);
+    expect(g.measurements.filter((m) => m.id !== DEMO_3D_ID)).toEqual([expect.objectContaining({ id: DEMO_MEASUREMENT_ID, propertyId: "p1", leadId: null, status: "draft", accuracy: "tape" })]);
     const d = fromElements(g.elements.filter((e) => e.measurementId === DEMO_MEASUREMENT_ID));
     expect(d.runs.map((r) => r.lengthIn)).toEqual([408, 264]);
     expect(d.downspouts).toHaveLength(1);

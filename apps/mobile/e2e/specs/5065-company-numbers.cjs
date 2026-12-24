@@ -91,9 +91,8 @@ exports.run = async (h) => {
   // a material's own markup (features/fields.tsx): the same reading once left
   await h.go("/catalog/new?kind=material");
   await tid("catalog-markup-co").waitFor({ timeout: 8000 });
-  await tid("catalog-markup-co").click();
+  await typeOver("catalog-markup", "1,000");
   await tid("catalog-markup-own").waitFor({ timeout: 3000 });
-  await typeOver("catalog-markup-own", "1,000");
   await field("catalog-markup-own").blur();
   h.expect((await field("catalog-markup-own").inputValue()) === "1", "a material's own markup «1,000» reads «1»");
 

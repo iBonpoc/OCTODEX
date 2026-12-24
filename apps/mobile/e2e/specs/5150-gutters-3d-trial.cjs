@@ -40,11 +40,24 @@ exports.run = async (h) => {
   await tid("draw-3d-toggle").first().locator('[role="button"], button').first().click();
   await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
   h.expect((await count("gutter")) === 12 && (await count("ds")) === 7, `every gutter and downspout is there (${await count("gutter")}, ${await count("ds")})`);
-  h.expect(/Крыша условная/.test(await tid("draw-3d-note").first().innerText()), "the note: the roof is not from the drawing");
+  h.expect(/^Схема: крыша условная\./.test(await tid("draw-3d-note").first().innerText()), "the note: the roof is not from the drawing");
   await h.shot("house");
 
   const box = await tid("draw-3d-surface").first().boundingBox();
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  h.expect((await tid("draw-3d-reset").count()) === 0, "nothing to put back yet — no «Исходный вид»");
+  // a tap on a pipe says its number and length, on a wall — the wall's length
+  const word = () => p.evaluate(() => document.getElementById("three-word")?.textContent ?? "");
+  const said = (re) => waited(p.waitForFunction((s) => new RegExp(s).test(document.getElementById("three-word")?.textContent ?? ""), re, { timeout: 3000 }));
+  const mid = (i) => p.evaluate((id) => { const r = [...document.querySelectorAll(`[id="three-ds:${id}"]`)].pop().getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, i);
+  const pipe = await mid("e2e3d-d1"), first = await mid("e2e3d-d0"); // two pipes on one wall: between them — the wall
+  await p.mouse.click(pipe.x, pipe.y);
+  h.expect(await said("^D2 · 10′$"), `a tap on the pipe (${await word()})`);
+  await h.shot("pipe");
+  await p.mouse.click((pipe.x + first.x) / 2, (pipe.y + first.y) / 2);
+  h.expect(await said("^56′$"), `a tap on the wall (${await word()})`);
+  await p.mouse.click(box.x + 8, box.y + 8);
+  h.expect(await waited(p.waitForFunction(() => !document.getElementById("three-word"), null, { timeout: 3000 })), "a tap on the ground — no word");
   const drag = async (dx, dy) => { await p.mouse.move(cx, cy); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(cx + (dx * i) / 8, cy + (dy * i) / 8); await p.mouse.up(); };
   const l0 = await look();
   /** where the downspout nearest to us stands on the screen */
@@ -54,6 +67,7 @@ exports.run = async (h) => {
   const l1 = await look();
   h.expect(l1.turn > l0.turn && Math.abs(l1.tilt - l0.tilt) < 0.01, `a drag to the right turns it (${JSON.stringify([l0, l1])})`);
   h.expect((await at("e2e3d-d1")) > x0, `the side facing us went to the right with the finger (${x0} → ${await at("e2e3d-d1")})`);
+  h.expect((await word()) === "", `a turn is not a tap (${await word()})`);
   await drag(0, 60);
   h.expect((await look()).tilt > l1.tilt, "a drag down — more from above");
   await p.mouse.move(cx, cy);
@@ -63,6 +77,7 @@ exports.run = async (h) => {
   await tid("draw-3d-reset").first().locator('[role="button"], button').first().click();
   const l2 = await look();
   h.expect(l2.turn === l0.turn && l2.tilt === l0.tilt && l2.zoom === 1, `«Исходный вид» (${JSON.stringify(l2)})`);
+  h.expect(await waited(tid("draw-3d-reset").first().waitFor({ state: "detached", timeout: 3000 })), "put back — «Исходный вид» is gone");
   await tid("draw-help").first().click();
   h.expect(await waited(p.getByText("Крыша условная: она стоит там").first().waitFor({ timeout: 4000 })), "«?» tells about the 3D");
   await pressEscUntilClosed(p);
@@ -72,10 +87,14 @@ exports.run = async (h) => {
   h.expect((await tid("draw-3d").count()) === 0, "«План» — back on the drawing");
   h.expect((await stored("e2e3d")) === before, "the drawing did not change");
 
+  // a link straight into the volume
+  await h.go("/module/gutters/draw?m=e2e3d&view=3d");
+  h.expect(await waited(tid("draw-3d-surface").first().waitFor({ timeout: 8000 })), "«view=3d» opens the house at once");
+
   await h.go("/module/gutters/draw?m=e2e3dopen");
   await tid("draw-3d-toggle").first().locator('[role="button"], button').first().click();
   await tid("draw-3d-note").first().waitFor({ timeout: 5000 });
   const note = await tid("draw-3d-note").first().innerText();
-  h.expect(/только стена/.test(note) && !/Крыша/.test(note), `an open line: its wall, no roof (${note})`);
+  h.expect(/только стена/.test(note) && !/крыша/i.test(note), `an open line: its wall, no roof (${note})`);
   await h.shot("open");
 };

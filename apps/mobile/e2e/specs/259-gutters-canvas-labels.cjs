@@ -4,6 +4,7 @@
  * into the store; the canvas opens whole: no two texts overlap, no corner's word lies on a gutter's line.
  * Finds things by testID; waits on what it checks (no pauses).
  */
+const { settle } = require("../settle.cjs");
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
@@ -41,16 +42,19 @@ exports.run = async (h) => {
 
   await h.go("/module/gutters/draw?m=e2e259");
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] text').length >= 5, null, { timeout: 8000 });
-  const boxes = await p.evaluate(() => {
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] text').length >= 3, null, { timeout: 8000 });
+  const read = () => p.evaluate(() => {
     const svg = document.querySelector('[data-testid="draw-svg"]');
     const r = (el) => { const b = el.getBoundingClientRect(); return { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom, s: el.textContent || "" }; };
     const texts = [...svg.querySelectorAll("text")].map(r).filter((b) => b.x1 > b.x0 && b.y1 > b.y0 && b.s.trim() && !/^[LR]$/.test(b.s.trim())); // the L / R letters are end-cap marks, not words
     const lines = [...svg.querySelectorAll("line:not([id^=halo])")].map((l) => ({ x1: +l.getAttribute("x1"), y1: +l.getAttribute("y1"), x2: +l.getAttribute("x2"), y2: +l.getAttribute("y2") }));
     const o = svg.getBoundingClientRect();
-    return { texts, lines, ox: o.left, oy: o.top };
+    const vb = svg.viewBox.baseVal; // the drawing reaches past the canvas (#2988): its zero is not the SVG's corner
+    return { texts, lines, ox: o.left - (vb ? vb.x : 0), oy: o.top - (vb ? vb.y : 0) };
   });
-  h.expect(boxes.texts.length >= 5, `the canvas has words (${boxes.texts.length})`);
+  // seen whole (since #5149 a word with no room by its own line waits for a zoom), then nearer, where the corners speak too
+  const check = async (boxes, least) => {
+  h.expect(boxes.texts.length >= least, `the canvas has words (${boxes.texts.length})`);
   const over = [];
   for (let i = 0; i < boxes.texts.length; i++) for (let j = i + 1; j < boxes.texts.length; j++) {
     const a = boxes.texts[i], b = boxes.texts[j];
@@ -67,8 +71,21 @@ exports.run = async (h) => {
     return true;
   };
   const corners = boxes.texts.filter((b) => /°/.test(b.s));
-  h.expect(corners.length > 0, "the sample shows at least one corner word (the check is not empty)");
   const onLine = corners.filter((b) => boxes.lines.some((l) => segHits(l, b))).map((b) => b.s);
   h.expect(onLine.length === 0, "no corner word stands on a line: " + onLine.join(" | "));
+  return corners.length;
+  };
+  await check(await read(), 3);
   await h.shot("labels-zoomed-out");
+  // nearer to the broken line, step by step, till a corner's word finds room
+  const knee = await p.evaluate(() => { const l = document.getElementById("face-e2e259-k4").previousElementSibling, svg = document.querySelector('[data-testid="draw-svg"]'), o = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: o.x - vb.x + +l.getAttribute("x1"), y: o.y - vb.y + +l.getAttribute("y1") }; });
+  let seen = 0;
+  for (let i = 0; i < 12 && !seen; i++) {
+    await p.mouse.move(knee.x, knee.y);
+    await p.keyboard.down("Control"); await p.mouse.wheel(0, -60); await p.keyboard.up("Control");
+    await settle(p);
+    seen = await check(await read(), 1);
+  }
+  h.expect(seen > 0, "zoomed in, at least one corner says its angle (the check is not empty)");
+  await h.shot("labels-nearer");
 };

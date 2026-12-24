@@ -2,7 +2,7 @@
  * e2e 472 (cloud, #2020) — «Показать клиенту» of a cloud company only shows, against a real Supabase (story map S8 «Подпись
  * клиента», S9 «Оплата»). The demo side (the page works as the client's) — e2e/specs/472-portal-preview-demo.cjs.
  * С1 ДАНО the owner of company A signed in, a sent estimate, КОГДА they open it «as client», ТОГДА the note «Так увидит клиент»
- *    is there, the name field and the signature do not answer, «Approve and sign» is off — and the SERVER still has the
+ *    is there, the consent does not turn on, so no name, field or «Approve and sign» comes (#5146) — and the SERVER still has the
  *    estimate «sent» with no signature.
  * С5 ДАНО an estimate the client signed (by the link, anonymous) and the company countersigned — its deposit invoice, КОГДА the
  *    owner opens it «as client», ТОГДА «Pay by card» is there but off, and the server has no payment for the invoice.
@@ -70,19 +70,14 @@ exports.run = async (h, { seed, admin }) => {
   await estAct(p, "client");
   await p.waitForURL(/\/p\//, { timeout: 8000 });
   await p.getByTestId("portal-preview-note").locator("visible=true").first().waitFor({ timeout: 8000 });
-  const approve = p.getByRole("button", { name: /Одобрить и подписать|Approve and sign|Aprobar y firmar/ }).last();
-  h.expect(await approve.isDisabled(), "С1: «Approve and sign» is off in the preview");
-  h.expect(!(await p.getByPlaceholder(/Ваше имя|Your name|Su nombre/).last().isEditable()), "С1: the name field does not take text");
-  // a stroke on the pad leaves nothing: «Clear» stays off (the pad takes no finger in the preview)
-  const pad = p.getByTestId("signature-pad").locator("visible=true").last();
-  await pad.scrollIntoViewIfNeeded();
-  const bb = await pad.boundingBox();
-  await p.mouse.move(bb.x + 30, bb.y + 60); await p.mouse.down();
-  for (let i = 0; i < 20; i++) await p.mouse.move(bb.x + 30 + i * 12, bb.y + 60 - Math.sin(i / 2) * 30);
-  await p.mouse.up();
-  // #3131: «Clear» shows only after a stroke — none in the preview means the pad took no stroke
-  h.expect((await p.getByTestId("signature-clear").locator("visible=true").count()) === 0, "С1: the pad took no stroke (no «Clear»)");
-  h.expect(await approve.isDisabled(), "С1: «Approve and sign» still off after the stroke");
+  // #5146: the client's block starts with the consent alone — in the preview it takes no press, so nothing to sign with ever comes
+  const consent = p.getByRole("switch", { name: /E-SIGN/ }).last();
+  await consent.scrollIntoViewIfNeeded();
+  const bb = await consent.boundingBox();
+  await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  h.expect((await consent.getAttribute("aria-checked")) !== "true", "С1: the consent does not turn on in the preview");
+  h.expect((await p.getByTestId("signature-pad").locator("visible=true").count()) === 0, "С1: no signature field in the preview");
+  h.expect((await p.getByRole("button", { name: /Одобрить и подписать|Approve and sign|Aprobar y firmar/ }).count()) === 0, "С1: no «Approve and sign» in the preview");
   await h.shot("preview-sign");
   const [e1] = await admin(`estimates?id=eq.${est[0].e}&select=status`);
   const appr = await admin(`estimate_approvals?estimate_id=eq.${est[0].e}&select=id`);

@@ -9,7 +9,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 import { computeGutterParts, type GutterRulesOverride } from "@octo/estimating-engine";
 import { dsLabelFt } from "../src/modules/gutters/canvas/dsLength";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
-import { overlaps, segmentHitsBox } from "../src/modules/gutters/canvas/labels";
+import { boxToSegment, crosses, onSegment, overlaps, segmentHitsBox, textWidth } from "../src/modules/gutters/canvas/labels";
 import { buildScene, fitView, zoomAt, type Story } from "../src/modules/gutters/canvas/scene";
 import { fitTurned, LABELS_LEAVE } from "../src/modules/gutters/canvas/outerTurn";
 import { rulesOfVersion } from "../src/modules/gutters/settings";
@@ -115,7 +115,75 @@ describe("unit:gutterDsLenLabel5149", () => {
     expect(said.length).toBeGreaterThan(5);
     for (const l of said) { const own = s.ds.find((x) => `ds:${x.id}` === l.id)!; for (const q of s.ds) if (q !== own) expect(away(l, q.at), `${l.id} by ${q.id}`).toBeGreaterThan(away(l, own.at)); }
     const lens = (x: typeof s) => x.labels.filter((l) => l.id.startsWith("len:")).length;
-    expect(lens(s)).toBeGreaterThanOrEqual(lens(was));
+    // (a length with no place by its own line hides till the zoom — one here, that stood by another gutter before)
+    expect(lens(s)).toBeGreaterThanOrEqual(lens(was) - 1);
+  });
+  describe("a word stands by its own thing or is not shown (the founder 24.12)", () => {
+    // the house of the shots: two storeys one inside the other, a diagonal, 14 downspouts
+    const ring = (id: string, pts: number[][], story: number) => pts.map(([x, y], i) => run(`${id}${i}`, [ft(x!), ft(y!)], pts[(i + 1) % pts.length]!.map(ft) as P, story));
+    const at = (id: string, r: string, f: number, x: Partial<DrawnDownspout> = {}) => ds(id, r, ft(f), { dsStyle: "plain", ...x });
+    const dense: Drawing = {
+      runs: [...ring("a", [[0, 0], [56, 0], [56, 26], [64, 34], [64, 52], [30, 52], [30, 40], [0, 40]], 1), ...ring("b", [[8, 8], [44, 8], [44, 32], [8, 32]], 2)],
+      downspouts: [at("d0", "a0", 3), at("d1", "a0", 53), at("d2", "a1", 22), at("d3", "a3", 3), at("d4", "a4", 3), at("d5", "a4", 31), at("d6", "a6", 4), at("d7", "a7", 4), at("d8", "b0", 3), at("d9", "b0", 33), at("d10", "b1", 12), at("d11", "b2", 4), at("d12", "b2", 30), at("d13", "b3", 12)],
+    };
+    const st = (zoom: number, more: Partial<Parameters<typeof buildScene>[1]> = {}) => scene(dense, {}, zoom, { storyText: (n: Story) => `эт ${n}`, ...more });
+    const zooms = [0.4, 0.6, 1, 1.5, 2.5, 4];
+    it.each(zooms)("zoom %f: nearer to its own line than to any other gutter, no other gutter between them, on no line and no mark", (z) => {
+      const s = st(z);
+      expect(s.labels.length).toBeGreaterThan(0);
+      for (const l of s.labels) {
+        const id = l.id.slice(l.id.indexOf(":") + 1), k = l.id.split(":")[0], mark = s.ds.find((x) => x.id === id), c = s.corners.find((x) => x.id === id);
+        const own = k === "len" ? s.runs.filter((r) => r.id === id) : k === "ds" ? s.runs.filter((r) => r.id === dense.downspouts.find((x) => x.id === id)!.runId) : [];
+        for (const r of s.runs) expect(segmentHitsBox(r.a, r.b, box(l)), `${l.id} on ${r.id}`).toBe(false);
+        for (const m of s.ds) expect(overlaps(box(l), { x0: m.at[0] - 12, x1: m.at[0] + 12, y0: m.at[1] - 12, y1: m.at[1] + 12 }), `${l.id} on ${m.id}`).toBe(false);
+        if (c) continue;
+        const [a, b] = mark ? [mark.at, mark.at] : [own[0]!.a, own[0]!.b];
+        const d = boxToSegment(box(l), a, b);
+        expect(d, `${l.id} close`).toBeLessThanOrEqual(mark ? 12 * Math.SQRT2 + 8 : 8 + 4 + 1);
+        for (const r of s.runs) if (!own.includes(r)) {
+          expect(boxToSegment(box(l), r.a, r.b), `${l.id} by ${r.id}`).toBeGreaterThan(d - (mark ? 12 : 0));
+          expect(crosses([l.x, l.y], onSegment([l.x, l.y], a, b), r.a, r.b), `${l.id} behind ${r.id}`).toBe(false);
+        }
+      }
+    });
+    it("«эт 1» is never written, «эт 2» is", () => {
+      const said = zooms.flatMap((z) => st(z).labels.map((l) => l.text));
+      expect(said.filter((x) => /эт 1/.test(x))).toEqual([]);
+      expect(said.some((x) => /эт 2/.test(x))).toBe(true);
+    });
+    it("a wall's length before a downspout's, a downspout's before the degrees", () => {
+      const lens = (s: ReturnType<typeof st>) => s.labels.filter((l) => l.id.startsWith("len:")).length;
+      for (const z of zooms) {
+        expect(lens(st(z)), `zoom ${z}`).toBe(lens(st(z, { dsLenText: undefined, cornerText: undefined })));
+        expect(Object.keys(dsSaid(st(z))).length).toBeGreaterThanOrEqual(Object.keys(dsSaid(st(z, { cornerText: undefined }))).length);
+      }
+    });
+    it("what is hidden is said when picked, and when zoomed in", () => {
+      const s = st(0.6), hidden = dense.runs.filter((r) => !s.labels.some((l) => l.id === `len:${r.id}`)), dsHidden = dense.downspouts.filter((x) => !s.labels.some((l) => l.id === `ds:${x.id}`));
+      expect(hidden.length + dsHidden.length).toBeGreaterThan(3);
+      for (const r of hidden) expect(st(0.6, { selected: r.id }).labels.some((l) => l.id === `len:${r.id}`), r.id).toBe(true);
+      for (const x of dsHidden) expect(st(0.6, { selected: x.id }).labels.some((l) => l.id === `ds:${x.id}` && l.text.startsWith(dsLabelFt(x, runOf(dense, x)) + "′")), x.id).toBe(true);
+      const corner = s.corners.find((k) => k.angleDeg !== 90)!;
+      expect(st(0.6, { pickedCorner: corner.id }).labels.some((l) => l.id === `corner:${corner.id}`)).toBe(true);
+      // zoomed in on each one: its word is there, whole
+      const big = { w: 390, h: 640 }, near = (p: P) => ({ k: 3, ox: big.w / 2 - p[0] * 3, oy: big.h / 2 + p[1] * 3 });
+      for (const r of dense.runs) expect(st(1, { view: near([(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]) }).labels.some((l) => l.id === `len:${r.id}`), r.id).toBe(true);
+      for (const m of dense.downspouts) { const r = dense.runs.find((q) => q.id === m.runId)!, L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]); expect(st(1, { view: near([r.a[0] + ((r.b[0] - r.a[0]) * m.atIn) / L, r.a[1] + ((r.b[1] - r.a[1]) * m.atIn) / L]) }).labels.some((l) => l.id === `ds:${m.id}`), m.id).toBe(true); }
+    });
+    it("no word under what lies over the canvas (the header, the plate): it stands on the part that is seen, or waits", () => {
+      const clear = { t: 120, r: 0, b: 200, l: 0 };
+      for (const z of zooms) for (const l of st(z, { clear }).labels) { expect(l.y - l.h / 2).toBeGreaterThanOrEqual(120); expect(l.y + l.h / 2).toBeLessThanOrEqual(vp.h - 200); }
+      expect(st(1.5, { clear }).labels.length).toBeGreaterThan(3);
+    });
+    it("a wall's length keeps off its ends while there is room by its middle", () => {
+      const s = st(1), r = s.runs.find((x) => x.id === "b2")!, l = s.labels.find((x) => x.id === "len:b2")!;
+      expect(Math.abs(l.x - (r.a[0] + r.b[0]) / 2)).toBeLessThan(Math.abs(r.b[0] - r.a[0]) * 0.25);
+    });
+    it("a downspout's length carries its mark's storey for its colour, a wall's does not", () => {
+      const s = st(1);
+      for (const l of s.labels) expect(l.story).toBe(l.id.startsWith("ds:") ? s.ds.find((x) => `ds:${x.id}` === l.id)!.story : undefined);
+      expect(textWidth("10′", 12, 4)).toBeLessThan(30);
+    });
   });
   it("many long words on both sides: the fit leaves the drawing at least 0.6 of its own size (it was a sixth)", () => {
     const pts: P[] = [[0, 0], [600, 0], [600, 600], [0, 600]], m = { t: 80, r: 24, b: 220, l: 24 };
