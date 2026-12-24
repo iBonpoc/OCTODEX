@@ -9660,6 +9660,7 @@ end $$;
 select tst.ok((select meta ->> 'address' = '7 Elm St' and meta ->> 'service' = 'T792 Kind' and not meta ? 'other_address' from public.activities where meta ->> 'address' = '7 Elm St' and kind = 'intake'),
   'T792 the lead had no address: the first one named comes through, not «another»; the kind of work by its name');
 select tst.ok((select count(*) from public.activities a join public.leads l on l.id = a.subject_id where l.phone = '(626) 555-0793' and a.kind = 'intake') = 10, 'T792 ten a day at most');
+\echo 'T792 a repeat request keeps its address and service ok'
 
 -- T115: a client's phone → a new lead linked to the client; a provider's price; a provider's lead once
 :as_service
