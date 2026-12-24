@@ -296,7 +296,7 @@ export default function SignIn() {
                 value={email}
                 onChangeText={onEmail}
                 placeholder={t("auth.emailExample")}
-                label={t("auth.emailLabel")}
+                label={t("auth.emailLabel")} required
                 icon="mail"
                 testID="auth-email"
                 autoFocus={step === "email"}
@@ -344,7 +344,7 @@ export default function SignIn() {
                 value={code}
                 onChangeText={onCode}
                 placeholder={t("auth.codeExample", { n: String(CODE_LENGTH) })}
-                label={t("auth.codeLabel")}
+                label={t("auth.codeLabel")} required
                 testID="auth-code"
                 autoFocus
                 selectOnFocus
@@ -361,7 +361,7 @@ export default function SignIn() {
         {step === "password" ? (
           <View style={{ gap: space[1] }}>
             {label(t("auth.password"))}
-            <TextField type="password" value={password} onChangeText={setPassword} label={t("auth.password")} testID="auth-password" error={under("password")} onSubmit={signInPassword} />
+            <TextField type="password" value={password} onChangeText={setPassword} label={t("auth.password")} required testID="auth-password" error={under("password")} onSubmit={signInPassword} />
           </View>
         ) : null}
         <FormMain>

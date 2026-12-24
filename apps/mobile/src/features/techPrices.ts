@@ -15,4 +15,6 @@ export const hidesPrices = (role: Role): boolean => role === "tech";
  * either. The client signs it on his phone on the document WITH its prices, opened by its own button (the card itself has none): the client reads
  * what they sign.
  */
-export const officeEstimate = (e: Pick<Estimate, "createdBy">, w: { role: Role; me: ID }): boolean => hidesPrices(w.role) && !(!!e.createdBy && e.createdBy === w.me);
+export const officeEstimate = (e: Pick<Estimate, "createdBy" | "pricesHidden">, w: { role: Role; me: ID }): boolean =>
+  // it came without prices (also on a phone of a person made office before the first reload)
+  !!e.pricesHidden || (hidesPrices(w.role) && !(!!e.createdBy && e.createdBy === w.me));

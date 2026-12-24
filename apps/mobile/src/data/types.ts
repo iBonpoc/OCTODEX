@@ -207,6 +207,11 @@ export interface Job {
   contractTaxCents?: number;
   /** #5095: a tech's phone only — what the job's credit notes (he reads none) billed back, from the server's ready sum (visit_dues) */
   billedBackCents?: number;
+  /** #5146: the server gave it without its sum (a technician). `amountCents` is then only what is still to take on its contract (the server's
+   *  visit_dues): what a visit takes is counted from it as before, also after an extra signed on site; never shown as the job's sum */
+  amountHidden?: true;
+  /** with amountHidden: by how much the job is billed above its sum — nothing to take until an extra covers it */
+  overbilledCents?: number;
   /** wave П-2a: tax of a job without an estimate (server: jobs.tax_enabled / tax_rate_bps); an exempt client → off */
   taxEnabled?: boolean;
   taxRateBps?: number;
@@ -242,6 +247,12 @@ export interface JobLineItem {
   unitPriceCents: number;
   taxable: boolean;
   totalCents: number;
+  /** #5146: the server gave this line without its price (a technician). The two sums above are then NOT $0: never shown, counted
+   *  or sent (features/jobLines.ts jobPricesHidden); the job's own sum is the server's */
+  priceHidden?: true;
+  /** with priceHidden: what «Наряд» takes from the catalog item, which is not given either */
+  unit?: string;
+  material?: true;
 }
 
 /** The company's list of job types (13 §3.4 п. 8, server: job_types): a preset (seedKey, translated in the app) or an
@@ -366,6 +377,9 @@ export interface EstimateTemplate {
   name: string;
   /** options, lines, add-ons, discount, tax, deposit, note — no client, property or lead; never a cost inside */
   doc: EstimateDoc;
+  /** #5146: the ids of the lines whose price the server did not give (a technician): 0 in `doc` is «not known» — an estimate made from it
+   *  asks to check the price, unless the line takes the catalog's */
+  hiddenPrices?: string[];
   /** our cost per unit by template line id (only who sees costs gets it; estimate_template_line_costs) */
   costs?: Record<string, number>;
   /** a module's starter template (the module's key) */
@@ -761,6 +775,9 @@ export interface Estimate {
   /** #4986: another person's deal of this salesman — without money (totalCents, deposit, lines' sums are not real: show
    *  «—», never $0); he does not change, send or sign it (opOnForeignDeal) */
   moneyHidden?: boolean;
+  /** #5146: the server gave it without prices (a technician; the office made it): the sums of it and of its lines are then NOT $0 — never
+   *  shown, counted or signed here. Its deposit is real (he takes it), the tax's rate too. features/techPrices.ts officeEstimate */
+  pricesHidden?: true;
   /** #795 (cloud only): the version this phone last read or saved — a save carries it, the server refuses one made from an older
    *  version (row_version_conflict) instead of writing over it. None: made on this phone and never read back (no check) */
   serverVersion?: EstimateBase;
@@ -1131,6 +1148,12 @@ export interface Invoice {
   totalCents: number;
   /** what pays it: money + credits of credit notes (#3867: «закрыт», not «деньги получены» — #3937) */
   paidCents: number;
+  /** #5146: the server gave it without its sums (a technician): `totalCents` is only what is still to take (visit_dues), `paidCents` — what
+   *  was paid on this phone since; never shown as the invoice's total or paid. `payState` — is it paid, as the server says */
+  amountHidden?: true;
+  payState?: "unpaid" | "partial" | "paid";
+  /** with amountHidden: a payment of it is on its way (ACH) — the server's word, its sum is not given */
+  onItsWay?: true;
   /** of paidCents — credited by credit notes (server: invoices.credited_cents; absent → 0) */
   creditedCents?: number;
   dueDate: string;
@@ -1240,6 +1263,11 @@ export interface ChangeOrder {
   rowVersion?: number;
   /** made by this phone, its save still in the queue (the server's number not known yet) */
   local?: boolean;
+  /** #5146: the server gave it without the prices of the lines and its tax (a technician): they are then NOT $0 — never shown,
+   *  counted or sent; the change order is not edited here. The whole sum is still there while the client can sign it (#3744) */
+  priceHidden?: true;
+  /** with priceHidden: the whole sum is not given either (signed, declined, nothing to sign) — `amountCents` is NOT $0 */
+  amountHidden?: true;
 }
 
 /** One payment = one receipt (number RCT-… assigned by the server; locally in demo). */
@@ -1441,6 +1469,8 @@ export interface DB {
   creditApplications?: CreditApplication[];
   /** #5190: this person is not given every credit note (a tech none, a salesman his deals'): a minus without its note may still have one */
   creditNotesPartial?: boolean;
+  /** #5146: a technician's copy — which kinds of records were read (or cleaned) without prices, data/techCache.ts TECH_PRICES */
+  techPrices?: number;
   /** В1-5 (#1107): voided invoices — apart, so no sum, «к оплате», «собрано» or «Требует внимания» ever counts them;
    *  shown only as «Аннулирован» cards on the job's statement and the client's invoices (absent in old data → []) */
   voidInvoices?: Invoice[];

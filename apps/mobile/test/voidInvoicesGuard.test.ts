@@ -17,6 +17,8 @@ const ALLOWED = new Set([
   "data/plan.ts",
   "data/seed.ts",
   "data/store.tsx",
+  // #5146: takes the sums of a technician's copy out of them, counts nothing
+  "data/techCache.ts",
   "data/types.ts",
   "features/ContractStatement.tsx",
   "features/access.ts",

@@ -14,6 +14,8 @@ export interface RequiredField {
   id: string;
   /** the dictionary key of the text under the field */
   errorKey: string;
+  /** #5229: no «*» — `format`: empty is taken, only a wrong text is not; `oneOf`: one of a group is enough (a hint under it) */
+  kind?: "format" | "oneOf";
 }
 export interface RequiredForm {
   /** the screen file under src/app, with the route it serves */
@@ -50,8 +52,8 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     status: "done",
     fields: [
       { id: "name", errorKey: "form.req.supName" },
-      { id: "email", errorKey: "sup.emailBad" },
-      { id: "tax", errorKey: "num.bad.percentMax" },
+      { id: "email", errorKey: "sup.emailBad", kind: "format" },
+      { id: "tax", errorKey: "num.bad.percentMax", kind: "format" },
     ],
     e2e: "278-required-fields.cjs",
   },
@@ -60,9 +62,9 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     route: "/client/edit",
     status: "done",
     fields: [
-      { id: "clientName", errorKey: "client.f.nameNeeded" },
-      { id: "reach", errorKey: "proto.client.form.reach" },
-      { id: "address", errorKey: "proto.client.form.address" },
+      { id: "clientName", errorKey: "client.f.nameNeeded", kind: "oneOf" },
+      { id: "reach", errorKey: "proto.client.form.reach", kind: "oneOf" },
+      { id: "address", errorKey: "proto.client.form.address", kind: "oneOf" },
       { id: "billing", errorKey: "proto.client.form.billing" },
     ],
     e2e: "278-required-fields.cjs",
@@ -78,7 +80,7 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   { file: "team.tsx", route: "/team", status: "todo", fields: [] },
   { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "exempt", fields: [], why: "#5051, #5065: only a tax rate or a quantity that is not one leads to its field; the supplier, the lines and the date are still the old way (a disabled button)" },
   // #3717: a phone or an email — the words go under the phone (the first of the two)
-  { file: "f/[token].tsx", route: "/f/[token]", status: "done", fields: [{ id: "phone", errorKey: "intake.needContact" }], e2e: "178-lead-intake-page.cjs" },
+  { file: "f/[token].tsx", route: "/f/[token]", status: "done", fields: [{ id: "phone", errorKey: "intake.needContact", kind: "oneOf" }], e2e: "178-lead-intake-page.cjs" },
   { file: "estimate/templates.tsx", route: "/estimate/templates", status: "todo", fields: [] },
   { file: "auth/company.tsx", route: "/auth/company", status: "exempt", fields: [], why: "#5065: the markup leads to its field; the name is still the old way (the button off)" },
   { file: "auth/sign-in.tsx", route: "/auth/sign-in", status: "todo", fields: [] },
@@ -87,13 +89,24 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   { file: "estimate/new.tsx", route: "/estimate/new", status: "exempt", fields: [], why: "the editor: an open row checks itself in place (useRequiredForm for its fields, DS §8.3); the page's main buttons follow in РС-7 (ActionBar)" },
 ];
 
-/**
- * #3760 (DS §11 п.4): is a field of a converted form optional? A form in this registry with status `done` lists ALL its required
- * fields, so any other field of it (`fieldId` not listed, or a field with no id) is optional. A form outside the registry or not
- * converted yet — unknown: false (no «необязательно» is guessed).
- */
-export function isOptionalField(file: string, fieldId?: string): boolean {
-  const form = REQUIRED_FORMS.find((f) => f.file === file && f.status === "done");
-  if (!form) return false;
-  return !fieldId || !form.fields.some((f) => f.id === fieldId);
+/** #5229 (DS §11 п.4): the fields of a screen's form that get the red «*» — those empty is not taken in */
+export function requiredIds(file: string): string[] {
+  const form = REQUIRED_FORMS.find((f) => f.file === file);
+  return (form?.fields ?? []).filter((f) => !f.kind).map((f) => f.id);
 }
+
+/** the same for the sheets: by what their submit refuses when empty (a number past its end is not «empty» — no «*») */
+export const SHEET_REQUIRED = {
+  event: ["title"],
+  timeOff: ["person"],
+  task: ["subject", "title"],
+  /** the person of the task left the company: another must be chosen */
+  taskGone: ["subject", "title", "who"],
+  leadClose: ["closeReason", "closeReasonText"],
+  refund: ["refund-amount"],
+  creditNote: ["cn-amount"],
+  pay: ["pay-amount"],
+  progress: ["progress"],
+  companyStart: ["markup"],
+  catalogCost: ["cost"],
+} as const;

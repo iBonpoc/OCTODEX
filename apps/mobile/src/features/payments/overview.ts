@@ -40,7 +40,7 @@ export interface MoneyOverview {
 
 export function moneyOverview(
   db: Pick<DB, "invoices" | "payments" | "advances" | "expenses">,
-  estimates: readonly (Pick<Estimate, "status" | "sentAt" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden">>)[],
+  estimates: readonly (Pick<Estimate, "status" | "sentAt" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden" | "pricesHidden">>)[],
   opts: { now?: number; tz?: string; today?: DayKey } = {},
 ): MoneyOverview {
   const now = opts.now ?? Date.now();
@@ -48,7 +48,7 @@ export function moneyOverview(
   const toPay = live
     .map((inv) => ({ inv, owesCents: invoiceBalance(inv).owesCents, dueIn: 0 - daysOverdue(inv, now, opts.tz) || 0 }))
     .sort((a, b) => a.dueIn - b.dueIn || a.inv.dueDate.localeCompare(b.inv.dueDate));
-  const open = estimates.filter((e) => !e.moneyHidden && estimateGroup(e, now) !== "done"); // #4986 PR-3: another person's deal is not his to wait on
+  const open = estimates.filter((e) => !e.moneyHidden && !e.pricesHidden && estimateGroup(e, now) !== "done"); // #4986 PR-3: another person's deal is not his to wait on
   const today = paymentsIn(db, "today", undefined, opts.today);
   const month = paymentsIn(db, "month", undefined, opts.today);
   const kindOf = new Map(db.invoices.map((i) => [i.id, i.kind] as const));

@@ -66,7 +66,7 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
   const lines = own.length
     ? own.map((l) => {
         const item = db.catalog.find((c) => c.id === l.catalogItemId);
-        return { name: l.name, qty: l.quantity, unit: item?.unit || undefined, description: l.description || undefined, material: item?.kind === "material" || undefined };
+        return { name: l.name, qty: l.quantity, unit: l.unit || item?.unit || undefined, description: l.description || undefined, material: l.material || item?.kind === "material" || undefined };
       })
     : (est?.lines ?? [])
         .filter((l) => !l.optional || !!docOf(l.name)?.selected)

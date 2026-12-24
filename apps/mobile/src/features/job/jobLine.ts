@@ -56,14 +56,14 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
   const est = job?.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
   if (est) {
     step(
-      { id: `estimate:${est.id}`, kind: "estimate", at: est.approvedAt ?? est.sentAt ?? est.savedAt ?? "", cents: est.totalCents, href: `/estimate/${est.id}` },
+      { id: `estimate:${est.id}`, kind: "estimate", at: est.approvedAt ?? est.sentAt ?? est.savedAt ?? "", cents: est.pricesHidden ? undefined : est.totalCents, href: `/estimate/${est.id}` },
       est.status === "approved",
     );
   }
 
   // #3131 В3а: «Доп. работы №N» — a step of the work's path after the estimate; closed once the client said yes or no
   for (const co of (d.changeOrders ?? []).filter((c) => c.jobId === jobId)) {
-    step({ id: `changeOrder:${co.id}`, kind: "changeOrder", at: co.approvedAt ?? "", cents: co.amountCents, href: `/change-order/${co.id}` }, co.status === "approved" || co.status === "declined");
+    step({ id: `changeOrder:${co.id}`, kind: "changeOrder", at: co.approvedAt ?? "", cents: co.amountHidden ? undefined : co.amountCents, href: `/change-order/${co.id}` }, co.status === "approved" || co.status === "declined");
   }
 
   const invoices = d.invoices.filter((i) => i.jobId === jobId && i.status !== "void");

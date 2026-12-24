@@ -37,7 +37,7 @@ describe("required fields registry", () => {
   it("a screen with the old pattern or with useRequiredForm is registered", () => {
     const listed = new Set(REQUIRED_FORMS.map((f) => f.file));
     const stray = files
-      .filter((f) => OLD.test(readFileSync(f, "utf8")) || /useRequiredForm\(\)/.test(readFileSync(f, "utf8")))
+      .filter((f) => OLD.test(readFileSync(f, "utf8")) || /useRequiredForm\(/.test(readFileSync(f, "utf8")))
       .map(rel)
       .filter((f) => !listed.has(f));
     expect(stray, "add the form to features/requiredFields.ts").toEqual([]);
@@ -45,7 +45,7 @@ describe("required fields registry", () => {
   for (const f of REQUIRED_FORMS.filter((x) => x.status === "done")) {
     it(`${f.route}: converted — fields, error keys, e2e`, () => {
       const src = read(f.file);
-      expect(src).toMatch(/useRequiredForm\(\)/);
+      expect(src).toMatch(/useRequiredForm\(/);
       expect(src).toMatch(/form\.submit\(/);
       expect(src, `${f.route}: the main button stays enabled`).not.toMatch(OLD);
       expect(f.fields.length).toBeGreaterThan(0);
@@ -65,8 +65,8 @@ describe("required fields registry", () => {
   for (const f of REQUIRED_FORMS.filter((x) => x.status === "todo")) {
     it(`${f.route}: todo is still the old way`, () => {
       const src = read(f.file);
-      expect(OLD.test(src) || !/useRequiredForm\(\)/.test(src) , `${f.route}: converted? mark it done`).toBe(true);
-      expect(/useRequiredForm\(\)/.test(src), `${f.route}: converted? mark it done`).toBe(false);
+      expect(OLD.test(src) || !/useRequiredForm\(/.test(src) , `${f.route}: converted? mark it done`).toBe(true);
+      expect(/useRequiredForm\(/.test(src), `${f.route}: converted? mark it done`).toBe(false);
     });
   }
 });

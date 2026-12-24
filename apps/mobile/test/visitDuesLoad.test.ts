@@ -20,6 +20,8 @@ vi.mock("../src/cloud/client", () => ({
     rpc: (name: string) => {
       asked.push(name);
       if (name === "visit_dues") return Promise.resolve(dues);
+      // #5146: this server has no readers of a technician's jobs yet — the tables (with them: test/techJobs.test.ts)
+      if (name === "tech_jobs" || name === "tech_invoices") return Object.assign(builder(name), { then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "no function", code: "PGRST202" } }).then(ok) });
       return name === "company_location_sharing" ? Promise.resolve({ data: false, error: null }) : builder(name);
     },
   },
