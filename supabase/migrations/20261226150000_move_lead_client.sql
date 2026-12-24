@@ -239,6 +239,7 @@ revoke all on function app.tg_visit_cancel_guard() from public, anon, authentica
 
 /* ---------- the client the lead has left ---------- */
 -- true — the lead was at this client (or at one merged into it) and is not now. A member's own company only: no answer about others.
+-- (the schema app is not open to the API; before it ever is — narrow this one and lead_place to who sees the lead)
 -- p_wait — a new row: wait for a move in flight (the lead for key share, before the row's own foreign key would)
 create function app.lead_left(p_lead_id uuid, p_customer_id uuid, p_wait boolean default false)
 returns boolean language plpgsql security definer set search_path = '' as $$
@@ -440,21 +441,23 @@ begin
   -- a main person of the lead in any case: from its own columns (linked before the journal, or came with its client)
   if not exists (select 1 from public.contacts where lead_id = l.id and customer_id is null and deleted_at is null and is_primary) then
     v_id := app.add_lead_main_person(l);
-    if v_id is not null then
-      -- a refusal of SMS or email of the client's person with the same number is this number's too (a «yes» is not handed on)
-      update public.contacts n set
-        sms_consent_status = case when o.out then 'opted_out' when o.review then 'pending_revocation_review' else n.sms_consent_status end,
-        sms_opted_out_at = o.sms_at, email_unsubscribed_at = o.email_at
-        from (select bool_or(c.sms_consent_status = 'opted_out') as out, bool_or(c.sms_consent_status = 'pending_revocation_review') as review,
-                     min(c.sms_opted_out_at) as sms_at, min(c.email_unsubscribed_at) as email_at
-                from public.contacts c where c.customer_id = p_from and c.deleted_at is null
-                 and exists (select 1 from app.contact_keys(c.id) y where y in (select app.contact_keys(v_id)))) o
-       where n.id = v_id;
-    else
+    if v_id is null then
       update public.contacts set is_primary = true
        where id = (select id from public.contacts where lead_id = l.id and customer_id is null and deleted_at is null order by created_at, id limit 1);
     end if;
   end if;
+  -- a refusal of SMS or email of a client's person with the same number or email is this number's too, wherever he is after a merge (the
+  -- strict side; a «yes» is not handed on)
+  for r in select * from public.contacts where lead_id = l.id and customer_id is null and deleted_at is null loop
+    update public.contacts n set
+      sms_consent_status = case when o.out then 'opted_out' when o.review and n.sms_consent_status <> 'opted_out' then 'pending_revocation_review' else n.sms_consent_status end,
+      sms_opted_out_at = least(n.sms_opted_out_at, o.sms_at), email_unsubscribed_at = least(n.email_unsubscribed_at, o.email_at)
+      from (select bool_or(c.sms_consent_status = 'opted_out') as out, bool_or(c.sms_consent_status = 'pending_revocation_review') as review,
+                   min(c.sms_opted_out_at) as sms_at, min(c.email_unsubscribed_at) as email_at
+              from public.contacts c where c.customer_id = p_from and c.deleted_at is null
+               and exists (select 1 from app.contact_keys(c.id) y where y in (select app.contact_keys(r.id)))) o
+     where n.id = r.id and (o.out or o.review or o.sms_at is not null or o.email_at is not null);
+  end loop;
   -- the calls of the lead name its own people only (the client's person stays with the client)
   update public.activities a set contact_id = null
    where a.company_id = l.company_id and a.subject_type = 'lead' and a.subject_id = l.id

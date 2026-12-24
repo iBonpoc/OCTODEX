@@ -27884,6 +27884,18 @@ do $$ begin
   perform tst.ok((select customer_id = tst.i7('C') from public.leads where id = tst.i7('L22')) and tst.t789_keys('C') like '%p:3235557122%', 'T789 the merged client''s lead moves from the kept one');
 end $$;
 select tst.fails_like($q$insert into public.estimates (company_id, customer_id, property_id, lead_id, title) values ('ca000000-0000-0000-0000-000000000000', tst.i7('Q'), tst.i7('Q.place'), tst.i7('L22'), 'T789 old')$q$, 'the lead went to another client', 'T789 an old draft for the merged client');
+-- the client was merged after the link, then his person refused SMS and email: the refusal goes along (merged into his person; came whole)
+do $$ begin
+  perform tst.server($s$select tst.t789_client('Y1', '+13235557017')$s$); perform tst.server($s$select tst.t789_client('Y2', '+13235557017')$s$);
+  perform tst.server($s$select tst.t789_client('Z1', null)$s$); perform tst.server($s$select tst.t789_client('Z2', '+13235557133')$s$);
+  perform tst.server($s$select tst.t789_lead('L32', '+13235557017')$s$); perform tst.server($s$select tst.t789_lead('L33', '+13235557133')$s$);
+  perform tst.t789_link('L32', 'Y1'); perform tst.t789_link('L33', 'Z1');
+  perform public.merge_customers(tst.i7('Y2'), tst.i7('Y1')); perform public.merge_customers(tst.i7('Z2'), tst.i7('Z1'));
+  perform tst.server($s$update public.contacts set sms_consent_status = 'opted_out', sms_opted_out_at = now(), email_unsubscribed_at = now() where id in (tst.i7('Y2.main'), tst.i7('Z2.main'))$s$);
+  perform tst.t789_move('L32', 'Y1', null); perform tst.t789_move('L33', 'Z1', null);
+  perform tst.ok((select count(*) = 2 and bool_and(sms_consent_status = 'opted_out' and sms_opted_out_at is not null and email_unsubscribed_at is not null)
+                    from public.contacts where lead_id in (tst.i7('L32'), tst.i7('L33')) and customer_id is null and deleted_at is null), 'T789 a refusal after a merge of the client goes along');
+end $$;
 -- merged twice; and a move sent again after its new client was merged
 do $$ declare r jsonb; begin
   perform tst.server($s$select tst.t789_client('W', '+13235557016')$s$); perform public.merge_customers(tst.i7('W'), tst.i7('R'));
