@@ -25,6 +25,7 @@ import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceH
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
+import { laterOrderOps } from "./purchaseOrderVersion";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
@@ -1369,7 +1370,10 @@ export function StoreProvider({
           // only saves made from that one follow (code-reviewer №2)
           const movesEst = movesEstimateVersion(item.op);
           const before = movesEst && savesWaiting(outboxRef.current, w, movesEst) ? await estimateBaseNow(movesEst) : null;
-          const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId);
+          // #5257: an order's op also gets this person's later ops on the same order (a repeat tells its own writes from another's)
+          const mine = mineOf(outboxRef.current, w);
+          const later = laterOrderOps(item.op, mine.slice(mine.findIndex((x) => x.id === item.id) + 1).map((x) => x.op));
+          const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId, later);
           inFlight.current = null;
           unmark();
           markSending(null);
