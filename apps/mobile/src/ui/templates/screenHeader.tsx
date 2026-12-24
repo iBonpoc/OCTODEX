@@ -55,6 +55,8 @@ export type HeadSpec =
       /** #4822 (founder 19.12: the status «в одну строку… там, где написано смета Estimate 001»): the record's status in the kicker
        *  line after the kind and number — «Смета · EST-0001 · ◷ Отправлена»; DS §12.13.0 п.2 */
       kickerStatus?: ReactNode;
+      /** #5105 (the job): whose the record is — added after the kicker only when the row's «‹» does not say it already */
+      kickerOwner?: string;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
@@ -509,7 +511,8 @@ export function HeaderBig({
   kind,
   title,
   titleRef,
-  kicker,
+  kicker: number,
+  kickerOwner,
   kickerStatus,
   sub,
   expand,
@@ -521,6 +524,7 @@ export function HeaderBig({
   title: string;
   titleRef?: Ref<ComponentRef<typeof View>>;
   kicker?: string;
+  kickerOwner?: string;
   /** #4822: the object's status after the kind and number, in the same line (DS §12.13.0 п.2) */
   kickerStatus?: ReactNode;
   titlePress?: TitlePress;
@@ -532,6 +536,8 @@ export function HeaderBig({
 }) {
   const { c } = useTheme();
   const demo = useDemo();
+  const parent = useHeaderParent();
+  const kicker = kickerOwner && kickerOwner.trim() !== parent?.trim() ? [number, kickerOwner].filter(Boolean).join(" · ") : number;
   const kickLook = useLook((f) => {
     "worklet";
     return { opacity: f.kick };

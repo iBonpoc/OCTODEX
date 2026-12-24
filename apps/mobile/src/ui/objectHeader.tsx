@@ -31,6 +31,8 @@ export interface ObjectHeaderProps {
   title: string;
   /** #3850 (DS §12.13 «Строка вида»): what this record is and its number, over the name — `recordLine(t("rec.kind.job"), j.number)` */
   record?: string;
+  /** #5105: whose the record is («Sarah Mitchell») — after the number only when the row's «‹» does not say it already */
+  recordOwner?: string;
   /** the tags after the status: «VIP · Regular» */
   meta?: MetaPart[];
   /** what the object is, first on the line right of the rule (DS «Клиент · VIP») */

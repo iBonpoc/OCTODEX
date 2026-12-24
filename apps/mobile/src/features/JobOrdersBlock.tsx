@@ -9,17 +9,19 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { canEditOrders, ordersOfJob, PO_DRAFT, PO_TONE, receivedCount } from "./purchaseOrders";
-import { Button } from "@/ui/controls";
+import { canEditOrders, ordersOfJob, PO_TONE, receivedCount } from "./purchaseOrders";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
-import { CardGrid, ListCard } from "@/ui/listCard";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { Button } from "@/ui/controls";
+import { useDayWord } from "@/features/useDayWord";
 import { SectionTitle } from "@/ui/surfaces";
 
 export function JobOrdersBlock({ job }: { job: Job }) {
   const store = useStore();
   const { db, role } = store;
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
+  const dayWord = useDayWord();
   const toast = useToast();
   const orders = ordersOfJob(db, job.id).filter((o) => o.status !== "cancelled");
   const office = canEditOrders(role) && !db.purchaseOrdersLegacy;
@@ -38,37 +40,39 @@ export function JobOrdersBlock({ job }: { job: Job }) {
     <View style={{ gap: space[2] }} testID="job-orders">
       <SectionTitle
         title={t("po.jobBlock")}
-        right={office && job.status !== "done" ? (
-          <View testID="job-orders-make">
-            <Button label={t("po.order")} icon="truck" size="sm" variant="ghost" onPress={make} />
-          </View>
-        ) : undefined}
+        right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={make} /></View> : undefined}
       />
       {orders.length ? (
-        <CardGrid>
+        <ListGroup separate>
           {orders.map((o) => {
             const name = (db.suppliers ?? []).find((s) => s.id === o.supplierId)?.name ?? o.supplierName ?? t("po.noSupplier");
             return (
-              <ListCard
+              <GroupRow
                 key={o.id}
-                density="compact"
                 testID={`job-po-${o.id}`}
-                lead={{ kind: "icon", icon: "truck" }}
-                title={name}
-                when={[
-                  o.number,
-                  o.status === "draft" ? undefined : t("po.receivedOf", { done: receivedCount(o), n: o.lines.length }),
-                  // spec 37 §6: where to pick it up, on the card (the tech)
-                  o.fulfillment === "pickup" && o.status !== "draft" ? t("po.pickupAt", { where: [o.supplierName, o.supplierAddress].filter(Boolean).join(", ") }) : undefined,
+                lead={{ icon: "cart" }}
+                title={[o.number, name].filter(Boolean).join(" · ")}
+                subtitle={[
+                  tn("c5105.posN" as never, o.lines.length, { n: o.lines.length }),
+                  o.fulfillment === "pickup" ? t("c5105.pickup") : t("c5105.delivery"),
+                  o.status === "draft" || !receivedCount(o) ? undefined : t("po.receivedOf", { done: receivedCount(o), n: o.lines.length }),
                 ].filter(Boolean).join(" · ")}
-                status={{ tone: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey), draft: PO_DRAFT[o.status] }}
+                subtitleLines={2}
+                // spec 37 §6: where to pick it up, on the row (the tech) — the address is never cut
+                lines={[
+                  { text: dayWord(o.sentAt ?? o.createdAt, true) },
+                  ...(o.fulfillment === "pickup" && o.status !== "draft" && (o.supplierAddress || !office) ? [{ text: t("po.pickupAt", { where: [o.supplierName, o.supplierAddress].filter(Boolean).join(", ") }), wrap: true }] : []),
+                ]}
+                extraStatus={{ status: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey) }}
+                wrap
+                chevron
                 onPress={() => router.push(`/purchase-order/${o.id}`)}
               />
             );
           })}
-        </CardGrid>
+        </ListGroup>
       ) : (
-        <T v="caption" tone="mut">{t("po.empty")}</T>
+        <T v="caption" tone="mut">{t("c5105.noOrders")}</T>
       )}
     </View>
   );
