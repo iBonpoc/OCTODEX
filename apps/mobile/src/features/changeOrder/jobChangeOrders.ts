@@ -18,7 +18,7 @@ export type JobChangeOrdersView =
 export function jobChangeOrdersView(rows: readonly ChangeOrder[], a: { canWrite: boolean; showMoney: boolean }): JobChangeOrdersView {
   if (!rows.length) return a.canWrite ? { kind: "add" } : { kind: "none" };
   const approved = rows.filter((c) => c.status === "approved");
-  const sum = a.showMoney && approved.length > 1 ? approved.reduce((s, c) => s + c.amountCents, 0) : null;
+  const sum = a.showMoney && approved.length > 1 && !approved.some((c) => c.amountHidden) ? approved.reduce((s, c) => s + c.amountCents, 0) : null;
   return {
     kind: "list",
     // the order kept (by number), the declined ones moved to the end

@@ -242,6 +242,12 @@ export interface JobLineItem {
   unitPriceCents: number;
   taxable: boolean;
   totalCents: number;
+  /** #5146: the server gave this line without its price (a technician). The two sums above are then NOT $0: never shown, counted
+   *  or sent (features/jobLines.ts jobPricesHidden); the job's own sum is the server's */
+  priceHidden?: true;
+  /** with priceHidden: what «Наряд» takes from the catalog item, which is not given either */
+  unit?: string;
+  material?: true;
 }
 
 /** The company's list of job types (13 §3.4 п. 8, server: job_types): a preset (seedKey, translated in the app) or an
@@ -1240,6 +1246,11 @@ export interface ChangeOrder {
   rowVersion?: number;
   /** made by this phone, its save still in the queue (the server's number not known yet) */
   local?: boolean;
+  /** #5146: the server gave it without the prices of the lines and its tax (a technician): they are then NOT $0 — never shown,
+   *  counted or sent; the change order is not edited here. The whole sum is still there while the client can sign it (#3744) */
+  priceHidden?: true;
+  /** with priceHidden: the whole sum is not given either (signed, declined, nothing to sign) — `amountCents` is NOT $0 */
+  amountHidden?: true;
 }
 
 /** One payment = one receipt (number RCT-… assigned by the server; locally in demo). */
