@@ -1,5 +1,5 @@
 /**
- * e2e 5360 — Good / Better on the client's page /p/ (#5146 Б1), every view, by testID. The owner builds two variants in the demo —
+ * e2e 5365 — Good / Better on the client's page /p/ (#5146 Б1), every view, by testID. The owner builds two variants in the demo —
  * «Better» is a copy of «Good» with a line added, a line removed and a quantity changed, both with the add-on «Leaf guards» — and
  * sends the estimate; on /p/ (English):
  * - «Good» lists what it has; «Better» says «… more than Good» and Added / Not included / Changed;
@@ -87,7 +87,7 @@ exports.run = async (h) => {
   h.expect(/more than Good/.test(betterCard) && /Compared to Good:/.test(betterCard), `«Better» says how much more (${betterCard})`);
   h.expect(/Added • Downspout/.test(betterCard), `Added (${betterCard})`);
   h.expect(/Not included • Haul away/.test(betterCard), `Not included (${betterCard})`);
-  h.expect(/Changed • Gutter run 10 → 20/.test(betterCard), `Changed (${betterCard})`);
+  h.expect(/Changed • Gutter run: 10 ea → 20 ea/.test(betterCard), `Changed (${betterCard})`);
 
   const sums = {};
   sums.good = await total();
