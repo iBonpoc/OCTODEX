@@ -36,11 +36,14 @@ exports.run = async (h) => {
   // found by the address — shown under the address; the ZIP typed key by key moves nothing
   const zipField = typedIn("91103");
   await zipField.click();
-  await p.waitForTimeout(300); // the screen has brought the field into view
-  const y0 = (await zipField.boundingBox()).y;
+  // painted: the search is deferred, two frames after a key it has answered
+  const painted = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)))));
+  // the screen has brought the field into view: it stands
+  let y0 = NaN;
+  for (let i = 0; i < 40; i++) { await painted(); const y = (await zipField.boundingBox()).y; if (y === y0) break; y0 = y; }
   for (const d of (home.place?.zip ?? home.city.match(/\d{5}/)?.[0] ?? "")) {
     await p.keyboard.type(d);
-    await p.waitForTimeout(120);
+    await painted();
     h.expect(await row.isVisible(), "the block stays while the ZIP is typed");
   }
   h.expect(Math.abs((await zipField.boundingBox()).y - y0) <= 1, "the field in hand does not move");
