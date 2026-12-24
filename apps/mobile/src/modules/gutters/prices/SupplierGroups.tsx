@@ -35,6 +35,8 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
   /** С3: the pick waits for the question when some items have their own supplier (asked once the picker has left — never two at once, #743) */
   const [ask, setAsk] = useState<{ g: SupplierGroup; s: Supplier; own: number; same: boolean } | null>(null);
   const picked = useRef<{ g: SupplierGroup; s: Supplier | null } | null>(null);
+  /** #5146 А8: the group «Новый поставщик» was asked from */
+  const newFor = useRef<typeof pickFor>(null);
   /** the row chosen in the question — written once its sheet has left (one sheet at a time, #743) */
   const chosenAsk = useRef<{ g: SupplierGroup; s: Supplier; all: boolean } | null>(null);
   /** one write at a time: a second tap before the page redraws writes nothing and never puts an empty «Вернуть» in place of the
@@ -70,6 +72,13 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
     toast.show(`${store.online ? said : t("offline.queued")}${kept}`, undo);
   };
 
+  // С3: items with their own other supplier are never moved silently — one question, only when there are such
+  const take = (g: NonNullable<typeof pickFor>, x: Parameters<typeof apply>[1]) => {
+    const own = x ? supplierWrites(items.get(g) ?? [], x, { was: now(g) }).own.length : 0;
+    if (x && own) setAsk({ g, s: x, own, same: x.id === now(g) });
+    else apply(g, x);
+  };
+
   const done = SUPPLIER_GROUPS.filter((g) => now(g)).length;
   return (
     <View style={{ gap: space[2] }} testID="gpr-sup">
@@ -103,13 +112,15 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
         onExited={() => {
           const x = picked.current;
           picked.current = null;
-          if (!x) return;
-          // С3: items with their own other supplier are never moved silently — one question, only when there are such
-          const own = x.s ? supplierWrites(items.get(x.g) ?? [], x.s, { was: now(x.g) }).own.length : 0;
-          if (x.s && own) setAsk({ g: x.g, s: x.s, own, same: x.s.id === now(x.g) });
-          else apply(x.g, x.s);
+          if (x) take(x.g, x.s);
+        }}
+        onCreated={(s) => {
+          const g = newFor.current;
+          newFor.current = null;
+          if (g) take(g, s);
         }}
         onNew={() => {
+          newFor.current = pickFor;
           setPickFor(null);
           router.push("/suppliers/new");
         }}

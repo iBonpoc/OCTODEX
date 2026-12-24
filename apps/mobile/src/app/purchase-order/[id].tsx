@@ -377,6 +377,7 @@ export default function PurchaseOrderScreen() {
           set({ supplierId: s?.id });
           setPickSup(false);
         }}
+        onCreated={(s) => set({ supplierId: s.id })}
         onNew={() => {
           setPickSup(false);
           router.push("/suppliers/new");

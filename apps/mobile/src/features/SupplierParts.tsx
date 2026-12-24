@@ -2,15 +2,17 @@
  * Suppliers on screens (docs/specs/36 §7): the picker sheet of a price-list item and the «История цен» block.
  * Only who sees suppliers and costs comes here (the screens decide; the server reads none for the others).
  */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { CostHistoryEntry, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { catalogCost } from "@octo/estimating-engine";
-import { sortedSuppliers, supplierOf, suppliersOf } from "./suppliers";
-import { Button, TextField } from "@/ui/controls";
+import { useFocusEffect } from "expo-router";
+import { createdSupplier, sortedSuppliers, supplierOf, suppliersOf } from "./suppliers";
+import { TextField } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet, SheetScroll } from "@/ui/overlays";
 import { Card, Divider, ListRow } from "@/ui/surfaces";
@@ -21,6 +23,7 @@ export function SupplierPicker({
   onClose,
   onPick,
   onNew,
+  onCreated,
   onExited,
 }: {
   visible: boolean;
@@ -29,10 +32,31 @@ export function SupplierPicker({
   onExited?: () => void;
   onPick: (s: Supplier | null) => void;
   onNew: () => void;
+  /** #5146 А8: the supplier saved on the screen «Новый поставщик» opened from here — the caller picks it at once (the picker is closed
+   *  by then, so no `onExited` follows) */
+  onCreated: (s: Supplier) => void;
 }) {
   const { db } = useStore();
   const { t } = useI18n();
   const [q, setQ] = useState("");
+  const asked = useRef(false);
+  const latest = useRef({ db, onCreated });
+  latest.current = { db, onCreated };
+  // back from «Новый поставщик»: saved — picked; left without saving — nothing
+  useFocusEffect(
+    useCallback(() => {
+      if (!asked.current) return;
+      asked.current = false;
+      const id = createdSupplier.take();
+      const made = id ? suppliersOf(latest.current.db).find((x) => x.id === id) : undefined;
+      if (made) latest.current.onCreated(made);
+    }, []),
+  );
+  const addNew = () => {
+    createdSupplier.take();
+    asked.current = true;
+    onNew();
+  };
   const list = useMemo(
     () => sortedSuppliers(suppliersOf(db).filter((x) => x.active)).filter((x) => !q.trim() || x.name.toLowerCase().includes(q.trim().toLowerCase())),
     [db, q],
@@ -54,12 +78,13 @@ export function SupplierPicker({
           ))}
           {list.length === 0 ? <T v="body" tone="mut">{t("sup.empty")}</T> : null}
         </SheetScroll>
-        <View testID="sup-pick-new">
-          <Button label={t("sup.new")} icon="plus" variant="secondary" full onPress={onNew} />
-        </View>
-        <View testID="sup-pick-none">
-          <Button label={t("sup.none")} variant="ghost" full onPress={() => onPick(null)} />
-        </View>
+        {/* #5146 А8 (founder 23.12: «чтобы было в одной строке»): «Без поставщика» and «Новый поставщик» side by side */}
+        <ButtonPair
+          fill
+          main={{ label: t("sup.new"), variant: "secondary", full: true, onPress: addNew }}
+          second={{ label: t("sup.none"), variant: "ghost", full: true, onPress: () => onPick(null) }}
+          ids={{ main: "sup-pick-new", second: "sup-pick-none" }}
+        />
       </View>
     </Sheet>
   );

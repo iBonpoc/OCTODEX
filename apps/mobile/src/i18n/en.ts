@@ -1043,6 +1043,7 @@ export const en: Dict = {
   "est.sec.service": "Services",
   "est.sec.untitled": "Untitled",
   "est.sec.loose": "No section",
+  "est.sec.nameLoose": "Name section",
   "est.sec.count": "Items: {n}",
   "est.sec.addSection": "Section",
   "est.sec.addSectionMenu": "Add section",

@@ -331,6 +331,11 @@ export default function CatalogItemScreen() {
           if (s && ask) return void (afterSupPick.current = () => setTaxFor({ s, ask }));
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
         }}
+        onCreated={(s) => {
+          const ask = supplierTaxAsk(it, s);
+          if (ask) return void setTaxFor({ s, ask });
+          setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
+        }}
         onExited={() => {
           const next = afterSupPick.current;
           afterSupPick.current = null;

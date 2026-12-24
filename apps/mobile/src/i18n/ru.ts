@@ -1042,6 +1042,7 @@ export const ru = {
   "est.sec.service": "Услуги",
   "est.sec.untitled": "Без названия",
   "est.sec.loose": "Без раздела",
+  "est.sec.nameLoose": "Назвать раздел",
   "est.sec.count": "Позиций: {n}",
   "est.sec.addSection": "Раздел",
   "est.sec.addSectionMenu": "Добавить раздел",
