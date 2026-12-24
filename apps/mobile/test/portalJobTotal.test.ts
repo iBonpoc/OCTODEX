@@ -31,6 +31,7 @@ function serverJson(raw: NonNullable<ReturnType<typeof localChangeOrderPortal>>[
     invoices: raw!.invoices.map((i) => ({ number: i.number ?? null, kind: i.kind, total_cents: i.totalCents, paid_cents: i.paidCents, credited_cents: i.creditedCents, pending_cents: i.pendingCents, due_date: i.dueDate ?? null, paid_at: i.paidAt ?? null, sent: i.sent })),
     credit_notes_cents: raw!.creditNotesCents,
     billed_invoice_number: raw!.billedInvoiceNumber ?? null,
+    billed_separately: raw!.billedSeparately,
   };
 }
 

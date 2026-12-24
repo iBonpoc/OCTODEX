@@ -32,7 +32,8 @@ exports.run = async (h) => {
   await h.expectText(/Когда и кто/, "when and who block for the office");
   await expectOneAccent(h, "visit card (office)");
   const before = v.start;
-  await p.getByRole("button", { name: "Перенести", exact: true }).first().click(); await p.waitForTimeout(400);
+  // #5105: the «⌄» of a visit is a sheet — its own icon
+  await p.getByTestId("vw-reschedule").locator("visible=true").first().click(); await p.waitForTimeout(400);
   await pickVisitDay(p, 3, h.sheet()); // another day — DateField (spec 56 wave 5б)
   await h.sheet().getByRole("button", { name: "Перенести", exact: true }).last().click(); await p.waitForTimeout(500);
   db = await h.db();
@@ -62,8 +63,6 @@ exports.run = async (h) => {
   // S9a: the only visit of a scheduled job (demo j2) — the job waits for a date again
   h.expect(db.jobs.find((j) => j.id === "j2").status === "scheduled" && db.visits.filter((x) => x.jobId === "j2").length === 1, "j2 has one visit");
   await h.go("/visit/v2");
-  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
-  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.expectText(/Работа снова будет ждать даты/, "the cancel sheet tells the job consequence");
@@ -83,6 +82,7 @@ exports.run = async (h) => {
   // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
   await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await p.getByTestId("visit-screen").first().waitFor();
+  await require("../sheet.cjs").pressEscUntilClosed(p, p.getByTestId("visit-head-details").locator("visible=true").first()); // the «⌄» sheet shut before «⋯»
   h.expect(!(await visitHas(p, "visit-act-cancel")), "on site: no cancel");
   h.expect((await p.getByRole("button", { name: "Перенести", exact: true }).count()) === 0, "on site: no move");
 };

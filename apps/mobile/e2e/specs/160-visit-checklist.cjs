@@ -42,29 +42,15 @@ exports.run = async (h) => {
   };
 
   // DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step's pair in the same order — in a row the second («Фото») on the
-  // LEFT, the main on the RIGHT; in a column the main on top. The layout is the pair's own (by words), read off its box
-  const pairOrder = async (mainId, what) => {
-    const pair = p.getByTestId("visit-step-pair").locator("visible=true").first();
-    await pair.waitFor();
-    const dir = await pair.evaluate((el) => getComputedStyle(el).flexDirection);
-    const cam = await p.getByTestId("visit-camera").locator("visible=true").first().boundingBox();
-    const main = await p.getByTestId(mainId).locator("visible=true").first().boundingBox();
-    h.expect(cam && main, `${what}: both buttons are shown`);
-    if (dir === "column") h.expect(main.y + main.height <= cam.y + 1, `${what} (column): the main on top: ${JSON.stringify({ cam, main })}`);
-    else h.expect(cam.x + cam.width <= main.x + 1 && Math.abs(cam.y - main.y) < main.height, `${what} (row): «Фото» left of the main: ${JSON.stringify({ cam, main })}`);
+  // #5105: no «Фото до» button — on site the «before» shots stand first, over the checklist
+  const photosFirst = async () => {
+    const shots = await p.getByTestId("visit-photos-before").locator("visible=true").first().boundingBox();
+    const list = await p.getByTestId("chk-list").locator("visible=true").first().boundingBox();
+    h.expect(shots && list && shots.y < list.y, `the «before» shots over the checklist: ${JSON.stringify({ shots, list })}`);
   };
 
   // before work: no photo before — a warning, not a lock
-  await pairOrder("visit-main-work", "«На месте»");
-  // #4114 п.2 (DS §12.13.0 ч.4): from 820 the visit's step pair (no sum card) is not wider than a form (560), on the left edge;
-  // on the phone — the whole column
-  {
-    const vw = p.viewportSize().width;
-    const box = await p.getByTestId("visit-summary-pair").locator("visible=true").first().boundingBox();
-    h.expect(box, "the summary's pair box is there");
-    if (vw >= 820) h.expect(box.width <= 561, `${vw}: the pair is not wider than 560 (${Math.round(box.width)})`);
-    else h.expect(box.width > 300, `${vw}: the phone — the pair the whole column (${Math.round(box.width)})`);
-  }
+  await photosFirst();
   // DS: the main step «Начать» of the work card (visit-main-work)
   const next = p.getByTestId("visit-main-work").locator("visible=true").first();
   h.expect(await next.isEnabled(), "«Начать» is not locked without photos");
@@ -80,12 +66,12 @@ exports.run = async (h) => {
   await p.getByTestId("chk-skip").last().click();
   await waitStep("working");
 
-  // at work: the checklist cell of the work card counts what is done («Чек-лист выезда · 0 из 4 · 0 %», v2 макет 4),
+  // at work: the heading of the checklist counts what is done («Чек-лист · 0 из 4», #5105),
   // a tick, a photo for the photo item
   const left = p.getByTestId("chk-left").locator("visible=true").first();
   await left.waitFor();
-  // #2363 F38: not begun — «4 пункта», not «0 из 4 · 0 %»
-  h.expect(/4 пункта/.test(await left.innerText()) && !/0 %/.test(await left.innerText()), `nothing done yet: ${await left.innerText()}`);
+  // #5105: the heading counts — «Чек-лист · 0 из 4», no percent
+  h.expect(/Чек-лист · 0 из 4/.test(await left.innerText()) && !/0 %/.test(await left.innerText()), `nothing done yet: ${await left.innerText()}`);
   await p.getByTestId(`chk-item-${A}`).locator("visible=true").first().click();
   for (let i = 0; i < 10 && !(await visit()).checklist.find((x) => x.id === A).done; i++) await p.waitForTimeout(150);
   h.expect((await visit()).checklist.find((x) => x.id === A).done, "the tick is saved");
@@ -103,7 +89,6 @@ exports.run = async (h) => {
   await p.waitForFunction((el) => /2 из 4/.test(el.innerText), await left.elementHandle(), { timeout: 3000 });
   await h.shot("work");
   // #3609, DS §7.3 «Порядок в паре» (HIG): at work the same order as «На месте» — one ButtonPair
-  await pairOrder("visit-main-finish", "«Работа»");
 
   // the signature: «Walk through» open and one photo after short → «Не заполнено: 2»
   const draw = async () => {

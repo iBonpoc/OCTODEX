@@ -30,11 +30,13 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   // the page, so the three say the same
   const invoices = raw.invoices.filter((i) => i.sent).map((i, k) => ({ id: `portal-inv-${k}`, ...i }));
   // its own invoice (Ф4/Ф5): told by its number; one the list does not hold still says «a separate invoice»
-  const billedId = raw.billedInvoiceNumber ? (invoices.find((i) => i.number === raw.billedInvoiceNumber)?.id ?? "portal-billed") : undefined;
+  // (#5190: one voided since has no number — the server still says it was separate)
+  const billedId = raw.billedInvoiceNumber ? (invoices.find((i) => i.number === raw.billedInvoiceNumber)?.id ?? "portal-billed") : raw.billedSeparately ? "portal-billed" : undefined;
+  // a plus the server says is not separate went to the final — the one that stands now, whatever became of the first
   // a plus after the final was paid in full made its own invoice (Ф5) even when the server names no number: on this page nothing is on its way
   const okAt = mine?.approvedAt ?? d.approvedAt;
   const fin = invoices.find((i) => i.kind === "final");
-  const ownInvoice = billedId ?? (d.status === "approved" && d.amountCents > 0 && okAt && fin?.paidAt && Date.parse(fin.paidAt) < Date.parse(okAt) ? "portal-billed" : undefined);
+  const ownInvoice = billedId ?? (raw.billedSeparately === false && d.status === "approved" && d.amountCents > 0 ? fin?.id : undefined) ?? (d.status === "approved" && d.amountCents > 0 && okAt && fin?.paidAt && Date.parse(fin.paidAt) < Date.parse(okAt) ? "portal-billed" : undefined);
   const co: ChangeOrder = {
     id: THIS,
     jobId: JOB,

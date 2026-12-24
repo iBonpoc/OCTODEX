@@ -71,6 +71,8 @@ export interface ObjectScreenProps<S extends string> {
   /** #5105: what stands before the fact line of `statusLine` (the client's tag as a `MetaTag`, pressable) — the line wraps and
    *  stands close under the name (`null` — this kind of line with no tag now) */
   factsLead?: ReactNode;
+  /** #5105 (the visit): the fact lines of `statusLine` are said as they are (lines of a date and people; no capital added) */
+  factsPlain?: boolean;
   /** #5105 (the job): one button at the right of the fact lines («Наряд»); the lines are said as they are (no capital added) */
   subtitleAside?: ReactNode;
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
@@ -153,7 +155,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const status = p.header.status ? objectHeadSub(p.header).line2 : undefined;
   const factWords = p.subtitle ? (
     <T v="caption" w="medium" tone="mut">
-      {p.factsLead || p.subtitleAside ? p.subtitle : upFirst(p.subtitle)}
+      {p.factsLead || p.subtitleAside || p.factsPlain ? p.subtitle : upFirst(p.subtitle)}
     </T>
   ) : null;
   const statusLine =
@@ -168,7 +170,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
         {p.subtitleAside}
       </View>
     ) : p.statusLine && (p.subtitle || p.factsLead) ? (
-      <View testID={`${p.testID}-subtitle`} style={p.factsLead !== undefined ? { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[2], rowGap: space[1], marginTop: -space[2] } : undefined}>
+      <View testID={`${p.testID}-subtitle`} style={p.factsPlain ? { marginTop: -space[2] } : p.factsLead !== undefined ? { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[2], rowGap: space[1], marginTop: -space[2] } : undefined}>
         {p.factsLead}
         <View testID={`${p.testID}-subtitle-text`} style={p.factsLead ? { flexShrink: 1 } : undefined}>
           {factWords}
@@ -224,6 +226,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
     kind: "object" as const,
     kicker: p.header.record,
     kickerOwner: p.header.recordOwner,
+    kickerPress: p.header.recordPress,
     kickerStatus: status,
     // the status is in the kind line now (#4822): right of the rule only what the object is, its tags and the sum
     sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
