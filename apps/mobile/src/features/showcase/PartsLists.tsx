@@ -9,11 +9,11 @@ import { space, type StatusName } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { todayKey, addDays, type DayKey } from "@/features/calendar";
 import type { DayLoad } from "@/features/planFeed";
-import { ChoiceChips } from "@/ui/controls";
+import { ChoiceChips, StatusChip } from "@/ui/controls";
 import { DayStrip } from "@/ui/dayStrip";
 import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { HeaderIcons } from "@/ui/templates/parts";
-import { RowView } from "@/ui/surfaces";
+import { Card, RowView } from "@/ui/surfaces";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { ModeRow } from "@/ui/modeRow";
@@ -169,6 +169,40 @@ export function PartsLists() {
           {/* #5027: a row that does not open beside rows that do — its figure stands in their column (the chevron's place is kept) */}
           <GroupRow title={DEMO[2]!.name} subtitle={DEMO[2]!.line} value={DEMO[2]!.cents} testID="showcase-fold-plain" />
         </ListGroup>
+        {/* DS §8.3а (#5105): the same lines inside a block's card — no card in a card: at the block's edge, a hairline over each */}
+        <Card>
+          <ListGroup separate flush testID="showcase-group-fold-flush">
+            {DEMO.slice(0, 2).map((d, i) => (
+              <FoldRow
+                key={d.id}
+                testID={`showcase-fold-flush-${i + 1}`}
+                title={d.name}
+                qty={d.line}
+                figure={d.cents}
+                open={fold === `b${i + 1}`}
+                onToggle={() => setFold(fold === `b${i + 1}` ? null : `b${i + 1}`)}
+                hint={t(fold === `b${i + 1}` ? "estc.close" : "estc.open")}
+              >
+                <FoldFact numeric label={t("estc.price")} value={d.cents} />
+              </FoldRow>
+            ))}
+            {/* a row with something of its own beside it (an add-on): in a block — no «⌄», a press on the row still opens it. The add-on's
+                switch itself stands only on the estimate (a bare Toggle — guard п.27.6): here its read-only «Chosen» */}
+            <FoldRow
+              testID="showcase-fold-flush-toggle"
+              title={DEMO[2]!.name}
+              qty={DEMO[2]!.line}
+              qtyNote={t("portal.addons")}
+              figure={DEMO[2]!.cents}
+              open={fold === "b3"}
+              onToggle={() => setFold(fold === "b3" ? null : "b3")}
+              hint={t(fold === "b3" ? "estc.close" : "estc.open")}
+              aside={<StatusChip status="ok" label={t("est.chosen")} />}
+            >
+              <FoldFact numeric label={t("estc.price")} value={DEMO[2]!.cents} />
+            </FoldRow>
+          </ListGroup>
+        </Card>
         {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
             words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a
             row that only opens its screen — «›» */}
