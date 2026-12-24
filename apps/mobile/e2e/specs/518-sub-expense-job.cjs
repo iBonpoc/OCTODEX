@@ -54,5 +54,17 @@ exports.run = async (h) => {
   await plus();
   await p.getByTestId("fab-expense").locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("fab-expense").locator("visible=true").first().innerText()).includes("Создать расход"), "«Создать расход» with a job of his today");
+  // #5208: asked for a job he has no visit on today — said so, nothing chosen by itself, «Сохранить» records nothing
+  const other = raw.db.jobs.find((j) => j.id !== job.id && !String(j.id).startsWith("insp-") && !raw.db.visits.some((x) => x.jobId === j.id && x.id === v.id));
+  await h.go(`/expense/new?jobId=${other.id}`);
+  await p.getByTestId("expense-job-refused").locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("expense-job-refused").locator("visible=true").first().innerText()).includes(other.number || other.title), "the note names the refused job");
+  h.expect((await p.getByTestId("expense-job").locator("visible=true").first().locator('[aria-checked="true"]').count()) === 0, "no job chosen by itself");
+  const count = async () => ((await h.db()).expenses ?? []).length;
+  const before = await count();
+  await p.locator("input").locator("visible=true").first().fill("12.34");
+  await p.getByTestId("expense-save").locator("visible=true").first().click();
+  await h.expectText(/Выберите работу/, "«Сохранить» asks for a job");
+  h.expect((await count()) === before, "nothing recorded");
   await h.seed("octo.role.v1", "director");
 };

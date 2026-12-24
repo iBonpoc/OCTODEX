@@ -44,7 +44,7 @@ describe("GroupedList / GroupRow 56 (BUILD-SPEC §1)", () => {
     expect(s).toMatch(/const wordCol = !!cols\?\.some\(\(x\) => x\.tone\)/);
     // #3017: a row with a fact in the name's line (titleNote) lets the name take two lines too
     expect(s).toMatch(/numberOfLines=\{lines2\.name\}[^>]*>\s*\{title\}/);
-    expect(s).toMatch(/const lines2 = rowLines\(\{ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole \}\);/);
+    expect(s).toMatch(/const lines2 = rowLines\(\{ wrap, subtitleLines, wordCol, titleNote: !!titleNote, nameWhole, whole \}\);/);
     // the subtitle: one line; two only with `subtitleLines={2}` (#4141, #4168, DS §8 «имя 1 + подзаголовок 2») — `wrap` never gives it two
     expect(s).toMatch(/numberOfLines=\{lines2\.subtitle\}[^>]*>\s*\{subtitle\}/);
     // `subtitleLines` never gives the name a second line: 3 lines at most (#4141)

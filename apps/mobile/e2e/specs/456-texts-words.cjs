@@ -53,14 +53,14 @@ exports.run = async (h) => {
   await rows.first().waitFor({ timeout: 8000 });
   for (const c1 of (await rows.allInnerTexts()).map((x) => x.replace(/\s+/g, " "))) h.expect(/Оплачен(?!о)/.test(c1) && !/Оплачено/.test(c1), `the paid row: «Оплачен», no «Оплачено» (${c1.slice(0, 160)})`);
 
-  // 037: a job's visit of 240 minutes says «4 ч»
+  // 037: a job's visit of 240 minutes — never «240 мин»; #5105: the row says the hours from and to
   const long = db.visits.find((v) => v.jobId === "j1" && !v.allDay && v.durationMin === 240);
   h.expect(!!long, "the demo has a 240-minute visit on j1");
   await h.go("/job/j1");
   // DS (#2350): a job's visits are its section «Выезды» (ViewTabs `job-screen-sections-visits`)
   await tid("job-screen-sections-visits").click();
   const vt = await textOf(`job-visit-${long.id}`);
-  h.expect(/· 4 ч(?!\S)/.test(vt) && !/240 мин/.test(vt), `the visit says «4 ч» (${vt})`);
+  h.expect(/\d{1,2}:\d{2}\s?[AP]M.\d{1,2}:\d{2}\s?[AP]M/.test(vt) && !/240 мин/.test(vt), `the visit says its hours from and to (${vt})`);
 
   // 053: «К какой работе» — the job, not the client
   await h.go("/expense/new");

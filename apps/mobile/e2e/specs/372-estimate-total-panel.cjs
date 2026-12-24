@@ -35,7 +35,6 @@ exports.run = async (h) => {
   await vis(`[data-testid="est-name-${b}"] input`).first().fill("Gutter guards (тестовые)"); // i18n-old: ok — a name the person types, not the dictionary's
   await vis(`[data-testid="est-price-${b}"] input`).first().fill("500");
   await vis(`[data-testid="est-cost-${b}"] input`).first().fill("200");
-  await tid(`est-more-${b}`).click();
   await tid(`est-optional-toggle-${b}`).getByRole("switch").click();
   await line.fold(h);
 

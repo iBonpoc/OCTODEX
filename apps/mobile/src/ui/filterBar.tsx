@@ -20,7 +20,7 @@ export type { FilterGroup, FilterOption } from "./filterBarRules";
  * tapped open or holds text, focused), the lane if any, the chosen chips «Мастер: Ivan ✕ · Сбросить» and the same sheet.
  * testIDs: `<testID>-search`, `<testID>-filters` (the icons).
  */
-export type FilterHeaderState = { search: boolean; setSearch: (o: boolean) => void; sheet: boolean; setSheet: (o: boolean) => void };
+export type FilterHeaderState = { search: boolean; held?: boolean; setSearch: (o: boolean) => void; sheet: boolean; setSheet: (o: boolean) => void };
 
 export function useFilterHeader({ search, groups = [], searchA11y, testID }: {
   search?: { value: string };
@@ -31,18 +31,20 @@ export function useFilterHeader({ search, groups = [], searchA11y, testID }: {
 }): { icons: IconAction[]; state: FilterHeaderState } {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  // #5172: a search the list came back with keeps its field while it is erased — without the keyboard jumping up on entry
+  const [held, setHeld] = useState(() => !!search?.value);
   const [sheet, setSheet] = useState(false);
   const shown = groups.filter((g) => g.options.length > 0);
   const active = activeFilterCount(shown);
   const icons: IconAction[] = [
     ...(search
-      ? [{ icon: "search" as const, a11y: searchA11y ?? t("card.filter.search"), onPress: () => setOpen((o) => !o || search.value !== ""), testID: `${testID}-search` }]
+      ? [{ icon: "search" as const, a11y: searchA11y ?? t("card.filter.search"), onPress: () => { setHeld(false); setOpen(!(open || held) || search.value !== ""); }, testID: `${testID}-search` }]
       : []),
     ...(shown.length
       ? [{ icon: "sliders" as const, a11y: t("fix.filters.a11y", { n: active }), onPress: () => setSheet(true), testID: `${testID}-filters`, badge: active ? { n: active, tone: "info" as const } : undefined }]
       : []),
   ];
-  return { icons, state: { search: open, setSearch: setOpen, sheet, setSheet } };
+  return { icons, state: { search: open, held, setSearch: setOpen, sheet, setSheet } };
 }
 
 /**
@@ -216,7 +218,7 @@ export function FilterBar<K extends string>({
   // «значки в шапке»: the field the header's magnifier opened (focused), the lane alone in its row
   const headerRow = header ? (
     <>
-      {search && (header.search || search.value !== "") ? (
+      {search && (header.search || header.held || search.value !== "") ? (
         <TextField testID="filter-search-field" type="search" icon="search" value={search.value} onChangeText={search.onChange} placeholder={search.placeholder} label={search.placeholder} autoFocus={header.search} />
       ) : null}
       {items.length ? lane : null}
@@ -249,7 +251,7 @@ export function FilterBar<K extends string>({
     </Sheet>
   );
   // «значки в шапке» with nothing open and nothing on: no row at all (the sheet is a layer, it takes no place)
-  if (header && !(search && (header.search || search.value !== "")) && !items.length && !chosen.length) return sheetEl;
+  if (header && !(search && (header.search || header.held || search.value !== "")) && !items.length && !chosen.length) return sheetEl;
 
   return (
     <View style={{ gap: space[2] }} testID="filter-bar">

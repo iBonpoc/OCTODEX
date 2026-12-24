@@ -202,7 +202,7 @@ function LinkSheet({ link, onClose }: { link: LinkFor; onClose: () => void }) {
   );
 }
 
-/** a pending invitation: «Отправить ещё раз» (a new link, the old one stops) and «Отменить приглашение» (asks first) */
+/** a pending invitation: «Отправить ещё раз» (a new link, the old one stops) and «Отозвать приглашение» (asks first) */
 function InviteSheet({ member, onClose, onLink, origin }: { member: Member | null; onClose: () => void; onLink: (l: LinkFor) => void; origin: string }) {
   const store = useStore();
   const { t } = useI18n();

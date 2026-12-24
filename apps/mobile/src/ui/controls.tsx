@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
   Easing,
 } from "react-native-reanimated";
-import { component, spaceHalf, font, motion, radius, space, statusGlyph, type StatusName, size as sizes } from "@octo/design-tokens";
+import { component, spaceHalf, font, motion, radius, space, statusGlyph, statusIcon, type StatusName, size as sizes } from "@octo/design-tokens";
 import { segmentMove } from "./segmentMove";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle, selectedFrame } from "./fill";
@@ -65,8 +65,9 @@ export function Button({
   tone,
 }: {
   /** #4661 PR-3 (DS Б1): «bad» — a `secondary` whose words are `status.bad.text` (the cell stays `surf2`): work goes, but nothing is
-   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete) */
-  tone?: "bad";
+   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete). #5105: «acc» — a `ghost` whose words are
+   *  `accText` («＋ Смета» at a section's title) */
+  tone?: "bad" | "acc";
   /** #4661 PR-3 (DS §7.4 «Загрузка»): the screen says its work is going — the same look as a press that returns a Promise */
   loading?: boolean;
   /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
@@ -117,7 +118,7 @@ export function Button({
   const bg = off
     ? c.surf2
     : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
-  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : c.ink;
+  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : tone === "acc" ? c.accText : c.ink;
   return (
     <Press
       testID={testID}
@@ -763,6 +764,7 @@ export function TextField({
   plate,
   float,
   invalid,
+  attention,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -818,6 +820,11 @@ export function TextField({
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
   invalid?: boolean;
+  /** #5146 (founder 23.12: «окошко подсвечивалось оранжевым, что туда нужно что-то ввести»): the field waits for a value — the frame
+   *  `status.warn.text` and the warn triangle inside, at the right end; the height does not change (DS §11 п.2а). The words are only for
+   *  the screen reader, after the field's name («Просто значок оставить, надпись убрать»). Not an error: nothing is refused; an error
+   *  wins. The caller gives it only while the field is empty, so it goes with the first digit */
+  attention?: string;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
@@ -849,6 +856,8 @@ export function TextField({
   };
   const shownError = error ?? field?.error;
   const badFrame = !!shownError || !!invalid;
+  const asks = badFrame || ro ? undefined : attention;
+  const toned = badFrame ? c.status.bad.text : asks ? c.status.warn.text : undefined;
   const tid = testID ?? field?.testID;
   useEffect(() => {
     if (!focusNow) return;
@@ -898,11 +907,11 @@ export function TextField({
       { scale: 1 + (upPose.scale - 1) * lift.value },
     ],
   }));
-  const focusFrame = isFloat && focused && !badFrame;
+  const focusFrame = isFloat && focused && !toned;
   const fw = focusFrame ? component.floatField.focusW : 1;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
   const [labelW, setLabelW] = useState(0);
-  const frameColor = badFrame ? c.status.bad.text : focusFrame ? c.ink : c.bdField;
+  const frameColor = toned ? toned : focusFrame ? c.ink : c.bdField;
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
@@ -913,8 +922,8 @@ export function TextField({
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
-        borderTopColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? c.hl : c.bdField,
+        borderColor: isFloat ? "transparent" : toned ? toned : plate ? "transparent" : c.bdField,
+        borderTopColor: isFloat ? "transparent" : toned ? toned : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -1032,7 +1041,7 @@ export function TextField({
         // digit already typed (#2469)
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
         submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
-        accessibilityLabel={a11yLabel ?? label ?? placeholder}
+        accessibilityLabel={[a11yLabel ?? label ?? placeholder, asks].filter(Boolean).join(". ")}
         aria-invalid={badFrame ? true : undefined}
         style={{
           flex: 1,
@@ -1052,6 +1061,12 @@ export function TextField({
         } as object}
       />
       {suffix ? <T tone="mut">{suffix}</T> : null}
+      {/* its own place in the row: the input ends before it, a long number never runs under it */}
+      {asks ? (
+        <View testID={tid ? `${tid}-attention` : undefined} aria-hidden style={{ alignSelf: multi ? "flex-start" : "center" }}>
+          <Icon name={statusIcon.warn} s={sizes.iconSm} color={c.status.warn.text} />
+        </View>
+      ) : null}
       {(action ? (Array.isArray(action) ? action : [action]) : []).map((a, i, all) => (
         <Press
           key={a.testID ?? a.label}
