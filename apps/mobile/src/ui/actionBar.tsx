@@ -90,7 +90,8 @@ export function CardBar({ hint, side, main, testID }: {
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[1] }}
         >
           {hintIcon ? <Icon name={hintIcon as IconKey} s={cb.hintIcon} color={hint.tone ? c.status[hint.tone].text : c.mut} /> : null}
-          <T v="caption" tone="mut" numberOfLines={1}>
+          {/* two lines: a long reason or «address · since when» is never cut (#5105, crm review) */}
+          <T v="caption" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
             {hint.strong ? <T v="caption" w="semibold" tone={hint.tone ?? "ink"}>{hint.strong}</T> : null}
             {hint.strong && hint.text ? " · " : null}
             {hint.text}
