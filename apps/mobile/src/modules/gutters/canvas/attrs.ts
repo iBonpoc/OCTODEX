@@ -11,6 +11,7 @@ import { DEFAULT_HANGER_KITS, DEFAULT_WALL_KIT_BY_WALL, DEFAULT_WALL_KITS, bendO
 import type { DrawnDownspout, DrawnRun } from "../geometry";
 import type { Choices } from "../settings";
 import { DENOM, MM_OF, MM_PER_IN, type LenUnit } from "./format";
+import { closePicked, DS_KEYS, RUN_KEYS } from "./undecided";
 import { isOwnDsSize, isOwnRunSize } from "./ownSize";
 
 export type RunAttrs = DrawnRun["attrs"];
@@ -160,7 +161,7 @@ function fixFinish<T extends { material: string; finish?: "mill" | "painted"; co
  * The same object back when nothing changes (no empty «назад» step).
  */
 export function changeRun(a: RunAttrs, patch: Partial<RunAttrs>, ch?: Choices): RunAttrs {
-  let n: RunAttrs = { ...a, ...patch };
+  let n: RunAttrs = closePicked({ ...a, ...patch }, patch, RUN_KEYS);
   const profile = pick(PROFILES, n.profile)!;
   n.profile = profile;
   // a size of its own (#2981) stays while the profile does
@@ -190,7 +191,7 @@ const defaultColor = (ch?: Choices) => ch?.run.color ?? ch?.palette[0] ?? COLORS
 
 /** a downspout's attributes after one change (see changeRun) */
 export function changeDs(a: DsAttrs, patch: Partial<DsAttrs>, ch?: Choices): DsAttrs {
-  let n: DsAttrs = { ...a, ...patch };
+  let n: DsAttrs = closePicked({ ...a, ...patch }, patch, DS_KEYS);
   const shape = pick(DS_SHAPES, n.shape)!;
   n.shape = shape;
   const dsOwnKept = isOwnDsSize(shape, n.size) && (patch.shape === undefined || patch.shape === a.shape); // #2981

@@ -4,13 +4,16 @@
  */
 import type { GutterProfile } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
+import { runOpen } from "../canvas/undecided";
 import type { DrawnRun } from "../geometry";
 
 type T = (key: DictKey, p?: Record<string, string | number>) => string;
 
-export function runKindText(t: T, attrs: Pick<DrawnRun["attrs"], "profile" | "size">): string {
+export function runKindText(t: T, attrs: Pick<DrawnRun["attrs"], "profile" | "size" | "tbd">): string {
+  const open = runOpen(attrs); // #5314: a working value is never said as the choice
+  if (open.includes("profile")) return t("mod.gutters.draw.ask.run" as DictKey);
   const p = t(`mod.gutters.attr.p.${attrs.profile as GutterProfile}` as DictKey);
-  return attrs.size ? t("mod.gutters.win.runKind" as DictKey, { p, s: attrs.size }) : p;
+  return attrs.size && !open.includes("size") ? t("mod.gutters.win.runKind" as DictKey, { p, s: attrs.size }) : p;
 }
 
 /** the kind kept whole on one line where it is part of a sentence (design-review #4177: «K-Style / 5″» broke at the space) */

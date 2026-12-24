@@ -18,6 +18,7 @@ import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import { catalogUnitCost } from "@/features/estimateDoc";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
+import { openInPart } from "./canvas/undecided";
 import { SAMPLE_PART_CENTS, TEST_RATES } from "./canvas/testRates";
 import { asPlainDs, founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
@@ -487,6 +488,9 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
     return { title: word, props: p.attrs.story ? [t("mod.gutters.story", { n: p.attrs.story })] : [] };
   }
   const { part, ...rest } = matchAttrs(p);
+  // #5314: a working profile, size or kind is never read as the choice: «Gutter · не выбрано: профиль»
+  const open = openInPart(p);
+  if (open.length) return { title: partWord(t, part, p.key), props: [t("mod.gutters.open.title", { what: open.map((x) => t(`mod.gutters.open.w.${x}` as DictKey)).join(", ") }).toLowerCase()] };
   // #1800 (founder 16.11): a part is named as the supplier names it — English trade words, the same in the Russian app
   // (`mod.gutters.pr.*` RU = EN; a guard checks it); its properties stay in the app's language
   const word = partWord(t, part, p.key);

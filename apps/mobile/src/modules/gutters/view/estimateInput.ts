@@ -13,6 +13,7 @@ import { tFor } from "@/i18n/translate";
 import { companyForPortal } from "@/cloud/portal";
 import { docDay } from "@/features/docPdf";
 import type { ModuleEstimateStore } from "../../registry";
+import { openForCount } from "../canvas/undecided";
 import { fromElements, type ElementRow, type MeasurementRow } from "../canvas/model";
 import { appendixIdOf, appendixPage } from "../docAppendix";
 import { docWho } from "../docWho";
@@ -32,7 +33,7 @@ export function partsOfElements(db: Pick<DB, "company">, elements: readonly Elem
   const drawing = fromElements(elements);
   if (!drawing.runs.length) return [];
   const settings = db.company?.modules?.gutters?.settings;
-  return computeGutterParts(toMeasurement(drawing, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
+  return computeGutterParts(toMeasurement(openForCount(drawing), { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
 }
 
 /** where the job is, on the sheet's title block: the address (the object's, else the lead's), else the name, else «Черновик · без адреса» */

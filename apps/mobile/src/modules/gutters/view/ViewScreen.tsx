@@ -197,7 +197,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const writeEstimate = (silent: boolean, link?: LinkDone, answer?: LeadClientAnswer) => {
     if (!m) return;
     // #4472: one way to make it — the canvas's way out makes it the same (estimateInput.ts)
-    const r = estimateFromDrawing(store, m, elements ?? [], measured ? computeGutterParts(measured, toRulesOverride(settings)).parts : [], answer);
+    const r = estimateFromDrawing(store, m, elements ?? [], undefined, answer);
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);

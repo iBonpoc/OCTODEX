@@ -32,6 +32,7 @@ export function EstimateView({
   terms,
   totalLabel,
   noPriceMarks,
+  openMarks,
   noMoney,
 }: {
   doc: EstimateDoc;
@@ -50,6 +51,8 @@ export function EstimateView({
    *  `clientDoc` drops the marks): such a line says «Без цены» (not $0.00, DS §12 #3072) and the total «Без цены» / «без цены: N —
    *  не в сумме» (DS §8). Never on the client's page: such an estimate never reaches the client (П23.9) */
   noPriceMarks?: ReadonlySet<string>;
+  /** #5314: of them — the ones that wait for a choice of the client: «Не выбрано», not «Нет цены» */
+  openMarks?: ReadonlySet<string>;
   /** #4986 PR-3: another person's deal of a salesman — its sums are not his: every sum reads «—» (never $0), a line its quantity */
   noMoney?: boolean;
 }) {
@@ -82,7 +85,7 @@ export function EstimateView({
     const details = lineDetails(l.name, l.description);
     // a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733)
     const qty = np || noMoney ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
-    const sum = np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
+    const sum = openMarks?.has(l.id) ? t("est.open.line") : np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
     const open = openId === l.id;
     const aside = l.optional ? (
       readOnly || !onAddons ? (

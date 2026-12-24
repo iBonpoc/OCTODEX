@@ -5,7 +5,8 @@
  * the entry from a lead and a property is M5), /module/gutters/bench — the canvas speed check, /module/gutters/settings —
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
-import { moduleHref, type ModuleDef } from "../registry";
+import { moduleHref, type ModuleDef, type ModuleNote } from "../registry";
+import { openNote, openOfEstimate, openOfJob } from "./openChoices";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
 import { sampleCostInLine, starterWant } from "./prices";
@@ -199,6 +200,8 @@ const gutters: ModuleDef = {
   // #4301 (founder 13.12: «я покупаю катушку — мне нужна общая длина»): the supplier order's coil / sections in feet, the downspout
   // sticks, the parts bought only — the engine's purchase parts (purchase.ts); they replace the estimate's gutter and downspout lines
   purchaseLines: (job, db, data) => gutterPurchaseLines(job, db, data),
+  // #5314: nothing is ordered while a choice is open — what is missing and the way to choose
+  purchaseHold: (job, db) => openOfJob(db, job),
   // #4338: the «Materials» appendix at the end of the client's invoice (the estimate's own page is written when it is made)
   docPages: (x, db, data) => gutterDocPages(x, db, data),
   rejectedKey: "mod.gutters.rejected",
@@ -207,7 +210,10 @@ const gutters: ModuleDef = {
     const m = staleMeasurements(db, e)[0];
     // the drawing's change says it first: not two buttons that do the same
     const eng = engineStaleMeasurements(db, e).find((x) => x.id !== m?.id);
-    const notes = [];
+    const notes: ModuleNote[] = [];
+    // #5314: what the client has not chosen — the price waits for it (the estimate is held), or only the supplier's order does (a colour)
+    const op = openOfEstimate(db, e);
+    if (op) notes.push(openNote(op));
     if (m) notes.push({ id: "stale", labelKey: "mod.gutters.est.stale" as const, hintKey: "mod.gutters.est.staleHint" as const, action: { id: "stale-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` } });
     // #1165: the engine's rule changed since the estimate was computed → «Обновить» (a signed estimate is not offered notes at all)
     if (eng) notes.push({ id: "engine", labelKey: "mod.gutters.est.engine" as const, hintKey: "mod.gutters.est.engineHint" as const, action: { id: "engine-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(eng.id)}&estimate=1` } });

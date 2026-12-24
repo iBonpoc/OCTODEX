@@ -71,7 +71,7 @@ import { useDevice } from "@/theme/ThemeProvider";
 import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
 import { Banner } from "@/ui/banner";
-import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
+import { estimateNoPrice, noPriceIds, openIds, totalShown } from "./estimate/noPrice";
 import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
@@ -164,7 +164,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const pdf = (checked = false) => {
     // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
     if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"));
-    if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.length > 0)) return setPdfOpen(true);
+    if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.some((n) => !n.hold))) return setPdfOpen(true);
     setPdfOpen(false);
     const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
     // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
@@ -214,7 +214,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
               router.push(`/estimate/new?id=${e.id}`);
             }}
             onForce={() => pdf(true)}
-            notes={notes}
+            notes={notes.filter((n) => !n.hold)}
             forceLabel="ue.check.forcePdf"
             titles={["ue.check.pdfReview", "ue.check.pdfBlocked"]}
           />
@@ -592,6 +592,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const options = universal ? (e.doc?.options.length ?? 0) : 0;
   const np = !foreign && universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
   const held = !!np && np.all > 0;
+  const openN = e.doc ? openIds(e.doc).size : 0; // #5314
+  const onlyOpen = openN > 0 && openN >= (np?.all ?? 0);
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
   // #5105 (est1/est2): the sum lives in its card — what the client still owes once the work goes on, else the estimate's sum with
   // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
@@ -694,7 +696,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           <ClientDocSheet priced e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />
         </>
       );
-    if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} onActive={setSigning} />;
+    if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} openMarks={openN ? openIds(doc) : undefined} onActive={setSigning} />;
     return <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />;
   })();
   // #4134 (variant В): lines without a price — the send stands greyed in place (the banner says why); on a phone it is not the bar's
@@ -705,7 +707,18 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     <>
       {off && footerOn && !!customer && !signing && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
-      {held ? (
+      {/* #5314: a choice the client has not made — said in its own words; when every line without a price waits for it, it is the one banner */}
+      {notes.filter((n) => n.hold).map((n) => (
+        <Banner
+          key={`${n.module}-${n.id}`}
+          tone={n.hold!.stops ? "warn" : "info"}
+          testID={`module-${n.module}-${n.id}`}
+          title={t(n.hold!.titleKey, { what: n.hold!.what(t) })}
+          hint={t(n.hintKey)}
+          action={hidden ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }}
+        />
+      ))}
+      {held && !onlyOpen ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
           <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("est.np.action"), onPress: () => router.push(`/estimate/new?id=${e.id}`) }} />
@@ -713,7 +726,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
         )
       ) : null}
-      {notes.map((n) => (
+      {notes.filter((n) => !n.hold).map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
       ))}
       {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? (
@@ -956,7 +969,7 @@ function ClientDocSheet({ e, optionId, addonIds, priced }: { e: Estimate; option
   );
 }
 
-function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void }) {
+function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /** #5314 */ openMarks?: ReadonlySet<string>; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -968,7 +981,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
   // C5 (spec 33 П23.9): the client signs on site what they would get by link — the same check first (review C5 №2)
   const [force, setForce] = useState(false);
   const check = beforeSend(store.db, e, { force });
-  const notes = estimateNotes(store.db, e);
+  const notes = estimateNotes(store.db, e).filter((n) => !n.hold); // #5314: an open choice is the banner's; a price waiting for it stops the send by itself
   const issues = linesOrNotes(check, notes, force);
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
   const clientLang = estimateLanguage(store.db, e);
@@ -981,7 +994,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
       <ClientSheet lang={clientLang}>
         <I18nOverride lang={clientLang}>
           <View testID="sign-client-doc" style={{ gap: space[3] }}>
-            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} />
+            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} openMarks={openMarks} />
           </View>
         </I18nOverride>
         <Divider />
@@ -1045,7 +1058,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const msg = (url: string) => estimateMessage(estimateLanguage(store.db, e), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url });
   // C5 (spec 33 П23.9): «Всё равно отправить» for a test price / a line not in the measurement; never for «нет цены»
   const check = beforeSend(store.db, e, { force });
-  const notes = estimateNotes(store.db, e);
+  const notes = estimateNotes(store.db, e).filter((n) => !n.hold); // #5314: an open choice is the banner's; a price waiting for it stops the send by itself
   const issues = linesOrNotes(check, notes, force);
   /** may it go at all — «do not service» sends nothing (the toast says why), notes hold it until «Всё равно»; its token and link */
   const ready = (): { token: string; url: string; seen: string; resave?: EstimateDoc } | null => {
