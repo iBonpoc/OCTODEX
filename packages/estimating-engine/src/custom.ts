@@ -252,6 +252,10 @@ export function catalogCost(cost: UnitCost, vendorTaxBps = 0): number {
 export function costWithoutTax(grossCents: number, vendorTaxBps: number): number {
   return roundCents(dec(grossCents).div(bps(vendorTaxBps).add(1)));
 }
+/** #5157: the cost before tax when only the RATE changes and what is paid in all stays: $100.00 at 8 % ($108.00) → $97.96 at 10.25 %. One rounding, half up */
+export function costAtTax(costCents: number, fromBps: number, toBps: number): number {
+  return fromBps === toBps ? costCents : roundCents(dec(costCents).mul(bps(fromBps).add(1)).div(bps(toBps).add(1)));
+}
 /** the same in thousandths of a cent, so taking the tax off does not drop the exact cost to whole cents (#1926) */
 export function costWithoutTaxMillicents(gross: UnitCost, vendorTaxBps: number): number {
   return wholeMillicents(roundCents(unitCostDec(gross).mul(MILLI).div(bps(vendorTaxBps).add(1))));
