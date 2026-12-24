@@ -4,6 +4,7 @@
  * note, the table. Only what `clientPages`
  * passes is drawn; a text goes as a child of <Text> — never as markup.
  */
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { font, print as P, radius, space } from "@octo/design-tokens";
@@ -11,7 +12,7 @@ import { clientPages, diamondPath, fillOf, inkOf, type DocPrim } from "./docPage
 import { T } from "@/ui/primitives";
 import { Card } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { useNestedRadius } from "@/ui/nestedRadius";
+import { useNestedRadius, useOuterNest } from "@/ui/nestedRadius";
 import { Collapsible } from "@/ui/collapsible";
 
 function Prim({ p }: { p: DocPrim }) {
@@ -62,10 +63,22 @@ export function DocSheet({ sheet, testID }: { sheet: { w: number; h: number; ite
   );
 }
 
+/** #5105 (DS §8.3а): a part of the document — its own card on the ground; inside a block's card — under a hairline at the block's
+ *  edge (never a card in a card) */
+export function DocBlock({ flush, children }: { flush: boolean; children: ReactNode }) {
+  if (!flush) return <Card>{children}</Card>;
+  return (
+    <ListGroup flush>
+      <View style={{ paddingVertical: space[2], gap: space[1] }}>{children}</View>
+    </ListGroup>
+  );
+}
+
 /** #4495 (founder 16.12: the «Materials» table in three narrow columns — «каша»): a table page as cards — a row of one cell is its group's
  *  title, every other row its own card (rule 12): the name (2 lines), under it the details, the quantity on the right; no wrapping card
  *  round them (design review #4495: no card in a card) */
 function TablePage({ pg }: { pg: { id: string; title: string; rows?: string[][] } }) {
+  const flush = useOuterNest() !== null;
   const groups: { title?: string; rows: string[][] }[] = [];
   for (const r of pg.rows ?? []) {
     if (r.length === 1) groups.push({ title: r[0], rows: [] });
@@ -85,7 +98,7 @@ function TablePage({ pg }: { pg: { id: string; title: string; rows?: string[][] 
                   {g.title}
                 </T>
               ) : null}
-              <ListGroup separate>
+              <ListGroup separate flush={flush}>
                 {g.rows.map((r, j) => (
                   <GroupRow key={j} title={r[0] ?? ""} subtitle={r.slice(1, -1).filter(Boolean).join(" · ") || undefined} value={r.length > 1 ? r[r.length - 1] : undefined} wrap />
                 ))}
@@ -99,13 +112,14 @@ function TablePage({ pg }: { pg: { id: string; title: string; rows?: string[][] 
 }
 
 export function DocPagesView({ pages: raw }: { pages: unknown }) {
+  const flush = useOuterNest() !== null;
   const pages = clientPages(raw);
   if (!pages.length) return null;
   return (
     <View style={{ gap: space[3] }}>
       {pages.map((pg) => (pg.rows?.length && !pg.items.length ? <TablePage key={pg.id} pg={pg} /> : (
         <View key={pg.id} testID={`doc-page-${pg.id}`}>
-          <Card>
+          <DocBlock flush={flush}>
             {/* #4022 (founder 09.12: «не должны быть все страницы чертежа сразу видно… свернуты, и их можно было бы разворачивать»):
                 a page is one folded row — its title and a small picture of the sheet; a tap opens it in place. Shut always, one page too
                 (leader, shift 27). The PDF keeps every page open — paper is not tapped (`pagesHtml`). */}
@@ -117,7 +131,7 @@ export function DocPagesView({ pages: raw }: { pages: unknown }) {
               </T>
             ) : null}
             </Collapsible>
-          </Card>
+          </DocBlock>
         </View>
       )))}
     </View>
