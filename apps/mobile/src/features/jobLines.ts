@@ -8,7 +8,7 @@ import { DEFAULT_TAX_PPM, bpsFromPpm, dec, jobLineQty, jobLinesBelowInvoiced, jo
 import type { DB, ID, Job, JobLineItem } from "@/data/types";
 import { findJob } from "@/data/jobs";
 import { contractInvoices, jobCreditCents } from "@/features/contractKind";
-import { approvedChangeOrdersCents } from "@/data/changeOrders";
+import { approvedChangeOrdersCents, changeOrderSumHidden } from "@/data/changeOrders";
 
 type D = Pick<DB, "jobs" | "jobLines" | "invoices" | "customers" | "properties"> & Pick<Partial<DB>, "creditNotes">;
 
@@ -31,6 +31,12 @@ export function jobClientExempt(d: Pick<DB, "customers" | "properties">, j: Pick
   return !!d.customers.find((c) => c.id === cid)?.taxExempt;
 }
 
+/** #5146: the server gave the job's lines without prices, or an approved change order (a part of the job's sum) without its sum
+ *  (a technician). Then nothing is counted from them and neither the lines nor the tax change on this phone: a hidden price is
+ *  not $0. One of them is enough */
+export const jobPricesHidden = (d: Pick<DB, "jobLines"> & Pick<Partial<DB>, "changeOrders">, jobId: ID): boolean =>
+  (d.jobLines ?? []).some((l) => l.jobId === jobId && !!l.priceHidden) || changeOrderSumHidden(d, jobId);
+
 /** the job's total from these lines and tax (engine) */
 export function totalOf(lines: Pick<JobLineItem, "quantity" | "unitPriceCents" | "taxable">[], tax: JobTaxOf) {
   return jobLinesTotals(lines, taxOf(tax));
@@ -42,7 +48,7 @@ export const linesEditable = (j: Pick<Job, "estimateId" | "status">): boolean =>
 /** the job with its lines recounted (amountCents = engine total; each line's totalCents) — only a job without an estimate */
 function recount(d: D, jobId: ID): D {
   const j = d.jobs.find((x) => x.id === jobId);
-  if (!j || j.estimateId) return d;
+  if (!j || j.estimateId || jobPricesHidden(d, jobId)) return d;
   const lines = linesOf(d, jobId);
   // the job's own tax snapshot as it is (server t18): «Без налога» of the client counts only when the tax is set (withJobTax)
   const t = totalOf(lines, j);
@@ -64,7 +70,7 @@ export function withJobLine<T extends D>(d: T, line: Omit<JobLineItem, "totalCen
 
 export function withoutJobLine<T extends D>(d: T, id: ID): T {
   const l = (d.jobLines ?? []).find((x) => x.id === id);
-  if (!l) return d;
+  if (!l || jobPricesHidden(d, l.jobId)) return d;
   return recount({ ...d, jobLines: (d.jobLines ?? []).filter((x) => x.id !== id) }, l.jobId) as T;
 }
 

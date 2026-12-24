@@ -5,6 +5,7 @@
  * left of it, so the parts always add up to the job's sum (money through the engine, rule 8). Pure: test/contractParts.test.ts.
  */
 import { sumCents } from "@octo/estimating-engine";
+import { changeOrderSumHidden } from "@/data/changeOrders";
 import type { ChangeOrder, DB, ID, Invoice } from "@/data/types";
 
 export type ContractPart =
@@ -14,7 +15,9 @@ export type ContractPart =
 export function contractParts(d: Pick<DB, "jobs" | "estimates" | "changeOrders">, jobId: ID): ContractPart[] {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job) return [];
-  const cos = (d.changeOrders ?? [])
+  // #5146: one of the sums did not come (a technician) — the job's sum as one part, as without change orders: never «+$0», never
+  // a hidden sum put on the estimate
+  const cos = (changeOrderSumHidden(d, jobId) ? [] : (d.changeOrders ?? []))
     .filter((c) => c.jobId === jobId && c.status === "approved")
     .sort((a, b) => (a.seq ?? Infinity) - (b.seq ?? Infinity) || (a.approvedAt ?? "").localeCompare(b.approvedAt ?? "") || a.id.localeCompare(b.id));
   const est = job.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
@@ -52,7 +55,7 @@ export function invoiceChanges(d: Pick<DB, "changeOrders"> & Pick<Partial<DB>, "
   const unknown = (c: ChangeOrder) => !!d.creditNotesPartial && c.amountCents < 0 && !!c.billedInvoiceId && !(d.creditNotes ?? []).some((n) => n.changeOrderId === c.id);
   const moved = (c: ChangeOrder) => sumCents([c.amountCents, ...(d.creditNotes ?? []).filter((n) => n.changeOrderId === c.id).map((n) => n.amountCents)]);
   return (d.changeOrders ?? [])
-    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !!c.approvedAt && Date.parse(c.approvedAt) > sent && (c.billedInvoiceId ? c.billedInvoiceId === inv.id : Date.parse(c.approvedAt) < paid) && !unknown(c) && moved(c) !== 0)
+    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !c.amountHidden && !!c.approvedAt && Date.parse(c.approvedAt) > sent && (c.billedInvoiceId ? c.billedInvoiceId === inv.id : Date.parse(c.approvedAt) < paid) && !unknown(c) && moved(c) !== 0)
     .sort((a, b) => a.approvedAt!.localeCompare(b.approvedAt!) || (a.seq ?? Infinity) - (b.seq ?? Infinity))
     .map((c) => ({ id: c.id, seq: c.seq, number: c.number, cents: moved(c), approvedAt: c.approvedAt! }));
 }
