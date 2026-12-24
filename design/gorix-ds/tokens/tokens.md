@@ -66,6 +66,11 @@
 | `c.drawing.story.1` | `#A0327A` | `#FF8FD0` |
 | `c.drawing.story.2` | `#7A3DB8` | `#D59BFF` |
 | `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
+| `c.drawing.part.run` | `#0B6290` | `#7FD4FF` |
+| `c.drawing.part.ds` | `#8A0F5E` | `#FF8FD0` |
+| `c.drawing.part.fitting` | `#111215` | `#F4F5F7` |
+| `c.drawing.part.guard` | `#00695F` | `#7CEBC6` |
+| `c.drawing.part.remove` | `#42454B` | `#B3B6BE` |
 | `c.tape.value` | `#B10011` | `#FF817A` |
 
 ## Повышение контраста (`highContrast`) — когда в системе включено «Повышение контраста»

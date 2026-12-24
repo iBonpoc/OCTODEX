@@ -38,6 +38,8 @@ export interface LabelWant {
   close?: readonly string[];
   /** `close`: narrower words to try when the first has no place of its own, widest first (the number, then the storey give way — the length does not) */
   narrower?: readonly number[];
+  /** `must` with no clear place: its shortest words («эт 2») ON its own line, as a road's name — never on another's; no room there — it waits (the founder 24.12) */
+  least?: true;
   /** #5149 (the founder 24.12): a downspout's length INSIDE its mark («D9 · 20′»): `a` is the mark's centre, `r` half its side; the box is the mark made
    *  wider — both ways, or one. Only what it adds is checked (the mark itself stands as ever): it lies on no word, no other mark, no line but
    *  its own gutter's (`close`), and is on the free part of the screen. Else — not shown; `must` — shown at all events */
@@ -50,7 +52,7 @@ export interface LabelScreen { w: number; h: number; clear?: { t: number; r: num
 /** a drawn line no word lies on; `id` — the gutter it belongs to */
 export interface LabelLine { a: [number, number]; b: [number, number]; id?: string }
 /** a drawn point no label may cover */
-export interface LabelMark { at: [number, number]; r: number; /** as it is drawn (`inMark`: a length inside a downspout's mark may come as near as this); none — `r` */ drawn?: number; /** a downspout's: two of them one on another (at a corner) keep their numbers alone — a length would lie on the neighbour's number */ ds?: boolean }
+export interface LabelMark { at: [number, number]; r: number; /** as it is drawn (`inMark`: a length inside a downspout's mark may come as near as this); none — `r` */ drawn?: number; /** half of a sign a downspout's wide mark starts beside, never over: a corner's diamond, an end cap's bar */ sign?: number; /** a downspout's: two of them one on another (at a corner) keep their numbers alone — a length would lie on the neighbour's number */ ds?: boolean }
 export interface PlacedLabel {
   id: string;
   /** centre, screen px */
@@ -309,7 +311,10 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
         }
         return true;
       };
-      const xs = [ax, ax + more, ax - more];
+      // on a corner's diamond, an end cap — the mark starts beside it: the diamond and the number are both read (#5149, h02)
+      const k = marks.find((m) => m.sign !== undefined && overlaps(base, boxOf(m.at[0], m.at[1], 2 * m.sign, 2 * m.sign)));
+      const beside = k ? [k.at[0] + k.sign! + 1 + l0.w / 2, k.at[0] - k.sign! - 1 - l0.w / 2].filter((q) => Math.abs(q - ax) <= more + 2 * r).sort((p, q) => Math.abs(p - ax) - Math.abs(q - ax)) : [];
+      const xs = [...beside, ax, ax + more, ax - more];
       const x = xs.find(fits) ?? (l0.must ? xs.find((q) => inOpen(boxOf(q, ay, l0.w, l0.h))) ?? ax : undefined);
       if (x !== undefined) put(l0, x, ay);
       continue;
@@ -330,9 +335,19 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
       if (widths.some((_, i) => (apart > 0 && find(i, apart)) || find(i, 0))) continue;
       // the one in the hand always says it (`must`): over a line rather than not at all
       if (!l0.must) continue;
-      const cs = [...closePlaces(l0, gap, seen), ...candidates(l0, gap)].filter(([x, y]) => { const b = boxOf(x, y, l0.w, l0.h); return inside(b) && free(b, l0.kind, 0); });
-      const at = cs.find(([x, y]) => { const b = boxOf(x, y, l0.w, l0.h); return inOpen(b) && offMarks(b); }) ?? cs.find(([x, y]) => inOpen(boxOf(x, y, l0.w, l0.h))) ?? cs[0];
-      if (at) put(l0, at[0], at[1]);
+      if (l0.least) {
+        const last = widths.length - 1, w = widths[last]!, [p, q] = seen ?? [l0.a, l0.b];
+        const at = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map((t): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]).find(([x, y]) => {
+          const b = boxOf(x, y, w, l0.h);
+          return inOpen(b) && free(b, l0.kind, 0) && offMarks(b) && keys(b).every((k) => (lineGrid.get(k) ?? []).every((s) => (s.id !== undefined && l0.close!.includes(s.id)) || !segmentHitsBox(s.a, s.b, b)));
+        });
+        if (at) put({ ...l0, w }, at[0], at[1], last);
+        continue;
+      }
+      const l1 = l0;
+      const cs = [...closePlaces(l1, gap, seen), ...candidates(l1, gap)].filter(([x, y]) => { const b = boxOf(x, y, l1.w, l1.h); return inside(b) && free(b, l1.kind, 0); });
+      const at = cs.find(([x, y]) => { const b = boxOf(x, y, l1.w, l1.h); return inOpen(b) && offMarks(b); }) ?? cs.find(([x, y]) => inOpen(boxOf(x, y, l1.w, l1.h))) ?? cs[0];
+      if (at) put(l1, at[0], at[1]);
       continue;
     }
     const l = l0;

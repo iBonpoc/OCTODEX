@@ -41,7 +41,7 @@ import { useHideTabBar } from "@/nav/tabBarHide";
 import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { Toolbar, ToolButton } from "@/ui/toolbar";
-import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
+import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { fitTurned, hitsBox, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
 import { fitLabels } from "../canvas/fitLabels";
@@ -102,7 +102,7 @@ import { onAppLeave } from "@/data/appActive";
 import { LinkSheet } from "./LinkSheet";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
-import { summaryOf } from "./summary";
+import { gutterFeet, pipeFeet, summaryOf } from "./summary";
 import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
@@ -114,7 +114,8 @@ import { useJsGestureConfig } from "../canvas/jsGestureConfig";
 import { House3D } from "../three/House3D";
 import { demoHouseName } from "../three/demoHouses";
 import { houseOf } from "../three/house";
-import { firstLook, sameLook, type Look, type Picked } from "../three/view3";
+import { fittingsOf, guardFeet, guardOnAll, guardPatch, guardsBack, guardShare, keepFullGuards } from "../canvas/partKind";
+import { bestLook, firstLook, sameLook, type Look, type Picked } from "../three/view3";
 import { partName } from "../prices";
 import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, leadToAsk, makeEstimate, removeMeasurementDetached } from "../estimateLink";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
@@ -522,8 +523,8 @@ function DrawCanvas() {
   }, []);
   /** #4244: where the compass stands on the canvas (its own layout, screen px; none — not shown yet) */
   const [compassAt, setCompassAt] = useState<ScreenBox | null>(null);
-  /** the house in volume (the 3D trial): how it is looked at; null — the drawing. A look only: nothing of the drawing changes there */
-  const [look, setLook] = useState<Look | null>(() => (params.view === "3d" ? firstLook() : null)); // `view=3d` — a link straight into the volume
+  /** the house in volume (the 3D trial): how it is looked at, `home` — as it opens; null — the drawing. A look only: nothing of the drawing changes there */
+  const [look, setLook] = useState<Look | "home" | null>(() => (params.view === "3d" ? "home" : null)); // `view=3d` — a link straight into the volume
   /** what was tapped there: its word is on the screen («D3 · 10′», a wall — «40′») */
   const [picked3, setPicked3] = useState<Picked | null>(null);
   /** a fit kept clear of the compass (#4244): done as always, and again with the top lower only when a line comes into its corner — the
@@ -636,7 +637,9 @@ function DrawCanvas() {
 
   /** one finished edit: history, the drawing, the save */
   const commit = useCallback(
-    (made: Drawing, prev = cur.current.drawing, placed = false) => {
+    (edited: Drawing, prev = cur.current.drawing, placed = false) => {
+      // a guard on the whole gutter stays on the whole of it when its length changes (#5149)
+      const made = keepFullGuards(prev, edited);
       // every chain a change touched has its downspout(s) by itself (spec 33-gutters-ds-auto, #1246): one step of «Назад» with the change
       const next = commitAuto(made, prev, placed, cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
       if (next === prev) return;
@@ -1224,6 +1227,20 @@ function DrawCanvas() {
     if (p.story !== undefined) setStoryN(storyOf(p.story));
     winCommit(setRunAttrs(cur.current.drawing, id, p, cur.current.ch));
   };
+  /** the window's «Guard» (#5149, spec 73 §4.1): on the whole length of this gutter */
+  const onGuard = (kind: string | null) => {
+    const run = cur.current.drawing.runs.find((x) => x.id === cur.current.selected);
+    if (run) onRunAttrs(guardPatch(run, kind));
+  };
+  /** the same guard on every gutter, at once, with «Вернуть»: the open window's edits are kept first, as its own step */
+  const onGuardAll = (kind: string) => {
+    if (winRef.current) saveWin();
+    setSheet(false); // the drawing with its new guards, and «Вернуть», are seen
+    const before = cur.current.drawing, next = guardOnAll(before, kind);
+    if (next === before) return;
+    commit(next, before);
+    toast.show(t("mod.gutters.guard.allDone"), localUndo(() => { const now = cur.current.drawing; commit(guardsBack(now, before), now, true); }));
+  };
   const onDsAttrs = (p: Partial<DsAttrs>) => {
     const id = cur.current.selected;
     if (id) winCommit(setDsAttrs(cur.current.drawing, id, p, cur.current.ch));
@@ -1389,7 +1406,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onGuard={onGuard} onGuardAll={guardOnAll(drawing, sel.attrs.guardType ?? "") !== drawing ? onGuardAll : undefined} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
       {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
       {canSave && !kindPage && ("a" in sel || (!sel.outletOnly && !sel.chain)) ? (
         <ToggleRow
@@ -2064,7 +2081,7 @@ function DrawCanvas() {
     >
       <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={lineIcon} label={t("mod.gutters.draw.line")} selected={tool === "line"} a11y={tool === "line" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.line") }) : undefined} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
       <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={dsIcon} label={t("mod.gutters.draw.downspout")} selected={tool === "ds"} a11y={tool === "ds" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.downspout") }) : undefined} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-story" onLayout={(e) => { if (!grow) storyW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-story" onLayout={(e) => { if (!grow) storyW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
       <View testID="draw-undo" {...({ "aria-disabled": !canUndo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} disabled={!canUndo} /></View>
       {/* «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from
           the accuracy mark at the top */}
@@ -2218,15 +2235,32 @@ function DrawCanvas() {
   const planNode = showPlan && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} underlay={planU} testID="draw-plan" /> : null;
 
   // nothing drawn (the last gutter deleted by «Назад») — there is no house to show
-  const three = drawing.runs.length > 0 ? look : null;
-  const house3 = useMemo(() => (three ? houseOf(settled) : null), [three !== null, settled]); // eslint-disable-line react-hooks/exhaustive-deps
+  const on3 = drawing.runs.length > 0 && look !== null;
+  const house3 = useMemo(() => (on3 ? houseOf(settled, elbowRules) : null), [on3, settled, elbowRules]); // eslint-disable-line react-hooks/exhaustive-deps
+  const home3 = useMemo(() => (house3 ? bestLook(house3.parts, turnRad) : firstLook(turnRad)), [house3, turnRad]);
+  const three = !on3 ? null : look === "home" ? home3 : look;
   const text3 = (p: Picked) => {
     const x = p.kind === "ds" ? drawing.downspouts.find((d) => d.id === p.id) : undefined;
     const r = drawing.runs.find((q) => q.id === (x ? x.runId : p.id));
     if (!r) return "";
-    if (!x) return fmtLen(runLengthIn(r), ch.lenFormat);
-    return [t("mod.gutters.ds", { n: nos.ds.get(x.id) ?? 1 }), dsLenText(x, r.attrs)].filter(Boolean).join(" · ");
+    if (!x) {
+      const g = guardShare(r);
+      return [fmtLen(runLengthIn(r), ch.lenFormat), g === 1 ? t("mod.gutters.guard.word") : g ? `${t("mod.gutters.guard.word")} ${fmtLen(g * runLengthIn(r), ch.lenFormat)}` : ""].filter(Boolean).join(" · ");
+    }
+    const { elbows } = fittingsOf(x, r, elbowRules);
+    return [t("mod.gutters.ds", { n: nos.ds.get(x.id) ?? 1 }), dsLenText(x, r.attrs), elbows ? t(elbows === 1 ? "mod.gutters.three.elbow" : "mod.gutters.three.elbows", { n: elbows }) : ""].filter(Boolean).join(" · ");
   };
+  /** what is drawn, in feet, and what each colour is (#5149): the icon and the word in the part's colour; a guard only when there is one */
+  const guardFt = guardFeet(drawing.runs);
+  const legend = (gutterFt: number, pipeFt: number | null) => {
+    const rows = [
+      { key: "gutter" as const, icon: lineIcon, n: gutterFt, color: c.drawing.part.run },
+      ...(pipeFt === null ? [] : [{ key: "downspout" as const, icon: dsIcon, n: pipeFt, color: c.drawing.part.ds }]),
+      ...(guardFt ? [{ key: "guard" as const, icon: "guard" as const, n: guardFt, color: c.drawing.part.guard }] : []),
+    ];
+    return <View testID="draw-legend" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: rows.length > 2 ? space[1] : space[2], flexShrink: 1, minWidth: 0 }}>{rows.map((x) => <PlateStat key={x.key} icon={x.icon} color={x.color} text={t(`mod.gutters.legend.${x.key}`, { n: x.n })} />)}</View>;
+  };
+  const legendA11y = t("mod.gutters.draw.summaryA11y", { g: gutterFeet(settled), d: settled.downspouts.filter((x) => !x.outletOnly).length, p: Math.round(pipeFeet(settledParts)) });
   const threeTop = lay.current.header + space[2] + component.button.phone;
   const threeSize = { w: Math.max(0, size.w), h: Math.max(0, size.h - threeTop) };
 
@@ -2254,7 +2288,7 @@ function DrawCanvas() {
               {gA && gB ? (
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
                   <Svg width={size.w} height={size.h}>
-                    <Line x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.drawing.story[story - 1]} strokeWidth={dt.runWSel} strokeLinecap="round" strokeDasharray={`${dt.runWSel * 2} ${dt.runWSel}`} />
+                    <Line x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.drawing.part.run} strokeWidth={dt.runWSel} strokeLinecap="round" strokeDasharray={`${dt.runWSel * 2} ${dt.runWSel}`} />
                   </Svg>
                 </View>
               ) : null}
@@ -2266,8 +2300,10 @@ function DrawCanvas() {
       {/* the house in volume (the 3D trial): over the canvas, under the header; the panel on the right stays */}
       {three && threeSize.w > 0 && threeSize.h > 0 ? (
         <View testID="draw-3d" style={{ position: "absolute", left: 0, top: 0, width: size.w, height: size.h, paddingTop: threeTop, backgroundColor: c.bg }}>
-          <House3D drawing={settled} look={three} onLook={(f) => setLook((l) => (l ? f(l) : l))} size={threeSize} picked={picked3} onPick={setPicked3} textOf={text3} label={t("mod.gutters.three.a11y", { g: drawing.runs.length, d: drawing.downspouts.length })} />
-          <View pointerEvents="none" style={{ position: "absolute", left: ins.left + space[3], right: ins.right + space[3], bottom: ins.bottom + space[3], alignItems: "center" }}>
+          <House3D drawing={settled} rules={elbowRules} look={three} onLook={(f) => setLook((l) => (l ? f(l === "home" ? home3 : l) : l))} size={threeSize} picked={picked3} onPick={setPicked3} textOf={text3} label={t("mod.gutters.three.a11y", { g: drawing.runs.length, d: drawing.downspouts.length })} />
+          <View pointerEvents="none" style={{ position: "absolute", left: ins.left + space[3], right: ins.right + space[3], bottom: ins.bottom + space[3], alignItems: "center", gap: space[2] }}>
+            {/* the colours in words: the canvas's own plate, here only to read */}
+            <SummaryPlate testID="draw-3d-legend" label={legendA11y}>{legend(gutterFeet(settled), settled.downspouts.length ? Math.round(pipeFeet(settledParts)) : null)}</SummaryPlate>
             <View testID="draw-3d-note">
               <T v="caption" tone="mut" center>{[house3?.roof ? t("mod.gutters.three.roof") : "", house3?.open ? t("mod.gutters.three.open") : ""].filter(Boolean).join(" ")}</T>
             </View>
@@ -2502,13 +2538,9 @@ function DrawCanvas() {
                     <T v="caption" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{(!wide && showChecks && selShort) || summary.text}</T>
                   </View>
                 ) : summary.kind === "nextDs" ? (
-                  <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
+                  legend(summary.gutterFt, null)
                 ) : (
-                  <>
-                    <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
-                    <PlateSep />
-                    <PlateStat icon={dsIcon} text={`${summary.pipeFt}′`} />
-                  </>
+                  legend(summary.gutterFt, summary.pipeFt)
                 )
               ) : null}
             </SummaryPlate>
@@ -2538,8 +2570,8 @@ function DrawCanvas() {
       {drawing.runs.length ? (
         <View pointerEvents="box-none" onLayout={(e) => { const l = e.nativeEvent.layout; setCompassAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }} style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide, flexDirection: "row", gap: space[2] }}>
           {/* the 3D trial: one place, one press there and back, beside the compass (never a column) */}
-          <View testID="draw-3d-toggle"><Button size="phone" variant="secondary" label={t(three ? "mod.gutters.three.back" : "mod.gutters.three.open3d")} accessibilityLabel={t(three ? "mod.gutters.three.backLong" : "mod.gutters.three.openLong")} onPress={() => { setPicked3(null); if (three) return setLook(null); setPhotoSheet(false); setLook(firstLook(turnRad)); }} /></View>
-          {three ? (sameLook(three, firstLook(turnRad)) ? null : <View testID="draw-3d-reset"><IconButton icon="refresh" label={t("mod.gutters.three.reset")} onPress={() => setLook(firstLook(turnRad))} /></View>) : <View testID="draw-north"><IconButton
+          <View testID="draw-3d-toggle"><Button size="phone" variant="secondary" label={t(three ? "mod.gutters.three.back" : "mod.gutters.three.open3d")} accessibilityLabel={t(three ? "mod.gutters.three.backLong" : "mod.gutters.three.openLong")} onPress={() => { setPicked3(null); if (three) return setLook(null); setPhotoSheet(false); setLook("home"); }} /></View>
+          {three ? (sameLook(three, home3) ? null : <View testID="draw-3d-reset"><IconButton icon="refresh" label={t("mod.gutters.three.reset")} onPress={() => setLook("home")} /></View>) : <View testID="draw-north"><IconButton
             icon="compass"
             iconTurn={live.r}
             label={t("mod.gutters.draw.turn")}

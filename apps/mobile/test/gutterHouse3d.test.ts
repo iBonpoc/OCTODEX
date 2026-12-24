@@ -6,7 +6,7 @@ import { DEMO_HOUSES, demoHouseId, demoHouseName, demoHouseOf, type DemoHouse } 
 import { hipRoof, roofOver, type P3 } from "../src/modules/gutters/three/roof";
 import { houseOf, ROOF_RISE, STORY_IN, type Part } from "../src/modules/gutters/three/house";
 import { themes } from "@octo/design-tokens";
-import { faceColor, farToNear, firstLook, lensFor, pickAt, project, sameLook, TILT_MAX, TILT_MIN, toEye, treeOf, turned, zoomed, ZOOM_MAX } from "../src/modules/gutters/three/view3";
+import { behindOf, bestLook, faceColor, farToNear, firstLook, lensFor, pickAt, project, sameLook, TILT_MAX, TILT_MIN, toEye, treeOf, turned, zoomed, ZOOM_MAX } from "../src/modules/gutters/three/view3";
 
 /** The house in volume (the 3D trial): the roof, gables where there is no gutter, the walls, the downspouts, the turn under the finger and what covers what. */
 const ft = (p: number[][]): P[] => p.map(([x, y]) => [x! * 12, y! * 12]);
@@ -88,7 +88,8 @@ describe("the house of a drawing", () => {
     }
   });
   it("a downspout stands where the person put it and goes to the ground, or onto the lower roof; an outlet alone has no pipe", () => {
-    const d = of(houseOf(two), "ds") as (Part & { id: string })[];
+    const none = { ...two, downspouts: two.downspouts.map((x) => ({ ...x, elbows: [], offsets: [] })) }; // (the elbows' own test is below)
+    const d = of(houseOf(none), "ds") as (Part & { id: string })[];
     expect(d.map((x) => x.id)).toEqual(["d1", "d2", "d3"]);
     expect(d[0]!.pts).toEqual([[36, -5, STORY_IN], [36, -5, 0]]);
     expect(d[1]!.pts[1]![2]).toBe(0);
@@ -196,8 +197,9 @@ describe("a gutter not on every side", () => {
     expect(house({ ...eave("a", 0), houseSide: "L" as const }, eave("b", 28)).roof).toBe(true);
     expect(house({ ...eave("a", 0), houseSide: "R" as const }, eave("b", 28)).roof).toBe(false);
   });
-  it("gutters of different storeys do not make a pair; a line inside — not a plain gable house", () => {
-    expect(house(eave("a", 0), eave("b", 28, 0, 40, 2)).roof).toBe(false);
+  it("two storeys apart over a narrow house: too steep, no roof; a line inside — not a plain gable house", () => {
+    expect(house(eave("a", 0), eave("b", 28, 0, 40, 2)).roof).toBe(true);
+    expect(house(eave("a", 0), eave("b", 28, 0, 40, 3)).roof).toBe(false);
     expect(house(eave("a", 0), eave("b", 28), run("x", [240, 100], [240, 250])).roof).toBe(false);
   });
   it("round three sides, joined or not: a slope to each, the fourth a gable", () => {
@@ -242,7 +244,7 @@ describe("a gutter not on every side", () => {
 });
 
 describe("the set of houses to look at", () => {
-  const roofs: Record<DemoHouse, boolean> = { h01: true, h02: true, h03: true, h04: true, h05: true, h06: true, h07: true, h08: true, h09: true, h10: true, h11: false, h12: true };
+  const roofs: Record<DemoHouse, boolean> = { h01: true, h02: true, h03: true, h04: true, h05: true, h06: true, h07: true, h08: true, h09: true, h10: true, h11: false, h12: true, h13: true };
   for (const id of DEMO_HOUSES)
     it(`${id}: ${ru[demoHouseName(demoHouseId(id))!]}`, () => {
       const d = demoHouseOf(id), h = houseOf(d);
@@ -257,10 +259,72 @@ describe("the set of houses to look at", () => {
         ids.forEach((x) => seen.add(x));
         const up = d.runs.filter((x) => ids.has(x.id) && x.attrs.install !== false);
         const ft40 = Math.ceil(up.reduce((s, x) => s + runLengthIn(x), 0) / 480);
-        expect(d.downspouts.filter((x) => ids.has(x.runId)).length).toBe(ft40);
+        // (h13 is the founder's own drawing, as he left it: one short on №1)
+        if (id !== "h13") expect(d.downspouts.filter((x) => ids.has(x.runId)).length).toBe(ft40);
       }
       for (const x of d.downspouts) expect(x.atIn).toBeLessThan(runLengthIn(d.runs.find((r) => r.id === x.runId)!));
     });
+});
+
+describe("every downspout of the plan is in the volume (the founder 24.12: «Не видно даунспоты на 3д»)", () => {
+  /** what of a downspout is on the screen: bright (before the walls, or past a wall alone) and pale (through a house), px */
+  const seen = (h: { parts: Part[] }, l: ReturnType<typeof firstLook>) => {
+    const lens = lensFor(h.parts, 390, 600, 24), order = farToNear(treeOf(h.parts), toEye(l));
+    const long = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
+    const all = new Map<string, number>(), pale = new Map<string, number>();
+    for (const p of order) if (p.kind === "ds") all.set(p.id, (all.get(p.id) ?? 0) + long(project(p.pts[0]!, l, lens), project(p.pts[1]!, l, lens)));
+    for (const b of behindOf(order, l, lens, 8)) if (b.kind === "ds" && !b.thin) pale.set(b.id, (pale.get(b.id) ?? 0) + long(b.a, b.b));
+    return { all, pale };
+  };
+  for (const id of DEMO_HOUSES)
+    it(`${id}: from eight sides, as many as on the plan`, () => {
+      const d = demoHouseOf(id), h = houseOf(d);
+      for (let a = 0; a < 8; a++) {
+        const { all, pale } = seen(h, { ...firstLook(), turn: (a * Math.PI) / 4 });
+        expect([...all.keys()].sort()).toEqual(d.downspouts.map((x) => x.id).sort());
+        for (const [k, v] of all) { expect(v, `${k} turn ${a}`).toBeGreaterThan(10); if (!h.roof) expect(pale.get(k) ?? 0).toBe(0); }
+      }
+    });
+  it("three walls alone: each pipe bright from both sides, a tap takes it through the wall", () => {
+    const h = houseOf({ runs: [run("a", [0, 0], [480, 0])], downspouts: [ds("d", "a", 240)] as never });
+    for (const turn of [0, Math.PI]) {
+      const l = { ...firstLook(), turn, tilt: 0.3 }, lens = lensFor(h.parts, 390, 600, 24), order = farToNear(treeOf(h.parts), toEye(l));
+      expect(seen(h, l).pale.size).toBe(0);
+      const p = of(h, "ds")[0]!.pts, [x, y] = project([p[0]![0], p[0]![1], 60], l, lens);
+      expect(pickAt(order, l, lens, x, y, 22)).toEqual({ kind: "ds", id: "d" });
+    }
+  });
+  it("it opens from where most of them are before the house; no better — the bottom of the drawing in front", () => {
+    const back = houseOf({ runs: ring(SHAPES.box!), downspouts: [ds("d", "w2", 100), ds("e", "w2", 300)] as never });
+    const front = houseOf({ runs: ring(SHAPES.box!), downspouts: [ds("d", "w0", 100), ds("e", "w0", 300)] as never });
+    expect(sameLook(bestLook(front.parts, 0.2), firstLook(0.2))).toBe(true);
+    expect(seen(back, firstLook()).pale.size).toBe(2);
+    expect([...seen(back, bestLook(back.parts)).pale.values()].reduce((a, b) => a + b, 0)).toBeLessThan(10);
+  });
+});
+
+describe("two sides on two storeys, a wing (the founder's drawing 24.12)", () => {
+  it("h13: one house of №1 and №3, №2 — a low wing at it; nothing left as a wall alone", () => {
+    const h = houseOf(demoHouseOf("h13"));
+    expect([h.roof, h.open]).toEqual([true, false]);
+    expect(of(h, "roof")).toHaveLength(4);
+    expect(h.parts.some((p) => p.kind === "wall" && p.thin)).toBe(false);
+    // the long slope is on the lower side; both eaves at their gutters
+    const [low, high] = of(h, "roof").map((p) => p.pts);
+    expect([low![0]![2], high![0]![2]]).toEqual([STORY_IN, 2 * STORY_IN]);
+    expect(planArea(low!)).toBeGreaterThan(planArea(high!) * 2);
+    expect(low![2]![2]).toBeGreaterThan(2 * STORY_IN);
+  });
+  const pair = (s1: "L" | "R" | undefined, s2: "L" | "R" | undefined, story = 2) =>
+    houseOf({ runs: [{ ...run("a", [0, 0], [576, 0]), ...(s1 ? { houseSide: s1 } : {}) }, { ...run("b", [560, 252], [-10, 252], story), ...(s2 ? { houseSide: s2 } : {}) }], downspouts: [] });
+  it("the person's own side of each: facing away from each other — one house, on one storey and on two; to each other or one way — two walls", () => {
+    for (const story of [1, 2]) {
+      expect(pair("L", "L", story).roof, `away, ${story}`).toBe(true);
+      expect(pair("R", "R", story).roof, `to each other, ${story}`).toBe(false);
+      expect(pair("L", "R", story).roof, `one way, ${story}`).toBe(false);
+      expect(pair("R", "L", story).roof, `the other way, ${story}`).toBe(false);
+    }
+  });
 });
 
 describe("its colours", () => {
@@ -271,7 +335,7 @@ describe("its colours", () => {
       const c = themes[name];
       for (const kind of ["wall", "roof"] as const) for (let s = 0; s <= 1.0001; s += 0.05) {
         const f = faceColor(name, kind, c.bg, c.ink, s);
-        for (const st of [...c.drawing.story]) expect(ratio(st, f), `${st} on ${f}`).toBeGreaterThanOrEqual(3);
+        for (const st of [c.drawing.part.run, c.drawing.part.ds, c.drawing.part.fitting, c.drawing.part.remove]) expect(ratio(st, f), `${st} on ${f}`).toBeGreaterThanOrEqual(3);
         expect(ratio(c.mut, f)).toBeGreaterThanOrEqual(3);
         expect(ratio(f, c.bg), f).toBeGreaterThanOrEqual(1.1);
       }

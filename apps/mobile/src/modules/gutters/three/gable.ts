@@ -1,9 +1,11 @@
 /**
  * Houses with a gutter not on every side (the 3D trial, the founder 24.12: «а если дом с 2 гаттерсами двух уклонная крыша»). Water runs to the
  * sides with a gutter, the others are gables: two gutters across from each other — a gable roof, the ridge between them; a line round three
- * sides — a slope to each, the fourth a gable. A pair is made only when there is one way to make it; one line alone, an L and anything else make
+ * sides — a slope to each, the fourth a gable. Two on two storeys — one house with a long slope and a short one; one line going on from a
+ * house's side — a low wing of it. A pair is made only when there is one way to make it; any other line alone, an L and anything else make
  * no house here. «Только снять» is a side like the others: an old gutter hangs there, so water runs there. Pure, plan inches.
  */
+import { DS_PIECE_IN } from "@octo/estimating-engine";
 import type { DrawnRun, P } from "../geometry";
 
 /** the tape's ±1 ft: a side this far off its line, or not quite parallel to the other, is still that side */
@@ -26,6 +28,10 @@ export interface GableHouse {
   lines: Map<string, { a: P; b: P; out: P }>;
   /** the wall under the eave past the gutters' ends */
   bare: [P, P][];
+  /** the storey of its side 2 when it is another one: a house with a long slope and a short one */
+  high?: number;
+  /** a wing: this side of it stands at a house */
+  joins?: number;
 }
 
 const sub = (p: P, q: P): P => [p[0] - q[0], p[1] - q[1]];
@@ -181,8 +187,43 @@ function joined(sides: Side[], isHouse: (p: Pair) => boolean): Side[] {
   return sides;
 }
 
-export function gableHouses(chains: readonly Chain[]): GableHouse[] {
+/** a gutter's end this near to a house is at it: drawn with a finger, ±1 ft on each of the two */
+const AT_HOUSE_IN = 2 * TAPE_IN;
+/**
+ * A gutter alone that goes on from a house's side: a low wing there, its gutter on one long side, none on the other. Only when it is plain: it runs straight away
+ * from that side, its end is at it, its own house side is towards the rest of that side, it is no higher than the house, nothing else stands there.
+ */
+function wingOf(s: Side, story: number, houses: readonly GableHouse[], isLeft: (r: DrawnRun) => boolean, clearFor: (o: readonly P[]) => boolean): GableHouse | null {
+  const r = longest(s.runs), left = isLeft(r);
+  if (s.runs.some((x) => isLeft(x) !== left && dot(sub(x.b, x.a), s.u) > 0)) return null;
+  const inward: P = left ? [-s.u[1], s.u[0]] : [s.u[1], -s.u[0]];
+  const found = houses.flatMap((h) => h.outline.flatMap((p, i): GableHouse[] => {
+    const q = next(h.outline, i), v = unit(sub(q, p)), L = len(sub(q, p)), away: P = [v[1], -v[0]];
+    if (h.joins !== undefined || story > Math.min(h.story, h.high ?? h.story) || Math.abs(dot(v, s.u)) > MAX_TURN) return [];
+    const d = s.runs.flatMap((x) => [x.a, x.b]).map((x) => dot(sub(x, p), away));
+    if (Math.abs(Math.min(...d)) > AT_HOUSE_IN || Math.max(...d) < MIN_DEPTH_IN) return [];
+    const t = dot(sub(middle([r.a, r.b]), p), v), way = Math.sign(dot(inward, v)), depth = way > 0 ? L - t : t;
+    if (t < -TAPE_IN || t > L + TAPE_IN || depth < MIN_DEPTH_IN || depth > MAX_SPAN_IN) return [];
+    const far = Math.max(...d), end = way > 0 ? L : 0;
+    const at = (x: number, y: number): P => [p[0] + v[0] * x + away[0] * y, p[1] + v[1] * x + away[1] * y];
+    // round it with the inside on the left; side 0 has the gutter
+    const outline = way > 0 ? [at(t, 0), at(t, far), at(end, far), at(end, 0)] : [at(t, far), at(t, 0), at(end, 0), at(end, far)];
+    if (!clearFor(outline)) return [];
+    const u = unit(sub(outline[1]!, outline[0]!));
+    const on = (x: P): P => { const k = Math.min(far, Math.max(0, dot(sub(x, p), away))); return at(t, k); };
+    const lines: GableHouse["lines"] = new Map(s.runs.map((x) => [x.id, { a: on(x.a), b: on(x.b), out: [u[1], -u[0]] as P }]));
+    return [{ story, outline, gables: [1, 3], lines, bare: [...bareOf(outline[0]!, outline[1]!, [...lines.values()]), [outline[2]!, outline[3]!]], joins: way > 0 ? 3 : 1 }];
+  }));
+  return found.length === 1 ? found[0]! : null;
+}
+
+/** `sideOfRun` — which side of a gutter the house is on, as the drawing shows it */
+export function gableHouses(chains: readonly Chain[], sideOfRun?: (r: DrawnRun) => "L" | "R"): GableHouse[] {
   const out: GableHouse[] = [];
+  const alone: { side: Side; story: number }[] = [];
+  const all = chains.flatMap((c) => c.runs);
+  const outlines: P[][] = chains.filter((c) => c.closed).map((c) => [...c.points!]);
+  const others = (own: readonly DrawnRun[]) => all.filter((r) => !own.includes(r));
   for (const story of new Set(chains.map((c) => c.story))) {
     const here = chains.filter((c) => c.story === story);
     const runs = here.flatMap((c) => c.runs);
@@ -211,6 +252,32 @@ export function gableHouses(chains: readonly Chain[]): GableHouse[] {
       const h = boxOf(p, story, free);
       out.push(h);
       built.push(h.outline);
+    }
+    alone.push(...[...free].map((side) => ({ side, story })));
+  }
+  // two sides across from each other on two storeys (the founder's drawing 24.12): one house, the roof goes down further on the lower side. Of the
+  // same storey is told first; the only way to pair both — or none
+  outlines.push(...out.map((h) => h.outline));
+  const left = new Set(alone);
+  const mixed = alone.flatMap((x, i) => alone.slice(i + 1).flatMap((y) => {
+    const p = x.story === y.story ? null : pairOf(x.side, y.side);
+    // steeper than 12 in 12 — no roof
+    return p && clear(p.outline, others([...p.a.runs, ...p.b.runs]), outlines) && Math.abs(x.story - y.story) * DS_PIECE_IN <= p.span * 0.6 ? [{ p, x, y }] : [];
+  }));
+  for (const m of mixed) {
+    if (mixed.some((o) => o !== m && [o.x, o.y].some((k) => k === m.x || k === m.y))) continue;
+    const storyAt = (s: Side) => (s === m.x.side ? m.x.story : m.y.story);
+    const h = boxOf(m.p, storyAt(m.p.a), new Set());
+    out.push({ ...h, high: storyAt(m.p.b) });
+    outlines.push(h.outline);
+    left.delete(m.x);
+    left.delete(m.y);
+  }
+  if (sideOfRun) {
+    const houses = [...out];
+    for (const k of left) {
+      const w = wingOf(k.side, k.story, houses, (r) => sideOfRun(r) === "L", (o) => clear(o, others(k.side.runs), outlines));
+      if (w) { out.push(w); outlines.push(w.outline); }
     }
   }
   return out;

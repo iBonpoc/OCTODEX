@@ -58,7 +58,7 @@ exports.run = async (h) => {
   const mid = (i) => p.evaluate((id) => { const r = [...document.querySelectorAll(`[id="three-ds:${id}"]`)].pop().getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, i);
   const pipe = await mid("e2e3d-d1"), first = await mid("e2e3d-d0"); // two pipes on one wall: between them — the wall
   await p.mouse.click(pipe.x, pipe.y);
-  h.expect(await said("^D2 · 10′$"), `a tap on the pipe (${await word()})`);
+  h.expect(await said("^D2 · 10′ · 3 elbows$"), `a tap on the pipe (${await word()})`);
   await h.shot("pipe");
   await p.mouse.click((pipe.x + first.x) / 2, (pipe.y + first.y) / 2);
   h.expect(await said("^56′$"), `a tap on the wall (${await word()})`);

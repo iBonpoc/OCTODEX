@@ -10,20 +10,16 @@ import { component, radius, size as sizes, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 
-/** an icon and its figure — «86′», «3 · 30′» */
-export function PlateStat({ icon, text }: { icon: IconKey; text: string }) {
+/** an icon and its figure — «86′», «3 · 30′». `color` — a drawing's part (`drawing.part`): the plate is then the drawing's legend, the icon and the word in
+ *  the colour of what they name (#5149) */
+export function PlateStat({ icon, text, color }: { icon: IconKey; text: string; color?: string }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-      <Icon name={icon} s={sizes.iconSm} color={c.ink} />
-      <T v="caption" w="semibold">{text}</T>
+      <Icon name={icon} s={sizes.iconSm} color={color ?? c.ink} />
+      <T v="caption" w="semibold" {...(color ? { style: { color } } : {})}>{text}</T>
     </View>
   );
-}
-
-/** the quiet dot between two stats */
-export function PlateSep() {
-  return <T v="caption" tone="mut">·</T>;
 }
 
 export function SummaryPlate({
@@ -35,7 +31,7 @@ export function SummaryPlate({
   then,
   alert,
 }: {
-  /** the stats: `PlateStat`s with `PlateSep`s, or one line of words */
+  /** the stats: `PlateStat`s, or one line of words */
   children?: ReactNode;
   /** the press on the stats (the measurement's «Просмотр»); none — a plain readout */
   onPress?: () => void;

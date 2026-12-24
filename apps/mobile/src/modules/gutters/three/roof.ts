@@ -148,3 +148,20 @@ export function roofOver(outline: readonly P[], baseZ: number, rise: number, gab
   const walls = [...up.values()].map(({ from, to }) => [...from, ...to.reverse()].filter((p, i, all) => !i || !same(p, all[i - 1]!)));
   return { slopes: out, gables: walls.filter((w) => w.length > 2), folds };
 }
+
+/** the roof over a box whose sides 0 and 2 have gutters at two heights, `low` and `high` (either may be the higher): a slope up from each, the longer one from
+ *  the lower side; the common slope — or steeper, so that the ridge stands over the house and water runs to both. `gables` — the walls under it, up from the eaves */
+export function twoHeights(outline: readonly P[], z0: number, z2: number, rise = 5 / 12): Roof {
+  const [a, b, c, d] = outline as [P, P, P, P];
+  const span = len(sub(d, a)), up = z2 - z0;
+  const k = Math.max(rise, Math.abs(up) / (span * 0.6));
+  const t = (span + up / k) / 2 / span, zr = z0 + t * span * k;
+  const on = (p: P, q: P): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, zr];
+  const at3 = (p: P, z: number): P3 => [p[0], p[1], z];
+  const l = on(a, d), r = on(b, c);
+  return {
+    slopes: [[at3(a, z0), at3(b, z0), r, l], [at3(c, z2), at3(d, z2), l, r]],
+    gables: [[at3(b, z0), r, at3(c, z2)], [at3(d, z2), l, at3(a, z0)]],
+    folds: [[l, r]],
+  };
+}

@@ -129,6 +129,16 @@ export function farToNear(t: Tree | null, eye: P3, out: Part[] = []): Part[] {
   return farToNear(facing ? t.front : t.back, eye, out);
 }
 
+/** a point inside an outline on the screen */
+const within = (q: readonly (readonly [number, number])[], x: number, y: number) => {
+  let inside = false;
+  for (let j = 0, k = q.length - 1; j < q.length; k = j++) {
+    const [ax, ay] = q[j]!, [bx, by] = q[k]!;
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+  }
+  return inside;
+};
+
 /** what is under a finger: a downspout first, then a gutter — each within `reach` px and not behind a wall; else the gutter of the wall there.
  *  `order` — far to near. Null — the roof, a wall with no gutter or the ground. */
 export interface Picked { kind: "gutter" | "ds"; id: string }
@@ -138,21 +148,18 @@ export function pickAt(order: readonly Part[], l: Look, lens: Lens, x: number, y
     const p = order[i]!;
     if (p.kind === "edge") continue;
     const q = p.pts.map((v) => project(v, l, lens));
-    if ("id" in p) {
+    if ("id" in p || p.kind === "elbow") {
+      const id = "id" in p ? p.id : p.of, isDs = p.kind !== "gutter";
       const [a, b] = q as [[number, number], [number, number]];
       const ux = b[0] - a[0], uy = b[1] - a[1], L = ux * ux + uy * uy;
       const t = L ? clamp(((x - a[0]) * ux + (y - a[1]) * uy) / L, 0, 1) : 0;
       const d = Math.hypot(a[0] + ux * t - x, a[1] + uy * t - y);
-      if (p.kind === "ds" ? d < dsD : d < gD) p.kind === "ds" ? ((ds = { kind: "ds", id: p.id }), (dsD = d)) : ((gutter = { kind: "gutter", id: p.id }), (gD = d));
+      if (isDs ? d < dsD : d < gD) isDs ? ((ds = { kind: "ds", id }), (dsD = d)) : ((gutter = { kind: "gutter", id }), (gD = d));
       continue;
     }
-    let inside = false;
-    for (let j = 0, k = q.length - 1; j < q.length; k = j++) {
-      const [ax, ay] = q[j]!, [bx, by] = q[k]!;
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
-    }
-    if (!inside) continue;
-    if (p.kind === "wall" && p.run) wall = { kind: "gutter", id: p.run };
+    if (!within(q, x, y)) continue;
+    if (p.kind === "wall" && p.run) wall ??= { kind: "gutter", id: p.run };
+    if (p.kind === "wall" && p.thin) continue; // seen through
     break; // what is behind this face is not seen
   }
   return ds ?? gutter ?? wall;
@@ -180,3 +187,69 @@ export function shadeOf(pts: readonly P3[], eye: P3): number {
   const lit = n[0] * -0.42 + n[1] * -0.62 + n[2] * 0.66;
   return clamp((1 - lit) / 2, 0, 1);
 }
+
+/** the pieces of the gutters, pipes and elbows that a wall or a roof painted later covers, on the screen: looked at every `step` px; `thin` — only walls with
+ *  no house behind them cover it: seen as if they were glass. `order` — far to near */
+export interface Behind { kind: "gutter" | "ds" | "elbow"; id: string; off?: true; thin?: true; a: [number, number]; b: [number, number] }
+export function behindOf(order: readonly Part[], l: Look, lens: Lens, step: number): Behind[] {
+  const out: Behind[] = [];
+  const faces: { x0: number; y0: number; x1: number; y1: number; q: [number, number][]; thin: boolean }[] = [];
+  /** 0 — seen, 1 — behind such a wall, 2 — behind a house */
+  const covered = (x: number, y: number): 0 | 1 | 2 => {
+    let by: 0 | 1 = 0;
+    for (const f of faces) {
+      if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1 || (by && f.thin) || !within(f.q, x, y)) continue;
+      if (!f.thin) return 2;
+      by = 1;
+    }
+    return by;
+  };
+  // near to far: the faces met so far are those painted over this piece
+  for (let i = order.length - 1; i >= 0; i--) {
+    const p = order[i]!;
+    if (p.kind === "wall" || p.kind === "roof") {
+      const q = p.pts.map((v) => project(v, l, lens)), xs = q.map((v) => v[0]), ys = q.map((v) => v[1]);
+      faces.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), q, thin: p.kind === "wall" && !!p.thin });
+    }
+    if (p.kind !== "gutter" && p.kind !== "ds" && p.kind !== "elbow") continue;
+    const own = "id" in p ? { id: p.id, ...(p.off ? { off: true as const } : {}) } : { id: p.of };
+    const a = project(p.pts[0]!, l, lens), b = project(p.pts[1]!, l, lens);
+    const n = Math.max(1, Math.min(60, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)));
+    const at = (k: number): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+    let from = 0, was: 0 | 1 | 2 = 0;
+    for (let k = 0; k <= n; k++) {
+      const m = at(k + 0.5), now = k < n ? covered(m[0], m[1]) : 0;
+      if (now === was) continue;
+      if (was) out.push({ kind: p.kind, ...own, ...(was === 1 ? { thin: true as const } : {}), a: at(from), b: at(k) });
+      from = k;
+      was = now;
+    }
+  }
+  return out;
+}
+
+/** the first look at a house: as `firstLook`, or turned to where more of the downspouts and gutters are before it (the founder 24.12: «Не видно даунспоты
+ *  на 3д»); no better than that one — that one, the bottom of the drawing in front */
+export function bestLook(parts: readonly Part[], canvasTurn = 0): Look {
+  const home = firstLook(canvasTurn), lens = lensFor(parts, 400, 400, 0), tree = treeOf(parts);
+  const long = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
+  const total = (l: Look) => {
+    const order = farToNear(tree, toEye(l)), all = new Map<string, number>(), hid = new Map<string, number>();
+    const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
+    for (const p of order) if (p.kind === "gutter" || p.kind === "ds") add(all, `${p.kind}:${p.id}`, long(project(p.pts[0]!, l, lens), project(p.pts[1]!, l, lens)));
+    for (const b of behindOf(order, l, lens, 8)) if (!b.thin && b.kind !== "elbow") add(hid, `${b.kind}:${b.id}`, long(b.a, b.b));
+    // a downspout counts twice a gutter: it is the one that hides whole
+    return [...all].reduce((s, [k, v]) => s + (v > 0 ? 1 - (hid.get(k) ?? 0) / v : 0) * (k.startsWith("ds:") ? 2 : 1), 0);
+  };
+  let best = home, most = total(home) + 0.5;
+  for (const by of [Math.PI / 3, Math.PI, (4 * Math.PI) / 3]) {
+    const l = { ...home, turn: home.turn + by }, n = total(l);
+    if (n > most) { best = l; most = n; }
+  }
+  return best;
+}
+
+/** the shadow on the ground: every wall and slope laid down away from the light (`shadeOf`), short — a sign that the house stands, not a time of day */
+const SHADOW = [0.22, 0.32] as const;
+export const shadowOf = (parts: readonly Part[]): P3[][] =>
+  parts.filter((p) => p.kind === "wall" || p.kind === "roof").map((p) => p.pts.map(([x, y, z]): P3 => [x + z * SHADOW[0], y + z * SHADOW[1], 0]));

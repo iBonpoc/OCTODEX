@@ -8,6 +8,7 @@ import { dsCode, dsFittings, type DsFitting, type ElbowRules } from "./attrs";
 import { dsMarkKind, isSquare, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
+import { dsWork, fittingsOf, guardShare, runWork, type PartWork } from "./partKind";
 import { labelWidth, layoutLabels, textWidth, type LabelLine, type LabelMark, type LabelWant, type PlacedLabel } from "./labels";
 import { partNos } from "./partNo";
 import { toInner, toOuter, turned } from "./outerTurn";
@@ -100,11 +101,15 @@ export interface SceneRun {
   face: [[number, number], [number, number]];
   /** the side of the face just flipped (#3830 п.4): its face line is drawn in the ring's colour for a moment */
   flash?: boolean;
+  /** what is done to it: goes up, replaces the old one, only comes off */
+  work: PartWork;
+  /** the share of it under a gutter guard, 0…1 from its start; none — no guard */
+  guard?: number;
   /** picked up by a long press on its middle (#4099): taken whole */
   lifted?: boolean;
 }
 /** an end cap (founder 08.11): left or right, looking at the face; a tap swaps both caps of the line */
-export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; /** the unit vector (screen) along the gutter, out of its end (#3443): the cap is a bar across it, «L/R» beyond the bar */ dir: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
+export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; /** the unit vector (screen) along the gutter, out of its end (#3443): the cap is a bar across it, «L/R» beyond the bar */ dir: [number, number]; side: "L" | "R"; story: Story; work: PartWork; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
 /** a corner: outside / inside (a tap swaps); an inside one gets a splash guard by itself */
 /** where an end cap's «L/R» stands (#3443): beyond the bar across the end, along the gutter — next to the bar; when the end has a ring
  *  (a picked gutter's handle #504, lifted #1272, a place to stick: `dsR + nodeR`) beyond the ring, so it never covers the letter
@@ -118,7 +123,7 @@ export function capLabelAt(at: readonly [number, number], dir: readonly [number,
 export function capZoneHalf(fs: number, scale = 1, hitMin = 44): number {
   return Math.max(hitMin / 2, (DT.dsR + DT.nodeR) * scale + DT.labelGap / 2 + fs * 1.1);
 }
-export interface SceneCorner { id: string; runId: string; at: [number, number]; kind: "out" | "in" | "bay"; splash: boolean; /** the angle between the walls, whole degrees (#933): said on the chip */ angleDeg: number; /** the unit vector (screen) along the bisector of the angle between the two gutters, into the angle: where its degrees are written (#1275) */ bis: [number, number]; /** the dash-dot arc across the angle between the two gutters, as an angle is marked in a drawing (founder 12.11); none when a side is too short on the screen or they are one line */ arc: { from: [number, number]; to: [number, number]; r: number; sweep: 0 | 1 } | null; /** its degrees and arc are not said (`brief`, #5149) */ quiet?: true; /** a gutter of this corner is picked: the joint is a handle to drag — the ring (#818) */ handle: boolean; /** the corner itself is picked (#3066): the same ring, its gutters are not */ picked?: boolean; /** picked up by a hold or being dragged (#1272) */ lifted?: boolean }
+export interface SceneCorner { id: string; runId: string; at: [number, number]; kind: "out" | "in" | "bay"; /** one of its gutters only comes off: no new corner is made */ work: PartWork; splash: boolean; /** the angle between the walls, whole degrees (#933): said on the chip */ angleDeg: number; /** the unit vector (screen) along the bisector of the angle between the two gutters, into the angle: where its degrees are written (#1275) */ bis: [number, number]; /** the dash-dot arc across the angle between the two gutters, as an angle is marked in a drawing (founder 12.11); none when a side is too short on the screen or they are one line */ arc: { from: [number, number]; to: [number, number]; r: number; sweep: 0 | 1 } | null; /** its degrees and arc are not said (`brief`, #5149) */ quiet?: true; /** a gutter of this corner is picked: the joint is a handle to drag — the ring (#818) */ handle: boolean; /** the corner itself is picked (#3066): the same ring, its gutters are not */ picked?: boolean; /** picked up by a hold or being dragged (#1272) */ lifted?: boolean }
 export interface SceneDs {
   id: string; at: [number, number]; story: Story; selected: boolean;
   /** «D1» inside the mark (founder 08.11); an outlet only — none: its «O1» is a label beside the small mark (#4160) */
@@ -129,6 +134,9 @@ export interface SceneDs {
   kind: DsMarkKind;
   /** its gutter runs more across the screen than up it: a ribbed square's notches go where the gutter's line does not cover them */
   alongX: boolean;
+  work: PartWork;
+  /** the elbows and offsets that go up with it: a knee from the mark to the house (`inward`, a unit vector on the layer); their places are not in the data */
+  elbows: number; offsets: number; inward: [number, number]; /** along its gutter to the longer side: the knee turns there, off the corner */ along: [number, number];
   /** just put: the mark blinks (founder 08.11) — the painter hides it on the off beat */
   dim?: boolean;
   /** picked up by a hold or being dragged (#1272) */
@@ -234,7 +242,8 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const sgn = sideOf(r) === "L" ? 1 : -1;
     const n: P = [(vy / L) * off * sgn, (-vx / L) * off * sgn];
     const fa: P = [r.a[0] + n[0], r.a[1] + n[1]], fb: P = [r.b[0] + n[0], r.b[1] + n[1]];
-    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}), ...(o.lift?.kind === "run" && o.lift.id === r.id ? { lifted: true } : {}) };
+    const guard = guardShare(r);
+    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), work: runWork(r), ...(guard ? { guard } : {}), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}), ...(o.lift?.kind === "run" && o.lift.id === r.id ? { lifted: true } : {}) };
   });
   const found = findCorners(d);
   const ends = runEnds(d, found);
@@ -264,7 +273,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       const end = toScreen(o.view, point);
       const len = Math.hypot(end[0] - from[0], end[1] - from[1]);
       const dir: [number, number] = len > 0 ? [(end[0] - from[0]) / len, (end[1] - from[1]) / len] : [1, 0];
-      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...((o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e) || (o.lift?.kind === "run" && o.lift.id === r.id) ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" && o.lift.kind !== "joint" && o.lift.kind !== "run" ? { target: true } : {}) });
+      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), work: runWork(r), selected: r.id === o.selected, ...((o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e) || (o.lift?.kind === "run" && o.lift.id === r.id) ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" && o.lift.kind !== "joint" && o.lift.kind !== "run" ? { target: true } : {}) });
     });
   }
   const corners: SceneCorner[] = found.map((f) => {
@@ -291,6 +300,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const quiet = !!o.brief && angleDeg === 90 && !handle && !picked && !lifted;
     return {
       id: f.id, runId: f.runs[0].id, at, kind: f.kind,
+      work: f.runs.some((x) => runWork(byId.get(x.id)!) === "remove") ? "remove" : "new",
       splash: d.corners?.[f.id]?.splashGuard ?? (f.kind === "in" && !splashOff(d, f)),
       angleDeg,
       bis: bisector(us[0]!.u, us[1]!.u),
@@ -312,7 +322,9 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const t = Math.min(1, Math.max(0, s.atIn / (runLengthIn(r) || 1)));
     const at: P = [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
     const outlet = !!s.outletOnly;
-    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), selected: s.id === o.selected, text: outlet ? "" : o.dsText(nos.ds.get(s.id) ?? ds.length + 1), ...(outlet ? { outlet: true as const } : {}), kind: dsMarkKind(s.shape, s.dsStyle, s.chain), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
+    const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) || 1, in1 = sideOf(r) === "L" ? 1 : -1;
+    const { elbows, offsets } = fittingsOf(s, r, o.elbowRules);
+    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), work: dsWork(s, r), elbows, offsets, along: [((r.b[0] - r.a[0]) / L) * (t < 0.5 ? 1 : -1) || 0, (-(r.b[1] - r.a[1]) / L) * (t < 0.5 ? 1 : -1) || 0], inward: [(-(r.b[1] - r.a[1]) / L) * in1 || 0, (-(r.b[0] - r.a[0]) / L) * in1 || 0], selected: s.id === o.selected, text: outlet ? "" : o.dsText(nos.ds.get(s.id) ?? ds.length + 1), ...(outlet ? { outlet: true as const } : {}), kind: dsMarkKind(s.shape, s.dsStyle, s.chain), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
   }
   const h = Math.ceil(o.fontSize * 1.4);
   const manyStories = new Set(runs.map((r) => r.story)).size > 1;
@@ -355,12 +367,15 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     // measurement, the number is said again in the windows and on paper); the picked one always says it all
     const text = s.selected || onScreen >= width(full, o.fontSize, o.padX) ? full : bare;
     // (`brief`: only the picked one, or the wall of the picked downspout, stands over a line — any other hides till the zoom, #5149)
-    const must = s.selected || (o.brief && pickedDs?.runId === r.id) || (!o.brief && onScreen >= labelWidth(text, o.fontSize, o.padX));
+    // #5149: the colour says the part, so a storey above the first is always said: the length gives way, not «эт 2»
+    const up = !!o.brief && !!o.lenWithStory && manyStories && s.story > 1;
+    const must = up || s.selected || (o.brief && pickedDs?.runId === r.id) || (!o.brief && onScreen >= labelWidth(text, o.fontSize, o.padX));
     if (text !== bare) numbered.set(`len:${r.id}`, bare);
-    if (o.brief && !s.selected) shorter.set(`len:${r.id}`, [...new Set([bare, len0])].filter((x) => x !== text));
+    if (o.brief && !s.selected) shorter.set(`len:${r.id}`, [...new Set([bare, up ? o.storyText(s.story) : len0])].filter((x) => x !== text));
     // the length stands OUTSIDE from the house: on the side of the face line (founder 12.11, #1275)
     const fx = s.face[0][0] - s.a[0], fy = s.face[0][1] - s.a[1], fl = Math.hypot(fx, fy);
-    add(`len:${r.id}`, s.a, s.b, text, "len", runLengthIn(r) + (must && o.brief || s.selected ? 1e6 : 0), undefined, must, fl > 0 ? [fx / fl, fy / fl] : undefined, undefined, fl, undefined, undefined, [r.id]);
+    add(`len:${r.id}`, s.a, s.b, text, "len", runLengthIn(r) + (must && !up && o.brief || s.selected ? 1e6 : 0), undefined, must, fl > 0 ? [fx / fl, fy / fl] : undefined, undefined, fl, undefined, undefined, [r.id]);
+    if (up && !s.selected && pickedDs?.runId !== r.id) want[want.length - 1]!.least = true;
   });
   // over the mark: its fittings in one word («AABO⁴», founder 08.11); the number is inside the mark
   const dsById = new Map(d.downspouts.map((x) => [x.id, x]));
@@ -430,7 +445,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const p = toScreen(o.view, x.at);
     add(`x:${x.id}`, p, p, x.text, x.kind, -2);
   }
-  const marks0 = o.dsPad ? [...ds.map((x): LabelMark => ({ at: x.at, r: o.dsPad!, ds: true })), ...caps.map((x): LabelMark => ({ at: x.at, r: o.dsPad! })), ...corners.map((x) => ({ at: x.at, r: o.dsPad!, drawn: x.splash ? DT.dsR * 2 : DT.dsR }))] : [];
+  const marks0 = o.dsPad ? [...ds.map((x): LabelMark => ({ at: x.at, r: o.dsPad!, ds: true })), ...caps.map((x): LabelMark => ({ at: x.at, r: o.dsPad!, sign: DT.endCapW })), ...corners.map((x) => ({ at: x.at, r: o.dsPad!, drawn: x.splash ? DT.dsR * 2 : DT.dsR, sign: DT.dsR }))] : [];
   // the gutters and their faces are lines no word lies on (#1185)
   const lines0: LabelLine[] = [...runs.flatMap((r) => [{ a: r.a, b: r.b, id: r.id }, { a: r.face[0], b: r.face[1], id: r.id }]), ...corners.flatMap((k): LabelLine[] => (k.arc ? [{ a: k.arc.from, b: k.arc.to }] : []))];
   // (in the screen's frame too, #4246)
@@ -444,7 +459,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       const p = all.find((l) => l.id === `in:${s.id}`);
       if (!p) continue;
       const r = o.dsPad ?? DT.dsR, off = p.x - outP(s.at)[0];
-      s.pill = { text: inside.get(p.id)!, more: [Math.max(0, p.w / 2 - r - off), Math.max(0, p.w / 2 - r + off)] };
+      s.pill = { text: inside.get(p.id)!, more: [p.w / 2 - r - off, p.w / 2 - r + off] };
       // the wider mark is level on the screen: a ribbed one's notches go by the gutter's way there
       if (isTurned) { const g = runs.find((q) => q.id === dsById.get(s.id)!.runId)!, a = outP(g.a), b = outP(g.b); s.alongX = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]); }
     }
