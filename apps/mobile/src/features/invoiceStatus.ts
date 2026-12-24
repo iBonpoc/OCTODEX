@@ -23,9 +23,13 @@ export function invoiceBalance(i: Pick<Invoice, "totalCents" | "paidCents">): { 
   return { owesCents: invoiceOwes(i), paidCents: i.paidCents };
 }
 
+/** #5146: nothing known to take of an invoice whose sums did not come, and it is not paid (money on its way, a recurring one): never «$0» */
+export const dueUnknown = (i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState">): boolean =>
+  !!i.amountHidden && invoiceOwes(i) === 0 && invoiceState(i) !== "paid";
+
 export function invoiceState(i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState">): InvoiceState {
   // #5146: its sums did not come — the server's word, or paid on this phone since
-  if (i.amountHidden) return i.totalCents > 0 && i.paidCents >= i.totalCents ? "paid" : (i.payState ?? "unpaid");
+  if (i.amountHidden) return i.paidCents > 0 ? (i.paidCents >= i.totalCents ? "paid" : "partial") : (i.payState ?? "unpaid");
   const { owesCents } = invoiceBalance(i);
   if (owesCents === 0) return "paid";
   return i.paidCents > 0 ? "partial" : "unpaid";

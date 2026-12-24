@@ -25,6 +25,7 @@
 import type { DB } from "./types";
 import type { OwnedItem, Owner, Touched } from "./outboxOwner";
 import { mineOf } from "./outboxOwner";
+import { relinkHiddenSums } from "@/features/visitDue";
 
 type Rec = Record<string, unknown>;
 const idOf = (r: unknown) => (r && typeof r === "object" && typeof (r as Rec).id === "string" ? ((r as Rec).id as string).toLowerCase() : undefined);
@@ -241,5 +242,6 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
     for (const [id, r] of phone) if (!inRead.has(id) && acts.get(id) !== "gone") { kept.push(withReadOnly(list, r, undefined, own)); changed = true; }
     if (changed) out = { ...(out ?? next), [list]: kept } as DB;
   }
-  return out ?? next;
+  // #5146: a technician's job without its sum — counted again with the invoices that stand now
+  return out ? relinkHiddenSums(out, next, prev) : next;
 }

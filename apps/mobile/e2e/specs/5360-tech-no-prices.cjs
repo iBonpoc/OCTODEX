@@ -129,8 +129,9 @@ exports.run = async (h) => {
   await h.seed("octo.db.v5", j2);
   await h.go("/visit/v2");
   h.expect((await text("visit-amount-due")) === dueBefore, `the tech: the visit takes the same without the job's sum (${await text("visit-amount-due")} / ${dueBefore})`);
-  await h.go("/job/j2");
+  await h.go("/job/j2?tab=money");
   h.expect(!/\$0\b/.test((await text("job-invoice-p2"))), `the tech: money on its way — not «$0» (${await text("job-invoice-p2")})`);
+  h.expect(/Оплачено/.test(await text("job-invoice-p1")) && !(await text("job-invoice-p1")).includes("$"), `the tech: a paid invoice says so, no «$0» (${await text("job-invoice-p1")})`);
   await h.shot("job-hidden");
   await h.go("/invoice/i1");
   const card = await text("invoice-balance");

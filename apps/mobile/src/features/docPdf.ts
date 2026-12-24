@@ -6,6 +6,7 @@
  * client's language (`lang`), never the app's translator — passing `t` is a type error (test/estimatePdf.test.ts).
  * Money in $, dates US numeric (11/05/2026) in every language. Colours and sizes only from the `print` tokens.
  */
+import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
@@ -330,7 +331,7 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
     label: t("doc.paymentReceived"),
     fig: money(p.amountCents),
     lines: stateLine("ok", t("doc.paidVia", { date: day(p.at), method: payHow(p, t) })),
-    act: inv
+    act: inv && !dueUnknown(inv)
       ? `<div class="s">${esc(t("doc.balanceRemaining"))}</div><div class="fig">${esc(money(balance))}</div>${inv.number ? `<div class="s">${esc(t("doc.onInvoice", { n: inv.number }))}</div>` : ""}`
       : "",
   });
@@ -346,7 +347,7 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
               { label: t("doc.paidToDate"), value: money(inv.paidCents - (inv.creditedCents ?? 0)) },
             ]),
             ...(inv.creditedCents ? [{ label: t("doc.credited"), value: money(inv.creditedCents) }] : []),
-            { label: t("doc.balanceRemaining"), value: money(balance), grand: true },
+            ...(dueUnknown(inv) ? [] : [{ label: t("doc.balanceRemaining"), value: money(balance), grand: true }]),
           ]),
       )
     : "";

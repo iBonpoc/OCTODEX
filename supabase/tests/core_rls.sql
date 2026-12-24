@@ -28859,6 +28859,7 @@ select tst.co_inv('796', 'progress', 5000, 0) as t796_void \gset
 set session_replication_role = replica;
 update public.invoices set status = 'void', voided_at = now(), void_reason = 'wrong sum $50' where id = :'t796_void';
 insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, total_cents) values (tst.co_id('796', '71'), tst.co_id('796', '01'), 'INV-D', tst.co_id('796', '21'), tst.co_id('796', '31'), 'progress', 'draft', 100);
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, total_cents, sent_at) values (tst.co_id('796', '79'), tst.co_id('796', '01'), 'INV-R', tst.co_id('796', '21'), tst.co_id('796', '31'), 'recurring', 'sent', 4321, now());
 insert into public.jobs (id, company_id, number, title, customer_id, property_id, status, contract_total_cents) values (tst.co_id('796', '32'), tst.co_id('796', '01'), 'JOB-X', 'Not his', tst.co_id('796', '21'), tst.co_id('796', '22'), 'scheduled', 777);
 insert into public.tags (id, company_id, name) values (tst.co_id('796', '72'), tst.co_id('796', '01'), 'Ladder');
 insert into public.job_tags (company_id, job_id, tag_id) select tst.co_id('796', '01'), tst.co_id('796', x), tst.co_id('796', '72') from unnest(array['31', '32']) x;
@@ -28867,11 +28868,11 @@ insert into public.custom_field_values (company_id, field_id, entity_id, value) 
 set session_replication_role = origin;
 
 select tst.co_as('796', '12'); set role authenticated;
-select tst.ok(tst.cnt('select 1 from public.jobs') = 2 and tst.cnt('select 1 from public.invoices') = 4 and tst.cnt('select 1 from public.job_tags') = 2 and tst.cnt('select 1 from public.custom_field_values') = 2
+select tst.ok(tst.cnt('select 1 from public.jobs') = 2 and tst.cnt('select 1 from public.invoices') = 5 and tst.cnt('select 1 from public.job_tags') = 2 and tst.cnt('select 1 from public.custom_field_values') = 2
           and (select contract_total_cents from public.jobs where id = tst.co_id('796', '31')) = 120000, 'T796 the office reads the tables as before');
 select tst.ok(tst.cnt(format($q$select 1 from public.tech_jobs(%1$L) union all select 1 from public.tech_invoices(%1$L)$q$, tst.co_id('796', '01'))) = 0, 'T796 the readers are a technician''s only');
 reset role; select tst.co_as('796', '15'); set role authenticated;
-select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('796', '31')) = 120000 and tst.cnt('select 1 from public.invoices') = 4, 'T796 the salesman of the deal: as before');
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('796', '31')) = 120000 and tst.cnt('select 1 from public.invoices') = 5, 'T796 the salesman of the deal: as before');
 reset role; select tst.co_as('796', '16'); set role authenticated;
 select tst.ok(tst.cnt('select 1 from public.jobs') = 0 and tst.cnt('select 1 from public.invoices') = 0, 'T796 another salesman: nothing from the tables, as before');
 
@@ -28882,15 +28883,23 @@ select tst.ok((select array_agg(k order by k) from public.tech_jobs(tst.co_id('7
               = array['approved_version_id', 'cancel_reason', 'cancelled_at', 'closed_at', 'completed_at', 'created_at', 'customer_id', 'description', 'estimate_id', 'estimated_duration_min', 'id', 'job_type_id',
                       'number', 'option_id', 'permit_number', 'property_id', 'requires_permit', 'row_version', 'service_category_id', 'status', 'tax_enabled', 'tax_rate_bps', 'tax_rate_ppm', 'title', 'type', 'updated_at'],
   'T796 a job: exactly these keys');
-select tst.ok((select array_agg((doc ->> 'status') || ' ' || (doc ->> 'payment_status') order by doc ->> 'status', doc ->> 'payment_status' collate "C") from public.tech_invoices(tst.co_id('796', '01'))) = array['sent paid', 'sent partially_paid', 'void unpaid'],
+select tst.ok((select array_agg((doc ->> 'status') || ' ' || (doc ->> 'payment_status') order by doc ->> 'status', doc ->> 'payment_status' collate "C") from public.tech_invoices(tst.co_id('796', '01'))) = array['sent paid', 'sent partially_paid', 'sent unpaid', 'void unpaid'],
               'T796 the sent and void invoices of his job, no draft');
 select tst.ok((select array_agg(distinct k order by k) from public.tech_invoices(tst.co_id('796', '01')) r, jsonb_object_keys(r.doc) k)
-              = array['created_at', 'customer_id', 'due_date', 'id', 'job_id', 'kind', 'number', 'payment_status', 'sent_at', 'status', 'title', 'updated_at', 'voided_at'], 'T796 an invoice: exactly these keys');
+              = array['created_at', 'customer_id', 'due_date', 'id', 'job_id', 'kind', 'number', 'on_its_way', 'payment_status', 'sent_at', 'status', 'title', 'updated_at', 'voided_at'], 'T796 an invoice: exactly these keys');
 select tst.ok(tst.cnt('select 1 from public.job_tags') = 1 and tst.cnt('select 1 from public.custom_field_values') = 1, 'T796 the tags and the fields of his job stay, of the other — not');
 -- what he takes, and the payment: as before
 select tst.ok((select jsonb_agg((x ->> 'amount_cents')::int order by (x ->> 'amount_cents')::int) from jsonb_array_elements(public.visit_dues(tst.co_id('796', '01'))) x) = '[20000, 70000]', 'T796 to take: the rest of the deposit and of the job');
-select tst.ok(tst.co_err(format($q$insert into public.payments (company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, 'cash', 100, 'succeeded', 'k1', %L)$q$,
-                         tst.co_id('796', '01'), :'t796_void', tst.co_id('796', '21'), tst.co_id('796', '41'), tst.co_id('796', '13'))) = '23514 invoice_void', 'T796 no payment into a void invoice');
+select tst.ok(tst.co_err(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, %L, 'cash', 100, 'succeeded', 'k1', %L)$q$,
+                         tst.co_id('796', '77'), tst.co_id('796', '01'), :'t796_void', tst.co_id('796', '21'), tst.co_id('796', '41'), tst.co_id('796', '13'))) = '23514 invoice_void', 'T796 no payment into a void invoice');
+-- …nor a word about its sum, or a draft's, or a recurring one's: the same answer to a small sum and to a big one, and nothing is written
+select tst.ok((select count(distinct tst.co_err(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, %L, 'cash', %s, %L, 'k3', %L)$q$,
+                         tst.co_id('796', '78'), tst.co_id('796', '01'), i, tst.co_id('796', '21'), tst.co_id('796', '41'), c, st, who))) = 1
+                 from unnest(array[1, 100000000]) c), 'T796 ' || what || ': the answer does not depend on the sum')
+  from (values ('a void one', :'t796_void'::uuid, 'succeeded', tst.co_id('796', '13')), ('a draft', tst.co_id('796', '71'), 'succeeded', tst.co_id('796', '13')),
+               ('a recurring one', tst.co_id('796', '79'), 'succeeded', tst.co_id('796', '13')), ('a sent one, the money on its way', :'t796_dep'::uuid, 'pending', tst.co_id('796', '13')),
+               ('a sent one, taken by another', :'t796_dep'::uuid, 'succeeded', tst.co_id('796', '12'))) x(what, i, st, who);
+select tst.ok(tst.cnt(format('select 1 from public.payments where id = %L', tst.co_id('796', '78'))) = 0, 'T796 …no payment is left behind');
 select tst.ok(public.record_visit_payment(tst.co_id('796', '41'), tst.co_id('796', '74'), tst.co_id('796', '75'), 'cash', null, 90000, null,
                 jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('796', '75'), 'invoice_id', :'t796_dep', 'amount_cents', 20000), jsonb_build_object('payment_id', tst.co_id('796', '76'), 'amount_cents', 70000))) ->> 'status' = 'paid',
               'T796 he takes the money on the visit');

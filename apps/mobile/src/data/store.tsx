@@ -3320,9 +3320,10 @@ export function StoreProvider({
         const counted = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
         // #5146: the job's sum is not on this phone (a technician) — a minus larger than what is left to take is the server's to judge, never
         // a refusal here: nothing is left to take, the final too
+        const finalOpen = invoices.find((i) => i.kind === "final" && i.paidCents < i.totalCents);
         const money: typeof counted =
           !counted.ok && job.amountHidden
-            ? { ok: true, contractCents: 0, bill: invoices.some((i) => i.kind === "final") ? { kind: "final", totalCents: 0 } : { kind: "none" }, creditCents: 0, autoApplied: [] }
+            ? { ok: true, contractCents: 0, bill: finalOpen ? { kind: "final", totalCents: sumCents([finalOpen.paidCents, finalOpen.pendingCents]) } : { kind: "none" }, creditCents: 0, autoApplied: [] }
             : counted;
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();

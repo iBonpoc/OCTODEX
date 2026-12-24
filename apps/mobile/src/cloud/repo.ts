@@ -796,7 +796,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       jobId: s(i.job_id),
       totalCents: n(i.total_cents),
       paidCents: n(i.paid_cents),
-      ...(techInvoices ? { amountHidden: true as const, payState: i.payment_status === "paid" ? ("paid" as const) : i.payment_status === "partially_paid" ? ("partial" as const) : ("unpaid" as const) } : {}),
+      ...(techInvoices ? { amountHidden: true as const, ...(i.on_its_way === true ? { onItsWay: true as const } : {}), payState: i.payment_status === "paid" ? ("paid" as const) : i.payment_status === "partially_paid" ? ("partial" as const) : ("unpaid" as const) } : {}),
       ...(n(i.credited_cents) > 0 ? { creditedCents: n(i.credited_cents) } : {}),
       // no due date = due on receipt: from the day it was sent
       dueDate: s(i.due_date) || s(i.sent_at) || s(i.created_at),

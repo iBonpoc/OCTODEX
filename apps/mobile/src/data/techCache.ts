@@ -105,7 +105,7 @@ function withoutSums(d: DB): DB {
   }
   const job = ({ billedBackCents: _b, contractTaxCents: _t, ...j }: Job): Job => ({ ...j, amountCents: 0, amountHidden: true });
   const invoice = ({ creditedCents: _c, subtotalCents: _s, taxCents: _t, taxMode: _m, paidAt: _p, voidReason: _v, ...i }: Invoice): Invoice => ({
-    ...i, totalCents: 0, paidCents: 0, amountHidden: true, payState: invoiceState({ totalCents: i.totalCents, paidCents: i.paidCents }),
+    ...i, totalCents: 0, paidCents: 0, amountHidden: true, ...((d.pendingPayments ?? []).some((p) => p.invoiceId === i.id) ? { onItsWay: true as const } : {}), payState: invoiceState({ totalCents: i.totalCents, paidCents: i.paidCents }),
   });
   const hidden: DB = {
     ...d, jobs: d.jobs.map(job), ...(d.cancelledJobs ? { cancelledJobs: d.cancelledJobs.map(job) } : {}),

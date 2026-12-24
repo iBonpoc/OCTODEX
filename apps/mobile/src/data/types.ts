@@ -1152,6 +1152,8 @@ export interface Invoice {
    *  was paid on this phone since; never shown as the invoice's total or paid. `payState` — is it paid, as the server says */
   amountHidden?: true;
   payState?: "unpaid" | "partial" | "paid";
+  /** with amountHidden: a payment of it is on its way (ACH) — the server's word, its sum is not given */
+  onItsWay?: true;
   /** of paidCents — credited by credit notes (server: invoices.credited_cents; absent → 0) */
   creditedCents?: number;
   dueDate: string;

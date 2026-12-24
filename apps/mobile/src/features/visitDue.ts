@@ -91,3 +91,28 @@ export function withHiddenSums<T extends D & Pick<Partial<DB>, "cancelledJobs">>
   };
   return { ...db, invoices, jobs: db.jobs.map(sum), ...(db.cancelledJobs ? { cancelledJobs: db.cancelledJobs.map(sum) } : {}) };
 }
+
+/** what is still not billed of such a job (below 0 — billed above its sum): its sum here without its contract's invoices */
+const hiddenRest = (d: Pick<DB, "invoices">, j: Job): number =>
+  sumCents([j.amountCents, -(j.overbilledCents ?? 0), ...contractInvoices(d, j.id).map((i) => -i.totalCents)]);
+
+/**
+ * #5146: such a job's sum is right only together with the invoices it was read with (rest + their dues). A read laid under the changes that
+ * wait here (recordOverlay.ts) may take the job from the phone and its invoices from the read, or the other way round — the sum is put
+ * together again from the job's own rest and the invoices as they stand now; else a deposit paid meanwhile would be taken a second time.
+ */
+export function relinkHiddenSums<T extends D>(merged: T, read: D, phone: D): T {
+  if (!merged.jobs.some((j) => j.amountHidden)) return merged;
+  const mine = new Map(phone.jobs.map((j) => [j.id, j]));
+  const theirs = new Map(read.jobs.map((j) => [j.id, j]));
+  return {
+    ...merged,
+    jobs: merged.jobs.map((j): Job => {
+      const fromPhone = mine.get(j.id) === j;
+      if (!j.amountHidden || (!fromPhone && theirs.get(j.id) !== j)) return j;
+      const rest = hiddenRest(fromPhone ? phone : read, j);
+      const { overbilledCents: _o, ...job } = j;
+      return { ...job, amountCents: sumCents([Math.max(0, rest), ...contractInvoices(merged, j.id).map((i) => i.totalCents)]), ...(rest < 0 ? { overbilledCents: -rest } : {}) };
+    }),
+  };
+}

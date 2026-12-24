@@ -33,11 +33,14 @@ vi.mock("../src/cloud/client", () => ({
 import { loadCompanyDB } from "../src/cloud/repo";
 import { TECH_PRICES, withoutTechPrices } from "../src/data/techCache";
 import type { DB, Invoice, Job } from "../src/data/types";
-import { coBillInvoices, newInvoiceCents } from "../src/features/changeOrder/changeOrderSheetRule";
+import { keepQueuedRecords } from "../src/data/recordOverlay";
+import type { OwnedItem, Touched } from "../src/data/outboxOwner";
+import { coBillInvoices, newInvoiceCents, overRemoveLimit, overWholeJob, removeLimitCents } from "../src/features/changeOrder/changeOrderSheetRule";
 import { contractInvoice, contractTaxOf, withTaxSplit } from "../src/features/contractInvoice";
 import { contractInvoices } from "../src/features/contractKind";
 import { foreignJob } from "../src/features/foreignDeal";
-import { invoiceState } from "../src/features/invoiceStatus";
+import { receiptHtml } from "../src/features/docPdf";
+import { dueUnknown, invoiceState } from "../src/features/invoiceStatus";
 import { visitDueCents, visitDueParts, withVisitDues, type VisitDueRow } from "../src/features/visitDue";
 
 const ME = "u-tech";
@@ -55,7 +58,7 @@ beforeEach(() => {
   rows.properties = [{ id: "p-1", customer_id: "c-1", address_line1: "1 Test St", address_city: "Pasadena" }];
   rows.visits = [{ id: "v-1", job_id: "j-1", property_id: "p-1", status: "on_site", starts_at: "2026-12-24T18:00:00Z" }];
   give("tech_jobs", jobRow);
-  give("tech_invoices", inv("d", "deposit", "paid"), inv("p", "progress", "partially_paid"));
+  give("tech_invoices", inv("d", "deposit", "paid"), { ...inv("p", "progress", "partially_paid"), on_its_way: true });
   dues = [{ job_id: "j-1", invoice_id: "p", amount_cents: 5000 }, { job_id: "j-1", invoice_id: null, amount_cents: 70000 }];
 });
 
@@ -64,6 +67,7 @@ describe("repo: a technician's jobs and invoices", () => {
     const db = await loadCompanyDB("co", ME);
     expect(db.jobs).toEqual([expect.objectContaining({ id: "j-1", number: "JOB-1", amountHidden: true, taxEnabled: true, taxRatePpm: 80000 })]);
     expect(db.invoices.map((i) => [i.id, i.amountHidden, i.payState, invoiceState(i)])).toEqual([["d", true, "paid", "paid"], ["p", true, "partial", "partial"]]);
+    expect(db.invoices.map((i) => !!i.onItsWay)).toEqual([false, true]);
     expect(db.visits[0]!.amountDueCents).toBe(75000);
     expect(visitDueParts(db, { jobId: "j-1" }).map((p) => [p.invoice?.id, p.amountCents])).toEqual([["p", 5000], [undefined, 70000]]);
     expect(db.techPrices).toBe(TECH_PRICES);
@@ -171,6 +175,75 @@ describe(`without the sums the visit takes the same (${cases.length} jobs)`, () 
   });
 });
 
+describe("a read laid under what waits here: the job and its invoices of different moments (#5001)", () => {
+  // $3,000: a deposit of $1,000 billed, nothing paid; an extra of $500 the client signs on his phone
+  const c: Case = { contract: 300000, invoices: [{ kind: "deposit", total: 100000, paid: 0 }] };
+  const who = { userId: ME, companyId: "co" };
+  const waits = (touched: Touched) => [{ id: "op", at: "", op: { k: "co.approve" }, owner: who, stuck: true, touched }] as unknown as OwnedItem[];
+  const paidOn = (d: DB): DB => ({ ...d, invoices: d.invoices.map((i) => ({ ...i, paidCents: 100000 })) });
+  it("the extra waits (the job is the phone's), the deposit is paid meanwhile: $2,500, not $3,500", () => {
+    const phone = approve(hiddenOf(real(c)), 50000);
+    const read = hiddenOf(paidOn(real(c)));
+    const d = keepQueuedRecords(read, phone, waits({ jobs: { j: "keep" } }), who);
+    expect(visitDueCents(d, { jobId: "j" })).toBe(250000);
+  });
+  it("his payment of the deposit waits, the server has it already: $2,000, not $1,000; it has not — the same", () => {
+    const phone = paidOn(hiddenOf(real(c)));
+    for (const server of [paidOn(real(c)), real(c)]) {
+      const d = keepQueuedRecords(hiddenOf(server), phone, waits({ invoices: { i0: "keep" } }), who);
+      expect(visitDueCents(d, { jobId: "j" })).toBe(200000);
+      expect(invoiceState(d.invoices[0]!)).toBe("paid");
+    }
+  });
+  it("the whole visit paid here waits: nothing is left to take, whether the server has it or not", () => {
+    const h = hiddenOf(real(c));
+    const phone: DB = { ...paidOn(h), invoices: [...paidOn(h).invoices, { id: "fin", customerId: "c", jobId: "j", kind: "final", totalCents: 200000, paidCents: 200000, dueDate: "2999-01-01" }] };
+    const done = paidOn(real({ ...c }));
+    done.invoices.push({ id: "fin", customerId: "c", jobId: "j", kind: "final", totalCents: 200000, paidCents: 200000, dueDate: "2999-01-01" });
+    for (const server of [real(c), done]) {
+      const d = keepQueuedRecords(hiddenOf(server), phone, waits({ invoices: { i0: "keep", fin: "keep" } }), who);
+      expect(visitDueCents(d, { jobId: "j" })).toBe(0);
+    }
+  });
+  it("real sums are not touched", () => {
+    const r = real(c);
+    const d = keepQueuedRecords(paidOn(r), approve(r, 50000), waits({ jobs: { j: "keep" } }), who);
+    expect(d.jobs[0]!.amountCents).toBe(350000);
+  });
+});
+
+describe("a minus larger than what is left to take", () => {
+  it("the sheet does not refuse it on a job whose sum is not here (a credit note of the office); the office's phone does, as before", () => {
+    const r = real({ contract: 300000, invoices: [{ kind: "deposit", total: 250000, paid: 250000 }] });
+    const h = hiddenOf(r);
+    expect(h.jobs[0]!.amountCents).toBe(50000);
+    expect(overWholeJob(h.jobs[0], -80000)).toBe(false);
+    expect(overRemoveLimit(-80000, removeLimitCents(h, "j"))).toBe(true); // «Офис вернёт или зачтёт разницу» stays
+    expect([overWholeJob(r.jobs[0], -80000), overWholeJob(r.jobs[0], -300001), overWholeJob(undefined, -1)]).toEqual([false, true, true]);
+  });
+});
+
+describe("somebody else's money on its way (ACH)", () => {
+  // a final of $500, $200 of it on its way: the server gives $300 to take and says so
+  const h = (onItsWay: boolean) => withVisitDues({ ...real({ contract: 50000, invoices: [] }), jobs: [{ id: "j", customerId: "c", propertyId: "p", title: "J", status: "scheduled", amountCents: 0, amountHidden: true }],
+    invoices: [{ id: "f", customerId: "c", jobId: "j", kind: "final", totalCents: 0, paidCents: 0, dueDate: "2999-01-01", amountHidden: true, payState: "unpaid", ...(onItsWay ? { onItsWay: true } : {}) }] } as DB, [{ job_id: "j", invoice_id: "f", amount_cents: 30000 }]);
+  it("an extra makes an invoice of its own, as the server; no money on its way — the final grows", () => {
+    expect(newInvoiceCents(h(true), "j", 9000)).toBe(9000);
+    expect(newInvoiceCents(h(false), "j", 9000)).toBeNull();
+  });
+  it("the rest taken here: what is left of the invoice is not known, never «$0» in the client's receipt", () => {
+    const i = { ...h(true).invoices[0]!, totalCents: 0 };
+    expect(dueUnknown(i)).toBe(true);
+    expect(dueUnknown({ ...i, payState: "paid" })).toBe(false);
+    const p = { id: "pay", invoiceId: "f", customerId: "c", amountCents: 30000, method: "cash" as const, at: "2026-12-24T18:00:00Z", receiptNumber: "RCT-1" };
+    const doc = (inv: Invoice) => receiptHtml({ ...h(true), invoices: [inv], customers: [{ id: "c", name: "Test Client" }], properties: [], members: [], company: null, creditApplications: [], payments: [p] } as unknown as DB, p, { name: "Co", contacts: [] } as never, { lang: "en" });
+    expect(doc(i)).toContain("$300.00");
+    expect(doc(i)).not.toMatch(/\$0\.00|Balance remaining|Invoice total/i);
+    // the sums known: as before
+    expect(doc({ ...i, amountHidden: undefined, totalCents: 50000, paidCents: 30000 })).toMatch(/Balance remaining[\s\S]*\$200\.00/i);
+  });
+});
+
 describe("a hidden sum is not $0", () => {
   const h = () => hiddenOf(real({ contract: 120000, invoices: [{ kind: "deposit", total: 30000, paid: 12000 }] }));
   it("the tax of the job and of its new invoice is not known", () => {
@@ -183,6 +256,7 @@ describe("a hidden sum is not $0", () => {
     const i = { id: "i", customerId: "c", jobId: "j", totalCents: 0, paidCents: 0, dueDate: "2999-01-01", amountHidden: true as const, payState: "unpaid" as const };
     expect(invoiceState(i)).toBe("unpaid");
     expect(invoiceState({ ...i, totalCents: 500, paidCents: 500 })).toBe("paid");
+    expect(invoiceState({ ...i, totalCents: 500, paidCents: 200 })).toBe("partial");
     expect(invoiceState({ ...i, payState: "partial" })).toBe("partial");
   });
 });
