@@ -6,6 +6,7 @@
  * A colour is its name with its sample in the one colour field (DS §9б.6, rule 2 3rd exception). The lists are what the company installs and its palette (settings, M7b);
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
+import { CaptionField } from "@/features/fields";
 import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
 import { Children, useEffect, useMemo, useState } from "react";
@@ -547,9 +548,13 @@ function SizePick({ testID, sizes, known, value, offered, label, read, onSize, h
       />
       {ownOpen ? (
         <View style={{ gap: space[1] }}>
-          <View testID={`${testID}-own`} style={{ gap: space[1] }}>
-            <T v="caption" tone="mut" numberOfLines={1}>{t(k("sizeOwnLabel"))}</T>
-            <TextField type="text" value={own} placeholder={hint} label={t(k("sizeOwnLabel"))} onChangeText={(v) => { setOwn(v); const s = read(v); if (s !== null) { setBad(false); onSize(s); } }} onBlurText={() => setBad(read(own) === null)} />
+          <View testID={`${testID}-own`}>
+            {/* #5229: an empty own size holds «Сохранить» (ownBad) — the «*» after the caption over the field */}
+            <CaptionField label={t(k("sizeOwnLabel"))} required>
+              <View>
+                <TextField type="text" required value={own} placeholder={hint} label={t(k("sizeOwnLabel"))} onChangeText={(v) => { setOwn(v); const s = read(v); if (s !== null) { setBad(false); onSize(s); } }} onBlurText={() => setBad(read(own) === null)} />
+              </View>
+            </CaptionField>
           </View>
           {bad && own.trim() !== "" ? <View testID={`${testID}-own-bad`}><StatusChip status="warn" label={t(k("badOwnSize"), { hint })} soft /></View> : null}
         </View>
@@ -680,7 +685,7 @@ function OffsetRow({ ds, style, onAttrs, rules }: { ds: DrawnDownspout; style: O
         <View style={{ gap: space[1] }}>
           <View testID={`attr-offset${sfx}-own`}>
             {/* read at once, like the gutter's length: a good number (up to 24″, 1/16″) goes in; anything else goes in nowhere, said when the field is left (#3090 п.7) */}
-            <TextField type="number" value={own} suffix={t(k("in"))} onChangeText={(v) => { setOwn(v); const n = offsetOwnIn(v); if (n !== null) { setOwnBad(false); put(n); } }} onBlurText={() => setOwnBad(offsetOwnIn(own) === null)} label={t(k("offsetOwn"))} />
+            <TextField type="number" required value={own} suffix={t(k("in"))} onChangeText={(v) => { setOwn(v); const n = offsetOwnIn(v); if (n !== null) { setOwnBad(false); put(n); } }} onBlurText={() => setOwnBad(offsetOwnIn(own) === null)} label={t(k("offsetOwn"))} />
           </View>
           {ownBad ? <View testID={`attr-offset${sfx}-own-bad`}><StatusChip status="warn" label={t(k("badOffset"))} soft /></View> : null}
         </View>
