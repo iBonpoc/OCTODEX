@@ -56,6 +56,8 @@ export default function CatalogItemScreen() {
   );
   const [pick, setPick] = useState(false);
   const [pickSup, setPickSup] = useState(false);
+  /** #5146 А8: the item before the new supplier was picked — back to it if that supplier's save is taken back */
+  const beforeNew = useRef<CatalogItem | null>(null);
   /** #1835: a supplier with a tax picked for a cost typed without one — the question first, then the supplier */
   const [taxFor, setTaxFor] = useState<{ s: Supplier; ask: SupplierTaxAskData } | null>(null);
   const taxAsk = useHeldSheet(taxFor);
@@ -332,9 +334,15 @@ export default function CatalogItemScreen() {
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
         }}
         onCreated={(s) => {
+          beforeNew.current = it;
           const ask = supplierTaxAsk(it, s);
           if (ask) return void setTaxFor({ s, ask });
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
+        }}
+        onCreatedGone={(id) => {
+          const was = beforeNew.current;
+          setTaxFor(null);
+          if (was) setIt((x) => (x.supplierId === id ? { ...x, supplierId: was.supplierId, vendor: was.vendor, vendorTaxBps: was.vendorTaxBps, costCents: was.costCents } : x));
         }}
         onExited={() => {
           const next = afterSupPick.current;

@@ -2,7 +2,7 @@
  * Suppliers on screens (docs/specs/36 §7): the picker sheet of a price-list item and the «История цен» block.
  * Only who sees suppliers and costs comes here (the screens decide; the server reads none for the others).
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -24,6 +24,7 @@ export function SupplierPicker({
   onPick,
   onNew,
   onCreated,
+  onCreatedGone,
   onExited,
 }: {
   visible: boolean;
@@ -35,21 +36,32 @@ export function SupplierPicker({
   /** #5146 А8: the supplier saved on the screen «Новый поставщик» opened from here — the caller picks it at once (the picker is closed
    *  by then, so no `onExited` follows) */
   onCreated: (s: Supplier) => void;
+  /** that supplier's save was taken back («Вернуть» of its toast): the caller lets go of its id */
+  onCreatedGone?: (id: string) => void;
 }) {
   const { db } = useStore();
   const { t } = useI18n();
   const [q, setQ] = useState("");
   const asked = useRef(false);
-  const latest = useRef({ db, onCreated });
-  latest.current = { db, onCreated };
+  const made = useRef<string | null>(null);
+  const latest = useRef({ db, onCreated, onCreatedGone });
+  latest.current = { db, onCreated, onCreatedGone };
+  useEffect(() => {
+    const id = made.current;
+    if (!id || (db.suppliers ?? []).some((x) => x.id === id)) return;
+    made.current = null;
+    latest.current.onCreatedGone?.(id);
+  }, [db.suppliers]);
   // back from «Новый поставщик»: saved — picked; left without saving — nothing
   useFocusEffect(
     useCallback(() => {
       if (!asked.current) return;
       asked.current = false;
       const id = createdSupplier.take();
-      const made = id ? suppliersOf(latest.current.db).find((x) => x.id === id) : undefined;
-      if (made) latest.current.onCreated(made);
+      const found = id ? suppliersOf(latest.current.db).find((x) => x.id === id) : undefined;
+      if (!found) return;
+      made.current = found.id;
+      latest.current.onCreated(found);
     }, []),
   );
   const addNew = () => {

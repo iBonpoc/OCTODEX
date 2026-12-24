@@ -154,6 +154,8 @@ export function LooseHeader({ canName, onName }: { canName: boolean; onName: (ti
           <IconButton bare icon="more" label={t("est.sec.menu")} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }))} />
         </View>
       ) : null}
+      {/* the column of «⠿» (the loose lines are never carried as a whole): «⋯» stands under the sections' «⋯» */}
+      {canName ? <View style={{ width: size.hitMin }} /> : null}
       <Menu
         visible={!!anchor}
         anchor={anchor}

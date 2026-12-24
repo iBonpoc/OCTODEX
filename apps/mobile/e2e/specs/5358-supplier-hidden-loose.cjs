@@ -18,17 +18,29 @@ exports.run = async (h) => {
   await tap("catalog-supplier");
   const none = await tid("sup-pick-none").boundingBox();
   const add = await tid("sup-pick-new").boundingBox();
+  h.expect(Math.abs(none.y - add.y) < 2 && add.x >= none.x + none.width - 1, `one row: «Без поставщика», «Новый поставщик» (${none.x},${none.y} / ${add.x},${add.y})`);
   // the words are whole, not «Новый пост…»
   const cut = await p.evaluate(() => ["sup-pick-none", "sup-pick-new"].flatMap((id) => [...document.querySelectorAll(`[data-testid="${id}"] *`)]
     .filter((e) => !e.children.length && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)));
   h.expect(cut.length === 0, `both labels are whole (${cut.join(", ")})`);
   await h.shot("picker");
+  // left «Новый поставщик» without saving — nothing picked
+  await tap("sup-pick-new");
+  await tid("sup-name").waitFor({ timeout: 8000 });
+  await p.goBack();
+  await tid("catalog-supplier").waitFor({ timeout: 8000 });
+  h.expect(/Home Depot/.test(await tid("catalog-supplier").innerText()), "left without saving: the supplier stays as it was");
+  await tap("catalog-supplier");
   await tap("sup-pick-new");
   await tid("sup-name").waitFor({ timeout: 8000 });
   await tid("sup-name").locator("input").fill("Made Here Supply (test)");
   await tap("sup-save");
   await tid("catalog-supplier").getByText("Made Here Supply (test)").waitFor({ timeout: 8000 });
   h.expect(true, "the supplier made from the picker is picked");
+  // «Вернуть» of the supplier's save: the item does not keep a supplier that is gone
+  await line.undo(h);
+  await tid("catalog-supplier").getByText("Home Depot").waitFor({ timeout: 8000 });
+  h.expect(!/Made Here/.test(await tid("catalog-supplier").innerText()), "the save taken back: the item is with its former supplier");
 
   // ---- А13
   await h.go("/estimate/new?customerId=c2&propertyId=p2");

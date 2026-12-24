@@ -78,6 +78,8 @@ export default function PurchaseOrderScreen() {
     }, [o?.lines, db.catalog]),
   );
   const [pickSup, setPickSup] = useState(false);
+  /** #5146 А8: the supplier before the new one was picked */
+  const beforeNew = useRef<string | undefined>(undefined);
   const [pickItem, setPickItem] = useState(false);
   const [askCancel, setAskCancel] = useState(false);
   const [receiving, setReceiving] = useState<Record<string, string> | null>(null);
@@ -377,7 +379,13 @@ export default function PurchaseOrderScreen() {
           set({ supplierId: s?.id });
           setPickSup(false);
         }}
-        onCreated={(s) => set({ supplierId: s.id })}
+        onCreated={(s) => {
+          beforeNew.current = o.supplierId;
+          set({ supplierId: s.id });
+        }}
+        onCreatedGone={(id) => {
+          if (o.supplierId === id) set({ supplierId: beforeNew.current });
+        }}
         onNew={() => {
           setPickSup(false);
           router.push("/suppliers/new");
