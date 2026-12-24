@@ -46,7 +46,7 @@ exports.run = async (h) => {
   // the card while the company has no number: «не задана», the fallback said with the way to the settings
   await h.go(`/catalog/${CO}`);
   await tid("catalog-markup-unset").waitFor({ timeout: 8000 });
-  h.expect(/не задана/.test(await tid("catalog-markup-co").innerText()), "the card: «Как у компании (не задана)»");
+  h.expect(/не задана/.test(await tid("catalog-markup-co").innerText()), "the card: «Общая наценка компании не задана»");
   await h.shot("card-unset");
   await h.go("/company/documents");
   await tid("co-group-estimate").waitFor({ timeout: 8000 });
@@ -86,15 +86,14 @@ exports.run = async (h) => {
   const bare2 = await itemOf(BARE);
   h.expect(!bare2.markupBps && bare2.priceCents === 1000, "«Вернуть» takes it back");
 
-  // 4. the card: «Как у компании (18%)» on; off → the own field; saved own → no flag
+  // 4. the card: «Общая наценка компании — 18%»; a number typed → own; saved own → no flag
   await h.go(`/catalog/${CO}`);
   await tid("catalog-markup-co").waitFor({ timeout: 8000 });
   h.expect(/18%/.test(await tid("catalog-markup-co").innerText()), "the card names the company's number");
   h.expect((await p.getByTestId("catalog-markup-own").locator("visible=true").count()) === 0, "«as the company»: no own field");
   await h.shot("card-company");
-  await tid("catalog-markup-co").click();
+  await tid("catalog-markup").locator("input").first().fill("25");
   await tid("catalog-markup-own").waitFor({ timeout: 3000 });
-  await tid("catalog-markup-own").locator("input").first().fill("25");
   await h.shot("card-own");
   await tid("catalog-save").getByRole("button").first().click();
   await kept(([k, i]) => {
