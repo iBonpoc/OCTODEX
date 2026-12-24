@@ -17,6 +17,7 @@ import { RowView } from "@/ui/surfaces";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { ModeRow } from "@/ui/modeRow";
+import { keptPercent, TypedNote } from "@/features/estimate/stopWords";
 import { MoneyField, PctField } from "@/features/fields";
 import { NowCard } from "@/ui/nowCard";
 import { StatGrid, StatTile } from "@/ui/statTile";
@@ -165,6 +166,8 @@ export function PartsLists() {
               <FoldFact numeric label={t("estc.price")} value={d.cents} />
             </FoldRow>
           ))}
+          {/* #5027: a row that does not open beside rows that do — its figure stands in their column (the chevron's place is kept) */}
+          <GroupRow title={DEMO[2]!.name} subtitle={DEMO[2]!.line} value={DEMO[2]!.cents} testID="showcase-fold-plain" />
         </ListGroup>
         {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
             words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a
@@ -192,8 +195,8 @@ export function PartsLists() {
         </ListGroup>
         {/* not a list of records — the totals of an estimate stay one frame (rule 12: итоги); DS §8.7а: a totals row in one line — the word · [% · Выкл. · $] · the value · the sum (the estimate's Скидка / Налог / Депозит) */}
         <ListGroup title={t("ds.proto.modeRows")}>
-          <ModeRow title={t("ue.discount")} modes={modes} mode={disc} off="off" onMode={setDisc} sum={disc === "off" ? "—" : disc === "pct" ? "−$37.89" : "−$50.00"} field={disc === "pct" ? <PctField bps={500} onChange={() => {}} /> : <MoneyField cents={5000} onChange={() => {}} />} testID="showcase-mode-row" />
-          <ModeRow title={t("ue.deposit")} modes={modes} mode="pct" off="off" onMode={() => {}} sum="$77.24" field={<PctField bps={1000} onChange={() => {}} />} locked testID="showcase-mode-row-locked" />
+          <ModeRow title={t("ue.discount")} modes={modes} mode={disc} off="off" onMode={setDisc} sum={disc === "off" ? "—" : disc === "pct" ? "−$37.89" : "−$50.00"} field={disc === "pct" ? <PctField bps={500} onChange={() => {}} /> : <MoneyField cents={5000} onChange={() => {}} />} testID="showcase-mode-row" note={disc === "pct" ? <TypedNote row={{ s: "left", over: true, told: "send" }} field="discount" text={keptPercent(t, "5", true, "")} testID="showcase-mode-row-bad" /> : undefined} />
+          <ModeRow title={t("ue.deposit")} modes={modes} mode="pct" off="off" onMode={() => {}} sum="$77.24" field={<PctField bps={1000} onChange={() => {}} />} locked testID="showcase-mode-row-locked" note={<TypedNote row={{ s: "passed", over: true }} field="deposit" text={keptPercent(t, "10", true, "")} testID="showcase-mode-row-quiet" />} />
         </ListGroup>
       </GroupedList>
     </View>

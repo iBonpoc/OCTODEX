@@ -1,8 +1,8 @@
 /**
  * e2e 4503 — мастер добавляет клиента и адрес; в «Истории» видно, кто (#4503 г; основатель 16.12, #4440). Every view.
  * С1 ДАНО роль «мастер»; КОГДА «Клиенты» → «＋» → «Новый клиент» ТОГДА форма: один телефон и один email (без ярлыков и «＋»),
- *    без «Компании»; в «Источнике» нет «＋ Новый источник».
- * С2 КОГДА имя, телефон, улица и «Создать» ТОГДА открыт клиент, в базе автор — я; клиент в списке «Клиенты» мастера.
+ *    без «Компании»; в «Источнике» нет «＋ Новый источник»; «Язык документов» есть — язык компании, пока не выбран (#5046).
+ * С2 КОГДА имя, телефон, улица и язык Español и «Создать» ТОГДА открыт клиент, в базе автор — я, язык — es; клиент в списке «Клиенты» мастера.
  * С3 КОГДА «Журнал» клиента ТОГДА строка «Клиент добавлен · Alex Petrov».
  * С4 КОГДА «＋» → «Адрес», улица и «Сохранить» ТОГДА адрес у клиента, в «Журнале» — «Адрес добавлен · <улица> · Alex Petrov»;
  *    в «Истории» адреса — «Адрес добавлен · Alex Petrov».
@@ -34,6 +34,12 @@ exports.run = async (h) => {
   h.expect((await h.sheet().getByRole("button", { name: /Новый источник/ }).count()) === 0, "tech: no «＋ Новый источник»");
   await h.sheet().getByText("Google", { exact: true }).click();
   await tid("client-source").filter({ hasText: "Google" }).waitFor({ timeout: 4000 });
+  // #5046: the language of the client's documents — the company's is shown, the picked one goes with the client
+  h.expect(/English/.test(await tid("client-lang").innerText()), "tech: the company's language is shown by default");
+  await p.getByTestId("client-lang-button").click();
+  await p.getByTestId("client-lang-es").click();
+  await p.getByRole("menu").waitFor({ state: "detached" });
+  await tid("client-lang").filter({ hasText: "Español" }).waitFor({ timeout: 4000 });
   await h.shot("tech-new-client");
 
   // С2: made — the author is me, it is in his list
@@ -44,6 +50,7 @@ exports.run = async (h) => {
   const db = await h.db();
   const c = db.customers.find((x) => x.name === "Nora Fieldadd");
   h.expect(!!c && c.createdBy === db.me && !!c.createdAt && c.sourceId === "src-google" && c.phone === "(626) 555-4503", `client saved with its author: ${JSON.stringify(c && { by: c.createdBy, me: db.me, at: c.createdAt, src: c.sourceId, ph: c.phone })}`);
+  h.expect(c?.people?.[0]?.language === "es" && c.people[0].phones[0]?.number === "(626) 555-4503", `the person has the picked language and the phone: ${JSON.stringify(c?.people)}`);
   await h.go("/clients");
   await tid(`client-row-${c.id}`).waitFor({ timeout: 6000 });
 

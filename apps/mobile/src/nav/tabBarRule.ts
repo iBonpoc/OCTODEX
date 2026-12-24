@@ -28,6 +28,8 @@ export const NO_TAB_BAR = [
   // a receipt: its next step pinned at the bottom (ActionBar, #1474), as the estimate
   "receipt/[id]",
   "expense/new",
+  // #2009: an expense opens as a form («Сохранить»)
+  "expense/[id]",
   // the request page of a company (docs/specs/34): a homeowner without the app — no app menu
   "f/[token]",
   "job/new", "job/schedule",
@@ -186,6 +188,12 @@ export function moduleTabUnder(state: NavState, tabs: readonly { tabId: string; 
   if (first?.name !== "module/[key]/[screen]") return undefined;
   const p = (first.params ?? {}) as { key?: unknown; screen?: unknown };
   return tabs.find((tb) => tb.href === `/module/${String(p.key)}/${String(p.screen)}`)?.tabId;
+}
+
+/** the route on top of the app's own stack; unknown — undefined */
+export function appStackTop(state: NavState): { name: string; params?: object } | undefined {
+  const s = appStack(state);
+  return s?.routes?.[s.index ?? s.routes.length - 1];
 }
 
 /** the app's own stack (app/_layout: the one that has «(tabs)»), or undefined */

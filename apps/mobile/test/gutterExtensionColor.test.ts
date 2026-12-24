@@ -176,7 +176,9 @@ describe("unit:gutterExtensionColor — the extension is the downspout's colour 
     expect(engineOlder("8")).toBe(true);
     expect(engineOlder("12")).toBe(true); // 13 — #4191 a flex extension by the piece; 12 — #4197 splash guard under an outlet
     expect(engineOlder("13")).toBe(true); // 14 — #4704 defaults (corner rivets, no waste, strap anchors and coloured screws)
-    expect(engineOlder("14")).toBe(false); // 11 — #4190 extension in the sticks; 10 — #4160 outlet only
+    expect(engineOlder("14")).toBe(true); // 15 — #5149
+    expect(engineOlder("15")).toBe(true); // 16 — #5149 10 ft of downspout a storey
+    expect(engineOlder("16")).toBe(false); // 11 — #4190 extension in the sticks; 10 — #4160 outlet only
   });
 
   it("С6: the order takes the variant: «Extension · brown», no code of the colourless item, the mark «code not set»", () => {

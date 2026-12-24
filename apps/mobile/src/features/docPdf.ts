@@ -9,8 +9,8 @@
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
+import { contractInvoices, creditText, creditWord, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import type { PrintStyleName } from "@octo/design-tokens";
@@ -86,8 +86,15 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
       );
     rows.push({ kind: "tot", cells: [esc(`${t("inv.parts.total")}: ${job!.title}`), money(st.contract)] });
   } else if (job && st && isContractKind(inv.kind) && inv.kind !== "deposit") rows.push({ cells: [esc(`${t("inv.contract")}: ${job.title}`), money(st.contract)] });
-  if (inv.kind === "final" || inv.kind === undefined)
+  if (inv.kind === "final" || inv.kind === undefined) {
     for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
+    // #5140: the credit notes bill the job back (contractStatement), so that much was billed again — without the line the rows do not
+    // add up to the total. The word and the sign as everywhere (#5093). Never more than what the rows lack: a note may answer an
+    // invoice sent after this final, which is not among its rows
+    const lacks = st ? sumCents([inv.totalCents, -st.contract, ...prior.map((i) => i.totalCents)]) : 0;
+    const credit = job ? Math.min(jobCreditCents(db, job.id), lacks) : 0;
+    if (credit > 0) rows.push({ cells: [esc(t(creditWord(-credit, "client"))), creditText(-credit, money)] });
+  }
   if (!rows.length) rows.push({ cells: [esc(inv.title || t(kindKey(inv))), money(inv.totalCents)] });
   return rows;
 }
@@ -131,9 +138,12 @@ function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: strin
   return sheetTable({ cols: ["dt", "", "a"], head: [t("doc.date"), t("doc.method"), t("doc.amount")], rows, num: 1 });
 }
 
-/** «Check · 1234», «Card, online — test mode»: how a payment came (a simulated online one never shows its reference) */
-const payHow = (p: Payment, t: ReturnType<typeof tFor>) =>
-  `${t(`pay.${p.method}` as DictKey)}${p.reference ? ` · ${p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference}` : ""}`;
+/** «Check · 1234», «Card · Demo · no charge»: how a payment came. A demo card one is always marked so (nothing else on the paper
+ *  says it is a demo), in words for the client, not the office's «test mode» (#885) */
+const payHow = (p: Payment, t: ReturnType<typeof tFor>) => {
+  const ref = p.reference === "stripe-simulated" ? t("portal.demoPay") : p.reference;
+  return `${t(`pay.${p.method}` as DictKey)}${ref ? ` · ${ref}` : ""}`;
+};
 
 /** #4852 PR2 (DS §19.2б): the invoice, v7 — the key block «Amount due» (or «paid in full»), the client and the job, the work,
  *  the payments, how to pay (the QR of the pay link, Zelle, check), the modules' pages at the end. Every sum as before v7. */
@@ -288,11 +298,13 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
   const pay = v.pay
-    ? (v.pay.paidCents > 0 ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
+    ? (showsPay(v) ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
+      // #5093: the credit is its own line, so the lines add up: the new total − paid − credit = left
+      creditRows(v, "client").map((x) => `<div>${esc(`${t(x.word)} ${creditText(x.cents, money)}`)}</div>`).join("") +
       // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
-      (v.pay.creditDueCents > 0
-        ? `<div class="b">${esc(t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>`
-        : `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>`)
+      `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>` +
+      (v.pay.creditDueCents > 0 ? `<div class="b">${esc(v.pay.earlierCredit || v.pay.next ? `${t(creditDueKey({ pending: v.pending, pay: v.pay }, "client"))} ${money(v.pay.creditDueCents)}` : t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>` : "") +
+      (creditThen(v) ? `<div class="s">${esc(t("c5093.then.client"))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
   const NUM = "\u0000";

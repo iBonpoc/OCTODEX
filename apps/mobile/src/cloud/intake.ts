@@ -28,7 +28,8 @@ export interface IntakeFields {
   zip: string;
   categoryId?: string;
   message: string;
-  language: DocLang;
+  /** the visitor's own; absent — not known (the server then writes none, #5062) */
+  language?: DocLang;
   consent: boolean;
   /** the hidden field people never see (bots fill it) */
   website: string;

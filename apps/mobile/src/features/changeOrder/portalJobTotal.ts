@@ -21,7 +21,9 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   if (!raw || (d.status !== "sent" && d.status !== "approved")) return null;
   const seq = raw.thisSeq ?? d.seq;
   const approved = raw.changeOrders.map(
-    (c, k): ChangeOrder => ({ id: c.seq !== undefined && c.seq === seq ? THIS : coId(c.seq, k), jobId: JOB, seq: c.seq, number: c.number, lines: [], amountCents: c.cents, taxCents: 0, status: "approved", ...(c.approvedAt ? { approvedAt: c.approvedAt } : {}) }),
+    (c, k): ChangeOrder => ({ id: c.seq !== undefined && c.seq === seq ? THIS : coId(c.seq, k), jobId: JOB, seq: c.seq, number: c.number, lines: [], amountCents: c.cents, taxCents: 0, status: "approved",
+      // the page is the server's: nothing is on its way, a plus has its invoice (the credit note that has not come yet is the phone's, #5093)
+      billedInvoiceId: "portal-billed", ...(c.approvedAt ? { approvedAt: c.approvedAt } : {}) }),
   );
   const mine = approved.find((c) => c.id === THIS);
   // the app loads live invoices only (sent; a draft is not loaded — DB.invoices): the PDF and the card never see a draft, nor does
@@ -29,6 +31,10 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   const invoices = raw.invoices.filter((i) => i.sent).map((i, k) => ({ id: `portal-inv-${k}`, ...i }));
   // its own invoice (Ф4/Ф5): told by its number; one the list does not hold still says «a separate invoice»
   const billedId = raw.billedInvoiceNumber ? (invoices.find((i) => i.number === raw.billedInvoiceNumber)?.id ?? "portal-billed") : undefined;
+  // a plus after the final was paid in full made its own invoice (Ф5) even when the server names no number: on this page nothing is on its way
+  const okAt = mine?.approvedAt ?? d.approvedAt;
+  const fin = invoices.find((i) => i.kind === "final");
+  const ownInvoice = billedId ?? (d.status === "approved" && d.amountCents > 0 && okAt && fin?.paidAt && Date.parse(fin.paidAt) < Date.parse(okAt) ? "portal-billed" : undefined);
   const co: ChangeOrder = {
     id: THIS,
     jobId: JOB,
@@ -39,13 +45,13 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
     taxCents: d.taxCents,
     status: d.status,
     ...(d.status === "approved" && (mine?.approvedAt ?? d.approvedAt) ? { approvedAt: mine?.approvedAt ?? d.approvedAt } : {}),
-    ...(billedId ? { billedInvoiceId: billedId } : {}),
+    ...(ownInvoice ? { billedInvoiceId: ownInvoice } : {}),
   };
   const credit = [
     // the earlier credit notes of the job — one sum is all the approval rule reads of them
-    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents }] : []),
-    // this change order's own (the page's `creditNote`)
-    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents }] : []),
+    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents, usedCents: 0, autoCredit: false }] : []),
+    // this change order's own (the page's `creditNote`); #5093: what is left of it is the server's `remaining_cents`
+    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents, usedCents: d.creditNote.amountCents - d.creditNote.remainingCents, autoCredit: d.creditNote.autoCredit }] : []),
   ];
   const db = {
     jobs: [{ id: JOB, title: "", status: "scheduled", amountCents: raw.contractTotalCents, ...(d.estimateNumber ? { estimateId: EST } : {}) }],
@@ -63,7 +69,8 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
       ...(i.dueDate ? { dueDate: i.dueDate } : {}),
       ...(i.paidAt ? { paidAt: i.paidAt } : {}),
     })),
-    creditNotes: credit.map((n) => ({ ...n, customerId: "", taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "" })),
+    // refunded or credited — the model reads only what is left
+    creditNotes: credit.map(({ usedCents, ...n }) => ({ ...n, customerId: "", taxCents: 0, refundedCents: 0, appliedCents: usedCents, status: "open", createdAt: "" })),
     pendingPayments: invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
   } as unknown as DB;
   const v = changeOrderJobTotal(db, co, t, "client", raw.companyToday);

@@ -30,16 +30,16 @@ const cornered = (method: "cut" | "strip" | "prefab"): MeasurementInput => ({
 });
 
 describe("#4704: the defaults of version 14", () => {
-  it("the parts rule is version 14", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("14");
+  it("the parts rule is version 14 or later (15 — #5149)", () => {
+    expect(Number(GUTTER_PARTS_VERSION)).toBeGreaterThanOrEqual(14);
   });
 
   it("(a) a cut, a strip and a ready-made corner each take 5 rivets (was 6 / 8 / 8)", () => {
     expect([DEFAULT_JOINTS.corner_cut.rivets, DEFAULT_JOINTS.corner_strip.rivets, DEFAULT_JOINTS.corner_prefab.rivets]).toEqual([5, 5, 5]);
     for (const method of ["cut", "strip", "prefab"] as const) {
       const rivets = line(computeGutterParts(cornered(method)).parts, "rivet.42.aluminum.painted.white")!;
-      expect(rivets.qty).toBe("9"); // 2 end caps × 2 + the corner 5
-      expect(rivets.why!.params).toMatchObject({ rivets: 9 });
+      expect(rivets.qty).toBe("5"); // the corner 5; the end caps none (#5149, was 2 × 2)
+      expect(rivets.why!.params).toMatchObject({ rivets: 5 });
     }
   });
 

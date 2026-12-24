@@ -4,6 +4,14 @@ import type { DictKey } from "@/i18n";
 import { assigneesOf, dayDiffIn, lateKind, liveAssignees, type People } from "@/features/schedule";
 import { DEFAULT_ZONE as LA } from "@/features/zone";
 
+/** «Запланирован» says nothing more than a row's hour: the day's lists draw no pill for it (#4639: its tone is `info` now — grey
+ *  «круг с чертой» reads as «отменён», DS §3.3) */
+export const plainScheduled = (st: { label: DictKey }) => st.label === "st.scheduled";
+
+/** the coloured edge of a visit's card on the Plan's board: a visit that only waits for its hour has none (as before #4639) — an edge
+ *  on every card would say nothing, and «в пути» / «на объекте» would be lost among them */
+export const visitEdge = (st: { status: StatusName; label: DictKey }): StatusName => (plainScheduled(st) ? "neutral" : st.status);
+
 /** Visit status → DS status color (4+1) and word. */
 export function visitStatus(
   v: Visit, members: People, now: number = Date.now(), lateAfterMin?: number, dueCents?: number, tz: string = LA,
@@ -17,7 +25,7 @@ export function visitStatus(
   const late = lateKind(v, members, now, lateAfterMin);
   if (late) return { status: "warn", label: late === "en_route" ? "late.enRoute" : "late.notLeft" };
   const map: Record<VisitStep, { status: StatusName; label: DictKey }> = {
-    scheduled: { status: "neutral", label: "st.scheduled" },
+    scheduled: { status: "info", label: "st.scheduled" },
     en_route: { status: "info", label: "st.en_route" },
     on_site: { status: "info", label: "st.on_site" },
     working: { status: "info", label: "st.working" },
@@ -28,7 +36,7 @@ export function visitStatus(
   };
   // #2055: «Подпись» with nothing to pay waits for «Закрыть выезд», not for a payment; a visit closed so took no money
   if (v.step === "signed" && dueCents !== undefined && !(dueCents > 0)) return { status: "info", label: "st.signedToClose" };
-  if (v.step === "paid" && v.payment && !(v.payment.amountCents > 0)) return { status: "ok", label: "st.done" };
+  if (v.step === "paid" && !((v.payment?.amountCents ?? 0) > 0)) return { status: "ok", label: "st.done" };
   return map[v.step];
 }
 

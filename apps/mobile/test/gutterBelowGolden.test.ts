@@ -2,6 +2,8 @@
  * #4225 (leader 11.12: «golden обязателен»): the gutter under an outlet and the engine's whole output (parts, quantities, reasons, advice)
  * of existing drawings do not change — but for the back porch 30 ft away (the error itself): no gutter under its outlet, no splash guard.
  * Frozen by main cfcdad0 before the limit — `fixtures/gutterBelowMain.json`.
+ * #5149 (the founder 23.12: 10 ft of downspout a storey): было | стало in the frozen output — «hard» 60 → 40 ft of downspout, 5 → 4 sticks,
+ * 16 → 12 rivets (4 one-storey pipes, bent on site); every downspout line says `ds_per_story`; nothing else changes.
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
@@ -14,7 +16,7 @@ import { readRules, toRulesOverride } from "@/modules/gutters/settings";
 /** #4334, #4335: the frozen output is of rivets and the wall's fasteners for the order only, the masonry anchor — the new defaults are tested apart (gutterJoinFasteners, gutterWallEstimate) */
 const OLD = { use: { dsJoin: "rivet", joinInEstimate: false, wallInEstimate: false, anchor: "masonry" } };
 import { BELOW_GOLDEN } from "./gutterBelowGoldenInputs";
-import { V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
+import { V13_BENT, V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
 
 type Out = { below: [string, string | null, boolean][]; parts: { parts: { key: string; attrs: { part?: string } }[] } & Record<string, unknown> };
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterBelowMain.json", import.meta.url), "utf8")) as { out: Record<string, Out> };
@@ -24,7 +26,7 @@ const BOUGHT = { rules: { splashCoil: false }, use: OLD.use };
 const outOf = (d: Drawing, settings: unknown = BOUGHT): Out => ({
   below: d.downspouts.map((x) => [x.id, runBelow(d, x)?.id ?? null, outletNowhere(d, x)]),
   // #4704: frozen with the v13 defaults (gutterV13Defaults) — the output to the letter proves the formulas did not change
-  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), { ...toRulesOverride(withV13(settings as { rules?: object; use?: object })), wallKits: V13_WALL_KITS }))),
+  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), { ...toRulesOverride(withV13(settings as { rules?: object; use?: object })), wallKits: V13_WALL_KITS, ...V13_BENT }))),
 });
 
 describe("unit:gutterBelowGolden — no estimate changes but the far porch's (#4225)", () => {

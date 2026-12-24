@@ -11,7 +11,8 @@ import { peopleOf } from "@/data/people";
 import { clientStatusChip, statusOf, tagLabel } from "@/features/clients";
 import { markPrimaryFirst, primaryFirst } from "@/features/clientForm";
 import type { Customer, CustomerStatus, Person, PersonRole, PhoneLabel } from "@/data/types";
-import { DOC_LANG_LABEL, DOC_LANGS, useI18n, type DictKey, type DocLang } from "@/i18n";
+import { useI18n, type DictKey, type DocLang } from "@/i18n";
+import { DocLanguageField } from "@/features/client/DocLanguageField";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { ActionRow, MultiValueField } from "@/ui/multiValueField";
 import { OptionRows } from "@/ui/optionRow";
@@ -24,10 +25,14 @@ import { localUndo, type GuardedUndo } from "@/data/undo";
 const ROLES: PersonRole[] = ["main", "spouse", "assistant", "tenant", "property_manager", "accountant", "other"];
 const LABELS: PhoneLabel[] = ["mobile", "home", "work", "other"];
 
-export function PeopleSheet({ visible, customer, onClose }: { visible: boolean; customer: Customer; onClose: () => void }) {
+export type PeopleFocus = "email" | "phone" | "person";
+
+export function PeopleSheet({ visible, customer, focus, onExited, onClose }: { visible: boolean; customer: Customer; focus?: PeopleFocus; onExited?: () => void; onClose: () => void }) {
   const store = useStore();
-  return <PeopleEditSheet visible={visible} mainName={customer.name} people={peopleOf(customer)} onSave={(p, base) => store.saveCustomerPeople(customer.id, p, base)} onClose={onClose} />;
+  return <PeopleEditSheet visible={visible} focus={focus} onExited={onExited} mainName={customer.name} people={peopleOf(customer)} onSave={(p, base) => store.saveCustomerPeople(customer.id, p, base)} onClose={onClose} />;
 }
+
+const newPerson = (): EdPerson => ({ id: Crypto.randomUUID(), name: "", role: "spouse", phones: [{ k: rowKey(), number: "", label: "mobile" }], emails: [] });
 
 type PhoneRow = { k: string; number: string; label: PhoneLabel };
 type EmailRow = { k: string; address: string };
@@ -46,21 +51,29 @@ const fromEd = (people: EdPerson[]): Person[] =>
 /**
  * People of a client or a lead (one shape, docs/specs/04 §3.2 and docs/14 §2): the first is the client / lead itself
  * (its name, role "main"); the others have a name and «Кто это». As iPhone «Контакты» (spec 56 §3а.3, DS §9 А14а): rows
- * `⊖ [Мобильный ⌄] number`, «⊕ Добавить телефон / email», «Язык · Любой ⌄»; «Сохранить» pinned at the bottom. No chips.
+ * `⊖ [Мобильный ⌄] number`, «⊕ Добавить телефон / email», «Язык документов» (`DocLanguageField`); «Сохранить» pinned at the bottom. No chips.
  */
 export function PeopleEditSheet({
   visible,
   focus,
+  onExited,
   mainName,
   people: initial,
+  clientLang,
   onSave,
   onClose,
 }: {
   visible: boolean;
-  /** #4369: «＋ Email» — the sheet opens on an email field of the main person (a new empty one when it has none), keyboard up */
-  focus?: "email";
+  /** #4369: «＋ Email» — the sheet opens on an email field of the main person (a new empty one when it has none), keyboard up.
+   *  #5105: «phone» — the same for a phone; «person» — on the name of a new contact person at the end */
+  focus?: PeopleFocus;
+  /** #5105: the sheet has left the screen */
+  onExited?: () => void;
   mainName: string;
   people: Person[];
+  /** #5046: the lead's own language (from the request) — it goes when the main person has none. #5058: only while the lead has
+   *  no client: with one, what goes by the client (the invoice) does not know the request */
+  clientLang?: DocLang;
   /** returns the undo for the toast; `base` — the list the sheet opened with (#795 PR-2: a save over another phone's is refused) */
   onSave: (people: Person[], base: Person[]) => GuardedUndo;
   onClose: () => void;
@@ -87,6 +100,15 @@ export function PeopleEditSheet({
         const row = empty ?? { k: rowKey(), address: "" };
         if (!empty) fresh[0] = { ...fresh[0], emails: [...fresh[0].emails, row] };
         setFocusRow(row.k);
+      } else if (focus === "phone" && fresh[0]) {
+        const empty = fresh[0].phones.find((x) => !x.number.trim());
+        const row = empty ?? { k: rowKey(), number: "", label: "mobile" as PhoneLabel };
+        if (!empty) fresh[0] = { ...fresh[0], phones: [...fresh[0].phones, row] };
+        setFocusRow(row.k);
+      } else if (focus === "person") {
+        const p = newPerson();
+        fresh.push(p);
+        setFocusRow(p.id);
       } else setFocusRow(undefined);
       setPeople(fresh);
       setDirty(false);
@@ -111,7 +133,6 @@ export function PeopleEditSheet({
     onClose();
   };
   const labels = LABELS.map((l) => ({ key: l, label: t(`phone.${l}` as DictKey) }));
-  const langs: { key: DocLang | "any"; label: string }[] = [{ key: "any", label: t("lead.any") }, ...DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))];
   /** phones and emails of one person, then its language */
   const fields = (p: EdPerson, i: number) => (
     <>
@@ -120,6 +141,7 @@ export function PeopleEditSheet({
         rows={p.phones.map((x) => ({ id: x.k, label: x.label, value: x.number }))}
         labels={labels}
         valueType="phone"
+        autoFocusId={focusRow}
         noteFor={(_r, k) => (k === 0 && p.phones.length > 1 ? t("person.primary") : undefined)}
         placeholder={t("person.phone")}
         fieldLabel={t("co.phone")}
@@ -152,12 +174,13 @@ export function PeopleEditSheet({
           k > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => edit(i, (x) => ({ ...x, emails: [...x.emails.filter((y) => y.k === r.id), ...x.emails.filter((y) => y.k !== r.id)] })) }] : []
         }
       />
-      <SelectField<DocLang | "any">
+      <DocLanguageField
         testID={`people-${i}-lang`}
-        label={t("cw4.lang")}
-        value={p.language ?? "any"}
-        items={langs}
-        onChange={(v) => edit(i, (x) => ({ ...x, language: v === "any" ? undefined : v }))}
+        value={p.language}
+        // #5046: `docLanguageFor` — the person's own → the main contact's (or the lead's) → the company's
+        fromClient={i === 0 ? undefined : people[0]?.language}
+        fromRequest={clientLang}
+        onChange={(language) => edit(i, (x) => ({ ...x, language }))}
       />
     </>
   );
@@ -169,6 +192,7 @@ export function PeopleEditSheet({
       title={t("client.contacts")}
       dirty={dirty}
       onSave={save}
+      onExited={onExited}
       footer={<Button testID="people-save" label={t("ue.save")} icon="check" full onPress={save} idle={!dirty} />}
     >
       <View testID="people-sheet" style={{ gap: space[3] }}>
@@ -192,7 +216,7 @@ export function PeopleEditSheet({
           return (
             <View key={p.id} testID={`people-${i}`}>
               <FieldGroup under title={p.name.trim() || t(`person.role.${p.role}` as DictKey)}>
-                <TextField type="name" value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} placeholder={t("person.name")} />
+                <TextField type="name" testID={`people-${i}-name`} autoFocus={focusRow === p.id} value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} placeholder={t("person.name")} />
                 <SelectField<PersonRole>
                   testID={`people-${i}-role`}
                   label={t("cw4.who")}
@@ -211,7 +235,7 @@ export function PeopleEditSheet({
           icon="plusCircle"
           label={t("client.addContact")}
           onPress={() => {
-            setPeople((ps) => [...ps, { id: Crypto.randomUUID(), name: "", role: "spouse", phones: [{ k: rowKey(), number: "", label: "mobile" }], emails: [] }]);
+            setPeople((ps) => [...ps, newPerson()]);
             setDirty(true);
           }}
         />

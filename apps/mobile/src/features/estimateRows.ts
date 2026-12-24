@@ -2,9 +2,9 @@
  * The pure part of the estimate's row in place (DS §8.3, spec 2026-11-12-estimate-editor Р1–Р2): what a line says when it
  * is folded, what is wrong in it, and the replace / duplicate of a line. Money is the engine's (rule 8).
  */
-import { catalogMarkupFor, computeCustomOption, lineProfit, marginPctOf, parseQty, type CustomLine } from "@octo/estimating-engine";
+import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { DEFAULT_SETTINGS, uid } from "./estimateDoc";
+import { DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
 /** «120 LF × $8.50» — the line under the name of a folded row */
 export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
@@ -64,28 +64,24 @@ export function duplicateLine(lines: CustomLine[], id: string, newId: () => stri
   return { lines: [...lines.slice(0, i + 1), copy, ...lines.slice(i + 1)], copyId: copy.id };
 }
 
-/** «Сумма $510.00 · прибыль $186.00 · 36.5 %» — numbers of an open row; profit only for who sees costs; null while the quantity is not a number */
-export function rowFigures(l: CustomLine, costsVisible: boolean): { total: number; profit: number | null; marginPct: string | null } {
+/** the figures of a row: its sum; the profit, the markup and the margin (the engine's `lineFigures`) — only for who sees costs; null
+ *  while something is missing (the price, the cost, a quantity that is a number) */
+export function rowFigures(l: CustomLine, costsVisible: boolean): { total: number; profit: number | null; markupPct: string | null; marginPct: string | null } {
   let total = 0;
   try {
     // the one line as an option of its own: the engine's total, never a sum made here (rule 8)
     total = computeCustomOption({ id: "row", name: "", lines: [{ ...l, optional: false, clientVisible: undefined }] }, DEFAULT_SETTINGS).subtotal;
   } catch {
-    return { total: 0, profit: null, marginPct: null };
+    return { total: 0, profit: null, markupPct: null, marginPct: null };
   }
-  if (!costsVisible || l.unitCostCents === undefined) return { total, profit: null, marginPct: null };
-  let profit: number | null = null;
-  try {
-    profit = lineProfit(l) as number | null;
-  } catch {
-    profit = null;
-  }
-  return { total, profit, marginPct: profit === null ? null : marginPctOf(total, total - profit) };
+  const f = costsVisible ? lineFigures(l) : null;
+  return { total, profit: f?.profitCents ?? null, markupPct: f?.markupPct ?? null, marginPct: f?.marginPct ?? null };
 }
 
-/** «$12.00 × 86 LF» — the folded row in «Подробно» (DS §8.3): the price first, then the quantity */
-export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
-  return `${money(l.unitPriceCents)} × ${shownQty(l.quantity)} ${l.unit}`;
+/** «$12.00 × 86 LF» — the folded row in «Подробно» (DS §8.3): the price first, then the quantity as the client reads it
+ *  (`shownQtyUnit`: «$1.50/ft × 21′ 7″») */
+export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string): string {
+  return `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""} × ${shownQtyUnit(l.quantity, l.unit).trim()}`;
 }
 
 /** «Нет цены» (DS §8.3, spec §11.2.2): a line the client sees, priced $0 — a soft warning; «Сохранить» is not blocked */

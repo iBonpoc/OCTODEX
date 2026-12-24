@@ -56,7 +56,7 @@ describe("unit:syncLink — what leaves with a discarded change (review #259)", 
     });
   });
   it("money: payment.record, visit.pay, estimate.deposit, invoice.issue, invoice.pay, expense.add — each alone says so", () => {
-    for (const k of ["payment.record", "visit.pay", "estimate.deposit", "invoice.issue", "invoice.pay", "expense.add"]) {
+    for (const k of ["payment.record", "visit.pay", "estimate.deposit", "invoice.issue", "invoice.pay", "expense.add", "expense.update"]) {
       expect(MONEY_KINDS.has(k)).toBe(true);
       expect(leavingSummary([k]).money).toBe(true);
     }

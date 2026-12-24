@@ -21,7 +21,7 @@ export interface JobLineStep {
   state: JobLineState;
   /** the step's own sum — undefined for a role without the contract's money */
   cents?: number;
-  /** the screen this step opens; none for an expense (it has no screen of its own — the job's «Расходы» list holds it) */
+  /** the screen this step opens; an expense — only for who sees the job's money (#2009) */
   href?: string;
 }
 
@@ -39,7 +39,8 @@ type D = Pick<DB, "jobs" | "cancelledJobs" | "estimates" | "invoices" | "payment
 const invoiceKind = (i: Invoice): JobLineKind =>
   i.kind === "deposit" ? "deposit" : i.kind === "progress" ? "progress" : i.kind === "final" || i.kind === undefined ? "final" : "invoice";
 
-const net = (p: { amountCents: number; refundedCents?: number }) => p.amountCents - (p.refundedCents ?? 0);
+/** what came in with a payment: `amountCents` is already net of its refunds (types.ts Payment), the refund is a step of its own (#5130) */
+const received = (p: { amountCents: number; refundedCents?: number }) => sumCents([p.amountCents, p.refundedCents ?? 0]);
 
 /** the line of one job; `showMoney` false (the tech) — the same steps without any sum */
 export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
@@ -76,7 +77,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
 
   const payments = d.payments.filter((p) => invoiceIds.has(p.invoiceId));
   for (const p of payments) {
-    step({ id: `payment:${p.id}`, kind: "payment", at: p.at, cents: p.amountCents, href: `/receipt/${p.id}` }, true);
+    step({ id: `payment:${p.id}`, kind: "payment", at: p.at, cents: received(p), href: `/receipt/${p.id}` }, true);
     if ((p.refundedCents ?? 0) > 0) {
       step({ id: `refund:${p.id}`, kind: "refund", at: p.at, cents: p.refundedCents, href: `/receipt/${p.id}` }, true);
     }
@@ -90,7 +91,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
   }
 
   for (const x of d.expenses.filter((e) => e.jobId === jobId)) {
-    step({ id: `expense:${x.id}`, kind: "expense", at: x.at, cents: x.amountCents }, true);
+    step({ id: `expense:${x.id}`, kind: "expense", at: x.at, cents: x.amountCents, ...(showMoney ? { href: `/expense/${x.id}?jobId=${jobId}` } : {}) }, true);
   }
 
   for (const po of (d.purchaseOrders ?? []).filter((o) => o.jobId === jobId)) {
@@ -113,7 +114,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
 
   const money = showMoney
     ? (() => {
-        const paidCents = sumCents(payments.map(net));
+        const paidCents = sumCents(payments.map((p) => p.amountCents));
         const dueCents = invoicesOwe(invoices);
         return { totalCents: job?.amountCents ?? 0, paidCents, dueCents };
       })()

@@ -18,7 +18,8 @@ exports.run = async (h, { seed, admin }) => {
   await h.go("/suppliers/new");
   await field("sup-name").fill(`${tag} Supply`);
   await field("sup-account").fill("ACC-196");
-  await field("sup-tax").fill("10.25");
+  // #5147: the standard 10.25 % is there already and reaches the server as it is
+  h.expect((await field("sup-tax").inputValue()) === "10.25", "a new supplier opens with 10.25 %");
   await tap("sup-save");
   const [sup] = await waitRows(admin, `suppliers?select=id,name,account_number,purchase_tax_bps,is_active&company_id=eq.${a1.companyId}&name=eq.${encodeURIComponent(`${tag} Supply`)}`,
     (r) => r.length === 1, "the supplier");

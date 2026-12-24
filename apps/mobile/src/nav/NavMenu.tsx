@@ -4,9 +4,11 @@ import Animated, { FadeIn, FadeOut, SlideInLeft, SlideOutLeft, useReducedMotion 
 import { usePathname, useGlobalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
+import { useReducedFadeIn } from "@/ui/dissolve";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
 import { openCompanies, useCanSwitch } from "@/features/CompanySwitcher";
+import { roleLabelKey } from "@/features/team";
 import { useI18n, type DictKey } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { ALL_ORIENTATIONS, Glass } from "@/ui/overlays";
@@ -21,6 +23,7 @@ import { openKey } from "./shell";
 import { roleHome, routeKey } from "./roles";
 import { usePersistentState } from "@/data/persist";
 import { openSection } from "./go";
+import { jumpToSection } from "./sectionJump";
 
 /**
  * The full menu as a drawer (docs/specs/13 v2 §2.3, §2.5): only on 820 — ☰ on the side rail opens it over the content.
@@ -102,6 +105,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
+  const fadeIn = useReducedFadeIn(visible);
   const { width: winW } = useWindowDimensions();
   const { wide } = useDevice();
   const store = useStore();
@@ -109,15 +113,17 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
   const auth = useAuth();
   const current = useMenuCurrent();
   const me = db.members.find((m) => m.id === db.me);
+  // 820/1280: this is the side menu opened over the screen — at once, as its rail (DS §14.1, #5132); a phone goes deeper with the slide
+  const openFromMenu = wide ? jumpToSection : openSection;
   const go = (id: SectionId) => {
     onChoose();
-    openSection(sectionHref(id, role));
+    openFromMenu(sectionHref(id, role));
   };
-  const who = mode === "cloud" ? (companyName ?? "") : t(`role.${role}`);
+  const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
   const canSwitch = useCanSwitch();
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={() => onClose()} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
-      <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>
+      <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={[StyleSheet.absoluteFill, fadeIn]}>
         {/* a tap outside closes it; for the keyboard and screen readers: «Закрыть» in the menu and Esc */}
         <View
           testID="menu-scrim"
@@ -129,6 +135,8 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
         />
       </Animated.View>
       <Animated.View
+        // reduced motion: the drawer does not travel, it dissolves in (DS §14.5); it goes at once — a layer on its way out
+        // would take the next press (§14.4)
         entering={reduce ? undefined : SlideInLeft.duration(motion.durSlow)}
         exiting={reduce ? undefined : SlideOutLeft.duration(motion.durBase)}
         accessibilityViewIsModal
@@ -136,7 +144,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
         role="dialog"
         aria-label={t("nav.menu")}
         // the notch in landscape (docs/specs/32): the drawer runs to the edge and grows by it, its rows keep clear
-        style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: Math.min(component.panelW, winW - space[8] - insets.left) + insets.left }}
+        style={[{ position: "absolute", left: 0, top: 0, bottom: 0, width: Math.min(component.panelW, winW - space[8] - insets.left) + insets.left }, fadeIn]}
       >
         <Glass strong testID="menu-drawer" style={{ flex: 1, borderTopRightRadius: component.sheetRadius, borderBottomRightRadius: component.sheetRadius, paddingTop: insets.top + space[3], paddingBottom: insets.bottom + space[3], paddingLeft: insets.left }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space[4], minHeight: size.hitMin }}>
@@ -179,7 +187,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
             <Press
               onPress={() => {
                 onChoose();
-                openSection("/settings/profile");
+                openFromMenu("/settings/profile");
               }}
               visibleHeight={size.rowMax}
               accessibilityRole="button"

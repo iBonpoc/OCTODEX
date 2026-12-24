@@ -1,10 +1,12 @@
+import { sumCents } from "@octo/estimating-engine";
 import { cashOr, foreignJob } from "@/features/foreignDeal";
 import { handOffNote } from "@/features/visitHandOff";
 import { ModulePlaces } from "@/modules/ModulePlaces";
-import { PayMethodField } from "@/features/payments/PayMethodField";
-import { paymentWayName, payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
+import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
+import { paymentWayName } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/addressLine";
-import { visitDueCents } from "@/features/visitDue";
+import { visitDueCents, visitDueParts } from "@/features/visitDue";
+import { invoiceTitle } from "@/features/invoiceTitle";
 import { signedAction } from "@/features/visitSignedAction";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +15,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { space, size } from "@octo/design-tokens";
 import { jobProfit, useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
+import { canEditExpense } from "@/features/expenseEdit";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
 import type { Photo } from "@/data/types";
@@ -44,6 +47,8 @@ import { ChecklistCard, ChecklistEditor, MissingSheet } from "@/features/VisitCh
 import { OfficeLocation, TechLocation } from "@/features/LocationParts";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { Button, IconButton, TextField } from "@/ui/controls";
+import { NO_UNDO } from "@/data/undo";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { FigureRow, ProgressWords, TimerLine, TonePill } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
 import { ContactRow } from "@/ui/contactRow";
@@ -92,10 +97,9 @@ export default function VisitScreen() {
   const toast = useToast();
   const makeWorkOrder = useWorkOrder();
   // #4858 PR3б-2: «Способ ⌄» — the card, cash, a check, the company's switched-on ways, «Другое…» with its name
-  const [method, setMethod] = useState("card");
-  const [otherName, setOtherName] = useState("");
-  const picks = payPicks(db.company?.payment, t);
-  const pick = pickedMethod(picks, method, otherName);
+  // #4573: none picked beforehand — «Принять» leads to the field
+  const payForm = useRequiredForm();
+  const payWay = usePayWay(db.company?.payment, payForm);
   // the «Не заполнено» sheet before the next step (docs/specs/08 §4): which step asks, and the signature it holds
   const [ask, setAsk] = useState<null | { step: "work" } | { step: "done" } | { step: "sign"; path: string }>(null);
   const [calling, setCalling] = useState<CallPreset | null>(null);
@@ -124,8 +128,6 @@ export default function VisitScreen() {
   // «Передать офису» (sales on a signed visit with money): one note per tap
   const handedOff = useRef(false);
   const v = db.visits.find((x) => x.id === id);
-  // the visit keeps only the method; the name of an «Other» is on its payment (written at the same moment, the same way and sum)
-  const visitPaidLabel = v?.payment ? db.payments.find((p) => p.at === v.payment!.at && p.method === v.payment!.method && p.amountCents === v.payment!.amountCents)?.methodLabel : undefined;
   // wave 7б-2: the location question comes before the first «On the way» on my own visit (docs/specs/03 §12)
   // «Выезжаю»: the ONE handler of every card (features/card/useEnRoute) — the question, the step, the SMS to the client
   const enRouteHook = useEnRoute(v);
@@ -158,7 +160,8 @@ export default function VisitScreen() {
     );
 
   const { job, property, customer } = visitContext(db, v);
-  const due = visitDueCents(db, v);
+  const dueParts = visitDueParts(db, v);
+  const due = sumCents(dueParts.map((p) => p.amountCents));
   // #4986 PR-3: a visit of another person's deal of a salesman — its sum reads «—» and the money goes to the office (no «Принять»)
   const foreign = foreignJob(db, v.jobId);
   const money = (cents: number) => cashOr(foreign, cents, money0);
@@ -256,17 +259,20 @@ export default function VisitScreen() {
   const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
   const enRoute = () => enRouteHook.run(v, { customerId: customer?.id, tel });
   const pay = () => {
-    haptic();
+    const pick = payWay.pick;
     if (!pick.ready) return;
+    haptic();
     const undo = store.payVisit(v.id, pick.method, pick.methodLabel);
-    toast.show(queuedHint() ?? t("toast.paid", { amount: money(visitDueCents(db, v)) }), undo);
+    // a second press before the screen is drawn again: taken already — no second toast over the first one's «Вернуть»
+    if (undo === NO_UNDO) return;
+    toast.show(queuedHint() ?? t("toast.paid", { amount: money(due) }), undo);
   };
   const close = () => {
     // review of #2018: «Закрыть выезд» never takes money — if the amount changed since the screen drew it (a sync), nothing is
     // sent and the screen shows the amount with «Принять» again
     if (visitDueCents(store.db, v) > 0) return toast.show(t("visit.dueChanged"));
     haptic();
-    toast.show(queuedHint() ?? t("toast.step", { step: t("st.done") }), store.payVisit(v.id, pick.ready ? pick.method : "card", pick.ready ? pick.methodLabel : undefined));
+    toast.show(queuedHint() ?? t("toast.step", { step: t("st.done") }), store.closeVisit(v.id));
   };
   // sales on a signed visit with money (#2018 closeOffice, audit: was a dead end): a note to the office on the job — the office
   // takes the money by the job's invoice; the note can be undone
@@ -305,7 +311,7 @@ export default function VisitScreen() {
                 ? // the pad's own «Подтвердить» signs; the bar says where to look
                   { label: t("proto.visit.sign"), reason: t("proto.visit.signWhy"), onPress: () => {}, disabled: true, testID: "visit-main-sign" }
                 : v.step === "signed" && signed === "pay"
-                  ? { label: t("proto.visit.take", { amount: money(due) }), reason: pick.ready ? t("proto.visit.takeWhy") : t("pay.pickWhy"), onPress: pay, disabled: !pick.ready, testID: "visit-record-payment" }
+                  ? { label: t("proto.visit.take", { amount: money(due) }), reason: payWay.pick.ready ? t("proto.visit.takeWhy") : t("pay.pickWhy"), onPress: () => payForm.submit(payWay.problems, pay), testID: "visit-record-payment" }
                   : v.step === "signed" && signed === "close"
                     ? { label: t("visit.close"), reason: t("proto.visit.closeWhy"), onPress: close, testID: "visit-close" }
                     : v.step === "signed"
@@ -589,7 +595,8 @@ export default function VisitScreen() {
                 title={t(`exp.cat.${spent.category}` as "exp.cat.materials")}
                 line={[spent.vendor, ago(spent.at, !!spent.vendor)].filter(Boolean).join(" · ")}
                 cols={canSeeProfit(store.role) || spent.memberId === db.me ? [{ label: t("px2.cv.sum"), value: money(spent.amountCents) }] : undefined}
-                onPress={() => router.push(`/job/${job.id}`)}
+                // #2009: who may correct it opens the expense; the others — its job, as before
+                onPress={() => router.push(canEditExpense(store.role, db, spent) ? `/expense/${spent.id}?jobId=${job.id}` : `/job/${job.id}`)}
               />
             ) : null}
           </View>
@@ -612,8 +619,20 @@ export default function VisitScreen() {
             <View testID="visit-amount-due">
               <GroupRow title={t("visit.amountDue")} value={money(due)} />
             </View>
+            {/* #5089: what the sum is made of — a payment goes into each */}
+            {dueParts.length > 1
+              ? dueParts.map((p) => (
+                  <GroupRow
+                    key={p.invoice?.id ?? "rest"}
+                    compact
+                    testID={`visit-due-${p.rest ? "rest" : p.invoice!.id}`}
+                    title={p.rest ? t("inv.kind.final") : [p.invoice!.kind === "standalone" && !p.invoice!.title?.trim() ? t("visit.dueInvoice") : invoiceTitle(p.invoice!, t), p.invoice!.number].filter(Boolean).join(" · ")}
+                    value={money(p.amountCents)}
+                  />
+                ))
+              : null}
             <View style={{ padding: space[4] }}>
-              <PayMethodField picks={picks} value={method} onChange={setMethod} otherName={otherName} onOtherName={setOtherName} label={t("visit.method")} testID="visit-method" />
+              <PayMethodField {...payWay.field} label={t("visit.method")} testID="visit-method" />
             </View>
           </ListGroup>
         ) : null}
@@ -652,7 +671,7 @@ export default function VisitScreen() {
             {/* a visit closed with nothing to pay keeps no «$0.00 · Карта» line (#2018) */}
             {v.payment && v.payment.amountCents > 0 ? (
               <T v="body" tabular>
-                {money(v.payment.amountCents)} · {paymentWayName({ method: v.payment.method, methodLabel: visitPaidLabel }, t)}
+                {money(v.payment.amountCents)} · {paymentWayName(v.payment, t)}
               </T>
             ) : null}
           </Card>

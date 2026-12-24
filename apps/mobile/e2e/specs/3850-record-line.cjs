@@ -1,3 +1,4 @@
+const { objSection } = require("../objectScreen.cjs");
 /**
  * e2e 3850 — the record's line over the name (#3850; DS §12.13 «Строка вида над именем»), every view, by testID:
  * - the job: «Работа · JOB-NNNN» over «Bathroom remodel» (the founder: «нигде не вижу что у меня открыто»);
@@ -30,7 +31,8 @@ exports.run = async (h) => {
   await open(`/client/${c.id}`, "client-screen");
   if (c.number) {
     const cl = (await kicker().first().innerText()).trim();
-    h.expect(cl === c.number, `the client: the number only «${c.number}» (${cl})`);
+    // #5105: «CLT-0001 · VIP» — the number and the first tag, still no kind word
+    h.expect(cl.startsWith(c.number) && /^(\s·\s.+)?$/.test(cl.slice(c.number.length)), `the client: the number «${c.number}» first (${cl})`);
     h.expect(!/Клиент/.test(cl), "the client: the kind word is not said twice (#3023)");
   } else h.expect((await kicker().count()) === 0, "the client without a number: no line");
   await h.shot("client");
@@ -72,13 +74,13 @@ exports.run = async (h) => {
     h.expect(!/Доп\. работы/.test(await name()), `the extra work: its reason big (${await name()})`);
   } else h.expect((await name()).startsWith(coWord), `the extra work without a reason: «${coWord}» big (${await name()})`);
   await h.shot("co");
-  // the credit note and the receipt: the client big, «Кредит-нота · CN-…» / «Квитанция · RCT-…» over it
+  // the credit note and the receipt: the client big, «Переплата · CN-…» / «Квитанция · RCT-…» over it
   const db2 = await h.db();
   const cn = db2.creditNotes.find((x) => x.number && x.customerId);
   if (cn) {
     await open(`/credit-note/${cn.id}`, "cn-screen");
     const cw = db2.customers.find((x) => x.id === cn.customerId).name;
-    h.expect((await line()) === `Кредит-нота · ${cn.number}`, `the credit note: «Кредит-нота · ${cn.number}» over it (${await line()})`);
+    h.expect((await line()) === `Переплата · ${cn.number}`, `the credit note: «Переплата · ${cn.number}» over it (${await line()})`);
     h.expect((await name()).startsWith(cw.slice(0, 8)), `the credit note: the client big (${await name()})`);
   }
   const pay = db2.payments.find((x) => x.receiptNumber && x.customerId);
@@ -88,8 +90,14 @@ exports.run = async (h) => {
   h.expect((await name()).startsWith(pw.slice(0, 8)), `the receipt: the client big (${await name()})`);
   await h.shot("receipt");
 
-  // folded: the line is gone with the parent's word
+  // folded: the line is gone with the parent's word. On a long section (#5124 п.2: a short one ends with its content and the header
+  // stays open) — made long here
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const one = raw.db.expenses.find((x) => x.jobId === "j1");
+  for (let n = 0; n < 24; n++) raw.db.expenses.push({ ...one, id: `x3850-${n}` });
+  await h.seed("octo.db.v5", raw);
   await open("/job/j1", "job-screen");
+  await objSection(p, "job-screen", "expenses");
   await p.mouse.move(195, 500);
   await p.mouse.wheel(0, 400);
   await p.waitForFunction(() => {

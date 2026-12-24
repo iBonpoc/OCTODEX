@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approvedChangeOrdersCents, changeOrderApproveOp, coSignedVia, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
-  CHANGE_ORDER_MOVES, changeOrderTax, coNameOf, coUnitOf, coUnitOk, coJobCancelled, declineReasonOf, linkTokenOf, withChangeOrderMarks,
+  CHANGE_ORDER_MOVES, changeOrderTax, coNameOf, coUnitOf, coUnitOk, coJobCancelled, declineReasonOf, linkTokenOf,
 } from "../src/data/changeOrders";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,12 +30,6 @@ describe("unit:changeOrders", () => {
     const off = changeOrderTax(db({}), "x");
     expect(changeOrderCount([{ id: "a", name: "a", quantity: "1", unitPriceCents: 500, isOptional: true, selected: false }], off).amountCents).toBe(0);
     expect(changeOrderCount([{ id: "a", name: "a", quantity: "1", unitPriceCents: 500, isOptional: true, selected: true }], off).amountCents).toBe(500);
-  });
-  it("счёт, который сделали одобренные доп. работы, помечен changeOrder — в него идёт оплата на выезде (visitPayment into 'co')", () => {
-    const inv = [{ id: "f" }, { id: "x" }, { id: "y" }] as Invoice[];
-    const cos = [{ id: "c1", status: "approved", billedInvoiceId: "x" }, { id: "c2", status: "draft", billedInvoiceId: "y" }] as ChangeOrder[];
-    expect(withChangeOrderMarks(inv, cos).map((i) => !!(i as { changeOrder?: boolean }).changeOrder)).toEqual([false, true, false]);
-    expect(withChangeOrderMarks(inv, undefined)).toEqual(inv);
   });
   it("ставка как у сервера (app.version_tax_ppm): ppm, если задан, иначе bps × 100 — устаревшие bps 950 при ppm 88750 дают 8.875 %", () => {
     const d = db({ jobs: [{ id: "j", taxEnabled: true, taxRateBps: 950, taxRatePpm: 88750 } as never] });

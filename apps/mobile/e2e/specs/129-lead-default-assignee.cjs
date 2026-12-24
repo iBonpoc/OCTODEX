@@ -96,7 +96,7 @@ exports.run = async (h) => {
   await setRole(h, "dispatcher");
   await h.go("/company/leads");
   await tid("lead-default-current").waitFor({ timeout: 5000 });
-  await h.expectText(/Только просмотр — менять может директор/, "the read-only note for the office");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "the read-only note for the office");
   h.expect((await tid("lead-default-change").count()) === 0, "no «Изменить» for the office");
   await h.shot("office");
 };

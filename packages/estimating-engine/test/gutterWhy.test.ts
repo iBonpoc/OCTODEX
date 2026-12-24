@@ -52,7 +52,7 @@ const PARAMS: Partial<Record<string, string[]>> = {
   solder_work: ["points"],
 };
 /** a line of the drawing whose quantity the engine changed says how («Расход v2»: the downspout rounded up, the bends on site) */
-const DRAWN_WITH_REASON = new Set(["ds_round_up", "bend_in_place", "solder_work"]);
+const DRAWN_WITH_REASON = new Set(["ds_per_story", "ds_round_up", "bend_in_place", "solder_work"]);
 const JOINT_KEYS = ["sections", "perSection", "endcaps", "perEndcap", "outlets", "perOutlet", "dsJoints", "perDsJoint", "cutCorners", "perCutCorner", "stripCorners", "perStripCorner", "prefabCorners", "perPrefabCorner"];
 PARAMS.rivets_per_joints = [...JOINT_KEYS, "rivets"];
 PARAMS.sealant_points = [...JOINT_KEYS, "points", "perTube", "tubes"];
@@ -122,7 +122,7 @@ describe("every derived part says why (§2.13)", () => {
     }
   });
   it("the parts version is 8 (spec 73; 7 — G2; 6 was «Расход v2» PR-2, which changed what a copper or zinc drawing counts (the soldering kit and work, fasteners' metal, expansion joints by metal)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("14"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
+    expect(GUTTER_PARTS_VERSION).toBe("16"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
   });
   it("a big drawing still fits the revision (the server takes elements + parts up to 512 KB): the parts of 200 runs and 200 downspouts stay under 384 KB", () => {
     const colors = ["white", "brown", "black", "almond", "bronze"];

@@ -1,6 +1,5 @@
 import { APP_NAME } from "@/config/product";
-import { PayMethodField } from "@/features/payments/PayMethodField";
-import { payPicks, payWaysNow, pickedMethod } from "@/features/payments/payWays";
+import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
 import { recordLine } from "@/ui/recordLine";
 import { keepCosts, seeCosts } from "./access";
 import { cashOr, foreignJob, isForeign } from "./foreignDeal";
@@ -32,9 +31,10 @@ import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
 import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
-import { docLanguageFor, peopleOf } from "@/data/people";
+import { estimateLanguage, peopleOf } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, RowView, SectionTitle, useFooterShown } from "@/ui/surfaces";
@@ -104,9 +104,6 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const foreign = isForeign(e);
   const money = (cents: number) => cashOr(foreign, cents, money0);
   const toast = useToast();
-  // #4858 PR3б-2: «Способ ⌄» of the deposit (card · cash · check · the company's ways · «Другое…»)
-  const [method, setMethod] = useState("card");
-  const [otherName, setOtherName] = useState("");
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
   // opens the sheet only for them
   const maySend = !foreign && canServe(db, e.customerId) && canSeeClientLinkOf(db, store.role, e);
@@ -195,13 +192,18 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { foreign, store, db, t, tn, money, day, toast, method, setMethod, otherName, setOtherName, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { foreign, store, db, t, tn, money, day, toast, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
-  const { foreign, store, db, t, money, day, toast, method, setMethod, otherName, setOtherName, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
-  const depPicks = payPicks(db.company?.payment, t);
-  const depPick = pickedMethod(depPicks, method, otherName);
+  const { foreign, store, db, t, money, day, toast, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  // #4858 PR3б-2: «Способ ⌄» of the deposit; #4573: none picked beforehand — the button leads to the field
+  const depForm = useRequiredForm();
+  const depWay = usePayWay(db.company?.payment, depForm);
+  const takeDeposit = () => {
+    const w = depWay.pick;
+    if (w.ready) toast.show(q(t("est.depositToast", { amount: money(e.depositCents ?? 0) })), store.payDeposit(e.id, w.method, undefined, w.methodLabel));
+  };
   const moreRef = useRef<ComponentRef<typeof View>>(null);
   const [moreAt, setMoreAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const label = [e.number, e.title].filter(Boolean).join(" · ");
@@ -305,13 +307,13 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           </T>
           {!e.depositPaidAt ? (
             <>
-              <PayMethodField picks={depPicks} value={method} onChange={setMethod} otherName={otherName} onOtherName={setOtherName} label={t("rcpt.method")} testID="est-deposit-method" />
+              <PayMethodField {...depWay.field} label={t("rcpt.method")} testID="est-deposit-method" />
               <Button
                 label={t("est.recordDeposit")}
                 icon="dollar"
                 full
-                disabled={!depPick.ready}
-                onPress={() => (depPick.ready ? toast.show(q(t("est.depositToast", { amount: money(e.depositCents ?? 0) })), store.payDeposit(e.id, depPick.method, undefined, depPick.methodLabel)) : undefined)}
+                testID="est-record-deposit"
+                onPress={() => depForm.submit(depWay.problems, takeDeposit)}
               />
             </>
           ) : (
@@ -450,8 +452,12 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       : undefined;
   const scheduleStep: MainAction | undefined =
     toSchedule ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" } : undefined;
+  // #5124 п.3: the job is already planned — the step is the way to it. The job done: billing the rest (ContractStatement, the yellow
+  // there) is the card's one step — never two
+  const openJobStep: MainAction | undefined =
+    job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
   const step: MainAction | undefined =
-    rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : undefined;
+    rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : rule?.key === "open_job" ? openJobStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
   const why = step?.reason ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
 
@@ -740,7 +746,7 @@ function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPla
 
 /** #1304: the Terms the client reads before signing on site — the same rule as /p/ and the PDF (termsForClient) */
 const clientTerms = (db: DB, e: Estimate) =>
-  termsForClient(e.doc, db.company, docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign");
+  termsForClient(e.doc, db.company, estimateLanguage(db, e), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign");
 
 /**
  * #4822 п.Б (руководитель смены 61, design review Б1): the client's document as ONE sheet — a card from its caption «Документ клиенту ·
@@ -766,7 +772,7 @@ function ClientSheet({ lang, children }: { lang: DocLang; children: ReactNode })
 /** a signed / declined / countersigned estimate's document — the client's sheet, read only */
 function ClientDocSheet({ e, optionId, addonIds }: { e: Estimate; optionId: string; addonIds: string[] }) {
   const { db } = useStore();
-  const lang = docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId });
+  const lang = estimateLanguage(db, e);
   return (
     <ClientSheet lang={lang}>
       <I18nOverride lang={lang}>
@@ -793,7 +799,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
   const notes = estimateNotes(store.db, e);
   const issues = linesOrNotes(check, notes, force);
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
-  const clientLang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  const clientLang = estimateLanguage(store.db, e);
   const shown = useMemo(() => clientDoc(doc), [doc]);
   // #4822 п.Б: the estimate's one document now (no «Смета» tab) — the client picks an option or an extra only where they can sign here;
   // else it reads as the document (no switches on a sent estimate the office cannot have signed on this phone)
@@ -860,7 +866,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const customer = store.db.customers.find((c) => c.id === e.customerId);
   const company = store.companyName ?? APP_NAME;
   /** to the client in the client's language (rule 7), whatever the app language is */
-  const msg = (url: string) => estimateMessage(docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId }), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url });
+  const msg = (url: string) => estimateMessage(estimateLanguage(store.db, e), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url });
   // C5 (spec 33 П23.9): «Всё равно отправить» for a test price / a line not in the measurement; never for «нет цены»
   const check = beforeSend(store.db, e, { force });
   const notes = estimateNotes(store.db, e);
@@ -945,7 +951,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   };
   // while the link is not ready (or could not be made) the ways are pale with the reason (ActionItem.dim)
   const why = link.state === "ready" ? undefined : t(`estSend.${link.state}` as DictKey);
-  const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  const lang = estimateLanguage(store.db, e);
   const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
   const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater") }).text;

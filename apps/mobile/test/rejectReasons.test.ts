@@ -22,6 +22,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
   it("code → key: every known code has its words in RU, EN and ES", () => {
     expect(REJECT_REASONS).toEqual({
       estimate_lines_mismatch: "sync.stuck.reason.estimateLines",
+      estimate_not_saved: "est.rej.notSaved.why", // #5152: our own name, the server never sends it
       // #1147: the client signed on the phone another total than the server's (migration 20261112030000, db T195)
       estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
       // #2474: the client signed while the phone's edit waited (cloud/ops.ts saveEstimate — the phone's own refusal)
@@ -33,6 +34,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       lead_changed_meanwhile: "client.rej.changedMeanwhileLeadWhy",
       // #795 PR-3: another phone changed the job first
       job_changed_meanwhile: "job.rej.changedMeanwhileWhy",
+      expense_changed_meanwhile: "exp.rej.changedMeanwhileWhy",
+      expense_not_allowed: "exp.rej.notAllowedWhy",
       invoice_over_contract: "inv.rej.overContract",
       invoice_has_payments: "inv.void.rej.paid",
       invoice_void_forbidden: "inv.void.rej.role",

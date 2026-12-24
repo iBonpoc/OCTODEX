@@ -1,8 +1,8 @@
 /** #4821 (DS Б11 «Просмотр документа»; founder 19.12: «Это должен быть четко А4 лист»): the sheet is A4 in whole pages, fitted to the
- *  screen, never grown; the paper keeps its margins on screen only; the view speaks the document's language. */
+ *  screen, never grown; the paper keeps its margins on screen only. */
 import { describe, expect, it } from "vitest";
 import { print } from "@octo/design-tokens";
-import { docLang, mmToPx, screenHtml, sheetHeight, sheetScale } from "../src/ui/docViewRule";
+import { mmToPx, screenHtml, sheetHeight, sheetScale } from "../src/ui/docViewRule";
 
 describe("document view", () => {
   it("the paper is A4", () => {
@@ -27,10 +27,5 @@ describe("document view", () => {
     expect(html).toContain(`@media screen{body{padding:${print.pagePadMm}mm}.foot{position:static}}`);
     expect(html.indexOf("@media screen")).toBeLessThan(html.indexOf("</head>"));
     expect(screenHtml("<p>a</p>")).toMatch(/^<style>.*<p>a<\/p>$/);
-  });
-  it("speaks the document's language (rule 7), none — the app's", () => {
-    expect(docLang('<!doctype html><html lang="es"><head>')).toBe("es");
-    expect(docLang("<!doctype html><html><head>")).toBeNull();
-    expect(docLang('<html lang="de">')).toBeNull();
   });
 });

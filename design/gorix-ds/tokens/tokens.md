@@ -159,6 +159,7 @@
 | `radius.badge` | 8 |
 | `radius.tip` | 8 |
 | `radius.checkbox` | 6 |
+| `radius.canvasLabel` | 4 |
 | `radius.inner` | 12 |
 | `radius.card` | 16 |
 | `radius.sheet` | 24 |
@@ -257,6 +258,7 @@
 | `motion.spinnerDelayMs` | 300 |
 | `motion.actionTimeoutMs` | 10000 |
 | `motion.toastArmMs` | 300 |
+| `motion.tabJumpGuardMs` | 1000 |
 | `motion.toastStack` | 3 |
 | `motion.chartStagger` | 40 |
 | `motion.durBrand` | 1600 |
@@ -496,6 +498,7 @@
 | `component.timeSlot.meridiemShiftLg` | 1 |
 | `component.totalFold.down` | 24 |
 | `component.totalFold.up` | 8 |
+| `component.totalFold.quiet` | 400 |
 | `component.roundButton.header` | 40 |
 | `component.roundButton.card` | 32 |
 | `component.roundButton.quick` | 44 |
@@ -507,6 +510,8 @@
 | `component.tabBar.badge` | 18 |
 | `component.tabBar.badgeText` | 12 |
 | `component.queueLine.h` | 28 |
+| `component.actionStrip.w` | 300 |
+| `component.actionStrip.peek` | 66 |
 | `component.quickAction.row` | 44 |
 | `component.quickAction.inline` | 36 |
 | `component.quickAction.labelW` | 64 |

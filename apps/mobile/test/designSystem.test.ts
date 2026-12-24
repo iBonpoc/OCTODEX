@@ -381,6 +381,15 @@ describe("design system: the showcase covers everything (#1093, Настройк
     }
     expect(bad).toEqual([]);
   });
+
+  // #5111: a moved section leaves a stub in the core — the section itself must still be in the appendix
+  it("every stub «→ appendix» has its heading in that appendix", () => {
+    const dir = join(__dirname, "..", "..", "..", "design", "gorix-ds");
+    const stubs = [...readFileSync(join(dir, "GORIX-DS.md"), "utf8").matchAll(/^(#{2,3} [^\n]+)\n\n→ `([a-z]+\.md)`\./gm)];
+    expect(stubs.length).toBeGreaterThan(5);
+    const bad = stubs.filter(([, head, file]) => !readFileSync(join(dir, file!), "utf8").split("\n").includes(head!)).map((m) => `${m[2]}: ${m[1]}`);
+    expect(bad).toEqual([]);
+  });
 });
 
 // #2350 (DS §12.14; the old screen tables docs/design/SCREEN-SPECS.md are removed, #3862): every variant of the 21.11 pass is written in DS §12.14 and drawn by the showcase

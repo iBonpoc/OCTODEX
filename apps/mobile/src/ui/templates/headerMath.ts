@@ -298,6 +298,16 @@ export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
 }
 
 /**
+ * What the header's parts draw now: the scroll `y`, or with Reduce Motion the caller's fade 0 ↔ 1 (`fade`). An editor never folds,
+ * so it has no fade to wait for: its plate follows the scroll at once — else with Reduce Motion it never came, and the title lay
+ * over the form's fields (#5029).
+ */
+export function frameNow(kind: HeaderKind, y: number, reduce: boolean, fade: number, holdMax?: number): HeaderFrame {
+  "worklet";
+  return reduce && kind !== "editor" ? reducedFrame(kind, fade) : headerFrame(kind, y, reduce, holdMax);
+}
+
+/**
  * The sticky strip under the pinned row (DS: the sections strip / the segment stick to the row's bottom): the scroll's own sticking
  * holds a strip at the page's top edge; the row covers the first `off` pt of it. From where the strip meets the row (`top − off`)
  * it goes down as the page goes up, so it stands still right under the row; from `top` on — `off` (the scroll holds it).

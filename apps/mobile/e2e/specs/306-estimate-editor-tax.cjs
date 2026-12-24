@@ -2,7 +2,7 @@
  * e2e 306 — налог в смете (РС-7a, спека Р6, #1097 #1229), every view; by testID (rule 19):
  * - a new estimate: the tax is off, there are no switches «by kind»; on — one rate typed by hand (8.875 %, three decimals),
  *   the tax on the whole amount ($100.00 × 8.875 % = $8.88, once);
- * - «Как в прошлой смете: …» offers the rate of the last saved estimate and fills it in only when pressed;
+ * - #5147: «%» puts the standard 10.25 % at once, whatever the last estimate had; the tax is never on by itself;
  * - an old estimate with the tax only on some kinds says so; «Считать на всю сумму…» asks «Было … станет …»:
  *   «Не менять» keeps it, «Пересчитать» makes it the whole amount;
  * - a text that is not a rate («abc») changes nothing and says what to write; leaving the field shows the saved rate;
@@ -29,11 +29,13 @@ exports.run = async (h) => {
   await totals.mode(h, "est-tax-row", "pct");
   const rate = tid("est-tax-rate").locator("input");
   await rate.waitFor({ timeout: 3000 });
+  await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
+  h.expect((await totals.sumIs(h, "est-tax-row", "$10.25")) === "$10.25", "«%» puts the standard rate: $100.00 × 10.25 % = $10.25");
   await rate.fill("8.875");
   h.expect((await rate.inputValue()) === "8.875", "the rate keeps three decimals (8.875)");
   // not a rate: nothing changes, the field says what to write; leaving it shows the rate that is saved
   await rate.fill("abc");
-  await tid("est-tax-bad").getByText("Впишите ставку, например 10.25").waitFor({ timeout: 3000 }); // DS §8.7а: under the row
+  await tid("est-tax-bad").getByText("Осталось 8.875 %. От 0 до 100 %").waitFor({ timeout: 3000 }); // DS §8.7а: under the row
   await rate.blur();
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "8.875", null, { timeout: 3000 });
   h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "no sheet: the tax is set in its row");
@@ -47,7 +49,14 @@ exports.run = async (h) => {
   await line.wholeBar(h); // #4403: a chip on the line makes the page longer — the capsule shows only the sum, not «Итого»
   await h.expectText(/Итого(?: · налог \$[\d,.]+)?[ |]*\$97\.99/, "the total agrees");
 
-  // saved: the next estimate offers «как в прошлой»
+  // saved: its rate is its own, the next estimate does not take it
+  await tid("ue-save").click();
+  // #5051: «abc» of the rate was left and never looked at again — the first press leads there and says what is kept, the next one saves
+  await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="est-tax-rate"]'), null, { timeout: 4000 });
+  h.expect(/\/estimate\/new/.test(p.url()), "the press stops once: the rate that was not taken is shown first");
+  // a press sooner than 0.7 s after the cursor came is a double press, not an answer
+  const cameAt = await p.evaluate(() => performance.now());
+  await p.waitForFunction((t) => performance.now() - t >= 800, cameAt, { timeout: 4000 });
   await tid("ue-save").click();
   await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates ?? []).some((e) => e.customerId === "c2" && e.doc?.settings?.tax?.ratePpm === 88750), DB_KEY, { timeout: 8000 });
   const saved = (await h.db()).estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);
@@ -57,8 +66,14 @@ exports.run = async (h) => {
   await line.addCustom(h, "Second", 50);
   h.expect(await chosen("off"), "off again in the next estimate: the tax is not on by itself");
   await totals.mode(h, "est-tax-row", "pct");
-  // #2456: «%» puts the rate of the last estimate at once (seen, editable); there is no «Как в прошлой» button any more
-  await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "8.875", null, { timeout: 3000 });
+  // #2456, #5147: «%» puts the standard 10.25 % at once (seen, editable), not the 8.875 % of the last estimate
+  await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
+  // a rate of this estimate stays through «Выкл.» and «%»
+  await rate.fill("9.5");
+  await totals.mode(h, "est-tax-row", "off");
+  await totals.mode(h, "est-tax-row", "pct");
+  await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "9.5", null, { timeout: 3000 });
+  h.expect(true, "the rate typed in this estimate stays after «Выкл.» and «%»");
   await h.shot("tax-prefilled");
   h.expect((await p.getByTestId("est-tax-last").count()) === 0, "no «Как в прошлой смете» button");
 

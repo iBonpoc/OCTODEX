@@ -5,6 +5,8 @@
  * order (by id) → the same.
  * #4479 (founder 16.12, #4411): the coil line carries no blank width — the frozen output lost its 5 `blankIn` attributes (no part,
  * quantity, reason or advice changes); #4406's `coil_blank_missing` is gone with it.
+ * #5149 (the founder 23.12: 10 ft of downspout a storey): было | стало in the frozen output — «hard» 60 → 40 ft of downspout, 5 → 4 sticks,
+ * 16 → 12 rivets (4 one-storey pipes, bent on site); every downspout line says `ds_per_story`; nothing else changes.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -17,14 +19,14 @@ import { readRules, toRulesOverride } from "@/modules/gutters/settings";
 /** #4334, #4335: the frozen output is of rivets and the wall's fasteners for the order only, the masonry anchor — the new defaults are tested apart (gutterJoinFasteners, gutterWallEstimate) */
 const OLD = { use: { dsJoin: "rivet", joinInEstimate: false, wallInEstimate: false, anchor: "masonry" } };
 import { SEQ_GOLDEN } from "./gutterSeqGoldenInputs";
-import { V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
+import { V13_BENT, V13_WALL_KITS, withV13 } from "./gutterV13Defaults";
 
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterSeqMain.json", import.meta.url), "utf8")) as { out: Record<string, unknown> };
 const json = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const outOf = (d: Drawing) => {
   const n = partNos(d);
   // #4704: frozen with the v13 defaults (gutterV13Defaults) — the output to the letter proves the formulas did not change
-  const out = json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), { ...toRulesOverride(withV13(OLD)), wallKits: V13_WALL_KITS }));
+  const out = json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), { ...toRulesOverride(withV13(OLD)), wallKits: V13_WALL_KITS, ...V13_BENT }));
   return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: out };
 };
 const byId = (rows: readonly ElementRow[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));

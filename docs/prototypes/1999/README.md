@@ -1,6 +1,6 @@
 # #1999 — письмо с кодом входа GoRix (этап 0, макет)
 
-Правило — `design/naryad-ds/DESIGN-SYSTEM.md` §19.5 (1.33.0). Файлы:
+Правило — `design/gorix-ds/GORIX-DS.md` §19.5 (1.33.0). Файлы:
 - `signin-code.html` — сам шаблон письма для Supabase Auth (Go templates: `{{ .Token }}`, `{{ .Email }}`, язык `{{ .Data.lang }}`), таблицами, стили в строке; его берёт чат «Вход» в шаблон хостинга (сейчас тема и текст заданы в панели Supabase; `supabase/templates/magic-link.html` — только локальный стек);
 - `index.html` — просмотр: язык, светлая/тёмная почта, картинки вкл/выкл, 390 / 720 (`python3 -m http.server` в этой папке, затем `/index.html`);
 - `texts.md` — темы, превью, тексты RU/EN/ES, текстовая версия;
@@ -50,7 +50,7 @@
 2. Код — 6 цифр, срок — 10 минут. Снимок 8 цифр оставлен только как проверка ширины.
 
 ## Снимки
-`before-390-light-local.png` — локальный шаблон сейчас (на хостинге шаблон задан в панели; по #1999 там тема «XXXXXXXX — your GoRix sign-in code», код, срок, «Never share»). После: `after-390-light-en`, `after-390-dark-en`, `after-390-light-es`, `after-390-light-ru`, `after-390-light-noimg` (в браузере — значок сломанной картинки; почта показывает тёмный квадрат со словом «GoRix»), `after-390-light-8digits`, `after-720-light-en`, `after-720-dark-en`. Тёмная на снимках — через `prefers-color-scheme` (так в iOS «Почте» и Outlook); Gmail-тёмная снимается на устройстве (проверка п.8).
+Снимок `before-390-light-local.png` удалён из git (#5107); на нём был локальный шаблон (на хостинге шаблон задан в панели; по #1999 там тема «XXXXXXXX — your GoRix sign-in code», код, срок, «Never share»). После: `after-390-light-en`, `after-390-dark-en`, `after-390-light-es`, `after-390-light-ru`, `after-390-light-noimg` (в браузере — значок сломанной картинки; почта показывает тёмный квадрат со словом «GoRix»), `after-390-light-8digits`, `after-720-light-en`, `after-720-dark-en`. Тёмная на снимках — через `prefers-color-scheme` (так в iOS «Почте» и Outlook); Gmail-тёмная снимается на устройстве (проверка п.8).
 
 ## Ревью дизайна (два независимых `design-reviewer`, 18.11)
 Каждый получил только правило §19.5, шаблон, тексты и снимки, без выводов автора. А — 13 находок (2 блокирующие), Б — 16 (4 блокирующие).

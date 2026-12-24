@@ -14,7 +14,8 @@ import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
+import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
+import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
 import { expenseCategoryToDb, pages } from "./repo";
@@ -86,7 +87,9 @@ export type Op =
   /** at: when the client signed on the phone — visits.signed_at (#866); an op queued by an older build has none — the send time */
   | { k: "visit.sign"; visitId: string; svg: string; at?: string }
   /** dueDate: the company's day when the invoice was made (offline at 11:50 PM it stays that day); older queued ops have none */
-  | { k: "visit.pay"; visitId: string; jobId: string; customerId: string; invoiceId: string; paymentId: string; amountCents: number; method: PaymentMethod; dueDate?: string; methodLabel?: string }
+  /** #5089: `parts` — the money goes into more than the rest of the job (a deposit, a stage…): one payment per invoice, `invoiceId` absent
+   *  — the rest; `amountCents` is their sum, `paymentId` the first one's. No `parts` — all of it is the rest (as before) */
+  | { k: "visit.pay"; visitId: string; jobId: string; customerId: string; invoiceId: string; paymentId: string; amountCents: number; method: PaymentMethod; dueDate?: string; methodLabel?: string; parts?: { paymentId: string; invoiceId?: string; amountCents: number }[] }
   | { k: "lead.reply"; leadId: string }
   | {
       k: "lead.book";
@@ -204,19 +207,25 @@ export type Op =
       k: "lead.prospect";
       leadId: string; customerId: string; contactId: string; propertyId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string;
+      /** #5058: the request's language — the new client's main person gets it */
+      language?: DocLang;
     }
   /** #4841: the lead goes to a client that already exists (found by phone / email, or chosen) — no new client; `newProperty` when that client has no property to work at */
   | {
       k: "lead.link";
       leadId: string; customerId: string; propertyId: string;
       newProperty?: { address: string; city: string; state?: string; zip?: string };
-      /** «Это он» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
+      /** «Тот же клиент» (the person's own choice): the server then also links an archived / «do not service» client and one the phone did not match */
       byHand?: boolean;
+      /** #5152: an archived client the person chose is active again — written here, after the link: a refused link never wakes him */
+      activate?: boolean;
     }
   | {
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
+      /** #5058: the request's language — only for a client this op makes (a client the lead has already keeps their own choice) */
+      language?: DocLang;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
   | { k: "lead.update"; id: string; cols: Record<string, unknown> }
@@ -265,6 +274,8 @@ export type Op =
       k: "customer.create";
       customerId: string; contactId: string; propertyId: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
+      /** #5046: the language of the client's documents, picked by hand; absent (an older build, not picked) — the company's */
+      language?: DocLang;
     }
   // wave П-1: name parts and the address for invoices (billing null = same as the property)
   | {
@@ -277,7 +288,7 @@ export type Op =
   | { k: "customer.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "lead.people"; id: string; people: Person[]; base?: Person[] }
   | { k: "customer.tags"; id: string; tagIds: string[] }
-  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string }
+  | { k: "customer.status"; id: string; status: CustomerStatus; reason?: string; /** #4841: only from this status — «Тот же клиент» takes a client out of the archive, never a «do not service» set meanwhile */ from?: CustomerStatus }
   /** step 17 C3 (docs/specs/04 §13): everything of dropId moves to keepId (public.merge_customers; a repeat changes nothing) */
   | { k: "customer.merge"; keepId: string; dropId: string }
   /** «not a duplicate»: one more id on the card's list (public.mark_not_duplicate; never the whole list — two devices) */
@@ -384,6 +395,9 @@ export type Op =
     }
   | { k: "invoice.pay"; invoiceId: string; paymentId: string; customerId: string; amountCents: number; method: PaymentMethod; methodLabel?: string }
   /** #1538: receiptFileId + receiptUri — the receipt's files row, then its bytes (an older op has neither: as before) */
+  /** #2009: a corrected expense — only the fields that change (`set`) and what each held when the screen opened (`was`): a field
+   *  another phone changed meanwhile → refused (row_version_conflict), never written over (as job.update, #795) */
+  | { k: "expense.update"; id: string; set: ExpenseEdit; was: ExpenseEdit }
   | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string };
 
 export interface OutboxItem {
@@ -473,6 +487,9 @@ async function read<R extends { error: { message: string; code?: string } | null
   await run(Promise.resolve({ error: r.error, status: r.status }));
   return r;
 }
+
+/** #4841: a lead with no client yet, or with this one (a repeat of the op) */
+const freeOrHis = (customerId: string) => `customer_id.is.null,customer_id.eq.${customerId}`;
 
 /** people on a new visit: the same server function as «Назначить» (nobody → nothing to send) */
 async function assignPeople(visitId: string, ids: string[]) {
@@ -747,6 +764,18 @@ export function jobSetWas(cols: Record<string, string | boolean | number | null>
   return { set, was };
 }
 
+/** #2009: the hint of an expense's edit the server does not allow (REJECT_REASONS: the card's words) */
+const EXPENSE_NOT_ALLOWED = "expense_not_allowed";
+/** #2009: expense.update → the expenses columns; a field that is not in the edit is not sent */
+export function expenseCols(e: ExpenseEdit): Record<string, string | number | null> {
+  const cols: Record<string, string | number | null> = {};
+  if (e.jobId !== undefined) cols.job_id = realJob(e.jobId);
+  if (e.vendor !== undefined) cols.vendor = e.vendor;
+  if (e.category !== undefined) cols.category = expenseCategoryToDb[e.category];
+  if (e.amountCents !== undefined) cols.amount_cents = e.amountCents;
+  return cols;
+}
+
 /** #795 PR-3: the checked write; undefined — a server before that migration (PGRST202): the caller writes as before */
 async function jobChecked(id: string, cols: Record<string, string | boolean | number | null>, before: Record<string, string | boolean | number | null>) {
   const { set, was } = jobSetWas(cols, before);
@@ -900,7 +929,8 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // already have its final invoice — the server picks the invoice, counts the amount and completes the visit. An old
       // queued visit.pay (it inserted the invoice and the payment itself) goes here too. The job is not moved: «На месте»
       // starts it (visit trigger), the office closes it (complete_job) — S10
-      return run(supabase.rpc("record_visit_payment", { p_visit_id: op.visitId, p_invoice_id: op.invoiceId, p_payment_id: op.paymentId, p_method: op.method, p_due_date: op.dueDate ?? null, p_expected_cents: op.amountCents, ...methodLabelArg(op.method, op.methodLabel) }));
+      return run(supabase.rpc("record_visit_payment", { p_visit_id: op.visitId, p_invoice_id: op.invoiceId, p_payment_id: op.paymentId, p_method: op.method, p_due_date: op.dueDate ?? null, p_expected_cents: op.amountCents, ...methodLabelArg(op.method, op.methodLabel),
+        ...(op.parts ? { p_parts: op.parts.map((x) => ({ payment_id: x.paymentId, amount_cents: x.amountCents, ...(x.invoiceId ? { invoice_id: x.invoiceId } : {}) })) } : {}) }));
     case "lead.reply":
       // older queued op: "I replied" — the activity trigger records the first response
       return run(ins("activities", { company_id: c, subject_type: "lead", subject_id: op.leadId, kind: "reply", direction: "out" }));
@@ -1230,7 +1260,9 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(
         ins("invoices", {
           id: op.id, company_id: c, number: "", customer_id: op.customerId, job_id: op.jobId, kind: op.kind, status: "sent", title: op.title,
-          subtotal_cents: op.totalCents, total_cents: op.totalCents, due_date: op.dueDate ?? companyToday(), sent_at: new Date().toISOString(),
+          subtotal_cents: op.totalCents, total_cents: op.totalCents, due_date: op.dueDate ?? companyToday(),
+          // #5062: the server puts its own clock instead (t02_invoice_sent_at) — this one is for a server before that migration
+          sent_at: new Date().toISOString(),
         }),
       );
     case "invoice.void":
@@ -1238,7 +1270,9 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(supabase.from("invoices").update({ status: "void", void_reason: op.reason }).eq("id", op.id).eq("status", "sent"));
     case "lead.prospect": {
       await createCustomer(c, op, "prospect");
-      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+      // #4841: a lead another phone has linked to someone else meanwhile stays his; this client is kept all the same — the estimate or the
+      // visit made with it offline waits behind this op and must not be lost (the pair shows as «Возможный дубль»)
+      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).or(freeOrHis(op.customerId)));
     }
     case "lead.link": {
       // #4932: one transaction on the server (rights by meaning, the match checked there); a server before that migration (PGRST202) — the two writes as before
@@ -1248,21 +1282,38 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         p_new_property: n0 ? { address: n0.address, city: n0.city, state: n0.state ?? null, zip: n0.zip ?? null } : null,
         p_by_hand: !!op.byHand,
       });
-      if (linked.error?.code !== "PGRST202") return run(Promise.resolve(linked));
+      // the request's language is the server's to hand on (#5062: t87_lead_people_to_client) — it knows «как у компании» by hand
+      // #5152: only an archived client, only once the link is written (a repeat of the op finds the link and does this again)
+      const wake = async () => {
+        if (op.activate) await run(supabase.from("customers").update({ status: "active", do_not_service_reason: null }).eq("id", op.customerId).eq("status", "archived"));
+      };
+      if (linked.error?.code !== "PGRST202") {
+        await run(Promise.resolve(linked));
+        return wake();
+      }
       if (op.newProperty) {
         const n = op.newProperty;
         const place = { ...(n.state?.trim() ? { address_state: n.state.trim().toUpperCase() } : {}), ...(n.zip?.trim() ? { address_zip: n.zip.trim() } : {}) };
         await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: n.address || n.city || "—", address_city: n.city || "—", ...place, stories: 1 }));
       }
-      return run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+      // only a lead with no client or with this one; nothing changed — nobody is woken
+      const { data: got } = await read(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).or(freeOrHis(op.customerId)).select("id"));
+      if (Array.isArray(got) && got.length) await wake();
+      return;
     }
     case "lead.convert": {
       if (op.needCustomer) await createCustomer(c, op, "active");
-      else await run(supabase.from("customers").update({ status: "active" }).eq("id", op.customerId).eq("status", "prospect"));
       await run(
-        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)"),
+        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
+          .or(freeOrHis(op.customerId)),
       );
-      return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: op.customerId, body: op.note, visibility: "team" }));
+      // #4841: a lead another phone has linked to someone else meanwhile (or his client was merged) is won all the same, and stays his
+      await run(supabase.from("leads").update({ status: "won", won_via: "manual" }).eq("id", op.leadId).neq("customer_id", op.customerId).not("status", "in", "(won,lost,declined,archived)"));
+      // #5152: the win and its note are of the client the lead has on the server, not of the one this phone meant
+      const { data: now } = await read(supabase.from("leads").select("customer_id").eq("id", op.leadId).maybeSingle());
+      const his = (now as { customer_id?: string | null } | null)?.customer_id ?? op.customerId;
+      await run(supabase.from("customers").update({ status: "active" }).eq("id", his).eq("status", "prospect"));
+      return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: his, body: op.note, visibility: "team" }));
     }
     case "customer.create":
       return addCustomer(c, op);
@@ -1292,8 +1343,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return savePeople("save_customer_people", { p_customer_id: op.id, p_people: op.people }, op.base);
     case "customer.tags":
       return run(supabase.rpc("set_customer_tags", { p_customer_id: op.id, p_tag_ids: op.tagIds }));
-    case "customer.status":
-      return run(supabase.from("customers").update({ status: op.status, do_not_service_reason: op.status === "do_not_service" ? op.reason || "—" : null }).eq("id", op.id));
+    case "customer.status": {
+      const set = supabase.from("customers").update({ status: op.status, do_not_service_reason: op.status === "do_not_service" ? op.reason || "—" : null }).eq("id", op.id);
+      return run(op.from ? set.eq("status", op.from) : set);
+    }
     case "customer.merge":
       return run(supabase.rpc("merge_customers", { p_keep: op.keepId, p_drop: op.dropId }));
     case "customer.notDup":
@@ -1593,6 +1646,33 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
           ...methodLabelToDb(op.method, op.methodLabel),
         }),
       );
+    case "expense.update": {
+      const set = expenseCols(op.set);
+      if (!Object.keys(set).length) return;
+      const was = expenseCols(op.was);
+      // one UPDATE that finds the row only while every changed field holds what the person saw: the check and the write are one
+      // step on the server. RLS decides who may (expenses_update), t12_expense_job_guard — onto which job
+      let q = supabase.from("expenses").update(set).eq("id", op.id).eq("company_id", c).is("deleted_at", null);
+      for (const col of Object.keys(set)) {
+        const old = was[col] ?? null;
+        if (old === null) q = q.is(col, null);
+        // the phone shows every kind it does not know as «Другое» (repo.ts expenseCategoryFromDb)
+        else if (col === "category" && old === "other") q = q.not("category", "in", "(materials,fuel,tools,dump_fee)");
+        else q = q.eq(col, old);
+      }
+      const { data, error, status } = await q.select("id");
+      // the server's «not allowed» (the policy, the job's or the columns' guard) — with the card's own words for it
+      if (error) return run(Promise.resolve({ error: error.code === "42501" && !error.hint ? { ...error, hint: EXPENSE_NOT_ALLOWED } : error, status }));
+      if (data?.length) return;
+      // no row written: this very edit is there already (its answer was lost, the queue sends it again), another phone changed or
+      // deleted the expense — or the server shows this person no such expense. The last one is «no rights», not «changed»: a person
+      // switched off meanwhile keeps his edit in the queue (#1633 A2, isAccessDenied), so it must not look like a conflict
+      const { data: now } = await read(supabase.from("expenses").select("job_id, vendor, category, amount_cents, deleted_at").eq("id", op.id).eq("company_id", c).maybeSingle());
+      const row = now as Record<string, unknown> | null;
+      if (!row) throw new PermanentError("the expense is not this person's to change", 403, "42501", EXPENSE_NOT_ALLOWED);
+      if (!row.deleted_at && Object.entries(set).every(([col, v]) => (row[col] ?? null) === v)) return;
+      throw new PermanentError("the expense was changed on another phone", 409, "40001", "row_version_conflict");
+    }
     case "expense.add": {
       // #1538: the receipt's row first (the expense points at it), then the expense, then the bytes — as a visit's photo
       // (a refusal marks the file «failed», no network repeats the op; every step is idempotent)
@@ -1975,15 +2055,18 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
  * «＋ Новый клиент» (#4503): the client, its main person and the first address in one server step, public.add_customer —
  * only inserts, for the office and the tech alike (the four writes of createCustomer need the right to change a client,
  * which the tech has not); a repeat with the same ids changes nothing. A server before migration 20261118080000 (no such
- * function): the four writes, as before.
+ * function): the four writes, as before. #5046: the picked language goes as p_language (only when picked); a server before
+ * 20261222100000 does not know it — the client is saved without it rather than refused.
  */
 async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>) {
   const src = await sourceRef(c, op);
-  const r = await supabase.rpc("add_customer", {
+  const args = {
     p_customer_id: op.customerId, p_contact_id: op.contactId, p_property_id: op.propertyId, p_company_id: c, p_name: op.name,
     p_phone: op.phone || null, p_email: op.email ?? null, p_source_id: src || null, p_address: op.address || op.city || null,
     p_city: op.city || null, p_state: null, p_zip: null, p_status: "active",
-  });
+  };
+  let r = await supabase.rpc("add_customer", op.language ? { ...args, p_language: op.language } : args);
+  if (op.language && r.error?.code === "PGRST202") r = await supabase.rpc("add_customer", args);
   if (r.error?.code === "PGRST202") return createCustomer(c, op, "active");
   return run(Promise.resolve(r));
 }
@@ -1991,12 +2074,12 @@ async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>)
 /** Customer + primary contact + property (lead → prospect / client). */
 async function createCustomer(
   c: string,
-  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string },
+  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; language?: DocLang },
   status: "prospect" | "active",
 ) {
   const src = await sourceRef(c, op);
   await run(ins("customers", { id: op.customerId, company_id: c, display_name: op.name, lead_source_id: src || null, status }));
-  await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true }));
+  await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true, ...(op.language ? { preferred_language: op.language } : {}) }));
   await run(supabase.from("customers").update({ primary_contact_id: op.contactId }).eq("id", op.customerId));
   // #4369: the lead's state and ZIP (S3); an older queued op without them keeps the column's default
   const place = { ...(op.state?.trim() ? { address_state: op.state.trim().toUpperCase() } : {}), ...(op.zip?.trim() ? { address_zip: op.zip.trim() } : {}) };

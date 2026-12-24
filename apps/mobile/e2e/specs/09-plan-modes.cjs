@@ -1,4 +1,5 @@
 const { atMinute, dayKey, todayKey } = require("../companyTime.cjs");
+const { settle } = require("../settle.cjs");
 /** Plan: Day / Week / Month; arrows and «Сегодня»; tap a month day → Day; tech sees only own visits. */
 exports.run = async (h) => {
   const p = h.page;
@@ -66,11 +67,16 @@ exports.run = async (h) => {
       const cs = getComputedStyle(text);
       return { text: text.textContent, lines: Math.round(text.offsetHeight / parseFloat(cs.lineHeight)), over: Math.round(text.getBoundingClientRect().right - box.getBoundingClientRect().right), cut: text.scrollWidth > text.clientWidth + 1 };
     });
-    await p.waitForTimeout(400);
-    const title = await read();
+    // the fit is measured over a frame or two: read after the layout has been quiet, a few times at most
+    let title;
+    for (let i = 0; i < 10; i++) {
+      await settle(p, { quietMs: 150, maxMs: 600 });
+      title = await read();
+      if (title.lines === 1 && title.over <= 1 && !title.cut) break;
+    }
     h.expect(title.lines === 1 && title.over <= 1 && !title.cut, `the month in the header is one whole line, ${when} (${JSON.stringify(title)})`);
   };
-  await p.evaluate(() => localStorage.setItem("octo.planMode.v1", JSON.stringify("day")));
+  await h.seed("octo.planMode.v1", "day");
   await h.go("/plan");
   // another day of the shown week: the words stay, «Сегодня» takes their room
   const other = (await p.locator(`[data-testid^="plan-strip-"], [data-testid^="plan-day-"]`).locator("visible=true").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace(/^plan-(strip|day)-/, "")))).find((k) => /^\d{4}-\d\d-\d\d$/.test(k) && k !== today);

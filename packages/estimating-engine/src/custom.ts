@@ -110,6 +110,10 @@ export interface CustomSettings {
   caHic?: boolean;
 }
 
+/** #5147 (founder 23.12: «Стандартный налог … везде. — 10.25»): the standard rate, ppm — put in when a tax is turned on where no
+ *  rate was set yet (estimate, job without an estimate), and in a new supplier and a new order. It never turns a tax on. */
+export const DEFAULT_TAX_PPM = 102500;
+
 /** a new estimate: tax off; once on — on the whole amount (every group), the founder's 12.11 («не по виду»). An older
  *  document keeps its own groups and counts as it was written. */
 export const DEFAULT_TAX: TaxSettings = { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } };

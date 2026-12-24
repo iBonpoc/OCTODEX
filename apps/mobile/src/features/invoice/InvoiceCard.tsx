@@ -16,7 +16,7 @@ import { companyForPortal } from "@/cloud/portal";
 import { invoiceChip } from "@/features/ContractStatement";
 import { invoiceHeadFact } from "@/features/invoice/invoiceNext";
 import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/features/docPdf";
-import { docLanguageFor, peopleOf } from "@/data/people";
+import { invoiceLanguage, invoiceRemindLanguage, peopleOf } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { clientLink, copyText, openEmail, openSms } from "@/features/sendEstimate";
 import { invoiceBalance } from "@/features/invoiceStatus";
@@ -44,7 +44,7 @@ import { ContactRow } from "@/ui/contactRow";
 import { centsIfAny } from "@/features/card/barStep";
 import { HeadSummary } from "@/ui/headSummary";
 import type { StatusName } from "@octo/design-tokens";
-import { clientListAddress } from "@/features/clientListAddress";
+import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { paymentRight } from "@/features/moneyLists";
 import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
@@ -67,7 +67,7 @@ import { docMoney } from "@/features/docPdf";
 /** the panel beside the list on 1280 (spec 06): the invoice's own content — «⋯» goes to the panel's header, the main step and the body inside it */
 export type InvoiceFrame = (parts: { more: ReactNode; main: ReactNode; body: ReactNode }) => ReactElement;
 
-export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice; back: () => void; pay?: boolean; frame?: InvoiceFrame }) {
+export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame }: { inv: Invoice; back: () => void; pay?: boolean; remind?: boolean; frame?: InvoiceFrame }) {
   const store = useStore();
   const { db } = store;
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 and the list panel keep the step in the summary
@@ -78,7 +78,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const remind = useInvoiceRemind();
   const voiding = useVoidInvoice(inv);
   const [pay, setPay] = useState(false);
-  const [remindOpen, setRemindOpen] = useState(false);
+  const [remindOpen, setRemindOpen] = useState(!!remindNow);
   const cust = db.customers.find((c) => c.id === inv.customerId);
   // a cancelled job keeps its invoices (wave П-1): look in both lists
   const job = findJob(db, inv.jobId);
@@ -99,7 +99,9 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   // #2017: the client sees and pays the invoice on the page of the job's signed estimate (none without an estimate: #2082)
   const pageToken = invoicePageToken(db, inv);
   const link = pageToken ? clientLink(pageToken) : undefined;
-  const lang = docLanguageFor(db, { customerId: inv.customerId });
+  // #5062: the invoice (its PDF and the message that brings it) keeps the language it went in; a reminder is a new message
+  const lang = invoiceLanguage(db, inv);
+  const remindLang = invoiceRemindLanguage(db, inv);
   const msg = () => invoiceMessage(db, inv, company, lang, link);
   // #1883 C-18: a window that did not open says so (it was silent)
   const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
@@ -142,14 +144,14 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
   const resend = () => {
-    const lt = tFor(lang);
+    const lt = tFor(remindLang);
     const ch = cust?.phone ? "sms" : "email";
     const sign = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
     const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
     const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
     const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
     // #1883 C-18: logged only once the window opened; no «Вернуть»: the message has left by the phone's own app (rule 5)
-    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, msg().subject, full),
+    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, invoiceMessage(db, inv, company, remindLang, link).subject, full),
       () => {
         store.remindInvoice(inv.id, ch);
         toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
@@ -175,7 +177,9 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
 
   // DS §12.13.0 part 3: the client as one row — the phone (the name is already the big title) and the address; ☎ · SMS; the tap
   // opens the client (it was «Открыть клиента ›» and three loose circles). The e-mail is not in the head: sending is in «⋯»
-  const addr = cust ? clientListAddress(cust.billing, db.properties.filter((p) => p.customerId === cust.id), (n) => t("lst.moreN", { n })) : undefined;
+  // #4977 (as #4684 for the estimate): the invoice's own object — the job's property, else its estimate's; none — the client's
+  const object = db.properties.find((p) => p.id === (job?.propertyId || est?.propertyId));
+  const addr = cust ? estimateAddress(object, cust.billing, db.properties.filter((p) => p.customerId === cust.id), (n) => t("lst.moreN", { n })) : undefined;
   // #4259 (founder via #4093 п.1, page Ls55…): the row says «Клиент» — the name is the big title; the phone and the address are in «⌄»
   // (the circles still take them)
   const contact = cust ? (
@@ -365,9 +369,9 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     <>
       {voiding.sheet}
 
-      <Sheet visible={remindOpen} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")}>
+      <Sheet visible={remindOpen && canRemind} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")}>
         <View style={{ gap: space[3] }}>
-          <T v="caption" tone="mut">{t("mny.remind.lang", { lang: DOC_LANG_LABEL[lang] })}</T>
+          <T v="caption" tone="mut">{t("mny.remind.lang", { lang: DOC_LANG_LABEL[remindLang] })}</T>
           <Card>
             <View testID="remind-text">
               <T v="body">{remind.text(inv).text}</T>

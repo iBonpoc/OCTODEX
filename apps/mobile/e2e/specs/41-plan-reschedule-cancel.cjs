@@ -57,7 +57,7 @@ exports.run = async (h) => {
   // the lead's feed shows the cancelled inspection with the reason
   await h.go(`/lead/${angela.id}`);
   await h.clickText("Переписка");
-  await h.expectText(/Осмотр отменён: клиент отменил/, "the lead's feed keeps the cancelled inspection");
+  await h.expectText(/Выезд на оценку отменён: клиент отменил/, "the lead's feed keeps the cancelled inspection");
 
   // S9a: the only visit of a scheduled job (demo j2) — the job waits for a date again
   h.expect(db.jobs.find((j) => j.id === "j2").status === "scheduled" && db.visits.filter((x) => x.jobId === "j2").length === 1, "j2 has one visit");

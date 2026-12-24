@@ -23,14 +23,16 @@ async function watchPrint(p) {
 
 const printCount = (p) => p.evaluate(() => window.__prints ?? 0);
 
-/** the view's document once it is in (`has` — a text it must hold, e.g. the drawing's «<svg»), its HTML */
+/** the view's document once it is read to the end (`has` — a text it must hold, e.g. the drawing's «<svg»), its HTML */
 async function openedDoc(p, has = "", timeout = 8000) {
   await p.getByTestId("doc-view").locator("visible=true").first().waitFor({ timeout });
   const h = await p.waitForFunction(
     (has) => {
       const f = document.querySelector('[data-testid="doc-view-frame"]');
-      const b = f?.contentDocument?.body;
-      return b && b.innerHTML.length > 0 && b.innerHTML.includes(has) && f.offsetHeight > 0 ? f.contentDocument.documentElement.outerHTML : null;
+      const d = f?.contentDocument;
+      // #4965 / #4888: the whole document, not its first pieces — a browser under load parses it in parts
+      const b = d?.readyState === "complete" ? d.body : null;
+      return b && b.innerHTML.length > 0 && b.innerHTML.includes(has) && f.offsetHeight > 0 ? d.documentElement.outerHTML : null;
     },
     has,
     { timeout },

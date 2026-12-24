@@ -16,7 +16,7 @@ import type { ModuleEstimateStore } from "../../registry";
 import { fromElements, type ElementRow, type MeasurementRow } from "../canvas/model";
 import { appendixIdOf, appendixPage } from "../docAppendix";
 import { docWho } from "../docWho";
-import { clientLangOf, makeEstimate, pageIdOf, type MakeResult } from "../estimateLink";
+import { clientLangOf, makeEstimate, pageIdOf, type MakeInput, type MakeResult } from "../estimateLink";
 import { toMeasurement } from "../geometry";
 import { lineDescribe } from "../lineDescribe";
 import { moduleNamed } from "../moduleNamed";
@@ -42,7 +42,7 @@ export function placeOf(db: DB, m: Pick<MeasurementRow, "leadId" | "propertyId">
 }
 
 /** make the estimate of this drawing, or bring its own up to it. `parts` — when the caller has counted them already (the card) */
-export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, elements: readonly ElementRow[], parts?: readonly PartQty[]): MakeResult {
+export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, elements: readonly ElementRow[], parts?: readonly PartQty[], answer?: MakeInput["answer"]): MakeResult {
   const db = store.db;
   const settings = db.company?.modules?.gutters?.settings;
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
@@ -76,5 +76,6 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
     who: { role: store.role, me: db.me },
     ...(page ? { page } : {}),
     appendix,
+    ...(answer ? { answer } : {}),
   });
 }

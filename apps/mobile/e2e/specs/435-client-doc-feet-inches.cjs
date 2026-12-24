@@ -2,6 +2,7 @@
  * e2e 435 — lengths in feet in the client's documents read as on the drawing (#1733; founder 11.11, G-15: «без округления;
  * допустимо до 1/16″»), every view, by testID: a line of 40.4167 ft shows «40′ 5″ × $12.00/ft» on the client's page /p/,
  * «40′ 5″» in the client's PDF and in the company's PDF — never «40.4167 ft»; a line in «ea» stays «3 ea».
+ * С2. ДАНО черновик с той же позицией. КОГДА мастер в редакторе сметы. ТОГДА строка говорит «40′ 5″ × $12.00/ft», как у клиента.
  */
 const { estMore, estAct } = require("../estimateMenu.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
@@ -57,4 +58,14 @@ exports.run = async (h) => {
   await estMore(p);
   pdf = await pdfHtml(() => estAct(p, "pdf"));
   h.expect(/<td class="n">40′ 5″<\/td>/.test(pdf) && !/40\.4167/.test(pdf), "the company's PDF: «40′ 5″»");
+
+  // С2: the editor's folded row reads as the client's line (the quantity field keeps the typed number)
+  const draft = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  Object.assign(draft.db.estimates.find((x) => x.id === "e6"), { status: "draft", sentAt: undefined });
+  await h.seed(DB_KEY, draft);
+  await h.go("/estimate/new?id=e6");
+  await tid("est-times-l1").waitFor({ timeout: 8000 });
+  const row = flat(await tid("est-times-l1").innerText()).trim();
+  await h.shot("editor");
+  h.expect(row === "40′ 5″ × $12.00/ft", `the editor: «40′ 5″ × $12.00/ft» (${row})`);
 };

@@ -107,7 +107,7 @@ function LineSample() {
   const [lines, setLines] = useState<CustomLine[]>(() => [
     { id: "ds-l1", name: t("ds.rows.lineA"), description: t("ds.rows.lineADesc"), group: "material", quantity: "86", unit: "LF", unitPriceCents: 1200, unitCostCents: 540 },
     { id: "ds-l2", name: t("ds.rows.lineB"), group: "service", quantity: "2", unit: "hr", unitPriceCents: 0, unitCostCents: 14000, clientVisible: false },
-    // #4403: a line with a problem — «Без цены» and «Нет себестоимости» chips, no frame (DS §8.3)
+    // #4403, #5146: a line with neither a price nor a cost — «Нет цены · Нет себестоимости» in one line, no frame (DS §8.3)
     { id: "ds-l3", name: t("ds.rows.lineC"), group: "material", quantity: "12", unit: "ea", unitPriceCents: 0 },
   ]);
   const api: RowApi = {
@@ -172,7 +172,7 @@ function SwipeSample() {
   );
 }
 
-/** the tax of the estimate (DS §8.7, §8.7а): one totals row «% · Выкл.» with the rate by hand, «as in the last estimate»; under it
+/** the tax of the estimate (DS §8.7, §8.7а): one totals row «% · Выкл.» with the rate by hand, 10.25 % put at once (#5147); under it
  *  the row of a tax-exempt client — read only, says why (nothing is saved) */
 function TaxSample() {
   const { t } = useI18n();
@@ -326,7 +326,7 @@ export function RowsSection() {
           <T v="heading">{t("row4317.ds.title")}</T>
           <T v="caption" tone="mut">{t("row4317.ds.hint")}</T>
           <ListGroup separate>
-            <GroupRow lead={{ icon: OBJECT_ICON.visit }} title={objectTitle("visit", t(OBJECT_WORD.visit), day(new Date().toISOString()))} subtitle={`${t("row4317.ds.sample")} · 1:30–3:30 PM · Alex`} status={{ status: "neutral", label: t("st.scheduled") }} />
+            <GroupRow lead={{ icon: OBJECT_ICON.visit }} title={objectTitle("visit", t(OBJECT_WORD.visit), day(new Date().toISOString()))} subtitle={`${t("row4317.ds.sample")} · 1:30–3:30 PM · Alex`} status={{ status: "info", label: t("st.scheduled") }} />
             <GroupRow lead={{ icon: OBJECT_ICON.job }} title={objectTitle("job", t(OBJECT_WORD.job), "JOB-0002")} subtitle={`${t("row4317.ds.sample")} · ${t("st.scheduled")}`} value={moneyWhole(68000)} />
             <GroupRow lead={{ icon: OBJECT_ICON.estimate }} title={objectTitle("estimate", t(OBJECT_WORD.estimate), "EST-0004")} subtitle={t("row4317.ds.sample")} status={{ status: "ok", label: t(OBJECT_WORD.estimate) }} />
             <GroupRow lead={{ icon: OBJECT_ICON.invoice }} title={objectTitle("invoice", t(OBJECT_WORD.invoice), "INV-0101")} subtitle={t("row4317.ds.sample")} value={moneyWhole(68000)} />

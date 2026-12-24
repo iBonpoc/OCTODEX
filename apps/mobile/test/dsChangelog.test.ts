@@ -1,9 +1,9 @@
 /**
  * Журнал «Дизайн-системы GoRix» — файлом на PR (#3584, остановка 02.12.2026: параллельные PR конфликтовали только на §24).
  * Правила — design/gorix-ds/changelog/README.md:
- * 1) §24 GORIX-DS.md хранит историю до 02.12.2026 и не растёт;
+ * 1) §24 убран из GORIX-DS.md (#5111): история — в git, в документ журнал не возвращается;
  * 2) каждый файл журнала — имя `ГГГГ-ММ-ДД-<задача>-<слово>.md`, заголовок `### `, ссылка `#N`;
- * 3) ветка, меняющая GORIX-DS.md, приносит свой файл журнала (где доступен origin/main).
+ * 3) ветка, меняющая дизайн-систему (GORIX-DS.md или приложение рядом), приносит свой файл журнала (где доступен origin/main).
  */
 import { execSync } from "node:child_process";
 import fs from "node:fs";
@@ -13,8 +13,10 @@ import { describe, expect, it } from "vitest";
 const ROOT = path.join(__dirname, "../../..");
 const DS = path.join(ROOT, "design/gorix-ds/GORIX-DS.md");
 const DIR = path.join(ROOT, "design/gorix-ds/changelog");
-/** записей в §24 на 02.12.2026 — больше не становится (новые — файлами) */
-const FROZEN_ENTRIES = 101;
+/** записей в §24: раздел убран (#5111), новые — только файлами */
+const FROZEN_ENTRIES = 0;
+/** главный файл и приложения: design/gorix-ds/*.md, без changelog/ */
+const DS_FILE = /^design\/gorix-ds\/[^/]+\.md$/;
 export const NAME = /^\d{4}-\d{2}-\d{2}-\d+-[a-z0-9-]+\.md$/;
 
 /** заголовки записей `### ` в §24 (раздел — до конца файла или до следующего `## `) */
@@ -58,7 +60,7 @@ describe("журнал DS — файлом на PR (#3584)", () => {
 
   it("§24 не растёт: новые записи — в design/gorix-ds/changelog/", () => {
     const n = journalEntries(fs.readFileSync(DS, "utf8"));
-    expect(n, `в §24 GORIX-DS.md ${n} записей, было ${FROZEN_ENTRIES}: новую запись — файлом в design/gorix-ds/changelog/ (README там)`).toBe(FROZEN_ENTRIES);
+    expect(n, `в GORIX-DS.md снова есть §24 (${n} записей): запись — файлом в design/gorix-ds/changelog/ (README там)`).toBe(FROZEN_ENTRIES);
   });
 
   it("каждый файл журнала — верное имя, заголовок и задача", () => {
@@ -68,11 +70,11 @@ describe("журнал DS — файлом на PR (#3584)", () => {
     expect(bad).toEqual([]);
   });
 
-  it("ветка, меняющая GORIX-DS.md, приносит свой файл журнала", () => {
+  it("ветка, меняющая дизайн-систему, приносит свой файл журнала", () => {
     const changed = changedVsMain();
     if (!changed) return; // нет origin/main (мелкий клон) — проверка на PR в checks
-    if (!changed.includes("design/gorix-ds/GORIX-DS.md")) return;
+    if (!changed.some((f) => DS_FILE.test(f))) return;
     const entries = changed.filter((f) => f.startsWith("design/gorix-ds/changelog/") && f !== "design/gorix-ds/changelog/README.md");
-    expect(entries, "GORIX-DS.md изменён — добавь запись design/gorix-ds/changelog/<дата>-<задача>-<слово>.md").not.toEqual([]);
+    expect(entries, "дизайн-система изменена — добавь запись design/gorix-ds/changelog/<дата>-<задача>-<слово>.md").not.toEqual([]);
   });
 });

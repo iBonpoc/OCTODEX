@@ -20,9 +20,10 @@ import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
-import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
+import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
-import { changeOrderJobTotal, payWayText } from "@/features/changeOrder/jobTotal";
+import { creditText } from "@/features/contractKind";
+import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -55,7 +56,8 @@ export default function ChangeOrderScreen() {
         <Empty icon="hammer" title={t("chg.notFound")} testID="co-not-found" />
       </Screen>
     );
-  const showMoney = sheetShowsMoney(store.role);
+  // another person's deal of a salesman: its sums are not real (#4986)
+  const showMoney = seesJobMoney(db, store.role, job.id);
   const v = CHANGE_ORDER_VIEW[co.status];
   const title = t("chg.row", { n: co.seq ?? 1 });
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
@@ -77,7 +79,7 @@ export default function ChangeOrderScreen() {
   // the client's copy in THEIR language (rule 7)
   const pdf = () =>
     saveEstimatePdf(
-      changeOrderHtml(db, co, companyForPortal(db, store.companyName ?? APP_NAME), { lang: docLanguageFor(db, { customerId: job.customerId }) }),
+      changeOrderHtml(db, co, companyForPortal(db, store.companyName ?? APP_NAME), { lang: docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt }) }),
       `${title} ${co.number ?? ""}`.trim(),
     ).catch(() => toast.show(t("err.pdfSave")));
   const remove = () => {
@@ -148,7 +150,7 @@ export default function ChangeOrderScreen() {
   const items = steps.more.map((k) => ({ key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, icon: STEP[k].icon, ...(STEP[k].destructive ? { destructive: true } : null), testID: `co-act-${k}` }));
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
-  const lang = tFor(docLanguageFor(db, { customerId: job.customerId }));
+  const lang = tFor(docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt }));
   const sub = sumCents([co.amountCents, -co.taxCents]);
   // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
   const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;
@@ -251,19 +253,22 @@ export default function ChangeOrderScreen() {
                 {...(r.kind === "co" && r.id ? { chevron: true, onPress: () => router.push(`/change-order/${r.id}`) } : {})}
               />
             ))}
-            {/* the payments only once something is paid: else «what is left» is the new total twice (design / crm review);
-                waiting — what is left counts this change order too, «if they approve» */}
-            {jobTotal.pay && jobTotal.pay.paidCents > 0 ? (
+            {/* the payments only once something is paid or credited: else «what is left» is the new total twice (design / crm review);
+                waiting — what is left counts this change order too, «if they approve»; #5093: total − paid − credit = left */}
+            {showsPay(jobTotal) ? (
               <>
                 <GroupRow compact testID="co-job-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} />
-                {jobTotal.pay.creditDueCents > 0 ? (
-                  <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.creditDueIf" : "chg.tot.creditDue")} value={money(jobTotal.pay.creditDueCents)} />
-                ) : (
-                  <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
-                )}
+                {creditRows(jobTotal, "office").map((x) => <GroupRow key={x.word} compact wrap testID="co-job-credited" lead={{ icon: "receipt" }} title={t(x.word)} value={creditText(x.cents, money)} />)}
+                <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
+                {jobTotal.pay.creditDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "clients" }} title={t(creditDueKey(jobTotal, "office"))} value={money(jobTotal.pay.creditDueCents)} /> : null}
               </>
             ) : null}
           </ListGroup>
+          {creditThen(jobTotal) ? (
+            <View testID="co-job-credit-then">
+              <T v="caption" tone="mut">{t("c5093.then.office")}</T>
+            </View>
+          ) : null}
           {/* the document's number never breaks at its hyphen («INV-» / «0102»): a word joiner after it, as the PDF's .nw */}
           {jobTotal.way ? (
             <View testID="co-job-total-how">

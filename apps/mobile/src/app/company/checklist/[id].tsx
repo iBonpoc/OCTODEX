@@ -103,7 +103,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
 
   return (
     <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} back={guard.back}>
-      {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
+      {ro ? <StatusChip status="info" label={t("fix.co.readOnlyOffice")} soft /> : null}
       {tpl.archivedAt ? <StatusChip status="neutral" label={t("chk2.archived")} /> : null}
       <ReadOnly value={ro}>
         {/* the template's own fields straight on the background (DS §11 п.17, #1411); each item stays a card — an object of a list */}

@@ -22,6 +22,7 @@ import { ChoiceList } from "@/ui/choiceList";
 import { Button, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
+import { useRequiredForm } from "@/ui/requiredForm";
 
 
 export type CreditChoice =
@@ -68,6 +69,8 @@ export function CreditNoteSheet({
   const [source, setSource] = useState<string | undefined>(sources[0]?.payment.id);
   const [amount, setAmount] = useState(0);
   const [badAmount, setBadAmount] = useState(false);
+  // #5065 (DS §11 п.3): the button is on — a wrong sum: the press leads to the field
+  const form = useRequiredForm();
   const [step, setStep] = useState<"form" | "confirm">("form");
   const [key, setKey] = useState(newRefundKey);
   const [busy, setBusy] = useState(false);
@@ -93,6 +96,7 @@ export function CreditNoteSheet({
       setStep("form");
       setKey(newRefundKey());
       setErr(null);
+      form.clearAll();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -111,8 +115,9 @@ export function CreditNoteSheet({
   const mainLabel = next
     ? t("cn.do.next")
     : way === "apply"
-      ? t("cn.do.apply", { amount: money(valid ? amount : 0), number: invoice?.number ?? "" })
-      : t("cn.do.refund", { amount: money(valid ? amount : 0) });
+      ? (valid ? t("cn.do.apply", { amount: money(amount), number: invoice?.number ?? "" }) : t("cn.way.apply"))
+      : (valid ? t("cn.do.refund", { amount: money(amount) }) : t("mny.refund.title"));
+  const problems = valid ? [] : [{ id: "cn-amount", text: !badAmount && amount > max ? t("cn.above", { max: money(max) }) : t("num.bad.money") }];
 
   const confirm = async () => {
     if (sending.current) return;
@@ -155,6 +160,7 @@ export function CreditNoteSheet({
               onChange={(w) => {
                 setWay(w);
                 setAmount(maxOf(w, target, source));
+                form.clearAll();
                 setErr(null);
               }}
               items={[
@@ -179,6 +185,7 @@ export function CreditNoteSheet({
               onChange={(k) => {
                 setTarget(k);
                 setAmount(maxOf("apply", k, source));
+                form.clearAll();
               }}
               items={[
                 ...targets.map((x) => ({
@@ -199,6 +206,7 @@ export function CreditNoteSheet({
               onChange={(k) => {
                 setSource(k);
                 setAmount(maxOf("refund", target, k));
+                form.clearAll();
               }}
               items={sources.map((x) => ({
                 key: x.payment.id,
@@ -218,8 +226,12 @@ export function CreditNoteSheet({
           {!next ? (
             <Labeled label={t("cn.amount", { max: money(max) })}>
               <MoneyField
+                // #5051: another invoice or payment — the field starts again with its sum, also when it held a wrong text
+                key={`${way}:${target}:${source ?? ""}`}
                 cents={amount}
                 onBad={setBadAmount}
+                place={form.field("cn-amount")}
+                testID="cn-amount"
                 onChange={(c) => {
                   setAmount(c);
                   setKey(newRefundKey());
@@ -227,7 +239,7 @@ export function CreditNoteSheet({
               />
             </Labeled>
           ) : null}
-          {!next && amount > max ? (
+          {!next && amount > max && !form.errors["cn-amount"] ? (
             <View testID="cn-above" style={{ gap: space[1] }}>
               <StatusChip status="warn" label={t("mny.refund.chip.warn")} />
               <T v="caption">{t("cn.above", { max: money(max) })}</T>
@@ -247,7 +259,7 @@ export function CreditNoteSheet({
             </View>
           ) : null}
           <View testID="cn-next">
-            <Button label={mainLabel} full disabled={!valid || !online} onPress={() => setStep("confirm")} />
+            <Button label={mainLabel} full disabled={!online || (next && !valid)} onPress={() => form.submit(problems, () => setStep("confirm"))} />
           </View>
         </View>
       ) : (

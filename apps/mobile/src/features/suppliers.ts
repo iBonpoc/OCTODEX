@@ -2,7 +2,8 @@
  * Suppliers (docs/specs/36-suppliers.md, SUP1): the same rules as the server's CHECKs (migration 20261110000000), who
  * sees them, picking a supplier for a price-list item and the history of an item's cost. Pure (no React).
  */
-import { catalogPrice, costWithoutTax } from "@octo/estimating-engine";
+import { DEFAULT_TAX_PPM, bpsFromPpm, catalogPrice, costWithoutTax } from "@octo/estimating-engine";
+import { finished, parseBpsUpTo } from "@/ui/numberInput";
 import type { CatalogItem, CostHistoryEntry, DB, PaymentTerms, Role, Supplier } from "@/data/types";
 import { orElse, type GuardedUndo } from "@/data/undo";
 
@@ -26,6 +27,9 @@ function text(v: string | undefined, max: number, bad = BAD): string | undefined
   const s = [...v.replace(new RegExp(bad.source, "g"), "").trim()].slice(0, max).join("").trim();
   return s === "" ? undefined : s;
 }
+
+/** #5147: a new supplier's form — the standard purchase tax is already there; cleared, it is «not set» as before */
+export const newSupplier = (id: string): Supplier => ({ id, name: "", active: true, taxBps: bpsFromPpm(DEFAULT_TAX_PPM) });
 
 /** the supplier as the server takes it; null — no name (the save is refused on the screen) */
 export function cleanSupplier(x: Supplier): Supplier | null {
@@ -129,6 +133,18 @@ export function supplierTaxAsk(it: CatalogItem, s: Supplier): SupplierTaxAsk | n
     priceWithoutTax: catalogPrice(it.costCents, tax, markup),
     priceNow: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, markup),
   };
+}
+
+/**
+ * #3325: the purchase tax as typed, by the app's one percent reading (`parseBpsUpTo`, ui/numberInput): empty — not set (undefined, not
+ * 0 %); an unfinished «12,» — 12 %; above 100 %, letters, «1e5», a third decimal (the rate is kept in basis points) — not a rate: the
+ * field says so and the supplier is not saved with another number
+ */
+export function readSupplierTax(typed: string): { ok: true; bps: number | undefined } | { ok: false; over: boolean } {
+  const p = parseBpsUpTo(typed, 10000);
+  if (p.state === "empty") return { ok: true, bps: undefined };
+  const done = finished(typed, (s) => parseBpsUpTo(s, 10000));
+  return done.state === "ok" ? { ok: true, bps: done.value } : { ok: false, over: done.state === "bad" && !!done.over };
 }
 
 /** the items of a supplier whose supplier tax differs from the supplier's own («Применить к N позициям?») */

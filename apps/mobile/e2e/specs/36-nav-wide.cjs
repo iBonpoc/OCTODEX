@@ -4,6 +4,7 @@
  * closes first). Phone: the bottom bar is on inner screens too (rule А, docs/specs/28) with the card's section lit; no «‹».
  */
 const { escOnPage, pressEscUntilClosed } = require("../sheet.cjs");
+const { objSection } = require("../objectScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width >= 820;
@@ -34,6 +35,8 @@ exports.run = async (h) => {
     const parent = p.getByTestId("hdr-back").locator("visible=true");
     h.expect((await parent.count()) === 1 && (await parent.first().getAttribute("aria-label")) === "Назад: Клиенты", "phone: one round «←» back to «Клиенты»");
     h.expect(!/Esc/.test(await h.text()), "phone: no Esc hint");
+    // #5124 п.2: a short section ends with its content — the history is the long one
+    await objSection(p, "client-screen", "log");
     await p.mouse.move(195, 500);
     await p.mouse.wheel(0, 600);
     await p.waitForFunction(() => [...document.querySelectorAll("div")].some((d) => d.scrollTop > 100), null, { timeout: 3000 });

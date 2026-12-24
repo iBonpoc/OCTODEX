@@ -1,10 +1,15 @@
 /** DS §12.11 of the client card (docs/design/client-card.html, BUILD-SPEC §2.4): sections, «Сейчас», tiles, the main step. */
+import { translate } from "../src/i18n/translate";
+import { cashOr } from "../src/features/foreignDeal";
 import { describe, expect, it } from "vitest";
-import type { Estimate, Invoice, Job } from "../src/data/types";
+import type { CreditNote, Estimate, Invoice, Job } from "../src/data/types";
 import {
   clientMainStep,
   clientNextStep,
+  clientDebt,
   clientNowOf,
+  debtSubtitle,
+  remindedWords,
   clientSectionKeys,
   clientSectionOf,
   clientStateOf,
@@ -19,38 +24,32 @@ const est = (id: string, status: Estimate["status"], o: Partial<Estimate> = {}):
   ({ id, status, customerId: "c", propertyId: "p", title: id, totalCents: 100_000, ...o }) as Estimate;
 const job = (id: string, o: Partial<Job> = {}): Job => ({ id, propertyId: "p", title: id, status: "scheduled", amountCents: 100_000, ...o }) as Job;
 const inv = (id: string, o: Partial<Invoice> = {}): Invoice => ({ id, customerId: "c", jobId: "j1", totalCents: 50_000, paidCents: 0, dueDate: "2026-12-01", ...o }) as Invoice;
+const money = (invoices: Invoice[], creditNotes: CreditNote[] = []) => ({ invoices, creditNotes, pendingPayments: [], changeOrders: [] });
 const visit = (id: string, o: Partial<NowVisit> = {}): NowVisit => ({ id, jobId: "j1", start: "2026-11-20T16:30:00Z", durationMin: 240, step: "scheduled", techId: "u1", ...o });
 const none = { jobs: [] as Job[], visits: [] as NowVisit[], invoices: [] as Invoice[], estimates: [] as Estimate[], leads: [], today: "2026-11-20" };
 
-describe("sections: one strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал» (DS §12.12, #2350)", () => {
-  it("the office: Обзор · Работы · Сметы · Счета · Объекты · Журнал; no money yet — no «Счета»", () => {
-    expect(clientSectionKeys("director", true)).toEqual(["overview", "work", "estimates", "money", "visits", "places", "log"]);
-    expect(clientSectionKeys("dispatcher", false)).toEqual(["overview", "work", "estimates", "visits", "places", "log"]);
+describe("sections: «Обзор · Работы · Сметы · Счета · История» (#5105, founder 23.12)", () => {
+  it("the office: five sections; no money yet — no «Счета»", () => {
+    expect(clientSectionKeys("director", true)).toEqual(["overview", "work", "estimates", "money", "log"]);
+    expect(clientSectionKeys("dispatcher", false)).toEqual(["overview", "work", "estimates", "log"]);
   });
-  // #3068 (founder 27.11): the access, the people, the notes and the jobs of a place live in «Объекты» only — so one place shows it
-  it("one place: «Объекты» is there (its gate code, people, notes live only there)", () => {
-    expect(clientSectionKeys("director", true, 1)).toEqual(["overview", "work", "estimates", "money", "visits", "places", "log"]);
-    expect(clientSectionKeys("tech", false, 1)).toEqual(["overview", "work", "places", "log"]);
-  });
-  it("no place: no «Объекты»", () => {
-    expect(clientSectionKeys("director", true, 0)).toEqual(["overview", "work", "estimates", "money", "visits", "log"]);
-    expect(clientSectionKeys("tech", false, 0)).toEqual(["overview", "work", "log"]);
-  });
-  it("the tech never sees «Счета» nor «Сметы»", () => {
+  it("the tech: «Обзор · Выезды · История» — never «Счета» nor «Сметы»", () => {
+    expect(clientSectionKeys("tech", false)).toEqual(["overview", "work", "log"]);
     expect(clientSectionKeys("tech", true)).not.toContain("money");
-    expect(clientSectionKeys("tech", true)).not.toContain("estimates");
   });
-  it("an old address opens the section that holds it now", () => {
+  it("an old address opens the section that holds it now: nothing of the 7 sections is lost", () => {
     expect(clientSectionOf("estimates")).toBe("estimates");
     expect(clientSectionOf("jobs")).toBe("work");
+    expect(clientSectionOf("visits")).toBe("work");
     expect(clientSectionOf("invoices")).toBe("money");
-    expect(clientSectionOf("properties")).toBe("places");
+    expect(clientSectionOf("places")).toBe("overview");
+    expect(clientSectionOf("properties")).toBe("overview");
     expect(clientSectionOf("notes")).toBe("log");
     expect(clientSectionOf("people")).toBe("overview");
     expect(clientSectionOf(undefined)).toBe("overview");
   });
-  it("every section of today opens itself — «Выезды» is not folded into «Работы» (#3060 п.3: the chip «Выезды» opened «Работы»)", () => {
-    for (const k of clientSectionKeys("director", true, 2)) expect(clientSectionOf(k)).toBe(k);
+  it("every section of today opens itself", () => {
+    for (const k of clientSectionKeys("director", true)) expect(clientSectionOf(k)).toBe(k);
   });
 });
 
@@ -59,29 +58,30 @@ describe("the «Сейчас» card's three figures (DS §12.12: Смета · �
     const j = job("j1", { amountCents: 342_000 });
     const paid = inv("dep", { totalCents: 34_200, paidCents: 34_200 });
     const voided = inv("v", { totalCents: 99_000, paidCents: 99_000, status: "void" } as Partial<Invoice>);
-    expect(jobFigures(j, [paid, voided, inv("other", { jobId: "j2", paidCents: 50_000 })])).toEqual({ contract: 342_000, paid: 34_200, remaining: 307_800, credited: 0 });
+    expect(jobFigures(j, money([paid, voided, inv("other", { jobId: "j2", paidCents: 50_000 })]))).toEqual({ contract: 342_000, paid: 34_200, credit: 0, remaining: 307_800, coming: 0 });
   });
-  it("a job without a sum has no figures", () => expect(jobFigures(job("j1", { amountCents: 0 }), [])).toBeNull());
+  it("a job without a sum has no figures", () => expect(jobFigures(job("j1", { amountCents: 0 }), money([]))).toBeNull());
   it("#3867 (С19.g, code review К1 Б2): a credit of a credit note pays an invoice but is no money — «Оплачено» is money only", () => {
     // the job $1,080.00 took −$500.00: the sum $580.00; the progress $300.00 paid by the credit note, the final $780.00 by money
     const j = job("j1", { amountCents: 58_000 });
     const pr = inv("pr", { kind: "progress", totalCents: 30_000, paidCents: 30_000, creditedCents: 30_000 });
     const fin = inv("fin", { kind: "final", totalCents: 78_000, paidCents: 78_000 });
-    const f = jobFigures(j, [pr, fin])!;
-    expect(f.paid).toBe(78_000);
-    expect(f.credited).toBe(30_000);
-    expect(wholeFigures(f).remaining).toBe(0);
+    // #5093: $300.00 of the $500.00 note paid the progress, $200.00 is still the client's: the credit −$200.00, nothing left to collect
+    const note = { id: "n", jobId: "j1", amountCents: 50_000, appliedCents: 30_000, refundedCents: 0 } as CreditNote;
+    const f = jobFigures(j, money([pr, fin], [note]))!;
+    expect(f).toEqual({ contract: 58_000, paid: 78_000, credit: -20_000, remaining: 0, coming: 0 });
+    expect(wholeFigures(f)).toEqual({ contract: 58_000, paid: 78_000, credit: -20_000, remaining: 0, exact: false });
   });
 });
 
 describe("«Ещё выставить»", () => {
   it("the contract left to bill of every approved estimate's job", () => {
     const jobs = [job("j1", { estimateId: "e1" }), job("j2", { estimateId: "e2", amountCents: 24_000 })];
-    expect(clientToBill([est("e1", "approved"), est("e2", "approved")], jobs, [inv("i1", { totalCents: 34_200 })])).toBe(65_800 + 24_000);
+    expect(clientToBill([est("e1", "approved"), est("e2", "approved")], jobs, [inv("i1", { totalCents: 34_200 })], [])).toBe(65_800 + 24_000);
   });
   it("a draft or a cancelled job bills nothing", () => {
-    expect(clientToBill([est("e1", "draft")], [job("j1", { estimateId: "e1" })], [])).toBe(0);
-    expect(clientToBill([est("e1", "approved")], [job("j1", { estimateId: "e1", cancelledAt: "2026-11-01" })], [])).toBe(0);
+    expect(clientToBill([est("e1", "draft")], [job("j1", { estimateId: "e1" })], [], [])).toBe(0);
+    expect(clientToBill([est("e1", "approved")], [job("j1", { estimateId: "e1", cancelledAt: "2026-11-01" })], [], [])).toBe(0);
   });
 });
 
@@ -95,12 +95,57 @@ describe("«Сейчас»", () => {
     expect(clientNowOf({ ...none, jobs: [job("j1")], visits: [visit("v1")] })?.kind).toBe("scheduled");
     expect(clientNowOf({ ...none, estimates: [est("e1", "sent")] })?.kind).toBe("waiting");
   });
-  it("an invoice not due yet is not «просрочен»; a visit in the past is not «следующий»", () => {
-    expect(clientNowOf({ ...none, invoices: [inv("i", { dueDate: "2026-12-01" })] })).toBeNull();
+  it("#3400: an invoice not due yet is «не оплачен», never «всё спокойно»; a job ahead and an estimate waiting stand before it", () => {
+    const due = inv("i", { dueDate: "2026-12-01" });
+    expect(clientNowOf({ ...none, invoices: [due] })).toMatchObject({ kind: "unpaid", owesCents: 50_000 });
+    expect(clientNowOf({ ...none, invoices: [due], estimates: [est("e1", "draft")] })?.kind).toBe("unpaid");
+    expect(clientNowOf({ ...none, invoices: [due], estimates: [est("e1", "sent")] })?.kind).toBe("waiting");
+    expect(clientNowOf({ ...none, invoices: [due], jobs: [job("j1")], visits: [visit("v1")] })?.kind).toBe("scheduled");
+    expect(clientNowOf({ ...none, invoices: [inv("p", { dueDate: "2026-12-01", paidCents: 50_000 })] })).toBeNull();
+    expect(clientNowOf({ ...none, invoices: [inv("v", { dueDate: "2026-12-01", status: "void" })] })).toBeNull();
+  });
+  it("#3400: a part paid — what is left", () => {
+    expect(clientNowOf({ ...none, invoices: [inv("p", { dueDate: "2026-12-01", paidCents: 20_000 })] })).toMatchObject({ kind: "unpaid", owesCents: 30_000 });
+  });
+  it("#3400: several invoices — the overdue one first, one with no date last; «Долг» holds the others and the total of all", () => {
+    const list = [inv("none", { dueDate: undefined as never }), inv("later", { dueDate: "2026-12-01" }), inv("late", { dueDate: "2026-11-01", paidCents: 10_000 })];
+    expect(clientNowOf({ ...none, invoices: list })).toMatchObject({ kind: "overdue", invoice: { id: "late" }, owesCents: 40_000 });
+    const d = clientDebt(list, "late", () => false)!;
+    expect(d.rows.map((x) => x.invoice.id)).toEqual(["later", "none"]);
+    expect(d.totalCents).toBe(140_000);
+    expect(d.totalHidden).toBe(false);
+  });
+  it("#3400: one unpaid invoice, held by «Сейчас» — no «Долг» group", () => {
+    expect(clientDebt([inv("i")], "i", () => false)).toBeNull();
+    expect(clientDebt([inv("i")], undefined, () => false)?.rows).toHaveLength(1);
+  });
+  it("#3400: a salesman's foreign deal — «—» for its row and for the total", () => {
+    const d = clientDebt([inv("own"), inv("other", { jobId: "jx" })], undefined, (i) => i.jobId === "jx")!;
+    expect(d.rows.map((x) => cashOr(x.hidden, x.owesCents, String))).toContain("—");
+    expect(cashOr(d.totalHidden, d.totalCents, String)).toBe("—");
+  });
+  it("a visit in the past is not «следующий»", () => {
     expect(clientNowOf({ ...none, jobs: [job("j1")], visits: [visit("v1", { start: "2026-11-01T16:00:00Z" })] })).toBeNull();
   });
   it("a new lead when there is nothing else", () => {
     expect(clientNowOf({ ...none, leads: [{ id: "l1", status: "new", receivedAt: "2026-11-20T10:00:00Z", service: "Paint" }] })?.kind).toBe("lead");
+  });
+});
+
+describe("#5053 the debt tail", () => {
+  it("«напоминали N дн назад»: today and yesterday in words, a clock ahead is today", () => {
+    expect(remindedWords(0)).toEqual({ key: "c5053.remindedToday" });
+    expect(remindedWords(-1)).toEqual({ key: "c5053.remindedToday" });
+    expect(remindedWords(1)).toEqual({ key: "c5053.remindedOne" });
+    expect(remindedWords(5)).toEqual({ key: "card.hint.lastReminder", params: { n: 5 } });
+  });
+  it("«Долг»: the default «Остаток по работе» is left out when the job is named; other titles stay", () => {
+    const t = (k: string) => k;
+    const std = translate("en", "inv.kind.final");
+    expect(debtSubtitle({ kind: "final", title: std }, "Interior painting", t)).toBe("Interior painting");
+    expect(debtSubtitle({ kind: "final", title: std }, undefined, t)).toBe("inv.kind.final");
+    expect(debtSubtitle({ kind: "final", title: "Back porch" }, "Interior painting", t)).toBe("Back porch · Interior painting");
+    expect(debtSubtitle({ kind: "deposit", title: translate("en", "inv.kind.deposit") }, "Interior painting", t)).toBe("inv.kind.deposit · Interior painting");
   });
 });
 
@@ -123,7 +168,7 @@ describe("tiles 2×2", () => {
 });
 
 describe("the one main step", () => {
-  const base = { estimates: [] as Estimate[], jobs: [] as Job[], invoices: [] as Invoice[], role: "director" as const, newEstimateHref: "/estimate/new?customerId=c" };
+  const base = { estimates: [] as Estimate[], jobs: [] as Job[], invoices: [] as Invoice[], creditNotes: [], role: "director" as const, newEstimateHref: "/estimate/new?customerId=c" };
   it("archive → «Вернуть в активные»; do not service → none", () => {
     expect(clientMainStep({ role: "director", state: "archived", step: clientNextStep(base), now: null })).toEqual({ kind: "restore" });
     expect(clientMainStep({ role: "director", state: "noService", step: null, now: null })).toBeNull();

@@ -18,19 +18,19 @@ export interface HelpEntry {
 
 /** реестр «?»: id → текст и ссылка. Тексты — те же ключи, что были у экранов (смены текстов этим шагом нет) */
 export const HELP = {
-  jobs: { body: "jobs.help" },
-  team: { body: "team.help" },
-  money: { body: "help.money" },
-  catalog: { body: "cat.help" },
-  purchaseOrders: { body: "po.help" },
-  suppliers: { body: "sup.help" },
-  reports: { body: "rpt.help" },
-  company: { body: "co.help" },
-  companyPayments: { body: "opay.help" },
+  jobs: { body: "jobs.help", to: { href: "/plan", label: "helpscr.to.plan" } },
+  team: { body: "team.help", to: { href: "/plan", label: "helpscr.to.plan" } },
+  money: { body: "help.money", to: { href: "/invoice", label: "helpscr.to.invoices" } },
+  catalog: { body: "cat.help", to: { href: "/company/documents", label: "helpscr.to.markup" } },
+  purchaseOrders: { body: "po.help", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  suppliers: { body: "sup.help", to: { href: "/catalog", label: "helpscr.to.catalog" } },
+  reports: { body: "rpt.help", to: { href: "/invoice", label: "helpscr.to.invoices" } },
+  company: { body: "co.help", to: { href: "/company/profile", label: "helpscr.to.companyProfile" } },
+  companyPayments: { body: "opay.help", to: { href: "/payments", label: "helpscr.to.payments" } },
   estimateSignature: { body: "est.sig.help" },
-  triage: { body: "help.triage" },
-  calls: { body: "help.calls" },
-  messages: { body: "help.messages" },
+  triage: { body: "help.triage", to: { href: "/plan", label: "helpscr.to.plan" } },
+  calls: { body: "help.calls", to: { href: "/messages", label: "helpscr.to.messages" } },
+  messages: { body: "help.messages", to: { href: "/calls", label: "helpscr.to.calls" } },
   // blocks of a screen (#4987: «Сметы и оплата», «?» у заголовка блока — `HelpTitle` / `MarkupTitle lead`)
   coNewEstimates: { body: "co.help.newEstimates" },
   coPayment: { body: "co.help.payment", to: { href: "/invoice", label: "co.help.toInvoices" } },
@@ -58,6 +58,7 @@ export const HELP = {
   moneyEstimates: { body: "helpscr.moneyEstimates", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   moneyInvoices: { body: "helpscr.moneyInvoices", to: { href: "/payments", label: "helpscr.to.payments" } },
   moneyPayments: { body: "helpscr.moneyPayments", to: { href: "/invoice", label: "helpscr.to.invoices" } },
+  expense: { body: "helpscr.expense", to: { href: "/money", label: "helpscr.to.expenses" } },
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
 } as const satisfies Record<string, HelpEntry>;
 
@@ -96,6 +97,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "(tabs)/plan.tsx": { ids: ["plan"] },
   "estimate/[id].tsx": { ids: ["estimate"], at: ["src/features/EstimateCard.tsx"] },
   "job/[id].tsx": { ids: ["job"] },
+  "expense/[id].tsx": { ids: ["expense"] },
   "visit/[id].tsx": { ids: ["visit"] },
   "estimates.tsx": { ids: ["moneyEstimates"] },
   "invoice/index.tsx": { ids: ["moneyInvoices"] },

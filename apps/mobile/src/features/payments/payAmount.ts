@@ -1,10 +1,10 @@
 /**
  * «Принять оплату» — the amount (#2217, DS §12.12 «Шторка»): the rules of the sheet's sum, pure (test/payAmount.test.ts).
  * The sum is typed on the system number keyboard (decimal-pad: no keyboard of our own), shown large in tabular figures, and set in
- * one tap by the quick amounts «Весь остаток · Половина · Задаток». Every figure goes through the engine (rule 8): parsing, the half,
- * the cap at the balance, the US format.
+ * one tap by the quick amounts «Весь остаток · Половина · Задаток». Every figure goes through the engine (rule 8): the half,
+ * the cap at the balance, the US format; the typed text is read by the field itself (`MoneyField`, ui/numberInput).
  */
-import { acceptPayment, fmtUsd, parseMoneyToCents, progressAmount } from "@octo/estimating-engine";
+import { acceptPayment, fmtUsd, progressAmount } from "@octo/estimating-engine";
 
 export type QuickKey = "all" | "half" | "deposit";
 export type QuickAmount = { key: QuickKey; cents: number };
@@ -26,9 +26,6 @@ export function quickAmounts(balanceCents: number, depositCents?: number): Quick
 
 /** which quick amount the typed sum is (its button is shown chosen), if any */
 export const quickChosen = (amountCents: number, quick: readonly QuickAmount[]): QuickKey | undefined => quick.find((q) => q.cents === amountCents)?.key;
-
-/** what was typed, in cents, by the engine: «1,840.5» → 184050, «$12» → 1200; nothing typed → 0; not a sum → null (the field says so) */
-export const typedCents = (text: string): number | null => (text.trim() === "" ? 0 : parseMoneyToCents(text));
 
 /** what is recorded: never above the balance (the engine's acceptPayment), never below 0 */
 export const recordedCents = (amountCents: number, balanceCents: number): number => acceptPayment({ totalCents: balanceCents, paidCents: 0 }, amountCents);

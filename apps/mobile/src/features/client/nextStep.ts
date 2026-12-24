@@ -6,12 +6,15 @@
  * the job's contract statement, the invoice's «Принять оплату»); no business rule is changed here.
  * Tested in test/clientNextStep.test.ts.
  */
+import type { DictKey } from "@/i18n";
+import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
-import type { Estimate, Invoice, Job, Role } from "@/data/types";
+import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, contractToInvoiceCents, isContractKind, restInvoiceKind } from "@/features/contractKind";
+import { contractInvoices, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
+import { creditLeft } from "@/features/payments/creditNote";
 
 export type NextStep =
   | { kind: "pay"; invoice: Invoice; owesCents: number; href: string }
@@ -24,6 +27,8 @@ export interface NextStepInput {
   jobs: Job[];
   /** the client's invoices the role sees (the tech — none) */
   invoices: Invoice[];
+  /** #5074: the credit notes bill a job back — what is left to bill counts them (the jobs' own are picked by the rule) */
+  creditNotes: CreditNote[] | undefined;
   role: Role;
   /** «Новая смета» of this client's «＋» (role, «do not service»): its address, or none */
   newEstimateHref?: string;
@@ -38,23 +43,24 @@ const live = (i: Invoice) => i.status !== "void";
  * invoices (deposit / progress / final, an older final with no kind) are «выставлено» and «оплачено» of the contract; a
  * standalone or recurring invoice is extra work and never lowers what is left. `toInvoice` is `contractToInvoiceCents`
  * itself and `restKind` is `restInvoiceKind` — the same answers as the job screen's «Счёт на остаток». One function for the
- * client card (the next step, «Ещё выставить», the three figures) and the «Договор» block (ContractStatement).
+ * client card (the next step, «Ещё выставить») and the «Договор» block (ContractStatement). #5074: `creditNotes` is asked of every
+ * caller (the job's own are picked here): without them the rest is told too low. `more` (the db) — for who shows the money, not only
+ * what is left to bill: a minus approved offline whose credit note is on its way (#5093).
  */
-export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Invoice[]) {
-  const d = { invoices: invoices.filter(live) };
-  return { ...contractStatement(job.amountCents, contractInvoices(d, job.id)), toInvoice: contractToInvoiceCents(d, job), restKind: restInvoiceKind(d, job.id) };
+export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Invoice[], creditNotes: CreditNote[] | undefined, more: Pick<JobMoneyDb, "pendingPayments" | "changeOrders"> = {}) {
+  const d = { invoices: invoices.filter(live), creditNotes };
+  const st = contractStatement(job.amountCents, contractInvoices(d, job.id));
+  const toInvoice = contractToInvoiceCents(d, job);
+  // «Оплачено» (money only), «Кредит» and «Осталось получить» — by the one rule (#5093, #5074)
+  const { paid, credit, remaining } = jobMoney({ ...d, pendingPayments: more.pendingPayments, changeOrders: more.changeOrders }, job);
+  return { ...st, paid, credit, toInvoice, remaining, restKind: restInvoiceKind(d, job.id) };
 }
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");
 
-export function clientNextStep({ estimates, jobs, invoices, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
+export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
   // 1) money waits: the invoice due first (the overdue ones are the earliest) that this role can take a payment of
-  const unpaid = invoices
-    .filter(live)
-    .map((invoice) => ({ invoice, owesCents: invoiceBalance(invoice).owesCents }))
-    .filter((x) => x.owesCents > 0)
-    .filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId }) !== "none")
-    .sort((a, b) => (a.invoice.dueDate ?? "").localeCompare(b.invoice.dueDate ?? ""));
+  const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId }) !== "none");
   if (unpaid[0]) return { kind: "pay", ...unpaid[0], href: `/invoice/${unpaid[0].invoice.id}` };
 
   // 2) a signed contract with something left to bill: the job's statement has «Выставить остаток» (ContractStatement)
@@ -62,7 +68,7 @@ export function clientNextStep({ estimates, jobs, invoices, role, newEstimateHre
     for (const estimate of estimates.filter((e) => e.status === "approved").sort(newest)) {
       const job = jobs.find((j) => j.estimateId === estimate.id && !j.cancelledAt);
       if (!job || job.amountCents <= 0) continue;
-      const toInvoiceCents = jobStatement(job, invoices).toInvoice;
+      const toInvoiceCents = jobStatement(job, invoices, creditNotes).toInvoice;
       if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, href: `/job/${job.id}` };
     }
   }
@@ -95,95 +101,97 @@ export function clientCurrent(step: NextStep | null, estimates: Estimate[], jobs
 /* ---------- DS §12.11 (client-card.html, BUILD-SPEC §2.4): the five sections, «Сейчас», the tiles, the main step ---------- */
 
 /**
- * The client's sections (DS §12.12 «Клиент», #2350): Обзор · Работы · Сметы · Счета · Объекты · Журнал — one strip that scrolls
- * sideways. Contacts live in the header's «⌄» panel. «Сметы» and «Счета» are their own sections (DS), not chips inside «Работы».
+ * The client's sections (#5105, founder 23.12: one template for the six cards): Обзор · Работы · Сметы · Счета · История — five, one
+ * strip. «Выезды» are inside «Работы» (and the nearest in «Обзор»), «Объекты» are «Адреса» of «Обзор», «Журнал» is «История».
  */
-export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "visits" | "places" | "log";
+export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "log";
 
 /**
- * The sections a role sees: the tech — Обзор · Выезды · (Объекты) · Журнал (no money, no estimates, canSeeClientMoney); the office and
- * sales — Обзор · Работы · Сметы · (Счета, once there is money: an invoice, a payment, an advance or something left to bill) ·
- * Выезды · (Объекты) · Журнал. «Объекты» from ONE place (#3068, founder 27.11: «заходить в объекты и видеть объект 1, объект 2…»):
- * the access, the people, the notes and the jobs of a place live there and nowhere else, so a client with one place keeps them
- * (crm-review: one address only → no gate code anywhere); no place — no section.
+ * The sections a role sees: the tech — Обзор · Выезды · История (no money, no estimates, canSeeClientMoney); the office and sales —
+ * Обзор · Работы · Сметы · (Счета, once there is money: an invoice, a payment, an advance or something left to bill) · История.
  */
-export function clientSectionKeys(role: Role, hasMoney: boolean, placeCount = 1): ClientSectionKey[] {
-  const places: ClientSectionKey[] = placeCount > 0 ? ["places"] : [];
-  if (role === "tech") return ["overview", "work", ...places, "log"];
-  // #2363 q76 (founder 21.11: «А, Выезды»): the office sees the client's visits as their own section after «Счета» (DS §12.12 макет 3)
-  return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "visits", ...places, "log"];
+export function clientSectionKeys(role: Role, hasMoney: boolean): ClientSectionKey[] {
+  if (role === "tech") return ["overview", "work", "log"];
+  return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "log"];
 }
 
-/** An address of before (`?tab=` / `?s=` of the 11 sections) opens the section that holds it now. */
+/** An address of before (`?tab=` / `?s=` of the 11 and of the 7 sections) opens the section that holds it now. */
 export function clientSectionOf(v: unknown): ClientSectionKey {
   switch (v) {
     case "work":
     case "jobs":
     case "leads":
-      return "work";
-    // #2363 q76 made «Выезды» its own section: an address `?tab=visits` is that section, not «Работы» (#3060 п.3 — the chip opened «Работы»)
     case "visits":
-      return "visits";
+      return "work";
     case "estimates":
       return "estimates";
     case "money":
     case "invoices":
     case "billing":
       return "money";
-    case "places":
-    case "properties":
-      return "places";
     case "log":
     case "history":
     case "notes":
     case "tasks":
     case "files":
       return "log";
+    // «places», «properties» — «Адреса» of the overview
     default:
       return "overview";
   }
 }
 
 /**
- * «Тройка цифр» of the «Сейчас» card (DS §12.12 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»): the job's contract, what
- * is paid on it and what is left — by the engine's contract statement (rule 8) over the contract's own invoices (#2486: a
- * standalone or recurring one is outside it), the void invoices left out. A job without a sum — none.
+ * «Тройка цифр» of the job's head and the «Сейчас» card (DS §12.12 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»), with
+ * the credit when there is one: the same rule as the statement (`jobMoney`, #5093). A job without a sum — none. The db is asked
+ * whole: without the credit notes or the payments on their way what is left is told too low.
  */
-export function jobFigures(job: Job, invoices: Invoice[]): { contract: number; paid: number; remaining: number; credited: number } | null {
-  if (job.amountCents <= 0) return null;
-  const st = jobStatement(job, invoices);
-  // #3867 (spec 82 §15.5, code review К1 Б2): a credit of a credit note pays an invoice but is no money — «Оплачено» is money
-  // only; what is still owed counts the credit as paid (the statement's `remaining`)
-  const credited = sumCents(
-    invoices.filter((i) => i.jobId === job.id && isContractKind(i.kind) && i.status !== "void").map((i) => Math.min(i.creditedCents ?? 0, Math.min(i.paidCents, i.totalCents))),
-  );
-  return { contract: st.contract, paid: st.paid - credited, remaining: st.remaining, credited };
+export function jobFigures(job: Job, d: Pick<DB, "invoices" | "creditNotes" | "pendingPayments" | "changeOrders">): JobMoney | null {
+  return job.amountCents > 0 ? jobMoney(d, job) : null;
 }
 
 /**
- * The trio as an overview shows it — whole dollars (#3029), adding up (#3631): «Смета» and «Оплачено» rounded half up by the engine
- * (rule 8), «Остаток» the difference of the two shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar
- * left keeps its own cents (never «$0» while something is owed). Only the showing: the statement itself stays in exact cents.
+ * #5093: what the client is owed by the job's credit notes — the open ones and those on their way (a minus approved offline). `next` — the
+ * office chose «в следующий счёт» for all of them: nothing to decide any more. One answer for the job's head, its statement, the client card.
  */
-export function wholeFigures(f: { contract: number; paid: number; remaining: number; credited?: number }): { contract: number; paid: number; remaining: number } {
-  const whole = (c: number) => (Math.abs(c) < 100 ? c : dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber());
+export function owedByJob(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): { cents: number; word: DictKey } {
+  const { noteCents, appliedCents } = missingCredit(d, job);
+  const coming = sumCents([noteCents, -appliedCents]);
+  const open = (d.creditNotes ?? []).filter((n) => n.jobId === job.id && n.status === "open");
+  return { cents: sumCents([coming, ...open.map(creditLeft)]), word: coming === 0 && open.length > 0 && open.every((n) => n.autoCredit) ? "c5093.next" : "cn.owedToClient" };
+}
+
+/**
+ * The figures as an overview shows them — whole dollars (#3029), adding up (#3631): each rounded half up by the engine (rule 8),
+ * «Остаток» the difference of the shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar left keeps its
+ * own cents (never «$0» while something is owed). With a credit (#5093) the rounding of three sums may eat the rest or the credit
+ * itself: then `exact` — all four to the cent. Only the showing: the statement itself stays in exact cents.
+ */
+export function wholeFigures(f: { contract: number; paid: number; remaining: number; credit?: number }): { contract: number; paid: number; credit: number; remaining: number; exact: boolean } {
+  const round = (c: number) => dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber();
+  const credit = f.credit ?? 0;
+  if (credit !== 0) {
+    const w = { contract: round(f.contract), paid: round(f.paid), credit: round(credit) };
+    const remaining = sumCents([w.contract, -w.paid, -w.credit]);
+    const kept = w.credit !== 0 && (w.paid === 0) === (f.paid === 0) && (f.remaining === 0 ? remaining === 0 : f.remaining >= 100 && remaining > 0);
+    return kept ? { ...w, remaining, exact: false } : { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
+  }
+  const whole = (c: number) => (Math.abs(c) < 100 ? c : round(c));
   const contract = whole(f.contract);
   const paid = whole(f.paid);
-  // a credit (#3867) settles part of the contract with no money: what is left is less by it
-  const remaining = f.remaining < 100 ? f.remaining : Math.max(0, contract - paid - whole(f.credited ?? 0));
-  return { contract, paid, remaining };
+  return { contract, paid, credit: 0, remaining: f.remaining < 100 ? f.remaining : Math.max(0, contract - paid), exact: false };
 }
 
 /**
  * «Ещё выставить» (client-card.html «Что надо решить» п.3): of every live job made from an approved estimate — what its contract
  * statement still has to bill. Computed by the one rule (`jobStatement` → `contractToInvoiceCents`), nothing new in the model.
  */
-export function clientToBill(estimates: Estimate[], jobs: Job[], invoices: Invoice[]): number {
+export function clientToBill(estimates: Estimate[], jobs: Job[], invoices: Invoice[], creditNotes: CreditNote[] | undefined): number {
   let cents = 0;
   for (const e of estimates.filter((x) => x.status === "approved")) {
     const job = jobs.find((j) => j.estimateId === e.id && !j.cancelledAt);
     if (!job || job.amountCents <= 0) continue;
-    cents += jobStatement(job, invoices).toInvoice;
+    cents += jobStatement(job, invoices, creditNotes).toInvoice;
   }
   return cents;
 }
@@ -203,13 +211,14 @@ export interface NowVisit {
 /**
  * «Сейчас» — the one line in a frame (client-card.html (а), §6): what is with the client this minute. The order: a job going on
  * (a visit on site / working) → an overdue invoice → a job scheduled (its next visit) → an estimate waiting for the client →
- * a draft → a new lead → nothing. Archive and «do not service» have their own plate instead.
+ * an invoice not paid yet (#3400: a debt is never «all calm») → a draft → a new lead → nothing. Archive and «do not service» have their own plate instead.
  */
 export type ClientNow =
   | { kind: "working"; job: Job; visit: NowVisit }
   | { kind: "overdue"; invoice: Invoice; owesCents: number }
   | { kind: "scheduled"; job: Job; visit: NowVisit }
   | { kind: "waiting"; estimate: Estimate }
+  | { kind: "unpaid"; invoice: Invoice; owesCents: number }
   | { kind: "draft"; estimate: Estimate }
   | { kind: "lead"; lead: { id: string; service?: string; receivedAt: string; source?: string } }
   | null;
@@ -225,6 +234,40 @@ export interface ClientNowInput {
   today: string;
 }
 
+/** #5105: where «Маршрут» leads — one address: that one; several: the nearest visit's one, else «ask» */
+export function routeTargetOf<T extends { id: string }>(properties: T[], visitPropertyId: string | undefined): T | "ask" | undefined {
+  if (properties.length < 2) return properties[0];
+  return properties.find((p) => p.id === visitPropertyId) ?? "ask";
+}
+
+/** #5105: the one job every unpaid invoice is of — «К оплате» names it and opens it; several jobs or none — no name */
+export function dueJobOf(invoices: { jobId?: string }[]): string | undefined {
+  const first = invoices[0]?.jobId;
+  return first && invoices.every((i) => i.jobId === first) ? first : undefined;
+}
+
+/** the invoices still owed (void left out), the earliest due first (so the overdue ones), one with no due date last; the balance is
+ *  the engine's (`invoiceBalance`, rule 8) */
+export function unpaidInvoices(invoices: Invoice[]): { invoice: Invoice; owesCents: number }[] {
+  return invoices
+    .filter(live)
+    .map((invoice) => ({ invoice, owesCents: invoiceBalance(invoice).owesCents }))
+    .filter((x) => x.owesCents > 0)
+    .sort((a, b) => (a.invoice.dueDate || "9999").localeCompare(b.invoice.dueDate || "9999"));
+}
+
+/**
+ * The «Долг» group of «Обзор» (#3400): the unpaid invoices but the one the «Сейчас» card already holds (`heldId`), and the total of
+ * ALL the unpaid ones (the engine's sum). Nothing besides the card's — null. `foreign` — a deal whose sums this person does not see:
+ * its row and the total say «—».
+ */
+export function clientDebt(invoices: Invoice[], heldId: string | undefined, foreign: (i: Invoice) => boolean) {
+  const unpaid = unpaidInvoices(invoices);
+  const rows = unpaid.filter((x) => x.invoice.id !== heldId).map((x) => ({ ...x, hidden: foreign(x.invoice) }));
+  if (!rows.length) return null;
+  return { rows, totalCents: sumCents(unpaid.map((x) => x.owesCents)), totalHidden: unpaid.some((x) => foreign(x.invoice)) };
+}
+
 const openStep = (v: NowVisit) => !v.closed && v.step !== "paid" && v.step !== "done";
 
 export function clientNowOf({ jobs, visits, invoices, estimates, leads, today }: ClientNowInput): ClientNow {
@@ -232,16 +275,14 @@ export function clientNowOf({ jobs, visits, invoices, estimates, leads, today }:
   const jobOf = (v: NowVisit) => live.find((j) => j.id === v.jobId);
   const going = visits.filter((v) => openStep(v) && ["en_route", "on_site", "working"].includes(v.step) && jobOf(v)).sort((a, b) => a.start.localeCompare(b.start))[0];
   if (going) return { kind: "working", job: jobOf(going)!, visit: going };
-  const overdue = invoices
-    .filter((i) => i.status !== "void" && !!i.dueDate && i.dueDate < today)
-    .map((invoice) => ({ invoice, owesCents: invoiceBalance(invoice).owesCents }))
-    .filter((x) => x.owesCents > 0)
-    .sort((a, b) => (a.invoice.dueDate ?? "").localeCompare(b.invoice.dueDate ?? ""))[0];
+  const unpaid = unpaidInvoices(invoices);
+  const overdue = unpaid.find((x) => !!x.invoice.dueDate && x.invoice.dueDate < today);
   if (overdue) return { kind: "overdue", ...overdue };
   const next = visits.filter((v) => openStep(v) && v.step === "scheduled" && jobOf(v) && v.start.slice(0, 10) >= today).sort((a, b) => a.start.localeCompare(b.start))[0];
   if (next) return { kind: "scheduled", job: jobOf(next)!, visit: next };
   const waiting = estimates.filter((e) => e.status === "sent" || e.status === "awaiting_countersign").sort(newest)[0];
   if (waiting) return { kind: "waiting", estimate: waiting };
+  if (unpaid[0]) return { kind: "unpaid", ...unpaid[0] };
   const draft = estimates.filter((e) => e.status === "draft").sort(newest)[0];
   if (draft) return { kind: "draft", estimate: draft };
   const lead = leads.filter((l) => l.status === "new" || l.status === "replied" || l.status === "booked").sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
@@ -330,6 +371,23 @@ export const tripGo = (v: { step: string }, dayOffset: number): boolean => dayOf
 
 /** the debt hint over the bar (#4863 design): the news is the sign («Просрочен N дн») in its tone, the last reminder the quiet rest */
 export function payHintOf(sign: { key: string; params?: Record<string, string | number>; tone: string } | undefined, reminderDaysAgo: number | undefined) {
-  if (!sign) return undefined;
-  return { sign, ...(reminderDaysAgo != null ? { reminderDaysAgo: Math.max(0, reminderDaysAgo) } : {}), tone: sign.tone as "warn" | "bad" };
+  const days = reminderDaysAgo != null ? { reminderDaysAgo: Math.max(0, reminderDaysAgo) } : {};
+  // #2876 (from #5053): not overdue yet and already reminded — the reminder is still said, or the client is reminded twice
+  if (!sign) return reminderDaysAgo != null ? { sign: undefined, ...days, tone: "info" as const } : undefined;
+  return { sign, ...days, tone: sign.tone as "warn" | "bad" };
+}
+
+/** «напоминали N дн назад» (#5053): the days from the last reminder's company day to today; 0 and 1 are words */
+export function remindedWords(daysAgo: number) {
+  if (daysAgo <= 0) return { key: "c5053.remindedToday" as const };
+  if (daysAgo === 1) return { key: "c5053.remindedOne" as const };
+  return { key: "card.hint.lastReminder" as const, params: { n: daysAgo } };
+}
+
+/** the line under a row of «Долг» (#5053): the invoice's name and its job; the plain «Остаток по работе» says nothing next to the
+ *  job's name and cut it off on a phone */
+export function debtSubtitle(inv: Pick<Invoice, "kind" | "title">, jobTitle: string | undefined, t: (k: DictKey) => string): string {
+  const name = inv.title ? invoiceTitle(inv, t) : undefined;
+  const plain = inv.kind !== "deposit" && inv.kind !== "progress" && name === t("inv.kind.final");
+  return [plain && jobTitle ? undefined : name, jobTitle].filter(Boolean).join(" · ");
 }

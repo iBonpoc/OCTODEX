@@ -2,7 +2,7 @@
  * People of clients (and, from wave L2, of leads): one shape for both (docs/specs/04 §3.2, agreed with the leads chat).
  * Pure functions — tested in test/people.test.ts.
  */
-import type { Customer, DB, Lead, Person, PersonRole, PhoneLabel } from "./types";
+import type { Customer, DB, Estimate, Invoice, Lead, Person, PersonRole, PhoneLabel } from "./types";
 import { DOC_LANGS, type DocLang } from "@/i18n/translate";
 
 type Row = Record<string, unknown>;
@@ -99,14 +99,71 @@ export function mergePeople(into: Person[], add: Person[]): Person[] {
 
 /**
  * The language of what goes to a client (founder's rule 05.11.2026, docs/specs/07 §2.1): the person's own → the client's
- * (its main person) → the lead's → the company's default → English. Never the app's language.
+ * (its main person) → the lead's → the company's default → English. Never the app's language. One rule with the server's
+ * app.doc_language (#5062):
+ * - `sentAt` — when this document went to the client (absent: not yet, or a new message): a language taken from a request
+ *   later than that is not this document's;
+ * - «как у компании» put back by hand ends the search: a lead's language does not come back through its estimate.
  */
-export function docLanguageFor(db: DB, at: { personId?: string; customerId?: string; leadId?: string }): DocLang {
+export function docLanguageFor(db: DB, at: { personId?: string; customerId?: string; leadId?: string; sentAt?: string }): DocLang {
   const lead = at.leadId ? db.leads.find((l) => l.id === at.leadId) : undefined;
   const customer = db.customers.find((c) => c.id === (at.customerId ?? lead?.customerId));
   const people = [...(customer ? peopleOf(customer) : []), ...(lead ? leadPeopleOf(lead) : [])];
   const person = at.personId ? people.find((p) => p.id === at.personId) : undefined;
-  return person?.language ?? (customer ? peopleOf(customer)[0]?.language : undefined) ?? (lead ? leadPeopleOf(lead)[0]?.language ?? lead.language : undefined) ?? db.company?.docLanguage ?? "en";
+  const main = customer ? peopleOf(customer)[0] : undefined;
+  const wentBefore = !!at.sentAt && !!main?.languageSourceAt && Date.parse(at.sentAt) < Date.parse(main.languageSourceAt);
+  const own = main?.languageSource === "request" && wentBefore ? undefined : main?.language;
+  const byCompany = main?.languageSource === "company" && !wentBefore;
+  return person?.language ?? own ?? (lead && !byCompany ? requestLanguage(lead) : undefined) ?? db.company?.docLanguage ?? "en";
+}
+
+/** the language of an estimate — its page, PDF, text and email: one source (#5062) */
+export const estimateLanguage = (db: DB, e: Pick<Estimate, "customerId" | "leadId" | "sentAt">): DocLang =>
+  docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId, sentAt: e.sentAt });
+
+/** the language of an invoice — its PDF and the message that brings it: the one it went in (#5062) */
+export const invoiceLanguage = (db: DB, i: Pick<Invoice, "customerId" | "sentAt">): DocLang => docLanguageFor(db, { customerId: i.customerId, sentAt: i.sentAt });
+
+/** a reminder of an invoice (a resend after a change too) is a new message: the client's language of today, whenever the invoice went */
+export const invoiceRemindLanguage = (db: DB, i: Pick<Invoice, "customerId">): DocLang => docLanguageFor(db, { customerId: i.customerId });
+
+/** #5062: when a document made on this phone right now goes. The mark of the client's language may carry the server's clock, ahead
+ *  of this phone's: what is made now goes after all the phone knows, so never before that mark (the server then puts its own time) */
+export function goesAt(db: DB, customerId: string | undefined, now: string): string {
+  const c = db.customers.find((x) => x.id === customerId);
+  const mark = c ? peopleOf(c)[0]?.languageSourceAt : undefined;
+  return mark && Date.parse(mark) > Date.parse(now) ? mark : now;
+}
+
+/** #5058: the language the lead came with — its main person's, else the request's own (`lead.language`); none — nothing to hand on */
+export const requestLanguage = (l: Lead): DocLang | undefined => leadPeopleOf(l)[0]?.language ?? l.language;
+
+/** #5058, #5062: the request's language goes on to the client's main person — never over a chosen one, nor over «как у компании»
+ *  put back by hand (the server's app.fill_contact_language) */
+export function withRequestLanguage(c: Customer, language: DocLang | undefined, at: string): Customer {
+  const [main, ...others] = peopleOf(c);
+  return !language || !main || main.language || main.languageSource
+    ? c
+    : { ...c, people: [{ ...main, language, languageSource: "request", languageSourceAt: at }, ...others] };
+}
+
+/** #5062: the estimate becomes `to` (goes, is signed) — its client gets the request's language. Only on a change of the status, as the
+ *  server's t88_estimate_language_to_client: sending again what went already writes nothing there, so nothing here */
+export function withEstimateLanguage(db: DB, estimateId: string, to: Estimate["status"], at: string): DB {
+  const e = db.estimates.find((x) => x.id === estimateId);
+  if (e?.status === to) return db;
+  const lead = e?.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
+  return !e || !lead ? db : { ...db, customers: db.customers.map((c) => (c.id === e.customerId ? withRequestLanguage(c, requestLanguage(lead), at) : c)) };
+}
+
+/** #5062: a client's people as saved — who wrote each one's language now (the server's tg_contact_language_source) */
+export function withLanguageSource(before: readonly Person[], after: Person[], at: string): Person[] {
+  return after.map(({ languageSource: _s, languageSourceAt: _a, ...p }) => {
+    const was = before.find((x) => x.id === p.id);
+    if (!was) return p;
+    if (was.language === p.language) return was.languageSource ? { ...p, languageSource: was.languageSource, languageSourceAt: was.languageSourceAt } : p;
+    return p.language ? p : { ...p, languageSource: "company", languageSourceAt: at };
+  });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -175,6 +232,9 @@ export function peopleByCustomer(contacts: Row[], phones: Row[], emails: Row[], 
         : c.phone ? [{ number: s(c.phone), label: "mobile", primary: true }] : [],
       emails: eRows ? [...eRows].sort(byPos).map((r) => ({ address: s(r.address), primary: !!r.is_primary || undefined })) : c.email ? [{ address: s(c.email), primary: true }] : [],
       language: DOC_LANGS.find((x) => x === c.preferred_language),
+      ...((c.language_source === "request" || c.language_source === "company") && c.language_source_at
+        ? { languageSource: c.language_source, languageSourceAt: s(c.language_source_at) }
+        : {}),
     };
     const owner = s(c[key]);
     out.set(owner, [...(out.get(owner) ?? []), person]);

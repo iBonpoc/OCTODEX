@@ -9,13 +9,25 @@ import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Supplier } from "../src/data/types";
 import { catalogUnitPrice } from "../src/features/estimateDoc";
 import {
+  readSupplierTax,
   canSeeSuppliers, cleanSupplier, cleanSupplierLink, emailBad, expenseVendors, historyFromRow, historyOf, itemsOfSupplier,
-  itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory, pickSupplier, supplierFromRow, supplierName, supplierToRow,
+  itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory, newSupplier, pickSupplier, supplierFromRow, supplierName, supplierToRow,
 } from "../src/features/suppliers";
 
 const sup = (over: Partial<Supplier> = {}): Supplier => ({ id: "s1", name: "ABC Supply (test)", active: true, ...over });
 const mat = (over: Partial<CatalogItem> = {}): CatalogItem => ({
   id: "i1", kind: "material", name: "Bracket (test)", unit: "ea", priceCents: 0, costCents: 1000, vendorTaxBps: 0, markupBps: 1000, ...over,
+});
+
+describe("unit:suppliers — a new supplier (#5147)", () => {
+  it("opens with the standard 10.25 % tax, saved as it is; cleared — «not set», not 0 %", () => {
+    const x = newSupplier("s9");
+    expect(x).toEqual({ id: "s9", name: "", active: true, taxBps: 1025 });
+    expect(cleanSupplier({ ...x, name: "New (test)" })!.taxBps).toBe(1025);
+    const cleared = readSupplierTax("");
+    expect(cleared).toEqual({ ok: true, bps: undefined });
+    expect("taxBps" in cleanSupplier({ ...x, name: "New (test)", taxBps: undefined })!).toBe(false);
+  });
 });
 
 describe("unit:suppliers — the server's rules", () => {
@@ -179,5 +191,25 @@ describe("unit:suppliers — expense chips and server rows", () => {
     expect(historyFromRow({ id: "h", item_id: "i", supplier_id: null, unit_cost_cents: "1200", vendor_tax_bps: 1025, source: "initial", at: "t" })).toEqual({
       id: "h", itemId: "i", costCents: 1200, vendorTaxBps: 1025, source: "initial", at: "t",
     });
+  });
+});
+
+describe("unit:suppliers — the purchase tax as typed (#3325)", () => {
+  it("a percent up to 100 % → basis points; empty → not set (not 0 %)", () => {
+    expect(readSupplierTax("10.25")).toEqual({ ok: true, bps: 1025 });
+    expect(readSupplierTax("8,25")).toEqual({ ok: true, bps: 825 });
+    expect(readSupplierTax("0")).toEqual({ ok: true, bps: 0 });
+    expect(readSupplierTax("100")).toEqual({ ok: true, bps: 10000 });
+    expect(readSupplierTax(" ")).toEqual({ ok: true, bps: undefined });
+  });
+  it("above 100 %, an exponent, two commas, a third decimal — an error, never a quiet cut or rounding", () => {
+    for (const s of ["1e5", "1,5,0", "-5", "abc", "8.875", "8,875", "."]) expect(readSupplierTax(s), s).toEqual({ ok: false, over: false });
+    // #5051: past the ceiling — the words say the ceiling
+    for (const s of ["150", "100.01"]) expect(readSupplierTax(s), s).toEqual({ ok: false, over: true });
+    expect(readSupplierTax("0,500")).toEqual({ ok: true, bps: 50 });
+  });
+  it("an unfinished «12,» is the number before the comma (as NumberField reads it on leaving)", () => {
+    expect(readSupplierTax("12,")).toEqual({ ok: true, bps: 1200 });
+    expect(readSupplierTax("150,")).toEqual({ ok: false, over: true });
   });
 });

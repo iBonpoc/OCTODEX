@@ -13,6 +13,7 @@ import { isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
+import type { ExpenseEdit } from "./types";
 import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
 
 export { REJECTED_KEY };
@@ -37,6 +38,9 @@ export const REJECT_REASONS = {
   // #795 (migration 20261118130000, save_estimate_version 9 arguments): another phone saved or sent the estimate first — the
   // edits are kept on the card for «Сделать копию»; the server's hint is row_version_conflict (rejectedOf names it so)
   estimate_changed_meanwhile: "est.rej.changedMeanwhileWhy",
+  // #5152: any other refusal of an estimate's save (its client or address is not on the server: the lead's link was refused first) —
+  // what was typed is kept on the card. Our own name, no server hint
+  estimate_not_saved: "est.rej.notSaved.why",
   // #795 PR-2 (migration 20261118140000, update_customer_checked / save_*_people with a base): another phone changed the
   // client's fields or people (the lead's people) first — the edit is not written over theirs; the server's hint is
   // row_version_conflict (rejectedOf names it so)
@@ -44,6 +48,10 @@ export const REJECT_REASONS = {
   lead_changed_meanwhile: "client.rej.changedMeanwhileLeadWhy",
   // #795 PR-3 (update_job_checked / set_job_tags with a base): another phone changed the job's fields or tags first
   job_changed_meanwhile: "job.rej.changedMeanwhileWhy",
+  // #2009 (cloud/ops.ts expense.update): the expense was corrected or removed on another phone first
+  expense_changed_meanwhile: "exp.rej.changedMeanwhileWhy",
+  // #2009: the server does not let this person write it: deleted, not his any more, or onto a job that is not his
+  expense_not_allowed: "exp.rej.notAllowedWhy",
   // step 17 C3 (migration 20261109120000): the merge of two clients
   merge_payment_in_flight: "clientDup.rej.inFlight",
   merge_already_merged: "clientDup.rej.merged",
@@ -118,6 +126,8 @@ export interface RejectedOp {
   estimateEdit?: RejectedEstimateEdit;
   /** #4601: a client's edit refused because another phone changed the client first — kept for «Сохранить мои» (rejectedClientEdit) */
   clientEdit?: RejectedClientEdit;
+  /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
+  expenseEdit?: ExpenseEdit;
 }
 
 /** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
@@ -146,11 +156,13 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
   // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»
   const changed = op.k === "estimate.save" && hint === "row_version_conflict";
-  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed)) {
+  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted")) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
     };
+    // #5152: one card per estimate (each save carries the whole of it); a new one is not on the server — its lead or client opens
+    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
     return changed
       ? { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.changedMeanwhile", reason: "estimate_changed_meanwhile", estimateEdit }
       : { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason: "estimate_signed_meanwhile", estimateEdit };
@@ -174,7 +186,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
   // #3639: a tech's late estimate or measurement on a property deleted meanwhile (22023 property_deleted): a card says why
-  if ((op.k === "estimate.add" || op.k === "estimate.save") && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
+  if (op.k === "estimate.add" && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   if (op.k === "module.op" && reason === "property_deleted") return { ...base, what: "module", href: `/module/${op.module}/draw`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   // «Доп. работы» are money: any refusal is a card on the job, never dropped silently (rule 6); a known reason says why
   // (a delete of a change order the server never had — 42501 «no such change order» — is gone already: no card)
@@ -203,6 +215,11 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
     case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents };
+    // #2009: one card per expense (a later edit of it waited too and is refused the same way) — the store replaces by id
+    case "expense.update": {
+      const rej = { ...base, id: `exp-${owner?.userId ?? "x"}-${op.id}`, what: "expense" as const, href: `/expense/${op.id}`, labelKey: "exp.rej.edit", expenseEdit: op.set };
+      return hint === "row_version_conflict" ? { ...rej, reason: "expense_changed_meanwhile" } : reason === "expense_not_allowed" ? { ...rej, reason } : rej;
+    }
     default: return changeRejected(op, base);
   }
 }
@@ -278,6 +295,25 @@ function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): Reject
 export const freshRejected = (list: readonly RejectedOp[], now: number): RejectedOp[] =>
   list.filter((r) => !(now - Date.parse(r.at) >= REJECTED_KEEP_MS));
 
+/** a refused change kept: one card per id, the newest; an expense's card keeps what an earlier refused edit of it changed too (#2009) */
+export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
+  const list = freshRejected(prev, now);
+  const was = rej.expenseEdit && list.find((x) => x.id === rej.id)?.expenseEdit;
+  return [...list.filter((x) => x.id !== rej.id), was ? { ...rej, expenseEdit: { ...was, ...rej.expenseEdit } } : rej];
+}
+
+/**
+ * #2009: the server refused the expense itself — its waiting edits go with it (sent, each would be refused as «changed or not
+ * yours», with a card that opens nothing), and its card tells the expense as the person left it
+ */
+export function withExpenseEdits(items: readonly OwnedItem[], item: OwnedItem, who: Owner | null): { item: OwnedItem; gone: OwnedItem[] } {
+  const op = item.op;
+  if (op.k !== "expense.add") return { item, gone: [] };
+  const gone = mineOf(items, who).filter((x) => x.op.k === "expense.update" && x.op.id === op.id);
+  const last = gone.reduce((a, x) => (x.op.k === "expense.update" ? { ...a, ...x.op.set } : a), op);
+  return { item: { ...item, op: last }, gone };
+}
+
 /** the signed-in person's, in this company, not older than 30 days (one without an owner — the person's, as in the outbox) */
 export const rejectedMine = (list: readonly RejectedOp[], who: Owner | null, now: number = Date.now()): RejectedOp[] =>
   who ? freshRejected(list, now).filter((r) => !r.owner || (r.owner.userId === who.userId && r.owner.companyId === who.companyId)) : [];
@@ -285,6 +321,11 @@ export const rejectedMine = (list: readonly RejectedOp[], who: Owner | null, now
 /** the account of `userId` is deleted: what stays — other people's (one without an owner goes, as in the outbox) */
 export const rejectedOthers = (list: readonly RejectedOp[], userId: string | null): RejectedOp[] =>
   list.filter((r) => !!r.owner && r.owner.userId !== userId);
+
+/** #5152: after the person's erasing sign-out: other people's stay, and theirs refused after they were asked (`until`) — nobody told them
+ *  of those. One that cannot be dated goes; a card of changes still waiting in the queue stays with them */
+export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number): RejectedOp[] =>
+  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {
@@ -444,6 +485,10 @@ export function withoutModuleCards(prev: readonly RejectedOp[], modules: readonl
 const tariffCardId = (who: Owner | null) => `tariff.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
 /** the tariff card of this person (its testID: `rejected-${id}`) */
 export const isTariffCard = (r: Pick<RejectedOp, "id">, who: Owner | null) => r.id === tariffCardId(who);
+
+/** #5152: a card about changes that are not gone — parked in the queue until the module or the plan is back (moduleRejected, tariffRejected) */
+export const waitsInQueue = (r: RejectedOp): boolean =>
+  r.kind === "module.op" && ((!!r.module && r.id === moduleCardId(r.module, r.owner ?? null)) || isTariffCard(r, r.owner ?? null));
 
 export function tariffRejected(prev: readonly RejectedOp[], count: number, error: string, now: number, who: Owner | null): RejectedOp[] {
   const id = tariffCardId(who);

@@ -8,13 +8,13 @@ import { useStore } from "@/data/store";
 import type { Member, Role } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { Button, ChoiceChips, TextField, Toggle } from "@/ui/controls";
-import { canGrantSign } from "@/features/estimateSign";
 import { todayVisits, visitStatus } from "@/features/visits";
 import { crewNow } from "@/features/crewList";
 import { visitContext } from "@/data/selectors";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardList, RowView, Screen } from "@/ui/surfaces";
+import { useHeldSheet } from "@/ui/heldSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { useDevice } from "@/theme/ThemeProvider";
@@ -22,7 +22,7 @@ import { useAuth } from "@/cloud/auth";
 import { inviteMember, resendInvitation, revokeInvitation, setMemberStatus } from "@/cloud/team";
 import { WEB_APP_URL } from "@/config/backend";
 import { copyText, shareText } from "@/features/sendEstimate";
-import { canDisable, dbRoleFor, INVITE_ROLES, inviteLink, teamErrorKey, teamList, teamState, validInviteEmail } from "@/features/team";
+import { dbRoleFor, INVITE_ROLES, inviteLink, inviteRoleKey, roleLabelKey, teamErrorKey, teamList, teamMay, teamState, validInviteEmail, type TeamAct } from "@/features/team";
 import { useHelp } from "@/features/help/useHelp";
 
 /** «Пригласить» → the link (cloud) to send by «Поделиться» or copy; email comes with the mail service (П1b) */
@@ -109,7 +109,7 @@ export default function Team() {
         when={tech ? tn("visits.today", vs.length) : undefined}
         lead={{ kind: "initials", text: m.initials, dashed: m.kind === "sub" }}
         status={status}
-        tags={[...m.roles.map((r) => t(`role.${r}`)), ...(m.kind === "sub" ? [t("team.sub")] : []), ...(m.id === db.me ? [t("team.you")] : [])]}
+        tags={[...m.roles.map((r) => t(roleLabelKey(r, m))), ...(m.kind === "sub" ? [t("team.sub")] : []), ...(m.id === db.me ? [t("team.you")] : [])]}
         facts={{
           phone: m.phone,
           email: m.email,
@@ -119,7 +119,7 @@ export default function Team() {
         contact={m.id === db.me || state !== "active" ? undefined : { phone: m.phone }}
         edge={null}
         // a switched-off person (also «pending») and anyone at work, subcontractors too, open the person's sheet
-        onPress={!director ? undefined : m.disabled ? () => setEditing(m) : m.pending ? () => setInviteOf(m) : () => setEditing(m)}
+        onPress={!director ? undefined : m.disabled ? () => setEditing(m) : m.pending ? (teamMay(db, "invite", m) ? () => setInviteOf(m) : undefined) : () => setEditing(m)}
       />
     );
   };
@@ -152,7 +152,7 @@ export default function Team() {
               <T v="caption" tone="mut">
                 {t("team.role")}
               </T>
-              <ChoiceChips<Role> value={role} onChange={setRole} items={INVITE_ROLES.map((r) => ({ key: r, label: t(`role.${r}`) }))} />
+              <ChoiceChips<Role> value={role} onChange={setRole} items={INVITE_ROLES.map((r) => ({ key: r, label: t(inviteRoleKey(r)) }))} />
             </>
           ) : null}
           <T v="caption" tone="mut">
@@ -274,6 +274,7 @@ function InviteSheet({ member, onClose, onLink, origin }: { member: Member | nul
 /**
  * «Сотрудник» (E2b-2, docs/specs/07): title and HIS number under the employee's signature on contracts;
  * the right to sign contracts for the company — only the owner gives or takes it (the server checks the same).
+ * What I may not do to this person has no field and no button, but a line with who may (#5068, DS §13.2; `teamMay`).
  */
 function MemberSheet({ member, onClose }: { member: Member | null; onClose: () => void }) {
   const store = useStore();
@@ -293,11 +294,19 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
     setHis(member.hisNumber ?? "");
     setCanSign(member.canSignContracts !== false);
   }
-  const owner = canGrantSign(store.db, store.db.me);
+  // while the sheet goes out `member` is already null: what it shows stays the same person's
+  const held = useHeldSheet(member);
+  // the person as the company has them now: the role or the access may change on another device while the sheet is open;
+  // `member` stays what the fields were filled from
+  const live = store.db.members.find((m) => m.id === held.value?.id && !m.deleted);
+  const who = live ?? held.value;
+  const may = (act: TeamAct) => !!who && teamMay(store.db, act, who);
+  const edit = may("edit");
+  const sign = may("sign");
   const dirty = !!member && (title !== (member.title ?? "") || his !== (member.hisNumber ?? "") || canSign !== (member.canSignContracts !== false));
   const save = () => {
     if (!member) return;
-    toast.show(t("team.member.saved"), store.updateMember(member.id, { title, hisNumber: his, canSignContracts: owner ? canSign : undefined }));
+    toast.show(t("team.member.saved"), store.updateMember(member.id, { title, hisNumber: his, canSignContracts: sign ? canSign : undefined }));
     setLoaded(null);
     onClose();
   };
@@ -305,7 +314,6 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
     setLoaded(null);
     onClose();
   };
-  const switchable = !!member && (member.disabled || canDisable(store.db, store.db.me, member));
   /** «Отключить» / «Включить снова» (S21): the person's records stay with the company; only the access changes */
   const setDisabled = async (disabled: boolean) => {
     if (!member) return;
@@ -328,39 +336,49 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
     }
   };
   // one Sheet for both kinds: a disabled person's and a working one's — the way out is the same sheet (#1163)
-  const off = !!member?.disabled;
+  const off = !!who?.disabled;
   return (
     <Sheet
-      visible={!!member}
+      visible={!!member && !!live}
       onClose={close}
-      title={member ? (off ? `${t("team.disabled")}: ${member.name}` : `${t(member.kind === "sub" ? "team.sub" : "team.member.title")}: ${member.name}`) : t("team.member.title")}
-      dirty={off ? undefined : dirty}
-      onSave={off ? undefined : save}
+      onExited={held.onExited}
+      title={who ? (off ? `${t("team.disabled")}: ${who.name}` : `${t(who.kind === "sub" ? "team.sub" : "team.member.title")}: ${who.name}`) : t("team.member.title")}
+      dirty={off || !edit ? undefined : dirty}
+      onSave={off || !edit ? undefined : save}
     >
       {off ? (
         <View testID="member-sheet" style={{ gap: space[3] }}>
           <T v="body">{t("team.disabledHint")}</T>
-          <Button label={t("team.enable")} icon="check" full disabled={busy} onPress={() => setDisabled(false)} />
+          {may("enable") ? (
+            <Button label={t("team.enable")} icon="check" full disabled={busy} onPress={() => setDisabled(false)} />
+          ) : (
+            <T v="body">{t("team.why.enable")}</T>
+          )}
+        </View>
+      ) : !edit ? (
+        <View testID="member-sheet" style={{ gap: space[3] }}>
+          {who?.title ? <T v="body">{`${t("team.member.jobTitle")}: ${who.title}`}</T> : null}
+          {who?.hisNumber ? <T v="body">{`${t("team.member.his")}: ${who.hisNumber}`}</T> : null}
+          <T v="body">{t("team.why.owner")}</T>
         </View>
       ) : (
       <View testID="member-sheet" style={{ gap: space[3] }}>
-        {member?.kind !== "sub" ? (
+        {who?.kind !== "sub" ? (
           <>
         <TextField type="jobTitle" value={title} onChangeText={setTitle} placeholder={t("team.member.jobTitle")} />
         <TextField type="text" value={his} onChangeText={setHis} placeholder={t("team.member.his")} />
-        {owner ? (
+        {sign ? (
           <RowView style={{ minHeight: size.hitMin }}>
             <T v="body" style={{ flex: 1 }}>
               {t("team.member.canSign")}
             </T>
             <Toggle label={t("team.member.canSign")} on={canSign} onChange={setCanSign} />
           </RowView>
-        ) : null}
-        {!owner ? (
+        ) : (
           <T v="caption" tone="mut">
             {t("team.member.ownerOnly")}
           </T>
-        ) : null}
+        )}
         {/* always there to press (DS §11 п.3, #1728): nothing changed — it just closes */}
         <Button label={t("team.member.save")} icon="check" full onPress={dirty ? save : close} />
           </>
@@ -368,15 +386,17 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
           // a subcontractor never signs for the company: nothing to edit here, only the access
           <T v="body">{t("team.subHint")}</T>
         )}
-        {switchable && member?.id !== store.db.me ? (
+        {may("disable") ? (
           !sure ? (
             <Button label={t("team.disable")} icon="close" variant="ghost" full disabled={busy} onPress={() => setSure(true)} />
           ) : (
             <View testID="disable-confirm" style={{ gap: space[2] }}>
-              <T v="body">{t("team.disableSure", { name: member?.name ?? "" })}</T>
+              <T v="body">{t("team.disableSure", { name: who?.name ?? "" })}</T>
               <Button label={t("team.disableYes")} icon="close" variant="secondary" full disabled={busy} onPress={() => setDisabled(true)} />
             </View>
           )
+        ) : who && who.id !== store.db.me ? (
+          <T v="body">{t("team.why.disable")}</T>
         ) : null}
       </View>
       )}

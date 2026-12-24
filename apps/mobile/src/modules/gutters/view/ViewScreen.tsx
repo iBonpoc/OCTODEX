@@ -36,7 +36,7 @@ import { fmtLen } from "../canvas/format";
 import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
-import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, ofMeasurement, otherEstimates } from "../estimateLink";
+import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, ofMeasurement, otherEstimates } from "../estimateLink";
 import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepState } from "./autoStep";
 import { estimateHref } from "./exitStep";
 import { estimateFromDrawing } from "./estimateInput";
@@ -60,7 +60,10 @@ import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
+import { estimateRules } from "../estimateVersion";
 import { LinkSheet } from "../draw/LinkSheet";
+import { useLeadMatch } from "@/features/lead/useLeadMatch";
+import type { LeadClientAnswer } from "@/features/leads";
 import { measureSpec } from "./spec";
 import { houseCards } from "./houseRows";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
@@ -123,12 +126,16 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const settings = store.db.company?.modules?.gutters?.settings;
   // #1092: the company's format of lengths — the sheet, the lists, the parts and the PDFs follow it
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
-  const rules = useMemo(() => ({ over: toRulesOverride(settings), corner: readRules(settings).corner }), [settings]);
+  // #5149: a sent or signed estimate — counted by its version here, on the crew's sheet and in the order
+  const { estimates: allEstimates, company: ownCompany } = store.db;
+  const rules = useMemo(
+    () => ({ over: (mid ? estimateRules({ estimates: allEstimates, company: ownCompany }, mid) : undefined) ?? toRulesOverride(settings), corner: readRules(settings).corner }),
+    [settings, mid, allEstimates, ownCompany],
+  );
   // spec 79 (#3449): the drawing's checks, as the canvas counts them
   const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt), [drawing, settings]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
-  const calc = useMemo(() => (measured ? computeGutterParts(measured, rules.over) : null), [measured, rules]);
-  const parts = useMemo<PartQty[]>(() => calc?.parts ?? [], [calc]);
+  const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
   const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
@@ -177,8 +184,20 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     if (!m || busy.current) return;
     if (action.kind === "open") return silent ? undefined : router.push(estimateHref(store.db, action.estimateId) as Href);
     busy.current = true;
+    // #4841: the lead gets its client with this estimate — «Тот же клиент / Новый клиент» first, when it is not sure
+    const lead = leadToAsk(store.db, m);
+    if (!lead) return writeEstimate(silent, link);
+    void match.ask(lead).then((r) => {
+      if (r.go) return writeRef.current(silent, link, r.answer);
+      busy.current = false;
+      if (link && !r.said) sayLinked(link);
+    });
+  };
+  const match = useLeadMatch();
+  const writeEstimate = (silent: boolean, link?: LinkDone, answer?: LeadClientAnswer) => {
+    if (!m) return;
     // #4472: one way to make it — the canvas's way out makes it the same (estimateInput.ts)
-    const r = estimateFromDrawing(store, m, elements ?? [], parts);
+    const r = estimateFromDrawing(store, m, elements ?? [], measured ? computeGutterParts(measured, toRulesOverride(settings)).parts : [], answer);
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
@@ -197,6 +216,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     }
     router.push(estimateHref(store.db, r.estimateId) as Href);
   };
+  // the answer comes later: the write runs with the store of then, not of the press
+  const writeRef = useRef(writeEstimate);
+  writeRef.current = writeEstimate;
   // «Смета из замера» (the lead) and «Обновить из замера» (the estimate's note) come here with estimate=1. Opening a link never writes:
   // an estimate to open is opened (nothing changes); one to make or update is ASKED — the person presses (the question on top)
   // #3027 (founder 26.11, #3047 А, #3048 А): the estimate comes BY ITSELF — after «Готово» on the canvas (from=draw) and when a draft gets its
@@ -309,10 +331,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const tt = tFor(docLang);
     // whose and where — or «Черновик · без адреса» (#2159), in the document's language
     const dw = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
+    // #5149: the client's paper says what their estimate says — a draft not updated yet too
+    const over = kind === "client" && measured ? estimateRules(store.db, m.id, true) : undefined;
     const html = drawingPdfHtml({
       kind,
       drawing,
-      spec,
+      spec: over && measured ? measureSpec(drawing, computeGutterParts(measured, over).parts, { rules: over, m: measured }) : spec,
       t: tt,
       opts: { lang: docLang },
       company,
@@ -688,6 +712,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         </View>
       </View>
       <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickAt(null)} series={series} />
+      {match.sheet}
       <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} start="clients" onLinked={(undo, w) => { linkDone.current = { undo, who: w }; }} />
       {/* «Документы бригады» (#2989): the cut, off the card — kept until the job's card has it (#2729); the shop drawings G-1/G-2 are gone (#3526) */}
       <Sheet visible={crewDocs} onClose={() => setCrewDocs(false)} title={t("mod.gutters.card.crewDocs")}>

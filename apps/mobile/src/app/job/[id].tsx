@@ -29,7 +29,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
+import { contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -71,7 +71,7 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { signedText } from "@/i18n/translate";
 import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
-import { jobFigures, wholeFigures } from "@/features/client/nextStep";
+import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
@@ -109,7 +109,7 @@ export default function JobScreen() {
   const { id, co } = useLocalSearchParams<{ id: string; co?: string }>();
   const store = useStore();
   const { db } = store;
-  const { t, moneyWhole, day, time, duration } = useI18n();
+  const { t, money, moneyWhole, day, time, duration } = useI18n();
   const help = useHelp("job");
   const toast = useToast();
   const makeWorkOrder = useWorkOrder();
@@ -484,25 +484,31 @@ export default function JobScreen() {
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
   /* ---------- DS §12.13.0 part 4: the sum once — the contract; what came in and what is left on one quiet line; the step as a pair ---------- */
-  const exact = showMoney ? jobFigures(j, invoices) : null;
-  // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums)
+  const exact = showMoney ? jobFigures(j, { ...db, invoices }) : null;
+  // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
   const figs = exact ? wholeFigures(exact) : null;
-  const owedToClient = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft));
+  const figMoney = figs?.exact ? money : moneyWhole;
+  const owed = owedByJob(db, j);
   const e0 = estimates[0];
   const workOrder = () => makeWorkOrder(j.id);
+  // a word and its sum never part at a line's end
+  const keep = (x: string) => x.replace(/ /g, "\u00a0");
   const summary = (
     <HeadSummary
       testID="job-now"
       label={figs ? t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") : undefined}
-      figure={figs ? moneyWhole(figs.contract) : undefined}
+      figure={figs ? figMoney(figs.contract) : undefined}
+      // the title's tail — its own line: the money line may not be cut by it (#5093)
+      about={figs ? headRest : undefined}
       note={
         figs
           ? [
-              headRest,
               // #4102 п.6а: nothing came in — «Не оплачено», not «Оплачено $0»
-              figs.paid > 0 ? `${t("cl6.money.paid")} ${moneyWhole(figs.paid)}` : t("ds4102.notPaid"),
-              // #3867 (design review п.2): an open credit note — the client is owed, not «Остаток $0»
-              owedToClient > 0 ? `${t("cn.owedToClient")} ${moneyWhole(owedToClient)}` : `${t("w2b.client.left")} ${moneyWhole(figs.remaining)}`,
+              figs.paid > 0 ? keep(`${t("cl6.money.paid")} ${figMoney(figs.paid)}`) : t("ds4102.notPaid"),
+              // #5093: the sum − paid − credit = left; what the client is owed (#3867) stands beside it, never instead of it
+              figs.credit ? keep(`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`) : undefined,
+              keep(`${t("w2b.client.left")} ${figMoney(figs.remaining)}`),
+              owed.cents > 0 ? keep(`${t(owed.word)} ${figMoney(owed.cents)}`) : undefined,
             ]
               .filter(Boolean)
               .join(" · ")
@@ -519,7 +525,6 @@ export default function JobScreen() {
   // DS §12.13.0 part 2: the status and ONE fact of what next — the next visit and who, or why this step; without the sums (the tech)
   // the title's tail stands before it (with them it is the summary's «what it is», as the invoice's)
   // the visit's day and time never break inside (review #4085: «11:00 / PM» on 390) — the line wraps between its parts
-  const keep = (x: string) => x.replace(/ /g, "\u00a0");
   const fact = [figs ? undefined : headRest, next ? t("proto.job.nextVisit", { when: keep(nextWhen), who: nextWho }) : footerOn ? undefined : step?.main.reason].filter(Boolean).join(" · ") || undefined;
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
@@ -769,6 +774,7 @@ export default function JobScreen() {
             <GroupRow
               key={x.id}
               testID={`job-expense-${x.id}`}
+              onPress={() => router.push(`/expense/${x.id}?jobId=${j.id}`)}
               lead={{ icon: "wallet" }}
               title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
               subtitle={`${t(`exp.cat.${x.category}` as DictKey)} · ${day(x.at)}`}

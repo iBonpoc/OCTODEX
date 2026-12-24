@@ -61,7 +61,8 @@ describe("needs attention: visits (П3c)", () => {
       V("tEarly", { techId: null, assigneeIds: [], start: min(30) }),
       V("late", { start: min(-16) }),
     ]);
-    expect(got.map((i) => [i.id, i.score])).toEqual([["un-tEarly", 900], ["un-tLate", 900], ["un-tm", 880], ["late-late", 850]]);
+    // #5124: today first (no tech, then late — one tier, by score); tomorrow's «no tech» is the rest
+    expect(got.map((i) => [i.id, i.score])).toEqual([["un-tEarly", 900], ["un-tLate", 900], ["late-late", 850], ["un-tm", 880]]);
   });
   it("«Опаздывает» by the rule: not left / on the way; gone on site; no flag", () => {
     const got = run([

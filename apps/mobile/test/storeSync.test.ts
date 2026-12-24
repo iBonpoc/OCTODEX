@@ -1764,6 +1764,85 @@ describe("unit:storeSync — a money change the server refused stays visible (do
     expect(stored()).toEqual([]);
     expect(v(r).rejectedOps).toMatchObject([{ id: "cu1", reason: "client_changed_meanwhile", what: "client", href: "/client/c-795" }]);
   });
+  it("#2009 С3: an expense corrected without a network waits in the queue with what it was, and goes when the network is back; «Вернуть» takes it back", async () => {
+    const r = await start();
+    const st = () => v(r) as unknown as { db: ReturnType<typeof makeSeed>; updateExpense: (id: string, edit: object, was: object) => () => unknown; addExpense: (x: object) => () => unknown };
+    v(r).setOnline(false);
+    st().addExpense({ jobId: null, vendor: "Depot", category: "materials", amountCents: 12000 });
+    await settle();
+    const id = st().db.expenses[0]!.id;
+    st().updateExpense(id, { amountCents: 1200 }, { amountCents: 12000 });
+    await settle();
+    expect(st().db.expenses[0]!.amountCents).toBe(1200);
+    const undo = st().updateExpense(id, { vendor: "Lowe's" }, { vendor: "Depot" });
+    await settle();
+    undo();
+    await wait(300);
+    expect(st().db.expenses[0]).toMatchObject({ vendor: "Depot", amountCents: 1200 });
+    // the same edit once more: no second op (the ops below), nothing for its «Вернуть» to take back
+    st().updateExpense(id, { amountCents: 1200 }, { amountCents: 12000 });
+    await wait(300);
+    const ops = (stored() as unknown as { op: object }[]).map((x) => x.op);
+    expect(ops).toMatchObject([{ k: "expense.add", id }, { k: "expense.update", id, set: { amountCents: 1200 }, was: { amountCents: 12000 } }]);
+    expect(server.sends).toEqual([]);
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.resolve();
+    await settle();
+    await wait(50);
+    await settle();
+    expect(server.sends.map((x) => (x.op as { k: string }).k)).toEqual(["expense.add", "expense.update"]);
+    // nothing changed, or no such expense: nothing is queued
+    const before = (stored() as unknown[]).length;
+    st().updateExpense(id, {}, {});
+    st().updateExpense("nope", { amountCents: 1 }, { amountCents: 2 });
+    await wait(300);
+    expect((stored() as unknown[]).length).toBe(before);
+  });
+  it("#2009: an expense's edit refused because another phone changed it first — one card at once (no five tries)", async () => {
+    seedOutbox(
+      { id: "x1", op: { k: "expense.update", id: "x-9", set: { amountCents: 1200 }, was: { amountCents: 12000 } }, at: AGO, tries: 0, owner: u1c1 },
+      { id: "x2", op: { k: "expense.update", id: "x-9", set: { amountCents: 1300 }, was: { amountCents: 1200 } }, at: AGO, tries: 0, owner: u1c1 },
+    );
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    for (let i = 0; i < 2; i++) {
+      server.sends.at(-1)!.d.reject(Object.assign(new Error("changed"), { status: 409, code: "40001", hint: "row_version_conflict" }));
+      await settle();
+    }
+    await wait(300);
+    expect(stored()).toEqual([]);
+    expect(v(r).rejectedOps).toMatchObject([{ reason: "expense_changed_meanwhile", what: "expense", href: "/expense/x-9", expenseEdit: { amountCents: 1300 }, labelKey: "exp.rej.edit" }]);
+    expect(v(r).rejectedOps).toHaveLength(1);
+  });
+  it("#2009: «no rights» on an expense's edit — it waits: the membership is read again before any try is spent (red before: dropped at once)", async () => {
+    seedOutbox({ id: "x1", op: { k: "expense.update", id: "x-9", set: { amountCents: 1200 }, was: { amountCents: 12000 } }, at: AGO, tries: 0, owner: u1c1 });
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(Object.assign(refusal(), { hint: "expense_not_allowed" }));
+    await settle();
+    await wait(300);
+    expect(stored().map((x) => x.id)).toEqual(["x1"]);
+    expect(v(r).rejectedOps).toEqual([]);
+  });
+  it("#2009: the server refused the expense itself — its waiting edit is not sent, one card with the sum as it was left", async () => {
+    seedOutbox(
+      { id: "a1", op: { k: "expense.add", id: "x-9", jobId: "j1", vendor: "Depot", category: "materials", amountCents: 12000 }, at: AGO, tries: 4, owner: u1c1 },
+      { id: "x1", op: { k: "expense.update", id: "x-9", set: { amountCents: 1200 }, was: { amountCents: 12000 } }, at: AGO, tries: 0, owner: u1c1 },
+    );
+    const r = await start();
+    v(r).setOnline(true);
+    await settle();
+    server.sends.at(-1)!.d.reject(Object.assign(new Error("no"), { name: "PermanentError", status: 400, code: "23514" }));
+    await settle();
+    await wait(300);
+    expect(server.sends.map((x) => (x.op as { k: string }).k)).toEqual(["expense.add"]);
+    expect(stored()).toEqual([]);
+    expect(v(r).rejectedOps).toMatchObject([{ id: "a1", what: "expense", href: "/job/j1", amountCents: 1200 }]);
+    expect(v(r).rejectedOps).toHaveLength(1);
+  });
   it("a refusal before the last try is a try, not a «не записано»", async () => {
     seedOutbox({ id: "pay", op: { k: "invoice.pay", invoiceId: "i1", paymentId: "p1", customerId: "c", amountCents: 300, method: "cash" }, at: AGO, tries: 1, owner: u1c1 });
     const r = await start();
@@ -2311,6 +2390,51 @@ describe("unit:storeSync — the payment on a visit is a payment with its receip
     expect((p as unknown as { customerId: string }).customerId).toBe("c4");
     expect(d.invoices.find((i) => i.id === fin.id)!.paidCents).toBe(fin.totalCents);
     expect(d.invoices.filter((i) => i.jobId === visit.jobId && (i as { kind?: string }).kind === "final")).toHaveLength(finals);
+  });
+  it("#5089: the deposit is owed too — the visit takes both: a payment and a receipt per invoice, the op by parts; «Вернуть» takes both back", async () => {
+    signIn("u1", "c1");
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const seed = makeSeed();
+    const job = seed.jobs.find((j) => j.id === "j2")!;
+    job.amountCents = 37072;
+    seed.invoices = [...seed.invoices.filter((i) => i.jobId !== "j2"), { id: "dep-5089", customerId: "c2", jobId: "j2", kind: "deposit", totalCents: 3707, paidCents: 0, dueDate: "2026-12-23" }];
+    server.loads.splice(0).forEach((x) => x.resolve(seed));
+    await settle();
+    const v0 = valueOf(r) as unknown as V;
+    const before = v0.db.payments.length;
+    const undo = v0.payVisit("v2", "cash");
+    await settle();
+    const d = (valueOf(r) as unknown as V).db;
+    expect(d.payments.length).toBe(before + 2);
+    const mine = paymentsOn(d, "j2");
+    expect(mine.map((p) => p.amountCents).sort((a, b) => a - b)).toEqual([3707, 33365]);
+    expect(d.invoices.filter((i) => i.jobId === "j2").every((i) => i.paidCents === i.totalCents)).toBe(true);
+    expect((d.visits.find((x) => x.id === "v2") as unknown as { payment: { amountCents: number } }).payment.amountCents).toBe(37072);
+    undo();
+    await settle();
+    const back = (valueOf(r) as unknown as V).db;
+    expect(back.payments.length).toBe(before);
+    expect(back.invoices.filter((i) => i.jobId === "j2").map((i) => i.paidCents)).toEqual([0]);
+    // again, sent this time
+    v0.payVisit("v2", "cash");
+    await wait(1700);
+    await settle();
+    const op = server.sends.map((x) => x.op as unknown as { k: string; paymentId: string; amountCents: number; parts?: { paymentId: string; invoiceId?: string; amountCents: number }[] }).find((o) => o.k === "visit.pay")!;
+    expect(op.amountCents).toBe(37072);
+    expect(op.parts!.map((x) => [x.invoiceId, x.amountCents])).toEqual([["dep-5089", 3707], [undefined, 33365]]);
+    expect(op.parts![0]!.paymentId).toBe(op.paymentId);
+    expect(new Set(paymentsOn((valueOf(r) as unknown as V).db, "j2").map((p) => p.id))).toEqual(new Set(op.parts!.map((x) => x.paymentId)));
+  });
+  it("#4573: «Закрыть выезд» with nothing to pay writes no payment and no way of one", async () => {
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null })); // demo
+    await settle();
+    const before = (valueOf(r) as unknown as V).db.payments.length;
+    (valueOf(r) as unknown as { closeVisit: (id: string) => () => void }).closeVisit("v2");
+    await settle();
+    const d = (valueOf(r) as unknown as V).db;
+    const v = d.visits.find((x) => x.id === "v2") as unknown as { step: string; payment?: unknown };
+    expect([v.step, v.payment, d.payments.length]).toEqual(["paid", undefined, before]);
   });
   it("«paid» (paidAt) only once the whole invoice is paid: a part leaves it as it was, the rest sets it (director's review of #1123 №2)", async () => {
     const r = (root = render(StoreProvider as (p: P) => unknown, { children: null })); // demo

@@ -55,9 +55,9 @@ describe("computeGutterParts — one straight run", () => {
     expect(q(parts, "labor.haul")).toBe("1");
     expect(parts.filter((p) => p.kind === "labor").every((p) => p.section === "labor" && p.use === "estimate")).toBe(true);
   });
-  it("consumables by joint (П18.8): rivets caps 2×2 + outlet 4 + 5 downspout joints × 2 = 18, painted to the color; 3 sealant points → 1 tube; no field cut → no paint", () => {
+  it("consumables by joint (П18.8): rivets outlet 2 + 5 downspout joints × 2 = 12 (#5149: caps none, were 2×2; outlet was 4), painted to the color; 3 sealant points → 1 tube; no field cut → no paint", () => {
     expect(q(parts, "sealant")).toBe("1");
-    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("18");
+    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("12");
     expect(keys(parts).some((k) => k.startsWith("paint."))).toBe(false);
   });
   it("sections come in the founder's order and there is no advice", () => {
@@ -98,8 +98,8 @@ describe("corners: cut on site vs ready-made", () => {
     const { parts } = computeGutterParts(two("cut"));
     expect(q(parts, "stripmiter.k.6.alu_032.white")).toBeUndefined();
     expect(q(parts, "labor.corner_cut")).toBe("1");
-    // caps 4 + corner 5 + outlet 4 + downspout 10 (#4704: corner 6 → 5)
-    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("23");
+    // corner 5 + outlet 2 + downspout 10 (#4704: corner 6 → 5; #5149: caps 4 → 0, outlet 4 → 2)
+    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("17");
     expect(q(parts, "paint.white")).toBe("1");
     expect(q(parts, "corner.out.k.6.alu_032.white")).toBeUndefined();
     expect(q(parts, "gutter.k.6.alu_032.white")).toBe("40");
@@ -111,7 +111,7 @@ describe("corners: cut on site vs ready-made", () => {
     expect(q(parts, "stripmiter.k.6.alu_032.white")).toBe("1");
     expect(q(parts, "labor.corner_cut")).toBe("1");
     expect(q(parts, "coil.k.6.alu_032.white")).toBe("42"); // (480 + 14) / 12 (#4704: no waste, was 52)
-    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("23"); // caps 4 + corner 5 + outlet 4 + downspout 10 (#4704: was 26)
+    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("17"); // corner 5 + outlet 2 + downspout 10 (#5149: was 23)
     expect(q(parts, "paint.white")).toBe("1");
   });
   it("ready-made corner: one corner part, no extra gutter, no cut labor, 5 rivets (#4704: were 8), no paint", () => {
@@ -119,7 +119,7 @@ describe("corners: cut on site vs ready-made", () => {
     expect(q(parts, "corner.out.k.6.alu_032.white")).toBe("1");
     expect(q(parts, "labor.corner_cut")).toBeUndefined();
     expect(q(parts, "coil.k.6.alu_032.white")).toBe("40"); // 480 / 12 (#4704: no waste, was 50)
-    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("23"); // (#4704: corner 8 → 5, was 26)
+    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("17"); // (#5149: was 23)
     expect(q(parts, "paint.white")).toBeUndefined();
   });
   it("bay miter", () => {
@@ -191,8 +191,8 @@ describe("rules a company can change", () => {
     expect(q(parts, "section.k.6.alu_032.white")).toBe("3");
     expect(q(parts, "coil.k.6.alu_032.white")).toBeUndefined();
     expect(q(parts, "slipjoint.k.6.alu_032.white")).toBe("2");
-    // rivets: caps 4 + 2 section joints × 4 + outlet 4 + downspout 10
-    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("26");
+    // rivets: outlet 2 + downspout 10 (#5149: the caps and the section joints none — a slip joint comes with its screws; was 26)
+    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("12");
   });
   it("company spacing by kit: spike every 30 in → 16 spikes and 16 ferrules", () => {
     const { parts } = computeGutterParts({ runs: [run({ id: "1", lengthIn: 480, hanger: "spike" })], corners: [], downspouts: [] }, { hangerSpacingIn: { spike: 30 } });
@@ -345,7 +345,7 @@ describe("П18: half round, copper", () => {
     expect(q(parts, "solder")).toBeUndefined();
     expect(q(parts, "flux")).toBeUndefined();
     expect(q(parts, "sealant")).toBeUndefined();
-    expect(q(parts, "rivet.42.copper.mill.-")).toBe("4");
+    expect(q(parts, "rivet.42.copper.mill.-")).toBeUndefined(); // #5149: the caps take no rivets (were 2 × 2)
   });
   it("shank #11 on rafters", () => {
     expect(q(hr("hr_shank_rafter").parts, "shank.copper.half_round.11.6")).toBe("11");
@@ -371,21 +371,20 @@ describe("П18: downspouts — style, sticks with offcuts, extension", () => {
     expect(q(parts, "ds.rect.3x4.corrugated.alu.white")).toBe("10");
     expect(q(parts, "elbow.A.rect.3x4.corrugated.alu.white")).toBe("3");
   });
-  it("offcuts are shared first fit decreasing", () => {
+  it("cuts are shared first fit decreasing; a downspout is never made of offcuts (#5149: three of 12 ft — 6 sticks, was 4)", () => {
     expect(downspoutSticks([144, 144, 144], 120)).toBe(4);
     expect(downspoutSticks([72, 72, 72], 120)).toBe(3);
     expect(downspoutSticks([144, 144, 144], 120, false)).toBe(6);
     expect(downspoutSticks([96, 24, 48, 72], 120)).toBe(2);
     const { parts } = one({}, [{ heightIn: 144 }, { heightIn: 144 }, { heightIn: 144 }]);
-    expect(q(parts, "dsstick.rect.3x4.alu.white")).toBe("4");
+    expect(q(parts, "dsstick.rect.3x4.alu.white")).toBe("6");
     expect(q(one({}, [{ heightIn: 144 }, { heightIn: 144 }, { heightIn: 144 }], { dsShareOffcuts: false }).parts, "dsstick.rect.3x4.alu.white")).toBe("6");
   });
-  it("company extension adds to every downspout", () => {
+  it("the company's extra pipe is no piece of the estimate or the order (#5149); an older document's downspout has it", () => {
     const { parts } = one({}, [{}], { dsExtensionIn: 12 });
-    // 132″ in the estimate goes up to 20 ft (Д1, each downspout up to 10 ft); the sticks take the 132″ as they are
-    expect(q(parts, "ds.rect.3x4.alu.white")).toBe("20");
-    expect(q(one({}, [{}], { dsExtensionIn: 12, dsRoundUpFt: 1 }).parts, "ds.rect.3x4.alu.white")).toBe("11");
-    expect(q(parts, "dsstick.rect.3x4.alu.white")).toBe("2");
+    expect([q(parts, "ds.rect.3x4.alu.white"), q(parts, "dsstick.rect.3x4.alu.white")]).toEqual(["10", "1"]);
+    const old = one({}, [{}], { dsExtensionIn: 12, dsPerStory: false }).parts;
+    expect([q(old, "ds.rect.3x4.alu.white"), q(old, "dsstick.rect.3x4.alu.white")]).toEqual(["20", "2"]);
   });
   it("downspout joints with screws instead of rivets", () => {
     const { parts } = one({}, [{}], v13({ dsJoin: "screw" })); // #4704: the v13 strap kit — its #8 screws share the plain line
@@ -533,7 +532,7 @@ describe("bad input never gives Infinity or negative parts", () => {
 describe("partial company overrides merge by field", () => {
   it("joints: changing endcap rivets keeps its sealant", () => {
     const { parts } = one({}, [{}], { joints: { endcap: { rivets: 3 } } });
-    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("20");
+    expect(q(parts, "rivet.42.aluminum.painted.white")).toBe("18"); // caps 2 × 3 + outlet 2 + downspout 10
     expect(q(parts, "sealant")).toBe("1");
   });
   it("wall table: changing wood keeps stucco", () => {
@@ -600,13 +599,14 @@ describe("consumable rules a company can change", () => {
     expect(q(one({}, [{ wall: "stucco" }]).parts, "screw.8x05.white")).toBe("4");
     expect(q(one({}, [{ wall: "stucco", color: undefined, finish: "mill" }]).parts, "screw.8x05")).toBe("4");
   });
-  it("more than 8 sealant points → 2 tubes; points per tube is a setting", () => {
-    // 4 prefab corners (8) + 2 caps (2) + 1 outlet (1) = 11 points
+  it("more sealant points than a tube holds → 2 tubes; points per tube is a setting", () => {
+    // 4 prefab corners (4) + 2 caps (2) + 1 outlet (1) = 7 points (#5149: a corner 1, was 2)
     const runs = [0, 1, 2, 3, 4].map((i) => run({ id: `r${i}`, lengthIn: 120, ends: [i === 0 ? { kind: "cap" } : { kind: "corner", cornerId: `c${i}` }, i === 4 ? { kind: "cap" } : { kind: "corner", cornerId: `c${i + 1}` }] }));
     const corners = [1, 2, 3, 4].map((i) => ({ id: `c${i}`, kind: "out" as const, method: "prefab" as const, profile: "k" as const, size: "6", material: "alu_032", color: "white", story: 1 }));
     const input = { runs, corners, downspouts: [ds({ id: "d", runId: "r0" })] };
-    expect(q(computeGutterParts(input).parts, "sealant")).toBe("2");
-    expect(q(computeGutterParts(input, { jointsPerSealantTube: 12 }).parts, "sealant")).toBe("1");
+    expect(q(computeGutterParts(input).parts, "sealant")).toBe("1");
+    expect(q(computeGutterParts(input, { jointsPerSealantTube: 7 }).parts, "sealant")).toBe("1");
+    expect(q(computeGutterParts(input, { jointsPerSealantTube: 6 }).parts, "sealant")).toBe("2");
   });
   it("two painted colors with cut corners → two cans; touch-up off → none", () => {
     const input: MeasurementInput = {
@@ -790,7 +790,7 @@ describe("«Расход v2» PR-1б: bendOf (§2.1 п.2)", () => {
   });
 });
 
-describe("«Расход v2» PR-1б: Д1 — the estimate's downspout up to 10 ft, each on its own; the sticks as they are", () => {
+describe("«Расход v2» PR-1б: Д1 — a typed length up to whole 10 ft, each on its own; the sticks are the same feet (#5149)", () => {
   const job = (dss: Partial<MeasuredDownspout>[], over?: Parameters<typeof computeGutterParts>[1]) =>
     computeGutterParts({ runs: [run({ id: "1", lengthIn: 480, story: 2 })], corners: [], downspouts: dss.map((x, i) => ds({ id: `d${i}`, runId: "1", ...x })) }, over).parts;
   it("22 ft → 30 ft in the estimate; 3 sticks of 10 ft from 22 ft", () => {
@@ -798,12 +798,12 @@ describe("«Расход v2» PR-1б: Д1 — the estimate's downspout up to 10 
     expect(q(ps, "ds.rect.3x4.alu.white")).toBe("30");
     expect(q(ps, "dsstick.rect.3x4.alu.white")).toBe("3");
     const why = ps.find((p) => p.key === "ds.rect.3x4.alu.white")!.why!;
-    expect(why).toEqual({ rule: "ds_round_up", params: { downspouts: 1, lengthIn: 264, stepFt: 10, ft: 30 }, setting: "dsRoundUpFt" });
+    expect(why).toEqual({ rule: "ds_per_story", params: { downspouts: 1, lengthIn: 264, stepFt: 10, ft: 30 } });
   });
-  it("the sticks come from the real lengths, not the rounded ones: two of 22 ft → 60 ft in the estimate, 5 sticks (from 30 ft each — 6)", () => {
+  it("the order is the estimate's feet: two of 22 ft → 60 ft and 6 sticks (was 5: the offcuts made another pipe)", () => {
     const ps = job([{ heightIn: 264 }, { heightIn: 264 }]);
     expect(q(ps, "ds.rect.3x4.alu.white")).toBe("60");
-    expect(q(ps, "dsstick.rect.3x4.alu.white")).toBe("5");
+    expect(q(ps, "dsstick.rect.3x4.alu.white")).toBe("6");
     expect(ps.find((p) => p.key === "dsstick.rect.3x4.alu.white")!.use).toBe("purchase");
   });
   it("each downspout on its own: 22 ft + 12 ft → 30 + 20 = 50 ft (not 34 → 40)", () => {
@@ -821,19 +821,11 @@ describe("«Расход v2» PR-1б: Д1 — the estimate's downspout up to 10 
     expect(q(ps, "ds.rect.3x4.alu.white")).toBe("50");
     expect(ps.find((p) => p.key === "ds.rect.3x4.alu.white")!.why!.params).toEqual({ downspouts: 2, lengthIn: 504, stepFt: 10, ft: 50 });
   });
-  it("Н8: the step is 1, 5 or 10 ft; a blank field (0) or another number is the default 10 — never «not rounded» by mistake", () => {
-    expect(q(job([{ heightIn: 264 }], { dsRoundUpFt: 5 }), "ds.rect.3x4.alu.white")).toBe("25");
-    expect(q(job([{ heightIn: 264 }], { dsRoundUpFt: 0 }), "ds.rect.3x4.alu.white")).toBe("30");
-    expect(q(job([{ heightIn: 264 }], { dsRoundUpFt: 7 }), "ds.rect.3x4.alu.white")).toBe("30");
-    // whole feet: no reason (nothing to say beyond the feet)
-    expect(job([{ heightIn: 264 }], { dsRoundUpFt: 1 }).find((p) => p.key === "ds.rect.3x4.alu.white")!.why).toBeUndefined();
-  });
-  it("a plain one of 2 stories, bent on site by default: 240″ + 3 × 6″ = 258″ → 30 ft (step 10), 22 ft (step 1); 3 sticks; straps from 240″", () => {
+  it("a plain one of 2 stories, bent on site by default: 20 ft and 2 sticks (was 30 and 3: the bends added a piece); straps from 240″", () => {
     const plain = { dsStyle: "plain" as const, elbows: undefined };
     const ps = job([plain]);
-    expect(q(ps, "ds.rect.3x4.plain.alu.white")).toBe("30");
-    expect(q(job([plain], { dsRoundUpFt: 1 }), "ds.rect.3x4.plain.alu.white")).toBe("22");
-    expect(q(ps, "dsstick.rect.3x4.plain.alu.white")).toBe("3");
+    expect(q(ps, "ds.rect.3x4.plain.alu.white")).toBe("20");
+    expect(q(ps, "dsstick.rect.3x4.plain.alu.white")).toBe("2");
     // the wall fasteners count the wall, not the bends: 240″ at 60″ → 4 (from 258″ it would be 5)
     expect(ps.find((p) => p.why?.rule === "ds_straps_per_ds")!.why!.params).toMatchObject({ lengthIn: 240, straps: 4 });
   });
@@ -874,17 +866,17 @@ describe("«Расход v2» PR-1б: Д6, Д7, Р4 — bends on site", () => {
   const parts = (d: Partial<MeasuredDownspout>, over?: Parameters<typeof computeGutterParts>[1]) =>
     computeGutterParts({ runs: [run({ id: "1", lengthIn: 240 })], corners: [], downspouts: [ds({ id: "d", runId: "1", dsStyle: "plain", ...d })] }, over).parts;
   const dsLine = (ps: PartQty[]) => ps.find((p) => p.key === "ds.rect.3x4.plain.alu.white")!;
-  it("Д6: 1 story, 2 elbows on site → 120″ + 12″ = 132″ → 20 ft; 2 sticks; 2 bends; no elbow part, no piece", () => {
+  it("Д6: 1 story, 2 elbows on site → 132″ long, 10 ft to order, 1 stick (#5149); 2 bends; no elbow part, no piece", () => {
     const ps = parts({ elbowBend: "field", elbows: [{ style: "A", qty: 2 }] });
-    expect(dsLine(ps).qty).toBe("20");
+    expect(dsLine(ps).qty).toBe("10");
     expect(dsLine(ps).why!.params.lengthIn).toBe(132);
-    expect(q(ps, "dsstick.rect.3x4.plain.alu.white")).toBe("2");
+    expect(q(ps, "dsstick.rect.3x4.plain.alu.white")).toBe("1");
     expect(q(ps, "labor.bend")).toBe("2");
     expect(ps.find((p) => p.key === "labor.bend")!.why).toEqual({ rule: "bend_in_place", params: { downspouts: 1, bends: 2, perBendIn: 6, addedIn: 12 }, setting: "bendInBySize" });
     expect(ps.some((p) => p.attrs.part === "elbow")).toBe(false);
-    // a bend is no piece: the joints are those of the same downspout made of 2 sticks with no elbows
+    // a bend is no piece: the joints are those of the same downspout made of 1 stick with no elbows
     const rivets = (x: PartQty[]) => x.filter((p) => p.attrs.part === "rivet").map((p) => `${p.key}=${p.qty}`).join();
-    expect(rivets(ps)).toBe(rivets(parts({ elbowBend: "ready", elbows: [], heightIn: 132 })));
+    expect(rivets(ps)).toBe(rivets(parts({ elbowBend: "ready", elbows: [], heightIn: 120 })));
   });
   it("Р4: plain without elbows → 3 bends; 2 elbows + 1 offset on site → 4", () => {
     expect(q(parts({ elbows: undefined }), "labor.bend")).toBe("3");
@@ -1077,7 +1069,7 @@ describe("G2 (v43): elbows bent on site vs bought, angles, offset styles, a down
   });
 
   it("the parts rule is version 8 (spec 73; estimates of version 6 say «расчёт изменился», #1165)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("14"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73 (gutterGuardsRemoval.test.ts)
+    expect(GUTTER_PARTS_VERSION).toBe("16"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73 (gutterGuardsRemoval.test.ts)
   });
   it("fieldElbowsOf: own bends when any, else the company's", () => {
     expect(fieldElbowsOf({ shape: "rect", dsStyle: "plain", elbowBend: "field", elbows: [{ style: "A", qty: 0 }] })).toEqual([{ style: "A", qty: 3 }]);

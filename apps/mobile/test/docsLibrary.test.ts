@@ -1,5 +1,5 @@
 /**
- * The project library (docs/README.md; plan — docs/notes/2026-11-25-operating-model-design.md §16.4).
+ * The project library (docs/README.md).
  *   Cover: every top-level document and folder of docs/ is named on the cover — no document nobody can find.
  *   Section: every folder has a README.md, and every document directly in it is named there (docs/notes — README only).
  *   Header: a document has «Статус:» in its first lines (действует / черновик / заменён на …) and the date it was checked.
@@ -8,6 +8,7 @@
  *   Nested: a document in a sub-folder of a section (docs/notes and docs/archive aside) is named by a README on its way up
  *     to the section — by its file name or its path from that README; a folder without its own README may instead be named
  *     whole, as «folder/» (#2896).
+ *   Note: every top-level folder of docs/ opens its README with three lines — what lies here, what must not, how long (#5107).
  *   design/README.md names every file and folder of design/ (an .html by its name without the extension, a folder as «name/»).
  */
 import { describe, expect, it } from "vitest";
@@ -66,6 +67,22 @@ describe("docs library: sections", () => {
     const text = read(readme);
     const docs = fs.readdirSync(path.join(DOCS, dir)).filter((f) => f.endsWith(".md") && f !== "README.md");
     expect(docs.filter((f) => !text.includes(f))).toEqual([]);
+  });
+});
+
+const NOTE = ["Здесь лежит:", "Сюда нельзя:", "Хранить:"];
+/** the lines of the storage note a README head misses (first 12 lines, each at the start of its line, with words after it) */
+const noteMissing = (text: string) => {
+  const head = text.split("\n").slice(0, 12);
+  return NOTE.filter((n) => !head.some((l) => l.startsWith(n) && l.slice(n.length).trim().length > 2));
+};
+
+describe("docs library: storage note (#5107)", () => {
+  it.each(topDirs)("%s/README.md says what lies here, what must not and how long", (dir) => {
+    expect(noteMissing(read(path.join(DOCS, dir, "README.md")))).toEqual([]);
+  });
+  it("the check catches a README without the note", () => {
+    expect(noteMissing("# x\n\nЗдесь лежит: спеки.\nХранить: всегда.")).toEqual(["Сюда нельзя:"]);
   });
 });
 

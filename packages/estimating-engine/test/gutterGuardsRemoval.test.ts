@@ -17,7 +17,7 @@ const parts = (i: Partial<MeasurementInput> & Pick<MeasurementInput, "runs">) =>
 
 describe("version", () => {
   it("the parts rule is version 9 (8 — spec 73): estimates made by 7 say «расчёт изменился», their lines are not recounted", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("14"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only
+    expect(GUTTER_PARTS_VERSION).toBe("16"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only
   });
 });
 

@@ -14,10 +14,9 @@ import { useStore } from "@/data/store";
 import type { PaymentTerms, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
-import { applyTaxUndo, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, PAYMENT_TERMS } from "@/features/suppliers";
+import { applyTaxUndo, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, newSupplier, PAYMENT_TERMS, readSupplierTax } from "@/features/suppliers";
 import { FieldRow } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
-import { parsePctToBps } from "@octo/estimating-engine";
 import { CostHistory } from "@/features/SupplierParts";
 import { Button, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -36,12 +35,12 @@ export default function SupplierScreen() {
   const { t, money } = useI18n();
   const toast = useToast();
   const found = (store.db.suppliers ?? []).find((x) => x.id === id);
-  const [s, setS] = useState<Supplier>(() => found ?? { id: uid(), name: "", active: true });
+  const [s, setS] = useState<Supplier>(() => found ?? newSupplier(uid()));
   const [ask, setAsk] = useState<{ n: number; pct: string } | null>(null);
   const undoRef = useRef<GuardedUndo | null>(null);
   // the rate the form was opened with: only a rate the person changed goes through the door (a sync may bring another one meanwhile)
   const openedTax = useRef(found?.taxBps);
-  const [taxText, setTaxText] = useState(() => (found?.taxBps === undefined ? "" : String(found.taxBps / 100)));
+  const [taxText, setTaxText] = useState(() => (s.taxBps === undefined ? "" : String(s.taxBps / 100)));
   const set = (p: Partial<Supplier>) => setS((x) => ({ ...x, ...p }));
   const back = () => (router.canGoBack() ? router.back() : router.replace("/suppliers"));
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the supplier differs from what opened (or
@@ -54,11 +53,17 @@ export default function SupplierScreen() {
     back();
   };
   const form = useRequiredForm();
+  /** what is wrong with the rate as typed; none — it is a rate (or empty: not set) */
+  const taxWrong = (v: string): string | undefined => {
+    const r = readSupplierTax(v);
+    return r.ok ? undefined : t(r.over ? "num.bad.over" : "num.bad.percentMax", { max: 100 });
+  };
   const submit = () =>
     form.submit(
       [
         ...(s.name.trim() !== "" ? [] : [{ id: "name", text: t("form.req.supName") }]),
         ...(emailBad(s.email) ? [{ id: "email", text: t("sup.emailBad") }] : []),
+        ...(taxWrong(taxText) ? [{ id: "tax", text: taxWrong(taxText)! }] : []),
       ],
       save,
     );
@@ -112,6 +117,7 @@ export default function SupplierScreen() {
       </Screen>
     );
   }
+  const taxField = form.field("tax", taxWrong);
   const terms: TermsKey = s.terms ?? "none";
 
   return (
@@ -146,20 +152,20 @@ export default function SupplierScreen() {
           <View testID="sup-tax" style={{ gap: space[1] }}>
             {/* the caption over the frame, as the terms field beside it (DS §8.3 a row of narrow fields: the label over) */}
             <T v="caption" tone="mut" numberOfLines={1}>{t("sup.tax")}</T>
-            {/* empty = not set (not 0%): its own text, the engine parses it */}
+            {/* empty = not set (not 0%): its own text; what is not a rate up to 100% is said under the field and is not saved (#3325) */}
             <TextField
               type="percent"
               value={taxText}
               onChangeText={(v) => {
                 setTaxText(v);
-                const b = v.trim() === "" ? null : parsePctToBps(v);
-                if (v.trim() === "") set({ taxBps: undefined });
-                else if (b !== null) set({ taxBps: Math.min(b, 10000) });
+                const r = readSupplierTax(v);
+                if (r.ok) set({ taxBps: r.bps });
               }}
+              field={taxField}
               placeholder={t("sup.taxNone")}
               a11yLabel={t("sup.tax")}
               // DS §11 п.18: «Очистить» in the field — empty is «not set», not 0% (#4797)
-              action={taxText !== "" ? { icon: "close", label: t("sup.taxClear"), testID: "sup-tax-clear", onPress: () => { setTaxText(""); set({ taxBps: undefined }); } } : undefined}
+              action={taxText !== "" ? { icon: "close", label: t("sup.taxClear"), testID: "sup-tax-clear", onPress: () => { setTaxText(""); taxField.clear(); set({ taxBps: undefined }); } } : undefined}
             />
           </View>
         </FieldRow>

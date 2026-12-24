@@ -13,6 +13,7 @@ import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
 import { GestureDetector, GestureHandlerRootView, GestureStateManager, State, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { menuPick } from "./menuPick";
 import { exitDuration, scrimLevel, swipeCloses, swipeStart, swipeStep, type SwipeState } from "./sheetSwipe";
+import { enterOpacity, enterShift, sheetEntrance } from "./sheetEnter";
 import { leaveBefore } from "./sheetLeave";
 import { focusBack } from "./sheetFocus";
 import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage } from "./sheetHelp";
@@ -22,12 +23,14 @@ import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
-import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space, z } from "@octo/design-tokens";
+import { dissolveOut, useReducedFadeIn } from "./dissolve";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
+import { HitBound } from "./hitBound";
 import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
@@ -176,6 +179,7 @@ export function Menu<K extends string>({
   const last = useRef(anchor);
   if (anchor) last.current = anchor;
   const at = anchor ?? last.current;
+  const fadeIn = useReducedFadeIn(visible && !!anchor);
   if (!at) return null;
   const open = visible && !!anchor;
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
@@ -211,9 +215,10 @@ export function Menu<K extends string>({
     <Modal transparent visible={open} animationType="none" onRequestClose={onClose} onDismiss={picker.dismissed} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={title ?? a11yLabel ?? ""} />
       <Animated.View
+        // reduced motion: it dissolves in and goes at once — a menu on its way out would still be there for the next press (§14.4)
         entering={reduce ? undefined : FadeIn.duration(motion.durFast)}
         exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
-        style={fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }}
+        style={[fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }, fadeIn]}
         accessibilityRole="menu"
       >
         <Glass strong style={{ borderRadius: radius.inner, paddingVertical: space[2] }}>
@@ -357,6 +362,12 @@ const releaseRule = {
   flick: component.sheetFlickVelocity,
 };
 
+/** runs `effect` for as long as the views it stands among are mounted (a Modal keeps and drops its content by its own time) */
+function Life({ effect }: { effect: () => () => void }) {
+  useEffect(effect, [effect]);
+  return null;
+}
+
 export function Sheet({
   visible,
   onClose,
@@ -431,8 +442,10 @@ export function Sheet({
   const hdr = sheetHeader(helpPage, { title: ownTitle, hasBack: !!ownBack, help }, t("common.help"));
   const title = hdr.title;
   // the way between the pages (DS Б1, like a page of the sheet): the new page slides in over durBase and the body's height
-  // goes from the old page's to the new one's — the window never jumps in one frame; reduced motion: no slide, no glide
+  // goes from the old page's to the new one's — the window never jumps in one frame; reduced motion: no slide, no glide —
+  // the new page dissolves in over durFast (DS §14.5)
   const slideX = useSharedValue(0);
+  const pageFade = useSharedValue(1);
   const bodyFixH = useSharedValue(-1); // ≥ 0 while the height glides: the body is held at it
   const bodyBox = useRef({ w: 0, h: 0 });
   const switching = useRef<null | "in" | "back">(null);
@@ -441,7 +454,11 @@ export function Sheet({
     bodyFixH.value = -1;
   }, [bodyFixH]);
   const startSwitch = (dir: "in" | "back") => {
-    if (reduce) return;
+    if (reduce) {
+      pageFade.value = 0;
+      pageFade.value = withTiming(1, { duration: motion.durFast, reduceMotion: ReduceMotion.Never });
+      return;
+    }
     switching.current = dir;
     bodyFixH.value = bodyBox.current.h;
     slideX.value = dir === "in" ? bodyBox.current.w : -bodyBox.current.w;
@@ -474,7 +491,7 @@ export function Sheet({
     setHelpPage(r.state);
     restoreTo.current = r.restore;
   };
-  const pageSlide = useAnimatedStyle(() => ({ transform: [{ translateX: slideX.value }] }));
+  const pageSlide = useAnimatedStyle(() => ({ opacity: pageFade.value, transform: [{ translateX: slideX.value }] }));
   const bodyHold = useAnimatedStyle(() => (bodyFixH.value >= 0 ? { height: bodyFixH.value, flexShrink: 0 } : {}));
   const onBack = hdr.back === "help" ? closeHelp : ownBack;
   const footer = helpPage.on ? null : ownFooterSeen;
@@ -511,6 +528,26 @@ export function Sheet({
   const open = before ? visible : visible || present;
   // iOS: the sheet is going out by the person's close — its body takes no touches meanwhile (a second answer must not be possible)
   const [goingOut, setGoingOut] = useState(false);
+  // How it comes in (#5132, sheetEnter.ts): `enter` 1 → 0 from the panel's first layout of an opening — the way is the sheet's own
+  // height, known only then; until then the panel is not drawn. Armed anew only when the panel's views have gone: opened again while
+  // they are still there (it was going out; an iOS Modal not dismissed yet) it is in place at once
+  const enter = useSharedValue(1);
+  const arriving = useRef(true);
+  const arrive = useCallback(() => {
+    if (!arriving.current) return;
+    arriving.current = false;
+    const way = sheetEntrance(reduce);
+    enter.value = withTiming(0, { duration: way.duration, easing: Easing.bezier(...way.curve), reduceMotion: way.always ? ReduceMotion.Never : ReduceMotion.System });
+  }, [enter, reduce]);
+  const panelLife = useCallback(() => {
+    // a net: a layout that is never told (an old browser) must not leave the sheet unseen
+    const id = setTimeout(arrive, motion.durBase);
+    return () => {
+      clearTimeout(id);
+      arriving.current = true;
+      enter.value = 1;
+    };
+  }, [enter, arrive]);
   const session = useRef(0);
   const exitSpeed = useRef(0);
   const [asked, setAsked] = useState(0);
@@ -545,6 +582,7 @@ export function Sheet({
       goTo.current = null;
       switching.current = null;
       slideX.value = 0;
+      pageFade.value = 1;
       bodyFixH.value = -1;
     }
   }, [visible, drag, fade]);
@@ -809,10 +847,14 @@ export function Sheet({
   useEffect(() => {
     if (visible) scrollTop.current = 0;
   }, [visible]);
-  const follow = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }], opacity: fade.value }));
-  // the scrim goes out as the sheet goes down (1 → 0 over the sheet's height), and with the dissolve
+  const follow = useAnimatedStyle(() => ({
+    transform: [{ translateY: drag.value + enterShift(enter.value, sheetH.value, winH, wide, reduce) }],
+    opacity: fade.value * enterOpacity(enter.value, reduce),
+  }));
+  // the scrim goes out as the sheet goes down (1 → 0 over the sheet's height), and with the dissolve; reduced motion: it comes in
+  // with the sheet's dissolve (its own FadeIn below is off)
   const scrimFollow = useAnimatedStyle(() => {
-    return { opacity: fade.value * scrimLevel(drag.value, sheetH.value || winH) };
+    return { opacity: fade.value * scrimLevel(drag.value, sheetH.value || winH) * (reduce ? enterOpacity(enter.value, true) : 1) };
   });
   // #3847 (web): the keyboard came up or Safari panned — the field being typed in is brought back into the sheet's body
   useEffect(() => {
@@ -857,17 +899,18 @@ export function Sheet({
           </Animated.View>
         </Animated.View>
         <Animated.View
-          entering={reduce ? undefined : SlideInDown.duration(motion.durSlow)}
           ref={rootRef}
           testID="sheet-panel"
           onLayout={(e) => {
             sheetH.value = e.nativeEvent.layout.height;
             onPanelTop?.(panelTopInWindow(e.nativeEvent.layout.y, kb));
+            arrive();
           }}
           style={[{ width: wide ? component.modalW + space[8] * 2 : "100%", maxWidth: "100%", maxHeight: wide ? "100%" : maxH }, // medium / large: the height the sheet wants, but it gives way when the keyboard takes room (the header never leaves the screen)
             !wide && height !== "fit" ? { flexBasis: maxH, flexShrink: 1 } : null, follow]}
           accessibilityViewIsModal
         >
+          <Life effect={panelLife} />
           <SheetInset.Provider value={{ l: wide ? space[4] : Math.max(insets.left, space[4]), r: sideR }}>
           {/* DS §6.1а (#4045): fields, rows and tiles in the sheet round by 24 − 16 = 8 */}
           <NestRadius r={NEST_OUTERS.sheet.r} pad={NEST_OUTERS.sheet.pad}>
@@ -1012,15 +1055,17 @@ function HelpMark({ title, onPress, testID }: { title: string; onPress: () => vo
   const { c } = useTheme();
   const { t } = useI18n();
   const s = component.help.visible;
+  const bound = useContext(HitBound);
   return (
-    <Press onPress={onPress} visibleHeight={s} accessibilityRole="button" accessibilityLabel={`${t("common.help")}: ${title}`} testID={testID}>
+    <Press onPress={onPress} hitBound={bound} visibleHeight={s} accessibilityRole="button" accessibilityLabel={`${t("common.help")}: ${title}`} testID={testID}>
       <View
         style={{
           width: s,
           height: s,
           borderRadius: radius.checkbox,
           borderWidth: 1,
-          borderColor: c.bd,
+          // #5029: the field's frame — 3:1 against the ground (the hairline `bd` on `surf2` was lost in the light theme)
+          borderColor: c.bdField,
           backgroundColor: c.surf2,
           alignItems: "center",
           justifyContent: "center",
@@ -1272,7 +1317,8 @@ function OneToast({
   // comes in: rises `space[3]` with opacity, ease-out (transform / opacity only); «Уменьшить движение» — only opacity, faster
   const p = useSharedValue(0);
   useEffect(() => {
-    p.value = withTiming(1, { duration: reduce ? motion.durFast : motion.durBase, easing: Easing.bezier(...motion.easeOut) });
+    // (only opacity is left with reduced motion: the system setting must not skip it, DS §14.5)
+    p.value = withTiming(1, { duration: reduce ? motion.durFast : motion.durBase, easing: Easing.bezier(...motion.easeOut), reduceMotion: reduce ? ReduceMotion.Never : ReduceMotion.System });
   }, [p, reduce]);
   // iOS: a toast is read out once when it comes (Android and the web: the live region)
   useEffect(() => {
@@ -1283,7 +1329,7 @@ function OneToast({
     // the layout animation (leaving) on the outer view, the coming-in look on the inner one (Reanimated: never both on one view)
     <Animated.View
       testID="toast"
-      exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
+      exiting={dissolveOut()}
       onTouchStart={() => onHold(item.id)}
       onTouchEnd={() => onLetGo(item.id)}
       onTouchCancel={() => onLetGo(item.id)}

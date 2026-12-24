@@ -47,6 +47,19 @@ export function progressAmount(contractCents: number, alreadyInvoiced: number, b
   return Math.max(0, Math.min(want, contractCents - alreadyInvoiced));
 }
 
+/**
+ * #5065: a progress invoice typed as a share of the contract, against what is left to bill. A share above the rest is `above` — an error
+ * on the screen, never a quiet cut to the rest (80 % of $3,000 with $1,500 billed went out as $1,500). Each invoice's share is rounded to
+ * a cent, so shares that make 100 % may pass the rest by up to half a cent each (50 % + 50 % of $100.01): that is the rest itself.
+ * `billsBefore` — how many invoices of the contract are out already.
+ */
+export function progressShare(contractCents: number, toInvoiceCents: number, bps: number, billsBefore: number): { cents: number; above: boolean } {
+  const want = roundCents(dec(contractCents).mul(bps).div(10000));
+  const rest = Math.max(0, toInvoiceCents);
+  const above = (want - rest) * 2 > billsBefore + 1;
+  return { cents: above ? 0 : Math.max(0, Math.min(want, rest)), above };
+}
+
 /** What is still owed on one invoice: total − paid, never below 0 (an overpayment owes nothing; PRD 18). The one rule for
  *  the invoice card, the reminder text and the invoice PDF (#1550, rule 8). */
 export const invoiceOwes = (invoice: Pick<InvoiceLike, "totalCents" | "paidCents">): number => Math.max(0, invoice.totalCents - invoice.paidCents);
@@ -76,41 +89,32 @@ export function clientMoney(
   return { owesCents, paidTotalCents, invoicedCents };
 }
 
+/** a part of the money taken on a visit: an invoice already issued (`index` — its place in the list) or the rest billed by a new final */
+export interface VisitPart {
+  into: "invoice" | "final" | "new";
+  index?: number;
+  amountCents: number;
+}
+
 /**
- * What a payment on a visit takes (#757, audit B-02 / B-05 / A-17) — the same rule as the server's
- * public.record_visit_payment (migration 20261111060000, tests T180–T181): the job's live final invoice with a balance takes
- * the payment for its balance; with no final invoice, a new final one bills what is not yet billed (contract − every live
- * invoice of the job, a deposit included — billed, paid or not). Nothing left — 0.
- * `expectedCents` — the money in the tech's hand (what the phone showed): less than due → a partial payment of it; more
- * than due (or nothing due) → `overCents` > 0: the server refuses (never another amount silently, review #857 О1) and the
- * tech is told to hand the payment to the office.
- * #3131 (spec 82 §5, S12d): the final paid in full — the oldest unpaid invoice of the job's approved change orders
- * (`changeOrder: true`; `invoices` in the order they were made) takes the payment: `into = "co"`, `index` — its place in
- * `invoices`. The server the same (record_visit_payment, migration 20261117840000, db test T505).
+ * What a payment on a visit takes, by parts (#757, #3131, #5089) — the same rule as the server's public.visit_dues and
+ * record_visit_payment (db tests T179–T182, T505, T787):
+ * — every sent invoice of the job with a balance: a deposit, a stage, a change order's, a standalone one (never a recurring one);
+ * — last, the rest of the contract: the final's balance, or, with no final yet, a new one for what is not billed (contract − every
+ *   live invoice of the contract, net of the job's credit notes; a standalone invoice is outside the contract).
+ * `pendingCents` — the client's money on its way (ACH): it is not taken a second time. Nothing owed — no parts.
  */
-export function visitPayment(
+export function visitParts(
   contractCents: number,
-  invoices: (InvoiceLike & { kind?: string; changeOrder?: boolean })[],
-  expectedCents?: number,
+  invoices: (InvoiceLike & { kind?: string; pendingCents?: number })[],
   creditNotesCents = 0,
-): { amountCents: number; into: "final" | "new" | "co" | "none"; overCents: number; index?: number } {
-  const live = invoices.filter((i) => !i.void);
-  const fin = live.find((i) => i.kind === "final");
-  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live, creditNotesCents).toInvoice;
-  let into: "final" | "new" | "co" | "none" = due > 0 ? (fin ? "final" : "new") : "none";
-  let index: number | undefined;
-  if (fin && due === 0) {
-    const at = invoices.findIndex((i) => i !== fin && !i.void && i.changeOrder === true && i.totalCents - i.paidCents > 0);
-    if (at >= 0) {
-      index = at;
-      due = invoices[at]!.totalCents - invoices[at]!.paidCents;
-      into = "co";
-    }
-  }
-  const at = index == null ? {} : { index };
-  if (expectedCents == null || expectedCents <= 0) return { amountCents: due, into, overCents: 0, ...at };
-  if (expectedCents <= due) return { amountCents: expectedCents, into, overCents: 0, ...at };
-  return { amountCents: 0, into, overCents: expectedCents - due, ...at };
+): VisitPart[] {
+  const owes = (i: InvoiceLike & { pendingCents?: number }) => Math.max(0, invoiceOwes(i) - Math.max(0, i.pendingCents ?? 0));
+  const fin = invoices.findIndex((i) => !i.void && i.kind === "final");
+  const parts = invoices.map((i, index): VisitPart => ({ into: "invoice", index, amountCents: i.void || index === fin || i.kind === "recurring" ? 0 : owes(i) }));
+  const contract = invoices.filter((i) => i.kind !== "standalone" && i.kind !== "recurring");
+  parts.push(fin >= 0 ? { into: "final", index: fin, amountCents: owes(invoices[fin]!) } : { into: "new", amountCents: contractStatement(contractCents, contract, creditNotesCents).toInvoice });
+  return parts.filter((x) => x.amountCents > 0);
 }
 
 /**
@@ -135,6 +139,8 @@ export function canIssue(contractCents: number, invoices: InvoiceLike[], amountC
  * orders, server jobs.co_total_cents / co_tax_cents). An estimate without tax had invoices of tax 0 rightly: when the tax
  * comes with a change order, the invoice that bills the rest takes it all (the change order's own tax), not a share.
  * Without `base` — the contract itself (no change orders).
+ * #5074: `credited` — Σ the job's credit notes and their tax: they bill the job back, so «the rest» and the tax left are
+ * counted net of them, as the server.
  */
 export function invoiceTaxShare(
   contractCents: number,
@@ -142,11 +148,12 @@ export function invoiceTaxShare(
   invoices: (InvoiceLike & { taxCents?: number })[],
   amountCents: number,
   base?: { contractCents: number; taxCents: number },
+  credited: { cents: number; taxCents: number } = { cents: 0, taxCents: 0 },
 ): number {
   if (!(contractCents > 0) || !(contractTaxCents > 0) || !(amountCents > 0)) return 0;
   const live = invoices.filter((i) => !i.void);
-  const invoiced = live.reduce((s, i) => s + i.totalCents, 0);
-  const left = Math.max(0, contractTaxCents - live.reduce((s, i) => s + (i.taxCents ?? 0), 0));
+  const invoiced = live.reduce((s, i) => s + i.totalCents, 0) - Math.max(0, credited.cents);
+  const left = Math.max(0, contractTaxCents - live.reduce((s, i) => s + (i.taxCents ?? 0), 0) + Math.max(0, credited.taxCents));
   const prop = (cents: number) => roundCents(dec(cents).mul(contractTaxCents).div(contractCents));
   // an invoice issued before the split (#865) has no tax although its share is not 0: the rest of the tax is not this
   // invoice's — the one that bills the rest counts its own share only (director's decision 12.11, З4)
@@ -162,7 +169,8 @@ export function invoiceTaxShare(
 export const invoicedCents = (invoices: Pick<InvoiceLike, "totalCents" | "void">[]): number =>
   invoices.filter((i) => !i.void).reduce((s, i) => s + i.totalCents, 0);
 
-/** true when a new total of the job's lines would be below what is already invoiced — the change is refused */
-export function jobLinesBelowInvoiced(newTotalCents: number, invoices: Pick<InvoiceLike, "totalCents" | "void">[]): boolean {
-  return newTotalCents < invoicedCents(invoices);
+/** true when a new total of the job's lines would be below what is already invoiced net of the job's credit notes (#5074) — the
+ *  change is refused */
+export function jobLinesBelowInvoiced(newTotalCents: number, invoices: Pick<InvoiceLike, "totalCents" | "void">[], creditNotesCents = 0): boolean {
+  return newTotalCents < invoicedCents(invoices) - Math.max(0, creditNotesCents);
 }

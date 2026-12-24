@@ -341,7 +341,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
             </>
           ) : approved && deposit > 0 && !data.depositPaid ? (
             <T v="caption" tone="mut">
-              {t("portal.payLater")}
+              {t("portal.payLater", { company: data.company.name || APP_NAME })}
             </T>
           ) : null}
           {approved ? (

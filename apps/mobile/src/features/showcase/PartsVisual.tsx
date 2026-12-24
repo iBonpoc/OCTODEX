@@ -16,6 +16,7 @@ import { MonthArrows, MonthPick, useMonthHead } from "@/ui/dayStrip";
 import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimeStack, TimerLine, TonePill } from "@/ui/figures";
 import { GroupHead, GroupRow, GroupRowBody, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
+import { QueueCard } from "@/ui/queueCard";
 import { FitTitle, HeadStatus } from "@/ui/templates/screenHeader";
 import { ViewTabs } from "@/ui/viewTabs";
 import { IconRow } from "@/ui/iconRow";
@@ -87,6 +88,8 @@ export function PartsVisual() {
         {/* progress in words, the trio without cells, the warm access pill */}
         <ProgressWords testID="showcase-vis-words" caption={t("px2.cv.workCap")} value={t("px2.cv.ofPct", { n: 3, m: 5, p: 60 })} />
         <NumberTrio testID="showcase-vis-trio-plain" look="plain" items={[{ value: "$3,420", label: t("px2.cv.estimate") }, { value: "$342", label: t("px2.cv.deposit") }, { value: "$3,078", label: t("px2.cv.work") }]} />
+        {/* #5093: four figures — two by two on the phone, one row from 820 */}
+        <NumberTrio testID="showcase-vis-trio-four" look="plain" items={[{ value: "$3,300", label: t("proto.client.stEstimate") }, { value: "$3,000", label: t("cl6.money.paid") }, { value: "+$500", label: t("c5093.issued") }, { value: "$800", label: t("w2b.client.left") }]} />
         <TonePill testID="showcase-vis-tone-pill" tone="warn" icon="key" label={t("px2.cv.code", { code: "4512" })} />
         <ButtonPair
           main={{ label: t("ds.vis.finish"), icon: "check", onPress: said(t("ds.vis.finish")) }}
@@ -148,7 +151,20 @@ export function PartsVisual() {
         words={{ caption: t("px2.cv.workCap"), value: t("px2.cv.ofPct", { n: 3, m: 5, p: 60 }) }}
         trio={[{ value: "$3,420", label: t("px2.cv.estimate") }, { value: "$342", label: t("px2.cv.deposit") }, { value: "$3,078", label: t("px2.cv.work") }]}
         trioLook="plain"
+        trioLine={{ caption: t("cn.owedToClient"), value: "$500" }}
         onPress={said("Bathroom remodel")}
+      />
+      {/* #5124 «Очередь дел»: a strip of low cards, the next one's edge shows */}
+      <QueueCard
+        testID="showcase-vis-queue"
+        title={t("ds.tpl.attention")}
+        all={{ label: t("home5124.allUrgent", { n: 2, u: 1 }), onPress: said(t("ds.tpl.all")) }}
+        more={t("home5124.all", { n: 2 })}
+        of={(i, n) => t("triage.of", { i, n })}
+        items={[
+          { id: "a", urgent: "bad", status: { status: "bad", label: t("st.overdue") }, name: "David Kim", line: "Kitchen faucet", a11y: "David Kim", onPress: said(t("ds.tpl.all")), main: { label: t("inbox.reply"), onPress: said(t("inbox.reply")), testID: "showcase-vis-queue-reply" } },
+          { id: "b", status: { status: "bad", label: t("st.overdue") }, name: "Linda Alvarez", line: "$412", a11y: "Linda Alvarez", onPress: said(t("ds.tpl.all")), main: { label: t("triage.remind"), onPress: said(t("triage.remind")), testID: "showcase-vis-queue-remind" } },
+        ]}
       />
       <ListGroup bare title={t("ds.tpl.attention")} all={{ label: t("ds.tpl.all"), onPress: said(t("ds.tpl.all")) }} testID="showcase-vis-group-bare">
         <StatGrid>

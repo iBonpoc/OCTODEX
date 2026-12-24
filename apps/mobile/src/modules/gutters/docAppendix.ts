@@ -17,8 +17,9 @@ import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
+import { linesVersion } from "./estimateVersion";
 import { jobMeasurements } from "./purchase";
-import { readLenFormat, readRules, readUse, toRulesOverride } from "./settings";
+import { readLenFormat, readRules, readUse, rulesOfVersion } from "./settings";
 import { partGroups } from "./view/spec";
 import { KEY } from "./data";
 import { moduleActive } from "../registry";
@@ -58,14 +59,15 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   const all = (data as { elements?: unknown } | undefined)?.elements;
   const els = (Array.isArray(all) ? all : []) as ElementRow[];
   const method = readRules(settings).corner;
-  const over = toRulesOverride(settings);
+  // #5149: counted by the norms of the version that wrote the estimate's lines — the invoice's list stays what the client signed
+  const est = db.estimates.find((e) => e.id === x.job.estimateId);
   const t = tFor(x.lang) as Tr;
   // the same length format as in the estimate's page (ViewScreen)
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   return ids.flatMap((id) => {
     const d = fromElements(els.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
-    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), over).parts, fmt);
+    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts, fmt);
     return page ? [page] : [];
   });
 }

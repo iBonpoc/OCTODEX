@@ -1,5 +1,6 @@
 /** engine:purchase — the core supplier order (docs/specs/37 §3): packs of the purchase unit, decimal. */
 import { describe, expect, it } from "vitest";
+import { DEFAULT_TAX, DEFAULT_TAX_PPM } from "../src/custom";
 import { DEFAULT_PO_TAX_PPM, orderCostCents, packCostCents, poTotals, purchasePacks, sumQty } from "../src/purchase";
 
 describe("purchasePacks", () => {
@@ -68,5 +69,8 @@ describe("poTotals (#4985)", () => {
   });
   it("DEFAULT_PO_TAX_PPM is 10.25 % (the founder's default, as the column's)", () => {
     expect(DEFAULT_PO_TAX_PPM).toBe(102500);
+    // #5147: one standard rate for everything; a new estimate still has no tax until it is turned on
+    expect(DEFAULT_TAX_PPM).toBe(DEFAULT_PO_TAX_PPM);
+    expect(DEFAULT_TAX).toMatchObject({ enabled: false, rateBps: 0 });
   });
 });

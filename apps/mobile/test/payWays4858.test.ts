@@ -23,7 +23,7 @@ vi.mock("../src/cloud/client", () => ({
 
 import { companyFromDb, companyToDb, payWaysFrom, payWaysToDb } from "../src/cloud/companyMap";
 import { applyOp, cleanMethodLabel, methodLabelArg, methodLabelToDb } from "../src/cloud/ops";
-import { paymentsFromRows } from "../src/cloud/repo";
+import { paymentsFromRows, visitMoneyOf } from "../src/cloud/repo";
 
 afterEach(() => { inserts.length = 0; rpcCalls.length = 0; });
 
@@ -203,6 +203,11 @@ describe("the deposit door and the reading of a payment", () => {
     const d = rpcCalls.filter((x) => x.fn === "record_estimate_deposit").map((x) => x.args);
     expect(d[0]).toEqual({ p_estimate_id: "e1", p_payment_id: "p1", p_method: "other", p_method_label: "Binance" });
     expect(d[1]).toEqual({ p_estimate_id: "e1", p_payment_id: "p2", p_method: "cash" });
+  });
+  it("#5089: a visit's money is all its payments together (one per invoice), with the name of an «Other»; a voided one does not count", () => {
+    const row = { visit_id: "v1", method: "other", method_label: "Binance", status: "succeeded", received_at: "2026-12-23T20:00:00Z" };
+    const m = visitMoneyOf([{ ...row, amount_cents: 3707 }, { ...row, amount_cents: 33365 }, { ...row, amount_cents: 900, status: "voided" }, { ...row, visit_id: null, amount_cents: 1 }]);
+    expect([...m]).toEqual([["v1", { method: "other", methodLabel: "Binance", amountCents: 37072, at: "2026-12-23T20:00:00Z" }]]);
   });
   it("a payment row: Venmo as Venmo, «Other» with its name; an older server without the column — no name", () => {
     const row = { id: "p1", invoice_id: "i1", customer_id: "c1", amount_cents: 1000, refunded_cents: 0, status: "succeeded", received_at: "2026-12-20T20:00:00Z" };

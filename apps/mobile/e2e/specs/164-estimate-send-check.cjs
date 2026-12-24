@@ -2,7 +2,7 @@
  * e2e 164 — C5 «проверка перед отправкой сметы» (docs/specs/33-gutters-estimate.md П23.9). Every view.
  * A draft whose lines a module marked: «нет цены», «тестовая цена», «нет в замере», and a «нет цены» line with quantity 0.
  * - on site: «Подписать на месте» is replaced by the same check (the client signs what they would get by link);
- * - «Отправить клиенту» stands greyed (#4134, variant В), the banner «Без цены в смете: 1» under the summary (the quantity-0
+ * - «Отправить клиенту» stands greyed (#4134, variant В), the banner «Нет цены в смете: 1» under the summary (the quantity-0
  *   line is not counted — 0 is how a part is left out); the check lists every kind and names the line;
  * - the banner's «Поставить цены» → the editor; a price on the «нет цены» line → saved;
  * - again: «Проверьте перед отправкой», still off → «Всё равно отправить» → «Копировать ссылку» → sent;

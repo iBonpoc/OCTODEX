@@ -1,8 +1,8 @@
 /**
- * e2e 131: «Осмотр прошёл — сметы нет» in «Требует внимания» (S15; docs/specs/03 §5.2, §13), every view.
+ * e2e 131: «Выезд на оценку прошёл — сметы нет» in «Требует действия» (S15; docs/specs/03 §5.2, §13), every view.
  * The spec plants a lead «booked» whose inspection was done three days ago (always at least one working day behind us —
  * two days in a row are never both closed by default) and no estimate.
- * - director: the card «<лид>: осмотр прошёл — сметы нет» → opens the lead; one card for the lead;
+ * - director: the card «<лид>: выезд на оценку прошёл — сметы нет» → opens the lead; one card for the lead;
  * - «Компания → Лиды»: the threshold «Рабочих дней» 1 → 4 → the card is gone (back to 1 → it is back; «Отменить» works);
  * - an estimate of the lead (a draft) closes it;
  * - a tech does not see it.
@@ -27,17 +27,17 @@ exports.run = async (h) => {
     raw.db.estimates = raw.db.estimates.filter((e) => e.leadId !== "e2e-insp");
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
   }, LEAD);
-  const card = () => p.getByText(`${LEAD}: осмотр прошёл — сметы нет`).locator("visible=true");
+  const card = () => p.getByText(`${LEAD}: выезд на оценку прошёл — сметы нет`).locator("visible=true");
 
   await h.go("/triage");
-  await h.expectText(new RegExp(`${LEAD}: осмотр прошёл — сметы нет`), "the passed inspection without an estimate is a card");
+  await h.expectText(new RegExp(`${LEAD}: выезд на оценку прошёл — сметы нет`), "the passed inspection without an estimate is a card");
   h.expect((await p.getByText(new RegExp(`^${LEAD}:`)).locator("visible=true").count()) === 1, `one card for the lead (${await p.getByText(new RegExp(`^${LEAD}:`)).locator("visible=true").allInnerTexts()})`);
   await card().first().click(); await p.waitForTimeout(700);
   h.expect(path(h) === "/lead/e2e-insp", `the card opens the lead (${p.url()})`);
 
   // the threshold on «Компания → Лиды»: 4 working days → not yet
   await h.go("/company/leads");
-  await h.expectText(/Осмотр прошёл — сметы нет/, "the setting card");
+  await h.expectText(/Выезд на оценку прошёл — сметы нет/, "the setting card");
   const plus = p.getByRole("button", { name: "Рабочих дней +1" });
   for (let i = 0; i < 3; i++) { await plus.click(); await p.waitForTimeout(250); }
   let db = await h.db();
@@ -55,7 +55,7 @@ exports.run = async (h) => {
   // a tech does not see it
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go("/today");
-  h.expect((await p.getByText(new RegExp(`${LEAD}: осмотр прошёл`)).locator("visible=true").count()) === 0, "a tech: no card");
+  h.expect((await p.getByText(new RegExp(`${LEAD}: выезд на оценку прошёл`)).locator("visible=true").count()) === 0, "a tech: no card");
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
 
   // a draft estimate of the lead closes it

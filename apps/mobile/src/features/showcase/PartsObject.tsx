@@ -14,10 +14,13 @@ import { Button, TextField } from "@/ui/controls";
 import { AccessNote } from "@/ui/accessNote";
 import { Collapsible } from "@/ui/collapsible";
 import { IconRow, type IconRowItem } from "@/ui/iconRow";
+import { Banner } from "@/ui/banner";
 import { MainStep } from "@/ui/mainStep";
 import { ObjectHeader } from "@/ui/objectHeader";
+import { MetaTag } from "@/ui/controls";
 import { ContactRow } from "@/ui/contactRow";
 import { HeadSummary } from "@/ui/headSummary";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -120,6 +123,39 @@ export function PartsObject() {
         note={t("money.due", { date: "Nov 30" })}
         second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
+      />
+      {/* #5105: the tag of a record's head — `MetaTag field` (frame `bdField`); «⌄» — a tap opens «Метки» */}
+      <View testID="showcase-tag-field" style={{ flexDirection: "row", gap: space[2], alignItems: "center" }}>
+        <MetaTag field icon="tag" label="VIP" menu />
+        <MetaTag field icon="tag" label="VIP" />
+      </View>
+      {/* #5105: a second contact person in the client's «⌄» — no initials circle; «＋ Добавить» ends the group */}
+      <ListGroup testID="showcase-client-person">
+        <GroupRow compact wrap title="Alexandria Montgomery-Whitfield" lines={[{ text: `${t("person.role.spouse")} · (626) 555-0144`, wrap: true }]} actions={[{ icon: "phone", a11y: t("client.call"), testID: "showcase-client-person-call", onPress: said(t("client.call")) }]} />
+        <GroupRow compact lead={{ icon: "plus" }} title={t("c5105.add")} onPress={said(t("c5105.add"))} />
+      </ListGroup>
+      {/* #5105: the client's money card — two quiet lines at the figure's right */}
+      <HeadSummary testID="showcase-head-summary-aside" open={{ onPress: () => {}, testID: "showcase-head-summary-open" }} label={t("c5105.left")} figure="$3,078" aside={[t("c5105.estimate", { sum: "$3,420" }), t("c5105.paid", { sum: "$342" })]} />
+      {/* #5105: the detailed row of a visit — the description and the address wrap, never cut */}
+      <ListGroup separate testID="showcase-row-detailed">
+        <GroupRow
+          lead={{ icon: "calendar" }}
+          title="Выезд · вт, 22 дек."
+          subtitle="8:30 AM–12:30 PM · Alex Petrov"
+          subtitleLines={2}
+          lines={[{ text: "Bathroom remodel: vanity, toilet, tile", wrap: true }, { text: "12345 West Sunset Boulevard, Los Angeles", wrap: true }]}
+          extraStatus={{ status: "warn", label: t("late.notLeft") }}
+          chevron
+          onPress={said("Выезд")}
+        />
+      </ListGroup>
+      {/* #5093: what it is — a line of its own over the money line */}
+      <HeadSummary
+        testID="showcase-head-summary-about"
+        label={t("chg.estimatePlus")}
+        figure="$3,300"
+        about="vanity, toilet, tile"
+        note={[`${t("cl6.money.paid")}\u00a0$3,000`, `${t("c5093.issued")}\u00a0+$500`, `${t("w2b.client.left")}\u00a0$800`].join(" · ")}
       />
       {/* #4093 п.б: a step that cannot be done yet stands greyed, the reason under the pair; no step left — the PDF the whole width */}
       <HeadSummary
@@ -249,6 +285,7 @@ export function PartsObject() {
           main={{ label: t("est.bar.send"), onPress: said(t("est.bar.send")), testID: "showcase-main-send" }}
           total={{ label: t("ue.total"), value: "$772.36", testID: "showcase-main-send-total" }}
           aside={{ label: t("proto.est.done"), onPress: said(t("proto.est.done")), outline: true, testID: "showcase-main-send-done" }}
+          above={<Banner tone="warn" compact wordsInMenu title={`${t("est5146.noPrice", { n: 1 })} · ${t("est5146.noCost", { n: 2 })}`} facts={[t("est5146.noPrice", { n: 1 }), t("est5146.noCostAfter", { n: 2 })]} action={{ label: t("est.np.action"), onPress: said(t("est.np.action")) }} />}
         />
         {/* review 27.11: a sent one — «Отправить изменения»; «Итого · налог» on the caption line; no room beside the buttons — the total's own line */}
         <MainStep

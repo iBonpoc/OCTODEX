@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, motion, space } from "@octo/design-tokens";
+import { useReducedFadeIn } from "@/ui/dissolve";
 import { useDevice } from "@/theme/ThemeProvider";
 import { ALL_ORIENTATIONS, Glass, Scrim, Sheet } from "@/ui/overlays";
 import { NestRadius } from "@/ui/nestedRadius";
@@ -24,6 +25,7 @@ import { inputRoom, keyboardEvents } from "./inputRoom";
 export function InputWindow({ visible, onClose, onExited, children, scroll = true, testID = "input-window" }: { visible: boolean; onClose: () => void; onExited?: () => void; children: ReactNode; scroll?: boolean; testID?: string }) {
   const { wide } = useDevice();
   const reduce = useReducedMotion();
+  const fadeIn = useReducedFadeIn(visible);
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // the keyboard's height only SHRINKS the window's room (the body scrolls, the buttons stay in view); it never moves it
@@ -62,13 +64,14 @@ export function InputWindow({ visible, onClose, onExited, children, scroll = tru
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} onDismiss={gone} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-start", paddingTop: insets.top + space[6] }}>
-          <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>
+          {/* reduced motion: the window dissolves in and goes at once — a layer on its way out would take the next stroke (§14.4) */}
+          <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={[StyleSheet.absoluteFill, fadeIn]}>
             <Scrim onPress={onClose} />
           </Animated.View>
           <Animated.View
             entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
             exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
-            style={{ width: Math.min(component.modalW + space[8] * 2, winW - side * 2), maxWidth: "100%" }}
+            style={[{ width: Math.min(component.modalW + space[8] * 2, winW - side * 2), maxWidth: "100%" }, fadeIn]}
             accessibilityViewIsModal
           >
             <Glass strong testID={testID} style={{ borderRadius: NEST_OUTERS.inputWindow.r, padding: NEST_OUTERS.inputWindow.pad, maxHeight: inputRoom(winH, insets.top, kb) }}>

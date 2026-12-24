@@ -14,6 +14,9 @@ import { component, space } from "@octo/design-tokens";
 import { BrandMark } from "@/ui/brand";
 import { StatusNote } from "@/ui/statusNote";
 import { MarkupInput, MarkupTitle } from "@/features/CompanyMarkupField";
+import { usePercentWords, useWrongNumbers } from "@/features/fields";
+import { useRequiredForm } from "@/ui/requiredForm";
+import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
 
 /** First run after sign-in: create the company (the creator becomes the owner, lead sources are seeded). */
 export default function CompanySetup() {
@@ -27,8 +30,10 @@ export default function CompanySetup() {
   const [err, setErr] = useState<string | null>(null);
   // #2437 Б (founder 13.12, #4343): «Ваша наценка на материалы» — asked, never filled for the owner (no ready 15 %)
   const [markup, setMarkup] = useState<number | null>(null);
-  const [markupBad, setMarkupBad] = useState(false);
-  const [need, setNeed] = useState(false);
+  // #5065: no answer, or a text that is not a percent — «Создать» leads to the field
+  const form = useRequiredForm();
+  const nums = useWrongNumbers<"markup">();
+  const percentWords = usePercentWords();
   useEffect(() => {
     if (auth.company && !busy && !another) router.replace("/");
   }, [auth.company, busy, another]);
@@ -55,7 +60,7 @@ export default function CompanySetup() {
       <FieldGroup testID="company-markup">
         <MarkupTitle title={t("cmk.help.title")} testID="company-markup-help" />
         {/* the missing answer is the field's own error, under the field itself — the way out is the field (DS §13.2) */}
-        <MarkupInput bps={markup} onChange={setMarkup} onBad={setMarkupBad} label={t("cmk.ask")} testID="company-markup-input" error={need && markup === null ? t("cmk.need") : undefined} />
+        <MarkupInput bps={markup} onChange={setMarkup} onBad={nums.on("markup")} place={form.field("markup")} label={t("cmk.ask")} testID="company-markup-input" />
         <T v="caption" tone="mut">
           {t("cmk.hint")}
         </T>
@@ -70,7 +75,8 @@ export default function CompanySetup() {
           disabled={name.trim().length < 2 || busy}
           onPress={async () => {
             // the markup is a required answer: the button says what is missing (DS §11 п.3), the company is not made without it
-            if (markup === null || markupBad) return setNeed(true);
+            const bad = nums.wrong.markup;
+            if (markup === null || bad) return void form.submit([{ id: "markup", text: bad ? percentWords(bad === "over", CATALOG_MARKUP_MAX_BPS) : t("cmk.need") }], () => {});
             setBusy(true);
             const e = await auth.createCompany(name.trim(), markup);
             setBusy(false);

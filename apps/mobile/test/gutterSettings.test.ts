@@ -240,8 +240,11 @@ describe("M7c: правила и расходники компании → дв�
     expect(r).not.toHaveProperty("rainBasis"); // #4463: nothing read it
     expect(r).toMatchObject({ storyFt: 10, wasteFt: 0, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
     const u = readUse({ use: { joints: { endcap: { rivets: 99 } }, pointsPerTube: 0 } });
-    expect(u.joints.endcap).toEqual({ rivets: 2, sealant: 1 });
-    expect(u.pointsPerTube).toBe(8);
+    expect(u.joints.endcap).toEqual({ rivets: 0, sealant: 1 }); // #5149: a clip, no fasteners
+    expect(u.pointsPerTube).toBe(20);
+    // #5149: what a company saved itself stays — the new defaults never move it
+    const own = readUse({ use: { joints: { endcap: { rivets: 2, sealant: 1 }, outlet: { rivets: 4, sealant: 1 }, corner_cut: { rivets: 5, sealant: 2 } }, pointsPerTube: 8 } });
+    expect([own.joints.endcap.rivets, own.joints.outlet.rivets, own.joints.corner_cut.sealant, own.pointsPerTube]).toEqual([2, 4, 2, 8]);
   });
   it("запас 30 ft и шаг креплений 18″ меняют рулон и крепления", () => {
     const base = parts({});
@@ -253,7 +256,7 @@ describe("M7c: правила и расходники компании → дв�
   it("высота этажа 12 ft — даунспот 12 ft; крюк по краям по умолчанию, выключается", () => {
     // 144″ of downspout; the estimate's line goes up to 20 ft (Д1, each downspout up to 10 ft) and says why
     const tall = parts({ rules: { storyFt: 12 } }).filter((x) => x.section === "downspouts" && x.unit === "ft");
-    expect(tall.reduce((s, x) => s + Number(x.qty), 0)).toBe(20);
+    expect(tall.reduce((s, x) => s + Number(x.qty), 0)).toBe(10); // #5149: exactly 10 ft a storey, whatever its height
     expect(tall[0]!.why?.params.lengthIn).toBe(144);
     expect(readRules({}).hangerExtra).toBe(true); // not set in the stored settings → the default: yes
     expect(qty(parts({}), (x) => x.attrs.part === "hanger")).toBe(2 * 21);

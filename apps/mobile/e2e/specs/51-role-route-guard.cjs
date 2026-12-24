@@ -26,17 +26,17 @@ exports.run = async (h) => {
   // the tab bar has no extra «index» tab
   h.expect((await p.getByRole("button", { name: /^index$/i }).count()) === 0 && (await p.getByText(/^index$/).count()) === 0, "no «index» tab");
 
-  // Today's company money, as the director sees it (so the check below means something). v2: the tiles of «Требует
-  // действия» — «Должны» (owed) and «Получено сегодня» — by testID
+  // Today's company money, as the director sees it (so the check below means something). «Деньги» (#5124):
+  // the rows «Должны» (owed) and «Получено сегодня» — by testID
   await setRole(h, "director");
   await h.go("/today");
-  await p.getByTestId("tile-owed").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByTestId("money-owed").locator("visible=true").first().waitFor({ timeout: 8000 });
   const sum = async (id) => ((await p.getByTestId(id).locator("visible=true").first().innerText()).match(/\$[\d,]+(\.\d\d)?/) ?? [""])[0];
-  const owed = await sum("tile-owed");
-  const received = await sum("tile-received");
+  const owed = await sum("money-owed");
+  const received = await sum("money-received");
   h.expect(/^\$[\d,]+/.test(owed) && /^\$[\d,]+/.test(received) && owed !== "$0.00", `director's Today shows its amounts (owed ${owed}, received ${received})`);
   const MONEY = [owed, received].filter((x) => x && x !== "$0.00");
-  const PARTS = ["today-tiles", "today-attention", "tile-owed", "tile-received"];
+  const PARTS = ["today-money", "today-attention", "money-owed", "money-received"];
 
   // the technician by a direct link: back to his own home with a toast, no company money on the way
   await setRole(h, "tech");
@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await p.waitForTimeout(500);
   h.expect(at(h) === "/triage", `dispatcher /team → /triage (got ${at(h)})`);
   await h.go("/company");
-  await h.expectText(/Только просмотр — менять может директор/, "dispatcher /company: read-only");
+  await h.expectText(/Только просмотр — менять может владелец или администратор/, "dispatcher /company: read-only");
   h.expect(at(h) === "/company", `dispatcher opens /company read-only (got ${at(h)})`);
   await setRole(h, "director");
   for (const path of ["/team", "/company", "/money", "/today"]) {

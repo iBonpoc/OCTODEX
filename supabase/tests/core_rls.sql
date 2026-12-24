@@ -4087,7 +4087,7 @@ begin
    where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')
      and p.oid::regprocedure::text <> all (array[
                         'accept_invitation(text)', 'accept_legal(jsonb,text,text)',
-                        'add_customer(uuid,uuid,uuid,uuid,text,text,text,uuid,text,text,text,text,text)', 'add_property(uuid,uuid,text,text,text,text,text,text,text,text,uuid[],integer)',  -- #4503
+                        'add_customer(uuid,uuid,uuid,uuid,text,text,text,uuid,text,text,text,text,text,text)', 'add_property(uuid,uuid,text,text,text,text,text,text,text,text,uuid[],integer)',  -- #4503
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid)',
                         'sales_foreign_activities(uuid)', 'sales_foreign_estimate_approvals(uuid)', 'sales_foreign_estimate_line_items(uuid)',  -- #4986
                         'sales_foreign_estimate_options(uuid)', 'sales_foreign_estimate_versions(uuid)', 'sales_foreign_job_field_values(uuid)',  -- #4986
@@ -4109,7 +4109,7 @@ begin
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text,text)',
                         'portal_plan(text)',  -- #3371 PR-C: the link's page, signed in or not
-                        'record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'refund_record(uuid,bigint,text,text,text)',
+                        'record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'visit_dues(uuid)', 'refund_record(uuid,bigint,text,text,text)',
                         'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
                         'save_customer_people(uuid,jsonb)', 'save_customer_people(uuid,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
@@ -5149,6 +5149,10 @@ select tst.ok((select count(*) = 2 and every(ip is null and ip_raw is null) from
 select tst.ok((select count(*) from public.invoices) = :t50_inv and (select count(*) from public.payments) = :t50_pays
           and (select count(*) from public.visits) = :t50_vis and (select count(*) from public.visit_assignees) = :t50_va
           and (select count(*) from public.expenses) = :t50_exp, 'the office sees the same invoices, payments, visits, assignments and expenses');
+-- the journal of his expense (20261222140000) stays with the company, by his id only
+select tst.ok((select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e5000000-0000-4000-8000-000000000001')
+          and not exists (select 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e5000000-0000-4000-8000-000000000001'
+                             and concat(before - 'vendor', after - 'vendor') ~* '(@|\mtom\M)'), 'T2009 his expense''s journal stays, with no name or email of his');
 select tst.ok((select received_by from public.payments where id = :'t50_pay') = 'a5000000-0000-4000-8000-000000000001', 'the payment still says who took it');
 select tst.ok((select count(*) from public.visit_assignees where user_id = 'a5000000-0000-4000-8000-000000000001') = 1, 'his visit assignment stays (the office reassigns)');
 -- his token (valid up to an hour): sees nothing, writes nothing
@@ -12855,8 +12859,8 @@ select tst.fails_like($q$select public.record_visit_payment('f1790000-0000-4000-
 :as_tech_a
 select tst.fails_like($q$select public.record_visit_payment('f1790000-0000-4000-8000-000000000002', '01810000-0000-4000-8000-0000000000a3', '21810000-0000-4000-8000-0000000000a3', 'bitcoin', null, 10000)$q$, '%not taken on a visit%', 'T181 an unknown method');
 :as_super
-select tst.ok(not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
-          and has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE'), 'T181 rights: authenticated, not anon');
+select tst.ok(not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE'), 'T181 rights: authenticated, not anon');
 -- security-check of PR-B: only an active tech, only on site; the money in hand is the phone's amount
 :as_super
 insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
@@ -14648,14 +14652,27 @@ select tst.fails_like($q$update public.expenses set job_id = 'e2070000-0000-4000
                       '%job of your own%', 'T207 …but does not put it back onto that job');
 :as_super
 select tst.ok(not has_function_privilege('authenticated', 'app.tg_expense_job_guard()', 'EXECUTE'), 'T207 rule 18: the guard runs for nobody');
--- sales: every job is theirs to see (docs/specs/13 «Продажи»), their own expense moves onto any job, as on insert
+-- sales: their own expense moves onto a job of their own deal, not onto another's (#4986, 20261222140000)
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e2070000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T207 the salesman''s job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000005');
 :as_sales_a
 insert into public.expenses (id, company_id, vendor, amount_cents, category) values
   ('e2070000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 'T207 sales vendor', 900, 'materials');
-update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2';
+select tst.fails_like($q$update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2'$q$,
+                      '%job of your own%', 'T207 sales do not move their expense onto another person''s deal (red before 20261222140000)');
+update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000003' where id = 'e2070000-0000-4000-8000-0000000000e2';
 :as_super
-select tst.ok((select job_id = 'e2070000-0000-4000-8000-000000000002' from public.expenses where id = 'e2070000-0000-4000-8000-0000000000e2'),
-              'T207 sales put their own expense on any job, as on insert');
+select tst.ok((select job_id = 'e2070000-0000-4000-8000-000000000003' from public.expenses where id = 'e2070000-0000-4000-8000-0000000000e2'),
+              'T207 sales move their own expense onto a job of their own deal');
+-- one already on another's deal: its other fields are still theirs to correct, and it may come off that job
+update public.expenses set job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2';
+:as_sales_a
+update public.expenses set amount_cents = 950, job_id = 'e2070000-0000-4000-8000-000000000002' where id = 'e2070000-0000-4000-8000-0000000000e2';
+update public.expenses set job_id = null where id = 'e2070000-0000-4000-8000-0000000000e2';
+:as_super
+select tst.ok((select job_id is null and amount_cents = 950 from public.expenses where id = 'e2070000-0000-4000-8000-0000000000e2'),
+              'T207 …one already there is corrected and taken off');
 \echo 'T207 an expense moves only to a job its author may add it to ok'
 
 -- T208: trash_items locks no row of a company the caller is not in
@@ -15622,8 +15639,9 @@ select tst.ok(has_function_privilege('authenticated', 'app.hanging_receipts_coun
 :as_super
 insert into auth.users (id, email, raw_user_meta_data) values ('a2790000-0000-4000-8000-000000000001', 'tech279@a.test', '{"full_name":"Ted Taken"}');
 insert into public.memberships (company_id, user_id, role, status) values ('ca000000-0000-0000-0000-000000000000', 'a2790000-0000-4000-8000-000000000001', 'tech', 'active');
-insert into public.jobs (id, company_id, number, title, customer_id, property_id, status) values
-  ('e2790000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T279', 'T279 job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'scheduled');
+-- (the job is the salesman's own, T280: an expense of sales goes to a job of their deal — 20261222150000)
+insert into public.jobs (id, company_id, number, title, customer_id, property_id, status, created_by) values
+  ('e2790000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T279', 'T279 job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'scheduled', 'a0000000-0000-0000-0000-000000000005');
 insert into public.visits (id, company_id, job_id, starts_at, ends_at) values
   ('f2790000-0000-4000-8000-000000000a01', 'ca000000-0000-0000-0000-000000000000', 'e2790000-0000-4000-8000-000000000001', now(), now() + interval '2 hours'),
   ('f2790000-0000-4000-8000-000000000a02', 'ca000000-0000-0000-0000-000000000000', 'e2790000-0000-4000-8000-000000000001', now() - interval '30 days', now() - interval '30 days' + interval '2 hours'),
@@ -18498,20 +18516,26 @@ select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount
 select tst.fails_like($q$update public.expenses set amount_cents = -500000 where id = 'e4330000-0000-4000-8000-000000000002'$q$,
   '%row-level security%', 'T433 the tech: his expense is not changed to below zero');
 select tst.fails_like($q$update public.expenses set tax_cents = -1 where id = 'e4330000-0000-4000-8000-000000000002'$q$,
-  '%row-level security%', 'T433 the tech: nor its tax');
+  '%only the office%', 'T433 the tech: nor its tax');
 select tst.fails_like($q$update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000002' where id = 'e4330000-0000-4000-8000-000000000002'$q$,
-  '%row-level security%', 'T433 the tech: his expense does not go to another client');
+  '%only the office%', 'T433 the tech: his expense does not go to another client');
 select tst.fails_like($q$update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000002' where id = 'e4330000-0000-4000-8000-000000000001'$q$,
-  '%row-level security%', 'T433 the tech: …nor an expense without a job');
+  '%only the office%', 'T433 the tech: …nor an expense without a job');
 -- his ordinary edits stay
 update public.expenses set amount_cents = 5000, vendor = 'T433 fuel+' where id = 'e4330000-0000-4000-8000-000000000001';
 select tst.ok((select amount_cents = 5000 from public.expenses where id = 'e4330000-0000-4000-8000-000000000001'), 'T433 the tech changes the sum of his expense');
--- sales: the same limits (sales may put an expense on any job, as before)
+-- sales: the same limits, on jobs of their own deals (20261222150000; another's job — T784)
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e4330000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T433 the salesman''s job',
+   (select customer_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), (select property_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000002'), 'a0000000-0000-0000-0000-000000000005'),
+  ('e4330000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'T433 the salesman''s job of another client',
+   (select customer_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000001'), (select property_id from public.jobs where id = 'e1a00000-0000-0000-0000-000000000001'), 'a0000000-0000-0000-0000-000000000005');
 :as_sales_a
 insert into public.expenses (company_id, job_id, vendor, amount_cents, category) values
-  ('ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000002', 'T433 sales', 300, 'marketing');
+  ('ca000000-0000-0000-0000-000000000000', 'e4330000-0000-4000-8000-0000000000f1', 'T433 sales', 300, 'marketing');
 select tst.fails_like($q$insert into public.expenses (company_id, job_id, customer_id, vendor, amount_cents, category)
-  values ('ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000002', 'c1a00000-0000-0000-0000-000000000001', 'T433', 100, 'other')$q$,
+  values ('ca000000-0000-0000-0000-000000000000', 'e4330000-0000-4000-8000-0000000000f1', 'c1a00000-0000-0000-0000-000000000001', 'T433', 100, 'other')$q$,
   '%row-level security%', 'T433 sales: not a client other than the job''s');
 select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount_cents, category)
   values ('ca000000-0000-0000-0000-000000000000', 'T433', -1, 'other')$q$,
@@ -18519,18 +18543,18 @@ select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount
 select tst.fails_like($q$insert into public.expenses (company_id, vendor, amount_cents, tax_cents, category)
   values ('ca000000-0000-0000-0000-000000000000', 'T433', 100, -1, 'other')$q$,
   '%row-level security%', 'T433 sales: nor a tax below zero');
--- sales move their expense with the job's client: the client goes with the job, not to another job or to none
+-- the client of a sales expense does not change with the job (the office's column, 20261222140000): not another job, not none
 insert into public.expenses (id, company_id, job_id, customer_id, vendor, amount_cents, category) values
-  ('e4330000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000001',
+  ('e4330000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e4330000-0000-4000-8000-0000000000f2',
    'c1a00000-0000-0000-0000-000000000001', 'T433 sales job client', 100, 'other');
-select tst.fails_like($q$update public.expenses set job_id = 'e1a00000-0000-0000-0000-000000000002' where id = 'e4330000-0000-4000-8000-000000000007'$q$,
+select tst.fails_like($q$update public.expenses set job_id = 'e4330000-0000-4000-8000-0000000000f1' where id = 'e4330000-0000-4000-8000-000000000007'$q$,
   '%row-level security%', 'T433 sales: an expense with a client does not move to a job of another client');
 select tst.fails_like($q$update public.expenses set job_id = null where id = 'e4330000-0000-4000-8000-000000000007'$q$,
   '%row-level security%', 'T433 sales: …nor off its job with the client');
 select tst.fails_like($q$update public.expenses set amount_cents = -1 where id = 'e4330000-0000-4000-8000-000000000007'$q$,
   '%row-level security%', 'T433 sales: their expense is not changed to below zero');
-update public.expenses set job_id = 'e1a00000-0000-0000-0000-000000000002', customer_id = 'c1a00000-0000-0000-0000-000000000002'
- where id = 'e4330000-0000-4000-8000-000000000007';
+select tst.fails_like($q$update public.expenses set job_id = 'e4330000-0000-4000-8000-0000000000f1', customer_id = 'c1a00000-0000-0000-0000-000000000002'
+ where id = 'e4330000-0000-4000-8000-000000000007'$q$, '%only the office%', 'T433 sales: nor with the client in the same change');
 -- the subcontractor: only on a job he works
 :as_sub433
 insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
@@ -18562,6 +18586,8 @@ insert into public.expenses (id, company_id, job_id, customer_id, vendor, amount
   ('e4330000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', null,
    'c1a00000-0000-0000-0000-000000000002', 'T433 office', 900, 0, 'other');
 update public.expenses set amount_cents = -3000 where id = 'e4330000-0000-4000-8000-000000000005';
+update public.expenses set job_id = 'e1a00000-0000-0000-0000-000000000002', customer_id = 'c1a00000-0000-0000-0000-000000000002'
+ where id = 'e4330000-0000-4000-8000-000000000007';
 :as_owner_a
 update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000001' where id = 'e4330000-0000-4000-8000-000000000006';
 :as_owner_b
@@ -21052,7 +21078,7 @@ rollback;
 -- T505 (spec 82 С7а, review п.6): the final $1,080.00 paid in full. +$450.00: a new progress invoice of $450.00 (the change
 -- order's billed_invoice_id), the paid final untouched; +$100.00 later: another one. The tech on his visit takes $450.00 —
 -- record_visit_payment pays the oldest unpaid change order invoice, then the next; nothing left — refused. The engine's
--- visitPayment the same numbers (packages/estimating-engine/test/contract.test.ts «a paid final and the change orders»).
+-- visitParts takes them by parts (T787); this call without the parts is an older app's.
 begin;
 select tst.co_fix('508', true, 108000);
 select tst.co_inv('508', 'final', 108000, 108000) as t505_fin \gset
@@ -23877,6 +23903,85 @@ select tst.ok((select created_by = 'a0000000-0000-0000-0000-000000000002' and st
 :as_tech691
 select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000005', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y', null, null, null, null, null, array['b6910000-0000-4000-8000-000000000005']::uuid[])$q$,
   'not allowed', 'T702 a person of another client is refused on the address');
+-- ---------------------------------------------------------------- T5195 (20261226120000): his own measurement goes to the address he added himself («＋ Новый клиент» from the measurement, #4364)
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a5195000-0000-4000-8000-000000000001', 'tech5195@a.test', '{"full_name":"T5195 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values ('ca000000-0000-0000-0000-000000000000', 'a5195000-0000-4000-8000-000000000001', 'tech', 'active');
+\set as_tech5195 'reset role; set request.jwt.claim.sub = ''a5195000-0000-4000-8000-000000000001''; set role authenticated;'
+insert into public.company_modules (company_id, module_key, enabled, paid_until) values
+  ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '30 days'), ('cb000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '30 days')
+  on conflict (company_id, module_key) do update set enabled = true, paid_until = excluded.paid_until;
+:as_tech691
+insert into public.gutter_measurements (id, company_id, label) values ('9e519500-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T5195 his');
+update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000001';
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000001' and property_id = 'd6910000-0000-4000-8000-000000000002'$q$) = 1,
+  'T5195 a tech links his measurement to the address he added himself');
+-- the phone's queue sends the whole row (insert … on conflict do update): new and repeated
+insert into public.gutter_measurements (id, company_id, property_id) values ('9e519500-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000001');
+insert into public.gutter_measurements (id, company_id, property_id) values ('9e519500-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')
+  on conflict (id) do update set property_id = excluded.property_id;
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000002' and property_id = 'd6910000-0000-4000-8000-000000000002'$q$) = 1,
+  'T5195 …new with the address at once, and moved to his other one');
+-- the very same row again (the answer was lost), and taken off the address: neither is refused
+insert into public.gutter_measurements (id, company_id, property_id) values ('9e519500-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')
+  on conflict (id) do update set property_id = excluded.property_id;
+insert into public.gutter_measurement_elements (id, company_id, measurement_id, kind) values ('9e519500-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', '9e519500-0000-4000-8000-000000000002', 'run');
+update public.gutter_measurements set property_id = null where id = '9e519500-0000-4000-8000-000000000002';
+select tst.ok((select property_id is null from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000002')
+          and tst.cnt($q$select 1 from public.gutter_measurement_elements where measurement_id = '9e519500-0000-4000-8000-000000000002'$q$) = 1,
+  'T5195 a repeat passes, the drawing is saved, «Вернуть» takes the address off');
+-- the office's address on his own client is not his
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000003' where id = '9e519500-0000-4000-8000-000000000001'$q$,
+  'this lead or property cannot be linked', 'T5195 not to the office''s address, though the client is his');
+select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('ca000000-0000-0000-0000-000000000000', gen_random_uuid())$q$,
+  'this lead or property cannot be linked', 'T5195 the same words for an address that does not exist');
+-- another tech of the same company: not to the first one's address, and he sees nothing of it
+:as_tech5195
+insert into public.gutter_measurements (id, company_id, label) values ('9e519500-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T5195 another tech''s');
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000003'$q$,
+  'this lead or property cannot be linked', 'T5195 another tech does not link to an address he did not add');
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id in ('9e519500-0000-4000-8000-000000000001', '9e519500-0000-4000-8000-000000000002')$q$) = 0
+          and tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-000000000002'$q$) = 0,
+  'T5195 …and sees neither the measurement nor the address');
+-- another's measurement he sees through his lead: not onto his own address, by an update nor by the queue's full row
+:as_super
+insert into public.leads (id, company_id, source_id, contact_name, phone, assigned_to) values
+  ('19519500-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T5195 Lead', '+13235555195', 'a6910000-0000-4000-8000-000000000001');
+update public.gutter_measurements set lead_id = '19519500-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000003';
+:as_tech691
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000003'$q$) = 1, 'T5195 he sees the other tech''s measurement of his lead');
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000003'$q$,
+  'this lead or property cannot be linked', 'T5195 …and does not take it to his own address');
+select tst.fails_like($q$insert into public.gutter_measurements (id, company_id, lead_id, property_id) values ('9e519500-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '19519500-0000-4000-8000-000000000001', 'd6910000-0000-4000-8000-000000000002')
+  on conflict (id) do update set property_id = excluded.property_id$q$, 'this lead or property cannot be linked', 'T5195 …nor by the whole row of the queue');
+-- the author cannot be changed to get past it
+update public.gutter_measurements set created_by = 'a6910000-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000003';
+select tst.fails_like($q$update public.gutter_measurements set created_by = 'a6910000-0000-4000-8000-000000000001', property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000003'$q$,
+  'this lead or property cannot be linked', 'T5195 …nor by naming himself its author');
+-- his client is merged into the office's: his address moved with it and still takes his measurement; the kept client stays unseen
+select public.add_customer('c5195000-0000-4000-8000-000000000001', 'b5195000-0000-4000-8000-000000000001', 'd5195000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T5195 Merged', null, null, null, '5195 Elm St', 'Pasadena');
+:as_owner_a
+select public.add_customer('c5195000-0000-4000-8000-000000000002', 'b5195000-0000-4000-8000-000000000002', null, 'ca000000-0000-0000-0000-000000000000', 'T5195 Kept');
+select public.merge_customers('c5195000-0000-4000-8000-000000000002', 'c5195000-0000-4000-8000-000000000001');
+:as_tech691
+update public.gutter_measurements set property_id = 'd5195000-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000002';
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e519500-0000-4000-8000-000000000002' and property_id = 'd5195000-0000-4000-8000-000000000001'$q$) = 1
+          and tst.cnt($q$select 1 from public.customers where id = 'c5195000-0000-4000-8000-000000000002'$q$) = 0, 'T5195 after a merge: the address is still his, the kept client is not shown to him');
+-- the address alone in the trash, its client alive
+update public.gutter_measurements set property_id = null where id = '9e519500-0000-4000-8000-000000000002';
+:as_owner_a
+update public.properties set deleted_at = now() where id = 'd5195000-0000-4000-8000-000000000001';
+:as_tech691
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd5195000-0000-4000-8000-000000000001' where id = '9e519500-0000-4000-8000-000000000002'$q$,
+  'this lead or property cannot be linked', 'T5195 a deleted address takes no measurement');
+-- another company, both ways
+select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('cb000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')$q$,
+  'not allowed', 'T5195 nothing in a company not his');
+:as_owner_b
+select tst.fails_like($q$insert into public.gutter_measurements (company_id, property_id) values ('cb000000-0000-0000-0000-000000000000', 'd6910000-0000-4000-8000-000000000002')$q$,
+  'this lead or property cannot be linked', 'T5195 another company does not link to the address');
+:as_tech691
+\echo 'T5195 a tech links his measurement to the address he added, and no further ok'
 -- T703: what a new client is
 select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000004', 'b6910000-0000-4000-8000-000000000004', null, 'ca000000-0000-0000-0000-000000000000', '   ')$q$,
   'a client needs a name', 'T703 no client without a name');
@@ -23897,12 +24002,15 @@ select public.add_customer('c6910000-0000-4000-8000-000000000001', 'b6910000-000
   'ca000000-0000-0000-0000-000000000000', 'T691 New Client');
 select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000006', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y')$q$,
   'not allowed', 'T704 no new address to a client in the trash');
+insert into public.gutter_measurements (id, company_id) values ('9e519500-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000');
+select tst.fails_like($q$update public.gutter_measurements set property_id = 'd6910000-0000-4000-8000-000000000002' where id = '9e519500-0000-4000-8000-000000000004'$q$,
+  'this lead or property cannot be linked', 'T5195 the client is in the trash: his address takes no measurement');
 :as_super
 select tst.ok((select deleted_at is not null from public.customers where id = 'c6910000-0000-4000-8000-000000000001'), 'T704 the repeat leaves it in the trash');
 -- T705: rule 18 — anon calls nothing; the helpers are the server's
-select tst.ok(not has_function_privilege('anon', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text)', 'execute')
+select tst.ok(not has_function_privilege('anon', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text, text)', 'execute')
           and not has_function_privilege('anon', 'public.add_property(uuid, uuid, text, text, text, text, text, text, text, text, uuid[], int)', 'execute')
-          and has_function_privilege('authenticated', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text)', 'execute')
+          and has_function_privilege('authenticated', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text, text)', 'execute')
           and not has_function_privilege('authenticated', 'app.may_add_property(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'app.put_property(uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], int)', 'execute')
           and not has_function_privilege('anon', 'app.tech_added(uuid, uuid)', 'execute')
@@ -25272,8 +25380,9 @@ set role anon;
 select tst.fails($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000001', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$, 'T4932 anon has no EXECUTE');
 reset role;
 :as_sales_a
-select tst.fails_like($q$select public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001')$q$,
-  '%lead not found or not allowed%', 'T4932 a salesman: not another''s lead');
+-- (#4841, 20261225100000: any lead of the company, as the table itself lets him — the whole matrix is T4841)
+select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000007', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
+  'T4932 a salesman links another''s lead, as the table lets him');
 select tst.ok((public.link_lead_to_client('1e493200-0000-4000-8000-000000000006', 'c4932000-0000-4000-8000-000000000001', 'd4932000-0000-4000-8000-000000000001') ->> 'customer_id') = 'c4932000-0000-4000-8000-000000000001',
   'T4932 a salesman links his own lead (a match, not by hand)');
 :as_office_a
@@ -25458,8 +25567,8 @@ select tst.ok((select r is null or coalesce(jsonb_typeof(r -> 'pay_ways'), 'null
   'T4858 a revoked link: no ways');
 reset role;
 -- rights: the new signatures — authenticated, not anon; the old ones are gone (one function per name)
-select tst.ok(has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
-          and not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text)', 'EXECUTE')
+select tst.ok(has_function_privilege('authenticated', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE')
+          and not has_function_privilege('anon', 'public.record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'EXECUTE')
           and has_function_privilege('authenticated', 'public.record_estimate_deposit(uuid,uuid,text,text)', 'EXECUTE')
           and not has_function_privilege('anon', 'public.record_estimate_deposit(uuid,uuid,text,text)', 'EXECUTE')
           and (select count(*) from pg_proc where proname in ('record_visit_payment', 'record_estimate_deposit') and pronamespace = 'public'::regnamespace) = 2,
@@ -26450,5 +26559,785 @@ select tst.ok(tst.cnt($q$select 1 from public.invoices where id::text like 'e500
           and tst.cnt($q$select 1 from public.credit_notes where number like 'T5005-%'$q$) = 2, 'T5005 the office sees all, as before');
 rollback;
 \echo 'T5005 the money of a salesman''s job without an estimate ok'
+
+-- ---- #5046 п.5: a tech picks the language of the new client's documents (20261222100000) -----------------------------------
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a5046000-0000-4000-8000-000000000001', 'tech5046@a.test', '{"full_name":"T5046 Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a5046000-0000-4000-8000-000000000001', 'tech', 'active');
+\set as_tech5046 'reset role; set request.jwt.claim.sub = ''a5046000-0000-4000-8000-000000000001''; set role authenticated;'
+:as_tech5046
+-- the call as the new app sends it (named arguments)
+select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000001', p_contact_id => 'b5046000-0000-4000-8000-000000000001', p_property_id => 'd5046000-0000-4000-8000-000000000001',
+  p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 Lucia', p_phone => '(323) 555-5046', p_email => null, p_source_id => null,
+  p_address => '5 Pine St', p_city => 'Pasadena', p_state => null, p_zip => null, p_status => 'active', p_language => 'es');
+select tst.ok((select k.preferred_language = 'es' and k.is_primary from public.contacts k where k.id = 'b5046000-0000-4000-8000-000000000001'),
+  'T5046 the main person of the tech''s client has the language he picked');
+-- the call as the app on the phones sends it today: 13 named arguments, no language — one function fits, nothing is written
+select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000002', p_contact_id => 'b5046000-0000-4000-8000-000000000002', p_property_id => null,
+  p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 Old Build', p_phone => '(323) 555-5047', p_email => null, p_source_id => null,
+  p_address => null, p_city => null, p_state => null, p_zip => null, p_status => 'active');
+select tst.ok((select k.preferred_language is null from public.contacts k where k.id = 'b5046000-0000-4000-8000-000000000002'),
+  'T5046 an older build''s call works; no language is written (the company''s goes)');
+-- a language the documents do not have: our own words, nothing half-made
+select tst.fails_like($q$select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000003', p_contact_id => 'b5046000-0000-4000-8000-000000000003', p_property_id => null, p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 x', p_language => 'fr')$q$,
+  'a language the documents do not have', 'T5046 an unknown language is refused');
+select tst.fails_like($q$select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000003', p_contact_id => 'b5046000-0000-4000-8000-000000000003', p_property_id => null, p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 x', p_language => '')$q$,
+  'a language the documents do not have', 'T5046 …an empty one too');
+select tst.fails_like($q$select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000003', p_contact_id => 'b5046000-0000-4000-8000-000000000003', p_property_id => null, p_company_id => 'cb000000-0000-0000-0000-000000000000', p_name => 'T5046 x', p_language => 'es')$q$,
+  'not allowed', 'T5046 …and no client in another company, as before');
+-- the only way: he still changes no person himself
+select tst.blocked($q$update public.contacts set preferred_language = 'ru' where id = 'b5046000-0000-4000-8000-000000000001'$q$, 'T5046 the tech does not change the language of a saved person');
+:as_super
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c5046000-0000-4000-8000-000000000003'$q$) = 0, 'T5046 nothing is left of the refused ones');
+-- the office changed it meanwhile; the queue sends the same op again — the office's stays
+:as_office_a
+update public.contacts set preferred_language = 'ru' where id = 'b5046000-0000-4000-8000-000000000001';
+:as_tech5046
+select public.add_customer(p_customer_id => 'c5046000-0000-4000-8000-000000000001', p_contact_id => 'b5046000-0000-4000-8000-000000000001', p_property_id => 'd5046000-0000-4000-8000-000000000001',
+  p_company_id => 'ca000000-0000-0000-0000-000000000000', p_name => 'T5046 Lucia', p_phone => '(323) 555-5046', p_language => 'es');
+:as_super
+select tst.ok((select k.preferred_language = 'ru' from public.contacts k where k.id = 'b5046000-0000-4000-8000-000000000001'),
+  'T5046 a repeat of the op does not write over the office''s language');
+select tst.ok(tst.cnt($q$select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'add_customer'$q$) = 1, 'T5046 there is one add_customer, not two');
+rollback;
+\echo 'T5046 the language of a client a tech adds ok'
+
+-- ---- #5062: one client — one language (20261222120000) -------------------------------------------------------------------
+-- The request's language reaches the client's main person on the server (a request of a client from the site, a lead linked,
+-- an estimate sent or signed), only where nothing was chosen; what went before keeps the language it went in.
+begin;
+:as_super
+update public.companies set doc_language = 'en' where id = 'ca000000-0000-0000-0000-000000000000';
+-- a client number n: its main person with this phone and language; its property
+create function tst.c5062(p_n int, p_lang text) returns void language plpgsql as $$
+begin
+  insert into public.customers (id, company_id, display_name) values (format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'ca000000-0000-0000-0000-000000000000', 'T5062 client ' || p_n);
+  insert into public.contacts (id, company_id, customer_id, name, role, is_primary, phone, preferred_language) values
+    (format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'ca000000-0000-0000-0000-000000000000', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'T5062 client ' || p_n, 'main', true, format('(213) 555-62%s', p_n), p_lang);
+  insert into public.contact_phones (company_id, contact_id, number, is_primary) values
+    ('ca000000-0000-0000-0000-000000000000', format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid, format('(213) 555-62%s', p_n), true);
+  update public.customers set primary_contact_id = format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid where id = format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid;
+  insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+    (format('d5062000-0000-4000-8000-0000000000%s', p_n)::uuid, 'ca000000-0000-0000-0000-000000000000', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid, '1 Lang St', 'Pasadena');
+end $$;
+create function tst.lang5062(p_n int) returns text language sql security definer set search_path = '' as $$
+  select coalesce(preferred_language, '-') from public.contacts where id = format('b5062000-0000-4000-8000-0000000000%s', p_n)::uuid;
+$$;
+-- an estimate of client n (lead — may be null), its page's link; the version went at p_sent (null: a draft)
+create function tst.e5062(p_n int, p_lead uuid, p_sent timestamptz) returns uuid language plpgsql as $$
+declare e uuid; v uuid;
+begin
+  insert into public.estimates (company_id, customer_id, property_id, lead_id, title) values ('ca000000-0000-0000-0000-000000000000', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid,
+    format('d5062000-0000-4000-8000-0000000000%s', p_n)::uuid, p_lead, 'T5062') returning id into e;
+  insert into public.estimate_versions (company_id, estimate_id, version_no, deposit_rule, calc_inputs) values
+    ('ca000000-0000-0000-0000-000000000000', e, 1, '{"kind":"none"}', '{"options": [], "terms": ""}') returning id into v;
+  insert into public.estimate_options (id, company_id, version_id, name) values (v, 'ca000000-0000-0000-0000-000000000000', v, 'Only');
+  insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values ('ca000000-0000-0000-0000-000000000000', v, 'labor', 'Work', 1, 40000);
+  update public.estimates set current_version_id = v where id = e;
+  if p_sent is not null then
+    update public.estimate_versions set locked_at = p_sent, sent_at = p_sent where id = v;
+    update public.estimates set status = 'sent', sent_version_id = v where id = e;
+  end if;
+  return e;
+end $$;
+select tst.c5062(n, case n when 12 then 'ru' end) from generate_series(10, 21) n;
+
+-- 1. a request from the site of a client who is there already
+:as_owner_a
+select r ->> 'token' as t5062_form from public.intake_endpoint_create('ca000000-0000-0000-0000-000000000000', 'webhook', '1a000000-0000-0000-0000-000000000001') r \gset
+:as_super
+create function tst.in5062(p_token text, p_payload jsonb) returns uuid language plpgsql as $$
+declare r jsonb;
+begin
+  r := app.intake_lead('webhook', encode(sha256(convert_to(p_token, 'UTF8')), 'hex'), p_payload ->> 'phone', encode(sha256(convert_to(p_payload::text, 'UTF8')), 'hex'), null, p_payload, '{}');
+  perform tst.ok(r ->> 'status' = 'accepted', 'T5062 the request is taken: ' || r::text);
+  return (select lead_id from public.intake_events where id = (r ->> 'event_id')::uuid);
+end $$;
+select tst.in5062(:'t5062_form', '{"name":"C10","phone":"(213) 555-6210","language":"es"}') as t5062_l10 \gset
+select tst.ok((select customer_id = 'c5062000-0000-4000-8000-000000000010' and language = 'es' from public.leads where id = :'t5062_l10'), 'T5062 the site''s request of a client comes with its client');
+select tst.ok(tst.lang5062(10) = 'es', 'T5062 …and the client, who had no language, has the request''s');
+select tst.e5062(10, :'t5062_l10', null) as t5062_e10 \gset
+select tst.ok(app.estimate_doc_language(:'t5062_e10') = 'es'
+          and app.doc_language('ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000010', null, null) = 'es', 'T5062 the estimate and what goes by the client alone (the invoice) are in one language');
+-- a chosen language is never replaced
+select tst.in5062(:'t5062_form', '{"name":"C12","phone":"(213) 555-6212","language":"es"}');
+select tst.ok(tst.lang5062(12) = 'ru', 'T5062 a language chosen before the request stays');
+
+-- 2. a request without a language: no choice of the client is made up
+select tst.in5062(:'t5062_form', '{"name":"C11","phone":"(213) 555-6211"}') as t5062_l11 \gset
+select tst.in5062(:'t5062_form', '{"name":"New","phone":"(213) 555-6299","language":"fr"}') as t5062_l99 \gset
+select tst.ok((select bool_and(language is null) from public.leads where id in (:'t5062_l11', :'t5062_l99')), 'T5062 a request without a language (or with one the documents do not have) has none');
+select tst.ok(tst.lang5062(11) = '-' and (select preferred_language is null from public.contacts where lead_id = :'t5062_l99' and is_primary), 'T5062 …nor the client, nor the lead''s person');
+select tst.e5062(11, :'t5062_l11', null) as t5062_e11 \gset
+update public.companies set doc_language = 'es' where id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(app.estimate_doc_language(:'t5062_e11') = 'es', 'T5062 …the documents follow the company''s language when it changes');
+update public.companies set doc_language = 'en' where id = 'ca000000-0000-0000-0000-000000000000';
+
+-- 3. a lead linked later («Это он»: the person matched none), an older build of the app — the server hands the language on
+insert into public.leads (id, company_id, source_id, contact_name, phone, language) values
+  ('15062000-0000-4000-8000-000000000013', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'Other Name', '(213) 555-7713', 'es'),
+  ('15062000-0000-4000-8000-000000000014', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T5062 client 14', '(213) 555-6214', 'es');
+update public.leads set customer_id = 'c5062000-0000-4000-8000-000000000013' where id = '15062000-0000-4000-8000-000000000013';
+select tst.ok(tst.lang5062(13) = 'es', 'T5062 a lead linked by hand hands its language to the client''s main person');
+
+-- 4. «as the company» put back by hand stays — whoever the request''s person is
+update public.contacts set preferred_language = 'ru' where id = 'b5062000-0000-4000-8000-000000000014';
+:as_office_a
+select public.save_customer_people('c5062000-0000-4000-8000-000000000014', '[{"id": "b5062000-0000-4000-8000-000000000014", "name": "T5062 client 14", "role": "main", "phones": [{"number": "(213) 555-6214", "primary": true}], "emails": []}]');
+select tst.ok((select preferred_language is null and language_source = 'company' and language_source_at is not null from public.contacts where id = 'b5062000-0000-4000-8000-000000000014'), 'T5062 the office puts «as the company» back: remembered');
+:as_super
+update public.leads set customer_id = 'c5062000-0000-4000-8000-000000000014' where id = '15062000-0000-4000-8000-000000000014';
+select tst.ok(tst.lang5062(14) = '-', 'T5062 …a Spanish request of the same person (its phone matches) does not replace it');
+select tst.e5062(14, '15062000-0000-4000-8000-000000000014', null) as t5062_e14 \gset
+select tst.ok(app.estimate_doc_language(:'t5062_e14') = 'en', 'T5062 …and the estimate from that lead is in the company''s language, as the invoice — one source');
+update public.estimates set status = 'sent' where id = :'t5062_e14';
+select tst.ok(tst.lang5062(14) = '-', 'T5062 …sending it does not replace it either');
+-- nobody writes the marks by hand
+:as_office_a
+update public.contacts set language_source = 'request', language_source_at = now() where id = 'b5062000-0000-4000-8000-000000000014';
+select tst.ok((select language_source = 'company' from public.contacts where id = 'b5062000-0000-4000-8000-000000000014'), 'T5062 the marks are the server''s');
+update public.contacts set preferred_language = 'es' where id = 'b5062000-0000-4000-8000-000000000014';
+select tst.ok((select language_source is null and language_source_at is null from public.contacts where id = 'b5062000-0000-4000-8000-000000000014'), 'T5062 a language picked again clears them');
+:as_super
+
+-- 5. a lead linked before this migration (the client got nothing then): the estimate signed or sent hands the language on
+create function tst.old5062(p_n int) returns uuid language plpgsql as $$
+declare l uuid := format('15062000-0000-4000-8000-0000000000%s', p_n)::uuid;
+begin
+  alter table public.leads disable trigger t87_lead_people_to_client;
+  insert into public.leads (id, company_id, source_id, contact_name, phone, language, customer_id) values
+    (l, 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'Old', '(213) 555-0000', 'es', format('c5062000-0000-4000-8000-0000000000%s', p_n)::uuid);
+  alter table public.leads enable trigger t87_lead_people_to_client;
+  return l;
+end $$;
+select tst.old5062(n) from generate_series(15, 17) n;
+select tst.e5062(15, '15062000-0000-4000-8000-000000000015', now());
+select tst.ok(tst.lang5062(15) = 'es', 'T5062 the estimate of an older lead goes in Spanish: the client has Spanish from then on');
+alter table public.estimates disable trigger t88_estimate_language_to_client;
+select tst.e5062(16, '15062000-0000-4000-8000-000000000016', now() - interval '2 days') as t5062_e16 \gset
+select tst.e5062(16, null, now() - interval '3 days') as t5062_e16en \gset
+alter table public.estimates enable trigger t88_estimate_language_to_client;
+select tst.ok(tst.lang5062(16) = '-' and app.estimate_doc_language(:'t5062_e16') = 'es' and app.estimate_doc_language(:'t5062_e16en') = 'en', 'T5062 (before) sent in Spanish from the lead, another of the same client in English');
+insert into app.estimate_tokens (token, estimate_id, company_id) values ('T5062tokenOldLead0123456789abcdefghi', :'t5062_e16', 'ca000000-0000-0000-0000-000000000000');
+select sent_version_id as t5062_o16 from public.estimates where id = :'t5062_e16' \gset
+set role anon;
+select public.portal_accept('T5062tokenOldLead0123456789abcdefghi', :'t5062_o16', null, 'Ana', 'M0 0 L10 10', true);
+:as_super
+select tst.ok((select status = 'awaiting_countersign' from public.estimates where id = :'t5062_e16') and tst.lang5062(16) = 'es', 'T5062 the client signs it by the link: the language goes to the client');
+-- what went before does not change its language
+select tst.ok(app.estimate_doc_language(:'t5062_e16') = 'es', 'T5062 the signed estimate stays Spanish');
+select tst.ok(app.estimate_doc_language(:'t5062_e16en') = 'en', 'T5062 the English one sent before the request stays English');
+select tst.ok(app.doc_language('ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000016', null, null) = 'es', 'T5062 …what goes from now on is Spanish');
+
+-- 6. the change order's page: answered before the language came — as it was
+insert into public.jobs (id, company_id, customer_id, property_id, title) values
+  ('a5062000-0000-4000-8000-000000000018', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000018', 'd5062000-0000-4000-8000-000000000018', 'T5062 job');
+insert into public.change_orders (id, company_id, job_id, seq, number, status, approval_method, approved_at) values
+  ('f5062000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'a5062000-0000-4000-8000-000000000018', 1, 'CO-5062-1', 'approved', 'portal', now() - interval '1 day'),
+  ('f5062000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'a5062000-0000-4000-8000-000000000018', 2, 'CO-5062-2', 'sent', null, null);
+insert into app.change_order_tokens (token, change_order_id, company_id, created_at) values
+  (repeat('a', 44) || '5062', 'f5062000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', now() - interval '2 days'),
+  (repeat('b', 44) || '5062', 'f5062000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', now() + interval '1 minute');
+select tst.in5062(:'t5062_form', '{"name":"C18","phone":"(213) 555-6218","language":"es"}');
+select tst.ok(tst.lang5062(18) = 'es' and public.portal_change_order(repeat('a', 44) || '5062') ->> 'doc_language' = 'en', 'T5062 a signed change order stays in the language it was signed in');
+select tst.ok(public.portal_change_order(repeat('b', 44) || '5062') ->> 'doc_language' = 'es', 'T5062 …one sent after the request is in the client''s');
+
+-- 7. an estimate that went in Spanish before the migration, sent again: the client gets nothing (its status stays) — the phone does
+-- the same (leadLinkClient.test.ts); the signature then hands the language on (section 5)
+alter table public.estimates disable trigger t88_estimate_language_to_client;
+select tst.e5062(17, '15062000-0000-4000-8000-000000000017', now() - interval '2 days') as t5062_e17 \gset
+alter table public.estimates enable trigger t88_estimate_language_to_client;
+:as_office_a
+select public.send_estimate(:'t5062_e17');
+:as_super
+select tst.ok(tst.lang5062(17) = '-' and app.estimate_doc_language(:'t5062_e17') = 'es', 'T5062 sent again: nothing on the client, the estimate stays Spanish');
+
+-- 8. an invoice a phone makes: when it went is the server's clock, as the language's mark — signed on site in Spanish and the
+-- invoice made with no network, the queue goes at once from a phone whose clock is behind (or ahead)
+insert into public.jobs (id, company_id, customer_id, property_id, title, contract_total_cents) values
+  ('a5062000-0000-4000-8000-000000000015', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000015', 'd5062000-0000-4000-8000-000000000015', 'T5062 clock', 100000);
+:as_office_a
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, due_date, sent_at) values
+  ('85062000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Behind', 100, 100, '2026-12-01', now() - interval '10 minutes'),
+  ('85062000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Ahead', 100, 100, '2026-12-01', now() + interval '3 hours'),
+  ('85062000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'draft', 'Draft', 100, 100, '2026-12-01', null);
+update public.invoices set status = 'sent', sent_at = now() - interval '10 minutes' where id = '85062000-0000-4000-8000-000000000003';
+:as_super
+select tst.ok((select count(*) = 3 and bool_and(app.doc_language(i.company_id, i.customer_id, null, i.sent_at) = 'es') from public.invoices i where i.job_id = 'a5062000-0000-4000-8000-000000000015'), 'T5062 the invoice after the Spanish signature is Spanish whatever the phone''s clock says');
+select tst.ok((select bool_and(sent_at = now() and due_date = '2026-12-01') from public.invoices where job_id = 'a5062000-0000-4000-8000-000000000015'), 'T5062 …it went by the server''s clock; its due day is the phone''s');
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('85062000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', '', 'c5062000-0000-4000-8000-000000000015', 'a5062000-0000-4000-8000-000000000015', 'progress', 'sent', 'Before', 100, 100, now() - interval '1 day');
+select tst.ok((select sent_at = now() - interval '1 day' and app.doc_language(company_id, customer_id, null, sent_at) = 'en' from public.invoices where id = '85062000-0000-4000-8000-000000000004'), 'T5062 not a person''s write (a restore): as given; one that went before the request stays in the company''s language');
+
+-- 9. a card without primary_contact_id: the reader and the writer take the same person — the one marked main
+update public.customers set primary_contact_id = null where id = 'c5062000-0000-4000-8000-000000000019';
+insert into public.leads (id, company_id, source_id, contact_name, phone, language, customer_id) values
+  ('15062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T5062 client 19', '(213) 555-6219', 'es', 'c5062000-0000-4000-8000-000000000019');
+select tst.ok(tst.lang5062(19) = 'es' and app.doc_language('ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', null, null) = 'es', 'T5062 no primary_contact_id: what was written is what the documents read');
+insert into public.jobs (id, company_id, customer_id, property_id, title) values
+  ('a5062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', 'd5062000-0000-4000-8000-000000000019', 'T5062 credit');
+insert into public.change_orders (id, company_id, job_id, seq, number, status, approval_method, approved_at) values
+  ('f5062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'a5062000-0000-4000-8000-000000000019', 1, 'CO-5062-19', 'approved', 'portal', now());
+insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents) values
+  ('95062000-0000-4000-8000-000000000019', 'ca000000-0000-0000-0000-000000000000', 'c5062000-0000-4000-8000-000000000019', 'a5062000-0000-4000-8000-000000000019', 'f5062000-0000-4000-8000-000000000019', 'CM-5062', 1000);
+select app.credit_note_mail('95062000-0000-4000-8000-000000000019', null);
+select tst.ok((select lang = 'es' from public.email_outbox where credit_note_id = '95062000-0000-4000-8000-000000000019'), 'T5062 …the credit memo''s letter too');
+
+-- 10. nobody calls the helpers (rule 18)
+select tst.ok(not exists (select 1 from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r
+                           where p.pronamespace = 'app'::regnamespace
+                             and p.proname in ('fill_contact_language', 'client_main_contact', 'tg_invoice_sent_at', 'credit_note_mail', 'fill_client_language', 'request_language', 'doc_language', 'estimate_doc_language', 'tg_contact_language_source',
+                                               'tg_estimate_language_to_client', 'tg_lead_people_to_client', 'move_lead_people', 'intake_make_lead')
+                             and has_function_privilege(r, p.oid, 'execute')), 'T5062 the helpers are the server''s own');
+rollback;
+\echo 'T5062 one client — one language ok'
+
+-- ---------------------------------------------------------------- T2009: an expense — its journal and who changes what
+\echo 'T2009 an expense: every change in the journal; outside the office only what its screen edits; in the Trash — nobody'
+begin;
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e2009000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T2009 the salesman''s job', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000005');
+-- (by the end of this file the «office» of the fixtures has become an admin)
+update public.memberships set role = 'office' where user_id = 'a0000000-0000-0000-0000-000000000002' and company_id = 'ca000000-0000-0000-0000-000000000000';
+create function tst.j2009(p_id uuid) returns bigint language sql security definer set search_path = '' as
+  $f$ select count(*) from public.audit_log where entity_type = 'expenses' and entity_id = p_id $f$;
+-- the queue as the app sends it: the receipt's row, then «insert … on conflict do nothing», and the same once more (its answer was lost)
+:as_tech_a
+insert into public.files (id, company_id, kind) values ('f2009000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'receipt');
+insert into public.expenses (id, company_id, job_id, vendor, category, amount_cents, idempotency_key, receipt_file_id) values
+  ('e2009000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', null, 'T2009 shop', 'materials', 12000, 'e2009000-0000-4000-8000-0000000000e1', 'f2009000-0000-4000-8000-000000000001')
+  on conflict (id) do nothing;
+insert into public.expenses (id, company_id, job_id, vendor, category, amount_cents, idempotency_key, receipt_file_id) values
+  ('e2009000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', null, 'T2009 shop', 'materials', 12000, 'e2009000-0000-4000-8000-0000000000e1', 'f2009000-0000-4000-8000-000000000001')
+  on conflict (id) do nothing;
+select tst.ok(tst.j2009('e2009000-0000-4000-8000-0000000000e1') = 1, 'T2009 a new expense is one row of the journal, its repeat — none');
+-- what the screen edits
+update public.expenses set amount_cents = 1200, vendor = 'T2009 other shop', category = 'fuel', job_id = 'e1a00000-0000-0000-0000-000000000001' where id = 'e2009000-0000-4000-8000-0000000000e1';
+-- …an upsert that writes the same receipt, key and company again changes nothing of them
+insert into public.expenses (id, company_id, job_id, vendor, category, amount_cents, idempotency_key, receipt_file_id) values
+  ('e2009000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 'e1a00000-0000-0000-0000-000000000001', 'T2009 other shop', 'fuel', 1300, 'e2009000-0000-4000-8000-0000000000e1', 'f2009000-0000-4000-8000-000000000001')
+  on conflict (id) do update set company_id = excluded.company_id, job_id = excluded.job_id, vendor = excluded.vendor, category = excluded.category,
+    amount_cents = excluded.amount_cents, idempotency_key = excluded.idempotency_key, receipt_file_id = excluded.receipt_file_id;
+:as_owner_a
+select tst.ok((select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e2009000-0000-4000-8000-0000000000e1' and action = 'update'
+                 and before ->> 'amount_cents' = '12000' and after ->> 'amount_cents' = '1200' and before ->> 'vendor' = 'T2009 shop' and after ->> 'vendor' = 'T2009 other shop'
+                 and before ->> 'category' = 'materials' and after ->> 'category' = 'fuel' and before ->> 'job_id' is null and after ->> 'job_id' = 'e1a00000-0000-0000-0000-000000000001'
+                 and actor_type = 'user' and actor_id = 'a0000000-0000-0000-0000-000000000003'),
+  'T2009 a change of the sum, the shop, the kind and the job: was → now, and who (the owner reads it; red before 20261222140000)');
+-- every other column — the office only, one by one; a new column — decide here whether a tech and sales may write it
+:as_super
+create table tst.cols2009 (col text, val text);
+insert into tst.cols2009 values
+  ('date', $v$'2020-01-01'$v$), ('document_number', $v$'X-1'$v$), ('tax_cents', '5'), ('currency', $v$'EUR'$v$), ('customer_id', $v$'c1a00000-0000-0000-0000-000000000001'$v$),
+  ('paid_by', $v$'cash'$v$), ('idempotency_key', $v$'other'$v$), ('created_offline', 'true'), ('created_at_device', $v$'2020-01-01'$v$), ('synced_at', $v$'2020-01-01'$v$),
+  ('origin_device_id', $v$'e2009000-0000-4000-8000-0000000000dd'$v$), ('deleted_at', 'now()');
+grant select on tst.cols2009 to authenticated;
+select tst.ok((select array_agg(column_name::text order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'expenses')
+  = (select array_agg(c order by c) from (select col as c from tst.cols2009 union all
+       select unnest(array['id', 'company_id', 'receipt_file_id', 'amount_cents', 'vendor', 'category', 'job_id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'row_version'])) x),
+  'T2009 a new column of expenses: decide whether a tech and sales may write it (app.tg_expense_columns), then add it to this list');
+insert into public.expenses (id, company_id, vendor, amount_cents, category, created_by) values
+  ('e2009000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 'T2009 sales', 500, 'other', 'a0000000-0000-0000-0000-000000000005'),
+  ('e2009000-0000-4000-8000-0000000000e3', 'ca000000-0000-0000-0000-000000000000', 'T2009 office', 700, 'other', 'a0000000-0000-0000-0000-000000000002');
+create procedure tst.refuse2009(p_id uuid, p_who text) language plpgsql as $p$
+declare r record;
+begin
+  for r in select * from tst.cols2009 loop
+    perform tst.fails_like(format('update public.expenses set amount_cents = 1, %I = %s where id = %L', r.col, r.val, p_id), '%only the office%', 'T2009 ' || p_who || ' does not change ' || r.col);
+  end loop;
+end $p$;
+grant execute on procedure tst.refuse2009(uuid, text) to authenticated;
+:as_tech_a
+call tst.refuse2009('e2009000-0000-4000-8000-0000000000e1', 'the tech');
+:as_sales_a
+call tst.refuse2009('e2009000-0000-4000-8000-0000000000e2', 'sales');
+insert into public.files (id, company_id, kind) values ('f2009000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'receipt');
+select tst.fails_like($q$update public.expenses set receipt_file_id = 'f2009000-0000-4000-8000-000000000002' where id = 'e2009000-0000-4000-8000-0000000000e2'$q$, '%only the office%', 'T2009 sales do not put a receipt on a ready expense');
+update public.expenses set amount_cents = 550, vendor = 'T2009 sales 2', category = 'marketing', job_id = 'e2009000-0000-4000-8000-000000000001' where id = 'e2009000-0000-4000-8000-0000000000e2';
+:as_super
+select tst.ok((select amount_cents = 550 and vendor = 'T2009 sales 2' and category = 'marketing' and job_id = 'e2009000-0000-4000-8000-000000000001' and tax_cents = 0
+                 from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e2')
+          and (select amount_cents = 1300 from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e1'),
+  'T2009 the sum, the shop, the kind and the job — sales and the tech change them; nothing of the refused writes stayed');
+:as_office_a
+update public.expenses set tax_cents = 40, document_number = 'INV-9', paid_by = 'cash', customer_id = 'c1a00000-0000-0000-0000-000000000001', date = '2026-12-01' where id = 'e2009000-0000-4000-8000-0000000000e1';
+select tst.ok((select tax_cents = 40 and document_number = 'INV-9' and paid_by = 'cash' and customer_id = 'c1a00000-0000-0000-0000-000000000001' and date = '2026-12-01'
+                 from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e1'), 'T2009 the office changes every column, as before');
+-- …and the tech still corrects his expense after the office filled those in
+:as_tech_a
+update public.expenses set amount_cents = 1400 where id = 'e2009000-0000-4000-8000-0000000000e1';
+-- the Trash: in the journal; a deleted expense is changed by nobody, its return — by the function
+select tst.ok((select ok from public.trash_items('expense', array['e2009000-0000-4000-8000-0000000000e1'::uuid])), 'T2009 the tech puts his expense in the Trash');
+select tst.blocked($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, 'T2009 the tech does not change it there');
+:as_sales_a
+select tst.ok((select ok from public.trash_items('expense', array['e2009000-0000-4000-8000-0000000000e2'::uuid])), 'T2009 sales put theirs in the Trash');
+select tst.blocked($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e2'$q$, 'T2009 sales do not change theirs there');
+:as_office_a
+select tst.fails_like($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, '%in the Trash%', 'T2009 nor does the office');
+:as_owner_a
+select tst.fails_like($q$update public.expenses set amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, '%in the Trash%', 'T2009 nor the owner');
+select tst.fails_like($q$update public.expenses set deleted_at = null, amount_cents = 1 where id = 'e2009000-0000-4000-8000-0000000000e1'$q$, '%in the Trash%', 'T2009 nor together with its return');
+:as_tech_a
+select tst.ok((select ok from public.trash_restore('expense', array['e2009000-0000-4000-8000-0000000000e1'::uuid])), 'T2009 the tech returns it from the Trash');
+:as_sales_a
+select tst.ok((select ok from public.trash_restore('expense', array['e2009000-0000-4000-8000-0000000000e2'::uuid])), 'T2009 sales return theirs');
+update public.expenses set amount_cents = 560 where id = 'e2009000-0000-4000-8000-0000000000e2';
+:as_owner_a
+select tst.ok((select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e2009000-0000-4000-8000-0000000000e1' and actor_id = 'a0000000-0000-0000-0000-000000000003'
+                 and before ->> 'deleted_at' is null and after ->> 'deleted_at' is not null)
+          and (select count(*) = 1 from public.audit_log where entity_type = 'expenses' and entity_id = 'e2009000-0000-4000-8000-0000000000e1' and actor_id = 'a0000000-0000-0000-0000-000000000003'
+                 and before ->> 'deleted_at' is not null and after ->> 'deleted_at' is null)
+          and (select amount_cents = 1400 and deleted_at is null from public.expenses where id = 'e2009000-0000-4000-8000-0000000000e1'),
+  'T2009 the deletion and the return are in the journal, with who did them');
+-- who reads the journal: the owner and the admin (above); nobody else, nobody of another company
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses'$q$) = 0, 'T2009 the office does not read the journal of expenses');
+:as_sales_a
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses'$q$) = 0, 'T2009 nor do sales, even of their own expense');
+:as_tech_a
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses'$q$) = 0, 'T2009 nor does the tech');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.audit_log where entity_type = 'expenses' and company_id = 'ca000000-0000-0000-0000-000000000000'$q$) = 0, 'T2009 nor another company');
+-- the server's own writes are not limited: a job of the server changes a deleted expense and any column (the merge of clients: T134)
+:as_super
+update public.expenses set deleted_at = now() where id = 'e2009000-0000-4000-8000-0000000000e3';
+update public.expenses set customer_id = 'c1a00000-0000-0000-0000-000000000001' where id = 'e2009000-0000-4000-8000-0000000000e3';
+select tst.ok(tst.j2009('e2009000-0000-4000-8000-0000000000e3') = 3 and not has_function_privilege('authenticated', 'app.tg_expense_columns()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_expense_columns()', 'EXECUTE'), 'T2009 the server''s own writes pass and are journaled; rule 18: nobody calls the guard');
+rollback;
+\echo 'T2009 the journal of expenses, their columns and the Trash ok'
+
+-- ---------------------------------------------------------------- T784 (20261222150000): a new expense of sales — a job of their own deal
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a7840000-0000-4000-8000-000000000001', 'sub784@a.test', '{"full_name":"Sub Seven"}');
+insert into public.memberships (company_id, user_id, role, status) values ('ca000000-0000-0000-0000-000000000000', 'a7840000-0000-4000-8000-000000000001', 'subcontractor', 'active');
+\set as_sub784 'reset role; set request.jwt.claim.sub = ''a7840000-0000-4000-8000-000000000001''; set role authenticated;'
+-- f1: the salesman's own job; f2: another's, no visit of his; f3: another's, he, the tech and the subcontractor are on its visit
+insert into public.jobs (id, company_id, title, customer_id, property_id, created_by) values
+  ('e7840000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T784 own', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000005'),
+  ('e7840000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'T784 another''s', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002'),
+  ('e7840000-0000-4000-8000-0000000000f3', 'ca000000-0000-0000-0000-000000000000', 'T784 another''s, on its visit', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002');
+insert into public.visits (id, company_id, job_id, starts_at) values ('f7840000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f7840000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000005'),
+  ('ca000000-0000-0000-0000-000000000000', 'f7840000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000003'),
+  ('ca000000-0000-0000-0000-000000000000', 'f7840000-0000-4000-8000-000000000001', 'a7840000-0000-4000-8000-000000000001');
+-- an expense sales put on another's job before the rule
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category, created_by) values
+  ('e7840000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f2', 'T784 old', 100, 'other', 'a0000000-0000-0000-0000-000000000005');
+:as_sales_a
+select tst.ok(app.sales_deal_job('e7840000-0000-4000-8000-0000000000f1') and app.sales_foreign_job('e7840000-0000-4000-8000-0000000000f2')
+          and app.sales_foreign_job('e7840000-0000-4000-8000-0000000000f3') and app.is_job_assignee('e7840000-0000-4000-8000-0000000000f3'), 'T784 fixtures: one job of his, two of others, on the visit of one');
+-- as the app writes it: insert … on conflict do nothing
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
+  ('e7840000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f1', 'T784', 100, 'other'),
+  ('e7840000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', null, 'T784', 100, 'fuel') on conflict do nothing;
+select tst.ok((select count(*) = 2 from public.expenses where id in ('e7840000-0000-4000-8000-000000000001', 'e7840000-0000-4000-8000-000000000002')), 'T784 sales: on a job of their deal and without a job — taken');
+select tst.fails_like($q$insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
+  ('e7840000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f2', 'T784', 100, 'other') on conflict do nothing$q$, '%row-level security%', 'T784 sales: not on a job of another''s deal');
+select tst.fails_like($q$insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values
+  ('e7840000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', 'T784', 100, 'other') on conflict do nothing$q$, '%row-level security%', 'T784 sales: nor when they are on its visit');
+update public.expenses set amount_cents = 200 where id = 'e7840000-0000-4000-8000-000000000009';
+select tst.ok((select amount_cents = 200 from public.expenses where id = 'e7840000-0000-4000-8000-000000000009'), 'T784 sales: the sum of an earlier expense is theirs to correct, as before');
+-- everyone else — as before
+:as_tech_a
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values ('e7840000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', 'T784', 100, 'other');
+:as_sub784
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values ('e7840000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f3', 'T784', 100, 'other');
+:as_office_a
+insert into public.expenses (id, company_id, job_id, vendor, amount_cents, category) values ('e7840000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e7840000-0000-4000-8000-0000000000f2', 'T784', 100, 'other');
+:as_super
+select tst.ok((select count(*) = 3 from public.expenses where id in ('e7840000-0000-4000-8000-000000000005', 'e7840000-0000-4000-8000-000000000006', 'e7840000-0000-4000-8000-000000000007')),
+  'T784 the tech and the subcontractor on their visit''s job, the office on any — as before');
+rollback;
+\echo 'T784 a new expense of sales goes to a job of their own deal ok'
+
+-- ---------------------------------------------------------------- T785 (20261222150000): when an invoice went — the server's clock, once
+begin;
+:as_super
+-- rows as they could be before the rule, past the triggers: a draft final with a date, a sent one with no date
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
+  ('e7850000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'T785 job', 'c1a00000-0000-0000-0000-000000000002', 'd1a00000-0000-0000-0000-000000000002', 'draft');
+insert into public.job_line_items (company_id, job_id, position, name, quantity, unit_price_cents, taxable) values
+  ('ca000000-0000-0000-0000-000000000000', 'e7850000-0000-4000-8000-0000000000f1', 0, 'T785 work (test price)', 1, 50000, false);
+insert into public.visits (id, company_id, job_id, starts_at) values ('f7850000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7850000-0000-4000-8000-0000000000f1', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values ('ca000000-0000-0000-0000-000000000000', 'f7850000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000003');
+update public.visits set status = 'on_site' where id = 'f7850000-0000-4000-8000-000000000001';
+insert into public.customers (id, company_id, display_name) values ('c7850000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T785 Merge A'), ('c7850000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T785 Merge B');
+set session_replication_role = replica;
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T785-1', 'c1a00000-0000-0000-0000-000000000002', 'e7850000-0000-4000-8000-0000000000f1', 'final', 'draft', 'T785', 50000, 50000, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T785-2', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
+  ('07850000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T785-3', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
+  ('07850000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T785-4', 'c7850000-0000-4000-8000-000000000002', null, 'standalone', 'sent', 'T785', 1000, 1000, null),
+  ('07850000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T785-5', 'c1a00000-0000-0000-0000-000000000001', null, 'standalone', 'sent', 'T785', 1000, 1000, null);
+set session_replication_role = default;
+create function tst.s785(p_n int) returns timestamptz language sql security definer set search_path = '' as $$
+  select sent_at from public.invoices where id = ('07850000-0000-4000-8000-' || lpad(p_n::text, 12, '0'))::uuid $$;
+grant execute on function tst.s785(int) to authenticated;
+-- a draft has no date: born with one, given one, given one with another change
+:as_office_a
+insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000012', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000013', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01');
+select tst.ok(tst.s785(11) is null and tst.s785(12) is null and tst.s785(13) is null, 'T785 a draft is born without the date');
+update public.invoices set sent_at = '2020-02-02', title = 'T785+' where id = '07850000-0000-4000-8000-000000000011';
+select tst.ok(tst.s785(11) is null, 'T785 a draft gets no date');
+-- draft → sent: now, whatever the change says of the date (the status alone too)
+update public.invoices set status = 'sent', sent_at = '2020-03-03' where id = '07850000-0000-4000-8000-000000000011';
+update public.invoices set status = 'sent' where id = '07850000-0000-4000-8000-000000000012';
+select tst.ok(tst.s785(11) = now() and tst.s785(12) = now(), 'T785 sent: the server''s now, with a date in the change and without');
+-- born sent (the app's invoice.issue): now
+insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000014', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000015', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, null);
+select tst.ok(tst.s785(14) = now() and tst.s785(15) = now(), 'T785 born sent: the server''s now');
+-- a sent one: the date does not change, and it does not become a draft again
+select tst.fails_like($q$update public.invoices set sent_at = '2020-04-04' where id = '07850000-0000-4000-8000-000000000011'$q$, '%is sent: its amounts do not change%', 'T785 the date of a sent invoice stays');
+select tst.fails_like($q$update public.invoices set status = 'draft' where id = '07850000-0000-4000-8000-000000000011'$q$, '%invalid status transition%', 'T785 a sent invoice is not a draft again');
+select tst.fails_like($q$update public.invoices set status = 'draft', sent_at = null where id = '07850000-0000-4000-8000-000000000011'$q$, '%invalid status transition%', 'T785 …nor with the date taken off');
+select tst.fails_like($q$insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at)
+  values ('07850000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'T785-u', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, null)
+  on conflict (id) do update set status = excluded.status, sent_at = excluded.sent_at$q$, '%invalid status transition%', 'T785 …nor by an upsert');
+-- an old sent one with no date: an ordinary change gives it none; a date sent on purpose — the server's now
+update public.invoices set reminders_paused = true where id = '07850000-0000-4000-8000-000000000002';
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  ('ca000000-0000-0000-0000-000000000000', '07850000-0000-4000-8000-000000000002', 'c7850000-0000-4000-8000-000000000002', 'cash', 400, 'succeeded', 't785-pay');
+select tst.ok(tst.s785(2) is null and (select paid_cents = 400 from public.invoices where id = '07850000-0000-4000-8000-000000000002'), 'T785 an old sent one with no date: an edit and a payment give it none');
+update public.invoices set sent_at = '2020-05-05' where id = '07850000-0000-4000-8000-000000000003';
+select tst.ok(tst.s785(3) = now(), 'T785 …a date sent on purpose is the server''s now');
+:as_owner_a
+update public.invoices set status = 'void', void_reason = 'T785' where id = '07850000-0000-4000-8000-000000000004';
+update public.invoices set status = 'void', void_reason = 'T785', sent_at = '2020-06-06' where id = '07850000-0000-4000-8000-000000000013';
+update public.invoices set status = 'void', void_reason = 'T785', sent_at = '2020-06-06' where id = '07850000-0000-4000-8000-000000000005';
+select tst.ok(tst.s785(4) is null and tst.s785(5) is null and tst.s785(13) is null, 'T785 a void gives no date, with a date in the change and without, to a draft either');
+select public.merge_customers('c7850000-0000-4000-8000-000000000001', 'c7850000-0000-4000-8000-000000000002');
+select tst.ok(tst.s785(2) is null and tst.s785(4) is null and tst.s785(3) = now()
+          and (select count(*) = 3 from public.invoices where customer_id = 'c7850000-0000-4000-8000-000000000001'), 'T785 a merge of clients moves the invoices and no date');
+-- the server's function sends a draft: now, not the date the draft had
+:as_tech_a
+select public.record_visit_payment('f7850000-0000-4000-8000-000000000001', '07850000-0000-4000-8000-0000000000a1', '27850000-0000-4000-8000-0000000000a1', 'cash', null, 50000);
+:as_super
+select tst.ok(tst.s785(1) = now() and (select status = 'sent' and paid_cents = 50000 from public.invoices where id = '07850000-0000-4000-8000-000000000001'), 'T785 a payment on the visit sends the draft now');
+-- the service (a restore): a sent invoice keeps the date it is given; without one — now; a draft has none
+insert into public.invoices (id, company_id, number, customer_id, kind, status, title, subtotal_cents, total_cents, sent_at) values
+  ('07850000-0000-4000-8000-000000000021', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, '2020-01-01'),
+  ('07850000-0000-4000-8000-000000000022', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'sent', 'T785', 100, 100, null),
+  ('07850000-0000-4000-8000-000000000023', 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001', 'standalone', 'draft', 'T785', 100, 100, '2020-01-01');
+select tst.ok(tst.s785(23) is null, 'T785 the service: a draft has no date');
+update public.invoices set status = 'sent', sent_at = '2020-01-01' where id = '07850000-0000-4000-8000-000000000023';
+select tst.ok(tst.s785(21) = '2020-01-01'::timestamptz and tst.s785(22) = now() and tst.s785(23) = '2020-01-01'::timestamptz, 'T785 the service: its date of a sent one, born so or sent from a draft; now without it');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_invoice_sent_at()', 'EXECUTE') and not has_function_privilege('anon', 'app.tg_invoice_sent_at()', 'EXECUTE'), 'T785 rule 18: nobody calls the trigger''s function');
+rollback;
+\echo 'T785 when an invoice went: the server''s clock, once ok'
+
+-- ================================================================ T786 (#5074): the rest to invoice counts the credit notes
+-- One rule with the phone (apps/mobile/test/creditNoteContract.test.ts has the same numbers): $3,300.00 with $300.00 of tax
+-- billed and paid; −$550.00 (tax $50.00) → a credit note; +$880.00 (tax $80.00) → the job $3,630.00. Left to invoice $880.00:
+-- a progress of $440.00 takes $40.00 of tax (its share, not «the rest»), $880.00 takes all $80.00 left, a cent more is refused.
+begin;
+select tst.co_fix('786', true, 330000, 30000, 100000);
+select tst.co_inv('786', 'progress', 330000, 330000) as t786_inv \gset
+reset role; select tst.co_as('786', '12'); set role authenticated;
+select tst.ok((tst.cn_approve('786', 'a1', -50000, true, -55000) ->> 'credit_cents') = '55000', 'T786 the credit note $550.00');
+select tst.ok((tst.cn_approve('786', 'a2', 80000, true, 88000) ->> 'contract_total_cents') = '363000', 'T786 the job $3,630.00');
+reset role;
+select tst.ok((select tax_cents = 30000 from public.invoices where id = :'t786_inv')
+              and (select tax_cents = 5000 from public.credit_notes where job_id = tst.co_id('786', '31')), 'T786 (fixture: tax billed $300.00, credited $50.00)');
+select tst.ok(app.job_contract_billed(tst.co_id('786', '01'), tst.co_id('786', '31')) = 275000, 'T786 billed net of the credit note $2,750.00');
+select tst.ok(app.invoice_tax_split(tst.co_id('786', '01'), tst.co_id('786', '31'), gen_random_uuid(), 44000) = 4000, 'T786 a progress of $440.00: tax $40.00');
+select tst.ok(app.invoice_tax_split(tst.co_id('786', '01'), tst.co_id('786', '31'), gen_random_uuid(), 88000) = 8000, 'T786 the rest $880.00: tax $80.00');
+select tst.ok(tst.co_err(format('select app.invoice_tax_split(%L, %L, gen_random_uuid(), 88001)', tst.co_id('786', '01'), tst.co_id('786', '31'))) = '23514 invoice_over_contract',
+              'T786 a cent above the rest: refused');
+rollback;
+\echo 'T786 the rest to invoice counts the credit notes, as the phone ok'
+
+-- ================================================================ T787 (#5089, #5095): a visit takes everything the job owes
+-- The engine's visitParts and features/visitDue.ts the same numbers. А: the deposit $150.00 billed, not paid, the rest $350.00:
+-- $500.00 in hand → two payments, all or nothing. Б: the job $3,300.00, a stage $3,000.00 paid, a credit note $500.00: $800.00.
+create function tst.visit_parts(variadic p jsonb[]) returns jsonb language sql immutable as $$ select to_jsonb(p) $$;
+create function tst.vp(p_pay uuid, p_cents bigint, p_inv uuid default null) returns jsonb language sql immutable as $$
+  select jsonb_build_object('payment_id', p_pay, 'amount_cents', p_cents) || case when p_inv is null then '{}'::jsonb else jsonb_build_object('invoice_id', p_inv) end
+$$;
+grant execute on function tst.visit_parts(jsonb[]), tst.vp(uuid, bigint, uuid) to authenticated, anon;
+
+begin;
+select tst.co_fix('787', true, 50000);
+select tst.co_fix('788', true, 50000);
+select tst.co_inv('787', 'deposit', 15000) as t787_dep \gset
+select tst.co_inv('787', 'progress', 5000, 0, 'draft') as t787_draft \gset
+select tst.co_inv('788', 'deposit', 15000) as t787_other \gset
+select format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, %%s, null, %%L)', tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1')) as t787_call \gset
+
+-- what the tech is told to take
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((select jsonb_object_agg(coalesce(x ->> 'invoice_id', 'rest'), (x ->> 'amount_cents')::bigint) from jsonb_array_elements(public.visit_dues(tst.co_id('787', '01'))) x)
+              = jsonb_build_object(:'t787_dep', 15000, 'rest', 35000), 'T787 the tech: the deposit $150.00 and the rest $350.00 (a draft is not owed)');
+select tst.ok(public.visit_dues(tst.co_id('788', '01')) = '[]'::jsonb, 'T787 another company: nothing');
+reset role; select tst.co_as('787', '14'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = '[]'::jsonb, 'T787 a tech not on the visit: nothing');
+reset role; select tst.co_as('787', '12'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = '[]'::jsonb, 'T787 the office counts itself: nothing');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.visit_dues(uuid)', 'EXECUTE') and has_function_privilege('authenticated', 'public.visit_dues(uuid)', 'EXECUTE'),
+              'T787 visit_dues: authenticated, not anon');
+
+-- refusals: nothing is written by any of them
+reset role; select tst.co_as('787', '14'); set role authenticated;
+select tst.ok(tst.co_err(format(:'t787_call', 50000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000)))) like '42501%', 'T787 a tech not on the visit: refused');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok(tst.co_err(format(:'t787_call', 50000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_other'), tst.vp(tst.co_id('787', 'e2'), 35000)))) like '22023%', 'T787 an invoice of another job: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 5000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 5000, :'t787_draft')))) like '22023%', 'T787 a draft: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 50001, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15001, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000)))) like '22023%', 'T787 a cent above the deposit: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 50001, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35001)))) like '22023%', 'T787 a cent above the rest: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 50000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 34999)))) like '22023%', 'T787 the parts do not make the sum: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 7500, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 7500, :'t787_dep')))) like '22023%', 'T787 an invoice twice: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 35000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 20000), tst.vp(tst.co_id('787', 'e2'), 15000)))) like '22023%', 'T787 the rest twice: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 20000), tst.vp(tst.co_id('787', 'e2'), -5000, :'t787_dep')))) like '22023%', 'T787 a negative part: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e2'), 15000, :'t787_dep')))) like '22023%', 'T787 the first payment is not among the parts: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), jsonb_build_object('payment_id', tst.co_id('787', 'e2'))))) like '22023%', 'T787 a part without a sum: refused');
+select tst.ok(tst.co_err(format(:'t787_call', 15000, '[]'::jsonb)) like '22023%' and tst.co_err(format(:'t787_call', 15000, '{}'::jsonb)) like '22023%', 'T787 no parts, not a list: refused');
+reset role;
+select tst.ok((select count(*) from public.payments where company_id = tst.co_id('787', '01')) = 0
+          and (select count(*) from public.invoices where company_id = tst.co_id('787', '01') and kind = 'final') = 0
+          and (select status from public.visits where id = tst.co_id('787', '41')) = 'on_site', 'T787 after the refusals: no payment, no final, the visit is open');
+
+-- the whole sum: a payment per invoice, the final made, the visit completed; a replay writes nothing
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'other', null, 50000, 'Binance',
+         tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000))) as t787_r \gset
+select tst.ok((:'t787_r'::jsonb ->> 'status', :'t787_r'::jsonb ->> 'invoice_id', :'t787_r'::jsonb ->> 'amount_cents') = ('paid', :'t787_dep', '50000'), 'T787 paid $500.00');
+select tst.ok((select (j ->> 'status', j ->> 'amount_cents') = ('replay', '50000')
+                 from (select public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'other', null, 50000, 'Binance',
+                         tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000))) j) x), 'T787 a replay of the queue: the same answer');
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = '[]'::jsonb, 'T787 all taken: nothing more to take');
+reset role;
+select tst.ok((select array_agg((i.kind, p.amount_cents, p.method_label, p.visit_id = tst.co_id('787', '41'), p.received_by = tst.co_id('787', '13'), i.paid_cents = i.total_cents)::text order by i.kind)
+                 from public.payments p join public.invoices i on i.id = p.invoice_id where p.company_id = tst.co_id('787', '01'))
+              = array['(deposit,15000,Binance,t,t,t)', '(final,35000,Binance,t,t,t)'], 'T787 two payments, each closes its invoice');
+select tst.ok((select status from public.visits where id = tst.co_id('787', '41')) = 'completed', 'T787 the visit is completed');
+rollback;
+
+-- the client's ACH on its way is not to take; the office took the deposit meanwhile — refused as a whole; an older app's call as before
+begin;
+select tst.co_fix('787', true, 50000);
+select tst.co_inv('787', 'deposit', 15000) as t787_dep \gset
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+values (tst.co_id('787', 'f1'), tst.co_id('787', '01'), :'t787_dep', tst.co_id('787', '21'), 'ach', 15000, 'pending', 't787-ach');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((select jsonb_object_agg(coalesce(x ->> 'invoice_id', 'rest'), (x ->> 'amount_cents')::bigint) from jsonb_array_elements(public.visit_dues(tst.co_id('787', '01'))) x)
+              = jsonb_build_object(:'t787_dep', 0, 'rest', 35000), 'T787 the deposit is on its way: $0 of it to take');
+select tst.ok((select count(*) from public.payments) = 0, 'T787 the payment itself stays closed to the tech');
+reset role; reset request.jwt.claim.sub;
+update public.payments set status = 'succeeded' where id = tst.co_id('787', 'f1');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 50000, null, %L)', tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'),
+                                tst.visit_parts(tst.vp(tst.co_id('787', 'e2'), 35000), tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep')))) like '22023%', 'T787 the deposit paid meanwhile: refused');
+reset role;
+select tst.ok((select count(*) from public.invoices where job_id = tst.co_id('787', '31')) = 1, 'T787 …and the rest is not billed by the refused call');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 35000) ->> 'invoice_id')::uuid = tst.co_id('787', 'b1'), 'T787 an older app''s call: the rest, as before');
+rollback;
+
+-- Б (#5095): the credit note counts for the tech, the note itself stays closed
+begin;
+select tst.co_fix('787', true, 300000);
+select tst.co_inv('787', 'progress', 300000, 300000) as t787_stage \gset
+reset role; select tst.co_as('787', '12'); set role authenticated;
+select tst.ok((tst.cn_approve('787', 'a1', -50000, false, -50000) ->> 'credit_cents') = '50000', 'T787 the credit note $500.00');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 0)), 'T787 right after the note: the rest is 0 (the phone reads the note from it)');
+reset role; select tst.co_as('787', '12'); set role authenticated;
+select tst.ok((tst.cn_approve('787', 'a2', 80000, false, 80000) ->> 'contract_total_cents') = '330000', 'T787 the job $3,300.00');
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((select count(*) from public.credit_notes) = 0, 'T787 the tech reads no credit note');
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 80000)), 'T787 to take $800.00, not $300.00');
+select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 80000) ->> 'amount_cents') = '80000', 'T787 $800.00 taken');
+rollback;
+
+-- an unpaid company (as T777): the tech's cash is recorded by parts too
+begin;
+select tst.co_fix('787', true, 50000);
+select tst.co_inv('787', 'deposit', 15000) as t787_dep \gset
+insert into public.company_plans (company_id, plan_key, status, source, read_only_since)
+  values (tst.co_id('787', '01'), 'company', 'read_only', 'manual', now() - interval '40 days')
+  on conflict (company_id) do update set status = 'read_only', read_only_since = now() - interval '40 days';
+reset role; select tst.co_as('787', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 50000, null,
+                 tst.visit_parts(tst.vp(tst.co_id('787', 'e1'), 15000, :'t787_dep'), tst.vp(tst.co_id('787', 'e2'), 35000))) ->> 'status') = 'paid', 'T787 an unpaid company: the deposit and the rest are recorded');
+rollback;
+\echo 'T787 a visit takes everything the job owes, by parts; the tech sees the true sum ok'
+
+-- ---------------------------------------------------------------- T4841 (20261225100000): the link of a lead has the table's own rights;
+-- the search of the client is the old answer, fast. The locks — supabase/tests/lead_link_races.sh (two sessions).
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4841000-0000-4000-8000-000000000001', 'admin4841@a.test', '{"full_name":"T4841 Admin"}'),
+  ('a4841000-0000-4000-8000-000000000002', 'office4841@a.test', '{"full_name":"T4841 Office"}'),
+  ('a4841000-0000-4000-8000-000000000003', 'sales4841@a.test', '{"full_name":"T4841 Sales"}'),
+  ('a4841000-0000-4000-8000-000000000004', 'tech4841@a.test', '{"full_name":"T4841 Tech"}'),
+  ('a4841000-0000-4000-8000-000000000005', 'sub4841@a.test', '{"full_name":"T4841 Sub"}'),
+  ('a4841000-0000-4000-8000-000000000006', 'off4841@a.test', '{"full_name":"T4841 Off"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000001', 'admin', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000002', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000003', 'sales', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000004', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000005', 'subcontractor', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4841000-0000-4000-8000-000000000006', 'sales', 'disabled');
+-- the client has no main person: the link writes into it too (t87: the lead's person, primary_contact_id, the language)
+insert into public.customers (id, company_id, display_name, status) values
+  ('c4841000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T4841 Client', 'active'),
+  ('c4841000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'T4841 B', 'active');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values
+  ('d4841000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4841000-0000-4000-8000-000000000001', '1 T4841 St', 'Pasadena', 1);
+create temp table t4841_who (who text primary key, uid uuid) on commit drop;
+insert into t4841_who values ('owner', 'a0000000-0000-0000-0000-000000000001'), ('admin', 'a4841000-0000-4000-8000-000000000001'),
+  ('office', 'a4841000-0000-4000-8000-000000000002'), ('sales', 'a4841000-0000-4000-8000-000000000003'), ('tech', 'a4841000-0000-4000-8000-000000000004'),
+  ('sub', 'a4841000-0000-4000-8000-000000000005'), ('disabled', 'a4841000-0000-4000-8000-000000000006'), ('stranger', 'b0000000-0000-0000-0000-000000000001');
+-- of every member: a lead given to him, one he brought (nobody's), one of another; and one nobody's, one of the other company
+create temp table t4841_leads (id uuid primary key default gen_random_uuid(), who text, kind text) on commit drop;
+insert into t4841_leads (who, kind) select w.who, k from t4841_who w, unnest(array['his', 'made', 'other', 'nobody', 'foreign']) k;
+insert into public.leads (id, company_id, source_id, contact_name, phone, email, assigned_to, created_by)
+select t.id, case when t.kind = 'foreign' then 'cb000000-0000-0000-0000-000000000000'::uuid else 'ca000000-0000-0000-0000-000000000000'::uuid end,
+       (select s.id from public.lead_sources s where s.company_id = case when t.kind = 'foreign' then 'cb000000-0000-0000-0000-000000000000'::uuid else 'ca000000-0000-0000-0000-000000000000'::uuid end limit 1),
+       'T4841 Lead', '+13235554841', 'lead4841@x.test',
+       case when t.kind = 'his' and t.who not in ('stranger', 'disabled', 'sub') then w.uid when t.kind = 'other' then 'a0000000-0000-0000-0000-000000000002'::uuid end,
+       case when t.kind = 'made' then w.uid else 'a0000000-0000-0000-0000-000000000001'::uuid end
+  from t4841_leads t join t4841_who w using (who);
+-- what is written: the lead, the client, its people and properties (without ids of new rows and times)
+create function tst.t4841_snap(p_lead uuid) returns text language sql security definer set search_path = '' as $$
+  select md5(jsonb_build_object(
+    'lead', (select jsonb_build_array(x.customer_id, x.property_id, x.status, x.assigned_to) from public.leads x where x.id = p_lead),
+    'client', (select to_jsonb(c) - 'updated_at' - 'updated_by' - 'row_version' - 'primary_contact_id' || jsonb_build_object('has_main', c.primary_contact_id is not null)
+                 from public.customers c where c.id = 'c4841000-0000-4000-8000-000000000001'),
+    'people', (select jsonb_agg(jsonb_build_array(c.name, c.phone, c.email, c.customer_id, c.lead_id, c.is_primary, c.role, c.preferred_language, c.deleted_at is null) order by c.name, c.lead_id)
+                 from public.contacts c where c.customer_id = 'c4841000-0000-4000-8000-000000000001' or c.lead_id = p_lead),
+    'places', (select jsonb_agg(jsonb_build_array(p.id, p.address_line1, p.address_city, p.address_state, p.address_zip, p.company_id) order by p.id)
+                 from public.properties p where p.customer_id = 'c4841000-0000-4000-8000-000000000001'))::text);
+$$;
+-- one try, taken back: 'ok <what was written>' or the refusal ('PT402' apart: the plan, not the right)
+create function tst.t4841_try(p_lead uuid, p_fn boolean, p_new boolean) returns text language plpgsql as $$
+declare n bigint; r text; v_prop uuid := case when p_new then 'd4841000-0000-4000-8000-0000000000f1' else 'd4841000-0000-4000-8000-000000000001' end;
+begin
+  begin
+    if p_fn then
+      perform public.link_lead_to_client(p_lead, 'c4841000-0000-4000-8000-000000000001', v_prop,
+        case when p_new then '{"address":"9 New Rd","city":"Glendale","state":"CA","zip":"91201"}'::jsonb end, true);
+      n := 1;
+    else
+      if p_new then
+        insert into public.properties (id, company_id, customer_id, address_line1, address_city, address_state, address_zip, stories)
+        values (v_prop, 'ca000000-0000-0000-0000-000000000000', 'c4841000-0000-4000-8000-000000000001', '9 New Rd', 'Glendale', 'CA', '91201', 1);
+      end if;
+      update public.leads set customer_id = 'c4841000-0000-4000-8000-000000000001', property_id = v_prop where id = p_lead;
+      get diagnostics n = row_count;
+    end if;
+    r := case when n = 1 then 'ok ' || tst.t4841_snap(p_lead) else 'no' end;
+    raise exception 'T4841 back' using errcode = 'T4841';
+  exception
+    when sqlstate 'T4841' then return r;
+    when sqlstate 'PT402' then return 'PT402';
+    -- the function's own check apart: a guard further on would hide its loss
+    when others then return case when p_fn and sqlstate = '42501' and sqlerrm = 'lead not found or not allowed' then 'no: the function' else 'no' end;
+  end;
+end $$;
+grant select on t4841_who, t4841_leads to authenticated;
+create function tst.t4841_matrix(p_plan text) returns int language plpgsql as $$
+declare w record; t record; p_new boolean; a text; b text; n int := 0; v_staff boolean;
+begin
+  for w in select * from t4841_who loop
+    perform set_config('request.jwt.claim.sub', w.uid::text, true);
+    set local role authenticated;
+    v_staff := w.who in ('owner', 'admin', 'office', 'sales');
+    for t in select * from t4841_leads where who = w.who loop
+      foreach p_new in array array[false, true] loop
+        a := tst.t4841_try(t.id, false, p_new);
+        b := tst.t4841_try(t.id, true, p_new);
+        -- whoever is refused both ways may hear another reason (an unpaid company refuses the new place, or the lead, first)
+        if a is distinct from b and not ((not v_staff or t.kind = 'foreign') and left(a, 2) <> 'ok' and left(b, 2) <> 'ok') then raise exception 'FAILED: T4841 % · % · new place % · %: the table «%», the function «%»', w.who, t.kind, p_new, p_plan, a, b; end if;
+        -- and it is the expected one (both wrong the same way would pass the line above)
+        if (left(a, 2) = 'ok') is distinct from (v_staff and t.kind <> 'foreign' and p_plan = 'paid') then
+          raise exception 'FAILED: T4841 % · % · %: got «%»', w.who, t.kind, p_plan, a;
+        end if;
+        -- (the other company's lead is the stranger's own: he is refused later, the client is not of his company)
+        if (not v_staff or t.kind = 'foreign') and not (w.who = 'stranger' and t.kind = 'foreign') and b <> 'no: the function' then
+          raise exception 'FAILED: T4841 % · % · %: refused not by the function''s own check: «%»', w.who, t.kind, p_plan, b;
+        end if;
+        n := n + 1;
+      end loop;
+    end loop;
+    reset role;
+  end loop;
+  perform set_config('request.jwt.claim.sub', '', true);
+  return n;
+end $$;
+select tst.ok(tst.t4841_matrix('paid') = 80, 'T4841 8 members × 5 leads × 2 places: the function writes the lead, the client, its people and places exactly as the table lets');
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok(tst.t4841_matrix('unpaid') = 80, 'T4841 an unpaid company: nobody, by the table and by the function');
+rollback;
+
+-- the search: the answer of 20261220130000 (kept here as tst.t4841_old) on a mixed set, and its time on 5,000 clients
+begin;
+:as_super
+create function tst.t4841_old(p_lead_id uuid) returns setof uuid language sql stable as $$
+  with l as (select * from public.leads where id = p_lead_id and deleted_at is null),
+  phones as (select app.phone_key(l.phone) k from l union select app.phone_key(l.phone2) from l
+    union select k from l, public.contacts c, lateral app.contact_phone_keys(c.id) k where c.lead_id = l.id and c.customer_id is null and c.deleted_at is null),
+  emails as (select lower(trim(l.email)) k from l where position('@' in coalesce(l.email, '')) > 1
+    union select k from l, public.contacts c, lateral app.contact_email_keys(c.id) k where c.lead_id = l.id and c.customer_id is null and c.deleted_at is null)
+  select distinct cu.id from l
+    join public.customers cu on cu.company_id = l.company_id and cu.deleted_at is null and cu.merged_into_customer_id is null
+   where exists (select 1 from public.contacts cc, lateral app.contact_phone_keys(cc.id) pk where cc.customer_id = cu.id and cc.deleted_at is null and pk is not null and pk in (select k from phones where k is not null))
+      or exists (select 1 from public.contacts cc, lateral app.contact_email_keys(cc.id) ek where cc.customer_id = cu.id and cc.deleted_at is null and ek is not null and ek in (select k from emails where k is not null));
+$$;
+set session_replication_role = replica;
+create temp table t4841_c on commit drop as
+  select n, gen_random_uuid() cid, gen_random_uuid() pid, case when n % 7 = 0 then 'cb000000-0000-0000-0000-000000000000'::uuid else 'ca000000-0000-0000-0000-000000000000'::uuid end co from generate_series(1, 70) n;
+insert into public.customers (id, company_id, display_name, status, deleted_at, merged_into_customer_id)
+  select cid, co, 'T4841 ' || n, case when n % 5 = 0 then 'archived' else 'active' end, case when n % 11 = 0 then now() end, case when n % 13 = 0 then 'c4841000-0000-4000-8000-0000000000ff'::uuid end from t4841_c;
+insert into public.contacts (id, company_id, customer_id, name, phone, email, is_primary, deleted_at)
+  select pid, co, cid, 'P ' || n, case n % 4 when 0 then null when 1 then '+1 (626) 555-' || lpad((n % 20)::text, 4, '0') when 2 then '626555' || lpad((n % 20)::text, 4, '0') else '555-' || n end,
+         case n % 3 when 0 then ' P' || (n % 15) || '@X.test ' when 1 then 'no-at-sign' end, true, case when n % 17 = 0 then now() end from t4841_c;
+insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position, deleted_at)
+  select co, pid, '1-626-555-' || lpad(((n + 7) % 20)::text, 4, '0'), 'mobile', true, 0, case when n % 6 = 0 then now() end from t4841_c where n % 2 = 0;
+insert into public.contact_emails (company_id, contact_id, address, is_primary, position, deleted_at)
+  select co, pid, 'P' || ((n + 4) % 15) || '@x.TEST', true, 0, case when n % 8 = 0 then now() end from t4841_c where n % 3 = 1;
+create temp table t4841_l on commit drop as select n, gen_random_uuid() id, gen_random_uuid() pid from generate_series(1, 60) n;
+insert into public.leads (id, company_id, source_id, contact_name, phone, phone2, email)
+  select id, 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4841 L' || n, case when n % 3 > 0 then '(626) 555-' || lpad((n % 22)::text, 4, '0') end,
+         case when n % 5 = 0 then '6265550003' end, case when n % 4 = 0 then 'p' || (n % 16) || '@x.test' end from t4841_l;
+insert into public.contacts (id, company_id, lead_id, name, phone, email, is_primary)
+  select pid, 'ca000000-0000-0000-0000-000000000000', id, 'LP', case when n % 6 = 0 then '6265550011' end, case when n % 7 = 0 then 'p2@x.test' end, true from t4841_l where n % 2 = 0;
+set session_replication_role = origin;
+select tst.ok((select count(*) from t4841_l l where (select array_agg(x order by x) from app.lead_existing_client(l.id) x) is distinct from (select array_agg(x order by x) from tst.t4841_old(l.id) x)) = 0,
+  'T4841 the fast search names the same clients as before');
+select tst.ok((select count(*) filter (where n = 0) > 0 and count(*) filter (where n = 1) > 0 and count(*) filter (where n > 1) > 0
+                 from (select (select count(*) from app.lead_existing_client(l.id)) n from t4841_l l) q), 'T4841 …and the set has none, one and many');
+set session_replication_role = replica;
+create temp table t4841_big on commit drop as select n, gen_random_uuid() cid, gen_random_uuid() pid from generate_series(1, 5000) n;
+insert into public.customers (id, company_id, display_name, status) select cid, 'ca000000-0000-0000-0000-000000000000', 'T4841 big ' || n, 'active' from t4841_big;
+insert into public.contacts (id, company_id, customer_id, name, phone, email, is_primary) select pid, 'ca000000-0000-0000-0000-000000000000', cid, 'B ' || n, '+1213' || lpad(n::text, 7, '0'), 'b' || n || '@big.test', true from t4841_big;
+insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position) select 'ca000000-0000-0000-0000-000000000000', pid, '+1213' || lpad(n::text, 7, '0'), 'mobile', true, 0 from t4841_big;
+insert into public.contact_emails (company_id, contact_id, address, is_primary, position) select 'ca000000-0000-0000-0000-000000000000', pid, 'b' || n || '@big.test', true, 0 from t4841_big;
+insert into public.leads (id, company_id, source_id, contact_name, phone) values ('1e484100-0000-4000-8000-0000000000aa', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T4841 big lead', '(213) 000-4321');
+set session_replication_role = origin;
+do $$
+declare t0 timestamptz := clock_timestamp(); n int; ms numeric;
+begin
+  select count(*) into n from app.lead_existing_client('1e484100-0000-4000-8000-0000000000aa');
+  ms := extract(epoch from clock_timestamp() - t0) * 1000;
+  raise notice 'T4841 5,000 clients: % ms', round(ms);
+  -- far above the usual 0.1 s (a busy CI machine), far below the old way (some 20 s)
+  if n <> 1 or ms > 3000 then raise exception 'FAILED: T4841 5,000 clients: % found in % ms', n, round(ms); end if;
+end $$;
+rollback;
+\echo 'T4841 the link of a lead: the rights of the table, the fast search ok'
 
 \echo 'ALL TESTS PASSED'

@@ -18,15 +18,16 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Platform, View, type ViewStyle } from "react-native";
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { component, motion, pastels, radius, size, space, spaceHalf, statusGlyph, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
+import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, frameNow, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -57,7 +58,7 @@ export type HeadSpec =
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
-      expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
+      expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #5105: `onToggle(true)` opens the screen's own sheet — from the folded row too */ sheet?: boolean; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
     }
   | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus };
 
@@ -124,7 +125,8 @@ export function HeaderScroll({
     (now, before) => {
       if (now === before) return;
       runOnJS(setStage)(now);
-      if (reduce) fade.value = withTiming(now > 0 ? 1 : 0, { duration: motion.durFast });
+      // only opacity follows `fade` (reducedFrame): the system setting must not skip the dissolve (DS §14.5)
+      if (reduce) fade.value = withTiming(now > 0 ? 1 : 0, { duration: motion.durFast, reduceMotion: ReduceMotion.Never });
     },
     [kind, reduce],
   );
@@ -158,7 +160,7 @@ function useLook<S extends object>(pick: (f: HeaderFrame, clip: number) => S, de
   const cut = !!ctx?.clip;
   return useAnimatedStyle(() => {
     const at = held.value >= 0 ? held.value : y.value;
-    const f = reduce ? reducedFrame(kind, fade.value) : headerFrame(kind, at, false, kind === "object" ? room.value : undefined);
+    const f = frameNow(kind, at, reduce, fade.value, kind === "object" ? room.value : undefined);
     return pick(f, cut ? bigClip(at) : 0);
   }, [kind, reduce, cut, ...deps]);
 }
@@ -243,8 +245,9 @@ export function HeaderClose({ label, onPress, testID = "hdr-close" }: { label: s
 /** a client's «⌄» 24 after the name (and in the folded row) */
 function Chevron({ open, label, onPress, testID }: { open: boolean; label: string; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
+  const bound = useContext(HitBound);
   return (
-    <Press testID={testID} onPress={onPress} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
+    <Press testID={testID} onPress={onPress} hitBound={bound} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
       {/* the square 24 (`radius.filter`) on the cell tone (DS `.chev`); open — «⌃» */}
       <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.filter, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
         <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.ink} />
@@ -340,7 +343,8 @@ export function HeaderBar({
             </View>
             {stateLine ? (
               demo.shown ? (
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={demo.label} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight }}>
+                // #4639: the state line is inside the «Демо» button — VoiceOver hears it too, before the button's own words
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight }}>
                   {stateIcon}
                   <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
                     {stateText}
@@ -555,6 +559,9 @@ export function HeaderBig({
     return { transform: [{ translateY: clip > 0 ? -clip + f.titleY : 0 }] };
   });
   const hold = kind === "root" ? H.root.hold : H.object.hold;
+  // #5029: beside another control the «?»'s zone goes outward (44 − 18 − the 4 towards the neighbour = 22); this much of the line
+  // is kept free right of it, so it covers no button of the next block (`next` — the gap to that block, or the page's margin)
+  const helpRoom = (next: number) => Math.max(0, component.button.hit - component.help.visible - space[2] / 2 - next);
   const titleText = (
     <View ref={titleRef} role="heading" aria-level={1} aria-label={title} tabIndex={-1} style={[{ flexShrink: 1, minWidth: 0 }, noRing]} testID="screen-title">
       <FitTitle text={title} track={H.titleTrack} oneLine={kind === "root"} />
@@ -599,7 +606,14 @@ export function HeaderBig({
             ) : (
               titleText
             )}
-            {help}
+            {/* #5029: after a pressable title with «⌄» the zone of «?» stops half-way to it */}
+            {titlePress && help ? (
+              <View style={{ marginRight: helpRoom(trailing ? space[2] : space[4]) }}>
+                <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider>
+              </View>
+            ) : (
+              help
+            )}
           </Animated.View>
           {trailing ? <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2] }, trailLook]}>{trailing}</Animated.View> : null}
         </View>
@@ -638,7 +652,15 @@ export function HeaderBig({
         {/* #4593: a wrapped name keeps «⌄» and «?» on its FIRST line (centred on it), the same place as with one line (design review) */}
         <Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
           {titleText}
-          {chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
+          {/* #5029: both — each zone stops in the middle of the gap between them */}
+          {chevron && help ? (
+            <FirstLine>
+              <HitBound.Provider value={{ right: space[2] / 2 }}>{chevron}</HitBound.Provider>
+              <View style={{ marginRight: helpRoom(sub && (sub.line1 || sub.line2) ? space[3] : space[4]) }}>
+                <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider>
+              </View>
+            </FirstLine>
+          ) : chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
         </Animated.View>
         {sub && (sub.line1 || sub.line2) ? (
           <Animated.View style={[{ flex: 1, flexDirection: "row", alignItems: "center", gap: space[3], minWidth: 0 }, subLook]}>
@@ -665,7 +687,8 @@ export function HeaderBig({
     );
   // the window is taller than the block by the hold (and as much less below it): the held block is never cut at its own bottom
   return (
-    <Animated.View testID="screen-head-big" pointerEvents="box-none" style={[{ overflow: "hidden", paddingBottom: hold, marginBottom: -hold }, windowLook]}>
+    // #5029: the clip cuts at the row's bottom only — sideways it reaches the page's edges, or a zone at the edge would be cut too
+    <Animated.View testID="screen-head-big" pointerEvents="box-none" style={[{ overflow: "hidden", paddingBottom: hold, marginBottom: -hold, marginHorizontal: -space[4], paddingHorizontal: space[4] }, windowLook]}>
       <Animated.View pointerEvents="box-none" style={blockLook}>
         {body}
       </Animated.View>
