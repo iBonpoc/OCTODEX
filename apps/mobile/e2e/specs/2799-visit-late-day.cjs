@@ -48,7 +48,9 @@ exports.run = async (h) => {
   const word = (await pill.textContent()) ?? "";
   // the clock runs while the page loads: 40, or 41–42 on a slow machine
   h.expect(/Опаздывает · 4[0-2] мин/.test(word), `С3а ${L}: the pill «Опаздывает · 40 мин» (${word})`);
-  h.expect(/Не выехал/.test((await vis(p, "visit-late-line").textContent()) ?? ""), `С3а ${L}: the line «Не выехал»`);
+  // #5105: on a phone the bar's hint says it, on a wide screen the line under the step
+  if (h.layout.width === 390) h.expect(/ещё не выехал/.test((await vis(p, "visit-bar-hint").textContent()) ?? ""), `С3а ${L}: the bar «ещё не выехал»`);
+  else await h.expectText(/Не выехал/, `С3а ${L}: «Не выехал» under the step`);
   await vis(p, "visit-main-en-route").waitFor({ timeout: 5000 });
   h.expect(!(await vis(p, "visit-main-reschedule").isVisible()), `С3а ${L}: the tech's main step is «В пути», not «Перенести»`);
   const body = await h.text();

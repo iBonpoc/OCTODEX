@@ -1,10 +1,9 @@
 /**
  * e2e 3953 — пачка 4 «Выезд» (#3780 п.4, DS §9 А4, А8 З19). Every view. Found by testID.
- * 1. The row's photo button says WHICH photos — «Фото до» on site, «Во время» at work (#4185; was «Фото после»): not a second bare «Фото» beside the
- *    checklist's photo tile.
+ * 1. No photo button beside the step (#5105): on site the «before» shots stand first, over the checklist.
  * 2. «Сделано» is one kind of mark: a photo item done by its photo shows the same circle as a done tick item (the same fill),
  *    not a green ✓; an open photo item — the same open ring as an open tick item.
- * 1а. #4185: at work the row's button says «Фото во время»; a shot «во время» shows in its own block and does not close the «после»
+ * 1а. #4185: a shot «во время» shows in its own block and does not close the «после»
  *     minimum; «Перенести в „После“» in the viewer moves it on purpose and closes it.
  * 3. «Начало» of the visit form is ONE field: no «− time +» buttons under it; its list is one, in time order, every start says what it
  *    is (свободно / занято / нерабочее время); a time that is not free can be picked and stands in the field.
@@ -29,10 +28,9 @@ exports.run = async (h) => {
   await h.seed("octo.db.v5", raw);
   await h.seed("octo.role.v1", "tech");
   await h.go(`/visit/${id}`);
-  await vis("visit-camera").waitFor({ timeout: 8000 });
-  const camText = (await vis("visit-camera").innerText()).trim();
-  const pairRow = await p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="visit-step-pair"]')].find((x) => x.getClientRects().length); return e && getComputedStyle(e).flexDirection; });
-  h.expect(/Фото до/.test(camText), `1 on site the row's button says «Фото до» (${camText})`);
+  // #5105: no «Фото до» button — on site the «before» shots stand first, with the step in the bar or the content
+  await vis("visit-photos-before").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("visit-camera").count()) === 0, "1 no photo button beside the step");
 
   const look = (cid) => p.evaluate((cid) => {
     const e = [...document.querySelectorAll(`[data-testid="${cid}"]`)].find((x) => x.getClientRects().length);
@@ -58,16 +56,11 @@ exports.run = async (h) => {
     await h.seed("octo.db.v5", now);
   }
   await h.go(`/visit/${id}`);
-  await vis("visit-camera").waitFor({ timeout: 8000 });
-  const camAfter = (await vis("visit-camera").innerText()).trim();
   await vis("visit-photos-during").waitFor({ timeout: 5000 });
   const duringText = await vis("visit-photos-during").innerText();
   const afterText = await vis("visit-photos-after").innerText();
   h.expect(/Фото во время/.test(duringText), `#4185 the «во время» shot has its own block «Фото во время» (${duringText.slice(0, 60)})`);
   h.expect(/ещё 1/.test(afterText), `#4185 a «во время» shot does not close the «после» minimum (${afterText.slice(0, 80)})`);
-  const pairAfter = await p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="visit-step-pair"]')].find((x) => x.getClientRects().length); return e && getComputedStyle(e).flexDirection; });
-  if (h.layout.width === 390) h.expect(pairRow === "row" && pairAfter === "row", `1 «Фото до | Начать | ✎» and «Во время | Завершить | ✎» keep one row on 390 (${pairRow}, ${pairAfter})`);
-  h.expect(/^Во время$/.test(camAfter), `1 at work the row's button says «Во время» (#4185, design-review: «Фото во время» does not fit one row on 390; ${camAfter})`);
   // #4185 (а): a «во время» shot that is the finished work goes to «После» on purpose — the viewer's row; the minimum is closed
   await vis("visit-photos-during").getByTestId("photo-thumb-e4185-during").click();
   await p.getByTestId("photo-move-after").locator("visible=true").first().click();

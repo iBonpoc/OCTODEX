@@ -76,7 +76,7 @@ exports.run = async (h) => {
     // DS: «Лиды» is a tab — «Сообщения» is the tab screen that opens from «Ещё» (from=more)
     const db = await h.db();
     // a card that keeps the tab bar (#4692: the client's card has its own bottom bar instead)
-    await h.go(`/visit/${db.visits[0].id}`);
+    await h.go("/property/p1");
     await p.getByRole("tab", { name: "Главная", exact: true }).click();
     await p.waitForFunction(() => location.pathname === "/today", null, { timeout: 4000 });
     await openMore();
@@ -95,7 +95,7 @@ exports.run = async (h) => {
   // a card by a link (a push notification, a typed address): the first tab, then every other one still answers
   if (!wide) {
     const db = await h.db();
-    await h.go(`/visit/${db.visits[0].id}`); // a card that keeps the tab bar (#4692: not the client's)
+    await h.go("/property/p1"); // a card that keeps the tab bar (#4692: not the client's)
     await walk("/visits", "a card by a link", false);
   }
 };

@@ -20,7 +20,7 @@ exports.run = async (h) => {
   await h.go("/visit/v6");
   // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
   await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
-  await p.getByRole("button", { name: "Назначить", exact: true }).first().click(); await p.waitForTimeout(400);
+  await p.getByTestId("vw-assign").locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.expectText(/Кому назначить/, "the assign sheet");
   await expectOneAccent(h, "assign sheet", '[aria-modal="true"]');
   await h.sheet().getByText("Ivan Sokolov").click();
@@ -43,7 +43,7 @@ exports.run = async (h) => {
   await h.go("/visit/v6");
   // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
   await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
-  await p.getByRole("button", { name: "Назначить", exact: true }).first().click(); await p.waitForTimeout(400);
+  await p.getByTestId("vw-assign").locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.sheet().getByRole("button", { name: "Снять всех", exact: true }).click(); await p.waitForTimeout(500);
   db = await h.db();
   v = db.visits.find((x) => x.id === "v6");
@@ -55,7 +55,7 @@ exports.run = async (h) => {
   await h.go("/visit/v6");
   // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
   await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
-  await p.getByRole("button", { name: "Назначить", exact: true }).first().click(); await p.waitForTimeout(400);
+  await p.getByTestId("vw-assign").locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.sheet().getByRole("button", { name: "Снять всех", exact: true }).click(); await p.waitForTimeout(500);
   await h.go("/plan");
   await h.expectText(/Не назначено · \d/, "the visit is «Не назначено» in the Plan");
@@ -64,5 +64,5 @@ exports.run = async (h) => {
   await h.go("/visit/v4");
   // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
   await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
-  h.expect((await p.getByRole("button", { name: "Назначить", exact: true }).count()) === 0, "on site: no «Назначить»");
+  h.expect((await p.getByTestId("vw-assign").count()) === 0 && (await p.getByTestId("visit-main-assign").count()) === 0, "on site: no «Назначить»");
 };

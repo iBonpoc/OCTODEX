@@ -33,6 +33,8 @@ export interface ObjectHeaderProps {
   record?: string;
   /** #5105: whose the record is («Sarah Mitchell») — after the number only when the row's «‹» does not say it already */
   recordOwner?: string;
+  /** #5105 (the visit): the `record` words lead to the parent record (the job) */
+  recordPress?: { onPress: () => void; label: string; testID?: string };
   /** the tags after the status: «VIP · Regular» */
   meta?: MetaPart[];
   /** what the object is, first on the line right of the rule (DS «Клиент · VIP») */

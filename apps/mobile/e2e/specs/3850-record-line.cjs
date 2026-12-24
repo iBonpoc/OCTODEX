@@ -5,7 +5,7 @@ const { objSection } = require("../objectScreen.cjs");
  * - the client «CLT-…» and the lead «LEA-…» — the number only: «‹ Клиенты» / «‹ Лиды» already say the kind (#3023, the founder:
  *   «дублируется слово клиент»); no number — no line;
  * - the documents, вариант B (founder 09.12.2026, #3892, #3975): big — what it is about, the kind and number over it: the estimate
- *   «Смета · EST-…» over the work's title, the invoice «Счёт · INV-…» over the client, the visit «Выезд» over its day;
+ *   «Смета · EST-…» over the work's title, the invoice «Счёт · INV-…» over the client, the visit «Выезд N из M» over the job's name;
  *   the extra work «Доп. работы №N · CO-…» over its reason;
  * - the line goes with the parent's word as the page goes up (folded — not seen).
  */
@@ -63,8 +63,8 @@ exports.run = async (h) => {
   await h.shot("invoice");
   const v = db.visits.find((x) => x.jobId === "j1") ?? db.visits[0];
   await open(`/visit/${v.id}`, "visit-screen");
-  h.expect((await line()) === "Выезд", `the visit: «Выезд» over it (${await line()})`);
-  h.expect(!/Выезд/.test(await name()), `the visit: the day big, the kind not twice (${await name()})`);
+  h.expect(/^Выезд 1 из 2/.test(await line()), `the visit: «Выезд 1 из 2» over it (${await line()})`);
+  h.expect(!/Выезд/.test(await name()), `the visit: the job big, the kind not twice (${await name()})`);
   await h.shot("visit");
   // the extra work (#3975, руководитель смены 26 — one rule for every document): its reason big, «Доп. работы №1 · CO-…» over it
   const co = (await h.db()).changeOrders.find((x) => x.id === "co-demo-1");
