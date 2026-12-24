@@ -1,10 +1,10 @@
 /**
  * e2e 4134 — an estimate whose lines have no price (an estimate from a measurement with an empty price list; DS §8 «Строки без
  * цены», §12 #3072, §12.13.0 ч.4; design- and crm-reviewer, variant В). Every view.
- * - С1 no line has a price: the facts line under the name says «Нет цены» (not $0.00, #4822 п.7); one banner under the head «Нет цены в смете: 3» with
+ * - С1 no line has a price: the sum's card says «Нет цены» (not $0.00, #5105); one banner under the head «Нет цены в смете: 3» with
  *   «Поставить цены» → the editor; «Отправить клиенту» stands greyed in place; each line says «Нет цены»
  *   and its quantity, without «× $0.00»; the document's total «Нет цены»;
- * - С2 some lines without a price: the engine's total and «нет цены: 1 — не в сумме» under it (the facts line and the document);
+ * - С2 some lines without a price: the engine's total and «нет цены: 1 — не в сумме» under it (the sum's card and the document);
  * - С3 the technician: the banner is info «Цены ставит офис», no action;
  * - in a narrow column (≤ 360, the right column on 1280) the banner's action stands under its words (DS Б9).
  * The core reads only the source flags — the estimates are seeded, no module needed. By testID; waits on what it checks.
@@ -39,11 +39,12 @@ exports.run = async (h) => {
   const banner = await tid("est-noprice").first().innerText();
   h.expect(/Нет цены в смете: 3/.test(banner), `С1 the banner counts 3 lines (${banner})`);
   h.expect((await tid("est-noprice").count()) === 1, "С1 one banner on the screen");
-  // #4822 п.7: the facts line under the name says «Нет цены», not $0.00
-  const sum = await tid("estimate-screen-subtitle").first().innerText();
-  h.expect(/Нет цены/.test(sum) && !/\$0\.00/.test(sum), `С1 the facts line: «Нет цены», not $0.00 (${sum})`);
-  // the banner stands under the head (the row of actions)
-  const sb = await tid("est-act-related").first().boundingBox();
+  // #5105: the sum's card says «Нет цены», not $0 — nor does anything under the name
+  const sum = await tid("est-money").first().innerText();
+  const under = await tid("estimate-screen-subtitle").first().innerText();
+  h.expect(/Нет цены/.test(sum) && !/\$0(?![\d,])/.test(sum + under), `С1 the sum's card: «Нет цены», not $0 (${sum} / ${under})`);
+  // the banner stands under the head (the line under the name)
+  const sb = await tid("estimate-screen-subtitle").first().boundingBox();
   const bb = await tid("est-noprice").first().boundingBox();
   h.expect(sb && bb && bb.y >= sb.y + sb.height - 1, "С1 the banner is under the head");
   // a narrow column (the right column 360 on 1280): the action under the words, the words the whole width (DS Б9, #4134)
@@ -66,8 +67,8 @@ exports.run = async (h) => {
   await h.go("/estimate/e-4134-part");
   await tid("est-noprice").first().waitFor({ timeout: 8000 });
   h.expect(/Нет цены в смете: 1/.test(await tid("est-noprice").first().innerText()), "С2 the banner counts 1 line");
-  const sum2 = await tid("estimate-screen-subtitle").first().innerText();
-  h.expect(/\$138\.00/.test(sum2) && /нет цены: 1 — не в сумме/.test(sum2), `С2 the facts line: the sum and «нет цены: 1 — не в сумме» (${sum2})`);
+  const sum2 = await tid("est-money").first().innerText();
+  h.expect(/\$138(?![\d,])/.test(sum2) && /нет цены: 1 — не в сумме/.test(sum2), `С2 the sum's card: the sum and «нет цены: 1 — не в сумме» (${sum2})`);
   h.expect((await tid("est-client-total-noprice").count()) === 1, "С2 the document's total says what is not in it");
   h.expect((await tid("est-client-line-b2-noprice").count()) === 1 && (await tid("est-client-line-b1-noprice").count()) === 0, "С2 only the line without a price says so");
   h.expect(await off("est-send"), "С2 «Отправить клиенту» is greyed");

@@ -17,13 +17,13 @@ exports.run = async (h) => {
   };
 
   await h.go("/estimate/e6");
-  await tid("est-act-related").waitFor({ timeout: 8000 });
+  await tid("est-act-pdf").waitFor({ timeout: 8000 });
   const dir = await menu();
   h.expect(dir[dir.length - 1] === "est-act-revoke", `the director: «Отозвать ссылку» last (${dir.join(", ")})`);
 
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/e6");
-  await tid("est-act-related").waitFor({ timeout: 8000 });
+  await tid("est-act-pdf").waitFor({ timeout: 8000 });
   if (await p.getByTestId("estimate-screen-more").locator("visible=true").count()) {
     const tech = await menu();
     h.expect(!tech.includes("est-act-revoke"), `the technician: no «Отозвать ссылку» (${tech.join(", ")})`);

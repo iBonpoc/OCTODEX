@@ -1,10 +1,9 @@
 /**
  * e2e 4259 — the one top of an object screen, PR1: the estimate (DS §12.13.0 «Что в «⌄»», «Порядок «⋯»»; #4259). Every view.
- * - «Связано» of the row of actions (#4822 п.Б; was «⌄» after the name) opens the one panel `est-fold`: the related things only (the
- *   address in full, the lead) — no Контакты, no Адреса; no title repeated in it, no «Свернуть»; a second press folds it;
+ * - «⌄» of the head (#5105; before it — «Связано» of the row of actions) opens the sheet `est-fold`: the related things (the address
+ *   in full, the lead), «Направление» and «Действует до» — no Контакты, no Адреса; no title repeated in it, no «Свернуть»;
  * - the contact row is the name with the circles call · SMS · route; the address is not in the row;
- * - «Направление» is a row of the estimate's facts group (`est-facts`, #4822 п.2), not in «⌄»;
- * - «Маржа не посчитана ›» — a row of the same group for the director; it opens the editor on the first line with
+ * - «Маржа не посчитана ›» — a row of `est-facts` under the sum for the director; it opens the editor on the first line with
  *   no cost — its «Себестоимость» field open (crm review); the technician sees no margin at all.
  * - PR2, the job JOB-0001: «⌄» opens `job-fold` — Контакты, Адреса, «Сведения» with the team and «Тип работы · Метки · Направление»
  *   (they left the overview); the street stays under the name in the contact row (the crew checks the house); «⋯» has no number;
@@ -20,6 +19,7 @@
  *   once on the screen); «⋯»: «Статус» first group, «Закрыть лид» last, red.
  * Finds things by testID; waits on what it checks.
  */
+const { estDetails } = require("../estimateMenu.cjs");
 const { objHead } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
@@ -35,25 +35,23 @@ exports.run = async (h) => {
   await p.locator('[data-testid="est-contact"], [data-testid="est-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   for (const c of ["call", "sms", "map"]) h.expect((await count(`est-contact-${c}`)) === 1, `the contact row: the ${c} circle`);
   if ((await count("est-contact")) > 0) h.expect(!/Ocean Park/.test(await tid("est-contact").innerText()), "the address is not in the contact row");
-  // #4822 п.2: «Направление» — a row of the estimate's facts group (one frame with «Маржа не посчитана»)
-  h.expect((await p.locator('[data-testid="est-facts"] [data-testid="dir-row"]').locator("visible=true").count()) === 1, "«Направление» — a row of the estimate's facts");
   await p.locator('[data-testid="est-facts"] [data-testid="est-margin-missing"]').locator("visible=true").first().waitFor({ timeout: 5000 });
+  h.expect((await count("dir-row")) === 0, "«Направление» is not on the page — it is behind «⌄» (#5105)");
 
-  // «⌄» → the one panel
-  await tid("est-act-related").click();
-  await tid("est-fold").waitFor({ timeout: 5000 });
-  // #4822 п.Б (design review): «Связано» is the related things only — no phones, no places with a route (the contact row / the bar has them)
-  h.expect((await count("est-fold-people")) === 0 && (await count("est-fold-places")) === 0, "no Контакты, no Адреса in «Связано»");
+  // «⌄» → the one sheet
+  await estDetails(p);
+  // #4822 п.Б (design review): no phones, no places with a route (the contact row / the bar has them)
+  h.expect((await count("est-fold-people")) === 0 && (await count("est-fold-places")) === 0, "no Контакты, no Адреса in the sheet");
   h.expect(/Ocean Park/.test(await tid("related-property").innerText()), "the address — a related row, in full");
   h.expect((await count("related-lead")) === 1, "the lead — a related row");
+  h.expect((await p.locator('[data-testid="est-fold"] [data-testid="dir-row"]').locator("visible=true").count()) === 1, "«Направление» — a row of the sheet");
   const panel = await tid("est-fold").innerText();
   h.expect(!/Carpet, railing, bulb, haul-away/.test(panel), "the title is not repeated in «⌄»");
-  h.expect(!/Направление|Маржа/.test(panel), "no direction, no margin in «⌄»");
+  h.expect(!/Маржа/.test(panel), "no margin in «⌄»");
   h.expect((await count("estimate-head-collapse")) === 0, "no «Свернуть» in «⌄»");
   await h.shot("fold");
-  await tid("est-act-related").click();
-  // folded: the panel's frame is 0 high (as e2e 4198)
-  await p.waitForFunction(() => { const el = document.querySelector('[data-testid="estimate-head-panel"]'); return !el || el.getBoundingClientRect().height === 0 || getComputedStyle(el.parentElement).height === "0px"; }, null, { timeout: 5000 });
+  await require("../sheet.cjs").pressEscUntilClosed(p);
+  await p.getByTestId("est-fold").waitFor({ state: "detached", timeout: 5000 });
 
   // «Маржа не посчитана ›» → the editor, the first line without a cost open (its cost field in view)
   {
@@ -67,7 +65,7 @@ exports.run = async (h) => {
   // the technician: no margin at all
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/e6");
-  await tid("est-act-related").waitFor({ timeout: 8000 });
+  await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
   h.expect((await p.locator('[data-testid^="est-margin"]').count()) === 0 && !/маржа/i.test(await tid("estimate-screen-subtitle").innerText()), "the technician sees no margin");
 
   // PR2 — the job (director)

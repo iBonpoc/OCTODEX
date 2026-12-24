@@ -472,16 +472,19 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       : undefined;
   const scheduleStep: MainAction | undefined =
     toSchedule ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" } : undefined;
+  const nextVisit = visits.filter((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0).sort((x, y) => x.start.localeCompare(y.start))[0];
+  const planned = job?.status === "scheduled" && nextVisit ? t("c5105.jobPlanned", { when: day(nextVisit.start) }) : undefined;
   // #5124 п.3: the job is already planned — the step is the way to it. The job done: billing the rest (ContractStatement, the yellow
   // there) is the card's one step — never two
   const openJobStep: MainAction | undefined =
-    job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
+    job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), reason: planned, onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
   const step: MainAction | undefined =
     rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : rule?.key === "open_job" ? openJobStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
-  const nextVisit = visits.filter((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0).sort((x, y) => x.start.localeCompare(y.start))[0];
-  const planned = step?.testID === "est-open-job-main" && job?.status === "scheduled" && nextVisit ? t("c5105.jobPlanned", { when: day(nextVisit.start) }) : undefined;
-  const why = step?.reason ?? planned ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
+  const why = step?.reason ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
+
+  // #5105 (est1): of «1 день назад · не подписана» the first words carry the news, in the status tone
+  const sentWords = e.status === "sent" && why?.includes(" · ") ? why.split(" · ") : undefined;
 
   const who = customer?.name ?? "";
   // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name and the address; ☎ · SMS · маршрут; the tap opens the client
@@ -552,6 +555,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     />
   );
 
+  const hasDetails = validShown || db.serviceCategories.length > 0 || hasRelatedRows(db, { type: "estimate", id: e.id }, store.role, footerOn ? ["estimate"] : ["estimate", "customer"]);
+
   // #4134 (DS §8 «Строки без цены»): lines without a price — «Без цены» instead of $0.00, the send greyed by its check and one banner
   // at the top with the way out; the sums stay the engine's (`e.totalCents`, the $0 lines add nothing)
   const options = universal ? (e.doc?.options.length ?? 0) : 0;
@@ -561,7 +566,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // #5105 (est1/est2): the sum lives in its card — what the client still owes once the work goes on, else the estimate's sum with
   // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
   const showMoney = canSeeProfit(store.role) && !foreign;
-  const jm = job && e.status === "approved" && showMoney && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: db.invoices.filter((i) => i.jobId === job.id) }) : null;
+  const jm = job && e.status === "approved" && showMoney && !job.cancelledAt && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: db.invoices.filter((i) => i.jobId === job.id) }) : null;
   const figs = jm ? wholeFigures(jm) : null;
   const figMoney = figs?.exact ? money : moneyWhole;
   const owed = job && figs ? owedByJob(db, job) : null;
@@ -677,7 +682,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       <CardBar
         testID="est-bar"
         // the one fact of what next, with the status tone's icon; the head's lines keep the status and the sum
-        hint={hintParts ?? (why ? { text: why, tone: planned ? undefined : st.s } : undefined)}
+        hint={hintParts ?? (why ? (sentWords ? { strong: sentWords[0], text: sentWords.slice(1).join(" · "), tone: st.s } : { text: why, tone: step?.testID === "est-open-job-main" ? undefined : st.s }) : undefined)}
         side={cardSide({
           t,
           id: "est-contact",
@@ -700,7 +705,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     <View style={{ gap: rhythm.cardGap }}>
       {moneyCard}
       {marginMissing}
-      {desktop && shownStep ? (
+      {shownStep && !footerOn && (desktop || !signing) ? (
         <View testID="est-side-step">
           <MainStep placement="top" fit main={shownStep} />
         </View>
@@ -721,11 +726,12 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           record: e.number || t("rec.kind.estimate"),
           recordOwner: customer?.name,
           status: { name: st.s, label: t(st.l), draft: st.d },
-          details,
+          details: hasDetails ? details : undefined,
           open: relOpen,
           onToggle: setRelOpen,
           detailsSheet: {
-            title: t("card.fact.links"),
+            // the group inside says «Связано» itself — the sheet does not say it twice
+            title: t("c5105.estSheet"),
             onExited: () => {
               const then = afterRel.current;
               afterRel.current = null;
@@ -736,10 +742,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         }}
         subtitle={subtitle || (foreign ? t("foreign.hidden") : undefined)}
         statusLine
-        subtitleAside={universal && !foreign ? <Button testID="est-act-pdf" label={t("c5105.pdf")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} /> : undefined}
+        subtitleAside={universal && !foreign ? <Button testID="est-act-pdf" label={t("c5105.pdf")} accessibilityLabel={t("pdf4093.open")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} /> : undefined}
         // #5105 (actions.md): «Изменить» — the pencil of the top bar, only where it was a button before
         edit={canEdit ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" } : undefined}
-        main={desktop || signing ? undefined : shownStep}
         // on a phone the client's row is the bar's Call · Text · Route
         contact={footerOn && customer ? undefined : contact}
         cardBar={cardBar}
@@ -800,7 +805,7 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
       </View>
       {jobId && visits.length ? (
         <>
-          <SectionTitle title={t("c5105.visitsPlanned")} />
+          <SectionTitle title={t(visits.some((v) => isOpenVisit(v)) ? "c5105.visitsPlanned" : "tab.visits")} />
           <ListGroup separate testID="est-visits">
             {visits.map((v) => (
               <GroupRow key={v.id} testID={`est-visit-${v.id}`} {...visitRow(db, v, words)} onPress={() => router.push(`/visit/${v.id}`)} />

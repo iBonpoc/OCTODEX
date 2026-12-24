@@ -3,6 +3,7 @@
  * its row, and the press opens the measurement's card for reading; the lead keeps «Чертёж» but not «Смета из замера» (it would
  * make one). Every view. The stored state is changed on a page where the app does not run (h.seed); finds by testID.
  */
+const { estDetails } = require("../estimateMenu.cjs");
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4442m";
@@ -45,9 +46,8 @@ exports.run = async (h) => {
 
   // С1: the estimate keeps «Чертёж»; the press opens the card for reading
   await h.go(`/estimate/${EST}`);
-  // #4822 п.1: «Чертёж» — a row of «Связано» (the row of actions' «Связано» opens it)
-  await tid("est-act-related").first().waitFor({ timeout: 8000 });
-  await tid("est-act-related").first().click();
+  // #4822 п.1: «Чертёж» — a row of «Связано» («⌄» of the head opens it)
+  await estDetails(p);
   const cell = tid("related-module-gutters-drawing");
   await cell.waitFor({ timeout: 8000 });
   await h.shot("estimate");
