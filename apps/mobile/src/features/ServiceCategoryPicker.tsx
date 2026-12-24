@@ -30,6 +30,7 @@ export function ServiceCategoryRow({
   readOnly,
   bare,
   group,
+  onOpen,
 }: {
   value?: ID;
   onChange: (id: ID | undefined) => void;
@@ -38,12 +39,15 @@ export function ServiceCategoryRow({
   bare?: boolean;
   /** #4259 (design review PR2): a `GroupRow` of the caller's `ListGroup` (the job's «⌄» «Сведения») — no card of its own */
   group?: boolean;
+  /** #5105: the caller opens `ServiceCategorySheet` itself (its rows stand in a sheet that must close first) */
+  onOpen?: () => void;
 }) {
   const { db } = useStore();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const list = db.serviceCategories;
   if (!list.length) return null;
+  const press = onOpen ?? (() => setOpen(true));
   const cur = list.find((c) => c.id === value);
   const options = choosable(list, value);
   const fixed = readOnly || (options.length === 1 && options[0].id === value);
@@ -60,29 +64,38 @@ export function ServiceCategoryRow({
           items={[{ key: (value as string) ?? NONE, label }]}
           value={(value as string) ?? NONE}
           onChange={() => {}}
-          onOpen={() => setOpen(true)}
+          onOpen={press}
           opens="list"
           disabled={fixed}
         />
       ) : group ? (
-        <GroupRow compact testID="dir-row" title={t("dir.title")} subtitle={label} chevron={!fixed} onPress={fixed ? undefined : () => setOpen(true)} />
+        <GroupRow compact testID="dir-row" title={t("dir.title")} subtitle={label} chevron={!fixed} onPress={fixed ? undefined : press} />
       ) : (
-        <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : () => setOpen(true)} />
+        <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : press} />
       )}
-      <Sheet visible={open} onClose={() => setOpen(false)} title={t("dir.title")}>
-        {/* the sheet's one question — rows, a tap picks and closes, `CheckMark` at the chosen (spec 56 §3 row 5) */}
-        <OptionRows<string>
-          testID="dir-options"
-          label={t("dir.title")}
-          items={[...options.map((c) => ({ key: c.id as string, title: categoryLabel(c, t), subtitle: c.archivedAt ? t("dir.archived") : undefined })), { key: NONE, title: t("dir.none") }]}
-          value={value ?? NONE}
-          onChange={(k) => {
-            onChange(k === NONE ? undefined : k);
-            setOpen(false);
-          }}
-        />
-      </Sheet>
+      {onOpen ? null : <ServiceCategorySheet value={value} visible={open} onChange={onChange} onClose={() => setOpen(false)} />}
     </Box>
+  );
+}
+
+/** the picker of «Направление»: a tap picks and closes (spec 56 §3 row 5) */
+export function ServiceCategorySheet({ value, visible, onChange, onClose, onExited }: { value?: ID; visible: boolean; onChange: (id: ID | undefined) => void; onClose: () => void; onExited?: () => void }) {
+  const { db } = useStore();
+  const { t } = useI18n();
+  const options = choosable(db.serviceCategories, value);
+  return (
+    <Sheet visible={visible} onClose={onClose} onExited={onExited} title={t("dir.title")}>
+      <OptionRows<string>
+        testID="dir-options"
+        label={t("dir.title")}
+        items={[...options.map((c) => ({ key: c.id as string, title: categoryLabel(c, t), subtitle: c.archivedAt ? t("dir.archived") : undefined })), { key: NONE, title: t("dir.none") }]}
+        value={value ?? NONE}
+        onChange={(k) => {
+          onChange(k === NONE ? undefined : k);
+          onClose();
+        }}
+      />
+    </Sheet>
   );
 }
 

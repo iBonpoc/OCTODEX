@@ -221,7 +221,8 @@ export function ActionRow({ label, onPress, icon, tone, inGroup, next, hint, hin
   label: string;
   onPress: () => void;
   icon?: IconKey;
-  tone?: "bad";
+  /** «acc» (#5105): the words and the icon `accText` — the one way to add on a card («＋ Доп. работы», «Выставить остаток») */
+  tone?: "bad" | "acc";
   /** #3995 (DS §7.5): what the action means, `caption` `mut` under the words — on the words' left edge, not under the icon; read aloud as
    *  the button's hint. Not a second action */
   hint?: string;
@@ -234,7 +235,7 @@ export function ActionRow({ label, onPress, icon, tone, inGroup, next, hint, hin
 }) {
   const { c } = useTheme();
   const ro = useReadOnly();
-  const color = tone === "bad" ? c.status.bad.text : c.ink;
+  const color = tone === "bad" ? c.status.bad.text : tone === "acc" ? c.accText : c.ink;
   return (
     <Press
       testID={testID}

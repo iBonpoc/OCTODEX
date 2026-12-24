@@ -6,7 +6,7 @@
  * and the places (the phone's kind is the line under it, the action is the circle on the right — never the same picture twice);
  * initials only for another person; the hairlines start at the text (`inset` 16), not past an icon that is gone, «Связано» — `related-line`, `related-<kind>`.
  */
-import type { ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { space } from "@octo/design-tokens";
 import type { Person } from "@/data/types";
@@ -17,6 +17,7 @@ import { hasRelatedRows } from "@/features/relatedRows";
 import { useI18n, type DictKey } from "@/i18n";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { openContact } from "@/ui/listCard";
+import { Menu } from "@/ui/overlays";
 import { contactActions, type ContactAction, type OS } from "@/ui/listCardLayout";
 import { foldGroups, foldPeople } from "./rule";
 
@@ -33,8 +34,19 @@ export function ObjectFold({
   facts,
   onContact,
   onMail,
+  peopleTitle,
+  placesTitle,
+  onAdd,
+  plainPeople,
   testID,
 }: {
+  /** #5105 (the job): «Контакты · 2», «Адрес» in place of the common words */
+  peopleTitle?: string;
+  placesTitle?: string;
+  /** #5105 (DS §12.2а): another person without the initials' circle — the number stays whole */
+  plainPeople?: boolean;
+  /** #5105: «＋ Добавить» — a phone, a mail or a person of the client, by the client card's own form */
+  onAdd?: (what: "phone" | "email" | "person") => void;
   /** the client's (or the lead's) people — `peopleOf` / `leadPeopleOf` */
   people: Person[];
   /** the name to say when a person has none */
@@ -59,12 +71,28 @@ export function ObjectFold({
   const p = foldPeople(people, name);
   const open = (a: ContactAction | undefined, personId?: string) => a && (onContact && (a.kind === "call" || a.kind === "sms") ? onContact(a, personId) : openContact(a));
   const ways = (phone: string) => contactActions({ phone }, os);
-  const groups = foldGroups({ people: p.phones.length > 0 || !!p.email || p.others.length > 0, places: places.length > 0, links: hasLinks, facts: !!facts });
+  const addRef = useRef<ComponentRef<typeof View>>(null);
+  const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const groups = foldGroups({ people: p.phones.length > 0 || !!p.email || p.others.length > 0 || !!onAdd, places: places.length > 0, links: hasLinks, facts: !!facts });
   if (!groups.length) return null;
   return (
     <View testID={testID} style={{ gap: space[3] }}>
+      {onAdd ? (
+        <Menu<"phone" | "email" | "person">
+          visible={!!addAt}
+          anchor={addAt}
+          title={t("c5105.add")}
+          items={[
+            { key: "phone", label: t("co.phone"), icon: "phone" },
+            { key: "email", label: t("co.email"), icon: "mail" },
+            { key: "person", label: t("c5105.person"), icon: "users" },
+          ]}
+          onSelect={onAdd}
+          onClose={() => setAddAt(null)}
+        />
+      ) : null}
       {groups.includes("people") ? (
-        <ListGroup title={t("proto.client.contacts")} testID={`${testID}-people`} inset={space[4]}>
+        <ListGroup title={peopleTitle ?? t("proto.client.contacts")} testID={`${testID}-people`} inset={space[4]}>
           {p.phones.map((ph, i) => {
             const w = ways(ph.number);
             return (
@@ -95,9 +123,10 @@ export function ObjectFold({
               <GroupRow
                 key={o.key}
                 testID={`${testID}-person-${o.key}`}
-                lead={{ initials: initials(o.name) }}
+                lead={plainPeople ? undefined : { initials: initials(o.name) }}
                 title={o.name}
                 subtitle={[t(`person.role.${o.role}` as DictKey), ph?.number].filter(Boolean).join(" · ")}
+                subtitleLines={2}
                 // #4283 (design review): another person's mobile gets the SMS circle too — as in the client's panel
                 actions={ph ? [
                   { icon: "phone", a11y: `${t("client.call")} ${o.name}: ${ph.number}`, testID: `${testID}-person-${o.key}-call`, onPress: () => open(ways(ph.number).find((a) => a.kind === "call"), ph.personId) },
@@ -106,10 +135,15 @@ export function ObjectFold({
               />
             );
           })}
+          {onAdd ? (
+            <View ref={addRef} collapsable={false}>
+              <GroupRow compact testID={`${testID}-add`} lead={{ icon: "plus" }} title={t("c5105.add")} onPress={() => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h }))} />
+            </View>
+          ) : null}
         </ListGroup>
       ) : null}
       {groups.includes("places") ? (
-        <ListGroup title={t("proto.client.addresses")} testID={`${testID}-places`} inset={space[4]}>
+        <ListGroup title={placesTitle ?? t("proto.client.addresses")} testID={`${testID}-places`} inset={space[4]}>
           {places.map((pl) => (
             <GroupRow
               key={pl.id}

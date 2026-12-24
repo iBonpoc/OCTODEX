@@ -71,6 +71,8 @@ export interface ObjectScreenProps<S extends string> {
   /** #5105: what stands before the fact line of `statusLine` (the client's tag as a `MetaTag`, pressable) — the line wraps and
    *  stands close under the name (`null` — this kind of line with no tag now) */
   factsLead?: ReactNode;
+  /** #5105 (the job): one button at the right of the fact lines («Наряд»); the lines are said as they are (no capital added) */
+  subtitleAside?: ReactNode;
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
   lead?: ReactNode;
   /** DS §12.13.0 part 3 (#4015): the person's row (`ContactRow`) right under the header — instead of the quick actions row */
@@ -151,11 +153,21 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const status = p.header.status ? objectHeadSub(p.header).line2 : undefined;
   const factWords = p.subtitle ? (
     <T v="caption" w="medium" tone="mut">
-      {p.factsLead ? p.subtitle : upFirst(p.subtitle)}
+      {p.factsLead || p.subtitleAside ? p.subtitle : upFirst(p.subtitle)}
     </T>
   ) : null;
   const statusLine =
-    p.statusLine && (p.subtitle || p.factsLead) ? (
+    p.statusLine && p.subtitleAside ? (
+      <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "center", gap: space[3], marginTop: -space[2] }}>
+        {/* only the words fade under the pinned row; the button goes with the page (faded, it left a hole) */}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <HeaderFade>
+            <View testID={`${p.testID}-subtitle-text`}>{factWords}</View>
+          </HeaderFade>
+        </View>
+        {p.subtitleAside}
+      </View>
+    ) : p.statusLine && (p.subtitle || p.factsLead) ? (
       <View testID={`${p.testID}-subtitle`} style={p.factsLead !== undefined ? { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[2], rowGap: space[1], marginTop: -space[2] } : undefined}>
         {p.factsLead}
         <View testID={`${p.testID}-subtitle-text`} style={p.factsLead ? { flexShrink: 1 } : undefined}>
@@ -168,18 +180,26 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const headEmpty = (!open || !!sheet) && !p.header.toggleInRow && !p.actions?.length && !p.lead && !p.header.link && !p.header.address && !p.header.actions?.length;
   const top = (
     <View style={{ gap: space[4] }}>
-      {statusLine}
+      {/* the line under the name fades as the page goes up, or it lay over the pinned row (#5105) */}
+      {statusLine ? p.subtitleAside ? statusLine : <HeaderFade>{statusLine}</HeaderFade> : null}
       {/* v2 «Объект»: the quick actions stand right under the big block (its 4 + the column's 12 — v2 6 + 6), not a gap further */}
       <View style={{ gap: space[1], marginTop: statusLine && headEmpty ? -space[4] : 0 }}>
         {/* #4822 п.Б: a panel opened from the row («Связано») unfolds UNDER the row, where the finger pressed */}
         {p.header.toggleInRow ? null : <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} />}
+        {/* 820/1280: the five 44s stay a phone's row on the left — never spread across 1180 with holes between them (audit 2.1).
+            Under a status line the row is not the first under the name: it goes with the page — faded, it left a hole (#5105) */}
         {p.actions?.length ? (
-          <HeaderFade>
-            {/* 820/1280: the five 44s stay a phone's row on the left — never spread across 1180 with holes between them (audit 2.1) */}
+          statusLine ? (
             <View style={{ maxWidth: screenLayout.formMax }}>
               <IconRow testID={`${p.testID}-actions`} actions={p.actions} />
             </View>
-          </HeaderFade>
+          ) : (
+            <HeaderFade>
+              <View style={{ maxWidth: screenLayout.formMax }}>
+                <IconRow testID={`${p.testID}-actions`} actions={p.actions} />
+              </View>
+            </HeaderFade>
+          )
         ) : null}
         {p.header.toggleInRow ? <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} /> : null}
         {p.lead ? <HeaderFade>{p.lead}</HeaderFade> : null}
@@ -203,6 +223,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const head = {
     kind: "object" as const,
     kicker: p.header.record,
+    kickerOwner: p.header.recordOwner,
     kickerStatus: status,
     // the status is in the kind line now (#4822): right of the rule only what the object is, its tags and the sum
     sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
