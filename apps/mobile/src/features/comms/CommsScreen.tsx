@@ -49,8 +49,8 @@ export function CommsScreen({ views }: { views?: ReactNode }) {
       title={t("nav.messages")}
       subtitle={t("nav.calls.hint")}
       help={help}
+      views={views}
     >
-      {views}
       {all.length ? (
         <FilterBar<CallFilter>
           value={filter}

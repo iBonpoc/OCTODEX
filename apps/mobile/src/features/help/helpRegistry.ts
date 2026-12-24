@@ -29,8 +29,8 @@ export const HELP = {
   companyPayments: { body: "opay.help", to: { href: "/payments", label: "helpscr.to.payments" } },
   estimateSignature: { body: "est.sig.help" },
   triage: { body: "help.triage", to: { href: "/plan", label: "helpscr.to.plan" } },
-  calls: { body: "help.calls", to: { href: "/messages?view=threads", label: "helpscr.to.messages" } },
-  messages: { body: "help.messages", to: { href: "/messages?view=calls", label: "helpscr.to.calls" } },
+  calls: { body: "help.calls", to: { href: "/messages?view=threads&from=more", label: "helpscr.to.messages" } },
+  messages: { body: "help.messages", to: { href: "/messages?view=calls&from=more", label: "helpscr.to.calls" } },
   // blocks of a screen (#4987: «Сметы и оплата», «?» у заголовка блока — `HelpTitle` / `MarkupTitle lead`)
   coNewEstimates: { body: "co.help.newEstimates" },
   coPayment: { body: "co.help.payment", to: { href: "/invoice", label: "co.help.toInvoices" } },

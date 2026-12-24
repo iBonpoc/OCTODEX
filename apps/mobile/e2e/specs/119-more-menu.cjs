@@ -32,7 +32,7 @@ exports.run = async (h) => {
 
   // rows: one column, 44 high, the name is exactly the word
   // DS: «Лиды» is a bottom tab now, so it is not a row of «Ещё» (sections.ts TAB_ORDER)
-  const ids = ["jobs", "calls", "tasks", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company", "settings", "help"];
+  const ids = ["jobs", "messages", "tasks", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company", "settings", "help"];
   const boxes = [];
   for (const id of ids) {
     const b = await row(id).boundingBox();

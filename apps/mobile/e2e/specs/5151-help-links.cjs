@@ -37,6 +37,8 @@ exports.run = async (h) => {
   // both views live on /messages: the «?» of one opens the other
   await leads("/messages", "Открыть «Звонки»", "/messages");
   await p.getByTestId("calllog-list").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // the link keeps «‹ Ещё» on the phone (§3)
+  if (h.layout.width < 820) h.expect((await p.getByTestId("back-more").locator("visible=true").count()) === 1, "«‹ Ещё» after the «?» link");
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);

@@ -14,6 +14,12 @@ exports.run = async (h) => {
   await p.locator(`[data-testid="${wide ? "side" : "more"}-messages"]:visible`).first().click();
   await view("calls").waitFor({ timeout: 8000 });
   h.expect((await calls().count()) === 0, "it opens on the conversations");
+  h.expect((await view("threads").getAttribute("aria-selected")) === "true" && (await view("calls").getAttribute("aria-selected")) === "false", "the reader is told the chosen view");
+  // rule 3: a tap 6 px above the segment still takes it (the zone is 44)
+  const b = await view("calls").boundingBox();
+  await p.mouse.click(b.x + b.width / 2, b.y - 6);
+  await calls().first().waitFor({ timeout: 5000 });
+  await view("threads").click();
   await view("calls").click();
   await calls().first().waitFor({ timeout: 5000 });
   h.expect(url().pathname === "/messages" && url().searchParams.get("view") === "calls", `the address keeps the view (${p.url()})`);
