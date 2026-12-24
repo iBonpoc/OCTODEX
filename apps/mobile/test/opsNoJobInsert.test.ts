@@ -15,7 +15,7 @@ const chain = (table: string): Record<string, unknown> => {
     update: (row: Record<string, unknown>) => { writes.push({ table, how: "update", row }); return c; },
     then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => done.then(r, j),
   };
-  for (const k of ["select", "eq", "neq", "is", "in", "not", "order", "limit", "range"]) c[k] = () => c;
+  for (const k of ["select", "eq", "neq", "is", "in", "not", "or", "order", "limit", "range"]) c[k] = () => c;
   c.maybeSingle = () => done;
   c.single = () => done;
   return c;
@@ -48,6 +48,8 @@ describe("the app inserts no job (17-job §12.1)", () => {
     expect(jobWrites()).toEqual([]);
     expect(visit()).toMatchObject({ id: ids.visitId, lead_id: ids.leadId, property_id: ids.propertyId, kind: "inspection" });
     expect(visit()).not.toHaveProperty("job_id");
+    // #4841: the status apart from the client — a lead moved to another client meanwhile is booked all the same
+    expect(writes.filter((w) => w.table === "leads").map((w) => w.row)).toEqual([{ customer_id: ids.customerId, property_id: ids.propertyId }, { status: "inspection_scheduled" }]);
   });
   it("lead.visit of an old queue: the same", async () => {
     const op: Op = { k: "lead.visit", leadId: ids.leadId, customerId: ids.customerId, propertyId: ids.propertyId, jobId: ids.jobId, visitId: ids.visitId, start: "2026-11-08T17:00:00.000Z", durationMin: 45, techId: null, scope: [] };
