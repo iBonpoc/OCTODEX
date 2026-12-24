@@ -11,7 +11,8 @@
 -- rule16: columns with a default and new keys of the answers; older phones and pages read as before
 
 -- first of all: no refund changes while the notes are filled in, else one that changes right now could be missed. The order is that of
--- t45_credit_refund (the refund, then the note). Five seconds at most, then the release is run again
+-- t45_credit_refund (the refund, then the note). A refund that has read the note and not written itself yet may meet the change of the
+-- table: Postgres then rolls one of the two back whole. Five seconds at most, then the release is run again
 set local lock_timeout = '5s';
 do $$ begin lock table public.refunds in share row exclusive mode; end $$;
 
@@ -19,12 +20,16 @@ alter table public.credit_notes add column refund_sent_cents bigint not null def
 alter table public.credit_notes add constraint credit_notes_refund_sent_check
   check (refund_sent_cents >= 0 and refund_sent_cents <= refunded_cents);
 alter table public.credit_notes add column pay_back boolean not null default false;
+alter table public.credit_notes add constraint credit_notes_one_choice_check check (not (auto_credit and pay_back));
 
 -- ---- 1. The note's sums, the office's choice --------------------------------------------------------------------------
 create or replace function app.credit_note_sync(p_cn uuid)
 returns public.credit_notes language plpgsql security definer set search_path = '' as $$
 declare n public.credit_notes; v_ref bigint; v_app bigint; v_sent bigint;
 begin
+  -- #5161: the note first, then its refunds and credits are counted: two changes of one moment by payments of two invoices (each holds its
+  -- own invoice only) no longer write a sum counted before the other. «no key»: a refund being written holds the note's key already
+  perform 1 from public.credit_notes where id = p_cn for no key update;
   -- #5161: v_sent — the ones that went by Stripe
   select coalesce(sum(r.amount_cents), 0), coalesce(sum(r.amount_cents) filter (where app.refund_is_stripe(p)), 0)
     into v_ref, v_sent
@@ -63,8 +68,9 @@ begin
   perform app.credit_note_sync(new.credit_note_id);
   -- the office: «Возврат CN-… не прошёл — вернуть чеком или зачесть» (С19.k; wave 3)
   if tg_op = 'UPDATE' and new.status in ('failed', 'canceled') and old.status not in ('failed', 'canceled') then
-    -- #5161: this money was meant to go back as money — it still is, until the office says otherwise
-    update public.credit_notes set pay_back = true, updated_at = now(), row_version = row_version + 1
+    -- #5161: this money was meant to go back as money — it still is, until the office chooses again:
+    -- «to the next invoice» is off, or the next invoice would take what the client was told is sent to him
+    update public.credit_notes set pay_back = true, auto_credit = false, updated_at = now(), row_version = row_version + 1
      where id = new.credit_note_id and not pay_back;
     perform app.credit_note_notice((select x from public.credit_notes x where x.id = new.credit_note_id), 'credit_note.refund_failed',
                                    new.amount_cents, null);
@@ -111,12 +117,13 @@ create or replace function public.credit_note_pay_back(p_credit_note_id uuid, p_
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare n public.credit_notes;
 begin
-  select * into n from public.credit_notes where id = p_credit_note_id for update;
+  select * into n from public.credit_notes where id = p_credit_note_id;
   if n.id is null or auth.uid() is null or not app.has_role(n.company_id, array['owner', 'admin', 'office'])
      or exists (select 1 from public.companies c where c.id = n.company_id and c.closed_at is not null) then
     raise exception 'credit note: no such credit note' using errcode = '42501';
   end if;
   if p_on is null then raise exception 'credit note: on or off' using errcode = '22023'; end if;
+  select * into n from public.credit_notes where id = p_credit_note_id for update;   -- only once the person may
   if p_on and n.status <> 'open' then
     raise exception 'credit_note_closed' using errcode = 'check_violation';
   end if;
@@ -135,7 +142,7 @@ select app.credit_note_sync(n.id) from public.credit_notes n
                 where r.credit_note_id = n.id and r.company_id = n.company_id and r.status in ('pending', 'succeeded') and app.refund_is_stripe(p));
 -- the notes whose last refund did not go through
 update public.credit_notes n set pay_back = true, updated_at = now(), row_version = row_version + 1
- where n.status = 'open'
+ where n.status = 'open' and not n.auto_credit   -- «to the next invoice» chosen already: it stands
    and (select r.status from public.refunds r where r.credit_note_id = n.id and r.company_id = n.company_id
          order by r.created_at desc, r.id desc limit 1) in ('failed', 'canceled');
 

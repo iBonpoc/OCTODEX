@@ -29036,6 +29036,10 @@ select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 it di
 insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
   (tst.co_id('798', 'e4'), tst.co_id('798', '01'), tst.co_id('798', 'd1'), 4000, 'pending', 'k-t798-4', :'t798_cn');
 select tst.ok(tst.t798(:'t798_cn') = '(19000,16000,11000,open,f,t)', 'T798 $40.00 more on the way to the card: $110.00 left');
+-- «to the next invoice» chosen meanwhile: the refund that did not go through takes it off, or the next invoice would take this money
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_auto(:'t798_cn', true);
+reset role; reset request.jwt.claim.sub;
 update public.refunds set status = 'canceled' where id = tst.co_id('798', 'e4');
 select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 canceled: $30.00 in cash, $120.00 sent, $150.00 left');
 -- an app before this migration reads the note by its own columns
