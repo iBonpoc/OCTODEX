@@ -11,6 +11,9 @@ CO=ca000000-0000-0000-0000-000000000000
 OWNER=a0000000-0000-0000-0000-000000000001; SALES=a4842000-0000-4000-8000-000000000001; STRANGER=b0000000-0000-0000-0000-000000000001
 cu() { echo "c4842000-0000-4000-8000-0000000000$1"; }; pr() { echo "d4842000-0000-4000-8000-0000000000$1"; }; le() { echo "1e484200-0000-4000-8000-0000000000$1"; }
 vi() { echo "f4842000-0000-4000-8000-0000000000$1"; }
+# T789: a client, his person, his place, a lead, a draft, a visit
+mc() { echo "c7890000-0000-4000-8000-000000000$1"; }; mp() { echo "b7890000-0000-4000-8000-000000000$1"; }; ma() { echo "d7890000-0000-4000-8000-000000000$1"; }
+ml() { echo "1e789000-0000-4000-8000-0000000000$1"; }; me() { echo "e7890000-0000-4000-8000-0000000000$1"; }; mv_id() { echo "f7890000-0000-4000-8000-0000000000$1"; }
 
 {
   cat <<'SQL'
@@ -70,6 +73,23 @@ SQL
   # …and a lead with its own place, where the visit goes to
   echo "insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id)
     values ('$(le 95)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T5118 race 95', '+13235584295', '$(cu 94)', '$(pr 94)');"
+  # T789: a lead at the client 1xx with a draft and a planned visit; it moves to the client 2xx
+  for k in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17; do
+    for c in 1 2; do
+      echo "insert into public.customers (id, company_id, display_name, status, created_at) values ('$(mc $c$k)', '$CO', 'T789 race $c$k', 'active', now() - interval '9 days');
+        insert into public.contacts (id, company_id, customer_id, name, is_primary, phone) values ('$(mp $c$k)', '$CO', '$(mc $c$k)', 'T789 race $c$k', true, '+1323556$c$k${c}');
+        insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories, created_at) values ('$(ma $c$k)', '$CO', '$(mc $c$k)', '$c$k Move St', 'Pasadena', 1, now() - interval '9 days');"
+    done
+    echo "insert into public.leads (id, company_id, source_id, contact_name, phone) values ('$(ml $k)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T789 race $k', '+13235580$k${k:1}');
+      update public.leads set customer_id = '$(mc 1$k)', property_id = '$(ma 1$k)' where id = '$(ml $k)';
+      insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values ('$(me $k)', '$CO', '$(mc 1$k)', '$(ma 1$k)', '$(ml $k)', 'move$k');
+      insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values ('$(me $k)', '$CO', '$(me $k)', 1, '{\"kind\":\"none\"}');
+      update public.estimates set current_version_id = id where id = '$(me $k)';
+      insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(mv_id $k)', '$CO', '$(ml $k)', '$(ma 1$k)', 'inspection', now() + interval '1 day');"
+  done
+  # the lead 05 is at the second client of 04: two moves the opposite ways between the same two
+  echo "delete from public.visits where id = '$(mv_id 05)'; delete from app.lead_client_links where lead_id = '$(ml 05)'; set session_replication_role = replica;
+    update public.leads set customer_id = '$(mc 204)', property_id = '$(ma 204)' where id = '$(ml 05)'; update public.estimates set customer_id = '$(mc 204)', property_id = '$(ma 204)' where id = '$(me 05)'; set session_replication_role = origin;"
   # two open visits of one lead; a job whose visit names the lead too
   echo "insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(vi 99)', '$CO', '$(le 97)', '$(pr 11)', 'inspection', now() + interval '2 days');
     insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('$(vi 80)', '$CO', 'T5118 race 98', '$(cu 98)', '$(pr 98)', 'draft');
@@ -143,8 +163,45 @@ race last-two "select public.cancel_visit('$(vi 97)', 'client_cancelled'); $(hol
 # the whole job is cancelled while the same visit of it is: the visit's cancel holds the lead, the job's must not hold the visit meanwhile
 race job-and-visit "select 1 from public.leads where id = '$(le 98)' for update; $(hold job-and-visit) select public.cancel_visit('$(vi 98)', 'client_cancelled');" "select public.cancel_job('$(vi 80)', 'T5118');" ok ok \
   "(select j.status = 'cancelled' and v.status = 'cancelled' and l.status = 'contacted' from public.jobs j join public.visits v on v.job_id = j.id join public.leads l on l.id = v.lead_id where j.id = '$(vi 80)')" & pids+=($!)
+# T789: the move of a lead against what else writes its rows. «again» (40001) — the phone sends the move once more by itself
+move() { echo "select public.move_lead_client('$(ml "$1")', '$(mc "$2")', '$(mc "$3")', '$(ma "$3")');"; }
+at() { echo "(select l.customer_id = '$(mc "$2")' and e.customer_id = l.customer_id and e.property_id = l.property_id and (v.id is null or v.property_id = l.property_id) from public.leads l join public.estimates e on e.lead_id = l.id left join public.visits v on v.lead_id = l.id where l.id = '$(ml "$1")')"; }
+# the estimate is being sent: the move does not wait, nothing is written
+race move-send-first "select public.send_estimate('$(me 01)'); select pg_advisory_xact_lock_shared(4841, hashtext('move-send-first')); select pg_sleep(1);" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
+# …the other way round: it goes to the new client
+race move-send-second "$(at_write move-send-second) $(move 02 102 202)" "select public.send_estimate('$(me 02)');" ok ok "$(at 02 202) and (select status = 'sent' from public.estimates where id = '$(me 02)')" & pids+=($!)
+race move-cancel-first "$(at_write move-cancel-first) update public.leads set status = 'inspection_scheduled' where id = '$(ml 03)'; select public.cancel_visit('$(mv_id 03)', 'client_cancelled');" "$(move 03 103 203)" ok ok \
+  "$(at 03 203) and (select status = 'cancelled' from public.visits where id = '$(mv_id 03)')" & pids+=($!)
+race move-opposite "$(at_write move-opposite) $(move 04 104 204)" "$(move 05 204 104)" ok ok "$(at 04 204) and $(at 05 104)" & pids+=($!)
+race move-cancel-second "$(at_write move-cancel-second) $(move 06 106 206)" "select public.cancel_visit('$(mv_id 06)', 'client_cancelled');" ok ok \
+  "$(at 06 206) and (select status = 'cancelled' from public.visits where id = '$(mv_id 06)')" & pids+=($!)
+# the first client is merged while the move waits: again (then it finds the kept card)
+race move-merge-first "select 1 from public.customers where id in ('$(mc 107)', '$(mc 112)') order by id for update; $(hold move-merge-first) select public.merge_customers('$(mc 112)', '$(mc 107)');" "$(move 07 107 207)" ok 40001 "$(at 07 112)" & pids+=($!)
+# the client's people are saved from a card opened before: the save waits and is told, the lead's person is not wiped
+race move-people "$(at_write move-people) $(move 08 108 208)" \
+  "select public.save_customer_people('$(mc 208)', '[{\"id\":\"$(mp 208)\",\"name\":\"T789 saved\",\"role\":\"main\",\"phones\":[{\"number\":\"+13235562082\",\"primary\":true}],\"emails\":[]}]'::jsonb, app.people_now('$(mc 208)', null));" ok 'the people were changed on another phone' \
+  "$(at 08 208) and (select count(*) = 2 from public.contacts where customer_id = '$(mc 208)' and deleted_at is null)" & pids+=($!)
+# «do not service» holds the client and takes his estimates
+race move-no-service "$(at_write move-no-service) $(move 09 109 209)" "update public.customers set status = 'do_not_service', do_not_service_reason = 'T789' where id = '$(mc 109)';" ok ok "$(at 09 209)" & pids+=($!)
+# a draft for the first client made at that very moment: refused, never a deal of two clients
+race move-new-draft "$(at_write move-new-draft) $(move 10 110 210)" "set role authenticated; insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values ('$(me 99)', '$CO', '$(mc 110)', '$(ma 110)', '$(ml 10)', 'late');" ok 'the lead went to another client' "$(at 10 210)" & pids+=($!)
+# two phones move one lead to different clients: the second is told
+race move-twice "$(at_write move-twice) $(move 11 111 211)" "$(move 11 111 206)" ok 'the lead has another client now' "$(at 11 211)" & pids+=($!)
+# T790 (#5243): the send names the client. The draft is being given to another one: the send waits and is told; the lead is being moved: the same
+sendto() { echo "select public.send_estimate_to('$(me "$1")', '$(mc "$2")', gen_random_uuid());"; }
+race send-client-changed "update public.estimates set customer_id = '$(mc 213)', property_id = '$(ma 213)' where id = '$(me 13)'; $(hold send-client-changed)" "$(sendto 13 113)" ok 'the estimate has another client now' \
+  "(select status = 'draft' and customer_id = '$(mc 213)' from public.estimates where id = '$(me 13)')" & pids+=($!)
+race send-lead-moved "$(at_write send-lead-moved) $(move 14 114 214)" "$(sendto 14 114)" ok 'the estimate has another client now' "$(at 14 214) and (select status = 'draft' from public.estimates where id = '$(me 14)')" & pids+=($!)
+# T791 (#5245): a save that changes the client names both. The lead is being moved: the save waits and is told, neither the client nor the lines go;
+# the other way round — the move does not wait, nothing of it is written
+saveto() { echo "select public.save_estimate_for_client('$(me "$1")', gen_random_uuid(), '$(mc "$2")', '$(mc "$3")', '$(ma "$3")', gen_random_uuid(), 'T791 raced', '{\"calc_inputs\":{},\"engine_version\":\"t\",\"tax_enabled\":false,\"tax_mode\":\"added_on_top\"}', '[]', '[]', '[]');"; }
+race save-lead-moved "$(at_write save-lead-moved) $(move 15 115 215)" "$(saveto 15 115 201)" ok 'the estimate has another client now' "$(at 15 215) and (select title <> 'T791 raced' from public.estimates where id = '$(me 15)')" & pids+=($!)
+# …and against a merge of the chosen client: it holds the clients, the save waits for them BEFORE the estimate (no deadlock) and goes to the kept card
+race save-merge "select 1 from public.customers where id in ('$(mc 217)', '$(mc 117)') order by id for update; $(hold save-merge) select public.merge_customers('$(mc 117)', '$(mc 217)');" "$(saveto 17 117 217)" ok ok \
+  "(select e.customer_id = '$(mc 117)' and e.title = 'T791 raced' from public.estimates e where e.id = '$(me 17)')" & pids+=($!)
+race save-first "$(saveto 16 116 201) select pg_advisory_xact_lock_shared(4841, hashtext('save-first')); select pg_sleep(1);" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841, T5118 the races of a lead, its client and its visits: no deadlock ok'
+echo 'T4841, T5118, T789, T790, T791 the races of a lead, its client and its visits: no deadlock ok'

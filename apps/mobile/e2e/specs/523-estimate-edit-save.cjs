@@ -319,7 +319,7 @@ exports.run = async (h) => {
   // «Отменить» twice then «Отменить изменения»: ONE way back — to the estimate it was opened from, never past it (a check that fails
   // if the way back runs twice); the editor opened in the app (its own history), from the estimate's «Изменить»
   await h.go(`/estimate/${ID}`);
-  // «Изменить» — the first cell of the row of actions (#4822 п.Б, DS §12.2а)
+  // «Изменить» — the pencil of the top bar (#5105)
   await tid("est-act-edit").click();
   await tid("ue-title").waitFor({ timeout: 8000 });
   await titleInput().fill("Правка 523 · дважды");
@@ -329,7 +329,7 @@ exports.run = async (h) => {
   await dialog("k1-cancel-ask");
   await tid("k1-cancel-yes").getByRole("button").click();
   await p.waitForFunction(() => !location.pathname.startsWith("/estimate/new"), null, { timeout: 5000 });
-  await p.getByTestId("est-act-related").locator("visible=true").first().waitFor({ timeout: 5000 });
+  await p.getByTestId("est-act-pdf").locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect(new URL(p.url()).pathname === `/estimate/${ID}`, `one step back, to the estimate (${new URL(p.url()).pathname})`);
   await waitDraft(false);
   await open();
@@ -348,6 +348,88 @@ exports.run = async (h) => {
   await waitDraft(false);
   await p.context().setOffline(false);
   h.expect((await flushedSaved()).title === "Правка 523 · без сети", "offline «Готово»: the estimate saved on the phone (the queue sends it)");
+
+  // #5245 С6: the estimate got another client on another phone while its edits waited here (the client not touched) — the editor goes on with
+  // the new one: his name and address, his tax (he is exempt), said once; «Готово» and «Мои правки» save to him (red before: the first one)
+  {
+    const st = await rawDb();
+    const first = { customerId: e6orig.customerId, propertyId: e6orig.propertyId };
+    const others = st.db.customers.filter((c) => c.id !== first.customerId && !c.mergedIntoId && c.status !== "do_not_service" && st.db.properties.some((x) => x.customerId === c.id)).slice(0, 2);
+    h.expect(others.length === 2, "the demo has two more clients with an address");
+    const [theirs, chosen] = others.map((c) => ({ customerId: c.id, propertyId: st.db.properties.find((x) => x.customerId === c.id).id, name: c.name }));
+    const at = ({ customerId, propertyId }) => ({ customerId, propertyId });
+    // his language is another one: the company's Terms nobody touched follow him
+    const speaks = (c, language) => ({ ...c, people: (c.people?.length ? c.people : [{ id: `p523-${c.id}`, name: c.name, role: "main", phones: [], emails: [] }]).map((x, i) => (i ? x : { ...x, language, languageSource: undefined })) });
+    const [termsFirst, termsHis] = ["Terms 523 (test)", "Condiciones 523 (test)"];
+    st.db.company.estimate = { ...st.db.company.estimate, termsByLang: { en: termsFirst, es: termsHis } };
+    st.db.customers = st.db.customers.map((c) => (c.id === theirs.customerId ? { ...speaks(c, "es"), taxExempt: true } : c.id === first.customerId ? speaks(c, "en") : c));
+    await h.seed(DB, st);
+    const taxed = { ...e6orig.doc, savedAt: undefined, terms: termsFirst, settings: { ...e6orig.doc.settings, tax: { ...e6orig.doc.settings.tax, enabled: true } } };
+    const card = () => tid("est-client-card").innerText();
+    const isHis = (e, title) => e.title === title && e.customerId === theirs.customerId && e.propertyId === theirs.propertyId && e.doc.settings.tax.enabled === false && e.doc.terms === termsHis;
+    const seen = (e) => JSON.stringify([e.title, e.customerId, e.propertyId, e.doc.settings.tax.enabled, String(e.doc.terms).slice(0, 30)]);
+
+    await restore({ status: "draft", doc: taxed, ...at(theirs) });
+    await seedEdit("Правка 523 · новый клиент", { doc: taxed, clientFrom: first });
+    await open();
+    await p.getByTestId("toast-text").filter({ hasText: `У сметы сменили клиента: ${theirs.name}` }).locator("visible=true").first().waitFor({ timeout: 5000 });
+    h.expect((await card()).includes(theirs.name), `the new client on the screen (${await card()})`);
+    await h.shot("client-changed");
+    await tid("ue-save").click();
+    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    const kept = await flushedSaved();
+    h.expect(isHis(kept, "Правка 523 · новый клиент"), `«Готово»: the edit is saved to the new client, without the tax (${seen(kept)})`);
+
+    // saved there too: «Мои правки» — also his
+    await restore({ status: "draft", ...at(theirs), doc: { ...taxed, savedAt: "2026-11-21T12:00:00.000Z" } });
+    await seedEdit("Правка 523 · мои", { doc: taxed, clientFrom: first });
+    await open();
+    await dialog("k1-open-conflict");
+    await tid("k1-open-mine").getByRole("button").click();
+    await tid("ue-save").click();
+    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    const mine = await flushedSaved();
+    h.expect(isHis(mine, "Правка 523 · мои"), `«Мои правки»: saved to the new client (${seen(mine)})`);
+
+    // sent there meanwhile, to him: his Terms go too
+    await restore({ status: "sent", ...at(theirs), doc: { ...taxed, savedAt: "2026-11-21T12:00:00.000Z" } });
+    await seedEdit("Правка 523 · отправлена", { doc: taxed, clientFrom: first });
+    await open();
+    await dialog("k1-open-conflict");
+    await tid("k1-open-mine").getByRole("button").click();
+    await tid("ue-save").click();
+    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    const sentOne = await flushedSaved();
+    h.expect(isHis(sentOne, "Правка 523 · отправлена"), `sent there: his tax and Terms (${seen(sentOne)})`);
+
+    // signed there by him: the question comes after the change of the client — the signature off, the estimate is his with his tax
+    await restore({ status: "awaiting_countersign", ...at(theirs), doc: taxed });
+    await seedEdit("Правка 523 · подпись снята", { doc: taxed, clientFrom: first });
+    await open();
+    await dialog("k1-open-signed");
+    await tid("k1-open-unsign").getByRole("button").click();
+    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    const unsigned = await flushedSaved();
+    h.expect(isHis(unsigned, "Правка 523 · подпись снята"), `«Сохранить и снять подпись»: his tax and Terms (${seen(unsigned)})`);
+    // …and «Сделать копию» is his too
+    await restore({ status: "awaiting_countersign", ...at(theirs), doc: taxed });
+    await seedEdit("Правка 523 · копия ему", { doc: taxed, clientFrom: first });
+    await open();
+    await dialog("k1-open-signed");
+    await tid("k1-open-copy").getByRole("button").click();
+    await waitDraft(false);
+    await flushedSaved();
+    const his = (await rawDb()).db.estimates.find((e) => e.id !== ID && e.title === "Правка 523 · копия ему");
+    h.expect(his?.customerId === theirs.customerId && his.doc.settings.tax.enabled === false, `the copy: his, without the tax (${JSON.stringify(his && [his.customerId, his.doc.settings.tax.enabled])})`);
+
+    // the client chosen here stays the person's choice
+    await restore({ status: "draft", doc: taxed, ...at(theirs) });
+    await seedEdit("Правка 523 · выбран", { doc: taxed, clientFrom: first, ...at(chosen) });
+    await open();
+    h.expect((await card()).includes(chosen.name), `chosen here: he stays on the screen (${await card()})`);
+    h.expect(!/сменили клиента/.test(await toastNow()), "chosen here: no word of a change");
+    await h.seed(DRAFTS, []);
+  }
 
   // Ж2: the phone refuses to keep the edits (full storage) — said, with the way out
   await h.go("/estimate/new?customerId=c2&propertyId=p2");

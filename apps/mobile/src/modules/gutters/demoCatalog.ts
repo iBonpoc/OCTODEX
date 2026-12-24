@@ -17,6 +17,6 @@ export function demoCatalog(db: DB): CatalogItem[] {
   const t = tFor("en");
   const made = missingItems(companyId, [...laborRows(), ...priceRows(db, raw)], db.catalog, (p) => partName(t, p));
   const bps = companyMarkupBps(db.company);
-  const mark = new Set(markupCandidates(made).map((it) => it.id));
+  const mark = new Set(markupCandidates(made, new Set(made.map((it) => it.id))).map((it) => it.id));
   return made.map((it) => (mark.has(it.id) ? withCompanyMarkup(it, bps) : it));
 }

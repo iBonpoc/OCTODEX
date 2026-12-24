@@ -19,6 +19,7 @@ import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
+import { madeUpCost } from "./prices";
 import { linesFromParts, resyncLines, type AutoNamed, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
@@ -251,8 +252,11 @@ export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<P
     lines: o.lines.map((l) => {
       const m = ms.find((x) => ofMeasurement(l, x.id));
       const r = m ? repricedLine(l, m.now) : null;
-      if (r) changed = true;
-      return r ?? l;
+      if (!r) return l;
+      changed = true;
+      // #5146: the price moved, the item is still a sample — an older build's made-up cost does not stay beside the new price
+      if (madeUpCost(db.catalog ?? [], r)) delete r.unitCostCents;
+      return r;
     }),
   }));
   return changed ? { ...e.doc, options } : null;

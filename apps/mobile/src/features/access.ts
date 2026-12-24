@@ -11,7 +11,7 @@
  * in the demo, where the phone holds the whole company. Pure, unit-tested: test/access.test.ts.
  */
 import type { DB, ID, Lead, Role } from "@/data/types";
-import type { RejectedOp } from "@/data/outboxRejected";
+import { copyMoves, type RejectedOp } from "@/data/outboxRejected";
 import { copyPlaceOf } from "@/data/rejectedEstimateCopy";
 import type { Mode } from "@/data/store";
 import { techVisitCounts } from "./comms/comms";
@@ -69,7 +69,7 @@ export const canCopyRejectedEstimate = (db: Pick<DB, "visits" | "jobs" | "leads"
 /** the same for a card as a whole. #5152: an estimate not saved at all — only where its copy has a client and an address to go to */
 export function mayCopyRejected(db: Pick<DB, "visits" | "jobs" | "leads" | "customers" | "properties">, w: Who, r: Pick<RejectedOp, "reason" | "estimateEdit">, now = Date.now()): boolean {
   if (!r.estimateEdit) return true;
-  const at = r.reason === "estimate_not_saved" ? copyPlaceOf(db, r.estimateEdit) : r.estimateEdit;
+  const at = copyMoves(r) ? copyPlaceOf(db, r.estimateEdit) : r.estimateEdit;
   return !!at && canCopyRejectedEstimate(db, w, at.propertyId, now);
 }
 /** the price list is the office's to change (catalog_items_update — staff); the tech only reads it */

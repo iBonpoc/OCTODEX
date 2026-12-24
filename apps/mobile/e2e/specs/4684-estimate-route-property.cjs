@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const tid = (id) => vis(id).first();
 
   await h.go("/estimate/e6");
-  await tid("est-act-related").waitFor({ timeout: 8000 });
+  await tid("est-act-pdf").waitFor({ timeout: 8000 });
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const e = st.db.estimates.find((x) => x.id === "e6");
   const prop = { ...st.db.properties.find((x) => x.customerId === e.customerId), id: "p4684", customerId: e.customerId, address: STREET, city: "Pasadena" };
@@ -24,7 +24,7 @@ exports.run = async (h) => {
   e.propertyId = prop.id;
   await h.seed(KEY, st);
   await h.go("/estimate/e6");
-  await tid("est-act-related").waitFor({ timeout: 8000 });
+  await tid("est-act-pdf").waitFor({ timeout: 8000 });
 
   if (w < 820) {
     // the bar's own button (the head may hold a contact row with the same testID)

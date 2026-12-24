@@ -18,27 +18,30 @@ exports.run = async (h) => {
   };
   const sheetOpen = async () => (await p.locator('[aria-modal="true"]').count()) > 0;
 
-  // DS: the lead's contact row (lead-person-main) opens «Контакты клиента»; its phone field is the one edited here
-  const contact = () => p.getByTestId("lead-person-main").locator("visible=true").first();
+  // #5105: a phone of the lead's «⌄» opens «Контакты клиента»; its phone field is the one edited here
+  const contact = async () => {
+    await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+    await p.getByTestId("lead-fold-phone-0").locator("visible=true").first().click();
+  };
   const phone = () => h.sheet().getByTestId("people-0-phones-row-0-value").locator("input").first();
   await h.go("/lead/l1");
   await h.clickText("Обзор");
   const phone0 = (await h.db()).leads.find((x) => x.id === "l1").phone;
   // no changes: drag down closes
-  await contact().click();
+  await contact();
   await p.waitForTimeout(400);
   h.expect(await sheetOpen(), "sheet opened");
   if (wide) {
     h.expect((await p.getByLabel("Шторка", { exact: true }).count()) === 0, "no grabber on a wide screen");
     await closeBtn();
     h.expect(!(await sheetOpen()), "close button closes the dialog");
-    await contact().click();
+    await contact();
     await p.waitForTimeout(400);
   } else {
     await dragDown(220);
     h.expect(!(await sheetOpen()), "drag down closes the sheet");
     // a small drag springs back
-    await contact().click();
+    await contact();
     await p.waitForTimeout(400);
     await dragDown(40);
     h.expect(await sheetOpen(), "a short drag does not close");
@@ -64,7 +67,7 @@ exports.run = async (h) => {
   h.expect(l.phone === phone0, `not saved (${l.phone})`);
 
   // drag with changes → question → Save
-  await contact().click();
+  await contact();
   await p.waitForTimeout(400);
   await phone().fill("(818) 555-0199");
   if (wide) await closeBtn();

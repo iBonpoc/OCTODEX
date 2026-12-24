@@ -19,7 +19,8 @@ export const priceLocked = (it: Pick<CatalogItem, "kind" | "priceFromCost" | "at
   noCosts && ((it.kind === "material" && !!it.priceFromCost) || (catalog !== undefined && groupPriceLocked(catalog, it)));
 
 export function editPrice(it: CatalogItem, catalog: CatalogItem[], noCosts: boolean): number {
-  if (countsFromCost(it, noCosts)) return catalogPrice(it.costCents ?? 0, it.vendorTaxBps ?? 0, it.markupBps ?? 0);
+  // #5146: no cost yet — the price the item has, not $0 (it is not saved without a cost: editOk)
+  if (countsFromCost(it, noCosts)) return it.costCents === undefined ? it.priceCents : catalogPrice(it.costCents, it.vendorTaxBps ?? 0, it.markupBps ?? 0);
   return it.kind === "kit" ? kitPrice(it, catalog) : it.priceCents;
 }
 export const editOk = (it: CatalogItem, noCosts: boolean) =>

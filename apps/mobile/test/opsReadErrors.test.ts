@@ -46,7 +46,7 @@ const chain = (table: string): Record<string, unknown> => {
       return c;
     };
   }
-  for (const k of ["select", "eq", "neq", "in", "not", "order", "limit", "range"]) c[k] = () => c;
+  for (const k of ["select", "eq", "neq", "in", "not", "or", "order", "limit", "range"]) c[k] = () => c;
   c.is = (col: string, val: unknown) => {
     isCalls.push({ table, col, val });
     return c;

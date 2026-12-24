@@ -51,7 +51,7 @@ import { canChangeEstimateClient } from "../src/features/estimateStatus";
 type Value = {
   db: DB;
   mode: string;
-  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc }) => unknown;
+  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc; clientFrom?: { customerId: string; propertyId: string } }) => unknown;
 };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
@@ -88,7 +88,7 @@ describe("unit:estimateClientLock — #2406: the store", () => {
     await settle();
     loads.splice(0).forEach((d) => d.resolve({ ...base, me: "u1", estimates: base.estimates.map((e) => (e.id === e0.id ? { ...e, status } : e)) }));
     await settle();
-    valueOf(root).saveEstimate({ id: e0.id, customerId: other.id, propertyId: otherProp.id, title: e0.title, doc: e0.doc! });
+    valueOf(root).saveEstimate({ id: e0.id, customerId: other.id, propertyId: otherProp.id, clientFrom: { customerId: e0.customerId, propertyId: e0.propertyId }, title: e0.title, doc: e0.doc! });
     await settle();
     return { was: e0, other, now: valueOf(root).db.estimates.find((e) => e.id === e0.id)! };
   };

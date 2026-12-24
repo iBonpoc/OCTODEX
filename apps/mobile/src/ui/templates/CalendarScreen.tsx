@@ -160,7 +160,7 @@ export function CalendarScreen(p: CalendarScreenProps) {
         kind: "root",
         kicker: p.kicker ?? p.dayTitle,
         // folded: the tab's name and the month («План · Ноябрь», DS §12.13 «Шапка», #2845 (а): the month stays the big title)
-        mini: `${p.title} · ${month.title}`,
+        mini: `${p.title} · ${month.full}`,
         titlePress: { open: month.open, label: month.label, onPress: month.toggle, testID: `${p.testID}-month-title` },
         trailing: <MonthArrows testID={`${p.testID}-month`} head={month} />,
       }}

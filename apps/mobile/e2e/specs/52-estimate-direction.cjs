@@ -17,15 +17,17 @@ async function patchEstimate(h, id, patch) {
 }
 
 const { estDetails } = require("../estimateMenu.cjs");
-// DS (#2350): «Направление» is in the panel of the header's ⌄ — opened before the row is pressed or looked for
+// #5105: «Направление» is in the sheet of the header's ⌄ — opened before the row is pressed or looked for
 const dirButton = (h) => h.page.getByRole("button", { name: "Направление" });
+const dirRow = (h) => h.page.getByTestId("dir-row").locator("visible=true").first();
 
 exports.run = async (h) => {
   const p = h.page;
 
   // director, a sent estimate (demo e6, from lead l5): choose a direction
   await h.go("/estimate/e6");
-  await h.expectText(/Направление/, "direction row on the estimate");
+  await estDetails(p);
+  await dirRow(h).waitFor({ timeout: 5000 }); // direction row on the estimate
   let db = await h.db();
   const leadBefore = db.leads.find((l) => l.id === "l5")?.serviceCategoryId;
   await estDetails(p);
@@ -51,15 +53,15 @@ exports.run = async (h) => {
   // signed by both (demo e5): shown, not changeable
   await patchEstimate(h, "e5", { serviceCategoryId: "cat-plumbing" });
   await h.go("/estimate/e5");
-  await h.expectText(/Сантехника/, "a signed estimate shows its direction");
   await estDetails(p);
+  await h.expectText(/Сантехника/, "a signed estimate shows its direction");
   h.expect((await dirButton(h).count()) === 0, "a signed estimate: the direction is read-only");
 
   // client signed, waiting for the company: read-only too
   await patchEstimate(h, "e6", { status: "awaiting_countersign" });
   await h.go("/estimate/e6");
-  await h.expectText(/Направление/, "row shown while waiting for the company");
   await estDetails(p);
+  await dirRow(h).waitFor({ timeout: 5000 }); // the row is shown while waiting for the company
   h.expect((await dirButton(h).count()) === 0, "client signed: the direction is read-only");
 
   // a tech: not in a sent estimate, yes in a draft

@@ -11,10 +11,11 @@
  * «insert, or nothing if it is there» (catalog.save onlyNew): a second press, a second phone, the queue sending twice —
  * one item, and a price someone already set is never overwritten by the test one.
  */
-import { bendOf, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
+import { bendOf, catalogPrice, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
+import { catalogUnitCost } from "@/features/estimateDoc";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { SAMPLE_PART_CENTS, TEST_RATES } from "./canvas/testRates";
@@ -324,6 +325,25 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit"> & { attrs?: 
   rates[`${p.section}.${p.unit}`] || (p.unit === "ea" ? SAMPLE_PART_CENTS[p.attrs?.part ?? ""] : undefined) || 0;
 
 /**
+ * #5146: what a line costs us by its item. A material still a sample (`placeholder`) has no known cost: builds before #5146 wrote the sample
+ * price (or $0) as its cost, and anything a person types takes the mark off. Labor and services — as the core counts them.
+ */
+export const knownUnitCost = (it: CatalogItem): number | undefined => (it.kind === "material" && it.placeholder ? undefined : catalogUnitCost(it));
+/**
+ * #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line. The item may
+ * have lost it already (migration 20261226180000): then the part's own sample price tells it, with the item's supplier tax. $0 on such an
+ * item stays: a person may have typed it, and it can not be told from the made-up one.
+ * A typed cost that is exactly the part's sample price is taken for the made-up one: the line says «нет себестоимости» again, never a wrong sum.
+ */
+export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?: string; unitCostCents?: number; unit: string; source?: object }): boolean => {
+  const it = catalog.find((c) => c.id === l.catalogItemId);
+  if (!it || l.unitCostCents === undefined || knownUnitCost(it) !== undefined || it.kind !== "material") return false;
+  if (it.costCents !== undefined) return catalogUnitCost(it) === l.unitCostCents;
+  const sample = testPriceCents({ section: (l.source as { section?: PartQty["section"] } | undefined)?.section ?? ("" as PartQty["section"]), unit: it.unit as PartQty["unit"], attrs: it.attributes });
+  return sample > 0 && catalogPrice(sample, it.vendorTaxBps ?? 0, 0) === l.unitCostCents;
+};
+
+/**
  * The items to make for the rows without one (spec П22.10 №3): kind, unit and properties of the part, its name, a TEST
  * price marked `placeholder`. A row whose fixed id is already on the phone is skipped (made before, maybe renamed or
  * re-bound since); two rows of one item make it once.
@@ -348,8 +368,8 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
       // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final); made with markup 0, then put on the
       // company's markup by `makeItems` (#4376, #2437); an item with no row keeps the sample price, marked as one
       priceCents: founder ?? testPriceCents(part),
-      // a material's price is cost × tax × markup in the core's editor (catalog/[id]): cost = the price, no tax, no markup
-      ...(part.kind === "labor" ? {} : { costCents: founder ?? testPriceCents(part), vendorTaxBps: 0, markupBps: 0 }),
+      // #5146: no row in the list — the cost is not known, and the estimate says so («нет себестоимости»): a sample price is never a cost
+      ...(founder === undefined ? {} : { costCents: founder, vendorTaxBps: 0, markupBps: 0 }),
       placeholder: founder === undefined,
       // review #2249 №1 (§11.6): the item for every colour is in the price group of the old per-colour items — one price for all
       attributes: plain ? { ...matchAttrs(plain), priceGroup: priceGroupKey({ unit: part.unit, attributes: withGroup(part.unit, matchAttrs(part)) }) } : withGroup(part.unit, matchAttrs(part)),

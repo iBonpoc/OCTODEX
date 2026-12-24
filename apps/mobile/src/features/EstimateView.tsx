@@ -14,11 +14,12 @@ import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDo
 import { totalShown } from "./estimate/noPrice";
 import { clientRows, type ClientRow } from "./clientLayout";
 import { lineDetails, lineTitleParts, totalsShown } from "./estimate/lineCard";
-import { DocPagesView } from "./DocPagesView";
+import { DocBlock, DocPagesView } from "./DocPagesView";
+import { useOuterNest } from "@/ui/nestedRadius";
 import { StatusChip, Toggle } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
-import { GroupHead, ListGroup } from "@/ui/groupedList";
+import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 
 export function EstimateView({
@@ -55,6 +56,10 @@ export function EstimateView({
   const { t, money: money0 } = useI18n();
   const money = (cents: number) => (noMoney ? NO_MONEY : money0(cents));
   const { c } = useTheme();
+  // #5105 (est1/est2, DS §8.3а): inside a block's card («Документ клиенту») the document lies on that card — no second card round a
+  // line, the totals or the notes; on the ground (the client's page `/p/`) every part keeps its own card
+  const inBlock = useOuterNest() !== null;
+  const Title = inBlock ? GroupHead : SectionTitle;
   const base = doc.options.find((o) => o.id === optionId) ?? doc.options[0]!;
   const option: CustomOption = withAddons(base, addonIds);
   const tot = optionTotals(doc, option);
@@ -67,6 +72,8 @@ export function EstimateView({
   const noPriceLine = (l: (typeof act)[number]) => !!noPriceMarks?.has(l.id);
 
   const once = totalsShown(rows, tot);
+  /** a variant in a few words: its first lines' names */
+  const optionWords = (o: CustomOption) => activeLines(o.lines).filter((l) => !l.optional).map((l) => l.name).slice(0, 4).join(" · ");
   const [openId, setOpenId] = useState<string | null>(null);
   const lineCard = (r: Extract<ClientRow, { type: "line" }>) => {
     const l = act[r.i]!;
@@ -115,7 +122,7 @@ export function EstimateView({
     if (!cards.length) return;
     blocks.push(
       <View key={`b${blocks.length}`} style={{ paddingLeft: depth ? space[4] : 0 }}>
-        <ListGroup separate>{cards}</ListGroup>
+        <ListGroup separate flush={inBlock}>{cards}</ListGroup>
       </View>,
     );
     cards = [];
@@ -141,22 +148,42 @@ export function EstimateView({
       );
     } else if (r.type === "subtotal" && once.subtotals) {
       blocks.push(
-        <Card key={`t${k}`}>
+        <DocBlock key={`t${k}`} flush={inBlock}>
           <View testID={`est-client-subtotal-${r.id}`}>
-            <Line label={t("est.client.subtotal", { title: r.title })} v={money(r.cents)} />
+            <Line small={inBlock} label={t("est.client.subtotal", { title: r.title })} v={money(r.cents)} />
           </View>
-        </Card>,
+        </DocBlock>,
       );
     }
   });
   flush();
 
   return (
-    <View style={{ gap: space[3] }}>
+    <View style={{ gap: inBlock ? space[2] : space[3] }}>
       {many ? (
         <>
-          <SectionTitle title={t("portal.choose")} />
-          {doc.options.map((o) => {
+          <Title title={t("portal.choose")} />
+          {/* #5105 (DS §8.3а): inside a block the variants are rows under hairlines, the chosen one by the thin check — no card in a card */}
+          {inBlock ? (
+            <ListGroup flush>
+              {doc.options.map((o) => {
+                const sel = o.id === base.id;
+                return (
+                  <GroupRow
+                    key={o.id}
+                    testID={`est-client-option-${o.id}`}
+                    title={o.name}
+                    subtitle={optionWords(o)}
+                    value={money(optionTotals(doc, withAddons(o, sel ? addonIds : [])).total)}
+                    extraStatus={o.recommended ? { status: "ok", label: t("ue.recommended") } : undefined}
+                    selected={sel}
+                    whole
+                    onPress={readOnly || !onOption ? undefined : () => onOption(o.id)}
+                  />
+                );
+              })}
+            </ListGroup>
+          ) : doc.options.map((o) => {
             const sel = o.id === base.id;
             const ot = optionTotals(doc, withAddons(o, sel ? addonIds : []));
             return (
@@ -176,11 +203,7 @@ export function EstimateView({
                   {money(ot.total)}
                 </T>
                 <T v="caption" tone="mut">
-                  {activeLines(o.lines)
-                    .filter((l) => !l.optional)
-                    .map((l) => l.name)
-                    .slice(0, 4)
-                    .join(" · ")}
+                  {optionWords(o)}
                 </T>
               </Card>
             );
@@ -193,19 +216,19 @@ export function EstimateView({
           each line its own card (rule 12, ListGroup separate) that opens in place, one at a time (FoldRow, DS §8.3а); a section's or a
           kind's title over its cards; a section's subtotal a fact card of its own — only when it is not the whole sum (lineCard.ts) */}
       {blocks}
-      <Card>
-        {shown?.kind === "noPrice" || !once.sum ? null : <Line label={t("ue.subtotal")} v={money(tot.subtotal)} />}
-        {tot.discount ? <Line label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
-        {tot.tax ? <Line label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
+      <DocBlock flush={inBlock}>
+        {shown?.kind === "noPrice" || !once.sum ? null : <Line small={inBlock} label={t("ue.subtotal")} v={money(tot.subtotal)} />}
+        {tot.discount ? <Line small={inBlock} label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
+        {tot.tax ? <Line small={inBlock} label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
         <RowView style={{ justifyContent: "space-between" }}>
-          <T v="title">{totalLabel ?? t("ue.total")}</T>
+          <T v={inBlock ? "heading" : "title"}>{totalLabel ?? t("ue.total")}</T>
           <View testID="est-client-total">
             {shown?.kind === "noPrice" ? (
               <T v="title" tone="mut">
                 {t("est.np.total")}
               </T>
             ) : (
-              <T v="display" tabular>
+              <T v={inBlock ? "title" : "display"} tabular>
                 {money(tot.total)}
               </T>
             )}
@@ -218,23 +241,23 @@ export function EstimateView({
             </T>
           </View>
         ) : null}
-        {tot.deposit ? <Line label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
-      </Card>
+        {tot.deposit ? <Line small={inBlock} label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
+      </DocBlock>
       {/* #1304: Notes and Terms under their headings, in the body font — the client reads them before signing */}
       {typeof doc.note === "string" && doc.note.trim() ? (
         <View testID="estimate-notes" style={{ gap: space[2] }}>
-          <SectionTitle title={t("est.doc.notes")} />
-          <Card>
+          <Title title={t("est.doc.notes")} />
+          <DocBlock flush={inBlock}>
             <T v="body">{doc.note}</T>
-          </Card>
+          </DocBlock>
         </View>
       ) : null}
       {terms?.trim() ? (
         <View testID="estimate-terms" style={{ gap: space[2] }}>
-          <SectionTitle title={t("est.doc.terms")} />
-          <Card>
+          <Title title={t("est.doc.terms")} />
+          <DocBlock flush={inBlock}>
             <T v="body">{terms}</T>
-          </Card>
+          </DocBlock>
         </View>
       ) : null}
       <DocPagesView pages={doc.pages} />
@@ -242,13 +265,13 @@ export function EstimateView({
   );
 }
 
-function Line({ label, v }: { label: string; v: string }) {
+function Line({ label, v, small }: { label: string; v: string; /** in a block's card (est1): a total's part is a quiet small line */ small?: boolean }) {
   return (
     <RowView style={{ justifyContent: "space-between" }}>
-      <T v="body" tone="mut">
+      <T v={small ? "caption" : "body"} tone="mut">
         {label}
       </T>
-      <T v="body" tabular>
+      <T v={small ? "caption" : "body"} tabular>
         {v}
       </T>
     </RowView>

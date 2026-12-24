@@ -33,11 +33,12 @@ exports.run = async (h) => {
   const linda = (j) => db.properties.find((x) => x.id === j?.propertyId)?.customerId === "c3";
   const visit = db.visits.find((v) => linda(db.jobs.find((j) => j.id === v.jobId)));
   h.expect(!!visit, "Linda has a visit in the demo");
-  // the visit keeps the contact row at every width (on a phone the job and the estimate move it into their bar)
+  // #5105: on a phone the visit's person is in the lines under the name, on a wide screen — the contact row
   await h.go(`/visit/${visit.id}`);
-  const contact = p.locator('[data-testid="visit-contact"]').locator("visible=true").first();
+  const phone = h.layout.width === 390;
+  const contact = p.locator(`[data-testid="${phone ? "visit-screen-subtitle-text" : "visit-contact"}"]`).locator("visible=true").first();
   await contact.waitFor({ timeout: 5000 });
-  const cut = await contact.getByText(NAME, { exact: true }).evaluate((e) => ({ cut: e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1, w: e.clientWidth }));
+  const cut = await contact.getByText(NAME, { exact: !phone }).evaluate((e) => ({ cut: e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1, w: e.clientWidth }));
   h.expect(!cut.cut, `the client's name is whole at big text (${JSON.stringify(cut)})`);
   await h.shot("contact-big-text");
 

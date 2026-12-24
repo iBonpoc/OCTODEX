@@ -137,6 +137,7 @@
   --motion-fold-shift: 12;
   --motion-fold-scale: 0.92;
   --motion-skeleton-cycle: 1800;
+  --motion-skeleton-min-ms: 500ms;
   --motion-spring-damping: 16;
   --motion-spring-stiffness: 220;
   --motion-spring-mass: 0.9;

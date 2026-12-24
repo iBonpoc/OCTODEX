@@ -5,6 +5,7 @@
  * drawing's card. Every view. The measurements and the estimate are put in before the app loads (h.seed); the days come from
  * the spec's clock (noon of the company's day), finds by testID.
  */
+const { estDetails } = require("../estimateMenu.cjs");
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const NEW = "e2e4451new";
@@ -52,9 +53,8 @@ exports.run = async (h) => {
 
   // С1: «Чертёж» → the choice; the newest first, each with its day under the name
   await h.go(`/estimate/${EST}`);
-  // #4822 п.1: «Чертёж» — a row of «Связано» (the row of actions' «Связано» opens it)
-  await tid("est-act-related").first().waitFor({ timeout: 8000 });
-  await tid("est-act-related").first().click();
+  // #4822 п.1: «Чертёж» — a row of «Связано» («⌄» of the head opens it)
+  await estDetails(p);
   const cell = tid("related-module-gutters-drawing");
   await cell.waitFor({ timeout: 8000 });
   await cell.click();

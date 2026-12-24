@@ -9,6 +9,7 @@
  *   (the web has no swipe — the long press and the screen reader keep them). Archive / delete give their own «Отменить» toast (rule 5).
  */
 import { SelectedCheck } from "./selectedCheck";
+import { CheckMark } from "./checkMark";
 import { Children, useState, type ReactNode, createContext, isValidElement, useContext } from "react";
 import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type ViewStyle } from "react-native";
 import { component, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
@@ -45,11 +46,16 @@ export function groupRows(children: ReactNode): ReactNode[] {
 const ChevronColumn = createContext(false);
 const opensInPlace = (r: ReactNode) => isValidElement(r) && !!(r.type as { chevronColumn?: boolean }).chevronColumn;
 
+/** #5105 (DS §8.3а): the group stands inside a block's card — its rows at the block's edge, no card of their own, a hairline over
+ *  each. `ListGroup flush` says it; a row's body (`GroupRowBody`, `FoldRow`) reads it and drops its side padding */
+const Flush = createContext(false);
+export const useFlushRows = () => useContext(Flush);
+
 /** a group's «?» (the same shape as a screen's: the words, or the words and the way) */
 export type GroupHelp = string | { body: string; to: { href: Href; label?: string } };
 
 /** One group: its title (and «Все ›»), the rows in one card with inset hairlines between them. */
-export function ListGroup({ title, note, count, all, help, children, inset = component.listRow.inset, bare, separate, testID }: {
+export function ListGroup({ title, note, count, all, help, children, inset = component.listRow.inset, bare, separate, flush, testID }: {
   title?: string;
   /** #4841 (DS §12.12): why the group is here — a sentence under the title, above the cards («У лида тот же телефон…») */
   note?: string;
@@ -62,6 +68,9 @@ export function ListGroup({ title, note, count, all, help, children, inset = com
   bare?: boolean;
   /** founder 27.11 (#3017, on the stand): each row is its OWN card `rhythm.cardGap` apart — no one card round the group, no hairlines */
   separate?: boolean;
+  /** #5105 (est1/est2): the group lies inside a block's card — no second card round a row, a hairline over each, the rows at the
+   *  block's edge (never a card in a card) */
+  flush?: boolean;
   /** «Все ›» on the right of the title: the whole list */
   all?: { label: string; onPress: () => void; testID?: string };
   children: ReactNode;
@@ -77,7 +86,18 @@ export function ListGroup({ title, note, count, all, help, children, inset = com
     <View style={{ gap: rhythm.headGap }} testID={testID}>
       {title || all || count != null ? <GroupHead title={title ?? ""} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} help={help} helpTestID={testID ? `${testID}-help` : undefined} /> : null}
       {note ? <T v="body">{note}</T> : null}
-      {bare ? (
+      {flush ? (
+        <Flush.Provider value>
+          <View>
+            {rows.map((r, i) => (
+              <View key={i}>
+                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.bd }} />
+                {r}
+              </View>
+            ))}
+          </View>
+        </Flush.Provider>
+      ) : bare ? (
         <View style={{ gap: rhythm.cardGap }}>{rows}</View>
       ) : separate ? (
         <View style={{ gap: rhythm.cardGap }}>
@@ -304,6 +324,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
 }) {
   const { c } = useTheme();
   const chevronColumn = useContext(ChevronColumn);
+  const flush = useFlushRows();
   const check = lead && "done" in lead ? lead : null;
   /** the sum and the status go to the last line: beside a phone in the title's line (#3017), or asked (`statusBelow`, #3519) */
   const low = !!titleNote || !!statusBelow;
@@ -339,8 +360,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   const lowState = whole ? undefined : extraStatus;
   const pad = { minHeight: compact ? component.rowCompact : component.listRow.h, paddingVertical: space[2], gap: space[3] };
   return (
-    <RowView style={[pad, { paddingLeft: check ? 0 : space[4], paddingRight: padRight }]}>
-      {selected ? <SelectedCheck left /> : null}
+    <RowView style={[pad, { paddingLeft: check || flush ? 0 : space[4], paddingRight: flush ? 0 : padRight }]}>
+      {selected && !flush ? <SelectedCheck left /> : null}
       {!lead || check ? null : refLead ? (
         <View style={{ width: component.avatar.md, alignItems: "center", gap: spaceHalf.hair }}>
           {"initials" in lead ? (
@@ -563,6 +584,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
       ) : null}
       {status && !status.iconOnly && !(value && !cols?.length) && !low ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
       {chevron ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : chevronColumn && value ? <View testID="row-chevron-place" style={{ width: size.iconSm, flexShrink: 0 }} /> : null}
+      {/* #5105: at the block's edge a chosen row is marked as a chosen value (DS §9в): the thin check on the right, its place kept */}
+      {flush && selected !== undefined ? <View style={{ width: size.iconMd, flexShrink: 0 }}>{selected ? <CheckMark testID="row-check" /> : null}</View> : null}
     </RowView>
   );
 }
@@ -570,6 +593,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
 export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
+  const flush = useFlushRows();
   /** the word step on a phone: under the text (#3519), from 820 at the right end */
   const verbUnder = !!verb && !wide;
   const verbButton = verb ? <Button label={verb.label} variant="secondary" onPress={verb.onPress} testID={verb.testID} accessibilityLabel={verb.a11y} /> : null;
@@ -613,7 +637,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   // do (`listRow.inset` 64) — the lead is as wide as the circle's column, not wider
   const circlePad = (size.hitMin - component.avatar.md) / 2;
   const row = (
-    <RowView gap={0} style={{ backgroundColor: down || selected ? c.surf2 : c.surf }}>
+    <RowView gap={0} style={{ backgroundColor: down || (selected && !flush) ? c.surf2 : c.surf }}>
       {check ? (
         <View style={{ paddingLeft: space[4] - circlePad, paddingRight: space[3] - circlePad }}>
           <DoneCircle done={check.done} onChange={check.onToggle} label={check.label} testID={check.testID} />

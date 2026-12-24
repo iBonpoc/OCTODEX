@@ -34,7 +34,7 @@ exports.run = async (h) => {
   await tid("visit-job").waitFor({ timeout: 8000 });
   let body = await h.text();
   h.expect(!/Этажей|этажей/.test(body), "no «Этажей: N» on the visit");
-  h.expect((await tid("visit-job").innerText()).includes(job.title), `tech: the job «${job.title}» on the visit`);
+  h.expect((await tid("visit-job").getAttribute("aria-label")) === job.title, `tech: the job «${job.title}» on the visit (the «Выезд N из M ›» link)`);
   await h.shot("tech-visit");
   await tid("visit-job").click();
   await p.waitForURL((u) => u.pathname === `/job/${job.id}`, { timeout: 8000 });

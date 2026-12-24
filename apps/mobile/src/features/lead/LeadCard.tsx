@@ -14,15 +14,14 @@ import { NO_UNDO } from "@/data/undo";
 import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
-import { useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
 import { Image, Linking, Platform, View } from "react-native";
-import { router, type Href } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { visitPropertyId } from "@/data/selectors";
 import { peopleForLead } from "@/data/people";
-import { PeopleEditSheet } from "@/features/client/ClientSheets";
 import { useStore } from "@/data/store";
 import type { Customer, Estimate, Lead, Photo, Task, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
@@ -43,7 +42,6 @@ import { usePhotoUrls } from "@/cloud/photoUrl";
 import { isOpenVisit, liveAssignees } from "@/features/schedule";
 import { memberLabel } from "@/features/team";
 import { NotesBlock } from "@/features/NotesBlock";
-import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { ReplySheet, useTick } from "@/features/sheets";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ModulePlaces } from "@/modules/ModulePlaces";
@@ -64,15 +62,15 @@ import { mainLabel, visitTodayOf } from "@/features/card/barStep";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { companyTz, lateAfterOf } from "@/features/scheduleSettings";
 import { Icon, T } from "@/ui/primitives";
-import { Empty, Grid } from "@/ui/surfaces";
+import { Empty, Grid, SectionTitle } from "@/ui/surfaces";
 import { NowCard } from "@/ui/nowCard";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
-import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
+import { CloseSheet, LeadEditSheets, LeadFacts, LeadHistory, LeadRequestCard, type LeadEdit } from "./LeadParts";
 import { matchReason, reasonText } from "./matchReason";
 import { FoundClientRow } from "./matchQuestion";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
-import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
+import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
 
 export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
@@ -139,6 +137,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const sv = leadStatusView[l.status];
   const turn = leadTurn(db, l, settings);
   const src = sourceOf(db, l.sourceId);
+  const assignee = db.members.find((m) => m.id === l.assigneeId);
   const tel = cleanPhone(l.phone);
   const mail = mailtoHref(l.email);
   const place = leadPlace(l);
@@ -164,11 +163,40 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // #4259 (founder via #4093 «на экране оставить только значки»): the row of four words-and-icons became the contact row, as the
   // client's — the phone (the name is the big title) and the circles ☎ · SMS · route; the mail, the people and the address are in «⌄»
   const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? setSheet("reply") : a.kind === "email" ? touch("email", a.url) : route());
-  // crm review PR6: a lead with no phone is no dead end — the mail circle (it marks «написал») and «Добавить телефон» (the people sheet)
-  const [peopleOpen, setPeopleOpen] = useState(false);
-  // #4692: Route with no address — «Add address» (the lead's address sheet), not a greyed button
-  const [addrOpen, setAddrOpen] = useState(false);
-  const openAddr = useOpening(addrOpen);
+  // #5105: «⌄» is a sheet over the page. One sheet at a time: a form (or another screen) opens once it has left; a form opened from
+  // it to add gives the sheet back on the way out
+  const [info, setInfoState] = useState(false);
+  const infoOpen = useRef(false);
+  const afterInfo = useRef<(() => void) | null>(null);
+  const backToInfo = useRef(false);
+  const setInfo = (v: boolean) => {
+    infoOpen.current = v;
+    setInfoState(v);
+  };
+  const leaveInfo = (then: () => void) => {
+    if (!infoOpen.current) return then();
+    afterInfo.current = then;
+    setInfo(false);
+  };
+  const infoGone = () => {
+    const then = afterInfo.current;
+    afterInfo.current = null;
+    then?.();
+  };
+  // «Связано» leads away: the panel does not stay over the page one comes back to
+  useFocusEffect(useCallback(() => () => setInfo(false), []));
+  // the lead's edit sheets — asked by «⌄», the card over the sections, the pencil, the bar and «Чего не хватает»
+  const [edit, setEdit] = useState<LeadEdit>(null);
+  // «Направление» is a choice made on the way through «⌄»: the panel comes back after it, as after «＋ Добавить»
+  const open_ = (e: NonNullable<LeadEdit>) => {
+    if (e.kind === "direction" && infoOpen.current) backToInfo.current = true;
+    leaveInfo(() => setEdit(e));
+  };
+  const formGone = () => {
+    if (!backToInfo.current) return;
+    backToInfo.current = false;
+    setInfo(true);
+  };
   const leadClient = l.customerId ? db.customers.find((c) => c.id === l.customerId) : undefined;
   const canEditPeople = !l.customerId || (!!leadClient && canSeeLeadCost(role));
   const contact = (
@@ -182,26 +210,29 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       mail
       contact={{ phone: tel || undefined, email: l.email || undefined, addr: addr || undefined }}
       onContact={onContact}
-      onAddPhone={canEditPeople ? () => setPeopleOpen(true) : undefined}
+      onAddPhone={canEditPeople ? () => open_({ kind: "people", people: "phone" }) : undefined}
     />
   );
-  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the lead's people (the client's, once it has one: `peopleForLead`), the address
-  // whole with its route, «Связано» (the client), «Сведения» — «Кто ведёт» (who works it, the source, the cost) moved from «Обзор»
+  // #4259 (DS §12.13.0 «Что в «⌄»») + #5105: the one panel — the lead's people (the client's, once it has one: `peopleForLead`),
+  // the address, «Связано» (the client), «Сведения» (`LeadFacts`: who works it, the source and its price, the feeling, the direction)
   const people = peopleForLead(db, l);
   const onFoldContact = (a: ContactAction) => {
-    if (a.kind === "call") return dial(a.value, () => setSheet("call"));
-    if (a.kind === "sms") return setSheet("reply");
+    if (a.kind === "call") return leaveInfo(() => dial(a.value, () => setSheet("call")));
+    if (a.kind === "sms") return leaveInfo(() => setSheet("reply"));
   };
   const fold = (
     <ObjectFold
       testID="lead-fold"
       people={people}
       name={l.name}
-      places={addr ? [{ id: "addr", title: place.title || addr, sub: place.sub, addr }] : []}
+      places={[{ id: "addr", title: (addr && place.title) || addr || t("lead.noAddress"), sub: addr ? place.sub : undefined, addr }]}
+      onPlace={() => open_({ kind: "address" })}
       related={{ of: { type: "lead", id: l.id }, hide: ["lead"] }}
       onContact={onFoldContact}
       onMail={(url) => touch("email", url)}
-      facts={<LeadWho l={l} inFold />}
+      onEditPeople={canEditPeople ? () => open_({ kind: "people" }) : undefined}
+      onAdd={canEditPeople ? (what) => { backToInfo.current = true; open_({ kind: "people", people: what }); } : undefined}
+      facts={<LeadFacts l={l} inFold onEdit={open_} />}
     />
   );
 
@@ -403,24 +434,30 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ) : section === "files" ? (
       <LeadFiles photos={photos} />
     ) : (
-      <View style={{ gap: space[6] }}>
+      // the headings bring their own room above (`SectionTitle`); the cards of one section stand `space[2]` apart
+      <View style={{ gap: space[1] }}>
+        {/* the list's panel at 1280 has no head: the request stands first in its body */}
+        {frame ? <LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} /> : null}
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
-        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
-        {waits ? null : <LeadDups l={l} />}
-        {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on. On top of «Обзор» (#2990, founder 27.11: a linked
-            measurement was two buttons under every event — not seen without scrolling) */}
+        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} first={!frame && !waits} />
+        <View style={{ gap: space[2] }}>
+        <MissingBlock l={l} onAdd={(k, m) => open_(k === "contact" && canEditPeople ? { kind: "people", people: m === "email" ? "email" : "phone" } : { kind: k, zip: m === "zip" })} />
+        {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on (#2990, founder 27.11: seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
-        <LeadOverview l={l} />
-        {/* the list's panel at 1280 has no head and no «⌄»: «Кто ведёт» stays in its body */}
-        {frame ? <LeadWho l={l} /> : null}
-        <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
-        <ListGroup title={t("lead.recent")} all={events.length > 3 ? { label: t("lead.recent.all"), onPress: () => onSection("history"), testID: "lead-recent-all" } : undefined} testID="lead-recent">
-          {events.slice(0, 3).map((e) => (
-            <GroupRow key={e.id} compact lead={{ icon: e.icon }} title={timelineText(e, t)} subtitle={`${day(e.at)} ${time(e.at)}`} testID={`lead-event-${e.id}`} />
-          ))}
-        </ListGroup>
+        </View>
+        {waits ? null : <LeadDups l={l} />}
+        {/* the list's panel at 1280 has no head, so no «⌄»: the same panel stands in its body — every person, the address, «Сведения» */}
+        {frame ? fold : null}
+        <View style={{ gap: space[2] }} testID="lead-recent">
+          <SectionTitle title={t("lead.recent")} right={events.length > 3 ? <Button testID="lead-recent-all" label={t("lead.recent.all")} size="sm" variant="ghost" tone="acc" onPress={() => onSection("history")} /> : undefined} />
+          <ListGroup separate>
+            {events.slice(0, 3).map((e) => (
+              <GroupRow key={e.id} lead={{ icon: e.icon }} title={timelineText(e, t)} subtitle={`${day(e.at)} ${time(e.at)}`} testID={`lead-event-${e.id}`} />
+            ))}
+          </ListGroup>
+        </View>
       </View>
     );
 
@@ -443,11 +480,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     const at = text.indexOf(" — ");
     return at > 0 ? { strong: text.slice(0, at), text: text.slice(at + 3), ...(tone ? { tone } : {}) } : { text, ...(tone ? { tone } : {}) };
   };
+  // the bare word «Шаг» over the button says nothing (orchestrator 24.12): with no reason and no lateness — no line
+  const barTurn = turn.kind === "step" && turn.status !== "bad" ? undefined : turnWord;
   const barHint =
     step === "reply" && turn.kind === "reply" && !turn.missedIn
-      ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: bookFirst ? t("card.hint.leadBook") : t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "clock" as const }
-      : main?.reason || turnWord
-        ? hintOf((main?.reason ?? turnWord)!, urgent ?? undefined)
+      ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: bookFirst ? t("card.hint.leadBook") : t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "warn" as const }
+      : main?.reason || barTurn
+        ? hintOf((main?.reason ?? barTurn)!, urgent ?? undefined)
         : undefined;
   const cardBar = (
     <CardBar
@@ -456,13 +495,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       side={[
         tel
           ? { icon: "phone", label: t("card.bar.call"), onPress: call, accessibilityLabel: t("card.bar.callWho", { name: l.name }), testID: "lead-call" }
-          : { icon: "phone", label: t("card.bar.call"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-call" },
+          : { icon: "phone", label: t("card.bar.call"), onPress: () => (canEditPeople ? open_({ kind: "people", people: "phone" }) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-call" },
         tel
           ? { icon: "text", label: t("card.bar.text"), onPress: () => setSheet("reply"), accessibilityLabel: t("card.bar.textWho", { name: l.name }), testID: "lead-sms" }
-          : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? setPeopleOpen(true) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
+          : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? open_({ kind: "people", people: "phone" }) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
         where.kind === "go"
-          ? { icon: "directions", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
-          : { icon: "directions", label: t("card.bar.route"), onPress: () => setAddrOpen(true), accessibilityLabel: t("card.bar.addAddress"), testID: "lead-map" },
+          ? { icon: "route", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
+          : { icon: "route", label: t("card.bar.route"), onPress: () => open_({ kind: "address" }), accessibilityLabel: t("card.bar.addAddress"), testID: "lead-map" },
       ]}
       main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined}
     />
@@ -512,8 +551,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         />
       </Sheet>
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
-      <AddressSheet key={`addr-${openAddr}`} l={l} visible={addrOpen} onClose={() => setAddrOpen(false)} />
-      <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} clientLang={l.customerId ? undefined : l.language} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
+      <LeadEditSheets l={l} edit={edit} onExited={formGone} onClose={() => setEdit(null)} />
     </>
   );
   if (frame)
@@ -543,6 +581,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           status: { name: sv.status, label: statusLabel, onPress: () => setSheet("status") },
           // #4259: one «⌄» on every object — the same panel in place and over the page; it says what it opens (founder 21.11)
           details: fold,
+          open: info,
+          onToggle: setInfo,
+          detailsSheet: { title: t("c5105.contacts"), onExited: infoGone },
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("cw4.moreTags", { n }) },
         }}
         contact={barOn ? undefined : contact}
@@ -550,7 +591,17 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         // #4259 PR6 (design review): the status a line under the name, as the client's — the «⌄» by the name left no room for the
         // column right of the rule (390: «Смета отпра…»)
         statusLine
-        now={nowCard}
+        // #5105 (lead1): the source, its price and who works it — one line under the name; the request — one card over the sections
+        subtitle={[src?.name, office && l.costCents ? t("c5105.lead.cost", { v: moneyWhole(l.costCents) }) : undefined, assignee ? t("c5105.lead.works", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")].filter(Boolean).join(" · ")}
+        edit={{ a11y: t("common.edit"), icon: "pencil", testID: "lead-edit", onPress: () => open_({ kind: "request" }) }}
+        // the step's card (820/1280), then the request — both over the sections, in the left column (not `summary`: at 1280 that
+        // takes the right column with the person's row, and the number is cut)
+        now={
+          <View style={{ gap: space[3] }}>
+            {nowCard}
+            <LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} />
+          </View>
+        }
         sections={sections}
         section={section}
         onSection={onSection}
@@ -641,7 +692,7 @@ function LeadDups({ l }: { l: Lead }) {
 }
 
 /** «Задачи»: open first, then the done ones (5); a swipe right — «Готово» / «Вернуть» with «Отменить»; the estimate visits under them */
-function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf: Visit[]; onEdit: (x: Task) => void; onNew: () => void }) {
+function LeadTasks({ tasks, visitsOf, onEdit, onNew, first }: { tasks: Task[]; visitsOf: Visit[]; onEdit: (x: Task) => void; onNew: () => void; first?: boolean }) {
   const store = useStore();
   const { db } = store;
   const { t, day, time } = useI18n();
@@ -652,7 +703,6 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf
   const row = (x: Task) => (
     <GroupRow
       key={x.id}
-      compact
       testID={`lead-task-${x.id}`}
       lead={{ icon: x.doneAt ? "check" : "clock" }}
       title={x.title}
@@ -660,21 +710,18 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf
       status={isOverdueTask(x) ? { status: "bad", label: t("task.overdue") } : undefined}
       swipe={{ left: [{ key: "done", label: t(x.doneAt ? "swipe.reopen" : "swipe.done"), icon: x.doneAt ? "undo" : "check", tone: x.doneAt ? undefined : "ok", full: true, onPress: () => toggle(x), testID: `lead-task-done-${x.id}` }] }}
       onPress={() => onEdit(x)}
+      chevron
     />
   );
   return (
     <GroupedList testID="lead-tasks">
-      {open.length ? (
-        <ListGroup title={t("task.title")} all={{ label: t("task.new"), onPress: onNew, testID: "lead-task-new" }}>
-          {open.map(row)}
+      {/* #5105 (lead1): «Задачи · ＋ Задача», each task its own card; no open task — one quiet row (#4763) */}
+      <View style={{ gap: space[2] }}>
+        <SectionTitle under={first} title={t("task.title")} right={<Button testID="lead-task-new" label={t("c5105.lead.task")} accessibilityLabel={t("task.new")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={onNew} />} />
+        <ListGroup separate testID="lead-tasks-open">
+          {open.length ? open.map(row) : <GroupRow testID="lead-task-none" lead={{ icon: "check" }} title={t("task.none")} />}
         </ListGroup>
-      ) : (
-        // #4763 (design review 19.12): no open task — one quiet row with «＋ Новая задача» in the title line, not a 220 px empty plate that
-        // pushed «Замер» and «Чего не хватает» down the first screen
-        <ListGroup title={t("task.title")} all={{ label: t("task.new"), onPress: onNew, testID: "lead-task-new" }}>
-          <GroupRow compact testID="lead-task-none" lead={{ icon: "check" }} title={t("task.none")} />
-        </ListGroup>
-      )}
+      </View>
       <ListGroup title={t("task.doneList")}>{done.map(row)}</ListGroup>
       <ListGroup separate title={t("lead.visits")} testID="lead-visits">
         {visitsOf.map((v) => {

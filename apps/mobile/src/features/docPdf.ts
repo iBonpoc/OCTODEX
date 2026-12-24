@@ -15,7 +15,7 @@ import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts 
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import type { PrintStyleName } from "@octo/design-tokens";
 import type { PortalData } from "@/cloud/portal";
-import type { ChangeOrder, CreditNote, DB, Invoice, Payment } from "@/data/types";
+import type { ChangeOrder, CreditApplication, CreditNote, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { allModules } from "@/modules/registry";
@@ -117,8 +117,9 @@ function partiesOf(db: DB, customerId: string | undefined, jobId: string | undef
   return parties([[clientTitle, client], ...(place ? ([[t("doc.job"), place]] as [string, string][]) : [])]);
 }
 
+const creditsOf = (db: Pick<DB, "creditApplications">, inv: Pick<Invoice, "id"> | undefined) => (db.creditApplications ?? []).filter((a) => a.invoiceId === inv?.id);
 /** the invoice's payments, oldest first — the receipt marks its own row */
-function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: string, inv?: Pick<Invoice, "paidCents" | "creditedCents">): string {
+function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: string, inv?: Pick<Invoice, "paidCents" | "creditedCents">, credits: readonly CreditApplication[] = []): string {
   // the rows add up to what closes the invoice: the recorded payments, the credit memos' credit (#3867 — not money received)
   // and what the invoice counts as paid beyond them (marked paid by hand) — never a total the rows above do not give
   const credited = inv?.creditedCents ?? 0;
@@ -134,7 +135,11 @@ function paymentsTable(pays: Payment[], t: ReturnType<typeof tFor>, mark?: strin
       ],
     }));
   if (other > 0) rows.push({ cells: ["", esc(t("doc.otherPayments")), docMoney(other)] });
-  if (credited > 0) rows.push({ kind: "out", cells: ["", esc(t("doc.credited")), docMoney(credited)] });
+  // #5190: each credit with its day — else nothing on the paper says where the day of «paid in full» comes from; what the phone does not know — without
+  const dated = [...credits].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  for (const c of dated) rows.push({ kind: "out", cells: [docDay(c.createdAt), esc(t("doc.credited")), docMoney(c.amountCents)] });
+  const undated = credited - sumCents(dated.map((c) => c.amountCents));
+  if (undated > 0) rows.push({ kind: "out", cells: ["", esc(t("doc.credited")), docMoney(undated)] });
   return sheetTable({ cols: ["dt", "", "a"], head: [t("doc.date"), t("doc.method"), t("doc.amount")], rows, num: 1 });
 }
 
@@ -159,7 +164,8 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   // #3867: a credit memo's credit closes an invoice but is not money received — «paid» counts money only, the credit is its own fact
   const credited = inv.creditedCents ?? 0;
   const paidMoney = inv.paidCents - credited;
-  const closedAt = inv.paidAt ?? last?.at;
+  // the last money is the day unless something that closed the invoice is not seen here: a credit, or (a tech) money of others (#5190)
+  const closedAt = inv.paidAt ?? (credited || (db.creditNotesPartial && sumCents(pays.flatMap((p) => [p.amountCents, p.refundedCents ?? 0])) < inv.paidCents) ? undefined : last?.at);
   const key = paidUp
     ? keyBlock({
         label: t("doc.amountPaid"),
@@ -186,7 +192,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
     pays.length || paidMoney > 0 || credited > 0
       ? block(
           t("doc.payments"),
-          paymentsTable(pays, t, undefined, inv) +
+          paymentsTable(pays, t, undefined, inv, creditsOf(db, inv)) +
             sumsList([
               { label: t("doc.paidToDate"), value: money(paidMoney) },
               ...(credited ? [{ label: t("doc.credited"), value: money(credited) }] : []),
@@ -332,7 +338,7 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
   const history = inv
     ? block(
         inv.number ? t("doc.history", { n: inv.number }) : t("doc.payments"),
-        paymentsTable(pays, t, p.id, inv) +
+        paymentsTable(pays, t, p.id, inv, creditsOf(db, inv)) +
           sumsList([
             { label: t("doc.invoiceTotal"), value: money(inv.totalCents) },
             { label: t("doc.paidToDate"), value: money(inv.paidCents - (inv.creditedCents ?? 0)) },

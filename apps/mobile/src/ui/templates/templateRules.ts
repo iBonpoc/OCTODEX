@@ -171,11 +171,6 @@ export function backLabel(label: string, href: string | undefined): { label: str
 export function capFirst(text: string): string {
   return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
 }
-/** the whole line under an object's name: what is known, joined by « · » («8:30–12:30 · Alex · Sarah Mitchell») — never cut */
-export function visitHeadLine(parts: (string | undefined | null | false)[]): string {
-  return parts.filter(Boolean).join(" · ");
-}
-
 /**
  * DS §12.13.0 «Ширины» (#4015): an object's columns. `"aside"` — the summary (part 4, `HeadSummary`) stands in the right column
  * `layout.sidePanel` 360 and is not repeated on the left: only a desktop (≥ 1280), only a screen that gives a summary, never the

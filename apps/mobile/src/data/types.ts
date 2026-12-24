@@ -746,6 +746,15 @@ export interface EstimateBase {
   versionId: ID;
   rowVersion: number;
 }
+/** #5245: the client and the address of an estimate as this phone had them when its editor opened */
+export interface EstimateClientAt {
+  customerId: ID;
+  propertyId: ID;
+}
+/** …and, when that client was chosen on this phone and had not reached the server — the one the server knew */
+export interface EstimateClientOpened extends EstimateClientAt {
+  unsent?: EstimateClientAt;
+}
 
 export interface Estimate {
   id: ID;
@@ -755,6 +764,8 @@ export interface Estimate {
   /** #795 (cloud only): the version this phone last read or saved — a save carries it, the server refuses one made from an older
    *  version (row_version_conflict) instead of writing over it. None: made on this phone and never read back (no check) */
   serverVersion?: EstimateBase;
+  /** #5245: this phone's own (never sent, gone with a read): the client was changed here and waits — the one the server knows */
+  clientUnsent?: EstimateClientAt;
   /** who made it (server: estimates.created_by) — a tech sees his own estimate (estimates_select, #1138) */
   createdBy?: ID;
   /** direction of the business (docs/specs/11-trade.md): from the lead, else the client's latest, else the only one */
@@ -1223,6 +1234,8 @@ export interface ChangeOrder {
   declinedReason?: string;
   /** the invoice the change order made (a final paid in full) — the visit's payment goes into it */
   billedInvoiceId?: ID;
+  /** #5190: that invoice is the job's final it changed, not one of its own — told by the load: the phone holds no draft invoice */
+  billedFinal?: boolean;
   /** the server's row_version, from its last answer: sent with save / approve (spec 82 §4.4) */
   rowVersion?: number;
   /** made by this phone, its save still in the queue (the server's number not known yet) */
@@ -1426,6 +1439,8 @@ export interface DB {
   /** spec 82 §15 (#3867): the credit notes and their live credits — the office side only (absent in old data → []) */
   creditNotes?: CreditNote[];
   creditApplications?: CreditApplication[];
+  /** #5190: this person is not given every credit note (a tech none, a salesman his deals'): a minus without its note may still have one */
+  creditNotesPartial?: boolean;
   /** В1-5 (#1107): voided invoices — apart, so no sum, «к оплате», «собрано» or «Требует внимания» ever counts them;
    *  shown only as «Аннулирован» cards on the job's statement and the client's invoices (absent in old data → []) */
   voidInvoices?: Invoice[];

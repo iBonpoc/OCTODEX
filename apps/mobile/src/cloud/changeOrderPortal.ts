@@ -5,6 +5,7 @@
  * there (`demo-<id>`, store.changeOrderLink).
  */
 import type { ChangeOrder, DB } from "@/data/types";
+import { billedByFinal } from "@/features/changeOrder/payWay";
 import { docLanguageFor } from "@/data/people";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
@@ -50,6 +51,8 @@ export interface PortalJobTotalRaw {
   creditNotesCents: number;
   /** this change order's own invoice (Ф4/Ф5), its number */
   billedInvoiceNumber?: string;
+  /** #5190: it went to an invoice of its own (not the final), standing or voided since; absent — a server before that migration */
+  billedSeparately?: boolean;
   /** the company's day (YYYY-MM-DD): an invoice's «overdue» on an anonymous page is the company's, not the browser's */
   companyToday?: string;
 }
@@ -165,6 +168,7 @@ export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"
       invoices,
       creditNotesCents: whole(r.credit_notes_cents) ? r.credit_notes_cents : 0,
       billedInvoiceNumber: str(r.billed_invoice_number),
+      ...(typeof r.billed_separately === "boolean" ? { billedSeparately: r.billed_separately } : {}),
       ...(typeof r.company_today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.company_today) ? { companyToday: r.company_today } : {}),
     },
   };
@@ -265,6 +269,7 @@ function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): Portal
     })),
     creditNotesCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map((n) => n.amountCents)),
     ...(billed ? { billedInvoiceNumber: billed } : {}),
+    billedSeparately: co.status === "approved" && !!co.billedInvoiceId && !billedByFinal(db, co),
   };
 }
 

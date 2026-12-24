@@ -202,9 +202,10 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   );
 }
 
-export function SectionTitle({ title, right }: { title: string; right?: ReactNode }) {
+/** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`) */
+export function SectionTitle({ title, right, under }: { title: string; right?: ReactNode; under?: boolean }) {
   return (
-    <RowView style={{ justifyContent: "space-between", marginTop: space[3] }}>
+    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : space[3] }}>
       <T v="heading">{title}</T>
       {right}
     </RowView>
@@ -971,6 +972,7 @@ export function Screen({
         kicker={head?.kind === "root" || head?.kind === "object" ? head.kicker : undefined}
         kickerStatus={head?.kind === "object" ? head.kickerStatus : undefined}
         kickerOwner={head?.kind === "object" ? head.kickerOwner : undefined}
+        kickerPress={head?.kind === "object" ? head.kickerPress : undefined}
         titlePress={head?.kind === "root" ? head.titlePress : undefined}
         trailing={head?.kind === "root" ? head.trailing : undefined}
         sub={objHead?.sub}

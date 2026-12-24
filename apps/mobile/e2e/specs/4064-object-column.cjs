@@ -44,11 +44,10 @@ exports.run = async (h) => {
     h.expect(Math.abs(right(sum) - right(card)) <= 1, `${w}: the summary ends where the cards do (${right(sum)} vs ${right(card)})`);
     // DS §12.13.0 п.4 (#4020): the step pair is the whole width of the summary — «Принять оплату» ends at its right edge (never «by words»)
     const pb0 = await payBox();
-    // #4093 п.б: the round «PDF» stands at the row's end — the row (the pair and its circle) is the whole width
     const pdf0 = await box("invoice-pdf");
-    const rowEnd = pb0 ? Math.max(right(pb0), pdf0 ? right(pdf0) : 0) : null;
-    // 390 (#4692): the step is the bar's; the summary's one button is the PDF, the whole width
-    if (barOn) h.expect(pdf0 && Math.abs(right(pdf0) - right(sum)) <= 1, `${w}: the PDF button is the whole width (${pdf0 ? right(pdf0) : "none"} vs ${right(sum)})`);
+    const rowEnd = pb0 ? right(pb0) : null;
+    // 390 (#4692, #5105): the step is the bar's; «PDF» stands under the name, over the summary, at the column's right edge
+    if (barOn) h.expect(pdf0 && pdf0.y < sum.y && Math.abs(right(pdf0) - right(pb0)) <= 1, `${w}: «PDF» under the name ends at the column's edge, as the bar's step (${pdf0 ? right(pdf0) : "none"} vs ${pb0 ? right(pb0) : "none"})`);
     else h.expect(rowEnd !== null && Math.abs(rowEnd - right(sum)) <= 1, `${w}: the pair is the whole width (${rowEnd ?? "none"} vs ${right(sum)})`);
     if (!barOn) h.expect(sum.y > contact.y, `${w}: the summary stands under the person's row`);
     await h.shot("one-column");
