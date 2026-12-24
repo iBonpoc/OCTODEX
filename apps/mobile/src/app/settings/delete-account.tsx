@@ -127,7 +127,7 @@ export default function DeleteAccount() {
   });
 
   return (
-    <Screen form title={t("acct.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/settings"))}>
+    <Screen form title={t("acct.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/settings/profile"))}>
       {!account ? (
         <Card status="info">
           <View testID="acct-demo">

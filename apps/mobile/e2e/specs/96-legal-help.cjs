@@ -8,7 +8,7 @@
  * - a draft: «Черновик», «Редакция от …» (US date), sections, «the English text governs» (not in English); an unknown
  *   document — «Такого документа нет»;
  * - «Ещё» → «Помощь и поддержка»: the support email, «Написать в поддержку», «Сообщить о проблеме», no legal advice;
- * - «Мои настройки» → «О приложении»: both documents with their editions and help;
+ * - «Профиль и настройки» → «О приложении»: no documents and no help there (spec 87 §3);
  * - the demo is never sent to the consent gate (offline / no session — work is not blocked).
  */
 const path = (h) => new URL(h.page.url()).pathname;
@@ -83,14 +83,12 @@ exports.run = async (h) => {
   await h.shot("help");
 
   // «Мои настройки» → «О приложении»
-  await h.go("/settings");
+  // spec 87 §3 (#5230): the documents and help are in «Помощь и поддержка» only, not in «О приложении» of the profile
+  await h.go("/settings/profile");
   const about = vis("settings-about");
   await about.scrollIntoViewIfNeeded();
   const at = await about.innerText();
-  for (const s of ["Условия использования", "Политика конфиденциальности", "Помощь и поддержка", "Редакция от"]) h.expect(at.includes(s), `about: «${s}»`);
-  await about.getByRole("button", { name: "Помощь и поддержка" }).click();
-  await p.waitForTimeout(700);
-  h.expect(path(h) === "/help", "about → help");
+  for (const s of ["Условия использования", "Политика конфиденциальности", "Помощь и поддержка"]) h.expect(!at.includes(s), `about: no «${s}»`);
 
   // English: the documents without the translation note, the tick in English
   await p.evaluate(() => localStorage.setItem("octo.lang.v1", JSON.stringify("en")));

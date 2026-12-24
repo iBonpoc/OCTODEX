@@ -61,7 +61,6 @@ export const en: Dict = {
   "nav.expenses": "Expenses",
   "nav.team": "Team",
   "nav.companySettings": "Company settings",
-  "nav.mySettings": "App settings",
   "nav.menu": "Menu",
   "nav.create": "Create",
   // #1395: the short object in a list's header «＋ <object>» (DS §12.2)
@@ -3348,7 +3347,7 @@ export const en: Dict = {
   "ds.note.demoHint": "In the demo, above every screen: the data is made up and lives on this device only. A tap goes to sign-in.",
   "ds.hap.web": "The web has no haptics: the buttons below do nothing. Open this section on a phone.",
   "ds.hap.map": "Map of responses",
-  "ds.hap.mapHint": "Press — the phone answers. If you feel nothing: is «Haptics» on in the app settings, and haptics in the phone settings.",
+  "ds.hap.mapHint": "Press — the phone answers. If you feel nothing: is «Haptics» on in Profile and settings, and haptics in the phone settings.",
   "ds.hap.feel": "Feel it",
   "ds.hap.selection": "Selection",
   "ds.hap.light": "Light",
@@ -3768,7 +3767,7 @@ export const en: Dict = {
   // wave 7б-2 (docs/specs/03 §12): location consent and points
   "loc7b.title": "Location",
   "loc7b.noticeTitle": "Share your location during visits?",
-  "loc7b.notice": "Only while the app is open and your visit is under way (On the way and On site). The office sees how far you are from the address and when the last point came. Points are kept 30 days. Turn it off any time in My settings — the points are then deleted.",
+  "loc7b.notice": "Only while the app is open and your visit is under way (On the way and On site). The office sees how far you are from the address and when the last point came. Points are kept 30 days. Turn it off any time in Profile and settings — the points are then deleted.",
   "loc7b.agree": "I agree",
   "loc7b.notNow": "Not now",
   "loc7b.on": "Share during visits",
@@ -3928,7 +3927,8 @@ export const en: Dict = {
   "today2.ofLeads": "{n}% of leads",
   "today2.ofSent": "{n}% of sent",
   // fix.settings.* — profile split from app settings (spec 26)
-  "fix.settings.profile": "Profile & account",
+  // c5230 — «Профиль и настройки» one screen (spec 87 §3)
+  "c5230.profile.help": "Your profile and the app settings: name, account, your signature for contracts, theme, language and notifications. Pick what you need — it is saved at once, the name with its Save button. Terms, privacy and support email are in Help & support.",
   // fix.sign.* — the full-screen signature (spec 29)
   "fix.sign.expand": "Full screen",
   "fix.sign.done": "Done",
