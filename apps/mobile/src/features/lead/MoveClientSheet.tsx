@@ -55,11 +55,14 @@ export function MoveClientSheet({ l, visible, onClose }: { l: Lead; visible: boo
   const go = (href: string) => () => { close(); router.push(href as never); };
   const seen = estimates.find((e) => e.status !== "draft" || e.lastSentAt || e.sentAt) ?? estimates[0];
   const job = db.jobs.find((j) => estimates.some((e) => e.id === j.estimateId)) ?? db.jobs.find((j) => visits.some((v) => v.jobId === j.id));
+  const started = db.visits.find((v) => v.leadId === l.id && v.step !== "scheduled");
+  const other = estimates.find((e) => e.customerId !== l.customerId);
   const fix = (b: LeadMoveBlock) =>
-    (b === "lead_estimate_sent" || b === "lead_estimate_other_client") && seen ? { label: `Открыть ${seen.number ?? "смету"}`, onPress: go(`/estimate/${seen.id}`) }
+    b === "lead_estimate_other_client" && other ? { label: `Открыть ${other.number ?? "смету"}`, onPress: go(`/estimate/${other.id}`) }
+      : b === "lead_estimate_sent" && seen ? { label: `Открыть ${seen.number ?? "смету"}`, onPress: go(`/estimate/${seen.id}`) }
       : b === "lead_client_made_here" && from ? { label: "Открыть клиента", onPress: go(`/client/${from.id}`) }
         : b === "lead_has_job" && job ? { label: "Открыть работу", onPress: go(`/job/${job.id}`) }
-          : b === "lead_visit_started" && visits[0] ? { label: "Открыть выезд", onPress: go(`/visit/${visits[0].id}`) }
+          : b === "lead_visit_started" && started ? { label: "Открыть выезд", onPress: go(`/visit/${started.id}`) }
             : b === "lead_client_no_service" ? { label: "Выбрать другого", onPress: () => setTo(undefined) }
               : null;
   const place = target ? clientPropertyFor(db, target.id, l) : undefined;
@@ -82,18 +85,18 @@ export function MoveClientSheet({ l, visible, onClose }: { l: Lead; visible: boo
       <Sheet visible={visible && to !== undefined && !block} onClose={close} onBack={() => setTo(undefined)} title={to === null ? "Оставить без клиента?" : "Сменить клиента?"}>
         <View style={{ gap: space[4] }} testID="lead-move-confirm">
           {to !== null ? (
-            <ListGroup title="Новый клиент">
+            <ListGroup title={to === "new" ? "Новый клиент" : "Лид перейдёт к"}>
               <GroupRow testID="lead-move-to" lead={{ icon: "user" }} title={target?.name ?? l.name} subtitle={[target?.phone ?? l.phone, place ? joinAddress(place.address, place.city) : newAddress].filter(Boolean).join(" · ")}
-                extra={target?.status === "archived" ? t("leadMatch.willActive") : to === "new" ? "Карточка создаётся из лида. Позже её можно только объединить" : undefined} whole />
+                extra={target?.status === "archived" ? "Вернётся из архива" : to === "new" ? "Карточка создаётся из лида. Позже её можно только объединить" : undefined} whole />
             </ListGroup>
           ) : null}
           {goes ? (
-            <ListGroup title="Перейдёт вместе с лидом" note="Номера документов прежние. Прежняя ссылка на смету перестанет работать." testID="lead-move-goes">
+            <ListGroup title="Перейдёт вместе с лидом" note={estimates.length ? "Номер сметы прежний. Прежняя ссылка на неё перестанет работать." : undefined} testID="lead-move-goes">
               {estimates.map((e) => <GroupRow key={e.id} testID={`lead-move-est-${e.id}`} lead={{ icon: "estimate" }} title={`Смета ${e.number ?? ""}`} subtitle={money(e.totalCents)} extra={tax ? "Налог у клиентов разный — проверьте его в смете" : undefined} status={{ status: "neutral", label: t("st.draft") }} />)}
               {visits.map((v) => <GroupRow key={v.id} testID={`lead-move-visit-${v.id}`} lead={{ icon: "calendar" }} title={`${t("st.inspection")} ${day(v.start)}`} subtitle="Сообщите время новому клиенту" />)}
             </ListGroup>
           ) : null}
-          <T v="caption" tone="mut">{`${from?.name ?? "Прежний клиент"} остаётся в клиентах. Из карточки уйдут только номера, которые добавил этот лид.`}</T>
+          <T v="caption" tone="mut">{`${from?.name ?? "Прежний клиент"} остаётся в клиентах. Из карточки уйдут только номера и email, которые добавил этот лид.`}</T>
           <ButtonPair second={{ label: t("common.cancel"), variant: "secondary", onPress: close }}
             main={{ label: to === null ? "Оставить без клиента" : t("est.client.change"), testID: "lead-move-go", onPress: () => {
               const undo = store.moveLeadClient(l.id, to!); close();

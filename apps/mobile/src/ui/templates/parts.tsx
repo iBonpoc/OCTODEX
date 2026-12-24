@@ -95,7 +95,7 @@ export function MoreButton({ items, onMore, a11y, testID = "tpl-more" }: { items
       {long ? (
         <View testID={testID}>
           <HeaderButton icon="more" label={a11y ?? t("tpl.more")} onPress={() => setSheet(true)} />
-          <Sheet visible={sheet} onClose={() => setSheet(false)} title={a11y ?? t("tpl.more")} onExited={() => { const k = chosen.current; chosen.current = null; if (k) pick(k); }}>
+          <Sheet visible={sheet} onClose={() => setSheet(false)} title="Действия" onExited={() => { const k = chosen.current; chosen.current = null; if (k) pick(k); }}>
             <ActionList label={a11y ?? t("tpl.more")} items={items.map((i) => ({ key: i.key, title: i.label, icon: i.icon, danger: i.destructive, group: i.destructive ? 1 : 0, onPress: () => { chosen.current = i.key; } }))} testID="menu-items" />
           </Sheet>
         </View>
