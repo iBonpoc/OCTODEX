@@ -1246,6 +1246,11 @@ export interface ChangeOrder {
   rowVersion?: number;
   /** made by this phone, its save still in the queue (the server's number not known yet) */
   local?: boolean;
+  /** #5146: the server gave it without the prices of the lines and its tax (a technician): they are then NOT $0 — never shown,
+   *  counted or sent; the change order is not edited here. The whole sum is still there while the client can sign it (#3744) */
+  priceHidden?: true;
+  /** with priceHidden: the whole sum is not given either (signed, declined, nothing to sign) — `amountCents` is NOT $0 */
+  amountHidden?: true;
 }
 
 /** One payment = one receipt (number RCT-… assigned by the server; locally in demo). */

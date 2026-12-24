@@ -49,6 +49,37 @@ exports.run = async (h) => {
   await p.getByText(/Офис не добавил позиций в эту работу/).locator("visible=true").first().waitFor({ timeout: 8000 });
   await h.seed("octo.db.v5", db0);
 
+  // PR 3: change orders as the server gives them to a technician — no price of a line; the sum only while the client can sign it
+  const cos = JSON.parse(JSON.stringify(db0));
+  const co = (id, seq, more) => ({ id, jobId: "j2", seq, number: `CO-010${seq}`, reason: `Extra outlets ${seq}`, lines: [{ id: "a", name: "Outlet install", quantity: "2", unit: "ea", unitPriceCents: 0 }], amountCents: 0, taxCents: 0, rowVersion: 1, priceHidden: true, ...more });
+  cos.db.changeOrders = [...cos.db.changeOrders, co("co-5360-a", 1, { status: "draft", amountCents: 10800 }),
+    co("co-5360-b", 2, { status: "approved", approvalMethod: "on_site", approvedAt: new Date().toISOString(), amountHidden: true })];
+  cos.db.visits.find((v) => v.id === "v2").step = "signed";
+  await h.seed("octo.db.v5", cos);
+  await h.go("/job/j2");
+  const rows = await text("job-ov-co-rows");
+  h.expect(rows.includes("CO-0101") && rows.includes("CO-0102") && !rows.includes("$"), `the tech: both change orders, no sum (${rows})`);
+  await h.go("/visit/v2");
+  h.expect(/\$[1-9]/.test(await text("visit-amount-due")), "the tech: a hidden sum of a change order — the visit still takes its money");
+  await h.go("/change-order/co-5360-b");
+  const signedOne = await text("co-screen");
+  h.expect(signedOne.includes("Outlet install") && !signedOne.includes("$"), "the tech: a signed one — what and how much of it, no sum");
+  h.expect((await p.getByTestId("co-main").locator("visible=true").count()) === 0, "the tech: nothing to sign on it");
+  await h.go("/change-order/co-5360-a");
+  h.expect(!(await text("co-screen")).includes("$"), "the tech: a draft — no sum on the card");
+  await h.shot("change-order");
+  await tid("co-main").click();
+  h.expect(/\+\$108\.00/.test(await text("co-sign")), "#3744: at the signature the client sees the sum");
+  await h.shot("change-order-sign");
+  // the office's screen before its first reload: no «$0.00» for what did not come
+  await h.seed("octo.role.v1", "director");
+  await h.go("/change-order/co-5360-b");
+  h.expect(!(await text("co-screen")).includes("$"), "the office with a change order not reloaded yet: no «$0.00»");
+  await h.go("/job/j2");
+  h.expect(!/\$0\b/.test(await text("job-ov-co-rows")), "…nor in the job's list");
+  await h.seed("octo.role.v1", "tech");
+  await h.seed("octo.db.v5", db0);
+
   await h.go("/catalog");
   await seen("catalog-list");
   h.expect(!(await tid("catalog-list").innerText()).includes("$"), "the tech: no price in the price list");

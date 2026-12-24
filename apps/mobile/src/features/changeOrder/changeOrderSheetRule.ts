@@ -147,12 +147,15 @@ export function cardSteps(a: {
   role: Role;
   canWrite: boolean;
   showMoney: boolean;
+  /** #5146: the sum did not come to this phone — nobody agrees to it or signs it here (#3744: the client sees what they sign) */
+  sumUnknown?: boolean;
 }): { main: CardStep | null; more: CardStep[] } {
   const office = a.role === "director" || a.role === "dispatcher";
   const open = a.status === "draft" || a.status === "sent";
-  const signLater = a.status === "approved" && a.approvalMethod === "manual" && !a.signed;
+  const known = !a.sumUnknown;
+  const signLater = known && a.status === "approved" && a.approvalMethod === "manual" && !a.signed;
   const main: CardStep | null =
-    open && a.canWrite
+    open && a.canWrite && known
       ? a.status === "sent" && office
         ? "agree"
         : "sign"
@@ -166,8 +169,8 @@ export function cardSteps(a: {
   if (a.canWrite && a.status === "draft") more.push("send");
   // the link shows the sums: not for who sees none (the tech, spec 82 §7; the lead's word on #3793 M6)
   if (a.canWrite && a.showMoney && a.status === "sent") more.push("link");
-  if (open && a.canWrite && main !== "agree") more.push("agree");
-  if (main !== "sign" && ((open && a.canWrite) || signLater)) more.push("sign");
+  if (open && a.canWrite && known && main !== "agree") more.push("agree");
+  if (main !== "sign" && ((open && a.canWrite && known) || signLater)) more.push("sign");
   if (office && a.canWrite && a.status === "sent") more.push("decline", "revoke");
   if (a.canWrite && a.status === "draft") more.push("delete");
   return { main, more };

@@ -57,7 +57,8 @@ export default function ChangeOrderScreen() {
       </Screen>
     );
   // another person's deal of a salesman: its sums are not real (#4986)
-  const showMoney = seesJobMoney(db, store.role, job.id);
+  // (#5146: or its prices did not come — a person made office before the first reload)
+  const showMoney = seesJobMoney(db, store.role, job.id) && !co.priceHidden;
   const v = CHANGE_ORDER_VIEW[co.status];
   const title = t("chg.row", { n: co.seq ?? 1 });
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
@@ -87,7 +88,7 @@ export default function ChangeOrderScreen() {
     back();
   };
   // the steps by the status and the role — the rule is cardSteps (test/changeOrderSheet.test.ts)
-  const steps = cardSteps({ status: co.status, approvalMethod: co.approvalMethod, signed: !!coSignedVia(co), role: store.role, canWrite: canWriteChangeOrder(db, store.role, job.id), showMoney });
+  const steps = cardSteps({ status: co.status, approvalMethod: co.approvalMethod, signed: !!coSignedVia(co), role: store.role, canWrite: canWriteChangeOrder(db, store.role, job.id), showMoney, sumUnknown: co.amountHidden });
   const STEP: Record<CardStep, { label: string; icon: IconKey; destructive?: true }> = {
     sign: { label: t("chg.way.onSite"), icon: "signature" },
     agree: { label: t("chg.way.manual"), icon: "userCheck" },
