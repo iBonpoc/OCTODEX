@@ -6,7 +6,7 @@ const { objSection } = require("../objectScreen.cjs");
  *   «дублируется слово клиент»); no number — no line;
  * - the documents, вариант B (founder 09.12.2026, #3892, #3975): big — what it is about, the kind and number over it: the estimate
  *   «EST-…» over the work's title, the invoice «Счёт · INV-…» over the client, the visit «Выезд N из M» over the job's name;
- *   the extra work «Доп. работы №N · CO-…» over its reason;
+ *   the extra work «Изменение заказа №N · CO-…» over its reason;
  * - the line goes with the parent's word as the page goes up (folded — not seen).
  */
 exports.run = async (h) => {
@@ -69,13 +69,13 @@ exports.run = async (h) => {
   h.expect(/^Выезд 1 из 2/.test(await line()), `the visit: «Выезд 1 из 2» over it (${await line()})`);
   h.expect(!/Выезд/.test(await name()), `the visit: the job big, the kind not twice (${await name()})`);
   await h.shot("visit");
-  // the extra work (#3975, руководитель смены 26 — one rule for every document): its reason big, «Доп. работы №1 · CO-…» over it
+  // the extra work (#3975, руководитель смены 26 — one rule for every document): its reason big, «Изменение заказа №1 · CO-…» over it
   const co = (await h.db()).changeOrders.find((x) => x.id === "co-demo-1");
   await open("/change-order/co-demo-1", "co-screen");
-  const coWord = `Доп. работы №${co.seq ?? 1}`;
+  const coWord = `Изменение заказа №${co.seq ?? 1}`;
   if (co.reason?.trim()) {
     h.expect((await line()) === [coWord, co.number].filter(Boolean).join(" · "), `the extra work: «${coWord} · ${co.number}» over it (${await line()})`);
-    h.expect(!/Доп\. работы/.test(await name()), `the extra work: its reason big (${await name()})`);
+    h.expect(!/Изменение заказа/.test(await name()), `the extra work: its reason big (${await name()})`);
   } else h.expect((await name()).startsWith(coWord), `the extra work without a reason: «${coWord}» big (${await name()})`);
   await h.shot("co");
   // the credit note and the receipt: the client big, «Переплата · CN-…» / «Квитанция · RCT-…» over it

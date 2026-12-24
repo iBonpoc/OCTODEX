@@ -36,10 +36,10 @@ describe("unit:coNewInvoice — the note «Новый счёт $X уйдёт к�
 
 describe("unit:coNewInvoice — the title in the client's language (the server's words)", () => {
   it("«Доп. работы №N к смете EST-…», not «CO-0001»", () => {
-    expect(coInvoiceTitle("ru", 1, "EST-0007")).toBe("Доп. работы №1 к смете EST-0007");
-    expect(coInvoiceTitle("en", 2, "EST-0007")).toBe("Extra work #2 to estimate EST-0007");
-    expect(coInvoiceTitle("es", 1, "EST-0007")).toBe("Trabajo adicional n.º 1 del presupuesto EST-0007");
-    expect(coInvoiceTitle("en", 1)).toBe("Extra work #1");
+    expect(coInvoiceTitle("ru", 1, "EST-0007")).toBe("Изменение заказа №1 к смете EST-0007");
+    expect(coInvoiceTitle("en", 2, "EST-0007")).toBe("Change order #2 to estimate EST-0007");
+    expect(coInvoiceTitle("es", 1, "EST-0007")).toBe("Orden de cambio n.º 1 del presupuesto EST-0007");
+    expect(coInvoiceTitle("en", 1)).toBe("Change order #1");
   });
 });
 
