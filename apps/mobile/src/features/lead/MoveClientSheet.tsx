@@ -14,6 +14,7 @@ import { clientMatch, clientPropertyFor } from "@/features/leads";
 import { REJECT_REASONS } from "@/data/outboxRejected";
 import { matchSigns } from "./matchQuestion";
 import { useI18n } from "@/i18n";
+import { Button } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet, useToast } from "@/ui/overlays";
 import { ButtonPair } from "@/ui/pairs";
@@ -79,7 +80,7 @@ export function MoveClientSheet({ l, visible, onClose }: { l: Lead; visible: boo
       <Sheet visible={visible && !!block} onClose={close} title="Клиента сменить нельзя">
         <View style={{ gap: space[4] }} testID="lead-move-stop">
           <T v="body">{block ? t(REJECT_REASONS[block]) : ""}</T>
-          <ButtonPair main={solution ?? { label: "Понятно", onPress: close }} second={solution ? { label: "Закрыть", variant: "secondary", onPress: close } : null} />
+          <Button {...(solution ?? { label: "Понятно", onPress: close })} full />
         </View>
       </Sheet>
       <Sheet visible={visible && to !== undefined && !block} onClose={close} onBack={() => setTo(undefined)} title={to === null ? "Оставить без клиента?" : "Сменить клиента?"}>

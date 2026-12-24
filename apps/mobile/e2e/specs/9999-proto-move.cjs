@@ -23,7 +23,7 @@ exports.run = async (h) => {
   const calm = () => p.waitForTimeout(700);
   await seed({});
   await h.shot("1-card"); // as is
-  await p.getByTestId("lead-screen-more").or(p.getByTestId("lead-more")).locator("visible=true").first().click({ timeout: 5000 }).catch(() => {}); await calm(); await h.shot("2-menu");
+  await p.getByTestId("lead-screen-more").or(p.getByTestId("lead-more")).locator("visible=true").first().click({ timeout: 5000 }).catch(() => {}); await calm(); await h.shot(process.env.ASIS ? "0-asis" : "2-menu"); if (process.env.ASIS) return;
   if (process.env.ASIS) return;
   await p.keyboard.press("Escape"); await calm();
   await objMore(p, "lead-screen", "menu-items-moveClient"); await calm(); await h.shot("3-pick");
