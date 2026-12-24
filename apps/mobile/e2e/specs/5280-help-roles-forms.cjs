@@ -16,7 +16,7 @@ exports.run = async (h) => {
 
   await h.go("/jobs");
   await openHelp();
-  await h.sheet().getByText(/расходы и прибыль/).waitFor({ timeout: 5000 });
+  await h.sheet().getByText(/деньги по работе/).waitFor({ timeout: 5000 });
   await closeHelp();
 
   const forms = [

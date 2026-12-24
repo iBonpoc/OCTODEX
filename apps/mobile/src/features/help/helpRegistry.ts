@@ -7,7 +7,10 @@
  * Секции (заголовки групп) — отдельным шагом (#890 PR-3).
  */
 import type { Href } from "expo-router";
+import type { Role } from "@/data/types";
+import { canSeeInvoiceList } from "@/features/moneyLists";
 import type { DictKey } from "@/i18n/ru";
+import { canOpen } from "@/nav/roles";
 
 export interface HelpEntry {
   /** ключ i18n с текстом «?» (что это · для чего · что делать, DS Б7) */
@@ -72,7 +75,7 @@ export const HELP = {
   changeOrder: { body: "c5280.changeOrder", tech: "c5280.tech.changeOrder", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   expenseNew: { body: "c5280.expenseNew", tech: "c5280.tech.expenseNew", to: { href: "/money", label: "helpscr.to.expenses" } },
   receipt: { body: "c5280.receipt", tech: "c5280.tech.receipt", to: { href: "/payments", label: "helpscr.to.payments" } },
-  messageThread: { body: "c5280.messageThread", to: { href: "/calls", label: "helpscr.to.calls" } },
+  messageThread: { body: "c5280.messageThread", to: { href: "/messages", label: "helpscr.to.messages" } },
 } as const satisfies Record<string, HelpEntry>;
 
 export type HelpId = keyof typeof HELP;
@@ -87,6 +90,9 @@ export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record
   // the link goes only to a screen this role may open (a technician is never sent to «нет доступа»)
   return e.to && canOpen(String(e.to.href)) ? { body, to: { href: e.to.href, label: t(e.to.label) } } : body;
 }
+
+/** куда роль может перейти из «?»: маршрут открыт И на экране не «Нет доступа» (список счетов мастеру закрыт самим экраном) */
+export const canReach = (role: Role, href: string) => canOpen(role, href) && !(href === "/invoice" && !canSeeInvoiceList(role));
 
 /** Маршрут (файл в src/app) → его «?». `ids` — записи реестра, `at` — файлы, где стоит `useHelp(...)` (по умолчанию сам файл маршрута). */
 export type ScreenHelpRule =

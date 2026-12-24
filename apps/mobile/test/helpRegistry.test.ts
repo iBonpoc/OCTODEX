@@ -7,7 +7,7 @@ import { canOpen } from "../src/nav/roles";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HELP, HELP_LEGACY, HELP_TODO, SCREEN_HELP, resolveHelp, type HelpId } from "../src/features/help/helpRegistry";
+import { HELP, HELP_LEGACY, HELP_TODO, SCREEN_HELP, canReach, resolveHelp, type HelpId } from "../src/features/help/helpRegistry";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
 import { ru } from "../src/i18n/ru";
@@ -201,7 +201,7 @@ describe("«?» по роли (#5280): мастеру не обещают тог
     es: /ganancia|beneficio|gasto|importe|monto|margen|precio|dinero|costo/i,
   };
   // свой расход мастер вводит и видит сам: слово «расход» и его сумма там законны
-  const OWN: Record<string, RegExp> = { expense: /расход|сумм|expense|amount|gasto|importe|monto/gi, expenseNew: /расход|сумм|expense|amount|gasto|importe|monto/gi };
+  const OWN: Record<string, RegExp> = { expense: /расход|сумм|expense|amount|gasto|importe|monto/gi, expenseNew: /расход|сумм|expense|amount|gasto|importe|monto/gi, job: /расход по чеку|receipt expenses?|gastos con recibo|«Деньги»|“Money”|«Dinero»/gi }; // названия вкладки и кнопки
   // «?» экранов, куда мастер не попадает: закрытый маршрут — из routeRoles; остальное названо поимённо
   const closedByScreen: HelpId[] = [
     "moneyInvoices", // /invoice показывает мастеру «Нет доступа» (canSeeInvoiceList)
@@ -230,6 +230,15 @@ describe("«?» по роли (#5280): мастеру не обещают тог
       if (hit) bad.push(`${id}: «${hit[0]}»`);
     }
     expect(bad).toEqual([]);
+  });
+
+  it("ссылка «?» не ведёт мастера на «Нет доступа» (список счетов), офису — ведёт", () => {
+    const t = ((k: string) => (ru as Record<string, string>)[k]) as never;
+    for (const id of open) {
+      const out = resolveHelp(id, t, HELP, (h) => canReach("tech", h), true);
+      if (typeof out !== "string") expect(String(out.to.href), id).not.toBe("/invoice");
+    }
+    expect(typeof resolveHelp("moneyEstimates", t, HELP, (h) => canReach("director", h))).toBe("object");
   });
 
   it("офису — прежний полный текст, мастеру — свой", () => {
