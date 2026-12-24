@@ -1405,7 +1405,7 @@ export function Screen({
                   its own provider, not one around all children — the sticky tabs stay child 1 (stickyHeaderIndices) */}
               {tabs ? (
                 <ScrollLockCtx.Provider value={setScrollLocked}>
-                  <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: hold.on ? winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff : undefined }]}>{below}</View>
+                  <View style={[column, { gap: space[3], paddingTop: rhythm.blockGap - space[2], minHeight: hold.on ? winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff : undefined }]}>{below}</View>
                 </ScrollLockCtx.Provider>
               ) : null}
             </Animated.ScrollView>
