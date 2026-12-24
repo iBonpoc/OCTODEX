@@ -63,7 +63,7 @@ describe("unit:portalJobTotal", () => {
     expect(b.rows.map((r) => [r.label, r.cents])).toEqual(a.rows.map((r) => [r.label, r.cents]));
     // #5093: the credit applied ($50.00, another job's) has its own figure and is not left to pay
     const sum = b.rows.at(-1)!.cents;
-    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false, next: false });
+    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, movedCents: -5000, openCents: 0 } });
     // and the PDF's model on the whole data says the same — rows, payments, how (code review)
     const pdf = changeOrderJobTotal(db, sent, en)!;
     expect(b.rows.map((r) => [r.kind, r.label, r.cents])).toEqual(pdf.rows.map((r) => [r.kind, r.label, r.cents]));

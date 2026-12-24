@@ -124,6 +124,33 @@ export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, ex
   return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: sumCents([extra.noteCents, -extra.appliedCents]) };
 }
 
+/** what became of the job's credit (`moneyBack`): given back to the client (done or on its way), put on an invoice outside the job's sum (> 0)
+ *  or come from another job's note (< 0), still to give back */
+export type MoneyBack = { returnedCents: number; movedCents: number; openCents: number };
+
+/**
+ * #5161: the job's credit by what became of it: the sum − paid + returned + moved = left to pay − left to give back. A note put on this job's own
+ * invoice is on both sides and says nothing. null — the notes do not explain the figures (money above the sum with no note yet, a client
+ * page that knows only their total): the caller then keeps the one neutral line (`creditWord`), never a guessed word.
+ */
+export function moneyBack(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, extra: MissingCredit = missingCredit(d, job)): MoneyBack | null {
+  const notes = (d.creditNotes ?? []).filter((n) => n.jobId === job.id);
+  const own = contractInvoices(d, job.id).filter((i) => i.status !== "void");
+  const onOwn = sumCents(own.map((i) => Math.min(i.creditedCents ?? 0, i.paidCents, i.totalCents)));
+  const returnedCents = sumCents(notes.map((n) => n.refundedCents));
+  const movedCents = sumCents([...notes.map((n) => n.appliedCents), -onOwn]);
+  const openCents = sumCents([...notes.map((n) => sumCents([n.amountCents, -n.refundedCents, -n.appliedCents])), extra.noteCents, -extra.appliedCents]);
+  return sumCents([returnedCents, movedCents, openCents]) === -jobMoney(d, job, extra).credit ? { returnedCents, movedCents, openCents } : null;
+}
+
+/** the lines of what is already done with the credit, in the reader's words; what is still to give back is the caller's last line */
+export function backRows(b: MoneyBack, reader: "client" | "office"): { word: DictKey; cents: number }[] {
+  return [
+    ...(b.returnedCents > 0 ? [{ word: `c5161.back.${reader}` as DictKey, cents: b.returnedCents }] : []),
+    ...(b.movedCents !== 0 ? [{ word: (b.movedCents > 0 ? "c5161.movedOut" : "c5161.movedIn") as DictKey, cents: Math.abs(b.movedCents) }] : []),
+  ];
+}
+
 /**
  * The credit's word: one in Russian, whatever became of the money — «Переплата клиента», to the client «Ваша переплата» (founder, 23.12:
  * «кредит» reads as a loan). The figures know only a balance; whether it waits, went back or was put on an invoice is said by the credit

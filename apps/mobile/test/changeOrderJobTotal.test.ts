@@ -35,7 +35,7 @@ describe("unit:changeOrderJobTotal", () => {
     // the card: no number under «this one» — the header says it
     expect(v.rows[1]!.number).toBeUndefined();
     expect(v.rows[2]!.name).toBe("Новая цена");
-    expect(v.pay).toEqual({ paidCents: 0, creditCents: 0, leftCents: job.amountCents, creditDueCents: 0, earlierCredit: false, next: false });
+    expect(v.pay).toEqual({ paidCents: 0, creditCents: 0, leftCents: job.amountCents, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, movedCents: 0, openCents: 0 } });
     expect(v.pending).toBe(false);
   });
   it("a draft after it: the approved one before it, then this one; «если согласуют» to the office, «если согласуете» to the client", () => {
@@ -60,19 +60,19 @@ describe("unit:changeOrderJobTotal", () => {
   });
   it("how the difference is paid: the office reads «credit to the client», the client «в вашу пользу»; waiting — «если согласуют»", () => {
     const credit = { kind: "credit" as const, minus: true, pending: false, number: "CN-0002" };
-    expect(payWayText(credit, ru, "CN-0002", "office")).toBe("Разница учитывается как переплата клиента (CN-0002)");
-    expect(payWayText(credit, ru, "CN-0002")).toBe("Разница учитывается как ваша переплата (CN-0002)");
+    expect(payWayText(credit, ru, "CN-0002", "office")).toBe("Разница учитывается к возврату клиенту (CN-0002)");
+    expect(payWayText(credit, ru, "CN-0002")).toBe("Разница учитывается к возврату вам (CN-0002)");
     expect(payWayText({ kind: "final", minus: false, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница будет учтена в финальном счёте INV-0010");
     expect(payWayText({ kind: "final", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice");
-    expect(payWayText({ kind: "finalCredit", minus: true, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница будет учтена вычетом из финального счёта INV-0010, остальное — как переплата клиента");
-    expect(payWayText({ kind: "finalCredit", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice, the rest as credit to the client");
+    expect(payWayText({ kind: "finalCredit", minus: true, pending: true, number: "INV-0010" }, ru, "INV-0010", "office")).toBe("Если согласуют, разница будет учтена вычетом из финального счёта INV-0010, остальное — к возврату клиенту");
+    expect(payWayText({ kind: "finalCredit", minus: true, pending: false }, en, "", "office")).toBe("How the difference is paid: taken off the final invoice, the rest as a refund to the client");
   });
   const inv = (o: Partial<DB["invoices"][number]>) => ({ customerId: "c4", jobId: "j4", dueDate: "2099-12-30", paidCents: 0, ...o }) as DB["invoices"][number];
   it("paid in part: paid — money only (a credit memo applied is not money paid, #3867), the credit of another job pays too (#5093): left = the new total − paid − credit", () => {
     const { db, job, draft } = world();
     db.invoices = [inv({ id: "d", kind: "deposit", number: "INV-0001", totalCents: 50000, paidCents: 50000, creditedCents: 10000 })];
     const v = changeOrderJobTotal(db, draft, ru, "office")!;
-    expect(v.pay).toEqual({ paidCents: 40000, creditCents: 10000, leftCents: job.amountCents + 9000 - 50000, creditDueCents: 0, earlierCredit: false, next: false });
+    expect(v.pay).toEqual({ paidCents: 40000, creditCents: 10000, leftCents: job.amountCents + 9000 - 50000, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, movedCents: -10000, openCents: 0 } });
   });
   it("paid more than the new total (a minus after the money came): what is due to the client", () => {
     const { db, job, draft } = world();
@@ -82,8 +82,8 @@ describe("unit:changeOrderJobTotal", () => {
   });
   it("#5093: «за эти доп. работы» only when earlier change orders of the job have credit notes too — else the plain words", () => {
     const pay = (earlierCredit: boolean) => ({ earlierCredit });
-    expect(ru(creditDueKey({ pending: false, pay: pay(false) }, "office"))).toBe("Клиенту причитается");
-    expect(ru(creditDueKey({ pending: true, pay: pay(false) }, "client"))).toBe("Вам будет причитаться, если согласуете");
+    expect(ru(creditDueKey({ pending: false, pay: pay(false) }, "office"))).toBe("Осталось вернуть");
+    expect(ru(creditDueKey({ pending: true, pay: pay(false) }, "client"))).toBe("Останется вернуть вам, если согласуете");
     expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Клиенту за изменение, если согласуют");
     expect(ru(creditDueKey({ pending: false, pay: pay(true) }, "client"))).toBe("Вам причитается за это изменение");
   });

@@ -19,7 +19,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { creditDueKey, creditRows, creditThen, payWayText, showsPay } from "./jobTotal";
+import { creditThen, payRows, payWayText, showsPay } from "./jobTotal";
 import { creditText } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -211,28 +211,15 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                   <T v="body" style={{ flex: 1 }}>{t("chg.p.paid")}</T>
                   <T v="body" tabular>{money(jobTotal.pay.paidCents)}</T>
                 </RowView>
-                {/* #5093: total − paid − credit = left, on the client's page too */}
-                {creditRows(jobTotal, "client").map((x) => (
-                  <View key={x.word} testID="cop-job-credited">
+                {/* #5093, #5161: what became of the credit, then what is left; its credit memo's card below says the same sum owed — not twice */}
+                {payRows(jobTotal, "client", money, memoBelow).map((x) => (
+                  <View key={x.word} testID={x.key === "credit" ? "cop-job-credited" : x.key === "due" ? "cop-job-due" : "cop-job-left"}>
                     <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                      <T v="body" style={{ flex: 1 }}>{t(x.word)}</T>
-                      <T v="body" tabular>{creditText(x.cents, money)}</T>
+                      <T v="body" w={x.key === "credit" ? undefined : "semibold"} style={{ flex: 1 }}>{t(x.word)}</T>
+                      <T v="body" w={x.key === "credit" ? undefined : "semibold"} tabular>{x.text}</T>
                     </RowView>
                   </View>
                 ))}
-                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                  <T v="body" w="semibold" style={{ flex: 1 }}>{t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}</T>
-                  <T v="body" w="semibold" tabular>{money(jobTotal.pay.leftCents)}</T>
-                </RowView>
-                {/* its credit memo's card below says the same sum — not twice */}
-                {jobTotal.pay.creditDueCents > 0 && !memoBelow ? (
-                  <View testID="cop-job-due">
-                    <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                      <T v="body" w="semibold" style={{ flex: 1 }}>{t(creditDueKey(jobTotal, "client"))}</T>
-                      <T v="body" w="semibold" tabular>{money(jobTotal.pay.creditDueCents)}</T>
-                    </RowView>
-                  </View>
-                ) : null}
               </View>
             ) : null}
           </Card>
