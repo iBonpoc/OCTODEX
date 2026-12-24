@@ -14,7 +14,7 @@ import { useStore } from "@/data/store";
 import type { PaymentTerms, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
-import { applyTaxUndo, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, newSupplier, PAYMENT_TERMS, readSupplierTax } from "@/features/suppliers";
+import { applyTaxUndo, createdSupplier, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, newSupplier, PAYMENT_TERMS, readSupplierTax } from "@/features/suppliers";
 import { FieldRow } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
 import { CostHistory } from "@/features/SupplierParts";
@@ -84,6 +84,7 @@ export default function SupplierScreen() {
     const undoSave = store.saveSupplier(found ? { ...s, taxBps: found.taxBps } : s);
     const undoRate = rateChanged ? store.setSupplierTax(s.id, s.taxBps) : undefined;
     undoRef.current = undoRate ? store.undoTogether([undoSave, undoRate]) : undoSave;
+    if (!found) createdSupplier.set(s.id);
     toast.show(t("sup.saved", { name: s.name.trim() }), undoRef.current);
     opened.current = JSON.stringify([s, taxText]);
     // the tax changed and some of its items count with another one: ask before changing their prices
