@@ -35,7 +35,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
+import { contractStarted, contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -338,6 +338,7 @@ export default function JobScreen() {
     visitToday: todayVisit,
     payableCents: payTo ? payCents : 0,
     unbilled: restShown,
+    invoiced: contractStarted(db, j.id),
     foreign,
   });
   const todayV = todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined;
@@ -424,7 +425,7 @@ export default function JobScreen() {
     ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
     ...(next && todayVisit?.id === next.id && next.step === "scheduled" && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
     // the rest is billed from here when «Принять оплату» (the template: a balance first) is the main step — no dead end
-    ...(restShown && step?.main.testID !== "job-next-rest" ? [{ key: "invoiceRest", label: t("w2b.job.rest"), icon: "invoice" as const, testID: "job-act-rest" }] : []),
+    ...(restShown && step?.main.testID !== "job-next-rest" ? [{ key: "invoiceRest", label: t(contractStarted(db, j.id) ? "w2b.job.rest" : "card.main.create_invoice"), icon: "invoice" as const, testID: "job-act-rest" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)

@@ -7167,7 +7167,7 @@ export const ru = {
   "card.main.start": "Начать",
   "card.main.finish_visit": "Завершить выезд",
   "card.main.mark_done": "Работа выполнена",
-  "card.main.create_invoice": "Выставить остаток",
+  "card.main.create_invoice": "Выставить счёт",
   "card.main.new_estimate": "Новая смета",
   "card.main.restore": "Восстановить",
   "card.hint.leadWaiting": "Ждёт {m}",

@@ -12,14 +12,14 @@ import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { isAssigned, isOpenVisit } from "@/features/schedule";
-import { contractInvoices, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
+import { contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 import { creditLeft } from "@/features/payments/creditNote";
 
 export type NextStep =
   | { kind: "pay"; invoice: Invoice; owesCents: number; href: string }
-  | { kind: "bill"; estimate: Estimate; job: Job; toInvoiceCents: number; href: string }
+  | { kind: "bill"; estimate: Estimate; job: Job; toInvoiceCents: number; /** #5305: `contractStarted` */ invoiced: boolean; href: string }
   | { kind: "send"; estimate: Estimate; href: string }
   | { kind: "estimate"; href: string };
 
@@ -70,7 +70,7 @@ export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, n
       const job = jobs.find((j) => j.estimateId === estimate.id && !j.cancelledAt);
       if (!job || job.amountCents <= 0) continue;
       const toInvoiceCents = jobStatement(job, invoices, creditNotes).toInvoice;
-      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, href: `/job/${job.id}?tab=money` };
+      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, invoiced: contractStarted({ invoices }, job.id), href: `/job/${job.id}?tab=money` };
     }
   }
 

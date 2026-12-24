@@ -7166,7 +7166,7 @@ export const en: Dict = {
   "card.main.start": "Start",
   "card.main.finish_visit": "Finish visit",
   "card.main.mark_done": "Mark done",
-  "card.main.create_invoice": "Bill the balance",
+  "card.main.create_invoice": "Create invoice",
   "card.main.new_estimate": "New estimate",
   "card.main.restore": "Restore",
   "card.hint.leadWaiting": "Waiting {m}",
