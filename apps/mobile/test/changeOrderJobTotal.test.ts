@@ -84,7 +84,7 @@ describe("unit:changeOrderJobTotal", () => {
     const pay = (earlierCredit: boolean) => ({ earlierCredit });
     expect(ru(creditDueKey({ pending: false, pay: pay(false) }, "office"))).toBe("Клиенту причитается");
     expect(ru(creditDueKey({ pending: true, pay: pay(false) }, "client"))).toBe("Вам будет причитаться, если согласуете");
-    expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Причитается за это изменение заказа, если согласуют");
-    expect(ru(creditDueKey({ pending: false, pay: pay(true) }, "client"))).toBe("Вам причитается за это изменение заказа");
+    expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Причитается за это изменение, если согласуют");
+    expect(ru(creditDueKey({ pending: false, pay: pay(true) }, "client"))).toBe("Вам причитается за это изменение");
   });
 });

@@ -373,7 +373,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
             p.kind === "base" ? (
               <GroupRow key="base" testID="invoice-part-base" lead={{ icon: "estimate" }} title={p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")} value={money(p.cents)} />
             ) : (
-              <GroupRow key={p.id} testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
+              <GroupRow key={p.id} wrap testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
             ),
           )}
         </ListGroup>

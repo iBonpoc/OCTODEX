@@ -115,7 +115,7 @@ exports.run = async (h) => {
   has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit issued +$500.00", "Credit if you approve +$100.00", "Left to pay, if approved $0.00", "Credit due to you for this change order, if approved $100.00"], "waiting, the client's page");
   await h.shot("waiting-page");
   await h.go("/change-order/co-5093-w");
-  has(await flat("co-job-credit"), ["Причитается за это изменение заказа, если согласуют", "$100.00"], "waiting, the office's card");
+  has(await flat("co-job-credit"), ["Причитается за это изменение, если согласуют", "$100.00"], "waiting, the office's card");
   await whole("co-job-credit", "waiting, the office's card");
   await h.go("/job/j1");
   const head = await flat("job-now");
