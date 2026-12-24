@@ -61,7 +61,7 @@ describe("a «one of» group's words", () => {
 
 describe("«необязательно» does not come back", () => {
   // the client's own choice of an add-on in an estimate is not a form field
-  const ADDONS = new Set(["est.optional", "portal.addons", "b1.optional", "px3.est.optional", "est.pdf.notIncluded", "ue.addonChip"]);
+  const ADDONS = new Set(["est.optional", "portal.addons", "b1.optionalIncluded", "px3.est.optional", "est.pdf.notIncluded", "ue.addonChip"]);
   for (const [lang, dict] of [["ru", ru], ["en", en], ["es", es]] as const) {
     it(`${lang}: no string says a field is optional`, () => {
       const bad = Object.entries(dict).filter(([k, v]) => !ADDONS.has(k) && /необязательн|\boptional\b|\bopcional\b/i.test(v));

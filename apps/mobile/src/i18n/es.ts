@@ -900,7 +900,7 @@ export const es: Dict = {
   "b1.changed": "Cambia",
   "b1.instead": "{to} en vez de {from}",
   "b1.signing": "Usted firma: {name}",
-  "b1.optional": "{name} (opcional)",
+  "b1.optionalIncluded": "Opcionales, incluidos",
   "b1.signed": "Firmado: {name}",
   "portal.addons": "Extras opcionales",
   "portal.sign": "Firma",

@@ -122,7 +122,7 @@ export function EstimateView({
     // the add-ons counted in this card's price are named in it, marked «optional»
     const extras = activeLines(o.lines)
       .filter((l) => l.optional && addonsFor(o).includes(l.id))
-      .map((l) => t("b1.optional", { name: lineTitleParts(l.name).title }));
+      .map((l) => lineTitleParts(l.name).title);
     return (
       <View key={o.id} testID={`est-client-option-${o.id}`}>
         <Card selected={sel}>
@@ -147,10 +147,13 @@ export function EstimateView({
               {bullets(d.added, t("b1.added"))}
               {bullets(d.removed, t("b1.onlyIn", { name: first.name }))}
               {bullets(d.changed.map(changeText), t("b1.changed"))}
-              {bullets(extras)}
+              {bullets(extras, t("b1.optionalIncluded"))}
             </>
           ) : (
-            bullets([...includedNames(o), ...extras])
+            <>
+              {bullets(includedNames(o))}
+              {bullets(extras, t("b1.optionalIncluded"))}
+            </>
           )}
           {sel ? (
             // a state, not a button: the tick and the word, as high as the button it stands in place of

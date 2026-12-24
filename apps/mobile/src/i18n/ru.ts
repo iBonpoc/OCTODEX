@@ -899,7 +899,7 @@ export const ru = {
   "b1.changed": "Изменено",
   "b1.instead": "{to} вместо {from}",
   "b1.signing": "Вы подписываете: {name}",
-  "b1.optional": "{name} (по желанию)",
+  "b1.optionalIncluded": "По желанию, включено",
   "b1.signed": "Подписано: {name}",
   "portal.addons": "Дополнительно, по желанию",
   "portal.sign": "Подпись",

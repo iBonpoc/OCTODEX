@@ -103,13 +103,13 @@ exports.run = async (h) => {
   await says("portal-chosen", `You're signing: Good`);
   await says("portal-chosen", sums.goodAddon);
   // the price of the card includes the add-on: the card names it, marked «optional»; off — the line and the price go together
-  await says(card(good), "Leaf guards (optional)");
+  await says(card(good), "Optional, included• Leaf guards");
   await says(card(good), GOOD_ADDON);
   await sw(good).click();
   await says(card(good), GOOD);
   h.expect(!/Leaf guards/.test(await text(card(good))), "the add-on off — not in the card");
   await sw(good).click();
-  await says(card(good), "Leaf guards (optional)");
+  await says(card(good), "Optional, included• Leaf guards");
 
   // «Choose Better»: the add-on stays chosen and is in the total
   await tid(`est-client-choose-${better.id}`).click();
@@ -119,6 +119,9 @@ exports.run = async (h) => {
   console.log(`  sums: Good ${sums.good} → with the add-on ${sums.goodAddon} → Better ${sums.betterAddon}`);
   h.expect(sums.good === GOOD && sums.goodAddon === GOOD_ADDON && sums.betterAddon === BETTER_ADDON, `the totals (${sums.good}, ${sums.goodAddon}, ${sums.betterAddon})`);
   await says(card(better), sums.betterAddon);
+  // the chosen add-on stands under its own sub-title, never under «Changed»
+  await says(card(better), "Optional, included• Leaf guards");
+  h.expect(!/Changed[^]*Leaf guards[^]*Optional, included/.test(await text(card(better))), "not among the changed");
   await says(card(better), `${MORE} more than Good`);
   await says(`est-client-choose-${better.id}`, "Selected");
   await says("portal-chosen", "You're signing: Better");
