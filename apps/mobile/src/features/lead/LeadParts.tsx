@@ -8,7 +8,7 @@ import { useOpening } from "@/ui/heldSheet";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
-import { space } from "@octo/design-tokens";
+import { rhythm, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ContactWay, Lead, LostReason, Person, Task, Timeframe } from "@/data/types";
 import { peopleForLead } from "@/data/people";
@@ -123,7 +123,7 @@ export function LeadOverview({ l }: { l: Lead }) {
   const ini = (n: string) => n.split(/\s+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase() || "#";
 
   return (
-    <View style={{ gap: space[6] }}>
+    <View style={{ gap: rhythm.blockGap }}>
       <MissingBlock l={l} onAdd={(k, m) => (k === "contact" && canEditPeople ? openPeople(m === "email" ? "email" : undefined) : (setAddrFocus(m === "zip" ? "zip" : undefined), setEdit(k)))} />
       <View style={{ gap: space[2] }}>
         <ListGroup title={t("lead.sec.request")} all={edit_("request")} testID="lead-request">

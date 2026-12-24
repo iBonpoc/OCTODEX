@@ -203,8 +203,9 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
 }
 
 export function SectionTitle({ title, right }: { title: string; right?: ReactNode }) {
+  const columnGap = useContext(ColumnGapCtx);
   return (
-    <RowView style={{ justifyContent: "space-between", marginTop: space[3] }}>
+    <RowView style={{ justifyContent: "space-between", marginTop: blockTop(columnGap) }}>
       <T v="heading">{title}</T>
       {right}
     </RowView>

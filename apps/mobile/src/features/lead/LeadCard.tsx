@@ -19,7 +19,7 @@ import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
 import { Image, Linking, Platform, View } from "react-native";
 import { router, type Href } from "expo-router";
-import { component, radius, size, space } from "@octo/design-tokens";
+import { rhythm, component, radius, size, space } from "@octo/design-tokens";
 import { visitPropertyId } from "@/data/selectors";
 import { peopleForLead } from "@/data/people";
 import { PeopleEditSheet } from "@/features/client/ClientSheets";
@@ -403,7 +403,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ) : section === "files" ? (
       <LeadFiles photos={photos} />
     ) : (
-      <View style={{ gap: space[6] }}>
+      <View style={{ gap: rhythm.blockGap }}>
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
