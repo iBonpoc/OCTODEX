@@ -35,7 +35,8 @@ exports.run = async (h) => {
   // signature → back
   await vis("profile-signature").getByRole("button").click();
   await at("/estimate/signature", "the signature row opens my signature");
-  const back = () => (h.layout.width < 820 ? vis("hdr-parent") : p.locator('[data-testid="crumb-/settings/profile"]:visible').last());
+  // a phone: «‹ Родитель» or the arrow of a form; from 820 also the trail
+  const back = () => p.locator('[data-testid="hdr-parent"]:visible, [data-testid="hdr-back"]:visible, [data-testid="crumb-/settings/profile"]:visible').last();
   await back().click();
   await at("/settings/profile", "back from the signature");
 
