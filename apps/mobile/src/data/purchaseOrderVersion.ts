@@ -1,0 +1,70 @@
+/**
+ * #5257: the version of a purchase order and an op that goes to the server twice. The phone counts the order's row_version
+ * itself — one step for each of its own ops; when an answer is lost (no network, the app closed) the op goes again, and a
+ * second step on the server would leave the phone behind: the next «Отметить получение» would be refused as stale though
+ * nobody else touched the order. So before an op writes again, the server's order is compared with what this person's op —
+ * or a later one of the same queue (after a reload several go again) — would have left there. The same person, the very
+ * version and the very content: it is there already. Anything else is someone's edit and stays a conflict (po_stale).
+ * Pure: test/opsPurchaseOrderRepeat.test.ts.
+ */
+import type { Op } from "@/cloud/ops";
+import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
+import { linesEditable } from "@/features/purchaseOrders";
+
+export type PoOp = Extract<Op, { k: "po.save" | "po.receive" }>;
+/** the order on the server now: its row and its lines (not the ones taken out) */
+export type PoOnServer = { row: Record<string, unknown>; lines: readonly Record<string, unknown>[] };
+
+const isPoOp = (op: Op): op is PoOp => op.k === "po.save" || op.k === "po.receive";
+const orderIdOf = (op: PoOp) => (op.k === "po.save" ? op.order.id : op.id);
+
+/** the ops on the same order that wait behind this one, in their order (none for an op that is not an order's) */
+export function laterOrderOps(op: Op, behind: readonly Op[]): PoOp[] {
+  if (!isPoOp(op)) return [];
+  const id = orderIdOf(op);
+  return behind.filter((x): x is PoOp => isPoOp(x) && orderIdOf(x) === id);
+}
+
+/** the version the order has right after the op (undefined — the phone did not know the version) */
+const versionAfter = (op: PoOp): number | undefined =>
+  op.k === "po.save" ? op.order.rowVersion : op.rowVersion === undefined ? undefined : op.rowVersion + 1;
+
+/** a quantity as the server keeps it: numeric(12, 3), the 4th digit rounded away */
+const sameQty = (a: unknown, b: unknown) => Math.abs(Number(a) - Number(b)) <= 0.0005 + 1e-9;
+
+const RECEIVING = ["sent", "partially_received", "received"];
+const same = (key: string, mine: unknown, theirs: unknown): boolean => {
+  if (mine === null || mine === undefined || theirs === null || theirs === undefined) return (mine ?? null) === (theirs ?? null);
+  // the server writes a time its own way (+00:00, no trailing zeros)
+  if (key === "sent_at") return Date.parse(String(mine)) === Date.parse(String(theirs));
+  if (key === "qty") return sameQty(mine, theirs);
+  // the receiving statuses are po_receive's: a save never moves an order between them (t26_po_guard)
+  if (key === "status" && RECEIVING.includes(String(mine))) return RECEIVING.includes(String(theirs));
+  return String(mine) === String(theirs);
+};
+const sameRow = (mine: Record<string, unknown>, theirs: Record<string, unknown>) => Object.entries(mine).every(([k, x]) => same(k, x, theirs[k]));
+
+/** the header and the lines on the server are the ones this save writes (the lines — only when it writes them) */
+export function poContentIsThere(op: Extract<PoOp, { k: "po.save" }>, now: PoOnServer, companyId: string): boolean {
+  const o = op.order;
+  if (!sameRow(poToRow(o, companyId), now.row)) return false;
+  if (!linesEditable(o)) return true;
+  return now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && sameRow(poLineToRow(l, o.id, companyId), x)));
+}
+
+/**
+ * is the server's order the one this person's ops leave: `ops` — the op being sent and the later ones, in their order. It
+ * stands at one of them when the version and the person are that op's, its quantities are there (a marking), and so is
+ * everything the last save up to it wrote.
+ */
+export function poOpsAreThere(ops: readonly PoOp[], now: PoOnServer, companyId: string, userId: string): boolean {
+  if (now.row.updated_by !== userId) return false;
+  let save: Extract<PoOp, { k: "po.save" }> | undefined;
+  for (const op of ops) {
+    if (op.k === "po.save") save = op;
+    if (versionAfter(op) !== Number(now.row.row_version)) continue;
+    const marked = op.k === "po.save" || (op.lines.length > 0 && op.lines.every((l) => now.lines.some((x) => x.id === l.id && sameQty(x.received_qty, l.received))));
+    if (marked && (!save || poContentIsThere(save, now, companyId))) return true;
+  }
+  return false;
+}

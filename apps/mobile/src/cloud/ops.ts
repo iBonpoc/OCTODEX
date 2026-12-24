@@ -11,6 +11,7 @@ import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
 import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
+import { poContentIsThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
@@ -838,7 +839,8 @@ export type OpResult = {
  */
 export const takenAt = (at: unknown): string => (typeof at === "string" && !Number.isNaN(Date.parse(at)) ? at : new Date().toISOString());
 
-export async function applyOp(op: Op, companyId: string, userId: string): Promise<OpResult | void> {
+/** `later` — the ops on the same purchase order waiting behind this one (#5257: after a reload several go again) */
+export async function applyOp(op: Op, companyId: string, userId: string, later: readonly PoOp[] = []): Promise<OpResult | void> {
   const c = companyId;
   switch (op.k) {
     case "visit.step": {
@@ -915,7 +917,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "est.template.save":
       return saveEstimateTemplate(op.template, c, { ifNew: op.ifNew, baseRowVersion: op.baseRowVersion, clearCosts: op.clearCosts });
     case "po.save":
-      return savePurchaseOrder(op, c);
+      return savePurchaseOrder(op, c, userId, later);
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {
         p_item_id: op.itemId, p_price_cents: op.priceCents, p_placeholder: op.placeholder,
@@ -934,6 +936,11 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         p_po_id: op.id, p_lines: op.lines.map((l) => ({ id: l.id, received: Number(l.received) })),
         ...(op.rowVersion !== undefined ? { p_row_version: op.rowVersion } : {}),
       });
+      // #5257: refused for the order's state, but it is this very marking that made it (its answer was lost) — done
+      if (error && op.rowVersion !== undefined && ["po_stale", "po_received_office", "po_not_open"].includes(error.hint ?? "")) {
+        const now = await orderOnServer(op.id, c);
+        if (now && poOpsAreThere([op, ...later], now, c, userId)) return;
+      }
       return run(Promise.resolve({ error, status }));
     }
     case "supplier.save":
@@ -2168,31 +2175,66 @@ export async function sendVisitPoint(p: { visitId: string; lat: number; lng: num
   }
 }
 
+/** #5257: the order as the server has it now (null — not there, or not this person's to see) */
+async function orderOnServer(id: string, c: string): Promise<PoOnServer | null> {
+  const { data: row } = await read(supabase.from("purchase_orders").select("*").eq("id", id).eq("company_id", c).maybeSingle());
+  if (!row) return null;
+  const { data: lines } = await read(supabase.from("purchase_order_lines").select("*").eq("po_id", id).eq("company_id", c).is("deleted_at", null));
+  return { row, lines: lines ?? [] };
+}
+
 /**
- * spec 37: an order → database. The header first (the lines point to it), then the lines as they are, the lines taken
+ * spec 37: an order → database. The row first (the lines point to it), then the lines as they are, the lines taken
  * out (deleted_at; the app has no DELETE), and the expected costs — only for who sees costs (42501 for the others:
  * the order itself is saved). A server before the migration has no table: the whole op is a «no» (the store does not
  * send it there: purchaseOrdersLegacy).
  */
-async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string) {
+async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, userId: string, later: readonly PoOp[]) {
   const o = op.order;
   // made as a draft if new (the server makes every new order a draft, t26), then changed to what the phone has: an
   // upsert would carry the forced draft into the update (EXCLUDED holds what BEFORE INSERT made)
   const row = poToRow(o, c);
   await run(supabase.from("purchase_orders").upsert(row, { onConflict: "id", ignoreDuplicates: true }));
   const { id: _id, company_id: _c, ...patch } = row;
-  await run(supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c));
-  // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
-  if (!poLinesEditable(o)) return;
-  if (o.lines.length) {
-    await run(supabase.from("purchase_order_lines").upsert(o.lines.map((l) => poLineToRow(l, o.id, c)), { onConflict: "id" }));
-  }
-  if (op.removedLineIds.length) {
-    await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", op.removedLineIds).eq("company_id", c));
-  }
-  const costs = o.lines.filter((l) => l.costCents !== undefined).map((l) => ({ line_id: l.id, company_id: c, unit_cost_cents: l.costCents }));
-  if (costs.length) {
+  const write = () => supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c);
+  const writeLines = async () => {
+    // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
+    if (!poLinesEditable(o)) return;
+    if (o.lines.length) {
+      await run(supabase.from("purchase_order_lines").upsert(o.lines.map((l) => poLineToRow(l, o.id, c)), { onConflict: "id" }));
+    }
+    if (op.removedLineIds.length) {
+      await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", op.removedLineIds).eq("company_id", c));
+    }
+  };
+  const writeCosts = async () => {
+    const costs = poLinesEditable(o) ? o.lines.filter((l) => l.costCents !== undefined).map((l) => ({ line_id: l.id, company_id: c, unit_cost_cents: l.costCents })) : [];
+    if (!costs.length) return;
     const r = await supabase.from("purchase_order_line_costs").upsert(costs, { onConflict: "line_id" });
     if (r.error && !["42501", "42P01", "PGRST205"].includes(r.error.code ?? "")) await run(Promise.resolve(r));
+  };
+  // #5257: a repeat after a lost answer moves nothing — else the version runs ahead of the one the phone counts and the
+  // marking that waits is refused as stale. The server has this save already (or this phone's later one), or the very
+  // same order: only the costs go, they do not touch the version
+  const isThere = (now: PoOnServer) => poOpsAreThere([op, ...later], now, c, userId) || poContentIsThere(op, now, c);
+  if (o.rowVersion !== undefined) {
+    const base = o.rowVersion - 1;
+    const now = await orderOnServer(o.id, c);
+    if (now && Number(now.row.row_version) === base) {
+      // the header last: its version there means the whole save is there
+      await writeLines();
+      await writeCosts();
+      const { data } = await read(write().eq("row_version", base).select("id"));
+      if (data?.length) return;
+      // someone was between the two requests: the first try of this very save, or another phone
+      const after = await orderOnServer(o.id, c);
+      if (!after || !isThere(after)) await run(write());
+      return;
+    }
+    if (now && isThere(now)) return writeCosts();
   }
+  // no version known, or someone else's edit: the last save wins, as before — and a marking that waits is refused (po_stale)
+  await run(write());
+  await writeLines();
+  await writeCosts();
 }

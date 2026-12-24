@@ -1,0 +1,220 @@
+/**
+ * #5257: a purchase order's save (or a marking) repeated after a lost answer does not move the order's version a second
+ * time — the marking that waits after it is taken; another phone's edit still refuses it. The server here counts the
+ * versions as tg_service_fields and po_receive do.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Row = Record<string, unknown>;
+const ME = "u-1";
+const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false };
+let caller = ME;
+
+const save = (row: Row, patch: Row) => Object.assign(row, patch);
+const from = (table: string) => {
+  let kind = "select";
+  let body: unknown;
+  const eq: [string, unknown][] = [];
+  let ids: unknown[] | null = null;
+  const match = (r: Row) => eq.every(([k, v]) => r[k] === v) && (!ids || ids.includes(r.id));
+  const exec = () => {
+    if (db.offline) return { data: null, error: { message: "Failed to fetch" }, status: 0 };
+    const ok = (data: unknown) => ({ data, error: null, status: 200 });
+    if (table === "purchase_orders") {
+      if (kind === "upsert") {
+        if (!db.order) db.order = { ...(body as Row), status: "draft", row_version: 1, updated_by: caller };
+        return ok(null);
+      }
+      if (!db.order || !match(db.order)) return ok([]);
+      if (kind === "update") {
+        db.headerWrites += 1;
+        // t26_po_guard: a closed order stays as it is; the receiving statuses are po_receive's
+        if (["received", "cancelled"].includes(String(db.order.status))) return ok([{ ...db.order }]);
+        const st = (body as Row).status;
+        const keep = st === "received" || st === "partially_received" || (db.order.status === "partially_received" && st === "sent") || (db.order.status === "sent" && st === "draft");
+        save(db.order, { ...(body as Row), ...(keep ? { status: db.order.status } : {}), row_version: Number(db.order.row_version) + 1, updated_by: caller });
+      }
+      return ok([{ ...db.order }]);
+    }
+    if (table === "purchase_order_lines") {
+      // t25_po_line_lock
+      if (kind !== "select" && ["partially_received", "received"].includes(String(db.order?.status))) return { data: null, error: { message: "receiving", code: "23514", hint: "po_receiving" }, status: 400 };
+      if (kind === "upsert") {
+        for (const l of body as Row[]) {
+          const cur = db.lines.find((x) => x.id === l.id);
+          if (cur) save(cur, l);
+          else db.lines.push({ received_qty: 0, deleted_at: null, ...l });
+        }
+      }
+      if (kind === "update") db.lines.filter(match).forEach((l) => save(l, body as Row));
+      return ok(db.lines.filter(match).map((l) => ({ ...l })));
+    }
+    if (kind === "upsert") db.costs.push(...(body as Row[]));
+    return ok([]);
+  };
+  const c: Record<string, unknown> = {
+    then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => Promise.resolve().then(exec).then(r, j),
+    eq: (k: string, v: unknown) => (eq.push([k, v]), c),
+    is: (k: string, v: unknown) => (eq.push([k, v]), c),
+    in: (_k: string, v: unknown[]) => ((ids = v), c),
+    maybeSingle: () => Promise.resolve().then(exec).then((r) => ({ ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data })),
+  };
+  for (const k of ["select", "order", "limit"]) c[k] = () => c;
+  for (const k of ["upsert", "update"]) c[k] = (b: unknown) => ((kind = k), (body = b), c);
+  return c;
+};
+const rpc = (fn: string, a: { p_lines: { id: string; received: number }[]; p_row_version?: number }) => {
+  expect(fn).toBe("po_receive");
+  const no = (hint: string) => Promise.resolve({ data: null, error: { message: hint, code: "23514", hint }, status: 400 });
+  const o = db.order!;
+  if (!["sent", "partially_received", "received"].includes(String(o.status))) return no("po_not_open");
+  if (caller === TECH && o.status === "received") return no("po_received_office");
+  if (a.p_row_version !== undefined && a.p_row_version !== o.row_version) return no("po_stale");
+  for (const l of a.p_lines) save(db.lines.find((x) => x.id === l.id)!, { received_qty: Math.round(l.received * 1000 + 1e-6) / 1000 });
+  const st = db.lines.every((l) => Number(l.received_qty) >= Number(l.qty)) ? "received" : db.lines.some((l) => Number(l.received_qty) > 0) ? "partially_received" : "sent";
+  save(o, { status: st, row_version: Number(o.row_version) + 1, updated_by: caller });
+  return Promise.resolve({ data: st, error: null, status: 200 });
+};
+vi.mock("../src/cloud/client", () => ({ supabase: { from: (t: string) => from(t), rpc: (f: string, a: never) => rpc(f, a) } }));
+import { applyOp, PermanentError, type Op } from "../src/cloud/ops";
+import { laterOrderOps } from "../src/data/purchaseOrderVersion";
+import type { PurchaseOrder } from "../src/data/types";
+
+const TECH = "u-tech";
+const line = { id: "l-1", position: 0, name: "Bracket (test)", qty: "2", unit: "box", receivedQty: "0", checkPack: false, costCents: 1850 };
+const draft: PurchaseOrder = { id: "po-1", status: "draft", revision: 0, fulfillment: "pickup", printPrices: false, createdAt: "t", rowVersion: 2, lines: [line] };
+const sent: PurchaseOrder = { ...draft, status: "sent", revision: 1, sentAt: "2026-12-24T08:09:58.120Z", supplierName: "ABC (test)", rowVersion: 3 };
+const saveOp = (order: PurchaseOrder): Op => ({ k: "po.save", order, removedLineIds: [] });
+const receive = (rowVersion: number, received = "2"): Op => ({ k: "po.receive", id: "po-1", lines: [{ id: "l-1", received }], rowVersion });
+/** the queue sends its ops in order; each knows the ones behind it */
+const send = async (ops: Op[], user = ME) => {
+  caller = user;
+  for (const [i, op] of ops.entries()) await applyOp(op, "co-1", user, laterOrderOps(op, ops.slice(i + 1)));
+};
+const refusal = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) => e as PermanentError);
+/** another phone wrote the header */
+const foreign = (patch: Row, by = "u-2") => save(db.order!, { ...patch, row_version: Number(db.order!.row_version) + 1, updated_by: by });
+
+beforeEach(() => {
+  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false });
+  caller = ME;
+});
+
+describe("unit:opsPurchaseOrderRepeat — #5257", () => {
+  it("С1: the save's answer was lost and it went again: the marking after it is written (red before)", async () => {
+    await send([saveOp(sent)]); // a new order sent at once: rowVersion of a new one is 2
+    expect(db.order!.row_version).toBe(2);
+    const o = { ...sent, rowVersion: 2 };
+    await send([saveOp(o), receive(2)]);
+    expect(db.order).toMatchObject({ status: "received", row_version: 3 });
+    expect(db.headerWrites).toBe(1);
+  });
+  it("С1 as in the journal: «save» and «send» both went again after a reload — nothing goes back, the marking is written (red before)", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    expect(db.order!.row_version).toBe(3);
+    await send([saveOp(draft), saveOp(sent), receive(3)]);
+    expect(db.order).toMatchObject({ status: "received", revision: 1, supplier_name: "ABC (test)", row_version: 4 });
+    expect(db.headerWrites).toBe(2);
+  });
+  it("the server's own way to write a time (+00:00) is the same time", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    db.order!.sent_at = "2026-12-24T08:09:58.12+00:00";
+    await send([saveOp(sent), receive(3)]);
+    expect(db.order!.status).toBe("received");
+  });
+  it("cut off after the lines, before the header: the repeat finishes it, one step of the version", async () => {
+    await send([saveOp(draft)]);
+    save(db.lines[0]!, { qty: 5 });
+    await send([saveOp({ ...sent, lines: [{ ...line, qty: "5" }] }), receive(3, "5")]);
+    expect(db.order).toMatchObject({ status: "received", row_version: 4 });
+  });
+  it("the marking's answer was lost: its repeat is no refusal, also after the save before it went again", async () => {
+    await send([saveOp(draft), saveOp(sent), receive(3)]);
+    await send([receive(3)]);
+    await send([saveOp(sent), receive(3)]);
+    expect(db.order).toMatchObject({ status: "received", row_version: 4 });
+    expect(db.headerWrites).toBe(2);
+  });
+  it("two markings went again: neither is refused", async () => {
+    await send([saveOp(draft), saveOp(sent), receive(3, "1"), receive(4, "2")]);
+    await send([receive(3, "1"), receive(4, "2")]);
+    expect(db.order).toMatchObject({ status: "received", row_version: 5 });
+    expect(db.lines[0]!.received_qty).toBe(2);
+  });
+  it("the tech's marking that closed the order, sent again: no refusal «the office changes it»", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    await send([receive(3)], TECH);
+    await send([receive(3)], TECH);
+    expect(db.order!.row_version).toBe(4);
+  });
+  it("С2: another phone changed the order — the marking with the old version is refused, as before", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    foreign({ note: "gate code (test)" });
+    expect((await refusal(send([receive(3)])))?.hint).toBe("po_stale");
+    expect(db.lines[0]!.received_qty).toBe(0);
+  });
+  it("С2: another phone changed it between the save and its repeat — the marking is still refused", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    foreign({ note: "gate code (test)" });
+    expect((await refusal(send([saveOp(sent), receive(3)])))?.hint).toBe("po_stale");
+  });
+  it("С2: the same person's other phone changed it — also refused", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    foreign({ note: "gate code (test)" }, ME);
+    expect((await refusal(send([saveOp(sent), receive(3)])))?.hint).toBe("po_stale");
+  });
+  it("С2: the same person's other phone changed only the lines — my lines go over them as before, the marking is refused", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    await send([saveOp({ ...sent, rowVersion: 4, lines: [{ ...line, qty: "5" }] })]);
+    const mine = { ...sent, rowVersion: 4, lines: [{ ...line, qty: "3" }] };
+    expect((await refusal(send([saveOp(mine), receive(4, "3")])))?.hint).toBe("po_stale");
+    expect(db.lines[0]).toMatchObject({ qty: 3, received_qty: 0 });
+  });
+  it("С2: the same person's other phone marked the same — my edit of the note is not thrown away", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    foreign({ note: "other (test)" }, ME);
+    await send([receive(4, "1")]);
+    await refusal(send([saveOp({ ...sent, note: "mine (test)", rowVersion: 4 }), receive(4, "1")]));
+    expect(db.order!.note).toBe("mine (test)");
+  });
+  it("the tech marked it while the office's «sent» had no answer: the office's repeat writes nothing and is no refusal", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    await send([receive(3, "1")], TECH);
+    await send([saveOp(sent)]);
+    expect(db.order).toMatchObject({ status: "partially_received", row_version: 4 });
+    await send([receive(4, "2")], TECH);
+    expect(db.order!.status).toBe("received");
+  });
+  it("a marking and then «cancelled» went again: no refusal «not open»", async () => {
+    const partly: PurchaseOrder = { ...sent, status: "cancelled", rowVersion: 5, lines: [{ ...line, receivedQty: "1" }] };
+    await send([saveOp(draft), saveOp(sent), receive(3, "1"), saveOp(partly)]);
+    await send([receive(3, "1"), saveOp(partly)]);
+    expect(db.order).toMatchObject({ status: "cancelled", row_version: 5 });
+  });
+  it("a quantity with a 4th digit is the server's rounded one", async () => {
+    await send([saveOp(draft), saveOp(sent), receive(3, "1.2345")]);
+    await send([receive(3, "1.2345")]);
+    expect(db.order!.row_version).toBe(4);
+  });
+  it("С2: another person marked the same quantities — the marking is refused, not taken for mine", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    await send([receive(3)], "u-2");
+    expect((await refusal(send([receive(3)])))?.hint).toBe("po_stale");
+  });
+  it("a marking with no lines is never taken for one already there", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    foreign({ note: "x" }, ME);
+    expect((await refusal(send([{ k: "po.receive", id: "po-1", lines: [], rowVersion: 3 }])))?.hint).toBe("po_stale");
+  });
+  it("an order whose version the phone does not know is saved as before", async () => {
+    await send([saveOp(draft)]);
+    const { rowVersion: _v, ...old } = draft;
+    await send([saveOp({ ...old, note: "x" })]);
+    expect(db.order).toMatchObject({ note: "x", row_version: 3 });
+  });
+  it("only this order's ops behind it are looked at", () => {
+    const other = saveOp({ ...sent, id: "po-2" });
+    expect(laterOrderOps(saveOp(draft), [other, receive(3), { k: "supplier.tax", supplierId: "s", taxBps: 1, seenBps: null } as unknown as Op])).toEqual([receive(3)]);
+    expect(laterOrderOps({ k: "supplier.tax" } as unknown as Op, [receive(3)])).toEqual([]);
+  });
+});

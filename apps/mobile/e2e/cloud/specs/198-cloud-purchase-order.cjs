@@ -2,6 +2,7 @@
  * e2e 198 cloud — spec 37 SUP2 against a real Supabase: an order for stock made on the phone → the server's number
  * PO-…, a draft (t26); the supplier and a line from the price list → «Отправить» → sent, revision 1, the supplier's
  * snapshot; «Отметить получение» → public.po_receive → received; the expected cost only in the side table.
+ * #5257: the answer to «sent» is lost on its way (the server has it) — the order goes again, the marking is still written.
  * The supplier and the item are put in through the API (test prices); everything else through the app.
  */
 const { signIn, waitRows } = require("../signIn.cjs");
@@ -38,6 +39,16 @@ exports.run = async (h, { seed, admin }) => {
   await h.sheet().getByPlaceholder(/Найти|Search|Поиск/).first().fill(tag);
   await h.sheet().getByText(`${tag} bracket (test)`, { exact: true }).first().click();
   await p.getByTestId("po-qty-0").locator("visible=true").first().locator("input").first().fill("2");
+  // #5257: the server writes «sent», the phone never hears it — after the page is opened again the order goes a second time
+  let lost = 0;
+  const orders = /\/rest\/v1\/purchase_orders(\?|$)/;
+  await p.route(orders, async (route) => {
+    const q = route.request();
+    if (lost || q.method() !== "PATCH" || q.postDataJSON()?.status !== "sent") return route.fallback();
+    lost += 1;
+    await route.fetch();
+    return route.abort("failed");
+  });
   await tap("po-send");
   // the web shows the order's PDF in the document view (#4821): it covers the screen — closed before going on
   await openedDoc(p);
@@ -58,5 +69,10 @@ exports.run = async (h, { seed, admin }) => {
   await tap("po-recv-save", h.sheet());
   const [rec] = await waitRows(admin, `purchase_orders?select=status,received_at&id=eq.${id}`, (r) => r[0]?.status === "received", "the received order");
   h.expect(!!rec.received_at, "received, with the time");
+  h.expect(lost === 1, `the answer to «sent» was lost once (${lost})`);
+  // one step for each change — made, the draft, sent, received: the repeat moved nothing
+  const [ver] = await admin(`purchase_orders?select=row_version,revision&id=eq.${id}`);
+  h.expect(Number(ver.row_version) === 4 && ver.revision === 1, `the repeat did not move the version (${JSON.stringify(ver)})`);
+  await p.unroute(orders);
   await h.shot("received");
 };
