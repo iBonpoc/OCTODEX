@@ -316,6 +316,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   mergeForeign(options, techOptions ?? []);
   mergeForeign(lines, techEstLines ?? []);
   mergeForeign(approvals, techApprovals ?? []);
+  // …and his jobs and their invoices without sums (tech_jobs, tech_invoices): what a visit takes comes from visit_dues (withVisitDues)
+  const [techJobs, techInvoices] = await Promise.all(["tech_jobs", "tech_invoices"].map((fn) => (technician ? foreign(fn) : null)));
+  mergeForeign(jobs, techJobs ?? []);
+  mergeForeign(invoices, techInvoices ?? []);
   const [techLines, techActivities, techOrders] = await Promise.all(["tech_job_line_items", "tech_activities", "tech_change_orders"].map((fn) => (technician ? foreign(fn) : null)));
   // the server has the readers (a salesman and a migrated base): only then is another's estimate «without money» here
   const [fJobs, fVersions, fOptions, fLines, fApprovals, fJobLines, fJobTags, fValues, fActivities] = await Promise.all(
@@ -755,7 +759,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
               ...(typeof sel?.tax === "number" ? { taxCents: n(sel.tax) } : {}),
             }
           : undefined,
-      depositPaidAt: depInv && n(depInv.paid_cents) > 0 ? s(depInv.updated_at) : undefined,
+      depositPaidAt: depInv && (techInvoices ? depInv.payment_status !== "unpaid" : n(depInv.paid_cents) > 0) ? s(depInv.updated_at) : undefined,
       countersign: csig
         ? {
             userId: s(csig.signer_user_id), signerName: s(csig.signer_name), signerTitle: (csig.signer_title as string | null) ?? undefined, his: (csig.signer_his as string | null) ?? undefined,
@@ -792,11 +796,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       jobId: s(i.job_id),
       totalCents: n(i.total_cents),
       paidCents: n(i.paid_cents),
+      ...(techInvoices ? { amountHidden: true as const, ...(i.on_its_way === true ? { onItsWay: true as const } : {}), payState: i.payment_status === "paid" ? ("paid" as const) : i.payment_status === "partially_paid" ? ("partial" as const) : ("unpaid" as const) } : {}),
       ...(n(i.credited_cents) > 0 ? { creditedCents: n(i.credited_cents) } : {}),
       // no due date = due on receipt: from the day it was sent
       dueDate: s(i.due_date) || s(i.sent_at) || s(i.created_at),
       // a tech is given his own payments only: money of others he does not see — no day rather than his own payment's
-      paidAt: n(i.credited_cents) + (grossOf.get(s(i.id)) ?? 0) < n(i.paid_cents) ? undefined : invoicePaidAt({ totalCents: n(i.total_cents), paidCents: n(i.paid_cents), creditedCents: n(i.credited_cents) }, moneyAt.get(s(i.id)) ?? [], creditsOf.get(s(i.id)) ?? []),
+      paidAt: techInvoices || n(i.credited_cents) + (grossOf.get(s(i.id)) ?? 0) < n(i.paid_cents) ? undefined : invoicePaidAt({ totalCents: n(i.total_cents), paidCents: n(i.paid_cents), creditedCents: n(i.credited_cents) }, moneyAt.get(s(i.id)) ?? [], creditsOf.get(s(i.id)) ?? []),
       method: lastPayment.has(s(i.id)) ? paymentMethodFromDb(s(lastPayment.get(s(i.id))?.method)) : undefined,
       // the exact kind (review of #865 З3): a standalone / recurring invoice of a job is outside its contract, as on the server
       kind: i.kind === "deposit" || i.kind === "progress" || i.kind === "standalone" || i.kind === "recurring" ? i.kind : "final",
@@ -903,6 +908,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     ...(s(j.status) === "closed" ? { closed: true } : {}),
     ...(jobDbCancelled.includes(s(j.status)) ? { cancelReason: s(j.cancel_reason) || undefined, cancelledAt: s(j.cancelled_at) || s(j.updated_at) || undefined } : {}),
     amountCents: n(j.contract_total_cents),
+    ...(techJobs ? { amountHidden: true as const } : {}),
     ...contractTaxOfRow(j),
     estimateId: (j.estimate_id as string | null) ?? undefined,
     serviceCategoryId: (j.service_category_id as string | null) ?? undefined,
@@ -1078,7 +1084,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     changeOrders: coRows.map((r) => ({ ...(techOrders ? techChangeOrderFromRow(r) : changeOrderFromRow(r, coCosts, coSigs)), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
     creditNotes: cnRows.map(creditNoteFromRow),
     creditApplications: caRows.map(creditApplicationFromRow),
-    ...(techTemplates ? { techPrices: TECH_PRICES } : {}),
+    ...(techTemplates ? { techPrices: techJobs && techInvoices ? TECH_PRICES : 1 } : {}),
     ...(["owner", "admin", "office"].includes(s(mems.find((m) => m.user_id === userId)?.role)) ? {} : { creditNotesPartial: true }),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],

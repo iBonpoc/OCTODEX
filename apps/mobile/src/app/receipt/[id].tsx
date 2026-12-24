@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { dueUnknown } from "@/features/invoiceStatus";
 import { paymentWayName } from "@/features/payments/payWays";
 import { recordLine } from "@/ui/recordLine";
 import { useState } from "react";
@@ -138,7 +139,8 @@ export default function ReceiptScreen() {
         {advance ? <View testID="rcpt-advance">{line(t("rcpt.forInvoice"), t("mny.adv.noInvoice"))}</View> : null}
         {fee ? <View testID="rcpt-fee">{line(t("mny.refund.fee"), money(fee))}</View> : null}
         <Divider />
-        {inv ? line(t("rcpt.balanceAfter"), money(invoiceOwes(inv))) : null}
+        {/* #5146: not known on the technician's phone (money on its way) — no line, never «$0» */}
+        {inv && !dueUnknown(inv) ? line(t("rcpt.balanceAfter"), money(invoiceOwes(inv))) : null}
         {p.refundedCents ? <View testID="rcpt-refunded">{line(t("mny.refund.refundedLabel"), money(p.refundedCents))}</View> : null}
         {p.refundPendingCents ? <View testID="rcpt-refund-pending">{line(t("mny.refund.inTransit"), money(p.refundPendingCents))}</View> : null}
         {advance ? (

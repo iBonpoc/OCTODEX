@@ -22,6 +22,7 @@ import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ActionRow } from "@/ui/multiValueField";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
+import { invoiceState } from "@/features/invoiceStatus";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { paymentWayName } from "@/features/payments/payWays";
 import { invoiceRow, type RowWords } from "@/features/recordRows";
@@ -32,9 +33,11 @@ import { SHEET_REQUIRED } from "@/features/requiredFields";
  * property's sections (#1495, #1728): an overdue one says «Просрочен N дн», not a bare «Просрочено». Label: t(chip.l, chip.p).
  */
 export function invoiceChip(i: Invoice): { s: "ok" | "info" | "warn" | "bad"; l: DictKey; p?: { d: number } } {
-  if (i.paidCents >= i.totalCents) return { s: "ok", l: "money.paid" };
+  // the one rule of «paid» (#5146: of an invoice whose sums did not come, the server's word)
+  const state = invoiceState(i);
+  if (state === "paid") return { s: "ok", l: "money.paid" };
   if (isOverdue(i.dueDate)) return { s: "bad", l: "card.sign.overdueDays", p: { d: daysOverdue(i.dueDate) } };
-  if (i.paidCents > 0) return { s: "warn", l: "inv.partial" };
+  if (state === "partial") return { s: "warn", l: "inv.partial" };
   return { s: "info", l: "money.awaiting" };
 }
 

@@ -18,7 +18,7 @@ import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/fea
 import { invoiceLanguage, invoiceRemindLanguage, peopleOf } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { clientLink, copyText, openEmail, openSms } from "@/features/sendEstimate";
-import { invoiceBalance } from "@/features/invoiceStatus";
+import { invoiceBalance, invoiceState } from "@/features/invoiceStatus";
 import { remindersOf } from "@/features/invoiceRemind";
 import { DOC_LANG_LABEL } from "@/i18n/translate";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
@@ -143,7 +143,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // the message is the client's language (rule 7) and is logged in their feed as a message about this invoice
   const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
   // #5146: the technician — what to take and what is paid, not the sums of the parts
-  const noPrice = hidesPrices(store.role);
+  const noPrice = hidesPrices(store.role) || !!inv.amountHidden;
   const showParts = !noPrice && hasChangeOrderParts(parts);
   const changes = invoiceChanges(db, inv);
   const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
@@ -259,9 +259,10 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const summary = (
     <HeadSummary
       testID="invoice-balance"
-      label={paid ? t("proto.money.paidFull") : `${t("inv.balance")} · ${whatInLine}`}
-      figure={money(paid ? inv.paidCents : balance)}
-      aside={paid ? undefined : [...(noPrice ? [] : [t("c5105.billSum", { sum: money(inv.totalCents) })]), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
+      // #5146: its sums did not come: what is left to take is known, the total and what came in — not; nothing to take is not always «paid»
+      label={paid ? (inv.amountHidden && invoiceState(inv) !== "paid" ? t("inv.balance") : t("proto.money.paidFull")) : `${t("inv.balance")} · ${whatInLine}`}
+      figure={paid && inv.amountHidden ? t("foreign.hidden") : money(paid ? inv.paidCents : balance)}
+      aside={paid || inv.amountHidden ? undefined : [...(noPrice ? [] : [t("c5105.billSum", { sum: money(inv.totalCents) })]), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
       note={
         [
           // paid: how it came in and the day it was paid in full — a credit closes an invoice later than its last money (#5190)
