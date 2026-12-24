@@ -18,7 +18,7 @@ import type { ModuleLine } from "../src/modules/gutters/estimate";
 import { pricesNowOf, repriceRun, repricedDoc, stalePriceCount } from "../src/modules/gutters/estimateLink";
 import { markUndo } from "../src/data/undo";
 import gutters from "../src/modules/gutters/module";
-import { laborRows, materialRows, missingItems } from "../src/modules/gutters/prices";
+import { laborRows, materialRows, missingItems, testPriceCents } from "../src/modules/gutters/prices";
 
 const C = "11111111-1111-4111-8111-111111111111";
 const name = (p: PartQty) => `${p.attrs.part ?? p.attrs.work ?? p.key}`;
@@ -174,6 +174,18 @@ describe("#5146 «Обновить цены»: a made-up cost of an older build"
     const e = est(lines);
     const out = repricedDoc({ estimates: [e], moduleData: data(), catalog } as never, e)!.options[0]!.lines;
     expect(out.map((l) => l.unitPriceCents)).toEqual(lines.map(() => 1150));
+    expect(out.map((l) => l.unitCostCents)).toEqual(lines.map((_, i) => (i ? undefined : 444)));
+  });
+  it("позиция уже очищена в базе: выдуманная сумма уходит по цене-образцу детали, вписанная остаётся", () => {
+    // the items as migration 20261226180000 leaves them: a sample with no cost; the draft has the old sample price and the made-up cost
+    const catalog = list(2000).map((x) => (x.kind === "material" ? { ...x, placeholder: true, costCents: undefined, priceCents: 2000 } : x));
+    const now = [...pricesNowOf({ moduleData: data() as never, catalog }, M).values()].filter((l) => l.group === "material");
+    const sample = (l: (typeof now)[number]) => testPriceCents({ section: l.source.section as never, unit: l.unit as never, attrs: catalog.find((x) => x.id === l.catalogItemId)!.attributes });
+    const paid = now.filter((l) => sample(l) > 0);
+    expect(paid.length).toBeGreaterThan(1);
+    const lines = paid.map((l, i) => ({ ...l, id: `l${i}`, unitPriceCents: 1000, unitCostCents: i ? sample(l) : 444, source: { ...l.source, priceCents: 1000, engineVersion: GUTTER_PARTS_VERSION } }));
+    const e = est(lines);
+    const out = repricedDoc({ estimates: [e], moduleData: data(), catalog } as never, e)!.options[0]!.lines;
     expect(out.map((l) => l.unitCostCents)).toEqual(lines.map((_, i) => (i ? undefined : 444)));
   });
 });

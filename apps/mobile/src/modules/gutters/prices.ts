@@ -11,7 +11,7 @@
  * «insert, or nothing if it is there» (catalog.save onlyNew): a second press, a second phone, the queue sending twice —
  * one item, and a price someone already set is never overwritten by the test one.
  */
-import { bendOf, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
+import { bendOf, catalogPrice, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
@@ -329,10 +329,18 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit"> & { attrs?: 
  * price (or $0) as its cost, and anything a person types takes the mark off. Labor and services — as the core counts them.
  */
 export const knownUnitCost = (it: CatalogItem): number | undefined => (it.kind === "material" && it.placeholder ? undefined : catalogUnitCost(it));
-/** #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line */
-export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?: string; unitCostCents?: number }): boolean => {
+/**
+ * #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line. The item may
+ * have lost it already (migration 20261226180000): then the part's own sample price tells it, with the item's supplier tax. $0 on such an
+ * item stays: a person may have typed it, and it can not be told from the made-up one.
+ * A typed cost that is exactly the part's sample price is taken for the made-up one: the line says «нет себестоимости» again, never a wrong sum.
+ */
+export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?: string; unitCostCents?: number; unit: string; source?: object }): boolean => {
   const it = catalog.find((c) => c.id === l.catalogItemId);
-  return !!it && l.unitCostCents !== undefined && knownUnitCost(it) === undefined && catalogUnitCost(it) === l.unitCostCents;
+  if (!it || l.unitCostCents === undefined || knownUnitCost(it) !== undefined || it.kind !== "material") return false;
+  if (it.costCents !== undefined) return catalogUnitCost(it) === l.unitCostCents;
+  const sample = testPriceCents({ section: (l.source as { section?: PartQty["section"] } | undefined)?.section ?? ("" as PartQty["section"]), unit: it.unit as PartQty["unit"], attrs: it.attributes });
+  return sample > 0 && catalogPrice(sample, it.vendorTaxBps ?? 0, 0) === l.unitCostCents;
 };
 
 /**
