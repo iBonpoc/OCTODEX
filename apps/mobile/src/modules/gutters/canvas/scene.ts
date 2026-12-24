@@ -161,9 +161,9 @@ export interface SceneOpts {
   elbowRules?: ElbowRules;
   /** text of a downspout label and a storey label (i18n: «DS 3», «эт 2») */
   dsText: (n: number) => string;
-  /** #5149 (the founder 23.12: «даунспоты должны быть туда подписаны длиной»): «D5 · 20′» beside the mark — the estimate's feet (`dsLabelFt`); "" or
+  /** #5149 (the founder 23.12: «даунспоты должны быть туда подписаны длиной»): beside the mark, the estimate's feet (`dsLabelFt`): `full` «D5 · 20′», `feet` «20′»;
    *  none — no length (the bench, a chain, an estimate of the old rule) */
-  dsLenText?: (ds: DrawnDownspout, run: DrawnRun["attrs"], n: number) => string;
+  dsLenText?: (ds: DrawnDownspout, run: DrawnRun["attrs"], n: number) => { full: string; feet: string } | undefined;
   /** «O1» beside an outlet's small mark (#4160): its own count (canvas/partNo.ts) */
   outletText?: (n: number) => string;
   storyText: (n: Story) => string;
@@ -365,20 +365,22 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       // two rows: past a gutter's length they begin where one row would (its farther place, `candidates`), not half their height beyond it
       return taller ? [...at2(reach + taller), ...at2(reach * 1.8 + taller)] : at2(reach);
     } : undefined;
-    // #5149: the length first, then its fittings — under it («D5 · 20′», «AAA»), else after it («D5 · 20′ · AAA»); they give way only where THIS word
-    // has no clear place, never for a neighbour's sake. No place even for the length — hidden, never put over a line (#1185: a word on another
-    // gutter reads as that one's); it comes back when zoomed in, the window and the plate say it always
+    // #5149: the length, and its fittings under it («D5 · 20′», «AAA») or after it. First every word stands as short as the fittings alone did («20′»:
+    // the mark beside it says «D5»), so nothing that had a place loses it; then each says as much as ITS place lets it (`forms`), never at a
+    // neighbour's cost. No place even for the feet — hidden, never put over a line (#1185: a word on another gutter reads as that one's); it comes
+    // back when zoomed in, the window and the plate say it always
     const run = byId.get(x.runId);
     const len = run ? o.dsLenText?.(x, run.attrs, nos.ds.get(s.id) ?? 1) : undefined;
-    let forms: LabelForm[] | undefined;
-    if (len && code) {
-      const text = `${len} · ${code}`, wide = (q: string) => labelWidth(q, o.fontSize, o.padX);
-      const two = Math.max(wide(len), wide(code)), one = wide(text);
-      fullOf.set(`ds:${s.id}`, [{ text, rows: [len, code] }, { text }]);
-      forms = [{ w: two, h: h * 2, first: across?.(two, h * 2) }, { w: one, h, first: across?.(one) }];
-    }
-    const word = len || code;
-    if (word) add(`ds:${s.id}`, s.at, s.at, word, "ds", s.selected ? 1e6 : len ? 0 : -1, o.dsPad, s.selected, undefined, across, undefined, forms); // the picked one's word stays, as its length does
+    const says: { text: string; rows?: readonly string[] }[] = !len ? [] : code
+      ? [{ text: `${len.full} · ${code}`, rows: [len.full, code] }, { text: `${len.full} · ${code}` }, { text: `${len.feet} · ${code}`, rows: [len.feet, code] }, { text: len.full }]
+      : [{ text: len.full }];
+    const forms = says.map((f): LabelForm => {
+      const rows = f.rows ?? [f.text], w = Math.max(...rows.map((q) => labelWidth(q, o.fontSize, o.padX))), hh = h * rows.length;
+      return { w, h: hh, first: across?.(w, hh) };
+    });
+    fullOf.set(`ds:${s.id}`, says);
+    const word = len?.feet ?? code;
+    if (word) add(`ds:${s.id}`, s.at, s.at, word, "ds", s.selected ? 1e6 : len ? 0 : -1, o.dsPad, s.selected, undefined, across, undefined, len ? forms : undefined); // the picked one's word stays, as its length does
   });
   if (o.cornerText) for (const k of corners) {
     // the degrees sit on the bisector of the angle, just outside its arc (founder 12.11: «градус возле дуги, с той стороны, где угол», #1275)

@@ -34,7 +34,7 @@ const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1, more: Parti
   return buildScene(d, {
     view: zoomAt(v, zoom, vp.w / 2, vp.h / 2), viewport: vp, fontSize: 13, padX: 4, gap: 4, apart: 16, selected: null, dsPad: 12, lenWithStory: true,
     dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n: Story) => `${n}`, runText: (n, len) => `№ ${n} · ${len}`,
-    dsLenText: (x, s, n) => { const f = dsLabelFt(x, s, over); return f > 0 ? `D${n} · ${f}′` : ""; },
+    dsLenText: (x, s, n) => { const f = dsLabelFt(x, s, over); return f > 0 ? { full: `D${n} · ${f}′`, feet: `${f}′` } : undefined; },
     ...more,
   } as Parameters<typeof buildScene>[1]);
 };
@@ -89,6 +89,26 @@ describe("unit:gutterDsLenLabel5149", () => {
     expect(full.map((p) => p.id).sort()).toEqual(ids(crowd.map(({ forms: _, ...l }) => l)));
     const box = (l: PlacedLabel) => ({ x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 });
     for (const [i, p] of full.entries()) for (const q of full.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.id} / ${q.id}`).toBe(false);
+  });
+  it("nothing the drawing said before the lengths is lost: every word, length and degree has its place still, picked or not", () => {
+    let seed = 5149;
+    const rnd = (a: number, b: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return a + Math.floor((seed / 2147483648) * (b - a)); };
+    const lost: string[] = [];
+    for (let k = 0; k < 150; k++) {
+      const runs: DrawnRun[] = [], downspouts: DrawnDownspout[] = [];
+      for (let q = 0; q < 1 + (k % 3); q++) {
+        const [w, h, x, y] = [rnd(10, 60) * 12, rnd(10, 40) * 12, q * rnd(30, 70) * 12, q * rnd(0, 40) * 12];
+        const c: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+        c.forEach((p, i) => { runs.push(run(`h${q}${i}`, p, c[(i + 1) % 4]!, 1)); if (rnd(0, 3)) downspouts.push(ds(`d${q}${i}`, `h${q}${i}`, rnd(1, (i % 2 ? h : w) / 12) * 12, { dsStyle: "plain" })); });
+      }
+      const d: Drawing = { runs, downspouts };
+      for (const selected of [null, downspouts[0]?.id ?? null]) for (const zoom of [1, 1.5]) {
+        const more = { selected, faceOff: 8, cornerText: (_k: unknown, _s: unknown, a: number) => `${a}°` } as Partial<Parameters<typeof buildScene>[1]>;
+        const now = new Set(scene(d, {}, zoom, more).labels.map((l) => l.id));
+        for (const l of scene(d, {}, zoom, { ...more, dsLenText: undefined }).labels) if (!now.has(l.id)) lost.push(`${k} ${selected} ×${zoom} ${l.id}`);
+      }
+    }
+    expect(lost).toEqual([]);
   });
   it("the picked one says it all, though there is no clear place", () => {
     const n = 14;

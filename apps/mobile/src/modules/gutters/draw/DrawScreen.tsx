@@ -215,7 +215,8 @@ function DrawCanvas() {
   /** #5149: «D5 · 20′» beside every downspout — the feet the estimate takes (its version's rule), in the company's format */
   const dsLenText = useCallback((x: DrawnDownspout, run: DrawnRun["attrs"], n: number) => {
     const ft = dsLabelFt(x, run, rules.over);
-    return ft > 0 ? t("mod.gutters.dsLen", { n, len: fmtLen(ft * 12, ch.lenFormat) }) : "";
+    const feet = fmtLen(ft * 12, ch.lenFormat);
+    return ft > 0 ? { full: t("mod.gutters.dsLen", { n, len: feet }), feet } : undefined;
   }, [rules.over, t, ch.lenFormat]);
   /** the downspouts it puts by itself (#1246): the company's setting — one per `runPerDsFt` of chain, `dsEdgeIn` from the end */
   const autoDs = useMemo(() => { const r = readRules(settings); return r.dsAuto ? { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn } : null; }, [settings]);

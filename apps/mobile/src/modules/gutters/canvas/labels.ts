@@ -29,8 +29,9 @@ export interface LabelWant {
   /** #4248: what the label says (a length, a downspout's word, a corner's degrees): labels of different kinds keep `apart` px between them,
    *  so «AAA» beside «№2 · 20′ 9″» never reads as one label (design-review #4248); none — no extra room */
   kind?: string;
-  /** #5149: fuller ways to say the same («D5 · 20′» with its fittings), best first: taken once EVERY label has its place, each label by itself —
-   *  so a fuller word never hides another, and one with no room costs the others nothing. The picked one (`must`) takes them at its turn */
+  /** #5149: fuller ways to say the same («20′» → «D5 · 20′» with its fittings), best first: taken once EVERY label has its place, each label by
+   *  itself — so a fuller word never hides another, and one with no room costs the others nothing; and never farther from its anchor than the
+   *  short word stood. The picked one (`must`) takes them last over a line too, still off every label */
   forms?: readonly LabelForm[];
 }
 /** a fuller way to say a label: its size and its best places */
@@ -205,28 +206,29 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
     boxes.set(l.id, kb);
     for (const k of keys(kb)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(kb);
   };
+  /** how far a box stands from the label's anchor */
+  const away = (l: LabelWant, x: number, y: number, w: number, h: number) => {
+    const mx = (l.a[0] + l.b[0]) / 2, my = (l.a[1] + l.b[1]) / 2;
+    return Math.hypot(Math.max(0, Math.abs(x - mx) - w / 2), Math.max(0, Math.abs(y - my) - h / 2));
+  };
   /** the fullest form with a clear place: beside its anchor (`first`) for every form before any farther place */
-  const fuller = (l: LabelWant, self?: Box): { at: [number, number]; i: number } | undefined => {
-    const all = l.forms!.map((f) => ({ f, near: f.first ?? [], far: candidates({ ...l, w: f.w, h: f.h, first: undefined }, gap) }));
-    for (const d of rooms) for (const near of [true, false]) for (const [i, x] of all.entries()) {
+  const fuller = (l: LabelWant, p: PlacedLabel, self: Box): { at: [number, number]; i: number } | undefined => {
+    const far0 = away(l, p.x, p.y, p.w, p.h) + 1;
+    const all = l.forms!.map((f) => {
+      const near = (q: [number, number]) => away(l, q[0], q[1], f.w, f.h) <= far0;
+      return { f, near: (f.first ?? []).filter(near), far: candidates({ ...l, w: f.w, h: f.h, first: undefined }, gap).filter(near) };
+    });
+    for (const near of [true, false]) for (const [i, x] of all.entries()) for (const d of rooms) {
       const at = pick(near ? x.near : x.far, x.f.w, x.f.h, l.kind, d, false, true, self);
+      if (at) return { at, i };
+    }
+    if (l.must) for (const [i, f] of l.forms!.entries()) {
+      const at = pick(candidates({ ...l, w: f.w, h: f.h, first: f.first }, gap), f.w, f.h, l.kind, 0, true, false, self);
       if (at) return { at, i };
     }
     return undefined;
   };
   for (const l of order) {
-    let got = l.must && l.forms ? fuller(l) : undefined;
-    // the picked one says it all even over a line, as its short word would
-    if (!got && l.must && l.forms) for (const [i, f] of l.forms.entries()) {
-      const at = pick(candidates({ ...l, w: f.w, h: f.h, first: f.first }, gap), f.w, f.h, l.kind, 0, true);
-      if (at) { got = { at, i }; break; }
-    }
-    if (got) {
-      const f = l.forms![got.i]!;
-      put(l, got.at, f.w, f.h);
-      out.push({ id: l.id, x: got.at[0], y: got.at[1], w: f.w, h: f.h, form: got.i });
-      continue;
-    }
     const cs = candidates(l, gap);
     let at: [number, number] | undefined;
     for (const d of rooms) if ((at = pick(cs, l.w, l.h, l.kind, d, !!l.must || lines.length === 0))) break;
@@ -239,8 +241,8 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
   const byId = new Map(want.map((l) => [l.id, l]));
   return out.map((p) => {
     const l = byId.get(p.id)!;
-    if (!l.forms || p.form !== undefined) return p;
-    const old = boxes.get(l.id)!, got = fuller(l, old);
+    if (!l.forms) return p;
+    const old = boxes.get(l.id)!, got = fuller(l, p, old);
     if (!got) return p;
     for (const k of keys(old)) grid.set(k, grid.get(k)!.filter((q) => q !== old));
     const f = l.forms[got.i]!;
