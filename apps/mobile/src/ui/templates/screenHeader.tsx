@@ -27,7 +27,7 @@ import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitBoxWidth, fitKey, fitLines, foldStage, natFor, roomFor, frameNow, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, frameNow, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -452,7 +452,7 @@ function FirstLine({ children }: { children: ReactNode }) {
  * scale) in the room it has; past `font.fitMinScale` it is cut with «…» at that scale. The room the title takes in the line is its
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
-export function FitTitle({ text, track }: { text: string; track?: number }) {
+export function FitTitle({ text, track, oneLine }: { text: string; track?: number; oneLine?: boolean }) {
   const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
   const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   // measured again when the system text size changes while the screen is open (#2761: the old width put the name over the status)
@@ -463,8 +463,9 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
   const nat = natFor(measured, key);
   const boxW = fitBoxWidth(measured, nat);
   const room = roomFor(fit, boxW);
-  // #4593 (DS §12.12): up to 2 lines at full size (3 with a large system text), then smaller down to fitMinScale, then «…»
-  const { lines, scale: s } = fitLines(nat, room, fontScale);
+  // #4593 (DS §12.12): an object's name — up to 2 lines at full size (3 with a large system text), then smaller down to
+  // fitMinScale, then «…»; a root tab's title (`oneLine`, #5212) — one line: smaller, then «…», never a word broken in two
+  const { lines, scale: s } = oneLine ? { lines: 1, scale: fitScale(nat, room) } : fitLines(nat, room, fontScale);
   const measuring = nat <= 0;
   const wrap = !measuring && lines > 1;
   // the wrapped block's own height (its lines at full size) — the box takes it times the scale, so what is under the title moves down
@@ -507,7 +508,7 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
  * (`titleY`, the hold); the title shrinks from its left and fades, the 13 line / the two lines fade first. It is cut at the pinned
  * row's bottom (`bigClip`): the clip window stays at the row's bottom while the block inside goes up, so nothing of it is drawn
  * over «←», the avatar or the small title — it goes UNDER the row (DS «уезжает под строку»). The title is the screen's heading
- * (`titleRef`, `screen-title`) — one line, `FitTitle`.
+ * (`titleRef`, `screen-title`) — `FitTitle`: a root's on one line, an object's name up to two.
  */
 export function HeaderBig({
   kind,
@@ -574,7 +575,7 @@ export function HeaderBig({
   const helpRoom = (next: number) => Math.max(0, component.button.hit - component.help.visible - space[2] / 2 - next);
   const titleText = (
     <View ref={titleRef} role="heading" aria-level={1} aria-label={title} tabIndex={-1} style={[{ flexShrink: 1, minWidth: 0 }, noRing]} testID="screen-title">
-      <FitTitle text={title} track={H.titleTrack} />
+      <FitTitle text={title} track={H.titleTrack} oneLine={kind === "root"} />
     </View>
   );
   const chevron = expand ? (
