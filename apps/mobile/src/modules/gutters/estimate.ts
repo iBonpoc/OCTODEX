@@ -14,8 +14,8 @@
  */
 import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
-import { findPriced, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
+import { catalogUnitPrice } from "@/features/estimateDoc";
+import { findPriced, knownUnitCost, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
@@ -100,7 +100,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
     // #4468 (rule 7): an item named by the module («создать» names it in the APP's language) — the part's name in the client's
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
-    const cost = it ? catalogUnitCost(it) : undefined;
+    const cost = it ? knownUnitCost(it) : undefined;
     const description = describe?.(members, parts) || undefined;
     return {
       id: uid(),
