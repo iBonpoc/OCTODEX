@@ -67,7 +67,7 @@ import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
+  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -108,6 +108,7 @@ import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
 import { opOnForeignDeal } from "@/data/salesForeign";
+import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
 import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
@@ -851,9 +852,11 @@ export function StoreProvider({
       .catch(() => {}); // not removed now: the next sign-in tries again
   }, [dbReady, mode, auth.userId, cacheKey]);
   const db = useMemo(() => {
-    const d = withoutTermWhere(normalizeDB(saved.db, mode), mode);
+    // #5146: the prices a technician's copy still holds are not shown even before the clean copy is written (below)
+    const d = withoutTechPrices(withoutTermWhere(normalizeDB(saved.db, mode), mode), roleRef.current);
     return mode === "cloud" ? withGateCodes(d, gateCodes) : d;
-  }, [saved.db, mode, gateCodes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved.db, mode, gateCodes, company?.role]);
   // the company's time zone for the whole app (docs/specs/03 П4b): set during render, before any screen reads a day
   setZone(db.company?.timezone);
   const setDb = useCallback(
@@ -868,6 +871,11 @@ export function StoreProvider({
     },
     [setSaved, mode, cacheKey],
   );
+  // #5146: …and the copy on the device is cleaned at once, before any read (without the network too); what waits to be sent is another record
+  useEffect(() => {
+    if (mode !== "cloud" || !dbReady || (saved.db.techPrices ?? 0) === (db.techPrices ?? 0)) return;
+    setDb(db);
+  }, [mode, dbReady, saved.db, db, setDb]);
   // #4680: once per start, the demo's untouched records take today's dates (never in the middle of a day's work)
   const demoDated = useRef(false);
   useEffect(() => {
@@ -3309,7 +3317,14 @@ export function StoreProvider({
           pendingCents: sumCents((d0.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
         }));
         const priorCredit = sumCents((d0.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => n.amountCents));
-        const money = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        const counted = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        // #5146: the job's sum is not on this phone (a technician) — a minus larger than what is left to take is the server's to judge, never
+        // a refusal here: nothing is left to take, the final too
+        const finalOpen = invoices.find((i) => i.kind === "final" && i.paidCents < i.totalCents);
+        const money: typeof counted =
+          !counted.ok && job.amountHidden
+            ? { ok: true, contractCents: 0, bill: finalOpen ? { kind: "final", totalCents: sumCents([finalOpen.paidCents, finalOpen.pendingCents]) } : { kind: "none" }, creditCents: 0, autoApplied: [] }
+            : counted;
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
         // the credit note: the cloud's is the server's (change_order_approve_as — it comes with the next load); the demo makes
@@ -3372,7 +3387,7 @@ export function StoreProvider({
       },
       deleteChangeOrder: (id) => {
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
-        if (!co || co.status !== "draft") return NO_UNDO;
+        if (!co || co.status !== "draft" || changeOrderNotHis(co)) return NO_UNDO;
         // change_order_delete: only the right is checked (a draft of a closed job may go); without it — nothing queued
         if (!changeOrderWriter(dbRef.current, role, co.jobId)) return NO_UNDO;
         return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
@@ -4311,7 +4326,7 @@ export function StoreProvider({
               { id: uid(), kind: "deposit.paid", estimateId: id, invoiceId, customer: d.customers.find((c) => c.id === e.customerId)?.name ?? "", depositCents: e.depositCents, at: now, read: !fromClient },
               ...d.notices,
             ],
-            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", amountCents: e.totalCents, estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
+            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", ...(e.pricesHidden ? { amountCents: e.depositCents!, amountHidden: true as const } : { amountCents: e.totalCents }), estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
             invoices: [
               ...d.invoices,
               // В1-7б (rule 7): what goes to the client is named in the client's language, not the app's and not English

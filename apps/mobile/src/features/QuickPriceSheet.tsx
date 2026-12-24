@@ -142,7 +142,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
           <>
             <View style={{ flexDirection: "row", gap: space[3] }}>
               <View style={{ flex: 3 }} testID="qp-cost">
-                <NumberField kind="money" label={t("price.quick.cost", { unit })} unitWord={t("est.row.dollars")} cents={input.costCents ?? item.costCents ?? 0} onChange={(c) => set({ costCents: c })} onBad={onBad("cost")} field={form.field("cost")} />
+                <NumberField kind="money" required label={t("price.quick.cost", { unit })} unitWord={t("est.row.dollars")} cents={input.costCents ?? item.costCents ?? 0} onChange={(c) => set({ costCents: c })} onBad={onBad("cost")} field={form.field("cost")} />
               </View>
               <View style={{ flex: 2 }} testID="qp-markup">
                 <NumberField kind="percent" label={t("price.quick.markup")} bps={input.markupBps ?? item.markupBps ?? 0} onChange={(b) => set({ markupBps: b })} onBad={onBad("markup")} field={form.field("markup")} />
@@ -175,7 +175,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
             <View testID="qp-price">
               {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
               <ReadOnly value={locked || outerRo}>
-                <NumberField kind="money" label={t("price.quick.price", { unit })} unitWord={t("est.row.dollars")} cents={input.priceCents ?? item.priceCents} onChange={(c) => set({ priceCents: c })} onBad={onBad("price")} field={form.field("price")} />
+                <NumberField kind="money" required={!asksCost} label={t("price.quick.price", { unit })} unitWord={t("est.row.dollars")} cents={input.priceCents ?? item.priceCents} onChange={(c) => set({ priceCents: c })} onBad={onBad("price")} field={form.field("price")} />
               </ReadOnly>
             </View>
             {locked ? (

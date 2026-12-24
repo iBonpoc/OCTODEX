@@ -67,7 +67,7 @@ export function PropertySheet({ value, onClose, onSaved, onExited }: {
   return (
     <Sheet visible={!!value} onClose={onClose} onExited={onExited} title={exists ? t("prop.edit") : t("prop.new")} dirty={JSON.stringify(d) !== d0} onSave={ok ? save : undefined}>
       <Labeled label={t("prop.street")}>
-        <TextField type="street" value={d.address} onChangeText={(v) => set({ address: v })} placeholder={t("prop.street")} icon="pin" />
+        <TextField type="street" value={d.address} onChangeText={(v) => set({ address: v })} placeholder={t("prop.street")} icon="pin" required />
       </Labeled>
       <Labeled label={t("prop.unit")}>
         <TextField type="unit" value={d.unit ?? ""} onChangeText={(v) => set({ unit: v })} placeholder={t("prop.unit")} />

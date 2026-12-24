@@ -18,6 +18,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { expenseVendors } from "@/features/suppliers";
 import { prepPicked, type PickedPhoto } from "@/data/photoShrink";
+import { requiredIds } from "@/features/requiredFields";
 
 const CATS: ExpenseCategory[] = ["materials", "fuel", "dump", "tools", "other"];
 
@@ -43,7 +44,7 @@ export default function NewExpense() {
   // money through the engine, the app's one money parser (rule 8, #1537; features/expenseAmount)
   const cents = expenseAmountCents(amount);
   const ok = cents > 0;
-  const form = useRequiredForm();
+  const form = useRequiredForm(requiredIds("expense/new.tsx"));
   // two quick taps are one expense (as on the expense's own screen)
   const saved = useRef(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
@@ -74,7 +75,7 @@ export default function NewExpense() {
         <T v="caption" tone="mut">
           {t("exp.aiNote")}
         </T>
-        <TextField type="money" value={amount} onChangeText={setAmount} placeholder={t("exp.amount")} icon="dollar" field={form.field("amount")} />
+        <TextField type="money" value={amount} onChangeText={setAmount} placeholder={t("exp.amount")} label={t("exp.amount")} float icon="dollar" field={form.field("amount")} />
         {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
         <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
         <ChoiceChips label={t("exp.job")} testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />

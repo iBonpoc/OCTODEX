@@ -21,6 +21,7 @@ import { CardGrid, ListCard } from "@/ui/listCard";
 import { router } from "expo-router";
 import { RelatedBlock } from "@/features/RelatedBlock";
 import { findJob } from "@/data/jobs";
+import { cashOr } from "@/features/foreignDeal";
 import { invoiceTitle } from "@/features/invoiceTitle";
 
 /** an action of the invoice's «⋯» besides «Аннулировать» (#1474: the card's row of pills moved here) */
@@ -100,7 +101,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
             {t("inv.void.body")}
           </T>
           <View testID="invoice-void-reason">
-            <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
+            <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} required label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
           </View>
         </View>
       </Sheet>
@@ -154,7 +155,7 @@ export function useVoidInvoice(inv: Invoice) {
           {t("inv.void.body")}
         </T>
         <View testID="invoice-void-reason">
-          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
+          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} required label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
         </View>
       </View>
     </Sheet>
@@ -227,7 +228,8 @@ export function VoidInvoiceCards({ list, testPrefix }: { list: Invoice[]; testPr
             lead={{ kind: "icon", icon: "invoice" }}
             title={invoiceTitle(i, t)}
             when={[i.number, i.voidReason].filter(Boolean).join(" · ") || undefined}
-            value={money(i.totalCents)}
+            // #5146: a technician's phone has no sum of it — «—», never $0
+            value={cashOr(!!i.amountHidden, i.totalCents, money)}
             status={{ tone: "neutral", label: t("inv.void.status") }}
             onPress={() => router.push(`/invoice/${i.id}`)}
           />

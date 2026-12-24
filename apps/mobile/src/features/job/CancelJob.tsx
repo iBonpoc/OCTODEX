@@ -54,7 +54,7 @@ export function CancelJobSheet({ jobId, visible, onClose }: { jobId: string; vis
           {t("job.cancel.body")}
         </T>
         <View testID="job-cancel-reason">
-          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, JOB_CANCEL_REASON_MAX))} label={t("job.cancel.reason")} placeholder={t("job.cancel.reasonPh")} autoFocus />
+          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, JOB_CANCEL_REASON_MAX))} required label={t("job.cancel.reason")} placeholder={t("job.cancel.reasonPh")} autoFocus />
         </View>
       </View>
     </Sheet>

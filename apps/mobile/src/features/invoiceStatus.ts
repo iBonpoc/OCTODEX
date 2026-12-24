@@ -23,14 +23,20 @@ export function invoiceBalance(i: Pick<Invoice, "totalCents" | "paidCents">): { 
   return { owesCents: invoiceOwes(i), paidCents: i.paidCents };
 }
 
-export function invoiceState(i: Pick<Invoice, "totalCents" | "paidCents">): InvoiceState {
+/** #5146: nothing known to take of an invoice whose sums did not come, and it is not paid (money on its way, a recurring one): never «$0» */
+export const dueUnknown = (i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState" | "onItsWay">): boolean =>
+  !!i.amountHidden && invoiceOwes(i) === 0 && invoiceState(i) !== "paid";
+
+export function invoiceState(i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState" | "onItsWay">): InvoiceState {
+  // #5146: its sums did not come — the server's word, or paid on this phone since (all of it only when no money of it is on its way)
+  if (i.amountHidden) return i.paidCents > 0 ? (i.paidCents >= i.totalCents && !i.onItsWay ? "paid" : "partial") : (i.payState ?? "unpaid");
   const { owesCents } = invoiceBalance(i);
   if (owesCents === 0) return "paid";
   return i.paidCents > 0 ? "partial" : "unpaid";
 }
 
 /** status chip of an invoice: colour only from the status, always with a word */
-export function invoiceStatusView(i: Pick<Invoice, "totalCents" | "paidCents">): { s: StatusName; l: DictKey; state: InvoiceState } {
+export function invoiceStatusView(i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState" | "onItsWay">): { s: StatusName; l: DictKey; state: InvoiceState } {
   const state = invoiceState(i);
   return { ...VIEW[state], state };
 }

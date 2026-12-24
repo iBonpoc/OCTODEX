@@ -22,18 +22,22 @@ import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ActionRow } from "@/ui/multiValueField";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
+import { invoiceState } from "@/features/invoiceStatus";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { paymentWayName } from "@/features/payments/payWays";
 import { invoiceRow, type RowWords } from "@/features/recordRows";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 /**
  * One word of an invoice's status everywhere it is shown — its card, the list, the job's statement, the client's and the
  * property's sections (#1495, #1728): an overdue one says «Просрочен N дн», not a bare «Просрочено». Label: t(chip.l, chip.p).
  */
 export function invoiceChip(i: Invoice): { s: "ok" | "info" | "warn" | "bad"; l: DictKey; p?: { d: number } } {
-  if (i.paidCents >= i.totalCents) return { s: "ok", l: "money.paid" };
+  // the one rule of «paid» (#5146: of an invoice whose sums did not come, the server's word)
+  const state = invoiceState(i);
+  if (state === "paid") return { s: "ok", l: "money.paid" };
   if (isOverdue(i.dueDate)) return { s: "bad", l: "card.sign.overdueDays", p: { d: daysOverdue(i.dueDate) } };
-  if (i.paidCents > 0) return { s: "warn", l: "inv.partial" };
+  if (state === "partial") return { s: "warn", l: "inv.partial" };
   return { s: "info", l: "money.awaiting" };
 }
 
@@ -68,7 +72,7 @@ export function ContractStatement({
   // #869: the amount field says its text is not a sum or a percent — nothing is billed on the value that stood before
   const [badAmount, setBadAmount] = useState(false);
   // #5065 (DS §11 п.3): «Выставить» is on — a wrong amount: the press leads to the field
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.progress);
   const [badOver, setBadOver] = useState(false);
   const percentWords = usePercentWords();
   const onBadAmount = useRef((bad: boolean, over: boolean) => {

@@ -98,6 +98,10 @@ exports.run = async (h) => {
   await tid("est-client-off").waitFor({ timeout: 3000 });
   h.expect((await heard("full")) === "Line full, $130.00", `«Экран для клиента»: heard without the profit (${await heard("full")})`);
   h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"], [data-testid="est-problems"]')) === 0, "«Экран для клиента»: no profit, no missing cost");
+  // #5294: the technician opens in the editor only an estimate he made himself
+  const his = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  his.db.estimates.find((e) => e.id === "e-5169").createdBy = his.db.me;
+  await h.seed("octo.db.v5", his);
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?id=e-5169");
   await tid("est-line-full").waitFor({ timeout: 8000 });

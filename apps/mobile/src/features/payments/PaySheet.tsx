@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { dueUnknown } from "@/features/invoiceStatus";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { invoiceOwes } from "@octo/estimating-engine";
@@ -23,6 +24,7 @@ import { Card, RowView } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
 import { useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { useTheme } from "@/theme/ThemeProvider";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 /** the ways a transfer or a check has a number of (optional) */
 const HAS_REF = new Set<PaymentMethod>(["check", "zelle", "venmo", "cash_app", "paypal", "other"]);
@@ -63,7 +65,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   // #5051: the sum put by a press («Депозит», «Весь остаток») — the field starts again with it, also when it held a wrong text of the same sum
   const [filled, setFilled] = useState(0);
   // #5065 (DS §11 п.3): the button is on — with a wrong sum (or «Другое…» without its name) it leads to the field, nothing is recorded
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.pay);
   // one press — one payment: a second tap before the receipt is drawn finds the press taken
   const taken = useRef(false);
   const way = usePayWay(db.company?.payment, form);
@@ -156,9 +158,10 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             <T v="caption" tone="mut" numberOfLines={2}>
               {t("w2m.rcpt.line", { way: paymentWayName(paid, t), num: paid.receiptNumber ?? t("rcpt.pendingNumber"), date: day(paid.at) })}
             </T>
-            <T v="caption" tone="mut">
+            {/* #5146: money of it is on its way and its sums are not here: «оплачен полностью» is not known */}
+            {left && dueUnknown(left) ? null : <T v="caption" tone="mut">
               {leftCents > 0 ? t("w2m.rcpt.left", { amount: money(leftCents) }) : t("w2m.rcpt.paidFull")}
-            </T>
+            </T>}
           </Card>
           {sendReceipt ? (
             <T v="caption" tone="mut">

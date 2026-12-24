@@ -4,7 +4,7 @@
  * «Новый клиент» (in blocks, DS §11 п.17; #4728, founder 19.12 #4729: each field keeps its own frame, the label inside): «Имя»,
  * «Телефон», «Email» — each field's own label inside its frame, no second «Имя»; the error frame is the field's, red and seen;
  * «Источник» etc. untouched. «Новое событие»: «Название» inside its field, «Кто» (chips) still above; a try without a name shows the
- * error with a frame that reads; the raised label is not cut by the sheet's top. Optional fields say « · необязательно» (DS §11 п.4);
+ * error with a frame that reads; the raised label is not cut by the sheet's top. Optional fields carry no mark (DS §11 п.4, #5229);
  * the phones' wrong frame is on the first phone field, not around its row. The choice rule — test/labelInside.test.ts.
  */
 exports.run = async (h) => {
@@ -72,12 +72,12 @@ exports.run = async (h) => {
   // the caption above is gone: no visible «Имя» outside the field
   const above = await p.locator("text=/^Имя$/").locator("visible=true").count();
   h.expect(above === 1, `one «Имя» on the screen — the field's own label (${above})`);
-  // DS §11 п.4: an optional field says so in its label (no examples now), a required one does not
-  h.expect((await p.getByText("Фамилия · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Фамилия · необязательно»");
-  // #3772: a name OR a company (one of two) — «Компания» does not say «необязательно»; the city says its format
-  h.expect((await p.getByText("Компания · необязательно", { exact: true }).locator("visible=true").count()) === 0, "no «Компания · необязательно» (one of two with «Имя»)");
-  h.expect((await p.getByText("Город, штат, ZIP · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Город, штат, ZIP · необязательно»");
-  h.expect((await vis("field-clientName-label").innerText()).trim() === "Имя", "the required «Имя» has no «необязательно»");
+  // DS §11 п.4 (#5229): an optional field has no mark; a «one of» group has a hint, not two «*»
+  h.expect((await p.getByText(/необязательно/i).locator("visible=true").count()) === 0, "no «необязательно» on the screen"); // i18n-old: ok
+  h.expect((await vis("field-clientName-label").innerText()).trim() === "Имя", "no «*» on «Имя»: a name or a company");
+  h.expect((await p.getByText("Город, штат, ZIP", { exact: true }).locator("visible=true").count()) >= 1, "the city's label says its format, no mark");
+  await vis("field-clientName-hint").waitFor({ timeout: 3000 });
+  await vis("field-reach-hint").waitFor({ timeout: 3000 });
   // a try with an empty form: the error frame reads (bad.text, not bad.fill)
   await vis("client-save").click();
   await vis("field-clientName-error").waitFor({ timeout: 3000 });
@@ -98,7 +98,9 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().waitFor({ timeout: 5000 });
   await vis("ev-title-label").waitFor({ timeout: 3000 });
   h.expect(await insideFrame("ev-title"), "«Название» inside the event's name field");
-  h.expect((await vis("ev-description-label").innerText()).trim() === "Описание · необязательно", "the event's description says it is optional");
+  h.expect((await vis("ev-description-label").innerText()).trim() === "Описание", "the event's description has no mark");
+  h.expect(/^Название\s*\*$/.test((await vis("ev-title-label").innerText()).trim()), "the event's name is required: «*» after its label");
+  h.expect((await vis("ev-title").locator("input").first().getAttribute("aria-required")) === "true", "and the screen reader hears it");
   // #3772 п.3 (DS §9б.2): the window has the row «День · Начало», so «Длительность» is captioned above its stepper, not on its left
   const dur = await p.evaluate(() => {
     const a = [...document.querySelectorAll('[data-testid="ev-time"]')].find((e) => e.offsetParent);
