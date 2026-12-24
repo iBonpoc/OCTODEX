@@ -43,13 +43,14 @@ async function invHas(p, key) {
   return has;
 }
 
-// «Напомнить»: the main step under the header (`invoice-remind-main`), else in «⋯» — the second step put there (same testID) or its
+// «Напомнить»: the reminder row's button on an overdue invoice (`invoice-remind-row`, #5105), the main step (`invoice-remind-main`), else in «⋯» — the second step put there (same testID) or its
 // own item (`invoice-remind`, #3012: «Принять оплату» is the step, the reminder is in «⋯») — never both (InvoiceCard).
 // `invRemind(p)` presses the one there; `invRemindCount(p)` — how many are shown on the page (the closed «⋯» is not counted).
-const REMIND = '[data-testid="invoice-remind-main"], [data-testid="invoice-remind"]';
+const REMIND = '[data-testid="invoice-remind-row"], [data-testid="invoice-remind-main"], [data-testid="invoice-remind"]';
+const ON_PAGE = '[data-testid="invoice-remind-row"], [data-testid="invoice-remind-main"]';
 async function invRemind(p) {
-  await p.locator('[data-testid="invoice-screen-more"], [data-testid="invoice-more"], [data-testid="invoice-remind-main"]').locator("visible=true").first().waitFor({ timeout: 8000 });
-  const step = p.getByTestId("invoice-remind-main").locator("visible=true").first();
+  await p.locator(`[data-testid="invoice-screen-more"], [data-testid="invoice-more"], ${ON_PAGE}`).locator("visible=true").first().waitFor({ timeout: 8000 });
+  const step = p.locator(ON_PAGE).locator("visible=true").first();
   if (await step.count()) return step.click();
   // in «⋯»: its own item (`invoice-remind`) or the second step moved there on a phone and in the template (`invoice-remind-main`)
   await openMenu(p);

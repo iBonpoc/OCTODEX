@@ -136,10 +136,13 @@ exports.run = async (h) => {
   await p.locator('[data-testid="invoice-contact"], [data-testid="invoice-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 }); // 390: the bottom bar (#4692)
   if ((await count("invoice-contact")) > 0) h.expect((await tid("invoice-contact").innerText()).trim().split("\n").pop() === "Клиент", "the invoice's row says «Клиент»");
   for (const c of ["call", "sms", "map"]) h.expect((await count(`invoice-contact-${c}`)) === 1, `the invoice's row: the ${c} circle`);
-  const nx = await inFold("invoice-next", "invoice-fold");
-  h.expect(nx.all === 1 && nx.fold === 1, `the dates are in «⌄» only (${JSON.stringify(nx)})`);
+  // #5105: «⌄» of the invoice is a sheet — shut, nothing of it stands on the page
+  const shut = await inFold("invoice-next", "invoice-fold");
+  h.expect(shut.all === 0, `the dates are in «⌄» only (${JSON.stringify(shut)})`);
   await tid("invoice-head-toggle").click();
   await tid("invoice-fold").waitFor({ timeout: 5000 });
+  const nx = await inFold("invoice-next", "invoice-fold");
+  h.expect(nx.all === 1 && nx.fold === 1, `the dates are in the sheet (${JSON.stringify(nx)})`);
   for (const g of ["people", "places", "facts"]) h.expect((await count(`invoice-fold-${g}`)) === 1, `the invoice's «⌄»: ${g}`);
   h.expect((await inFold("invoice-fold-due", "invoice-fold")).fold === 1, "«Срок …» in «⌄»");
   // 390 (#4692): no client row on the card (its bottom bar holds the circles) — the client is a «Связано» row there
