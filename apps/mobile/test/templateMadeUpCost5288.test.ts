@@ -55,13 +55,36 @@ describe("#5288 шаблон из отправленной сметы", () => {
     const { doc, costs: side } = splitCosts(templateOfEstimate(db(), sent([line(paid[0]!, "a", paid[0]!.sample)]), "Tpl")!.doc);
     expect(fromTemplate(doc, [], side, true).doc.options[0]!.lines[0]!.unitCostCents).toBeUndefined();
   });
+  it("С1: позиции в прайсе уже нет или ей вписали настоящую закупку — образец узнаётся по метке самой строки", () => {
+    const marked = paid.map((x, i) => ({ ...line(x, `a${i}`, x.sample), source: { ...line(x, "", 0).source!, testPrice: true as const } }));
+    const real = db({ catalog: catalog.map((c) => ({ ...c, placeholder: false, costCents: 750 })) });
+    for (const d of [db({ catalog: [] }), real]) {
+      // the anchor's own sample is not in its section's rate: with no item to name the part it is not told
+      const ls = marked.filter((_, i) => d === real || paid[i]!.part.attrs.part !== "anchor");
+      expect(costs(ls, d)).toEqual(ls.map(() => undefined));
+    }
+  });
+  it("С1: $0 у детали, чей образец $0, уходит, как в миграции шаблонов", () => {
+    const free = catalog.find((it) => it.attributes?.part === "hanger")!;
+    const l = { id: "a", name: "H", group: "material", quantity: "1", unit: free.unit, unitPriceCents: 0, unitCostCents: 0, catalogItemId: free.id } as CustomLine;
+    expect(costs([l])).toEqual([undefined]);
+    expect(costs([{ ...l, unitCostCents: 30 }])).toEqual([30]);
+  });
   it("С2: вписанная сумма в шаблоне остаётся — у образца, у своей позиции и у строки без позиции", () => {
     const x = paid[0]!;
     expect(costs([line(x, "a", 444), line(x, "b", 0)])).toEqual([444, 0]);
-    const own = db({ catalog: catalog.map((c) => (c.id === x.it.id ? { ...c, placeholder: false, costCents: x.sample, vendorTaxBps: 0 } : c)) });
-    expect(costs([line(x, "a", x.sample)], own)).toEqual([x.sample]);
+    // the company's own item (no mark), with a cost of its own and without one: $10.00 typed by a person is theirs
+    for (const costCents of [x.sample, undefined]) {
+      const own = db({ catalog: catalog.map((c) => (c.id === x.it.id ? { ...c, placeholder: false, costCents, vendorTaxBps: 0 } : c)) });
+      expect(costs([line(x, "a", x.sample), line(x, "b", x.sample, false)], own)).toEqual([x.sample, x.sample]);
+    }
     const { catalogItemId: _i, ...free } = line(x, "a", x.sample);
     expect(costs([free as CustomLine])).toEqual([x.sample]);
+  });
+  it("С2: образец не из модуля и работа — не его дело, себестоимость остаётся", () => {
+    const other = db({ catalog: [{ id: "led", kind: "material", name: "LED", unit: "ea", priceCents: 600, costCents: 600, placeholder: true }] });
+    expect(costs([{ ...line(paid[0]!, "a", 600, false), unit: "ea", catalogItemId: "led" }], other)).toEqual([600]);
+    expect(costs([{ ...line(paid[0]!, "a", paid[0]!.sample), group: "labor" }])).toEqual([paid[0]!.sample]);
   });
   it("сама смета не меняется; кому себестоимость не видна — её в шаблоне нет", () => {
     const e = sent([line(paid[0]!, "a", paid[0]!.sample), line(paid[1]!, "b", 444)]);
