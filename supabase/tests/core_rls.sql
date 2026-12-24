@@ -28524,7 +28524,7 @@ select tst.ok((select not doc ? 'amount_cents' and doc ->> 'approval_method' = '
 -- a completed job
 reset role;
 set session_replication_role = replica;
-update public.jobs set status = 'done' where id = tst.co_id('794', '31');
+update public.jobs set status = 'completed' where id = tst.co_id('794', '31');
 set session_replication_role = origin;
 select tst.co_as('794', '13'); set role authenticated;
 select tst.ok((select doc ->> 'amount_cents' from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a2')::text) = '10800', 'T794 a completed job still takes a signature: the sum is there');
@@ -28536,7 +28536,7 @@ select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 7 and tst.cnt(
           and char_length(public.change_order_link(tst.co_id('794', 'a2'))) = 48, 'T794 the salesman of the deal: the table and the link as before');
 reset role; select tst.co_as('794', '16'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0 and tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 another salesman — nothing');
-reset role;
+reset role; reset request.jwt.claim.sub;
 select tst.co_fix('795', true, 120000);
 select tst.co_as('795', '13'); set role authenticated;
 select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 a technician of another company — nothing');
