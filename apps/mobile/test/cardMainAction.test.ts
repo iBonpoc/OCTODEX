@@ -17,6 +17,8 @@ import {
   statusMenu,
 } from "../src/features/card/mainAction";
 import { buttonNeed } from "../src/ui/pairLayout";
+import { mainLabel } from "../src/features/card/barStep";
+import { ru } from "../src/i18n/ru";
 
 // #4692, docs/design/2026-12-18-cards/SPEC.md «Main button by status»; crm- and design-review 19.12
 const ROLES: Role[] = ["director", "dispatcher", "sales", "tech"];
@@ -188,6 +190,15 @@ describe("card template: job main button", () => {
     expect(jobMain({ status: "done", role: "tech", payableCents: 0, unbilled: true })).toBeNull();
     expect(jobMain({ status: "done", role: "director", ...none })).toBeNull();
   });
+  it("#5305: «Bill the balance» only after an invoice of the contract; before the first one — «Create invoice»", () => {
+    const facts = { status: "done", role: "director", payableCents: 0, unbilled: true } as const;
+    const word = (invoiced: boolean) => mainLabel((k) => ru[k as keyof typeof ru], jobMain({ ...facts, invoiced })!, String);
+    expect(word(false)).toBe("Выставить счёт");
+    expect(word(true)).toBe("Выставить остаток");
+    const client = (invoiced: boolean) => mainLabel((k) => ru[k as keyof typeof ru], clientMain({ kind: "bill", estimate: {} as never, job: {} as never, toInvoiceCents: 5, invoiced, href: "/job/j1" })!, String);
+    expect(client(false)).toBe("Выставить счёт");
+    expect(client(true)).toBe("Выставить остаток");
+  });
   it("every real job status × role has an answer", () => {
     for (const s of JOB_STATUSES) for (const role of ROLES) expect(() => jobMain({ status: s, role, ...none })).not.toThrow();
   });
@@ -215,7 +226,7 @@ describe("card template: client main button — the ladder of the client card, o
   const est = { id: "e1", number: "EST-1" } as never;
   it("each step of the ladder is one template action", () => {
     expect(clientMain({ kind: "pay", invoice: inv, owesCents: 10_000, href: "/invoice/i1" })).toEqual({ key: "collect", cents: 10_000 });
-    expect(keyOf(clientMain({ kind: "bill", estimate: est, job: {} as never, toInvoiceCents: 5, href: "/job/j1" }))).toBe("create_invoice");
+    expect(keyOf(clientMain({ kind: "bill", estimate: est, job: {} as never, toInvoiceCents: 5, invoiced: true, href: "/job/j1" }))).toBe("create_invoice");
     expect(keyOf(clientMain({ kind: "send", estimate: est, href: "/estimate/e1" }))).toBe("send");
     expect(keyOf(clientMain({ kind: "estimate", href: "/estimate/new" }))).toBe("new_estimate");
     expect(keyOf(clientMain({ kind: "restore" }))).toBe("restore");

@@ -6497,7 +6497,7 @@ export const ru = {
   "w2b.client.files": "Фото и файлы · {n}",
   "w2b.client.closedJobs": "Закрытые · {n}",
   "w2b.client.leads": "Лиды · {n}",
-  "w2b.job.rest": "Счёт на остаток",
+  "w2b.job.rest": "Выставить остаток",
   "w2b.job.next": "Ближайший выезд",
   "w2b.job.contract": "Сумма",
   // wave 2A (Главная, План, Выезд — DS §12.12, audit 12)
@@ -7455,8 +7455,7 @@ export const ru = {
   "c5105.notBilled": "Ещё не выставлено",
   "c5105.contactsAddr": "Контакты и адрес",
   "c5105.noReminders": "Напоминаний не было",
-  "c5105.invLate": "Просрочен",
-  "c5105.dueWas": "срок был {date}",
+  "c5105.dueWas": "Срок был {date}",
   "c5105.invNotSent": "Не отправлен",
   "c5105.billSum": "Счёт {sum}",
   "c5105.pdf": "PDF",

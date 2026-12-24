@@ -13,6 +13,10 @@ export const isContractKind = (kind: string | undefined): boolean => kind === un
 /** what counts against the contract: its sent deposit / progress / final invoices (a standalone one is outside it) */
 export const contractInvoices = (d: Pick<DB, "invoices">, jobId: ID): Invoice[] => d.invoices.filter((i) => i.jobId === jobId && isContractKind(i.kind));
 
+/** #5305: the contract has an invoice already (a void one does not count) — what is left is «the rest»; before the first one it is
+ *  simply «Create invoice» */
+export const contractStarted = (d: Pick<DB, "invoices">, jobId: ID): boolean => contractInvoices(d, jobId).some((i) => i.status !== "void");
+
 /**
  * #2061 (rule А, the lead 18.11): what is still not invoiced on the contract — the price minus its own deposit /
  * progress / final invoices, as the server's app.job_contract_billed. One answer for the job screen's «Выставить

@@ -6497,7 +6497,7 @@ export const en: Dict = {
   "w2b.client.files": "Photos and files · {n}",
   "w2b.client.closedJobs": "Closed · {n}",
   "w2b.client.leads": "Leads · {n}",
-  "w2b.job.rest": "Invoice the rest",
+  "w2b.job.rest": "Bill the balance",
   "w2b.job.next": "Next visit",
   "w2b.job.contract": "Total",
   // wave 2A (Home, Plan, Visit — DS §12.12, audit 12)
@@ -7454,8 +7454,7 @@ export const en: Dict = {
   "c5105.notBilled": "Not billed yet",
   "c5105.contactsAddr": "Contacts and address",
   "c5105.noReminders": "No reminders yet",
-  "c5105.invLate": "Overdue",
-  "c5105.dueWas": "was due {date}",
+  "c5105.dueWas": "Was due {date}",
   "c5105.invNotSent": "Not sent",
   "c5105.billSum": "Invoice {sum}",
   "c5105.pdf": "PDF",
