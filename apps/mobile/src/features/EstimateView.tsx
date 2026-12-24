@@ -16,7 +16,8 @@ import { clientRows, type ClientRow } from "./clientLayout";
 import { lineDetails, lineTitleParts, totalsShown } from "./estimate/lineCard";
 import { DocBlock, DocPagesView } from "./DocPagesView";
 import { useOuterNest } from "@/ui/nestedRadius";
-import { StatusChip, Toggle } from "@/ui/controls";
+import { Button, StatusChip, Toggle } from "@/ui/controls";
+import { addonsOn, carryAddons, compareOptions, includedNames, type LineChange } from "./estimate/compareOptions";
 import { T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -75,6 +76,86 @@ export function EstimateView({
   /** a variant in a few words: its first lines' names */
   const optionWords = (o: CustomOption) => activeLines(o.lines).filter((l) => !l.optional).map((l) => l.name).slice(0, 4).join(" · ");
   const [openId, setOpenId] = useState<string | null>(null);
+  // #5146 Б1 (the picture b1-good-better): on the client's page each variant says what it has — the first one its lines, the others what
+  // differs from the first and by how much — and has its own button; the add-ons already chosen go along (compareOptions)
+  const first = doc.options[0]!;
+  /** a variant's total with the add-ons it would have if the client went to it now; a signed or read-only page — as signed */
+  const variantTotal = (o: CustomOption) => optionTotals(doc, withAddons(o, o.id === base.id ? addonIds : readOnly ? [] : addonsOn(addonIds, base, o))).total;
+  const choose = (o: CustomOption) => {
+    onAddons?.(carryAddons(addonIds, base, o));
+    onOption?.(o.id);
+  };
+  const price = (l: (typeof act)[number]) => `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+  const changeText = (x: LineChange) =>
+    x.kind === "qty" ? `${x.name} ${x.from.quantity} → ${shownQtyUnit(x.to.quantity, x.to.unit)}` : x.kind === "price" && !noMoney ? `${x.name} ${price(x.from)} → ${price(x.to)}` : x.kind === "details" && x.details ? `${x.name}: ${x.details}` : x.name;
+  const bullets = (items: string[], head?: string) =>
+    items.length ? (
+      <View style={{ gap: space[1] }}>
+        {head ? (
+          <T v="body" w="semibold">
+            {head}
+          </T>
+        ) : null}
+        {items.map((x, i) => (
+          <T key={i} v="body">
+            {`• ${x}`}
+          </T>
+        ))}
+      </View>
+    ) : null;
+  const optionCard = (o: CustomOption) => {
+    const sel = o.id === base.id;
+    const total = variantTotal(o);
+    const d = o.id === first.id ? null : compareOptions(first, o);
+    const more = total - variantTotal(first);
+    return (
+      <View key={o.id} testID={`est-client-option-${o.id}`}>
+        <Card style={sel ? { borderColor: c.acc, borderWidth: component.selectedBorder } : undefined}>
+          <RowView style={{ justifyContent: "space-between" }}>
+            <T v="heading" style={{ flex: 1 }}>
+              {o.name}
+            </T>
+            {o.recommended ? <StatusChip status="ok" label={t("ue.recommended")} /> : null}
+          </RowView>
+          <T v="title" tabular>
+            {money(total)}
+          </T>
+          {d && !noMoney ? (
+            <T v="body" w="semibold">
+              {more === 0 ? t("b1.samePrice", { name: first.name }) : t(more > 0 ? "b1.more" : "b1.less", { sum: money(Math.abs(more)), name: first.name })}
+            </T>
+          ) : null}
+          {d ? (
+            d.added.length + d.removed.length + d.changed.length ? (
+              <>
+                <T v="body">{t("b1.compared", { name: first.name })}</T>
+                {bullets(d.added, t("b1.added"))}
+                {bullets(d.removed, t("b1.notIncluded"))}
+                {bullets(d.changed.map(changeText), t("b1.changed"))}
+              </>
+            ) : null
+          ) : (
+            bullets(includedNames(o))
+          )}
+          {!readOnly && onOption ? (
+            <Button
+              testID={`est-client-choose-${o.id}`}
+              variant="secondary"
+              size="bar"
+              full
+              icon={sel ? "check" : undefined}
+              selected={sel}
+              label={sel ? t("b1.selected") : t("b1.choose", { name: o.name })}
+              accessibilityLabel={`${sel ? t("b1.selected") : t("b1.choose", { name: o.name })}: ${o.name}, ${money(total)}`}
+              onPress={() => (sel ? undefined : choose(o))}
+            />
+          ) : sel ? (
+            <StatusChip status="ok" label={t("est.chosen")} />
+          ) : null}
+        </Card>
+      </View>
+    );
+  };
   const lineCard = (r: Extract<ClientRow, { type: "line" }>) => {
     const l = act[r.i]!;
     const np = noPriceLine(l);
@@ -99,6 +180,7 @@ export function EstimateView({
         qty={qty}
         qtyNote={l.optional ? t("portal.addons") : undefined}
         detail={details}
+        whole={!inBlock}
         figure={noMoney ? undefined : sum}
         figureMark={np}
         figureTestID={np ? `est-client-line-${l.id}-noprice` : undefined}
@@ -174,44 +256,20 @@ export function EstimateView({
                     testID={`est-client-option-${o.id}`}
                     title={o.name}
                     subtitle={optionWords(o)}
-                    value={money(optionTotals(doc, withAddons(o, sel ? addonIds : [])).total)}
+                    value={money(variantTotal(o))}
                     extraStatus={o.recommended ? { status: "ok", label: t("ue.recommended") } : undefined}
                     selected={sel}
                     whole
-                    onPress={readOnly || !onOption ? undefined : () => onOption(o.id)}
+                    onPress={readOnly || !onOption ? undefined : () => choose(o)}
                   />
                 );
               })}
             </ListGroup>
-          ) : doc.options.map((o) => {
-            const sel = o.id === base.id;
-            const ot = optionTotals(doc, withAddons(o, sel ? addonIds : []));
-            return (
-              <Card
-                key={o.id}
-                onPress={readOnly || !onOption ? undefined : () => onOption(o.id)}
-                accessibilityLabel={o.name}
-                style={sel ? { borderColor: c.acc, borderWidth: component.selectedBorder } : undefined}
-              >
-                <RowView style={{ justifyContent: "space-between" }}>
-                  <T v="heading" style={{ flex: 1 }}>
-                    {o.name}
-                  </T>
-                  {o.recommended ? <StatusChip status="ok" label={t("ue.recommended")} /> : null}
-                </RowView>
-                <T v="title" tabular>
-                  {money(ot.total)}
-                </T>
-                <T v="caption" tone="mut">
-                  {optionWords(o)}
-                </T>
-              </Card>
-            );
-          })}
+          ) : doc.options.map((o) => optionCard(o))}
         </>
       ) : null}
 
-      {many ? <T v="heading">{option.name}</T> : null}
+      {many ? <T v="heading">{inBlock ? option.name : t("b1.whatsIn", { name: option.name })}</T> : null}
       {/* #4495 (founder 16.12: «каша, не читается… каждая позиция — отдельная карточка», «понятно, что можно нажимать и они раскрываются»):
           each line its own card (rule 12, ListGroup separate) that opens in place, one at a time (FoldRow, DS §8.3а); a section's or a
           kind's title over its cards; a section's subtotal a fact card of its own — only when it is not the whole sum (lineCard.ts) */}
@@ -261,6 +319,23 @@ export function EstimateView({
         </View>
       ) : null}
       <DocPagesView pages={doc.pages} />
+    </View>
+  );
+}
+
+/** #5146 Б1: «Better · $2,824.00 · Deposit due $282.40» — by the signature and after it (only when there was a choice); the sums are
+ *  the engine's, as the total above; `depositCents` — the signed estimate's own stored deposit */
+export function ChosenVariant({ doc, optionId, addonIds, depositCents, testID }: { doc: EstimateDoc; optionId: string; addonIds: string[]; depositCents?: number; testID: string }) {
+  const { t, money } = useI18n();
+  const o = doc.options.find((x) => x.id === optionId);
+  if (!o || doc.options.length < 2) return null;
+  const tot = optionTotals(doc, withAddons(o, addonIds));
+  const deposit = depositCents ?? tot.deposit;
+  return (
+    <View testID={testID}>
+      <T v="body" w="semibold">
+        {[o.name, money(tot.total), deposit > 0 ? `${t("portal.depositDue")} ${money(deposit)}` : ""].filter(Boolean).join(" · ")}
+      </T>
     </View>
   );
 }

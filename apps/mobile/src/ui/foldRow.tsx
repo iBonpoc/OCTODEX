@@ -40,6 +40,7 @@ export function FoldRow({
   figureMark,
   figureTestID,
   quiet,
+  whole,
   open,
   onToggle,
   aside,
@@ -62,6 +63,8 @@ export function FoldRow({
   figureTestID?: string;
   /** a line that counts for nothing now (an add-on not chosen): the name and the sum `mut` */
   quiet?: boolean;
+  /** the name read whole, never «…» — the client's own document (#5146 Б1: he signs what he reads) */
+  whole?: boolean;
   open: boolean;
   onToggle: () => void;
   aside?: ReactNode;
@@ -114,7 +117,7 @@ export function FoldRow({
               {/* the name over «кол-во × цена» (a phone) or over the details (820+) — the row's own body (DS §8 «имя 2 + подзаголовок 1») */}
               {/* #5146 А11 (founder 23.12: «в свернутом виде… все троеточием заканчивается»), #5105 (est1): an add-on — and every line
                   inside a block — is read whole: its words take the lines they need, never «…» */}
-              <GroupRowBody title={title} subtitle={under} whole={flush || !!qtyNote} wrap quiet={quiet} padRight={0} />
+              <GroupRowBody title={title} subtitle={under} whole={whole || flush || !!qtyNote} wrap quiet={quiet} padRight={0} />
             </View>
             {wide && qty ? (
               <View style={{ minWidth: component.figureRow.colW, alignItems: "flex-end", paddingTop: space[3], flexShrink: 0 }}>
