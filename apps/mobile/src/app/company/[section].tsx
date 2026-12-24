@@ -445,19 +445,23 @@ function ContactsEditor() {
       {list.map((p) =>
         edit?.id === p.id ? null : (
           <Card key={p.id} onPress={() => setEdit({ ...p })} accessibilityLabel={p.name}>
-            <RowView style={{ alignItems: "flex-start" }}>
-              <View style={{ flex: 1, gap: space[1] }}>
-                <T v="body" w="semibold">
-                  {p.name}
-                  {p.title ? ` · ${p.title}` : ""}
-                </T>
-                <T v="caption" tone="mut">
-                  {[p.phone, p.email].filter(Boolean).join(" · ")}
-                </T>
-              </View>
-              {p.isPrimary ? <StatusChip status="ok" label={t("co.primary")} /> : null}
-              {p.onDocuments ? <StatusChip status="neutral" label={t("co.onDocs")} /> : null}
-            </RowView>
+            {/* #5230: the marks stand under the words — beside them they took the width and tore a phone and an email in two */}
+            <View style={{ gap: space[1] }}>
+              <T v="body" w="semibold">
+                {p.name}
+                {p.title ? ` · ${p.title}` : ""}
+              </T>
+              <T v="caption" tone="mut">
+                {[p.phone, p.email].filter(Boolean).join(" · ")}
+              </T>
+              {p.isPrimary || p.onDocuments ? (
+                // the chips' own side padding is taken off: one left edge with the words
+                <RowView style={{ flexWrap: "wrap", marginLeft: -component.chip.px }}>
+                  {p.isPrimary ? <StatusChip status="ok" label={t("co.primary")} /> : null}
+                  {p.onDocuments ? <StatusChip status="neutral" label={t("co.onDocs")} /> : null}
+                </RowView>
+              ) : null}
+            </View>
           </Card>
         ),
       )}
