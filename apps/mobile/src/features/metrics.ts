@@ -50,7 +50,7 @@ export interface PeriodNumbers {
 
 /** #4986 PR-3 (director's review of #5019): a salesman's figures of the period are his own — another person's deal (moneyHidden) counts
  *  in no number, sum or share (never «Подписано 2 · $0») */
-const ownEstimates = (db: Pick<DB, "estimates">) => db.estimates.filter((e) => !e.moneyHidden);
+const ownEstimates = (db: Pick<DB, "estimates">) => db.estimates.filter((e) => !e.moneyHidden && !e.pricesHidden);
 
 export function periodNumbers(db: DB, p: Period, today?: DayKey): PeriodNumbers {
   const r = periodRange(p, today);

@@ -6,7 +6,8 @@ import * as Clipboard from "expo-clipboard";
 import { useI18n } from "@/i18n";
 import { Labeled, MoneyField, usePercentWords, useWrongNumbers, WholeField } from "@/features/fields";
 import { MarkupInput } from "@/features/CompanyMarkupField";
-import { FieldError, useRequiredForm } from "@/ui/requiredForm";
+import { FieldError, FieldHint, oneOfHint, useRequiredForm } from "@/ui/requiredForm";
+import { SelectField } from "@/ui/selectField";
 import { Button, TextField } from "@/ui/controls";
 import { namedError } from "@/ui/floatLabelRule";
 import { formatPhoneUS } from "@/ui/inputFormat";
@@ -91,6 +92,17 @@ export function FieldsSection() {
         <TextField type="phone" float value={fPhone} onChangeText={setFPhone} label={t("ds.fields.floatPhone")} placeholder="(555) 555-0100" icon="phone" testID="showcase-float-phone" action={fPhone ? { icon: "close", label: t("common.clear"), onPress: () => setFPhone(""), testID: "showcase-float-phone-clear" } : undefined} />
         <TextField type="money" float value={fPrice} onChangeText={setFPrice} label={t("ds.fields.floatPrice")} prefix="$" testID="showcase-float-price" />
         <TextField type="note" float value={fNote} onChangeText={setFNote} label={t("ds.fields.floatNote")} placeholder={t("ds.fields.floatNoteEx")} testID="showcase-float-note" />
+      </FieldGroup>
+      {/* DS §11 п.4 (#5229): a required field — the red «*»; an optional one — no mark; a «one of» group — words, no «*» */}
+      <FieldGroup title={t("ds.fields.required")} testID="showcase-required">
+        <T v="caption" tone="mut">
+          {t("ds.fields.requiredHint")}
+        </T>
+        <TextField type="name" float required value={fName} onChangeText={setFName} label={t("ds.fields.floatName")} testID="showcase-required-name" />
+        <TextField type="name" required value={fName} onChangeText={setFName} placeholder={t("ds.fields.floatName")} testID="showcase-required-bare" />
+        <SelectField<"a"> required label={t("ds.select.unit")} value={null} items={[{ key: "a", label: "ft" }]} onChange={() => {}} testID="showcase-required-select" />
+        <TextField type="phone" float value={fPhone} onChangeText={setFPhone} label={t("ds.fields.floatPhone")} />
+        <FieldHint text={oneOfHint(t("form.oneOf.reach"), fPhone)} testID="showcase-required-hint" />
       </FieldGroup>
       {/* DS §11 п.17 (#4728, founder 19.12 #4729): a form block is a group with its title — each field in its own frame, the label inside,
           as on every form (was #4358: rows of one card with no frames) */}

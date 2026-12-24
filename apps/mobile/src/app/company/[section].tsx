@@ -205,7 +205,7 @@ export default function CompanySection() {
       {step === "profile" ? (
         <FieldGroup testID="co-group-profile">
           <Labeled label={t("co.name")}>
-            <TextField type="company" value={draft.name} onChangeText={(v) => set({ name: v })} placeholder="Acme Home Services" />
+            <TextField type="company" value={draft.name} onChangeText={(v) => set({ name: v })} placeholder="Acme Home Services" required />
           </Labeled>
           <Labeled label={t("co.legalName")}>
             <TextField type="company" value={draft.legalName ?? ""} onChangeText={(v) => set({ legalName: v })} placeholder="Acme Home Services LLC" />
@@ -467,7 +467,7 @@ function ContactsEditor() {
       )}
       {edit ? (
         <FieldGroup title={list.find((x) => x.id === edit.id)?.name ?? t("co.addPerson")} testID="co-contact-edit">
-          <TextField type="name" value={edit.name} onChangeText={(v) => setEdit({ ...edit, name: v })} placeholder={t("co.personName")} icon="user" />
+          <TextField type="name" value={edit.name} onChangeText={(v) => setEdit({ ...edit, name: v })} placeholder={t("co.personName")} icon="user" required />
           <TextField type="jobTitle" value={edit.title ?? ""} onChangeText={(v) => setEdit({ ...edit, title: v })} placeholder={t("co.personTitle")} />
           <TextField type="phone" value={edit.phone ?? ""} onChangeText={(v) => setEdit({ ...edit, phone: v })} placeholder={t("co.phone")} icon="phone" />
           <TextField type="email" value={edit.email ?? ""} onChangeText={(v) => setEdit({ ...edit, email: v })} placeholder={t("co.email")} icon="mail" />
@@ -555,7 +555,7 @@ function LicensesEditor() {
       {edit ? (
         <FieldGroup title={list.some((x) => x.id === edit.id) ? `${t(`co.lic.${edit.kind}` as DictKey)} #${list.find((x) => x.id === edit.id)!.number}` : t("co.addLicense")} testID="co-license-edit">
           <ChoiceChips value={edit.kind} onChange={(k) => setEdit({ ...edit, kind: k })} items={LIC.map((k) => ({ key: k, label: t(`co.lic.${k}` as DictKey) }))} />
-          <TextField type="identifier" value={edit.number} onChangeText={(v) => setEdit({ ...edit, number: v })} placeholder={t("co.licNumber")} />
+          <TextField type="identifier" value={edit.number} onChangeText={(v) => setEdit({ ...edit, number: v })} placeholder={t("co.licNumber")} required />
           <TextField type="identifier" value={edit.cls} onChangeText={(v) => setEdit({ ...edit, cls: v })} placeholder={t("co.classesHint")} />
           <TextField type="date" value={edit.exp} onChangeText={(v) => setEdit({ ...edit, exp: v })} placeholder={t("co.expiresHint")} />
           {edit.exp && !fromUs(edit.exp) ? (

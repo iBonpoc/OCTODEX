@@ -153,7 +153,7 @@ export function OptionsCard(p: {
       </Sheet>
       <Sheet visible={renaming !== null} onClose={() => setRenaming(null)} title={t("est.var.renameTitle")}>
         <View testID="est-var-rename" style={{ gap: space[3] }}>
-          <TextField type="title" value={renaming?.name ?? ""} onChangeText={(name) => setRenaming((r) => (r ? { ...r, name } : r))} placeholder={t("est.var.renameTitle")} />
+          <TextField type="title" required value={renaming?.name ?? ""} onChangeText={(name) => setRenaming((r) => (r ? { ...r, name } : r))} placeholder={t("est.var.renameTitle")} />
           <View testID="est-var-rename-done">
             <Button label={t("ue.doneLine")} icon="check" full disabled={!renaming?.name.trim()} onPress={commitRename} />
           </View>

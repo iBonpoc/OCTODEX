@@ -33,16 +33,20 @@ const RunLine = memo(function RunLine({ r, color, halo }: { r: SceneRun; color: 
  *  The shape is the downspout's kind (#4157, variant Б′, canvas/dsMark.ts): a rounded square or a disc, ribs — notches or teeth on its
  *  own edge. Picked: a thick outline in the ring's colour. e2e find it by `ds-<id>` (a square is no <circle>) */
 export const DS_MARK_R = drawing.dsR + drawing.nodeR;
-const DsMark = memo(function DsMark({ d, color, fill, halo, tr = 0 }: { d: SceneDs; color: string; fill: string; halo: string; /** the counter-turn of the words (#2988), degrees */ tr?: number }) {
+const DsMark = memo(function DsMark({ d, color, fill, word, halo, tr = 0 }: { d: SceneDs; color: string; fill: string; /** its number and length: `surf` — ≥ 4.5:1 on every storey (`bg` on the light storey 2 is 4.49) */ word: string; halo: string; /** the counter-turn of the words (#2988), degrees */ tr?: number }) {
   const [x, y] = d.at;
   // picked up (#1272): the mark itself is bigger; an outlet only (#4160) — the same shape, small, its «O1» a label beside it
   const r = (d.lifted ? DS_MARK_R * drawing.liftScale : DS_MARK_R) * (d.outlet ? OUTLET : 1);
+  // #5149: with its length inside («D9 · 20′») the mark is wider and level on the screen, as the words in it
+  const p = d.pill, tx = p ? x + (p.more[1] - p.more[0]) / 2 : x;
+  // «D12» fills the small mark: written small, inside its edge
+  const fs = !p && d.text.length > 2 ? font.size.micro : FS;
   return (
     <G id={`ds-${d.id}`}>
-      <Path id={`mark-${d.id}`} d={dsMarkPath(d.kind, x, y, r, d.alongX)} fill={d.dim ? fill : color} stroke={d.selected || d.dim || d.lifted ? halo : fill} strokeWidth={d.selected || d.dim || d.lifted ? drawing.labelGap : drawing.runW / 2} strokeLinejoin="round" />
+      <Path id={`mark-${d.id}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={dsMarkPath(d.kind, x, y, r, d.alongX, p?.more)} fill={d.dim ? fill : color} stroke={d.selected || d.dim || d.lifted ? halo : fill} strokeWidth={d.selected || d.dim || d.lifted ? drawing.labelGap : drawing.runW / 2} strokeLinejoin="round" />
       {/* «D1» inside (founder 08.11): the number, not an arrow */}
-      {d.outlet ? null : <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={d.dim ? color : fill} textAnchor="middle" transform={`rotate(${tr} ${x} ${y})`}>
-        {d.text}
+      {d.outlet ? null : <SvgText x={tx} y={y + fs * 0.35} fontSize={fs} fontFamily={font.families.semibold} fill={d.dim ? color : word} textAnchor="middle" transform={`rotate(${tr} ${x} ${y})`}>
+        {p?.text ?? d.text}
       </SvgText>}
     </G>
   );
@@ -107,15 +111,15 @@ const CornerMark = memo(function CornerMark({ k, color, fill, halo }: { k: Scene
   );
 });
 
-const Label = memo(function Label({ l, bg, ink, len = ink, tr = 0 }: { l: SceneLabel; bg: string; ink: string; /** a downspout's length: the colour of its own mark (#5149) — a wall's is ink */ len?: string; tr?: number }) {
+const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: string; ink: string; tr?: number }) {
   const rows = l.rows ?? [l.text], fs = l.kind === "corner" ? font.size.micro : FS;
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
     <G id={`lbl-${l.id}`} transform={`rotate(${tr} ${l.x} ${l.y})`}>
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
-      {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275); a downspout's fittings stand under its length (#5149) */}
+      {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275); a downspout's fittings — one under the other (#5149) */}
       {rows.map((row, i) => (
-        <SvgText key={i} x={l.x} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={l.story && i === 0 ? font.families.semibold : font.families.medium} fill={i === 0 ? len : ink} textAnchor="middle">
+        <SvgText key={i} x={l.x} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
           {row}
         </SvgText>
       ))}
@@ -142,11 +146,12 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
       {scene.caps.map((k) => (
         <CapMark key={k.id} k={k} color={story[k.story - 1]!} halo={c.drawing.node} tr={tr} />
       ))}
-      {scene.ds.map((d) => (
-        <DsMark key={d.id} d={d} color={story[d.story - 1]!} fill={c.bg} halo={c.drawing.node} tr={tr} />
+      {/* the picked one last: its length lies over a neighbour's mark, not under it (#5234) */}
+      {[...scene.ds].sort((a, b) => +a.selected - +b.selected).map((d) => (
+        <DsMark key={d.id} d={d} color={story[d.story - 1]!} fill={c.bg} word={c.surf} halo={c.drawing.node} tr={tr} />
       ))}
       {scene.labels.map((l) => (
-        <Label key={l.id} l={l} bg={c.ov} ink={c.ink} len={l.story ? story[l.story - 1]! : c.ink} tr={tr} />
+        <Label key={l.id} l={l} bg={c.ov} ink={c.ink} tr={tr} />
       ))}
     </Svg>
   );

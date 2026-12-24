@@ -75,7 +75,7 @@ exports.run = async (h) => {
   // the two days off of Ivan open with 2 days and stay 2 days after a save
   await offCards.first().click(); await p.waitForTimeout(400);
   await h.expectText(/Дней/, "all day: the number of days");
-  await h.sheet().getByPlaceholder("Необязательно: отпуск, врач…").fill("T68 vacation");
+  await h.sheet().getByPlaceholder("Отпуск, врач…").fill("T68 vacation");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
   db = await h.db();
   const off2 = db.calendarEvents.find((e) => e.id === off.id);

@@ -122,6 +122,8 @@ export function changeOrderSave(
 ): { ok: false; reason: ChangeOrderSaveRefusal } | { ok: true; next: ChangeOrder; op: CoSaveOp | null } {
   if (cur && cur.jobId !== input.jobId) return { ok: false, reason: "not_found" };
   if (cur && cur.status !== "draft") return { ok: false, reason: "locked" };
+  // #5146: its prices did not come to this phone — a save would send $0 for them
+  if (cur?.priceHidden) return { ok: false, reason: "locked" };
   if (!changeOrderLinesOk(input.lines)) return { ok: false, reason: "bad_doc" };
   const why = input.reason?.trim() || undefined;
   if (!coReasonOk(why)) return { ok: false, reason: "bad_doc" };
@@ -165,9 +167,12 @@ export function changeOrderApproveOp(
     // the client signs after the office's «Клиент согласился» (#3718): the same call, on_site — the server keeps the signature
     // as a second approval row; nothing about the money changes. Signed on site already, or another «yes» — a replay, nothing sent
     if (method !== "on_site" || coSignedVia(co)) return { ok: true, op: null };
+    if (co.amountHidden) return { ok: false, reason: "locked" };
     return { ok: true, signatureOnly: true, op: { k: "co.approve", id: co.id, jobId: co.jobId, method, svg, consent: true, expectedCents: co.amountCents } };
   }
   if (co.status !== "draft" && co.status !== "sent") return { ok: false, reason: "locked" };
+  // #5146: nobody agrees to a sum this phone does not know: the job would not grow and the visit would close without the money
+  if (co.amountHidden) return { ok: false, reason: "locked" };
   const version = !co.local && co.rowVersion !== undefined && !ownSaveWaits ? co.rowVersion : undefined;
   return {
     ok: true,
@@ -248,6 +253,14 @@ export function changeOrderRevokeOp(co: ChangeOrder | undefined): { ok: false; r
 /** Σ of a job's approved change orders — the part of the job's sum its lines never wipe (server t18: lines + co_total_cents) */
 export const approvedChangeOrdersCents = (cos: readonly ChangeOrder[] | undefined, jobId: ID): number =>
   (cos ?? []).filter((c) => c.jobId === jobId && c.status === "approved").reduce((s, c) => s + c.amountCents, 0);
+
+/** #5146: a technician's phone, a draft the office made or saved after him — not his to delete (the server refuses it: change_order_delete).
+ *  His own comes whole (`own`, repo.ts techChangeOrderFromRow), one just made here too: no mark */
+export const changeOrderNotHis = (co: Pick<ChangeOrder, "priceHidden">): boolean => !!co.priceHidden;
+
+/** #5146: an approved change order of the job came without its sum (a technician) — the sums above cannot be counted here */
+export const changeOrderSumHidden = (d: Pick<Partial<DB>, "changeOrders">, jobId: ID): boolean =>
+  (d.changeOrders ?? []).some((c) => c.jobId === jobId && c.status === "approved" && !!c.amountHidden);
 
 /**
  * The title of a change order's new invoice in the client's language (#3866, spec 82 §14.3 Ф4, Ф5): «Доп. работы №N к смете

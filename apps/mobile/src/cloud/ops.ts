@@ -688,7 +688,8 @@ export async function uploadPhoto(companyId: string, fileId: string, uri: string
 }
 
 /** task.save → the time columns (wave П-2b); an end without a start is not sent (the server refuses it) */
-/** the columns of an outgoing event: the outcome and minutes of a call in meta, the person, the note as the body (20 §3) */
+/** the columns of an outgoing event: the outcome and minutes of a call in meta, the person, the note as the body (20 §3).
+ *  No key of money in meta: a technician does not read such an entry (#5146), so the server would refuse his insert */
 export function callCols(op: { at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }): Record<string, unknown> {
   const meta: Record<string, string> = {};
   if (op.outcome) meta.outcome = op.outcome;

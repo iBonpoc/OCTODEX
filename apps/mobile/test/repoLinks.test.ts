@@ -16,7 +16,7 @@ function builder(table: string) {
   return b;
 }
 vi.mock("../src/cloud/client", () => ({
-  supabase: { from: (t: string) => builder(t), rpc: (fn: string) => (fn === "estimate_links" ? builder(fn) : Promise.resolve({ data: null, error: null })) },
+  supabase: { from: (t: string) => builder(t), rpc: (fn: string) => (fn === "estimate_links" || fn.startsWith("tech_") ? builder(fn) : Promise.resolve({ data: null, error: null })) },
 }));
 import { loadCompanyDB } from "../src/cloud/repo";
 

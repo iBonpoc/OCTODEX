@@ -10,7 +10,7 @@ import {
   attribution, browserLang, canSend, fetchIntakeForm, newNonce, submitIntake, type IntakeFields, type IntakeForm,
 } from "@/cloud/intake";
 import { Button, TextField } from "@/ui/controls";
-import { useRequiredForm } from "@/ui/requiredForm";
+import { useRequiredForm, oneOfHint } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Banner } from "@/ui/banner";
@@ -98,9 +98,9 @@ function IntakeBody({ token, form: intake, lang, chosen, setLang, back, search, 
   const sending = useRef(false);
   // #3717 (DS §11 п.3): the main button is never off — `useRequiredForm` shows «what to write» under the phone, scrolls there
   // below the header, focuses it and vibrates once
-  const form = useRequiredForm();
   const nonce = useRef(newNonce());
   const [f, setF] = useState(EMPTY);
+  const form = useRequiredForm([], { phone: oneOfHint(t("form.oneOf.reach"), f.phone, f.email) });
   const [categoryId, setCategoryId] = useState<string>("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);

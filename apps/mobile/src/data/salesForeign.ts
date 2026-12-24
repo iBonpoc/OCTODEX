@@ -6,6 +6,7 @@
  */
 import type { Op } from "@/cloud/ops";
 import type { DB } from "./types";
+import { jobPricesHidden } from "@/features/jobLines";
 
 type Loose = { k: string } & Record<string, unknown>;
 
@@ -19,6 +20,11 @@ export function opOnForeignDeal(db: DB, op: Op): boolean {
   const visitJob = (id: unknown) => db.visits.find((v) => v.id === id)?.jobId;
   const invoiceJob = (id: unknown) => db.invoices.find((i) => i.id === id)?.jobId;
   const k = o.k;
+  // #5146: the lines of the job came without prices (a technician): neither they nor the job's tax change here
+  const noPrices = (id: unknown) => typeof id === "string" && jobPricesHidden(db, id);
+  if (k === "jobLine.save" && noPrices((o.line as { jobId?: unknown } | undefined)?.jobId)) return true;
+  if ((k === "jobLine.remove" || k === "jobLine.restore") && noPrices(lineJob(o.id))) return true;
+  if (k === "job.update" && (o.taxEnabled !== undefined || o.taxRateBps !== undefined) && noPrices(o.id)) return true;
   // the move takes the lead's drafts along: another person's deal among them — not his to move
   if (k === "lead.move") return db.estimates.some((e) => e.leadId === o.leadId && e.moneyHidden);
   if (k.startsWith("estimate.")) return est(o.id) || est(o.estimateId);

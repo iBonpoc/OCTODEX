@@ -35,7 +35,7 @@ const scene = (flash: boolean, target: boolean): Scene => ({
   runs: [{ id: "a", a: [100, 50], b: [200, 50], story: 1, selected: false, face: [[100, 56], [200, 56]], flash }],
   corners: [],
   caps: [{ id: "cap-a", runId: "a", end: 0, at: [100, 50], dir: [-1, 0], side: "L", story: 1, selected: false, target, lifted: !target }],
-  ds: [{ id: "d", at: [200, 60], story: 1, selected: false, text: "D1", kind: "rectRibbed", alongX: true }],
+  ds: [{ id: "d", at: [200, 60], story: 1, selected: false, text: "D1", kind: "rectRibbed", alongX: true, pill: { text: "D1 · 10′", more: [0, 30] } }],
   labels: [{ id: "len:a", kind: "len", text: "12′", x: 150, y: 30, w: 40, h: 16 }],
 });
 const draw = (turnDeg: number, s = scene(false, true)) => {
@@ -53,13 +53,13 @@ const dashAfter = (old: readonly unknown[] | null, strokeDasharray: unknown) => 
   extractStroke(o, { strokeDasharray }, []);
   return o.strokeDasharray ?? old;
 };
-/** the turned things: the cap's letter, the downspout's number, the length's label */
+/** the turned things: the cap's letter, the downspout's wide mark and its words, the length's label */
 const turned = (els: typeof seen) => els.filter((e) => "transform" in e.props);
 
 describe("react-native-svg on iOS does not take a turn back (#5149)", () => {
-  it("north up: the letter, the number and the label each still get a zero turn, a matrix of 6 numbers", () => {
+  it("north up: the letter, the wide mark, its words and the label each still get a zero turn, a matrix of 6 numbers", () => {
     const els = turned(draw(0));
-    expect(els).toHaveLength(3);
+    expect(els).toHaveLength(4);
     for (const e of els) expect(matrixAfter(null, e.props.transform)).toEqual([1, 0, 0, 1, 0, 0]);
   });
   it("turned 90°, then back to north: nothing stays turned", () => {

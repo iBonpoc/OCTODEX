@@ -5,7 +5,7 @@
  *   why), no elbows, offsets, bottom or top; saved — the store has `chain: true` and the pipe it was under it;
  * - С4: the review «Что на доме» has a «Rain Chain» card (1 шт, 10′ — one storey), no downspout card;
  * - С6: back to a pipe — the store loses `chain`, the size is the one it had.
- * Долги #4607: the chain's window is «Rain Chain № 1»; the second row of the kind's tiles has its words «Вместо downspout»; the kind page of
+ * Долги #4607: the chain's window is «Rain Chain D1»; the second row of the kind's tiles has its words «Вместо downspout»; the kind page of
  * a chain says the pipe comes back with its size; «Убрать цепь, оставить outlet» on a chain (no chain left, «Вернуть» brings it
  * back); an outlet only picked as a chain is a chain, no more an outlet.
  * Finds things by testID and the stored drawing; waits on what it checks.
@@ -64,7 +64,7 @@ exports.run = async (h) => {
   await pickDsKind(p, "chain");
   // С3: the chain's window — the words why, the storey and the length; no pipe's fields
   await tid("attr-chain-hint").first().waitFor({ timeout: 5000 });
-  await textIs(wide ? "attr-title" : "sheet-title", "^Rain Chain №\\s1$", "долги #4607: the chain's window is «Rain Chain № 1»");
+  await textIs(wide ? "attr-title" : "sheet-title", "^Rain Chain D1$", "долги #4607: the chain's window is «Rain Chain D1»");
   for (const id of ["attr-ds-story", "attr-ds-length", "attr-ds-kind-open"]) h.expect(await seen(id), `С3: the chain's window has ${id}`);
   for (const id of ["attr-elbow-qty", "attr-bottom", "attr-head", "attr-ds-size", "attr-also-new"]) h.expect(!(await seen(id)), `С3: no ${id} on a chain`);
   const lenLabel = (await tid("attr-ds-length").first().innerText()).trim();
@@ -125,7 +125,7 @@ exports.run = async (h) => {
   if (!wide) await sheetGone(p);
   await dsIs("a.outletOnly === true && !a.chain", "an outlet only again");
   await openDsMenu(p, await markAt());
-  await textIs(wide ? "attr-title" : "sheet-title", "^Outlet №\\s1$", "the outlet's window");
+  await textIs(wide ? "attr-title" : "sheet-title", "^Outlet O1$", "the outlet's window");
   await kindFor(p, "attr-ds-kind");
   await pickDsKind(p, "chain");
   await tid("attr-chain-hint").first().waitFor({ timeout: 5000 });

@@ -518,9 +518,10 @@ export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } =
  * not signed, several options → «from» the cheapest option; otherwise → the estimate total. Money through the engine.
  * Another person's deal of a salesman (moneyHidden) — 0: no sum of it counts anywhere.
  */
-export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden">>): { cents: number; from: boolean; option?: string } {
+export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden" | "pricesHidden">>): { cents: number; from: boolean; option?: string } {
   // #4986 PR-3: another person's deal of a salesman — its sums are not real here: nothing in any total (the list shows «—»)
-  if (e.moneyHidden) return { cents: 0, from: false };
+  // (#5146: the same with one that came without prices)
+  if (e.moneyHidden || e.pricesHidden) return { cents: 0, from: false };
   if ((e.status === "awaiting_countersign" || e.status === "approved") && e.approval) {
     return { cents: e.approval.totalCents, from: false, option: e.doc?.options.find((o) => o.id === e.approval!.optionId)?.name };
   }

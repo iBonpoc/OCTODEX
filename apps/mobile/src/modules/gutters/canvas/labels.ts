@@ -38,11 +38,19 @@ export interface LabelWant {
   close?: readonly string[];
   /** `close`: narrower words to try when the first has no place of its own, widest first (the number, then the storey give way — the length does not) */
   narrower?: readonly number[];
+  /** #5149 (the founder 24.12): a downspout's length INSIDE its mark («D9 · 20′»): `a` is the mark's centre, `r` half its side; the box is the mark made
+   *  wider — both ways, or one. Only what it adds is checked (the mark itself stands as ever): it lies on no word, no other mark, no line but
+   *  its own gutter's (`close`), and is on the free part of the screen. Else — not shown; `must` — shown at all events */
+  inMark?: { r: number };
+  /** shown only beside this label: a downspout's length never stays by a wall whose own length is hidden — it would read as the wall's */
+  needs?: string;
 }
 /** the screen; `clear` — how much of each side lies under the header, the plate and the tools (`close`: a word there is not seen) */
 export interface LabelScreen { w: number; h: number; clear?: { t: number; r: number; b: number; l: number } }
 /** a drawn line no word lies on; `id` — the gutter it belongs to */
 export interface LabelLine { a: [number, number]; b: [number, number]; id?: string }
+/** a drawn point no label may cover */
+export interface LabelMark { at: [number, number]; r: number; /** as it is drawn (`inMark`: a length inside a downspout's mark may come as near as this); none — `r` */ drawn?: number; /** a downspout's: two of them one on another (at a corner) keep their numbers alone — a length would lie on the neighbour's number */ ds?: boolean }
 export interface PlacedLabel {
   id: string;
   /** centre, screen px */
@@ -167,8 +175,9 @@ export function onSegment(p: readonly [number, number], a: readonly [number, num
 }
 
 /** `close` (#5149): the places right beside the anchor, best first — along the line on its outer side, then on the house side; round a mark.
+ *  `marks` — right beside each mark on the line too: a short wall with a downspout in its middle has room only there (24′ and 12′ of the #5234 review).
  *  `seen` — the part of the line on the screen: zoomed in, the word stands at the part the person looks at */
-export function closePlaces(l: LabelWant, gap: number, seen?: readonly [readonly [number, number], readonly [number, number]] | null): [number, number][] {
+export function closePlaces(l: LabelWant, gap: number, seen?: readonly [readonly [number, number], readonly [number, number]] | null, marks: readonly { at: [number, number]; r: number }[] = []): [number, number][] {
   const [ax, ay] = l.a, dx = l.b[0] - ax, dy = l.b[1] - ay, L = Math.hypot(dx, dy), pad = l.pad ?? 0;
   const out: [number, number][] = l.first ? [...l.first] : [];
   if (!(L > 0)) {
@@ -181,8 +190,15 @@ export function closePlaces(l: LabelWant, gap: number, seen?: readonly [readonly
   const parts: (readonly [readonly [number, number], readonly [number, number]])[] = [[l.a, l.b]];
   if (seen && Math.hypot(seen[1][0] - seen[0][0], seen[1][1] - seen[0][1]) < L - 1) parts.push(seen);
   // by the middle on either side before an end: there it stands by a mark and reads as its word
-  for (const ts of [[0.5, 0.4, 0.6, 0.3, 0.7], [0.2, 0.8, 0.1, 0.9]]) for (const [s, more] of [[sg, l.side ? (l.sidePad ?? 0) : 0], [-sg, 0]] as const)
-    for (const [p, q] of parts) for (const t of ts)
+  const half = Math.abs(dx / L) * (l.w / 2) + Math.abs(dy / L) * (l.h / 2);
+  const by = marks.flatMap((m) => {
+    const t = ((m.at[0] - ax) * dx + (m.at[1] - ay) * dy) / (L * L), q = onSegment(m.at, l.a, l.b);
+    if (Math.hypot(q[0] - m.at[0], q[1] - m.at[1]) > m.r) return [];
+    const step = (m.r + half + 0.5) / L;
+    return [t - step, t + step].filter((x) => x > 0 && x < 1);
+  }).sort((p, q) => Math.abs(p - 0.5) - Math.abs(q - 0.5));
+  for (const ts of [[0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75], by, [0.2, 0.8, 0.15, 0.85, 0.1, 0.9]]) for (const [s, more] of [[sg, l.side ? (l.sidePad ?? 0) : 0], [-sg, 0]] as const)
+    for (const [p, q] of ts === by ? parts.slice(0, 1) : parts) for (const t of ts)
       out.push([p[0] + (q[0] - p[0]) * t + s * nx * (reach + more), p[1] + (q[1] - p[1]) * t + s * ny * (reach + more)]);
   return out;
 }
@@ -191,7 +207,7 @@ export function closePlaces(l: LabelWant, gap: number, seen?: readonly [readonly
  *  neighbours in its cells, not to every line of the drawing (#1198 review: 150 gutters stay within a frame). */
 /** `keepAll` (the speed bench only): a label with no free place still goes to its first place — the worst load;
  *  `marks` — drawn points no label may cover (a downspout's mark, spec 33 П20.8) */
-export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, gap: number, keepAll = false, marks: readonly { at: [number, number]; r: number }[] = [], lines: readonly LabelLine[] = [], apart = 0): PlacedLabel[] {
+export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, gap: number, keepAll = false, marks: readonly LabelMark[] = [], lines: readonly LabelLine[] = [], apart = 0): PlacedLabel[] {
   const cell = 64;
   const grid = new Map<number, (Box & { kind?: string })[]>();
   const keys = (b: Box) => {
@@ -270,12 +286,40 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
   const open: Box = { x0: cl.l, y0: cl.t, x1: viewport.w - cl.r, y1: viewport.h - cl.b };
   const inOpen = (b: Box) => b.x0 >= open.x0 && b.y0 >= open.y0 && b.x1 <= open.x1 && b.y1 <= open.y1;
   for (const l0 of order) {
+    if (l0.needs && !l0.must && !out.some((p) => p.id === l0.needs)) continue;
+    if (l0.inMark) {
+      const [ax, ay] = l0.a, r = l0.inMark.r, more = l0.w / 2 - r;
+      const base = boxOf(ax, ay, r * 2, r * 2);
+      if (!overlaps(base, { x0: 0, y0: 0, x1: viewport.w, y1: viewport.h })) continue; // off the screen
+      if (!l0.must && marks.some((m) => m.ds && (Math.abs(m.at[0] - ax) > 0.5 || Math.abs(m.at[1] - ay) > 0.5) && overlaps(base, boxOf(m.at[0], m.at[1], r * 2, r * 2)))) continue;
+      const others = marks.filter((m) => Math.abs(m.at[0] - ax) > 0.5 || Math.abs(m.at[1] - ay) > 0.5).map((m) => boxOf(m.at[0], m.at[1], 2 * (m.drawn ?? m.r), 2 * (m.drawn ?? m.r)));
+      const fits = (x: number): boolean => {
+        const b = boxOf(x, ay, l0.w, l0.h);
+        if (!inOpen(b)) return false;
+        for (const q of [{ ...b, x1: base.x0 }, { ...b, x0: base.x1 }]) {
+          if (q.x1 - q.x0 < 0.5) continue;
+          // (a word over or under it may touch — it has its own plate; one in the same row keeps a gap: «D9 · 20′ 36′»)
+          if (!free({ ...q, x0: q.x0 - (q.x0 < base.x0 ? gap : 0), x1: q.x1 + (q.x1 > base.x1 ? gap : 0) }, undefined, 0)) return false;
+          const near = grow(q, gap / 2);
+          if (others.some((m) => overlaps(near, m))) return false;
+          for (const k of keys(near)) for (const s of lineGrid.get(k) ?? []) {
+            work.segTests++;
+            if (!(s.id !== undefined && l0.close?.includes(s.id)) && segmentHitsBox(s.a, s.b, near)) return false;
+          }
+        }
+        return true;
+      };
+      const xs = [ax, ax + more, ax - more];
+      const x = xs.find(fits) ?? (l0.must ? xs.find((q) => inOpen(boxOf(q, ay, l0.w, l0.h))) ?? ax : undefined);
+      if (x !== undefined) put(l0, x, ay);
+      continue;
+    }
     if (l0.close) {
       const seen = l0.a === l0.b ? null : clipSegment(l0.a, l0.b, open);
       const widths = [l0.w, ...(l0.narrower ?? [])];
       const find = (i: number, d: number): boolean => {
         const l = { ...l0, w: widths[i]! };
-        const at = closePlaces(l, gap, seen).find(([x, y]) => {
+        const at = closePlaces(l, gap, seen, marks).find(([x, y]) => {
           const b = boxOf(x, y, l.w, l.h);
           return inOpen(b) && free(b, l.kind, d) && offMarks(b) && offLines(b) && itsOwn(l, x, y) && beside(l, x, y, b);
         });
