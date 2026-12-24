@@ -441,7 +441,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
-        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
+        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} first={!frame && !waits} />
         <View style={{ gap: space[2] }}>
         <MissingBlock l={l} onAdd={(k, m) => open_(k === "contact" && canEditPeople ? { kind: "people", people: m === "email" ? "email" : "phone" } : { kind: k, zip: m === "zip" })} />
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on (#2990, founder 27.11: seen without scrolling) */}
@@ -690,7 +690,7 @@ function LeadDups({ l }: { l: Lead }) {
 }
 
 /** «Задачи»: open first, then the done ones (5); a swipe right — «Готово» / «Вернуть» with «Отменить»; the estimate visits under them */
-function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf: Visit[]; onEdit: (x: Task) => void; onNew: () => void }) {
+function LeadTasks({ tasks, visitsOf, onEdit, onNew, first }: { tasks: Task[]; visitsOf: Visit[]; onEdit: (x: Task) => void; onNew: () => void; first?: boolean }) {
   const store = useStore();
   const { db } = store;
   const { t, day, time } = useI18n();
@@ -715,7 +715,7 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf
     <GroupedList testID="lead-tasks">
       {/* #5105 (lead1): «Задачи · ＋ Задача», each task its own card; no open task — one quiet row (#4763) */}
       <View style={{ gap: space[2] }}>
-        <SectionTitle title={t("task.title")} right={<Button testID="lead-task-new" label={t("c5105.lead.task")} accessibilityLabel={t("task.new")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={onNew} />} />
+        <SectionTitle under={first} title={t("task.title")} right={<Button testID="lead-task-new" label={t("c5105.lead.task")} accessibilityLabel={t("task.new")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={onNew} />} />
         <ListGroup separate testID="lead-tasks-open">
           {open.length ? open.map(row) : <GroupRow testID="lead-task-none" lead={{ icon: "check" }} title={t("task.none")} />}
         </ListGroup>
