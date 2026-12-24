@@ -34,7 +34,7 @@ describe("#1329 (б): «Вернуть» on the canvas writes the drawing before
     expect(capBack.runs.map((r) => [!!r.noCap?.[0], !!r.noCap?.[1]])).toEqual(before.runs.map((r) => [!!r.noCap?.[0], !!r.noCap?.[1]]));
     expect(writeOf(setCapOff(before, "r2", 1, true), capBack).remove).toEqual([]);
   });
-  it("С3: «Вернуть» to the drawing before (a split corner, a join, «Всё верно») — a write of `before` itself: nothing left half-undone", () => {
+  it("С3: «Вернуть» to the drawing before (a split corner, a join, «Оставить так») — a write of `before` itself: nothing left half-undone", () => {
     const after = removeElement(removeElement(before, "d1"), "r2");
     const w = writeOf(after, before);
     expect(w.remove).toEqual([]);
