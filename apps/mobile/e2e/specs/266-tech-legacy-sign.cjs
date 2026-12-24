@@ -27,6 +27,8 @@ exports.run = async (h) => {
 
   await setStatus(h, "sent");
   await h.go("/estimate/e4");
+  // #5146: the office's estimate has no prices on his card — the signature is opened by its own button
+  await p.getByTestId("est-open-sign").locator("visible=true").first().click();
   await p.getByTestId("est-sign-on-site").first().waitFor({ state: "visible", timeout: 15000 });
   h.expect((await p.getByTestId("est-sign-after-send").count()) === 0, "the tech, a sent one: the client signs on his phone");
 };

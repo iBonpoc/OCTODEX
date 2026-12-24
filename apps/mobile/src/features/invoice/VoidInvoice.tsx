@@ -4,6 +4,7 @@
  * sheet): the menu, then the reason with the button. No «Отменить» — the server never lets a void invoice back
  * (decision of the director 12.11). The store checks the same (voidRefusal) and the server too (tg_invoice_guard, db T197).
  */
+import { hidesPrices } from "@/features/techPrices";
 import { useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -164,7 +165,7 @@ export function useVoidInvoice(inv: Invoice) {
 /** a voided invoice's own screen: what it was, «Аннулирован» and why — no payment, reminder or PDF (the client never
  *  gets it: /p/ and the PDF show only live invoices) */
 export function VoidInvoiceBody({ inv }: { inv: Invoice }) {
-  const { db } = useStore();
+  const { db, role } = useStore();
   const { t, money, day } = useI18n();
   const job = findJob(db, inv.jobId);
   return (
@@ -184,14 +185,16 @@ export function VoidInvoiceBody({ inv }: { inv: Invoice }) {
             {job.title}
           </T>
         ) : null}
-        <RowView style={{ justifyContent: "space-between" }}>
-          <T v="body" tone="mut">
-            {t("inv.amount")}
-          </T>
-          <T v="body" tabular tone="mut">
-            {money(inv.totalCents)}
-          </T>
-        </RowView>
+        {hidesPrices(role) ? null : (
+          <RowView style={{ justifyContent: "space-between" }}>
+            <T v="body" tone="mut">
+              {t("inv.amount")}
+            </T>
+            <T v="body" tabular tone="mut">
+              {money(inv.totalCents)}
+            </T>
+          </RowView>
+        )}
         {inv.voidReason ? (
           <View testID="invoice-void-reason-line">
             <T v="body">{t("inv.void.reasonLine", { reason: inv.voidReason })}</T>

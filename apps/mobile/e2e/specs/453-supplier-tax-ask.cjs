@@ -15,6 +15,11 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const tap = (id) => tid(id).locator('[role="button"]').first().click();
+  // #5146: the client price is a field of the card
+  const price = async (v, what) => {
+    await p.waitForFunction((v) => [...document.querySelectorAll('[data-testid="catalog-price"] input')].some((e) => e.value === v), v, { timeout: 5000 }).catch(() => { throw new Error(what); });
+    h.expect(true, what);
+  };
   const waitItem = async (id, ok, what) => {
     await p.waitForFunction(([k, id, src]) => {
       const it = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).find((x) => x.id === id);
@@ -57,7 +62,7 @@ exports.run = async (h) => {
   await tap("sup-tax-ask-with");
   await require("../sheet.cjs").sheetGone(p);
   await tid("catalog-supplier").getByText("Tax Eight Supply (test)").waitFor({ timeout: 5000 });
-  await h.expectText(/Цена в смете: \$140\.40/, "the client's price stays $140.40 (not $151.63)");
+  await price("140.40", "the client's price stays $140.40 (not $151.63)");
   await tap("catalog-save");
   await waitItem("cat-e2e-453a", (it) => it.supplierId === "sup-e2e-453" && it.costCents === 10000 && it.vendorTaxBps === 800 && it.markupBps === 3000, "«Да»: the cost $100.00 without the tax, the supplier's 8 %, the markup kept");
 
@@ -75,7 +80,7 @@ exports.run = async (h) => {
   await tid("sup-tax-ask-without").waitFor({ timeout: 5000 });
   await tap("sup-tax-ask-without");
   await require("../sheet.cjs").sheetGone(p);
-  await h.expectText(/Цена в смете: \$151\.63/, "«Нет»: the client's price the question named, $151.63");
+  await price("151.63", "«Нет»: the client's price the question named, $151.63");
   await tap("catalog-save");
   await waitItem("cat-e2e-453b", (it) => it.supplierId === "sup-e2e-453" && it.costCents === 10800 && it.vendorTaxBps === 800, "«Нет»: the cost stays $108.00, the supplier's 8 % on top");
 };

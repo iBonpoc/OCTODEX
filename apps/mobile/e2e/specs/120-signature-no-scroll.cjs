@@ -8,19 +8,22 @@ exports.run = async (h) => {
   const p = h.page;
   // the client's page /p/: the estimate is long, the field sits low — the page can scroll
   await h.go("/p/demo0handyman0estimate0000000001");
-  await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
+  await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
   const pad = p.getByLabel(/расписывается|signs here/i).last();
   await pad.scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);
   // the scroll container of the screen (RN-web ScrollView) or the window: its distance from the END of the page. The page may be at its
   // very end here (a short sign block, #3358) — it then follows a few pixels of new content (the «clear» button appears under the
-  // stroke: 983 → 987 of 1883 → 1887), which is not the finger moving it; the distance from the end does not change by that
+  // stroke: 983 → 987 of 1883 → 1887), which is not the finger moving it; the distance from the end does not change by that. Not at the end
+  // (#5146: the field comes after the consent) the same new pixels change the distance from the end and leave the top as it was. A page
+  // moved by the finger changes BOTH
   const scrollTop = () => p.evaluate(() => {
     const els = [...document.querySelectorAll("div")].filter((e) => e.scrollHeight > e.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
     const main = els.sort((x, y) => y.scrollHeight - x.scrollHeight)[0];
     const doc = document.scrollingElement;
-    return Math.round(main ? main.scrollHeight - main.clientHeight - main.scrollTop : doc ? doc.scrollHeight - doc.clientHeight - doc.scrollTop : 0);
+    const el = main ?? doc;
+    return el ? { top: Math.round(el.scrollTop), end: Math.round(el.scrollHeight - el.clientHeight - el.scrollTop) } : { top: 0, end: 0 };
   });
   const ta = await pad.evaluate((e) => getComputedStyle(e).touchAction);
   h.expect(ta === "none", `the field keeps the touch for drawing (touch-action: ${ta})`);
@@ -37,7 +40,7 @@ exports.run = async (h) => {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await p.waitForTimeout(400);
   const after = await scrollTop();
-  h.expect(Math.abs(after - before) <= 1, `the page did not move under the finger (${before} → ${after})`);
+  h.expect(Math.min(Math.abs(after.top - before.top), Math.abs(after.end - before.end)) <= 1, `the page did not move under the finger (${JSON.stringify(before)} → ${JSON.stringify(after)})`);
   const approve = p.getByRole("button", { name: /Одобрить и подписать|Approve and sign/ }).last();
   h.expect(await approve.isEnabled(), "the stroke is drawn — «Одобрить и подписать» is on");
   await h.shot("signed-by-finger");

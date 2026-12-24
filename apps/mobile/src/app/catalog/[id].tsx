@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { space, component } from "@octo/design-tokens";
-import { catalogCost } from "@octo/estimating-engine";
+import { CATALOG_MARKUP_MAX_BPS, markupBpsForPrice, catalogCost } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import type { CatalogItem, CatalogKind, Supplier } from "@/data/types";
 import { useI18n } from "@/i18n";
@@ -10,9 +10,8 @@ import { uid } from "@/features/estimateDoc";
 import { countsFromCost, editClean, editOk, editPrice, priceLocked } from "@/features/catalogEdit";
 import { CatalogPicker, kindLabel } from "@/features/estimatePickers";
 import { attributesLine } from "@/features/catalogMatch";
-import { Labeled, MoneyField, PctField, QtyField, useWrongNumbers } from "@/features/fields";
+import { MoneyField, PctField, QtyField, useWrongNumbers } from "@/features/fields";
 import { Button, IconButton, ReadOnly, TextField, useReadOnly } from "@/ui/controls";
-import { ToggleRow } from "@/ui/toggleRow";
 import { SelectField } from "@/ui/selectField";
 import { usePersistentState } from "@/data/persist";
 import { UNITS } from "@/features/estimate/LineRow";
@@ -22,11 +21,17 @@ import { MAX_BPS } from "@/ui/numberInput";
 import { useToast } from "@/ui/overlays";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
-import { Card, Divider, Empty, FieldGroup, ListRow, RowView, Screen } from "@/ui/surfaces";
+import { Card, Divider, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { canSeeSuppliers, historyOf, pickSupplier, supplierOf, supplierTaxAsk, type SupplierTaxAsk as SupplierTaxAskData } from "@/features/suppliers";
 import { SupplierTaxAsk } from "@/features/SupplierTaxAsk";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { CostHistory, SupplierPicker } from "@/features/SupplierParts";
+import { LineProfit } from "@/features/estimate/LineProfit";
+import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
+import { BARCODE_MAX, normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
+import { catalogUnitCost } from "@/features/estimateDoc";
+import { FieldRow } from "@/ui/pairs";
+import { Collapsible } from "@/ui/collapsible";
 import { canEditCatalog, seeCosts } from "@/features/access";
 import { companyMarkupBps } from "@/data/companyMarkup";
 import { MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
@@ -56,6 +61,8 @@ export default function CatalogItemScreen() {
   );
   const [pick, setPick] = useState(false);
   const [pickSup, setPickSup] = useState(false);
+  /** #5146 А8: the item before the new supplier was picked — back to it if that supplier's save is taken back */
+  const beforeNew = useRef<CatalogItem | null>(null);
   /** #1835: a supplier with a tax picked for a cost typed without one — the question first, then the supplier */
   const [taxFor, setTaxFor] = useState<{ s: Supplier; ask: SupplierTaxAskData } | null>(null);
   const taxAsk = useHeldSheet(taxFor);
@@ -83,6 +90,22 @@ export default function CatalogItemScreen() {
   const coBps = companyMarkupBps(store.db.company);
   const coSet = store.db.company?.materialMarkupBps !== undefined;
   const [fromCo, setFromCo] = useState(found ? !!found.markupFromCompany : true);
+  // #5146 А4: the client price typed for a material — kept in the field while typing; the markup is counted from it
+  const [typedPrice, setTypedPrice] = useState<number | null>(null);
+  const [priceWhy, setPriceWhy] = useState<"below" | "over" | "nocost" | null>(null);
+  /** the price and whose markup, as they stood when the price or the markup field was entered: typed back — nothing changed */
+  const entry = useRef<{ price: number; fromCo: boolean; markupBps?: number } | null>(null);
+  /** a typed price the basis points of the markup cannot make to the cent */
+  const [rounded, setRounded] = useState(false);
+  const resetPrice = () => {
+    setTypedPrice(null);
+    setPriceWhy(null);
+    setRounded(false);
+  };
+  /** a barcode or a link the server would refuse is said at the field and stops «Сохранить» (cleanCardFields would drop it) */
+  const badBarcode = it.barcode?.trim() ? !normalizeBarcode(it.barcode).ok : false;
+  const badUrl = it.productUrl?.trim() ? !normalizeProductUrl(it.productUrl).ok : false;
+  const [more, setMore] = useState(false);
   /** the item as the card counts it: «as the company» carries the company's number */
   const shown: CatalogItem = isMat && fromCo ? { ...it, markupBps: coBps } : it;
   // by the stored item: switching the kind on this screen does not unlock its price (the store keeps the kind too)
@@ -106,11 +129,19 @@ export default function CatalogItemScreen() {
 
   const comps = it.components ?? [];
   /** the wrong numbers of the fields on the screen (another kind has other fields) */
-  const wrong = (): Problem[] =>
-    it.kind === "kit" ? comps.flatMap((_, i) => (badFields[`qty-${i}`] ? [{ id: `qty-${i}`, text: t("est.row.needQty") }] : [])) :
-    (isMat ? (["cost", "vendorTax", ...(fromCo ? [] : ["markup" as const])] as const) : (["price"] as const))
-      .filter((k) => badFields[k])
-      .map((k) => ({ id: k, text: badFields[k] === "over" ? t("num.bad.over", { max: k === "vendorTax" ? 100 : MAX_BPS / 100 }) : k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
+  const numberWords = (k: NumField) =>
+    badFields[k] === "over" ? t("num.bad.over", { max: k === "vendorTax" ? 100 : (k === "markup" ? CATALOG_MARKUP_MAX_BPS : MAX_BPS) / 100 }) : k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money");
+  const priceWords = () => (priceWhy === "over" ? t("cat.price.overMax", { max: CATALOG_MARKUP_MAX_BPS / 100 }) : priceWhy === "nocost" ? t("cat.price.noCost") : t("cat.price.belowCost", { amount: money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0)) }));
+  const wrong = (): Problem[] => {
+    const card: Problem[] = [...(badBarcode ? [{ id: "barcode", text: t("cat.barcodeBad") }] : []), ...(badUrl ? [{ id: "url", text: t("cat.urlBad") }] : [])];
+    if (it.kind === "kit") return [...comps.flatMap((_, i) => (badFields[`qty-${i}`] ? [{ id: `qty-${i}`, text: t("est.row.needQty") }] : [])), ...card];
+    const fields: NumField[] = isMat ? ["cost", "vendorTax", "markup", "price"] : noCosts ? ["price"] : ["price", "cost"];
+    return [
+      ...fields.filter((k) => badFields[k]).map((k) => ({ id: k as string, text: numberWords(k) })),
+      ...(isMat && priceWhy && !badFields.price ? [{ id: "price", text: priceWords() }] : []),
+      ...card,
+    ];
+  };
   const save = () => {
     const prevCo = !!found?.markupFromCompany;
     const co = isMat && fromCo;
@@ -132,6 +163,15 @@ export default function CatalogItemScreen() {
     back();
   };
 
+  // what a unit leaves: the same line as at the bottom of an estimate's position (engine `lineFigures`)
+  const profit = (
+    <LineProfit
+      line={{ id: "catalog", name: it.name, group: it.kind === "kit" ? "material" : it.kind, quantity: "1", unit: it.unit, unitPriceCents: price, unitCostCents: catalogUnitCost(shown) }}
+      costsVisible={!noCosts}
+      open
+    />
+  );
+
   // the price list is the office's (#868; catalog_items_update — staff): the tech neither changes nor opens an item —
   // the list does not open it for him either (canEdit in catalog/index.tsx)
   if (!canEditCatalog(store.role))
@@ -144,36 +184,45 @@ export default function CatalogItemScreen() {
   return (
     <Screen form title={found ? t("cat.edit") : t("cat.new")} back={back}>
       <FieldGroup block>
-        {/* «Тип ⌄» — a value of the form, a row with a menu (spec 56 §3 row 4), not a tab bar; who may not change the price of
-            a material counted from its cost may not change its kind either (the server refuses it, #1971) */}
-        <ReadOnly value={locked || outerRo}>
-          <SelectField<CatalogKind>
-            testID="catalog-kind"
-            label={t("cat.kindLabel")}
-            value={it.kind}
-            items={KINDS.map((k) => ({ key: k, label: t(kindLabel(k)) }))}
-            onChange={(k) => {
-              kindTouched.current = true;
-              set({ kind: k });
-            }}
+        {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
+        <View testID="catalog-name">
+          <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" />
+        </View>
+        {/* #5146 А5 (founder 23.12: «описание видит клиент… должно быть под названием») */}
+        <View testID="catalog-desc">
+          <TextField type="text" multiline rows={1} value={it.description ?? ""} onChangeText={(v) => set({ description: v || undefined })} label={t("cat.desc")} float />
+        </View>
+        <FieldRow testID="catalog-kind-unit">
+          {/* «Тип ⌄» — a value of the form, a row with a menu (spec 56 §3 row 4), not a tab bar; who may not change the price of
+              a material counted from its cost may not change its kind either (the server refuses it, #1971) */}
+          <ReadOnly value={locked || outerRo}>
+            <SelectField<CatalogKind>
+              testID="catalog-kind"
+              label={t("cat.kindLabel")}
+              labelAbove
+              value={it.kind}
+              items={KINDS.map((k) => ({ key: k, label: t(kindLabel(k)) }))}
+              onChange={(k) => {
+                kindTouched.current = true;
+                resetPrice();
+                set({ kind: k });
+              }}
+            />
+          </ReadOnly>
+          <SelectField<string>
+            testID="catalog-unit"
+            label={t("cat.unitLabel")}
+            labelAbove
+            value={ownUnit ? OWN : it.unit}
+            items={[...UNITS.map((u) => ({ key: u as string, label: u })), { key: OWN, label: t("est.row.unitOwn"), own: true }]}
+            onChange={(u) => (u === OWN ? setPickedOwn(true) : (setPickedOwn(false), set({ unit: u })))}
           />
-        </ReadOnly>
+        </FieldRow>
         {locked ? (
           <View testID="catalog-kind-locked">
             <T v="caption" tone="mut">{t("cat.kind.locked")}</T>
           </View>
         ) : null}
-        {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
-        <View testID="catalog-name">
-          <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" />
-        </View>
-        <SelectField<string>
-          testID="catalog-unit"
-          label={t("cat.unitLabel")}
-          value={ownUnit ? OWN : it.unit}
-          items={[...UNITS.map((u) => ({ key: u as string, label: u })), { key: OWN, label: t("est.row.unitOwn"), own: true }]}
-          onChange={(u) => (u === OWN ? setPickedOwn(true) : (setPickedOwn(false), set({ unit: u })))}
-        />
         {ownUnit ? <TextField type="unit" value={it.unit} onChangeText={(v) => set({ unit: v })} placeholder="ea" label={t("est.row.unitOwn")} float testID="catalog-unit-own" /> : null}
         {/* properties a trade module set (docs/specs/33 П16): read here, changed in the module */}
         {it.attributes && Object.keys(it.attributes).length ? (
@@ -185,32 +234,50 @@ export default function CatalogItemScreen() {
 
       {it.kind === "service" || it.kind === "labor" || (it.kind === "material" && noCosts) ? (
         <FieldGroup block>
-          <View testID="catalog-price">
-            {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
-            {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
-            <ReadOnly value={locked || outerRo}>
-              <MoneyField cents={it.priceCents} onBad={onBad("price")} place={form.field("price")} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
-            </ReadOnly>
-          </View>
+          {/* #5146: who sees costs — the cost of a labour or a service too, and what it leaves */}
+          <FieldRow testID="catalog-price-cost">
+            <View testID="catalog-price">
+              {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
+              {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
+              <ReadOnly value={locked || outerRo}>
+                <MoneyField cents={it.priceCents} onBad={onBad("price")} place={form.field("price")} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
+              </ReadOnly>
+            </View>
+            {it.kind === "material" || noCosts ? null : (
+              <View testID="catalog-cost">
+                <MoneyField cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} onChange={(c) => set({ costCents: c || undefined })} label={t("cat.costOwn")} float />
+              </View>
+            )}
+          </FieldRow>
           {locked ? (
             <View testID="catalog-price-locked">
               <T v="caption" tone="mut">{t("price.fromCost.locked")}</T>
             </View>
           ) : null}
+          {it.kind !== "material" && !noCosts ? profit : null}
         </FieldGroup>
       ) : null}
 
       {isMat ? (
         <FieldGroup block>
+          <T v="heading">{t("cat.buy")}</T>
           {/* spec 36 (S0c): the main supplier from the company's list — owner, admin, office; others keep the old text */}
           {supPick ? (
-            <View testID="catalog-supplier">
-              <ListRow
-                title={sup ? (sup.active ? sup.name : t("sup.inArchive", { name: sup.name })) : t("sup.pick")}
-                subtitle={sup ? t("sup.pick") : it.vendor?.trim() ? t("sup.oldVendor", { name: it.vendor.trim() }) : t("sup.noneSet")}
-                onPress={() => setPickSup(true)}
+            <>
+              {/* #5146 А7 (founder 23.12: «непонятно, что это селектор»): a field like every selector */}
+              <SelectField<string>
+                testID="catalog-supplier"
+                label={t("cat.supplier")}
+                labelAbove
+                value={sup?.id}
+                items={sup ? [{ key: sup.id, label: sup.active ? sup.name : t("sup.inArchive", { name: sup.name }) }] : []}
+                onChange={() => {}}
+                onOpen={() => setPickSup(true)}
+                opens="list"
+                placeholder={t("sup.pick")}
               />
-            </View>
+              {!sup && it.vendor?.trim() ? <T v="caption" tone="mut">{t("sup.oldVendor", { name: it.vendor.trim() })}</T> : null}
+            </>
           ) : it.supplierId ? (
             // linked by the office: the name follows the supplier (a typed one would disagree with it — review SUP1 №3)
             <View testID="catalog-vendor-locked">
@@ -221,22 +288,106 @@ export default function CatalogItemScreen() {
           )}
           {supPick && sup ? (
             <View testID="catalog-sku">
-              <TextField type="identifier" value={it.supplierSku ?? ""} onChangeText={(v) => set({ supplierSku: v })} placeholder={t("sup.sku")} />
+              <TextField type="identifier" value={it.supplierSku ?? ""} onChangeText={(v) => set({ supplierSku: v })} label={t("sup.sku")} float />
             </View>
           ) : null}
-          {/* #2437 Б: whose markup — the company's (follows Настройки → Документы) or this material's own */}
-          <MarkupTitle title={t("cmk.card.title")} to="/company/documents" toLabel={t("cmk.help.toSettings")} testID="catalog-markup-help" />
-          <ToggleRow
-            testID="catalog-markup-co"
-            label={coSet ? t("cmk.card.company", { pct: markupPct(coBps) }) : t("cmk.card.companyUnset")}
-            caption={t("cmk.card.ownHint")}
-            value={fromCo}
-            onChange={(co) => {
-              // «своя» starts from the number in force, not from 0
-              if (!co && fromCo) set({ markupBps: coBps });
-              setFromCo(co);
-            }}
-          />
+          {/* #5146 А6: two fields in a row at most — the labels are whole */}
+          <FieldRow testID="catalog-buy">
+            <View testID="catalog-cost">
+              <MoneyField cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} wordsBelow onChange={(c) => { resetPrice(); set({ costCents: c }); }} label={t("cat.costBuy")} float />
+            </View>
+            <PctField testID="catalog-vendor-tax" bps={it.vendorTaxBps ?? 0} onBad={onBad("vendorTax")} place={form.field("vendorTax")} maxBps={10000} wordsBelow onChange={(b) => { resetPrice(); set({ vendorTaxBps: b }); }} label={t("cat.vendorTax")} float />
+          </FieldRow>
+          <RowView style={{ justifyContent: "space-between" }}>
+            <T v="caption" tone="mut">{t("cat.costWithTax")}</T>
+            <View testID="catalog-cost-tax">
+              <T v="body" w="semibold" tabular>{money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0))}</T>
+            </View>
+          </RowView>
+
+          {/* #2437 Б, #5146 А9: whose markup — the company's (follows Настройки → Документы) or this material's own */}
+          <MarkupTitle title={t("cat.sell")} to="/company/documents" toLabel={t("cmk.help.toSettings")} testID="catalog-markup-help" />
+          <FieldRow testID="catalog-sell">
+            <View testID={fromCo ? "catalog-markup" : "catalog-markup-own"}>
+              <PctField
+                bps={(fromCo ? coBps : it.markupBps) ?? 0}
+                onBad={onBad("markup")}
+                place={form.field("markup")}
+                maxBps={CATALOG_MARKUP_MAX_BPS}
+                wordsBelow
+                label={t("cat.markup")}
+                float
+                onTyping={(on) => {
+                  if (on) entry.current = { price, fromCo, markupBps: it.markupBps };
+                }}
+                onChange={(b) => {
+                  resetPrice();
+                  // the company's number typed back into a field that followed the company — it follows it still
+                  if (b === coBps && (entry.current?.fromCo ?? fromCo)) {
+                    setFromCo(true);
+                    return set({ markupBps: coBps });
+                  }
+                  setFromCo(false);
+                  set({ markupBps: b });
+                }}
+              />
+            </View>
+            <View testID="catalog-price">
+              <MoneyField
+                cents={typedPrice ?? price}
+                onBad={onBad("price")}
+                place={form.field("price")}
+                wordsBelow
+                label={t("cat.priceSell")}
+                float
+                onTyping={(on) => {
+                  if (on) return void (entry.current = { price, fromCo, markupBps: it.markupBps });
+                  // a price that cannot be kept stays in the field, with its words under it
+                  if (priceWhy || typedPrice === null) return;
+                  setRounded(typedPrice !== price);
+                  setTypedPrice(null);
+                }}
+                onChange={(c) => {
+                  setTypedPrice(c);
+                  setRounded(false);
+                  const was = entry.current;
+                  if (was && c === was.price) {
+                    setPriceWhy(null);
+                    setFromCo(was.fromCo);
+                    return set({ markupBps: was.fromCo ? coBps : was.markupBps });
+                  }
+                  const r = markupBpsForPrice(it.costCents ?? 0, it.vendorTaxBps ?? 0, c);
+                  setPriceWhy(r.ok ? null : r.why);
+                  if (!r.ok) return;
+                  setFromCo(false);
+                  set({ markupBps: r.bps });
+                }}
+              />
+            </View>
+          </FieldRow>
+          {wrong().filter((x) => x.id !== "barcode" && x.id !== "url").map((x) => <FieldError key={x.id} text={x.text} testID={`catalog-${x.id}-bad`} />)}
+          {rounded ? (
+            <View testID="catalog-price-rounded">
+              <T v="caption" tone="mut">{t("cat.price.rounded", { amount: money(price) })}</T>
+            </View>
+          ) : null}
+          <View testID="catalog-markup-co" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
+            <T v="caption" tone="mut" style={{ flex: 1 }}>
+              {fromCo ? t(coSet ? "cmk.card.general" : "cmk.card.generalUnset", { pct: markupPct(coBps) }) : t("cmk.card.own")}
+            </T>
+            {fromCo ? null : (
+              <Button
+                label={t("cmk.card.setGeneral", { pct: markupPct(coBps) })}
+                variant="ghost"
+                size="sm"
+                onPress={() => {
+                  resetPrice();
+                  set({ markupBps: coBps });
+                  setFromCo(true);
+                }}
+              />
+            )}
+          </View>
           {/* the founder (#4343): the server's 15 % is a fallback, never a choice — said, with the way to set the company's own */}
           {fromCo && !coSet ? (
             <View testID="catalog-markup-unset" style={{ gap: space[2] }}>
@@ -247,34 +398,30 @@ export default function CatalogItemScreen() {
               />
             </View>
           ) : null}
-          <RowView style={{ alignItems: "flex-end" }}>
-            <Labeled label={t("cat.cost")}>
-              <View testID="catalog-cost">
-                <MoneyField cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} wordsBelow onChange={(c) => set({ costCents: c })} />
-              </View>
-            </Labeled>
-            <Labeled label={t("cat.vendorTax")}>
-              <PctField testID="catalog-vendor-tax" bps={it.vendorTaxBps ?? 0} onBad={onBad("vendorTax")} place={form.field("vendorTax")} wordsBelow maxBps={10000} onChange={(b) => set({ vendorTaxBps: b })} />
-            </Labeled>
-            {fromCo ? null : (
-              <Labeled label={t("cat.markup")}>
-                <View testID="catalog-markup-own">
-                  <PctField bps={it.markupBps ?? 0} onBad={onBad("markup")} place={form.field("markup")} wordsBelow onChange={(b) => set({ markupBps: b })} />
-                </View>
-              </Labeled>
-            )}
-          </RowView>
-          {wrong().map((x) => <FieldError key={x.id} text={x.text} testID={`catalog-${x.id}-bad`} />)}
-          <T v="caption" tone="mut">
-            {t("cat.costWithTax", { amount: money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0)) })}
-          </T>
-          <T v="heading" tabular>
-            {t("cat.clientPrice", { amount: money(price) })}
-          </T>
+          {profit}
         </FieldGroup>
       ) : null}
 
-      {isMat && found && !noCosts ? <CostHistory entries={historyOf(store.db, { itemId: it.id }, 5)} testID="catalog-history" /> : null}
+      {/* #5146 А4: the rest — out of the way until asked */}
+      <Collapsible title={t("cat.more")} open={more || badBarcode || badUrl} onToggle={setMore} testID="catalog-more">
+        <FieldGroup block>
+          {/* one code on the screen is the supplier's (orchestrator 23.12); our own one is kept and shown when it is filled */}
+          {found?.sku || it.sku ? (
+            <View testID="catalog-own-sku">
+              <TextField type="identifier" value={it.sku ?? ""} onChangeText={(v) => set({ sku: v.slice(0, BARCODE_MAX) })} label={t("cat.ownSku")} float />
+            </View>
+          ) : null}
+          <View testID="catalog-barcode">
+            <TextField type="identifier" value={it.barcode ?? ""} onChangeText={(v) => set({ barcode: v })} label={t("cat.barcode")} float error={badBarcode ? t("cat.barcodeBad") : undefined} />
+          </View>
+          <View testID="catalog-url">
+            <TextField type="url" value={it.productUrl ?? ""} onChangeText={(v) => set({ productUrl: v })} label={t("cat.url")} float error={badUrl ? t("cat.urlBad") : undefined} />
+          </View>
+          <ServiceCategoryRow bare value={it.serviceCategoryId} onChange={(serviceCategoryId) => set({ serviceCategoryId })} />
+        </FieldGroup>
+      </Collapsible>
+
+      {isMat && found && !noCosts && historyOf(store.db, { itemId: it.id }, 1).length ? <CostHistory entries={historyOf(store.db, { itemId: it.id }, 5)} testID="catalog-history" /> : null}
 
       {it.kind === "kit" ? (
         <Card>
@@ -329,7 +476,20 @@ export default function CatalogItemScreen() {
           const ask = s ? supplierTaxAsk(it, s) : null;
           // the question opens once the picker has left (review #1904 №4: never two sheets at once)
           if (s && ask) return void (afterSupPick.current = () => setTaxFor({ s, ask }));
+          resetPrice();
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
+        }}
+        onCreated={(s) => {
+          beforeNew.current = it;
+          const ask = supplierTaxAsk(it, s);
+          if (ask) return void setTaxFor({ s, ask });
+          resetPrice();
+          setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
+        }}
+        onCreatedGone={(id) => {
+          const was = beforeNew.current;
+          setTaxFor(null);
+          if (was) setIt((x) => (x.supplierId === id ? { ...x, supplierId: was.supplierId, vendor: was.vendor, vendorTaxBps: was.vendorTaxBps, costCents: was.costCents } : x));
         }}
         onExited={() => {
           const next = afterSupPick.current;
@@ -352,6 +512,7 @@ export default function CatalogItemScreen() {
         onAnswer={(a) => {
           const f = taxFor;
           setTaxFor(null);
+          resetPrice();
           if (f) setIt((x) => ({ ...pickSupplier(x, f.s, a, f.ask), placeholder: false }));
         }}
       />
