@@ -14,8 +14,8 @@
  */
 import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
-import { findPriced, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
+import { catalogUnitPrice } from "@/features/estimateDoc";
+import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
@@ -100,7 +100,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
     // #4468 (rule 7): an item named by the module («создать» names it in the APP's language) — the part's name in the client's
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
-    const cost = it ? catalogUnitCost(it) : undefined;
+    const cost = it ? knownUnitCost(it) : undefined;
     const description = describe?.(members, parts) || undefined;
     return {
       id: uid(),
@@ -275,7 +275,9 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     if (!ch.price) {
       // the item's price, cost and link — or none, when the item is gone from the list (review M8a №8)
       if (n.unitCostCents !== undefined) merged.unitCostCents = n.unitCostCents;
-      else delete merged.unitCostCents;
+      // #5146: the item has no known cost — one a person typed into the line stays (a line on no item has no other); an older build's
+      // made-up one goes, and so does the cost of an item the line is no longer on
+      else if ((l.catalogItemId && n.catalogItemId !== l.catalogItemId) || madeUpCost(catalog, l)) delete merged.unitCostCents;
       if (n.catalogItemId) merged.catalogItemId = n.catalogItemId;
       else delete merged.catalogItemId;
     }

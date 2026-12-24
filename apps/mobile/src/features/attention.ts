@@ -20,7 +20,7 @@ import { creditLeft } from "@/features/payments/creditNote";
 import { goneId } from "./team";
 import { foreignJob } from "./foreignDeal";
 import type { DictKey } from "@/i18n";
-import { rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
+import { copyMoves, rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
 import { canOpen } from "@/nav/roles";
 import { canReview, missedCount, visitMissed, visitSettings } from "./checklist";
 import { failedPhotos } from "@/data/photoUpload";
@@ -121,7 +121,8 @@ export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: Rej
   // #795: another phone saved or sent it first — the edits kept here the same way
   r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.changed.why" : "est.rej.changed.whyOffice") :
   // #5152: the estimate is not on the server, all of it is kept here; no client or address to put it to — how to get one
-  r.reason === "estimate_not_saved" && r.estimateEdit ? (mayCopy ? (r.labelKey === "est.rej.editsNotSaved" ? "est.rej.editsNotSaved.why" : "est.rej.notSaved.why") : role === "tech" ? "est.rej.notSaved.whyOffice" : "est.rej.notSaved.whyPlace") :
+  // #5245: …or it has another client there
+  copyMoves(r) && r.estimateEdit ? (mayCopy && r.reason === "estimate_client_changed" ? "est.rej.clientChanged.why" : mayCopy ? (r.labelKey === "est.rej.editsNotSaved" ? "est.rej.editsNotSaved.why" : "est.rej.notSaved.why") : role === "tech" ? "est.rej.notSaved.whyOffice" : "est.rej.notSaved.whyPlace") :
   // a refusal we can explain: its own words (outboxRejected REJECT_REASONS)
   r.reason ? rejectReasonKey(r.reason, r.kind) :
   // settings changed by someone else first: not «the module is off» — read again, make the change again (review #374 №3)

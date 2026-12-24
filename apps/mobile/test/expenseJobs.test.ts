@@ -87,8 +87,14 @@ describe("расход из карточки работы: ?jobId= (#5105)", () 
     expect(at("en", 1)).toBe("Invoice INV-1 is 1 day overdue");
     expect(at("es", 1)).toBe("Factura INV-1 vencida hace 1 día");
   });
-  it("чужая сделка и неизвестная работа — как без ?jobId=", () => {
-    for (const [id, sub] of [["f", false], ["zz", false], [undefined, false]] as const) {
+  it("продавец по прямой ссылке на чужую сделку: отказ, другая работа сама не встаёт (ревью #5208)", () => {
+    const r = expenseJobAsked(db, today, "f", false);
+    expect(r.jobId).toBeUndefined();
+    expect(r.refused).toBe("JOB-3");
+    expect(r.foreign).toBe(true);
+  });
+  it("неизвестная работа и без ?jobId= — как обычно", () => {
+    for (const [id, sub] of [["zz", false], [undefined, false]] as const) {
       const r = expenseJobAsked(db, today, id, sub);
       expect(r.jobId).toBeUndefined();
       expect(r.options).toBe(today);

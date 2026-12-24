@@ -11,10 +11,12 @@ import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
 import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
+import { poContentIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
+import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
+import { changesClient } from "@/data/estimateClient";
 import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
@@ -28,6 +30,8 @@ import { LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRet
 import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
 
+/** #5243: whom the person saw, and the op's own id */
+export interface SeenClient { customerId?: string; opId?: string }
 export type Op =
   /** at: phone time of the step — en_route: visits.en_route_at (П3c); working: visits.work_started_at (#866); older ops have none */
   | { k: "visit.step"; visitId: string; to: VisitStep; at?: string }
@@ -145,7 +149,9 @@ export type Op =
       marginPct?: string | null;
       lines: { name: string; qty: string; totalCents: number; optional?: boolean }[];
     }
-  | { k: "estimate.send"; id: string; token?: string }
+  /** #5243: `customerId` — the client the person saw, `opId` — the op's own id (sent again, it says its first answer): the server sends, signs and
+   *  takes the deposit only for him. An op of an older build has neither — the old door */
+  | ({ k: "estimate.send"; id: string; token?: string } & SeenClient)
   | {
       k: "estimate.save";
       id: string;
@@ -155,6 +161,9 @@ export type Op =
       base?: EstimateBase;
       customerId: string;
       propertyId: string;
+      /** #5245: the client and the address the estimate had on this phone when the editor opened. The same as above — the person did not change
+       *  them: they are not written; another — written with the lines or not at all. Absent: a new estimate, or an older build's op (as before) */
+      clientFrom?: EstimateClientAt;
       leadId?: string;
       /** E3: made from this template (version source = 'template'; the server counts the use) */
       templateId?: string;
@@ -177,6 +186,8 @@ export type Op =
     }
   | {
       k: "estimate.approve";
+      customerId?: string;
+      opId?: string;
       id: string;
       token: string;
       optionId: string;
@@ -364,9 +375,9 @@ export type Op =
   | { k: "notice.read"; ids: string[] }
   /** sent: the estimate was already sent when the client signed on the phone (#1126; an older app's op has none);
    *  totalCents: the total the client saw — the server refuses another (#1147; an older app's op has none) */
-  | { k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number }
+  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number } & SeenClient)
   /* ---- wave E2a: the company signs; the client link can be revoked (docs/specs/07 §2.2 А, Б) ---- */
-  | { k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string }
+  | ({ k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string } & SeenClient)
   | { k: "estimate.revoke"; id: string }
   /* ---- «Доп. работы» (spec 82 §4.3–§4.4, #3131): the server counts the amount and refuses another; rowVersion — the
    *  server's last answer (absent only while this phone's own save of it is still queued) ---- */
@@ -386,6 +397,8 @@ export type Op =
   | { k: "member.update"; id: string; title?: string; hisNumber?: string; canSignContracts?: boolean }
   | {
       k: "estimate.deposit";
+      /** #5243: with it the server compares `customerId`; an op of an older build has none */
+      opId?: string;
       id: string;
       jobId: string;
       invoiceId: string;
@@ -474,6 +487,14 @@ async function rpcWithTotal(fn: string, args: Record<string, unknown>, totalCent
   const r = await supabase.rpc(fn, { ...args, p_total_cents: totalCents });
   return r.error?.code === "PGRST202" ? supabase.rpc(fn, args) : r;
 }
+
+/** #5243: the door that compares the client (`args` besides the estimate, the client and the op's id); a server before 20261226160000 (until #5246), or an op of an older build — `old` */
+async function forClient(fn: string, op: { id: string } & SeenClient, args: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>): Promise<RpcAnswer> {
+  if (!op.customerId || !op.opId) return old();
+  const r = await supabase.rpc(fn, { p_estimate_id: op.id, p_customer_id: op.customerId, p_op_id: op.opId, ...args });
+  return r.error?.code === "PGRST202" ? old() : r;
+}
+type RpcAnswer = { error: { message: string; code?: string; hint?: string } | null; status?: number };
 
 async function run(p: PromiseLike<{ error: { message: string; code?: string; hint?: string } | null; status?: number }>) {
   const { error, status } = await p;
@@ -818,7 +839,8 @@ export type OpResult = {
  */
 export const takenAt = (at: unknown): string => (typeof at === "string" && !Number.isNaN(Date.parse(at)) ? at : new Date().toISOString());
 
-export async function applyOp(op: Op, companyId: string, userId: string): Promise<OpResult | void> {
+/** `later` — the ops on the same purchase order waiting behind this one (#5257: after a reload several go again) */
+export async function applyOp(op: Op, companyId: string, userId: string, later: readonly PoOp[] = []): Promise<OpResult | void> {
   const c = companyId;
   switch (op.k) {
     case "visit.step": {
@@ -895,7 +917,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "est.template.save":
       return saveEstimateTemplate(op.template, c, { ifNew: op.ifNew, baseRowVersion: op.baseRowVersion, clearCosts: op.clearCosts });
     case "po.save":
-      return savePurchaseOrder(op, c);
+      return savePurchaseOrder(op, c, userId, later);
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {
         p_item_id: op.itemId, p_price_cents: op.priceCents, p_placeholder: op.placeholder,
@@ -914,6 +936,11 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         p_po_id: op.id, p_lines: op.lines.map((l) => ({ id: l.id, received: Number(l.received) })),
         ...(op.rowVersion !== undefined ? { p_row_version: op.rowVersion } : {}),
       });
+      // #5257: refused for the order's state, but it is this very marking that made it (its answer was lost) — done
+      if (error && op.rowVersion !== undefined && ["po_stale", "po_received_office", "po_not_open"].includes(error.hint ?? "")) {
+        const now = await orderOnServer(op.id, c);
+        if (now && poOpsAreThere([op, ...later], now, c, userId)) return;
+      }
       return run(Promise.resolve({ error, status }));
     }
     case "supplier.save":
@@ -1178,18 +1205,16 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         // locked version; lines that changed are refused by send). A tech may not send — the office did: that refusal is
         // not the end. Then the signature by the estimate's id: no token, the server checks who holds the device.
         try {
-          await applyOp({ k: "estimate.send", id: op.id, token: op.token }, c, userId);
+          await applyOp({ k: "estimate.send", id: op.id, token: op.token, customerId: op.customerId, opId: op.opId }, c, userId);
         } catch (e) {
           if (!(e instanceof PermanentError && e.code === "42501")) throw e;
         }
-        const { error, status } = await rpcWithTotal("accept_on_site", {
-          p_estimate_id: op.id, p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true,
-          p_job_id: op.jobId, p_invoice_id: op.invoiceId ?? null,
-        }, op.totalCents);
+        const args = { p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true, p_job_id: op.jobId, p_invoice_id: op.invoiceId ?? null };
+        const { error, status } = await forClient("accept_on_site_as", op, { ...args, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("accept_on_site", { p_estimate_id: op.id, ...args }, op.totalCents));
         // a server without the door yet (PostgREST «no such function»): the old way — by the token, as before
         if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
       }
-      await applyOp({ k: "estimate.send", id: op.id, token: op.token }, c, userId);
+      await applyOp({ k: "estimate.send", id: op.id, token: op.token, customerId: op.customerId, opId: op.opId }, c, userId);
       const { error, status } = await supabase.rpc("portal_accept", {
         p_token: op.token, p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true,
         p_channel: op.channel, p_job_id: op.jobId, p_visit_id: null, p_invoice_id: op.invoiceId ?? null,
@@ -1597,6 +1622,11 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(Promise.resolve(r));
     }
     case "estimate.send": {
+      if (op.customerId && op.opId) {
+        // #5243: compared, sent and the lead moved in one transaction
+        const { error, status } = await supabase.rpc("send_estimate_to", { p_estimate_id: op.id, p_customer_id: op.customerId, p_op_id: op.opId, p_token: op.token ?? null });
+        if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
+      }
       // E2a, security-check 05.11: the server locks the version, sets "valid until" and the link token
       // (it takes the phone's token only if it was never revoked; otherwise makes its own — the next refresh brings it)
       const { error, status } = await supabase.rpc("send_estimate", { p_estimate_id: op.id, p_token: op.token ?? null });
@@ -1617,17 +1647,16 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // end, as estimate.approve on site; other refusals (changed lines) still stop it. An older app's op (no `sent`) may be
       // a tech's draft the office has changed and sent since — it stays refused, never signed onto another version.
       try {
-        await applyOp({ k: "estimate.send", id: op.id }, c, userId);
+        await applyOp({ k: "estimate.send", id: op.id, customerId: op.customerId, opId: op.opId }, c, userId);
       } catch (e) {
         if (!(op.sent && e instanceof PermanentError && e.code === "42501")) throw e;
       }
       const args = { p_estimate_id: op.id, p_signer: op.signer ?? "Client", p_svg: op.svg };
-      return run(rpcWithTotal("sign_estimate_on_site", args, op.totalCents));
+      return run(forClient("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
     }
     case "estimate.countersign": {
-      const { error, status } = await supabase.rpc("countersign_estimate", {
-        p_estimate_id: op.id, p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null,
-      });
+      const args = { p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null };
+      const { error, status } = await forClient("countersign_estimate_as", op, args, () => supabase.rpc("countersign_estimate", { p_estimate_id: op.id, ...args }));
       return run(Promise.resolve({ error, status }));
     }
     case "member.signature":
@@ -1656,7 +1685,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // the balance of that invoice as the server knows it; a replay with the same payment id changes nothing. Not signed on
       // the server → P0001, a refusal: the op is dropped, the phone reloads and the estimate shows its deposit as due again
       // (never a silent «received»). The app inserts no job any more.
-      return run(supabase.rpc("record_estimate_deposit", { p_estimate_id: op.id, p_payment_id: op.paymentId, p_method: op.method, ...methodLabelArg(op.method, op.methodLabel) }));
+      return run(
+        forClient("record_estimate_deposit_as", op, { p_payment_id: op.paymentId, p_method: op.method, ...methodLabelArg(op.method, op.methodLabel) }, () =>
+          supabase.rpc("record_estimate_deposit", { p_estimate_id: op.id, p_payment_id: op.paymentId, p_method: op.method, ...methodLabelArg(op.method, op.methodLabel) })),
+      );
     case "invoice.pay":
       return run(
         ins("payments", {
@@ -1822,21 +1854,29 @@ async function reopenSigned(id: string, reason: string | null, signedOptionId: s
  * The doc without costs is kept in estimate_versions.calc_inputs for the app and the client page.
  */
 async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, userId: string): Promise<OpResult | undefined> {
-  await run(
+  const make = () => run(
     ins("estimates", { id: op.id, company_id: c, customer_id: op.customerId, property_id: op.propertyId, lead_id: op.leadId ?? null, title: op.title, created_via: op.templateId ? "template" : "manual", number: "" }),
   );
   // the connection dropped after the insert: «try later», never «not visible» (that would drop the estimate, review #244)
-  const { data: est } = await read(supabase.from("estimates").select("status, current_version_id, customer_id, property_id").eq("id", op.id).maybeSingle());
+  const now = async () => (await read(supabase.from("estimates").select("status, current_version_id, customer_id, property_id").eq("id", op.id).maybeSingle())).data;
+  // #5245: an estimate the phone had before is looked for first — an insert that names the client its lead has left is refused (t02_left_client)
+  let est = op.clientFrom ? await now() : null;
+  if (!est) {
+    await make();
+    est = await now();
+  }
   if (!est) throw new PermanentError("estimate is not visible");
   // #2643: the client / property chosen for a draft after its first sync (the insert above leaves an existing row as it
   // is). Only for the server's draft as it was read here — a sent / viewed one keeps its client (#2406, #2630), also when
   // this save turns it back into a draft below. Written after the version (end of this function).
-  const clientMoved = est.status === "draft"
+  // #5245: only an op of an older build (or a new estimate) comes here with its client; the others say whether the person changed him
+  const newClient = changesClient(op) ? op.clientFrom : null;
+  const clientMoved = !op.clientFrom && est.status === "draft"
     && (est.customer_id !== op.customerId || est.property_id !== op.propertyId);
   // «don't sign — change it» (E2a): the client signed, the company changes it → back to draft on the server, signature kept in history.
   // #2474: only when the phone edited the signed estimate on purpose (fromStatus). An edit of a sent estimate made without
   // the network while the client signed meanwhile never takes the signature off: refused for good, nothing written, a card
-  if (est.status === "awaiting_countersign" && op.fromStatus !== "awaiting_countersign") {
+  if (!newClient && est.status === "awaiting_countersign" && op.fromStatus !== "awaiting_countersign") {
     throw new PermanentError("the client signed the estimate meanwhile", 409, "22023", "estimate_signed_meanwhile");
   }
   // #795: the version this edit was made from is not the server's any more (someone saved or sent it meanwhile): refused for
@@ -1844,16 +1884,18 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   // (save_estimate_version, 9 arguments); this check keeps the writes below (back to a draft, a new version) from happening
   // A repeat of this very save (its answer was lost, the queue sends it again) is no conflict: the server has it already —
   // saved again over the version it made (code-reviewer №3)
-  const base = op.base ? await baseToSend(op, est.current_version_id as string | null, userId) : undefined;
+  // (a changed client: all of it is the server's one transaction, which knows this very save by its own id — nothing is written before it)
+  const base = op.base && newClient ? op.base : op.base ? await baseToSend(op, est.current_version_id as string | null, userId) : undefined;
   if (base === null) throw new PermanentError("the estimate was changed on another phone", 409, "40001", "row_version_conflict");
-  if (est.status === "awaiting_countersign") {
+  if (!newClient && est.status === "awaiting_countersign") {
     await reopenSigned(op.id, null, op.signedOptionId);
     est.status = "draft";
   }
-  if (!["draft", "sent", "viewed"].includes(est.status as string)) return;
-  if (est.status !== "draft") await run(supabase.from("estimates").update({ status: "draft" }).eq("id", op.id));
+  if (!newClient && !["draft", "sent", "viewed"].includes(est.status as string)) return;
+  if (!newClient && est.status !== "draft") await run(supabase.from("estimates").update({ status: "draft" }).eq("id", op.id));
   let versionId = est.current_version_id as string | null;
-  if (versionId) {
+  if (newClient) versionId = op.versionId;
+  else if (versionId) {
     const { data: v } = await read(supabase.from("estimate_versions").select("locked_at, version_no").eq("id", versionId).maybeSingle());
     if (v?.locked_at) {
       const { data: last } = await read(supabase.from("estimate_versions").select("version_no").eq("estimate_id", op.id).order("version_no", { ascending: false }).limit(1).maybeSingle());
@@ -1902,6 +1944,13 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   // (PGRST202) — the 7-argument one, as before (no check there: the check above stays)
   const saveTx = async (doc: unknown) => {
     const a = txArgs(doc);
+    if (newClient) {
+      return supabase.rpc("save_estimate_for_client", {
+        p_estimate_id: a.p_estimate_id, p_op_id: op.versionId, p_from_customer_id: newClient.customerId, p_customer_id: op.customerId, p_property_id: op.propertyId,
+        p_new_version_id: a.p_version_id, p_title: a.p_title, p_version: a.p_version, p_options: a.p_options, p_lines: a.p_lines, p_costs: a.p_costs,
+        p_base_version_id: base?.versionId ?? null, p_base_row_version: base?.rowVersion ?? null,
+      });
+    }
     const checked = await supabase.rpc("save_estimate_version", {
       p_estimate_id: a.p_estimate_id, p_version_id: a.p_version_id, p_title: a.p_title, p_version: a.p_version, p_options: a.p_options, p_lines: a.p_lines,
       p_costs: a.p_costs, p_base_version_id: base?.versionId ?? null, p_base_row_version: base?.rowVersion ?? null,
@@ -1915,6 +1964,8 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   const sendable = withPagesKey(withSendablePages(op.doc));
   const first = await saveTx(sendable);
   let saved: unknown = null;
+  // #5245: a server without the function yet — the save waits (never two requests: a repeat after a lost answer would give the first client back)
+  if (newClient && first.error?.code === "PGRST202") throw new ServerError(first.error.message, 500);
   if (first.error?.code !== "PGRST202") {
     try {
       await run(Promise.resolve(first));
@@ -1927,6 +1978,10 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
     }
   } else {
     await saveLegacy(op, c, versionId!, rows, taxOn, s);
+  }
+  if (newClient) {
+    const at = saved as { version_id?: unknown; row_version?: unknown } | null;
+    return typeof at?.version_id === "string" && typeof at.row_version === "number" ? { estimate: { id: op.id, base: { versionId: at.version_id, rowVersion: at.row_version } } } : undefined;
   }
   // #2643: after the version — a refused client (e.g. «do not service») never takes the lines with it; only while it is
   // still a draft (sent meanwhile from another phone: nothing written)
@@ -2120,31 +2175,68 @@ export async function sendVisitPoint(p: { visitId: string; lat: number; lng: num
   }
 }
 
+/** #5257: the order as the server has it now (null — not there, or not this person's to see) */
+async function orderOnServer(id: string, c: string): Promise<PoOnServer | null> {
+  const { data: row } = await read(supabase.from("purchase_orders").select("*").eq("id", id).eq("company_id", c).maybeSingle());
+  if (!row) return null;
+  const lines = await pages<PoOnServer["lines"][number]>(() => supabase.from("purchase_order_lines").select("*").eq("po_id", id).eq("company_id", c).is("deleted_at", null), [{ col: "id" }]);
+  return { row, lines };
+}
+
 /**
- * spec 37: an order → database. The header first (the lines point to it), then the lines as they are, the lines taken
+ * spec 37: an order → database. The row first (the lines point to it), then the lines as they are, the lines taken
  * out (deleted_at; the app has no DELETE), and the expected costs — only for who sees costs (42501 for the others:
  * the order itself is saved). A server before the migration has no table: the whole op is a «no» (the store does not
  * send it there: purchaseOrdersLegacy).
  */
-async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string) {
+async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, userId: string, later: readonly PoOp[]) {
   const o = op.order;
   // made as a draft if new (the server makes every new order a draft, t26), then changed to what the phone has: an
   // upsert would carry the forced draft into the update (EXCLUDED holds what BEFORE INSERT made)
   const row = poToRow(o, c);
   await run(supabase.from("purchase_orders").upsert(row, { onConflict: "id", ignoreDuplicates: true }));
   const { id: _id, company_id: _c, ...patch } = row;
-  await run(supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c));
-  // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
-  if (!poLinesEditable(o)) return;
-  if (o.lines.length) {
-    await run(supabase.from("purchase_order_lines").upsert(o.lines.map((l) => poLineToRow(l, o.id, c)), { onConflict: "id" }));
-  }
-  if (op.removedLineIds.length) {
-    await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", op.removedLineIds).eq("company_id", c));
-  }
-  const costs = o.lines.filter((l) => l.costCents !== undefined).map((l) => ({ line_id: l.id, company_id: c, unit_cost_cents: l.costCents }));
-  if (costs.length) {
+  const write = () => supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c);
+  const writeLines = async () => {
+    // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
+    if (!poLinesEditable(o)) return;
+    if (o.lines.length) {
+      await run(supabase.from("purchase_order_lines").upsert(o.lines.map((l) => poLineToRow(l, o.id, c)), { onConflict: "id" }));
+    }
+    if (op.removedLineIds.length) {
+      await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", op.removedLineIds).eq("company_id", c));
+    }
+  };
+  const writeCosts = async () => {
+    const costs = poLinesEditable(o) ? o.lines.filter((l) => l.costCents !== undefined).map((l) => ({ line_id: l.id, company_id: c, unit_cost_cents: l.costCents })) : [];
+    if (!costs.length) return;
     const r = await supabase.from("purchase_order_line_costs").upsert(costs, { onConflict: "line_id" });
     if (r.error && !["42501", "42P01", "PGRST205"].includes(r.error.code ?? "")) await run(Promise.resolve(r));
+  };
+  // #5257: a repeat after a lost answer moves nothing — else the version runs ahead of the one the phone counts and the
+  // marking that waits is refused as stale. The server has this save already (or this phone's later one), or the very
+  // same order: only the costs go, they do not touch the version
+  const isThere = (now: PoOnServer) => poOpsAreThere([op, ...later], now, c, userId) || poContentIsThere(op, now, c);
+  let now: PoOnServer | null = null;
+  if (o.rowVersion !== undefined) {
+    const base = o.rowVersion - 1;
+    now = await orderOnServer(o.id, c);
+    if (now && Number(now.row.row_version) === base) {
+      // the header last: its version there means the whole save is there
+      await writeLines();
+      await writeCosts();
+      const { data } = await read(write().eq("row_version", base).select("id"));
+      if (data?.length) return;
+      // someone was between the two requests: the first try of this very save, or another phone
+      const after = await orderOnServer(o.id, c);
+      if (!after || !isThere(after)) await run(write());
+      return;
+    }
+    if (now && isThere(now)) return writeCosts();
   }
+  // no version known, or someone else's edit: the last save wins, as before — and a marking that waits is refused (po_stale)
+  // (lines that are there already are not sent: cut off before the header, then marked by the tech — they would be refused)
+  await run(write());
+  if (!now || !poLinesAreThere(o, now, c)) await writeLines();
+  await writeCosts();
 }

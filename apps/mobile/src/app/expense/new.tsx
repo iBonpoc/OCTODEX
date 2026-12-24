@@ -79,13 +79,13 @@ export default function NewExpense() {
         {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
         <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
         <ChoiceChips label={t("exp.job")} testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
-        {asked.refused !== undefined ? (
+        {asked.refused !== undefined && !asked.foreign ? (
           <View testID="expense-job-refused">
             <StatusNote tone="info">{t("c5105.expRefused", { job: asked.refused || t("c5105.expThisJob") })}</StatusNote>
           </View>
         ) : null}
         {/* #5079: his visit's job is another person's deal — why it is not in the list and who records its expense */}
-        {opts.foreignHidden ? (
+        {opts.foreignHidden || asked.foreign ? (
           <View testID="expense-job-foreign">
             <T v="caption" tone="mut">
               {t("exp.foreignHidden")}

@@ -4,7 +4,7 @@
  * (store.dismissRejected, the toast's «Вернуть» puts it back). A ConfirmDialog (DS Б3), the step chosen on purpose is `primary`.
  */
 import type { ConfirmAsk } from "@/ui/confirmLayout";
-import type { RejectedOp } from "@/data/outboxRejected";
+import { copyMoves, type RejectedOp } from "@/data/outboxRejected";
 import type { GuardedUndo } from "@/data/undo";
 
 export const SIGNED_MEANWHILE_KEYS = { copy: "copy", reset: "reset", later: "later" } as const;
@@ -13,7 +13,7 @@ export const SIGNED_MEANWHILE_KEYS = { copy: "copy", reset: "reset", later: "lat
  *  `mayMake`: the person may make an estimate at that place (a tech — only where assigned): else a copy would be refused by the
  *  store and the edits lost — no window then, the card keeps only «Сбросить» (#2674 Б2) */
 export const canChooseSignedMeanwhile = (r: RejectedOp, mayMake: boolean): boolean =>
-  (r.reason === "estimate_signed_meanwhile" || r.reason === "estimate_changed_meanwhile" || r.reason === "estimate_not_saved") && !!r.estimateEdit && mayMake;
+  (r.reason === "estimate_signed_meanwhile" || r.reason === "estimate_changed_meanwhile" || copyMoves(r)) && !!r.estimateEdit && mayMake;
 
 
 /** the question; `signedOn` is the day the client signed (formatted by the caller; none known — the title says it without a day) */
@@ -55,7 +55,7 @@ export function runSignedMeanwhileChoice(key: string | null, r: RejectedOp, d: C
     // online the copy is on the server at once, where the store's undo is too late. Taking the draft away is #2419 (delete a draft).
     // A second press finds no card (the store took it) → null above: one copy only
     // #795: a copy of an estimate changed elsewhere is no «send it to the client» — just the draft
-    const ofSigned = d.signedNumber && r.reason !== "estimate_changed_meanwhile" && r.reason !== "estimate_not_saved";
+    const ofSigned = d.signedNumber && r.reason !== "estimate_changed_meanwhile" && !copyMoves(r);
     d.toast(d.online ? (ofSigned ? d.t("est.rej.choice.copiedOf", { n: d.signedNumber }) : d.t("est.rej.choice.copied")) : d.t("offline.queued"));
     d.open(made.estimateId);
   } else if (key === SIGNED_MEANWHILE_KEYS.reset) {

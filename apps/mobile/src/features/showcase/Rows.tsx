@@ -1,3 +1,4 @@
+import { HiddenMark } from "@/ui/dashedFrame";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 import { radius, size, space } from "@octo/design-tokens";
@@ -20,7 +21,7 @@ import { RatePctField } from "@/features/fields";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { haptics } from "@/ui/haptics";
 import { fillStyle } from "@/ui/fill";
-import { Icon, Press, T } from "@/ui/primitives";
+import { Press, T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -84,10 +85,7 @@ function FillSample() {
         <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
           <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
         </View>
-        <RowView>
-          <Icon name="eyeOff" s={size.iconMd} />
-          <T v="caption" tone="mut">{t("ds.rows.eyeOff")}</T>
-        </RowView>
+        <HiddenMark testID="showcase-hidden-mark" label={t("est.row.hidden")} />
         <View testID="showcase-fill-chosen">
           <T v="caption">{t("ds.rows.fillChosen", { name: items.find((x) => x.key === sel)!.label })}</T>
         </View>

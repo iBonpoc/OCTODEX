@@ -21,7 +21,7 @@ import { T } from "@/ui/primitives";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { StatusNote } from "@/ui/statusNote";
 import { priceLocked } from "./catalogEdit";
-import { quickAsksCost, quickChanged, quickGroupIds, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
+import { quickAsksCost, quickChanged, quickGroupIds, quickKeeps, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
 
 /**
  * #4766 (the founder 19.12: «соглашаюсь, что 25, — и меня не пропускает дальше»; «сохранить и продолжить или выход»): the sheet opened
@@ -60,7 +60,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   const locked = priceLocked(item, noCosts, store.db.catalog);
   const next = quickPriceItem(item, input, store.db.catalog, noCosts);
   const changed = quickChanged(item, input, noCosts, store.db.catalog);
-  const missing = quickNeed(item, input, noCosts);
+  const missing = series && quickKeeps(item, input, noCosts) ? null : quickNeed(item, input, noCosts);
   const pack = asksCost ? quickPack(item) : null;
   const unit = item.unit;
   const set = (p: QuickPriceInput) => {

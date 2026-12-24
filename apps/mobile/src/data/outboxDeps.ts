@@ -14,7 +14,9 @@
  * related, but a lead waits for the held op that makes its new source (review #259 Б1-бис). What an op makes on the
  * server — CREATES, one entry per kind. Pure: test/outboxDeps.test.ts.
  */
+import { clientChain } from "./estimateClient";
 import type { Op } from "@/cloud/ops";
+import type { DB } from "./types";
 import { readyToSend } from "@/cloud/outboxTiming";
 import { mineOf, type Owner, type OwnedItem } from "./outboxOwner";
 
@@ -228,15 +230,17 @@ export function nextToSend(items: readonly OwnedItem[], who: Owner | null, held:
  * changes something (customer.update) makes nothing: nothing leaves with it. Never an op only because it stood behind
  * it, never by a shared source / tag / person. The others are free again once it is gone.
  */
-export function dependentsOf(items: readonly OwnedItem[], who: Owner | null, id: string): OwnedItem[] {
+export function dependentsOf(items: readonly OwnedItem[], who: Owner | null, id: string, db?: Pick<DB, "customers">): OwnedItem[] {
   const mine = mineOf(items, who);
   const at = mine.findIndex((o) => o.id === id);
   if (at < 0) return [];
   const made = createdOf(mine[at]!);
   const out: OwnedItem[] = [];
-  if (!made.size) return out;
+  // #5245: the edits counted for a client leave with the save that chose him
+  const chain = new Set(clientChain(mine, who, mine[at]!, db).later.map((o) => o.id));
+  if (!made.size && !chain.size) return out;
   for (const o of mine.slice(at + 1)) {
-    if (![...allIdsOf(o.op)].some((x) => made.has(x))) continue;
+    if (!chain.has(o.id) && ![...allIdsOf(o.op)].some((x) => made.has(x))) continue;
     out.push(o);
     createdOf(o).forEach((x) => made.add(x));
   }
@@ -255,12 +259,20 @@ export function waitingFor(items: readonly OwnedItem[], who: Owner | null, id: s
  * edits are over, and the link cannot be made on the server before the estimate itself is there. ONLY these ops; the rest of the
  * queue is as it was (an earlier op of another object still goes first — the queue is in order).
  */
-export function releaseOpsOf<T extends OwnedItem>(items: readonly T[], who: Owner | null, id: string): T[] {
+export function releaseOpsOf<T extends OwnedItem>(items: readonly T[], who: Owner | null, id: string, about?: ClientOps): T[] {
   const past = new Date(0).toISOString();
   const mineIds = new Set(mineOf(items, who).map((o) => o.id));
-  return items.map((o) => (mineIds.has(o.id) && isEstimateOp(o) && allIdsOf(o.op).has(id) && o.at !== past ? { ...o, at: past } : o));
+  return items.map((o) => (mineIds.has(o.id) && isAbout(o, id, about) && o.at !== past ? { ...o, at: past } : o));
 }
 /** only the estimate's own changes («estimate.*»): a note or a task that mentions the estimate does not have to be on the server for its link */
 const isEstimateOp = (o: OwnedItem) => String((o.op as { k?: string }).k ?? "").startsWith("estimate.");
+/** #5243: …and what gives it another client: the move of its lead, a merge into its client — the server compares the client, so these go first */
+export interface ClientOps { leadId?: string; customerId?: string }
+export const clientOpsOf = (db: Pick<DB, "estimates">, id: string): ClientOps => {
+  const e = db.estimates.find((x) => x.id === id);
+  return { leadId: e?.leadId, customerId: e?.customerId };
+};
+const isAbout = (o: OwnedItem, id: string, about?: ClientOps) =>
+  (isEstimateOp(o) && allIdsOf(o.op).has(id)) || (o.op.k === "lead.move" && !!about?.leadId && o.op.leadId === about.leadId) || (o.op.k === "customer.merge" && !!about?.customerId && o.op.keepId === about.customerId);
 /** the person's ops still waiting that change this estimate (the link needs the estimate on the server) */
-export const opsAbout = (items: readonly OwnedItem[], who: Owner | null, id: string): OwnedItem[] => mineOf(items, who).filter((o) => isEstimateOp(o) && allIdsOf(o.op).has(id));
+export const opsAbout = (items: readonly OwnedItem[], who: Owner | null, id: string, about?: ClientOps): OwnedItem[] => mineOf(items, who).filter((o) => isAbout(o, id, about));

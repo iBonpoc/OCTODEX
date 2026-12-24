@@ -39,14 +39,15 @@ describe("#2841 titles", () => {
     expect(s).toMatch(/const title = p\.title;/);
     expect(s).not.toMatch(/count\?: number/);
   });
-  it("вариант B (#3975): the estimate — the work big, «Смета · EST-…» over it; the invoice — the client big, «Счёт · INV-…» over it", () => {
+  it("вариант B (#3975): the estimate — the work big, «Смета · EST-…» over it; the invoice (#5105, inv1) — the work big, its number over it, the client under it", () => {
     const inv = read("src/features/invoice/InvoiceCard.tsx");
-    expect(inv).toMatch(/title: who \|\| t\("inv\.title"\),/);
-    expect(inv).toMatch(/record: who \? recordLine\(t\("rec\.kind\.invoice"\), number\)/);
+    expect(inv).toMatch(/title: job\?\.title \|\| who \|\| t\("inv\.title"\),/);
+    expect(inv).toMatch(/record: number \|\| t\("inv\.title"\),/);
+    expect(inv).toMatch(/subtitle=\{job\?\.title \? who : what\}/);
     const est = read("src/features/EstimateCard.tsx");
-    // #4822 п.5: the work with the SHORT address (the stored title is shown cut after the street)
-    expect(est).toMatch(/title: estimateHeadTitle\(e\.title, property\) \|\| t\("est\.detail"\),/);
-    expect(est).toMatch(/record: e\.number \? recordLine\(t\("rec\.kind\.estimate"\), e\.number\)/);
+    // #5105 (est1): the work alone — the address stands under it; the number over it, no kind word
+    expect(est).toMatch(/title: e\.title \|\| t\("est\.detail"\),/);
+    expect(est).toMatch(/record: e\.number \|\| t\("rec\.kind\.estimate"\),/);
   });
   it("вариант B for every document (#3975): the receipt and the credit note — the client big; the extra work — its reason", () => {
     const r = read("src/app/receipt/[id].tsx");

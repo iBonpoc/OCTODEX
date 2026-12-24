@@ -148,6 +148,10 @@ export function ContractStatement({
   const head = jobFigures(job, { ...db, invoices });
   const shown = head ? wholeFigures(head) : null;
   const headRest = shown ? (shown.exact || shown.remaining < 100 ? shown.remaining : Math.round(shown.remaining / 100) * 100) : st.remaining;
+  // #5208: not while the list is still moving under the finger
+  const openInvoice = (id: string) => {
+    if (Date.now() - billedAt.current >= motion.toastArmMs) router.push(`/invoice/${id}`);
+  };
   const words = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso: string) => day(iso), time };
   const detailed =
     split && invoices.length ? (
@@ -160,7 +164,7 @@ export function ContractStatement({
           // #5105: «INV-0105 · $342», and how it was paid beside the date («Оплачен 15 дек. · карта»)
           const way = i.paidCents >= i.totalCents ? db.payments.filter((x) => x.invoiceId === i.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
           const lines = way ? row.lines?.map((l, n) => (n === 0 ? { ...l, text: `${l.text} · ${way.method === "card" || way.method === "cash" || way.method === "check" ? paymentWayName(way, t).toLocaleLowerCase() : paymentWayName(way, t)}` } : l)) : row.lines;
-          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...row} lines={lines} title={[i.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => (Date.now() - billedAt.current < motion.toastArmMs ? undefined : router.push(`/invoice/${i.id}`))} />;
+          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...row} lines={lines} title={[i.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => openInvoice(i.id)} />;
         })}
       </ListGroup>
     ) : null;
@@ -215,22 +219,22 @@ export function ContractStatement({
       </Card>
       )}
       {invoices.length && !split ? (
-        // #3022: the contract's invoices — each its own frame, the lists' row (#3017): «Депозит INV-0105 / Срок … / $342.00 · ✓ Оплачено»
+        // #3022: the contract's invoices — each its own frame; #5105 (est2): «Депозит · $342.00 / INV-0105 · срок … / ✓ Оплачено ›»
         <ListGroup separate testID="statement-invoices">
           {invoices.map((i) => {
             const chip = invoiceChip(i);
+            const due = t("money.due", { date: day(i.dueDate) });
             return (
               <GroupRow
                 key={i.id}
                 testID={`statement-invoice-${i.id}`}
                 lead={{ icon: "invoice" }}
-                title={invoiceTitle(i, t)}
-                titleNote={i.number || undefined}
-                subtitle={[t("money.due", { date: day(i.dueDate) }), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : undefined].filter(Boolean).join(" · ")}
-                figureRight
-                value={money(i.totalCents)}
-                status={{ status: chip.s, label: t(chip.l, chip.p) }}
-                onPress={() => router.push(`/invoice/${i.id}`)}
+                title={`${invoiceTitle(i, t)} · ${money(i.totalCents)}`}
+                subtitle={[i.number || undefined, i.number ? due.charAt(0).toLocaleLowerCase() + due.slice(1) : due, i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : undefined].filter(Boolean).join(" · ")}
+                extraStatus={{ status: chip.s, label: t(chip.l, chip.p) }}
+                chevron
+                // #5208: the second tap of a double «Выставить остаток» lands on the invoice that has just appeared under the finger
+                onPress={() => openInvoice(i.id)}
               />
             );
           })}
@@ -269,6 +273,7 @@ export function ContractStatement({
                   onPress: () => {
                     if (balanceSent) return;
                     setBalanceSent(true);
+                    billedAt.current = Date.now();
                     if (!issue("final", st.toInvoice, "Final balance")) setBalanceSent(false);
                   },
                 }

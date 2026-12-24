@@ -188,7 +188,7 @@
 | Инструкция: поле **Website** в GBP → `https://octo.app/p/<slug>?utm_source=google&utm_medium=organic&utm_campaign=gbp` (canonical отбрасывает параметры; лид получает источник «Google Business Profile») | ✅ | |
 | Поле «Appointment link» в GBP → `octo.app/p/<slug>/book?utm_source=google&utm_medium=organic&utm_campaign=gbp_booking` | ✅ | |
 | Проверка NAP: название/телефон/город совпадают с GBP | ✅ (ручной чек-лист) | авто через API |
-| GBP API (OAuth владельца): импорт отзывов и рейтинга, публикация постов «работа выполнена» с фото, часы работы | | ✅ (заявка на доступ к API — параллельная дорожка `00-roadmap`) |
+| GBP API (OAuth владельца): импорт отзывов и рейтинга, публикация постов «работа выполнена» с фото, часы работы | | ✅ (заявка на доступ к API — параллельная дорожка `00-roadmap` (в git)) |
 | Токены GBP хранятся как интеграция компании (`08-security` §6, envelope encryption) | | ✅ |
 Правило: Octo не создаёт и не верифицирует GBP за подрядчика (риск нарушения правил GBP и имперсонации) — только помогает пройти шаги.
 

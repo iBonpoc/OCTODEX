@@ -97,12 +97,14 @@ async function admin(query) {
     h.layout = LAYOUT;
     try {
       await spec.run(h, { seed, browser, BASE, mailpit, admin, ctx });
-      if (errors.length) throw new Error(errors.join("\n"));
+      if (errors.length) throw new Error(`every step passed; the page's errors the spec does not allow (allowConsole):\n${errors.join("\n")}`);
       console.log(`✓ ${file} @cloud 390 dark (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
     } catch (e) {
       failed++;
       await page.screenshot({ path: path.join(OUT, `cloud-${file}-FAIL.png`) }).catch(() => {});
-      console.log(`✗ ${file} @cloud\n  ${String(e.message || e).split("\n").slice(0, 8).join("\n  ")}`);
+      // what failed: the step's own words (or «every step passed…»), then what the page said meanwhile
+      const said = String(e.message || e).startsWith("every step passed") ? [] : errors.slice(0, 8).map((x) => `page — ${x}`);
+      console.log(`✗ ${file} @cloud (${((Date.now() - t0) / 1000).toFixed(1)}s)\n  ${[...String(e.message || e).split("\n").slice(0, 8), ...said].join("\n  ")}`);
     }
     await ctx.close();
   }

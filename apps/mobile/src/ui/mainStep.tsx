@@ -129,8 +129,9 @@ export function MainStep({
       onPress={main.onPress}
       disabled={main.disabled || phase === "spinner" || phase === "wait"}
       variant={outline || main.outline ? (wholeBar ? "outline" : "secondary") : "primary"}
-      // rule 3 (#4669, #4804, DS §7.1): the main (primary) button is seen 44 high — on an object (`top`) too; an outlined one («not about selling») stays 40
-      size={wholeBar || (placement === "top" && !(outline || main.outline)) ? "bar" : undefined}
+      // rule 3 (#4669, #4804, DS §7.1): the main (primary) button is seen 44 high — on an object (`top`) and in the editor's bar with
+      // its sum too; an outlined one («not about selling») stays 40 outside the whole bar
+      size={wholeBar || !(outline || main.outline) ? "bar" : undefined}
       full={!byWords}
       grow={stackedMain}
     />

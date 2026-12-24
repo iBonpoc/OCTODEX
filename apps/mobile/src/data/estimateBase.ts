@@ -7,6 +7,7 @@
  */
 import type { Op } from "@/cloud/ops";
 import type { DB, EstimateBase } from "./types";
+import { isStaleVersion } from "./estimateClient";
 import type { OwnedItem, Owner } from "./outboxOwner";
 
 const isMine = (o: OwnedItem, who: Owner | null) => !!who && (!o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId));
@@ -34,7 +35,8 @@ export function rebaseEstimateSaves(items: readonly OwnedItem[], who: Owner | nu
 /** the estimate on the phone knows the server's version now; the same db when nothing changes */
 export function withEstimateBase(d: DB, estimateId: string, base: EstimateBase): DB {
   const e = d.estimates.find((x) => x.id === estimateId);
-  if (!e || (e.serverVersion?.versionId === base.versionId && e.serverVersion.rowVersion === base.rowVersion)) return d;
+  // #5245: the lines on the phone were refused with their client — no version is theirs until the estimate is read again
+  if (!e || isStaleVersion(e) || (e.serverVersion?.versionId === base.versionId && e.serverVersion.rowVersion === base.rowVersion)) return d;
   return { ...d, estimates: d.estimates.map((x) => (x.id === estimateId ? { ...x, serverVersion: base } : x)) };
 }
 

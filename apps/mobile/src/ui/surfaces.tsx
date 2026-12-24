@@ -203,10 +203,12 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   );
 }
 
-export function SectionTitle({ title, right, required }: { title: string; right?: ReactNode; /** #5229: the section's choice must be made and no field says it (two buttons «pick · new») */ required?: boolean }) {
+/** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`).
+ * `required` (#5229) — the section's choice must be made and no field says it (two buttons «pick · new») */
+export function SectionTitle({ title, right, under, required }: { title: string; right?: ReactNode; under?: boolean; required?: boolean }) {
   const requiredName = useRequiredName();
   return (
-    <RowView style={{ justifyContent: "space-between", marginTop: space[3] }}>
+    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : space[3] }}>
       <View {...(required ? { accessible: true, role: "group" as const, "aria-label": requiredName(title, true, "button") } : null)}>
         <T v="heading">
           {title}
