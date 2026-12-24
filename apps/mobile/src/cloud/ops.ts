@@ -14,7 +14,8 @@ import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase } from "@/data/types";
+import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
+import { changesClient } from "@/data/estimateClient";
 import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
@@ -159,6 +160,9 @@ export type Op =
       base?: EstimateBase;
       customerId: string;
       propertyId: string;
+      /** #5245: the client and the address the estimate had on this phone when the editor opened. The same as above — the person did not change
+       *  them: they are not written; another — written with the lines or not at all. Absent: a new estimate, or an older build's op (as before) */
+      clientFrom?: EstimateClientAt;
       leadId?: string;
       /** E3: made from this template (version source = 'template'; the server counts the use) */
       templateId?: string;
@@ -1843,21 +1847,29 @@ async function reopenSigned(id: string, reason: string | null, signedOptionId: s
  * The doc without costs is kept in estimate_versions.calc_inputs for the app and the client page.
  */
 async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, userId: string): Promise<OpResult | undefined> {
-  await run(
+  const make = () => run(
     ins("estimates", { id: op.id, company_id: c, customer_id: op.customerId, property_id: op.propertyId, lead_id: op.leadId ?? null, title: op.title, created_via: op.templateId ? "template" : "manual", number: "" }),
   );
   // the connection dropped after the insert: «try later», never «not visible» (that would drop the estimate, review #244)
-  const { data: est } = await read(supabase.from("estimates").select("status, current_version_id, customer_id, property_id").eq("id", op.id).maybeSingle());
+  const now = async () => (await read(supabase.from("estimates").select("status, current_version_id, customer_id, property_id").eq("id", op.id).maybeSingle())).data;
+  // #5245: an estimate the phone had before is looked for first — an insert that names the client its lead has left is refused (t02_left_client)
+  let est = op.clientFrom ? await now() : null;
+  if (!est) {
+    await make();
+    est = await now();
+  }
   if (!est) throw new PermanentError("estimate is not visible");
   // #2643: the client / property chosen for a draft after its first sync (the insert above leaves an existing row as it
   // is). Only for the server's draft as it was read here — a sent / viewed one keeps its client (#2406, #2630), also when
   // this save turns it back into a draft below. Written after the version (end of this function).
-  const clientMoved = est.status === "draft"
+  // #5245: only an op of an older build (or a new estimate) comes here with its client; the others say whether the person changed him
+  const newClient = changesClient(op) ? op.clientFrom : null;
+  const clientMoved = !op.clientFrom && est.status === "draft"
     && (est.customer_id !== op.customerId || est.property_id !== op.propertyId);
   // «don't sign — change it» (E2a): the client signed, the company changes it → back to draft on the server, signature kept in history.
   // #2474: only when the phone edited the signed estimate on purpose (fromStatus). An edit of a sent estimate made without
   // the network while the client signed meanwhile never takes the signature off: refused for good, nothing written, a card
-  if (est.status === "awaiting_countersign" && op.fromStatus !== "awaiting_countersign") {
+  if (!newClient && est.status === "awaiting_countersign" && op.fromStatus !== "awaiting_countersign") {
     throw new PermanentError("the client signed the estimate meanwhile", 409, "22023", "estimate_signed_meanwhile");
   }
   // #795: the version this edit was made from is not the server's any more (someone saved or sent it meanwhile): refused for
@@ -1865,16 +1877,18 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   // (save_estimate_version, 9 arguments); this check keeps the writes below (back to a draft, a new version) from happening
   // A repeat of this very save (its answer was lost, the queue sends it again) is no conflict: the server has it already —
   // saved again over the version it made (code-reviewer №3)
-  const base = op.base ? await baseToSend(op, est.current_version_id as string | null, userId) : undefined;
+  // (a changed client: all of it is the server's one transaction, which knows this very save by its own id — nothing is written before it)
+  const base = op.base && newClient ? op.base : op.base ? await baseToSend(op, est.current_version_id as string | null, userId) : undefined;
   if (base === null) throw new PermanentError("the estimate was changed on another phone", 409, "40001", "row_version_conflict");
-  if (est.status === "awaiting_countersign") {
+  if (!newClient && est.status === "awaiting_countersign") {
     await reopenSigned(op.id, null, op.signedOptionId);
     est.status = "draft";
   }
-  if (!["draft", "sent", "viewed"].includes(est.status as string)) return;
-  if (est.status !== "draft") await run(supabase.from("estimates").update({ status: "draft" }).eq("id", op.id));
+  if (!newClient && !["draft", "sent", "viewed"].includes(est.status as string)) return;
+  if (!newClient && est.status !== "draft") await run(supabase.from("estimates").update({ status: "draft" }).eq("id", op.id));
   let versionId = est.current_version_id as string | null;
-  if (versionId) {
+  if (newClient) versionId = op.versionId;
+  else if (versionId) {
     const { data: v } = await read(supabase.from("estimate_versions").select("locked_at, version_no").eq("id", versionId).maybeSingle());
     if (v?.locked_at) {
       const { data: last } = await read(supabase.from("estimate_versions").select("version_no").eq("estimate_id", op.id).order("version_no", { ascending: false }).limit(1).maybeSingle());
@@ -1923,6 +1937,13 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   // (PGRST202) — the 7-argument one, as before (no check there: the check above stays)
   const saveTx = async (doc: unknown) => {
     const a = txArgs(doc);
+    if (newClient) {
+      const { p_version_id, ...rest } = a;
+      return supabase.rpc("save_estimate_for_client", {
+        ...rest, p_op_id: op.versionId, p_from_customer_id: newClient.customerId, p_customer_id: op.customerId, p_property_id: op.propertyId, p_new_version_id: p_version_id,
+        p_base_version_id: base?.versionId ?? null, p_base_row_version: base?.rowVersion ?? null,
+      });
+    }
     const checked = await supabase.rpc("save_estimate_version", {
       p_estimate_id: a.p_estimate_id, p_version_id: a.p_version_id, p_title: a.p_title, p_version: a.p_version, p_options: a.p_options, p_lines: a.p_lines,
       p_costs: a.p_costs, p_base_version_id: base?.versionId ?? null, p_base_row_version: base?.rowVersion ?? null,
@@ -1936,6 +1957,8 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   const sendable = withPagesKey(withSendablePages(op.doc));
   const first = await saveTx(sendable);
   let saved: unknown = null;
+  // #5245: a server without the function yet — the save waits (never two requests: a repeat after a lost answer would give the first client back)
+  if (newClient && first.error?.code === "PGRST202") throw new ServerError(first.error.message, 500);
   if (first.error?.code !== "PGRST202") {
     try {
       await run(Promise.resolve(first));
@@ -1948,6 +1971,10 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
     }
   } else {
     await saveLegacy(op, c, versionId!, rows, taxOn, s);
+  }
+  if (newClient) {
+    const at = saved as { version_id?: unknown; row_version?: unknown } | null;
+    return typeof at?.version_id === "string" && typeof at.row_version === "number" ? { estimate: { id: op.id, base: { versionId: at.version_id, rowVersion: at.row_version } } } : undefined;
   }
   // #2643: after the version — a refused client (e.g. «do not service») never takes the lines with it; only while it is
   // still a draft (sent meanwhile from another phone: nothing written)

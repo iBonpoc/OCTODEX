@@ -746,6 +746,11 @@ export interface EstimateBase {
   versionId: ID;
   rowVersion: number;
 }
+/** #5245: the client and the address of an estimate as this phone had them when its editor opened */
+export interface EstimateClientAt {
+  customerId: ID;
+  propertyId: ID;
+}
 
 export interface Estimate {
   id: ID;

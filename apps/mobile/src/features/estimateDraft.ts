@@ -5,7 +5,7 @@
  * One list per person and company (another person signing in on this phone never sees it); wiped with the account
  * (deleteAccount.ts DEVICE_PREFIXES). Pure parts unit-tested: test/estimateDraft.test.ts.
  */
-import type { EstimateBase, EstimateDoc } from "@/data/types";
+import type { EstimateBase, EstimateClientAt, EstimateDoc } from "@/data/types";
 import { useCallback, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { usePersistentState } from "@/data/persist";
@@ -39,6 +39,8 @@ export interface EstimateDraft {
   baseSavedAt?: string;
   /** #795: the server's version the edit began from (Estimate.serverVersion) — the save is checked against it; absent in older drafts */
   baseServer?: EstimateBase;
+  /** #5245: the client and the address the estimate had when the edit began (the save says whether the person changed them); absent in older drafts */
+  clientFrom?: EstimateClientAt;
   /** #4841: a lead's estimate — the clients the person said «no» to («Новый клиент»): not asked about again */
   notClients?: string[];
   /** #4841: the person chose the client («Тот же клиент», the client's sheet), and the lead's client at that moment (none — it had none) */
@@ -154,6 +156,8 @@ export function cleanDraft(x: unknown): EstimateDraft | null {
     ...(typeof d.baseSavedAt === "string" ? { baseSavedAt: d.baseSavedAt } : {}),
     ...(d.baseServer && typeof d.baseServer.versionId === "string" && typeof d.baseServer.rowVersion === "number"
       ? { baseServer: { versionId: d.baseServer.versionId, rowVersion: d.baseServer.rowVersion } } : {}),
+    ...(d.clientFrom && typeof d.clientFrom.customerId === "string" && typeof d.clientFrom.propertyId === "string"
+      ? { clientFrom: { customerId: d.clientFrom.customerId, propertyId: d.clientFrom.propertyId } } : {}),
   };
 }
 export const cleanDrafts = (v: unknown): EstimateDraft[] => (Array.isArray(v) ? v.map(cleanDraft).filter((d): d is EstimateDraft => !!d) : []);

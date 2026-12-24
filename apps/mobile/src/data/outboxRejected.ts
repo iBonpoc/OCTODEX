@@ -115,6 +115,8 @@ export type RejectReason = keyof typeof REJECT_REASONS;
 const SIGNED_KINDS: readonly string[] = ["estimate.sign", "estimate.approve"];
 export const rejectReasonKey = (reason: RejectReason, kind?: string) =>
   reason === "estimate_lines_mismatch" && kind && SIGNED_KINDS.includes(kind) ? ("sync.stuck.reason.estimateLinesSigned" as const) : REJECT_REASONS[reason];
+/** #5152, #5245: the copy of these edits goes to the client of the lead now, not to the one in the edits (copyPlaceOf) */
+export const copyMoves = (r: Pick<RejectedOp, "reason">): boolean => r.reason === "estimate_not_saved" || r.reason === "estimate_client_changed";
 export const rejectReasonOf = (hint: unknown): RejectReason | undefined =>
   typeof hint === "string" && Object.prototype.hasOwnProperty.call(REJECT_REASONS, hint) ? (hint as RejectReason) : undefined;
 export interface RejectedOp {
@@ -169,7 +171,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
   // #5243: said by what was not done; a deposit — with its sum: the money is in the hand
-  if (reason === "estimate_client_changed") {
+  if (reason === "estimate_client_changed" && op.k !== "estimate.save") {
     if (op.k === "estimate.deposit") return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents, reason };
     if (op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve" || op.k === "estimate.countersign")
       return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: op.k === "estimate.send" ? "est.rej.notSent" : op.k === "estimate.countersign" ? "est.rej.countersignLost" : "est.rej.signatureLost", reason };
@@ -178,11 +180,13 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
   // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»
   const changed = op.k === "estimate.save" && hint === "row_version_conflict";
-  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted" || reason === "lead_client_changed")) {
+  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted" || reason === "lead_client_changed" || reason === "estimate_client_changed")) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
     };
+    // #5245: another client there — the same card, its words say so
+    if (reason === "estimate_client_changed") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.editsNotSaved", reason, estimateEdit };
     // #5152: one card per estimate (each save carries the whole of it); a new one is not on the server — its lead or client opens
     if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
     return changed
