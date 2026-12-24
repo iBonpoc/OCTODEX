@@ -281,7 +281,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
           {approved ? (
             <Card status="ok">
               <StatusChip status="ok" label={t("portal.approved")} />
-              <ChosenVariant testID="portal-chosen-signed" doc={doc} optionId={data.approval!.optionId} addonIds={addons} totalCents={data.approval!.totalCents} depositCents={deposit} />
+              <ChosenVariant signed totalLabel={data.contract ? t("inv.parts.estimateTotal") : undefined} testID="portal-chosen-signed" doc={doc} optionId={data.approval!.optionId} addonIds={addons} totalCents={data.approval!.totalCents} depositCents={deposit} />
               <T v="body">{t("ue.approvedBy", { name: data.approval!.signerName, date: day(data.approval!.signedAt) })}</T>
               <T v="body" tone="mut">
                 {t("portal.thanks", { company: data.company.name || APP_NAME })}

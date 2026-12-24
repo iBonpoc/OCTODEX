@@ -84,10 +84,10 @@ exports.run = async (h) => {
   const goodCard = await text(card(good));
   h.expect(/• Gutter run/.test(goodCard) && /• Haul away/.test(goodCard) && !/Leaf guards/.test(goodCard), `«Good» lists what it includes, the add-on is not in it (${goodCard})`);
   const betterCard = await text(card(better));
-  h.expect(/more than Good/.test(betterCard) && /Compared to Good:/.test(betterCard), `«Better» says how much more (${betterCard})`);
+  h.expect(/more than Good/.test(betterCard) && !/Compared to/.test(betterCard), `«Better» says how much more (${betterCard})`);
   h.expect(/Added • Downspout/.test(betterCard), `Added (${betterCard})`);
-  h.expect(/Not included • Haul away/.test(betterCard), `Not included (${betterCard})`);
-  h.expect(/Changed • Gutter run: 10 ea → 20 ea/.test(betterCard), `Changed (${betterCard})`);
+  h.expect(/Only in Good • Haul away/.test(betterCard), `Only in Good (${betterCard})`);
+  h.expect(/Changed • Gutter run: 20 instead of 10/.test(betterCard), `Changed (${betterCard})`);
 
   const sums = {};
   sums.good = await total();
@@ -100,7 +100,8 @@ exports.run = async (h) => {
   await sw(good).click();
   await p.waitForFunction((was) => (document.querySelector('[data-testid="est-client-total"]')?.textContent || "").trim() !== was, sums.good, { timeout: 4000 });
   sums.goodAddon = await total();
-  await says("portal-chosen", `Good · ${sums.goodAddon}`);
+  await says("portal-chosen", `You're signing: Good`);
+  await says("portal-chosen", sums.goodAddon);
 
   // «Choose Better»: the add-on stays chosen and is in the total
   await tid(`est-client-choose-${better.id}`).click();
@@ -112,9 +113,9 @@ exports.run = async (h) => {
   await says(card(better), sums.betterAddon);
   await says(card(better), `${MORE} more than Good`);
   await says(`est-client-choose-${better.id}`, "Selected");
-  await says("portal-chosen", `Better · ${sums.betterAddon}`);
+  await says("portal-chosen", "You're signing: Better");
   const chosen = await text("portal-chosen");
-  h.expect(chosen === `Better · ${BETTER_ADDON} · Deposit due ${DEPOSIT}`, `by the signature: the variant, its total and the deposit (${chosen})`);
+  h.expect(chosen === `You're signing: Better Total ${BETTER_ADDON} Deposit due ${DEPOSIT}`, `by the signature: the variant, its total and the deposit (${chosen})`);
   // the chosen card is framed all round — its top edge too, not the card's light line there
   const edges = await tid(card(better)).evaluate((el) => {
     const s = getComputedStyle(el.firstElementChild);
@@ -125,14 +126,15 @@ exports.run = async (h) => {
 
   // there and back: the pick is still there
   await tid(`est-client-choose-${good.id}`).click();
-  await says("portal-chosen", `Good · ${GOOD_ADDON}`);
+  await says("portal-chosen", "You're signing: Good");
+  await says("portal-chosen", GOOD_ADDON);
   await tid(`est-client-choose-${better.id}`).click();
-  await says("portal-chosen", chosen);
+  await p.waitForFunction((want) => (document.querySelector('[data-testid="portal-chosen"]')?.innerText || "").replace(/\s+/g, " ").trim() === want, chosen, { timeout: 4000 });
 
   // signed: the same words, «Better» with its own add-on
   await h.sign("Linda Alvarez");
   await tid("portal-chosen-signed").waitFor({ timeout: 8000 });
-  h.expect((await text("portal-chosen-signed")) === chosen, `after signing the same line (${await text("portal-chosen-signed")} / ${chosen})`);
+  h.expect((await text("portal-chosen-signed")) === chosen.replace("You're signing", "Signed"), `after signing the same rows (${await text("portal-chosen-signed")} / ${chosen})`);
   const signed = (await made()).approval;
   h.expect(signed.optionId === better.id && JSON.stringify(signed.addonIds) === JSON.stringify([guards(better)]), `signed: «Better» with its own add-on (${JSON.stringify(signed.addonIds)})`);
   await h.shot("signed");

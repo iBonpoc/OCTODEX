@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { component, space } from "@octo/design-tokens";
 import { activeLines, ppmToPctText, taxRatePpm, type CustomOption } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { NO_MONEY } from "@/features/foreignDeal";
@@ -86,10 +86,12 @@ export function EstimateView({
     onOption?.(o.id);
   };
   const price = (l: (typeof act)[number]) => `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+  /** «5 instead of 4»; pieces are counted bare, feet and the rest keep their unit */
+  const count = (l: (typeof act)[number]) => (!l.unit || l.unit === "ea" ? String(l.quantity) : shownQtyUnit(l.quantity, l.unit));
   const changeText = (x: LineChange) => {
     const parts = [
-      x.qty ? `${shownQtyUnit(x.qty.from.quantity, x.qty.from.unit)} → ${shownQtyUnit(x.qty.to.quantity, x.qty.to.unit)}` : "",
-      x.price && !noMoney ? `${price(x.price.from)} → ${price(x.price.to)}` : "",
+      x.qty ? t("b1.instead", { to: count(x.qty.to), from: count(x.qty.from) }) : "",
+      x.price && !noMoney ? t("b1.instead", { to: price(x.price.to), from: price(x.price.from) }) : "",
       x.details ?? "",
     ].filter(Boolean);
     return parts.length ? `${x.name}: ${parts.join(", ")}` : x.name;
@@ -98,7 +100,7 @@ export function EstimateView({
     items.length ? (
       <View style={{ gap: space[1] }}>
         {head ? (
-          <T v="body" w="semibold">
+          <T v="caption" tone="mut">
             {head}
           </T>
         ) : null}
@@ -136,31 +138,21 @@ export function EstimateView({
             </T>
           ) : null}
           {d ? (
-            d.added.length + d.removed.length + d.changed.length ? (
-              <>
-                <T v="body">{t("b1.compared", { name: first.name })}</T>
-                {bullets(d.added, t("b1.added"))}
-                {bullets(d.removed, t("b1.notIncluded"))}
-                {bullets(d.changed.map(changeText), t("b1.changed"))}
-              </>
-            ) : null
+            <>
+              {bullets(d.added, t("b1.added"))}
+              {bullets(d.removed, t("b1.onlyIn", { name: first.name }))}
+              {bullets(d.changed.map(changeText), t("b1.changed"))}
+            </>
           ) : (
             bullets(includedNames(o))
           )}
-          {!readOnly && onOption ? (
-            <Button
-              testID={`est-client-choose-${o.id}`}
-              variant="secondary"
-              size="bar"
-              full
-              icon={sel ? "check" : undefined}
-              selected={sel}
-              label={sel ? t("b1.selected") : t("b1.choose", { name: o.name })}
-              accessibilityLabel={[sel ? t("b1.selected") : t("b1.choose", { name: o.name }), o.name, noMoney ? "" : money(total)].filter(Boolean).join(", ")}
-              onPress={() => (sel ? undefined : choose(o))}
-            />
-          ) : sel ? (
-            <StatusChip status="ok" label={t("est.chosen")} />
+          {sel ? (
+            // a state, not a button: the tick and the word, as high as the button it stands in place of
+            <View testID={readOnly || !onOption ? undefined : `est-client-choose-${o.id}`} style={{ minHeight: component.mainBar, alignItems: "center", justifyContent: "center" }}>
+              <StatusChip status="ok" label={t(readOnly || !onOption ? "est.chosen" : "b1.selected")} />
+            </View>
+          ) : !readOnly && onOption ? (
+            <Button testID={`est-client-choose-${o.id}`} variant="secondary" size="bar" full label={t("b1.choose", { name: o.name })} accessibilityLabel={[t("b1.choose", { name: o.name }), noMoney ? "" : money(total)].filter(Boolean).join(", ")} onPress={() => choose(o)} />
           ) : null}
         </Card>
       </View>
@@ -229,13 +221,13 @@ export function EstimateView({
     if (r.type === "group") {
       blocks.push(
         <View key={`g${r.group}`}>
-          <GroupHead title={t(`ue.group.${r.group}` as DictKey)} />
+          <GroupHead sub={many && !inBlock} title={t(`ue.group.${r.group}` as DictKey)} />
         </View>,
       );
     } else if (r.type === "section" || r.type === "other") {
       blocks.push(
         <View key={r.type === "section" ? `s${r.id}` : "other"} testID={r.type === "section" ? `est-client-section-${r.id}` : "est-client-other"} style={{ paddingLeft: r.type === "section" && r.depth ? space[4] : 0 }}>
-          <GroupHead title={r.title} />
+          <GroupHead sub={many && !inBlock} title={r.title} />
         </View>,
       );
     } else if (r.type === "subtotal" && once.subtotals && !noMoney) {
@@ -279,7 +271,7 @@ export function EstimateView({
         </>
       ) : null}
 
-      {many ? <T v="heading">{inBlock ? option.name : t("b1.whatsIn", { name: option.name })}</T> : null}
+      {many ? inBlock ? <T v="heading">{option.name}</T> : <SectionTitle title={t("b1.whatsIn", { name: option.name })} /> : null}
       {/* #4495 (founder 16.12: «каша, не читается… каждая позиция — отдельная карточка», «понятно, что можно нажимать и они раскрываются»):
           each line its own card (rule 12, ListGroup separate) that opens in place, one at a time (FoldRow, DS §8.3а); a section's or a
           kind's title over its cards; a section's subtotal a fact card of its own — only when it is not the whole sum (lineCard.ts) */}
@@ -336,19 +328,21 @@ export function EstimateView({
   );
 }
 
-/** #5146 Б1: «Better · $2,824.00 · Deposit due $282.40» — by the signature and after it (only when there was a choice); the sums are
- *  the engine's, as the total above; after the signature — the stored ones (`totalCents`, `depositCents`) */
-export function ChosenVariant({ doc, optionId, addonIds, totalCents, depositCents, testID }: { doc: EstimateDoc; optionId: string; addonIds: string[]; totalCents?: number; depositCents?: number; testID: string }) {
+/** #5146 Б1: «You're signing: Better», under it «Total» and «Deposit due» as in the totals — by the signature and after it (only when
+ *  there was a choice); the sums are the engine's, as the total above; after the signature — the stored ones */
+export function ChosenVariant({ doc, optionId, addonIds, totalCents, depositCents, signed, totalLabel, testID }: { /** #3880: «Estimate total» where the job has change orders beside it */ totalLabel?: string; doc: EstimateDoc; optionId: string; addonIds: string[]; totalCents?: number; depositCents?: number; signed?: boolean; testID: string }) {
   const { t, money } = useI18n();
   const o = doc.options.find((x) => x.id === optionId);
   if (!o || doc.options.length < 2) return null;
   const tot = optionTotals(doc, withAddons(o, addonIds));
   const deposit = depositCents ?? tot.deposit;
   return (
-    <View testID={testID}>
+    <View testID={testID} style={{ gap: space[1] }}>
       <T v="body" w="semibold">
-        {[o.name, money(totalCents ?? tot.total), deposit > 0 ? `${t("portal.depositDue")} ${money(deposit)}` : ""].filter(Boolean).join(" · ")}
+        {t(signed ? "b1.signed" : "b1.signing", { name: o.name })}
       </T>
+      <Line label={totalLabel ?? t("ue.total")} v={money(totalCents ?? tot.total)} />
+      {deposit > 0 ? <Line label={t("portal.depositDue")} v={money(deposit)} /> : null}
     </View>
   );
 }

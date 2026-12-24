@@ -86,7 +86,8 @@ export function FoldRow({
   const [blockW, setBlockW] = useState(0);
   const wide = wideWindow && !(flush && blockW > 0 && blockW <= layout.sidePanel);
   const said = [title, qtyNote, wide ? detail : undefined, qty, figure].filter(Boolean).join(", ");
-  const under = wide ? [qtyNote, detail].filter(Boolean).join(" · ") || undefined : [qtyNote, qty].filter(Boolean).join(" · ") || undefined;
+  // #5146 Б1: on a phone the note and «кол-во × цена» stand on their own lines — «120 LF × $4.00» is not broken in two
+  const under = wide ? [qtyNote, detail].filter(Boolean).join(" · ") || undefined : [qtyNote, qty].filter(Boolean).join("\n") || undefined;
   const sum = figure ? (
     <View testID={figureTestID} style={{ flexShrink: 0, alignItems: "flex-end" }}>
       {figureMark ? (
