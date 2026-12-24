@@ -105,8 +105,10 @@ import { OUTBOX_KEY } from "../src/data/outboxOwner";
 import { makeSeed } from "../src/data/seed";
 import { TECH_PRICES } from "../src/data/techCache";
 import type { DB } from "../src/data/types";
+import { visitDueCents, withVisitDues } from "../src/features/visitDue";
 
-type Value = { db: DB; setOnline: (v: boolean) => number; deleteChangeOrder: (id: string) => () => void };
+type Value = { db: DB; setOnline: (v: boolean) => number; deleteChangeOrder: (id: string) => () => void;
+  payVisit: (id: string, m: "cash") => () => void; payDeposit: (id: string, m: "cash") => () => void; approveChangeOrder: (id: string, m: "on_site", svg?: string) => { ok: boolean } };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
 const ME = "u1";
@@ -205,6 +207,51 @@ describe("unit:techCacheStore (#5146)", () => {
     const ops = [...(JSON.parse(storage.get(OUTBOX_KEY) ?? "[]") as { op: { k: string; id: string } }[]).map((x) => x.op), ...server.sends.map((x) => x.op as { k: string; id: string })];
     expect(ops.filter((o) => o.k === "co.delete").every((o) => o.id === "co-mine")).toBe(true);
     expect(ops.some((o) => o.k === "co.delete")).toBe(true);
+  });
+
+  /** the store of a technician whose jobs and invoices came without sums (public.tech_jobs, tech_invoices, visit_dues) */
+  const openHidden = async (more: (d: DB) => Partial<DB> = () => ({}), rest = 70000) => {
+    signIn("tech");
+    const seed = makeSeed();
+    const d: DB = { ...seed, me: ME, techPrices: TECH_PRICES, pendingPayments: [], jobs: seed.jobs.filter((j) => j.id === "j2").map((j) => ({ ...j, amountCents: 0, amountHidden: true })),
+      invoices: [{ id: "dep", customerId: "c2", jobId: "j2", kind: "deposit", totalCents: 0, paidCents: 0, dueDate: "2999-01-01", amountHidden: true, payState: "partial" }],
+      visits: seed.visits.filter((v) => v.jobId === "j2").map((v) => ({ ...v, start: new Date().toISOString(), assigneeIds: [ME], techId: ME, step: "signed" as const })) };
+    const db = withVisitDues(d, [{ job_id: "j2", invoice_id: "dep", amount_cents: 5000 }, { job_id: "j2", invoice_id: null, amount_cents: rest }]);
+    storage.set(key, JSON.stringify({ day: "cloud", role: "tech", db: { ...db, ...more(db) } }));
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    return r;
+  };
+  const sentOps = () => [...(JSON.parse(storage.get(OUTBOX_KEY) ?? "[]") as { op: Record<string, unknown> }[]).map((x) => x.op), ...server.sends.map((x) => x.op as Record<string, unknown>)];
+
+  it("the money of a visit whose job has no sum here: the server's sum by its parts, then nothing is left", async () => {
+    const r = await openHidden();
+    const v = valueOf(r).db.visits[0]!;
+    expect(visitDueCents(valueOf(r).db, v)).toBe(75000);
+    valueOf(r).payVisit(v.id, "cash");
+    await settle();
+    const op = sentOps().find((o) => o.k === "visit.pay")!;
+    expect(op).toMatchObject({ amountCents: 75000, parts: [{ invoiceId: "dep", amountCents: 5000 }, { amountCents: 70000 }] });
+    const d = valueOf(r).db;
+    expect(d.visits[0]).toMatchObject({ step: "paid", payment: { amountCents: 75000 } });
+    expect(visitDueCents(d, d.visits[0]!)).toBe(0);
+  });
+
+  it("a minus the client signs, larger than what is left to take: not refused here (the server knows the job's sum), nothing is left", async () => {
+    const co = (amountCents: number) => ({ id: "co", jobId: "j2", status: "draft" as const, lines: [], amountCents, taxCents: 0, priceHidden: true as const });
+    const r = await openHidden(() => ({ changeOrders: [co(-90000)] }));
+    expect(valueOf(r).approveChangeOrder("co", "on_site", "<svg/>").ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.jobs[0]).toMatchObject({ amountCents: 0, amountHidden: true });
+    expect(sentOps().some((o) => o.k === "co.approve" && o.expectedCents === -90000)).toBe(true);
+  });
+
+  it("the deposit of an estimate whose job he does not see: the job made here has no sum of its own, never «$0»", async () => {
+    const r = await openHidden((d) => ({ estimates: [{ ...d.estimates.find((e) => e.doc)!, id: "e-dep", createdBy: "u-office", status: "approved", pricesHidden: true, totalCents: 0, depositCents: 4500, depositPaidAt: undefined }] }));
+    valueOf(r).payDeposit("e-dep", "cash");
+    await settle();
+    expect(valueOf(r).db.jobs.find((j) => j.estimateId === "e-dep")).toMatchObject({ amountHidden: true, amountCents: 4500 });
+    expect(sentOps().some((o) => o.k === "estimate.deposit" && o.depositCents === 4500)).toBe(true);
   });
 
   it("the office: the copy is as it was", async () => {

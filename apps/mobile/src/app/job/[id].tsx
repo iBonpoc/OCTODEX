@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
-import { space } from "@octo/design-tokens";
+import { rhythm, space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
 import type { Estimate, Visit } from "@/data/types";
@@ -81,7 +81,8 @@ import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep"
 import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
-import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { dueUnknown } from "@/features/invoiceStatus";
 import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -658,7 +659,7 @@ export default function JobScreen() {
       {access}
       {/* «Впереди» — every visit still to do, the nearest first */}
       {ahead.length ? (
-        <View style={{ gap: space[2] }} testID="job-ov-next">
+        <View style={{ gap: rhythm.headGap }} testID="job-ov-next">
           <SectionTitle title={t("c5105.ahead")} />
           <ListGroup separate>{ahead.map((v) => visitLine(v, `job-ov-next-${v.id}`))}</ListGroup>
         </View>
@@ -717,29 +718,31 @@ export default function JobScreen() {
     <>
       {/* #4986 PR-3: another person's deal — its sums and invoices are not the salesman's (the server gives none; never «К оплате $0») */}
       {showMoney ? (
-        <View style={{ gap: space[2] }} testID="job-money">
-          {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
-          {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
-            <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
-          ) : null}
-          {estimates.length || changeOrders.length ? (
-            <ListGroup separate testID="job-estimates">
-              {estimates.map(estimateCard)}
-              {changeOrders.map((co, i) => changeOrderCard(co, i))}
-            </ListGroup>
-          ) : invoices.length === 0 ? (
-            // #5124 п.14: a job with no estimate says so
-            <View testID="job-money-no-estimate">
-              <Empty icon="invoice" title={t("visitP2.att.noEstimateChip")} />
-            </View>
-          ) : null}
+        <View style={{ gap: rhythm.blockGap }} testID="job-money">
+          <View style={{ gap: rhythm.headGap }}>
+            {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
+            {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
+              <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
+            ) : null}
+            {estimates.length || changeOrders.length ? (
+              <ListGroup separate testID="job-estimates">
+                {estimates.map(estimateCard)}
+                {changeOrders.map((co, i) => changeOrderCard(co, i))}
+              </ListGroup>
+            ) : invoices.length === 0 ? (
+              // #5124 п.14: a job with no estimate says so
+              <View testID="job-money-no-estimate">
+                <Empty icon="invoice" title={t("visitP2.att.noEstimateChip")} />
+              </View>
+            ) : null}
+          </View>
           {j.amountCents > 0 || invoices.length ? (
             <ContractStatement jobId={j.id} hideContract quiet split />
           ) : (
-            <>
+            <View style={{ gap: rhythm.headGap }}>
               <SectionTitle title={t("client.invoices")} />
               <Empty icon="invoice" title={t("job6.noInvoices")} />
-            </>
+            </View>
           )}
         </View>
       ) : !foreign ? (
@@ -755,7 +758,8 @@ export default function JobScreen() {
                 testID={`job-invoice-${i.id}`}
                 title={(i.title && invoiceTitle(i, t)) || i.number || t("inv.title")}
                 subtitle={i.title ? i.number : undefined}
-                value={moneyWhole(invoiceOwes(i))}
+                // #5146: nothing to take of an invoice whose sums did not come: «Оплачен» by the server's word, else (money on its way, a recurring one) «—»
+                value={dueUnknown(i) ? NO_MONEY : i.amountHidden && invoiceOwes(i) === 0 ? t("money.paid") : moneyWhole(invoiceOwes(i))}
                 onPress={() => router.push(`/invoice/${i.id}`)}
               />
             ))}
@@ -936,7 +940,7 @@ export default function JobScreen() {
         {look === "line" ? (
           <JobLine jobId={j.id} showMoney={showMoney} main={footerOn ? undefined : step?.main} add={create?.items ?? []} onAdd={onCreate} />
         ) : (
-          <View testID={`job-section-${current}`} style={{ gap: space[2] }}>
+          <View testID={`job-section-${current}`} style={{ gap: rhythm.blockGap }}>
             {body}
           </View>
         )}

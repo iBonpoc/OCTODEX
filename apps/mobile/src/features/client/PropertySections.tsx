@@ -162,7 +162,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
                 lead={{ kind: "icon", icon: OBJECT_ICON.invoice }}
                 title={objectTitle("invoice", t(OBJECT_WORD.invoice), i.number)}
                 when={i.title ? invoiceTitle(i, t) : undefined}
-                value={moneyWhole(i.totalCents)}
+                value={cashOr(!!i.amountHidden, i.totalCents, moneyWhole)}
                 status={{ tone: ch.s, label: t(ch.l, ch.p) }}
                 onPress={() => router.push(`/invoice/${i.id}`)}
               />
