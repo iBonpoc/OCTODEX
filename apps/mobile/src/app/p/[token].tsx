@@ -291,7 +291,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
               )}
             </Card>
           ) : null}
-          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} /> : null}
+          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} invoices={data.invoices} /> : null}
           {approved && data.invoices.length ? (
             <>
               <SectionTitle title={t("portal.invoices")} />

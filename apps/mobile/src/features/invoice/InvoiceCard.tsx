@@ -51,6 +51,8 @@ import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { useToast } from "@/ui/overlays";
 import { contractParts, hasChangeOrderParts, invoiceChanges, needsResend, showsContractParts } from "@/features/changeOrder/contractParts";
+import { seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
+import { creditText, creditWord, finalLess } from "@/features/contractKind";
 import { tFor } from "@/i18n/translate";
 import { docMoney } from "@/features/docPdf";
 
@@ -148,6 +150,10 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // #5146: the technician — what to take and what is paid, not the sums of the parts
   const noPrice = hidesPrices(store.role) || !!inv.amountHidden;
   const showParts = !noPrice && hasChangeOrderParts(parts);
+  // #5161: a final is the rest of the job — the invoices before it and the credit, so the rows add up to this invoice (as its PDF, #5140).
+  // Whoever does not read the job's money (sales on another's deal) keeps the parts alone: his rows would not add up
+  const less = job && showParts && seesJobMoney(db, store.role, job.id) ? finalLess(db, inv, job) : null;
+  const hasLess = !!less?.adds && (less.prior.length > 0 || less.creditCents > 0);
   const changes = invoiceChanges(db, inv);
   const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
@@ -381,7 +387,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         </Card>
       ) : null}
       {showParts ? (
-        <ListGroup separate title={t("inv.parts.title")} testID="invoice-parts">
+        <ListGroup separate title={t(hasLess ? "inv.parts.titleFinal" : "inv.parts.title")} testID="invoice-parts">
           {parts.map((p) =>
             p.kind === "base" ? (
               <GroupRow key="base" testID="invoice-part-base" lead={{ icon: "estimate" }} title={p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")} value={money(p.cents)} />
@@ -389,6 +395,12 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
               <GroupRow key={p.id} wrap testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
             ),
           )}
+          {(hasLess ? less!.prior : []).map((i) => (
+            <GroupRow key={i.id} wrap testID={`invoice-less-${i.id}`} lead={{ icon: "invoice" }} title={`${t("inv.less")} ${i.number ?? ""}`.trim()} subtitle={invoiceTitle(i, t)} value={signedMoney(-i.totalCents)} chevron onPress={() => router.push(`/invoice/${i.id}`)} />
+          ))}
+          {hasLess && less!.creditCents > 0 ? <GroupRow wrap testID="invoice-credit" lead={{ icon: "receipt" }} title={t(creditWord(-less!.creditCents, "office"))} value={creditText(-less!.creditCents, money)} /> : null}
+          {/* the total of the rows: «К оплате» above is what is left, not this, once a part is paid (design review) */}
+          {hasLess ? <GroupRow testID="invoice-parts-total" lead={{ icon: "dollar" }} title={t("doc.invoiceTotal")} value={money(inv.totalCents)} /> : null}
         </ListGroup>
       ) : null}
       {pays.length ? (

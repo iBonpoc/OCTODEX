@@ -135,6 +135,39 @@ export const creditWord = (cents: number, reader: "client" | "office", asked = f
 /** its sum with the sign of what it does to the rest: «+$500» — more is left to collect, «−$500» — less */
 export const creditText = (cents: number, money: (c: number) => string): string => `${cents < 0 ? "+" : "−"}${money(Math.abs(cents))}`;
 
+/**
+ * #5140, #5161: what stands between the job's sum and a final invoice — one rule of the invoice's screen and its PDF: the job's sum −
+ * `prior` + `creditCents` = the invoice.
+ * - `prior` — the contract's invoices sent before it, and the ones change orders made for themselves (Ф4/Ф5) whenever sent: the change
+ *   order is in the job's sum, its money is on that invoice, not on this one;
+ * - the credit — the notes bill the job back, so that much was billed again; the ones on their way (`missingCredit`) too. Never more than
+ *   what the rows lack: a note may answer an invoice that is not among them.
+ * `adds` — the rows do give the invoice: a plus approved offline has no invoice of its own yet, a role that does not read the notes (the
+ * tech) lacks the credit; the screen then keeps the parts alone. Another kind of invoice is not «the rest of the job» — nothing.
+ */
+export function finalLess(d: JobMoneyDb, inv: Invoice, job: Pick<Job, "id" | "amountCents">): { prior: Invoice[]; creditCents: number; adds: boolean } {
+  if (inv.kind !== "final" && inv.kind !== undefined) return { prior: [], creditCents: 0, adds: false };
+  const own = new Set((d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved" && c.billedInvoiceId).map((c) => c.billedInvoiceId));
+  const prior = contractInvoices(d, job.id).filter((i) => i.id !== inv.id && ((i.sentAt ?? "") <= (inv.sentAt ?? "~") || own.has(i.id)));
+  const creditCents = billedAgainCents(job.amountCents, [...prior, inv], sumCents([jobCreditCents(d, job.id), missingCredit(d, job).noteCents]));
+  return { prior, creditCents, adds: sumCents([job.amountCents, creditCents, ...prior.map((i) => -i.totalCents)]) === inv.totalCents };
+}
+
+/** #5161: how much of the credit notes the invoices billed again — by it Σ the contract's invoices is above the job's sum. The client's page
+ *  (/p/) says it under the job's sum: the sum + the credit = what was invoiced. Never more than the notes; a standalone invoice is outside */
+export function billedAgainCents(jobCents: number, invoices: readonly { kind?: string; totalCents: number }[], creditCents: number): number {
+  const over = sumCents([-jobCents, ...invoices.filter((i) => isContractKind(i.kind)).map((i) => i.totalCents)]);
+  return Math.max(0, Math.min(creditCents, over));
+}
+
+/** #5161: the total under the credit on /p/ — the job's sum + the credit, only when it is exactly the invoices listed below it (a standalone
+ *  one among them would make another sum); null — no total */
+export function invoicedInTotal(jobCents: number, invoices: readonly { kind?: string; totalCents: number }[], creditCents: number): number | null {
+  const credit = billedAgainCents(jobCents, invoices, creditCents);
+  const total = sumCents(invoices.map((i) => i.totalCents));
+  return credit > 0 && sumCents([jobCents, credit]) === total ? total : null;
+}
+
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
   sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.taxCents));
