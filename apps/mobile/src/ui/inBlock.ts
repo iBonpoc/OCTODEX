@@ -7,7 +7,7 @@ import { rhythm, space } from "@octo/design-tokens";
 export const FORM_COLUMN_GAP = space[3];
 /** the gap of the column the block stands in: `Screen form` — `FORM_COLUMN_GAP`, `EditorScreen` — `EDITOR_COLUMN_GAP` (its own,
  *  shared with the forms not moved yet); the column tells it (`ColumnGapCtx`), the block adds the rest up to `rhythm.blockGap` */
-export const EDITOR_COLUMN_GAP = space[4];
+export const EDITOR_COLUMN_GAP = space[3];
 export const ColumnGapCtx = createContext<number>(FORM_COLUMN_GAP);
 export const blockTop = (columnGap: number) => Math.max(0, rhythm.blockGap - columnGap);
 export const BLOCK_TOP = blockTop(FORM_COLUMN_GAP);
