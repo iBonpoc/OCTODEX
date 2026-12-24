@@ -4104,6 +4104,7 @@ export const ru = {
   "mod.gutters.draw.help.zoomPad": "Тачпад: два пальца — двигать, щипок — приблизить. Мышь: колесо — двигать",
   "mod.gutters.draw.help.more": "Наведите или держите значок — появится подпись. Эти шаги — под «?» вверху",
   "mod.gutters.draw.help.q": "Как рисовать",
+  "mod.gutters.draw.help.brief": "Чтобы чертёж читался, у downspout видна только длина. Нажмите на него — появятся колена (AAA). Прямой угол не подписан: нажмите на линию или угол — появится «90°». Всё целиком — в «Просмотре замера».",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
   "mod.gutters.draw.select": "Выбрать",
@@ -5077,6 +5078,7 @@ export const ru = {
   "mod.gutters.draw.layersHint": "Слой прячется, а не удаляется: замер, расчёт и смета не меняются. Включается заново здесь же.",
   "mod.gutters.draw.layer.grid": "Сетка",
   "mod.gutters.draw.layer.labels": "Подписи (длины, углы)",
+  "mod.gutters.draw.layer.labelsHint": "Колена и «90°» видны у выбранного",
   "mod.gutters.draw.layer.ds": "Downspout",
   "mod.gutters.draw.layer.dsHint": "Значки и подписи downspout",
   // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing

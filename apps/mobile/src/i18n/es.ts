@@ -4104,6 +4104,7 @@ export const es: Dict = {
   "mod.gutters.draw.help.zoomPad": "Trackpad: dos dedos — mover, pellizcar — acercar. Ratón: la rueda — mover",
   "mod.gutters.draw.help.more": "Pase el puntero o mantenga un icono para ver su nombre. Estos pasos: en «?» arriba",
   "mod.gutters.draw.help.q": "Cómo dibujar",
+  "mod.gutters.draw.help.brief": "Para que el dibujo se lea bien, cada downspout muestra solo su largo. Tócalo para ver sus codos (AAA). El ángulo recto no lleva número: toca la línea o la esquina para ver «90°». Todo completo está en la vista de la medición.",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
   "mod.gutters.draw.select": "Elegir",
@@ -5077,6 +5078,7 @@ export const es: Dict = {
   "mod.gutters.draw.layersHint": "Una capa se oculta, no se borra: la medida, el cálculo y el presupuesto no cambian. Vuelve a activarla aquí.",
   "mod.gutters.draw.layer.grid": "Cuadrícula",
   "mod.gutters.draw.layer.labels": "Etiquetas (longitudes, ángulos)",
+  "mod.gutters.draw.layer.labelsHint": "Los codos y «90°» se ven en lo seleccionado",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Marcas y etiquetas de downspouts",
   // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing

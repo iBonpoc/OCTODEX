@@ -212,12 +212,11 @@ function DrawCanvas() {
   );
   /** #1974, #2664: the company's own defaults of the fittings — the marks over the downspouts say what the estimate counts */
   const elbowRules = useMemo(() => resolveGutterRules(rules.over), [rules.over]);
-  /** #5149: «D5 · 20′» beside every downspout — the feet the estimate takes (its version's rule), in the company's format */
-  const dsLenText = useCallback((x: DrawnDownspout, run: DrawnRun["attrs"], n: number) => {
+  /** #5149: «20′» beside every downspout — the feet the estimate takes (its version's rule), in the company's format */
+  const dsLenText = useCallback((x: DrawnDownspout, run: DrawnRun["attrs"]) => {
     const ft = dsLabelFt(x, run, rules.over);
-    const feet = fmtLen(ft * 12, ch.lenFormat);
-    return ft > 0 ? { full: t("mod.gutters.dsLen", { n, len: feet }), feet } : undefined;
-  }, [rules.over, t, ch.lenFormat]);
+    return ft > 0 ? fmtLen(ft * 12, ch.lenFormat) : undefined;
+  }, [rules.over, ch.lenFormat]);
   /** the downspouts it puts by itself (#1246): the company's setting — one per `runPerDsFt` of chain, `dsEdgeIn` from the end */
   const autoDs = useMemo(() => { const r = readRules(settings); return r.dsAuto ? { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn } : null; }, [settings]);
   // #4153: a NEW drawing asks first which gutter and downspout (`asksNew`: once, when the screen opens — never for one opened again)
@@ -1084,6 +1083,7 @@ function DrawCanvas() {
             lenWithStory: true,
             dsPad: DS_MARK_R,
             dsText: (n) => t("mod.gutters.ds", { n }),
+            brief: true, // #5149: in the work the drawing says the least
             dsLenText,
             outletText: (n) => t("mod.gutters.outlet.no", { n }),
             storyText: (n) => t("mod.gutters.story", { n }),
@@ -1101,7 +1101,7 @@ function DrawCanvas() {
   );
   sceneRef.current = scene;
   // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
-  fitSceneRef.current = (d, v, s) => buildScene(d, { fmt: ch.lenFormat, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], gap: dt.labelGap, apart: space[4], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), dsLenText, outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, faceOff: dt.runW * 2, layers });
+  fitSceneRef.current = (d, v, s) => buildScene(d, { fmt: ch.lenFormat, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], gap: dt.labelGap, apart: space[4], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), brief: true, dsLenText, outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, faceOff: dt.runW * 2, layers });
 
 
   const sel = selected ? drawing.runs.find((r) => r.id === selected) ?? drawing.downspouts.find((s) => s.id === selected) : undefined;
@@ -2242,7 +2242,7 @@ function DrawCanvas() {
                 not the round 40: at 390 the circle cut the client's name and «Привязать» (DS Б7 «место → размер», #4139) */}
             {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
             <View style={{ marginLeft: space[3] }}>
-              <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, helpDev)} testID="draw-help" />
+              <HelpButton title={t("mod.gutters.draw.help.q")} text={`${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}`} testID="draw-help" />
             </View>
           </View>
           {mPhotos && !wide && !flat && canSave ? (
@@ -2713,7 +2713,7 @@ function DrawCanvas() {
               {/* #3983 (#1206, DS Н-48 «строка с переключателем»): the whole row flips its layer — ToggleRow in the field's frame (DS §11 п.17а), not a lone Toggle */}
               {(["grid", "labels", "ds"] as const).map((l) => (
                 <View key={l} testID={`draw-layer-${l}`}>
-                  <ToggleRow label={t(`mod.gutters.draw.layer.${l}`)} caption={l === "ds" ? t("mod.gutters.draw.layer.dsHint") : undefined} value={layers[l]} onChange={(on) => toggleLayer(l, on)} />
+                  <ToggleRow label={t(`mod.gutters.draw.layer.${l}`)} caption={l === "ds" ? t("mod.gutters.draw.layer.dsHint") : l === "labels" ? t("mod.gutters.draw.layer.labelsHint") : undefined} value={layers[l]} onChange={(on) => toggleLayer(l, on)} />
                 </View>
               ))}
               {planU && m ? <PlanLayers measurementId={m.id} underlay={planU} dark={themeName === "dark"} show={showPlan} onShow={setShowPlan} readOnly={!canSave} onRemoved={() => setMoreSheet(null)} onEdit={() => setMoreSheet(null)} /> : null}

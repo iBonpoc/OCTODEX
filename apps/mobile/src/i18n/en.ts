@@ -4104,6 +4104,7 @@ export const en: Dict = {
   "mod.gutters.draw.help.zoomPad": "Trackpad: two fingers — move, pinch — zoom. Mouse: the wheel — move",
   "mod.gutters.draw.help.more": "Hover or hold an icon to see its name. These steps are under «?» at the top",
   "mod.gutters.draw.help.q": "How to draw",
+  "mod.gutters.draw.help.brief": "To keep the drawing readable, a downspout shows only its length. Tap it to see its elbows (AAA). A right angle has no number: tap the line or the corner to see “90°”. Everything is in the measurement review.",
   "mod.gutters.draw.line": "Gutter",
   "mod.gutters.draw.downspout": "Downspout",
   "mod.gutters.draw.select": "Select",
@@ -5077,6 +5078,7 @@ export const en: Dict = {
   "mod.gutters.draw.layersHint": "A layer is hidden, not deleted: the measurement, the takeoff and the estimate stay as they are. Turn it back on here.",
   "mod.gutters.draw.layer.grid": "Grid",
   "mod.gutters.draw.layer.labels": "Labels (lengths, angles)",
+  "mod.gutters.draw.layer.labelsHint": "Elbows and “90°” show on what is selected",
   "mod.gutters.draw.layer.ds": "Downspouts",
   "mod.gutters.draw.layer.dsHint": "Downspout marks and labels",
   // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing

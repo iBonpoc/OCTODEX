@@ -1,7 +1,7 @@
 /**
  * e2e 170 — водосток на холсте и продолжение линии (просьба основателя 08.11; docs/specs/33-gutters-canvas.md П20.11).
  * Every view.
- * - a downspout put on a gutter: «D1» inside its mark; over it the fittings in one word (a corrugated one by default 3 × A → «AAA»; a plain one its 3 bends on site → «AAA» too, «Расход v2»);
+ * - a downspout put on a gutter: «D1» inside its mark; beside it its length «10′»; picked — its fittings under the length in one word (#5149; a corrugated one by default 3 × A → «AAA»; a plain one its 3 bends on site → «AAA» too, «Расход v2»);
  * - elbows by style in the panel: B +1 → «AAAB», A −1 → «AAB»; v43: «Колено A · 60° ⌄ · − n +» (the angle is written only when it is not 75°),
  *   «Смещение B» is its own row, the downspout's own storey («Этаж») and the height line under the row («Высота 10 ft» / «Высота 20 ft»);
  * - dragged by the finger, it slides along its run (the store's atIn changes, it stays on the run);
@@ -31,7 +31,7 @@ exports.run = async (h) => {
     await skipLength(p);
     await p.waitForTimeout(200);
   };
-  // the words over the downspouts, a word's rows joined: «D1 · 10′» with «AAA» under it (#5149)
+  // the words over the downspouts, a word's rows joined: «10′», the picked one's «AAA» under it (#5149)
   const dsWords = () => svg().locator('[id^="lbl-ds:"]').evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll("text")].map((x) => (x.textContent || "").trim()).join(" · ")));
   const texts = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
   const g = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || [], KEY);
@@ -57,19 +57,19 @@ exports.run = async (h) => {
   await p.mouse.click(x0 + (x1 - x0) * 0.3, y + 2);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout mark");
   await waitFor(async () => (await texts()).includes("D1"), "«D1» inside the mark");
-  h.expect((await dsWords()).some((w) => w === "D1 · 10′ · AAA"), `a plain one: its bends over it, «AAA» (${(await texts()).join(" ")})`);
+  await waitFor(async () => (await dsWords()).some((w) => w === "10′ · AAA"), `a plain one: its bends over it, «AAA» (${(await texts()).join(" ")})`);
 
   // elbows by style
   // the menu opened by itself when it was put (founder 09.11)
   if (!wide) await tid("attr-panel").waitFor({ timeout: 5000 });
   await pickDsKind(p, "rectRibbed");
   await waitFor(async () => (await live("downspout"))[0]?.attrs?.dsStyle === "corrugated", "the store: corrugated");
-  await waitFor(async () => (await dsWords()).some((w) => w === "D1 · 10′ · AAA"), "a corrugated one: its default fittings over it, «AAA»");
+  await waitFor(async () => (await dsWords()).some((w) => w === "10′ · AAA"), "a corrugated one: its default fittings over it, «AAA»");
   await tid("attr-elbow-qty").waitFor({ timeout: 5000 });
   await step("B", 1);
-  await waitFor(async () => (await dsWords()).some((w) => w === "D1 · 10′ · AAAB"), "B +1 → «AAAB»");
+  await waitFor(async () => (await dsWords()).some((w) => w === "10′ · AAAB"), "B +1 → «AAAB»");
   await step("A", -1);
-  await waitFor(async () => (await dsWords()).some((w) => w === "D1 · 10′ · AAB"), "A −1 → «AAB»");
+  await waitFor(async () => (await dsWords()).some((w) => w === "10′ · AAB"), "A −1 → «AAB»");
   await waitFor(async () => {
     const ds = (await live("downspout"))[0];
     return JSON.stringify(ds?.attrs?.elbows) === JSON.stringify([{ style: "A", qty: 2 }, { style: "B", qty: 1 }]);
