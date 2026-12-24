@@ -1031,6 +1031,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     changeOrders: coRows.map((r) => ({ ...changeOrderFromRow(r, coCosts, coSigs), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
     creditNotes: cnRows.map(creditNoteFromRow),
     creditApplications: caRows.map(creditApplicationFromRow),
+    ...(["owner", "admin", "office"].includes(s(mems.find((m) => m.user_id === userId)?.role)) ? {} : { creditNotesPartial: true }),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],
     ...(supplierRows ? {} : { suppliersLegacy: true }),

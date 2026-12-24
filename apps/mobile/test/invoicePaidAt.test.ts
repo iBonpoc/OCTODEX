@@ -74,6 +74,9 @@ describe("unit:invoicePaidAt", () => {
     expect(of("i-back").paidAt).toBe(D(22));
     expect(of("i-hidden").paidAt).toBeUndefined();
     expect(of("i-mine").paidAt).toBeUndefined();
+    expect(db.creditNotesPartial).toBeUndefined();
+    rows.memberships = [{ ...rows.memberships![0]!, role: "tech" }];
+    expect((await loadCompanyDB("co-1", "u")).creditNotesPartial).toBe(true);
   });
 
   it("the demo's credit that closes an invoice dates it", () => {
@@ -126,6 +129,8 @@ describe("unit:invoicePaidAt", () => {
     const { db } = world({ amountCents: -50000, billedInvoiceId: "f" }, [{ id: "f", number: "INV-0010", totalCents: 100000, paidCents: 100000 }], 70000);
     expect(invoiceChanges({ ...db, creditNotes: note(30000) }, db.invoices[0]!).map((c) => c.cents)).toEqual([-20000]);
     expect(invoiceChanges({ ...db, creditNotes: note(50000) }, db.invoices[0]!)).toEqual([]); // the money on its way held all of it
+    expect(invoiceChanges({ ...db, creditNotes: [] }, db.invoices[0]!).map((c) => c.cents)).toEqual([-50000]); // no note: the final took it all
+    expect(invoiceChanges({ ...db, creditNotes: [], creditNotesPartial: true }, db.invoices[0]!)).toEqual([]); // a tech cannot know
   });
   it("a minus after money in part, the rest closed by a credit: the credit's day is after it — «with the final», not «the rest of the job»", () => {
     const { db, co } = world({ amountCents: -20000 }, [{ id: "f", number: "INV-0010", totalCents: 100000, paidCents: 100000, creditedCents: 50000, paidAt: invoicePaidAt({ totalCents: 100000, paidCents: 100000, creditedCents: 50000 }, [D(10)], [credit(50000, D(26))]) }], 100000);

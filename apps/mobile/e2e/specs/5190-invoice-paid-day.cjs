@@ -9,7 +9,7 @@ const ago = (d) => new Date(Date.now() - d * 86400000).toISOString();
 
 function seeded(raw) {
   const { db } = raw;
-  db.jobs = db.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: 320000 } : j));
+  db.jobs = db.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: 300000 } : j));
   db.invoices = db.invoices.filter((i) => i.id === "i5" || i.jobId !== "j1").map((i) => (i.id === "i5" ? { ...i, kind: "final", title: "Final", sentAt: ago(20), totalCents: 300000, paidCents: 250000, creditedCents: 0, paidAt: undefined } : i));
   db.payments = db.payments.map((x) => (x.id === "pay5" ? { ...x, amountCents: 250000, at: ago(10) } : x));
   db.changeOrders = [

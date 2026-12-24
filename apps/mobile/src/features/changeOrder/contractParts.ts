@@ -41,16 +41,18 @@ export type InvoiceChange = { id: ID; seq?: number; number?: string; cents: numb
  * was sent (its sum was already in it), one billed by another invoice (`billedInvoiceId` — Ф4/Ф5), an invoice not counted
  * from the job's sum. What of a minus went to its credit note did not change the invoice (#5190). Oldest first. Pure: test/contractParts.test.ts.
  */
-export function invoiceChanges(d: Pick<DB, "changeOrders"> & Pick<Partial<DB>, "creditNotes">, inv: Pick<Invoice, "id" | "jobId" | "kind" | "sentAt" | "paidAt">): InvoiceChange[] {
+export function invoiceChanges(d: Pick<DB, "changeOrders"> & Pick<Partial<DB>, "creditNotes" | "creditNotesPartial">, inv: Pick<Invoice, "id" | "jobId" | "kind" | "sentAt" | "paidAt">): InvoiceChange[] {
   if (!inv.jobId || !inv.sentAt || !(inv.kind === undefined || inv.kind === "final")) return [];
   const sent = Date.parse(inv.sentAt);
   // paid in full before the approval: «оплаченные не меняются никогда» (§14.3) — the money went to a new invoice, even while
   // the phone does not know it yet (an approval on this phone: `billedInvoiceId` is the server's)
   const paid = inv.paidAt ? Date.parse(inv.paidAt) : Infinity;
   // the part of a minus the final could not take is its credit note: the final itself moved by the rest
+  // (not said to who cannot know that part: nothing rather than a wrong sum)
+  const unknown = (c: ChangeOrder) => !!d.creditNotesPartial && c.amountCents < 0 && !!c.billedInvoiceId && !(d.creditNotes ?? []).some((n) => n.changeOrderId === c.id);
   const moved = (c: ChangeOrder) => sumCents([c.amountCents, ...(d.creditNotes ?? []).filter((n) => n.changeOrderId === c.id).map((n) => n.amountCents)]);
   return (d.changeOrders ?? [])
-    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !!c.approvedAt && Date.parse(c.approvedAt) > sent && (c.billedInvoiceId ? c.billedInvoiceId === inv.id : Date.parse(c.approvedAt) < paid) && moved(c) !== 0)
+    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !!c.approvedAt && Date.parse(c.approvedAt) > sent && (c.billedInvoiceId ? c.billedInvoiceId === inv.id : Date.parse(c.approvedAt) < paid) && !unknown(c) && moved(c) !== 0)
     .sort((a, b) => a.approvedAt!.localeCompare(b.approvedAt!) || (a.seq ?? Infinity) - (b.seq ?? Infinity))
     .map((c) => ({ id: c.id, seq: c.seq, number: c.number, cents: moved(c), approvedAt: c.approvedAt! }));
 }
