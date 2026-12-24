@@ -25678,8 +25678,8 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_applied_cents', 'credit_notes_applied_out_cents', 'credit_notes_cents', 'credit_notes_left_next', 'credit_notes_refunded_cents', 'credit_notes_sent_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its thirteen keys');
+              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_applied_cents', 'credit_notes_applied_out_cents', 'credit_notes_cents', 'credit_notes_left_next', 'credit_notes_left_pay_back', 'credit_notes_refunded_cents', 'credit_notes_sent_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its fourteen keys');
 -- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
 select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
   'T4918 company_today is the company''s day');
@@ -29097,13 +29097,13 @@ select tst.cn_approve('798', 'a3', 30000);
 reset role;
 create function tst.t798p(p_tok text) returns text language sql stable security definer set search_path = '' as $$
   select (x ->> 'credit_notes_cents', x ->> 'credit_notes_refunded_cents', x ->> 'credit_notes_sent_cents', x ->> 'credit_notes_applied_cents',
-          x ->> 'credit_notes_applied_out_cents', x ->> 'credit_notes_left_next')::text from (select public.portal_change_order(p_tok) -> 'job_total' x) q;
+          x ->> 'credit_notes_applied_out_cents', x ->> 'credit_notes_left_next', x ->> 'credit_notes_left_pay_back')::text from (select public.portal_change_order(p_tok) -> 'job_total' x) q;
 $$;
 grant execute on function tst.t798p(text) to anon;
 select billed_invoice_id as t798_i from public.change_orders where id = tst.co_id('798', 'a3') \gset
 select tst.ok((select title from public.invoices where id = :'t798_i') like 'Change order #3 to estimate %', 'T798 the change order''s own invoice is titled as the document');
 set role anon;
-select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,0,0,false)', 'T798 the earlier note $300.00: $50.00 handed over, the rest waits');
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,0,0,false,false)', 'T798 the earlier note $300.00: $50.00 handed over, the rest waits');
 reset role;
 insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
   (tst.co_id('798', 'b1'), tst.co_id('798', '01'), tst.co_id('798', '21'), null, 'standalone', 'sent', 4000, 4000, now());
@@ -29111,17 +29111,22 @@ select tst.co_as('798', '11'); set role authenticated;
 select public.credit_note_apply(:'t798_cn', :'t798_i', 15000);
 select public.credit_note_apply(:'t798_cn', tst.co_id('798', 'b1'), 4000);
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,19000,4000,false)', 'T798 $190.00 credited, of it $40.00 to an invoice outside the job''s sum');
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,19000,4000,false,false)', 'T798 $190.00 credited, of it $40.00 to an invoice outside the job''s sum');
 reset role;
 select tst.co_as('798', '11'); set role authenticated;
 select tst.ok((public.credit_note_auto(:'t798_cn', true) ->> 'applied_cents') = '6000', 'T798 «to the next invoice»: the open one takes the rest');
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,25000,4000,false)', 'T798 nothing is left: no «next» is promised');
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,25000,4000,false,false)', 'T798 nothing is left: no «next» is promised');
 reset role;
 -- the invoice voided: its credits come back and wait for the next one
 update public.invoices set status = 'void', void_reason = 'T798', voided_at = now() where id = tst.co_id('798', 'b1');
 set role anon;
-select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,21000,0,true)', 'T798 the outside invoice voided: its $40.00 waits for the next');
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,21000,0,true,false)', 'T798 the outside invoice voided: its $40.00 waits for the next');
+reset role;
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_pay_back(:'t798_cn', true);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,21000,0,false,true)', 'T798 «as money» chosen for what is left: said so');
 reset role;
 -- the estimate's page: only a signed estimate of a live job
 select tst.set_token(tst.co_id('798', '51'), 'tok_t798_0123456789abcdef');

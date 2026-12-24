@@ -227,7 +227,9 @@ begin
            'credit_notes_applied_cents', coalesce(sum(n.applied_cents), 0),
            'credit_notes_applied_out_cents', coalesce(sum(app.credit_note_out_cents(n.id)), 0),
            -- «to the next invoice» is chosen for all of what is left
-           'credit_notes_left_next', coalesce(bool_and(n.auto_credit) filter (where n.status = 'open'), false))
+           'credit_notes_left_next', coalesce(bool_and(n.auto_credit) filter (where n.status = 'open'), false),
+           -- … or to give all of it back as money
+           'credit_notes_left_pay_back', coalesce(bool_and(n.pay_back) filter (where n.status = 'open'), false))
     into v_was
     from public.credit_notes n join public.change_orders x on x.id = n.change_order_id and x.company_id = n.company_id
    where x.job_id = j.id and n.company_id = co.company_id and x.id <> co.id and x.status = 'approved' and x.deleted_at is null;
