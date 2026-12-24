@@ -275,8 +275,9 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     if (!ch.price) {
       // the item's price, cost and link — or none, when the item is gone from the list (review M8a №8)
       if (n.unitCostCents !== undefined) merged.unitCostCents = n.unitCostCents;
-      // #5146: the item has no known cost — one a person typed into the line stays; an older build's made-up one goes
-      else if (!n.catalogItemId || n.catalogItemId !== l.catalogItemId || madeUpCost(catalog, l)) delete merged.unitCostCents;
+      // #5146: the item has no known cost — one a person typed into the line stays (a line on no item has no other); an older build's
+      // made-up one goes, and so does the cost of an item the line is no longer on
+      else if ((l.catalogItemId && n.catalogItemId !== l.catalogItemId) || madeUpCost(catalog, l)) delete merged.unitCostCents;
       if (n.catalogItemId) merged.catalogItemId = n.catalogItemId;
       else delete merged.catalogItemId;
     }

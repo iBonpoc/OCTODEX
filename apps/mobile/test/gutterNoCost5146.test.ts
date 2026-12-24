@@ -86,6 +86,12 @@ describe("#5146 «Обновить смету» и себестоимость, �
       expect(resyncLines(typed, linesFromParts(parts, made, name, uid), () => false, made)[at]!.unitCostCents).toBe(cents);
     }
   });
+  it("у строки без позиции в прайсе вписанная себестоимость остаётся: позиции всё ещё нет или её создали образцом", () => {
+    const bare = linesFromParts(parts, [], name, uid);
+    const i = bare.findIndex((l) => l.source!.key === next[at]!.source!.key);
+    const typed = bare.map((l, k) => (k === i ? { ...l, unitCostCents: 500 } : l));
+    for (const catalog of [[], made]) expect(resyncLines(typed, linesFromParts(parts, catalog, name, uid), () => false, catalog)[i]!.unitCostCents).toBe(500);
+  });
   it("выдуманная прежней сборкой уходит; позиция убрана из прайса — уходит, как раньше", () => {
     const item = old.find((x) => x.id === next[at]!.catalogItemId)!;
     const was = next.map((l, i) => (i === at ? { ...l, unitCostCents: item.costCents } : l));
