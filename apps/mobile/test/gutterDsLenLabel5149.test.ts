@@ -196,6 +196,12 @@ describe("unit:gutterDsLenLabel5149", () => {
       }
       expect(n).toBeGreaterThan(20);
     });
+    it("two downspouts one on another at a corner keep their numbers: no length over the neighbour's «D2»; picked — it is said", () => {
+      const two: Drawing = { runs: box4.runs, downspouts: [ds("p", "w1", ft(28), { dsStyle: "plain" }), ds("q", "w2", ft(2), { dsStyle: "plain" }), ds("far", "w0", ft(20), { dsStyle: "plain" })] };
+      expect(Object.keys(dsSaid(scene(two)))).toEqual(["far"]);
+      expect(dsSaid(scene(two, {}, 1, { selected: "q" })).q).toBe("D2 · 10′");
+      expect(Object.keys(dsSaid(scene(two, {}, 1, { viewport: { w: 1280, h: 900 }, view: fitView(two.runs.flatMap((r) => [r.a, r.b]), { w: 1280, h: 900 }, 60) }))).sort()).toEqual(["far", "p", "q"]);
+    });
     it("what is hidden is said when picked, and when zoomed in", () => {
       const s = st(0.6), hidden = dense.runs.filter((r) => !s.labels.some((l) => l.id === `len:${r.id}`)), dsHidden = dense.downspouts.filter((x) => !s.ds.find((q) => q.id === x.id)!.pill);
       expect(hidden.length + dsHidden.length).toBeGreaterThan(3);

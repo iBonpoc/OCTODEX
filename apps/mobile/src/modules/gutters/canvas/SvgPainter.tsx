@@ -146,7 +146,8 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
       {scene.caps.map((k) => (
         <CapMark key={k.id} k={k} color={story[k.story - 1]!} halo={c.drawing.node} tr={tr} />
       ))}
-      {scene.ds.map((d) => (
+      {/* the picked one last: its length lies over a neighbour's mark, not under it (#5234) */}
+      {[...scene.ds].sort((a, b) => +a.selected - +b.selected).map((d) => (
         <DsMark key={d.id} d={d} color={story[d.story - 1]!} fill={c.bg} word={c.surf} halo={c.drawing.node} tr={tr} />
       ))}
       {scene.labels.map((l) => (

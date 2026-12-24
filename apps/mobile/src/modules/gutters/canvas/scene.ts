@@ -8,7 +8,7 @@ import { dsCode, dsFittings, type DsFitting, type ElbowRules } from "./attrs";
 import { dsMarkKind, isSquare, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
-import { labelWidth, layoutLabels, textWidth, type LabelLine, type LabelWant, type PlacedLabel } from "./labels";
+import { labelWidth, layoutLabels, textWidth, type LabelLine, type LabelMark, type LabelWant, type PlacedLabel } from "./labels";
 import { partNos } from "./partNo";
 import { toInner, toOuter, turned } from "./outerTurn";
 
@@ -430,7 +430,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const p = toScreen(o.view, x.at);
     add(`x:${x.id}`, p, p, x.text, x.kind, -2);
   }
-  const marks0 = o.dsPad ? [...ds.map((x) => x.at), ...caps.map((x) => x.at)].map((at): { at: [number, number]; r: number; drawn?: number } => ({ at, r: o.dsPad! })).concat(corners.map((x) => ({ at: x.at, r: o.dsPad!, drawn: x.splash ? DT.dsR * 2 : DT.dsR }))) : [];
+  const marks0 = o.dsPad ? [...ds.map((x): LabelMark => ({ at: x.at, r: o.dsPad!, ds: true })), ...caps.map((x): LabelMark => ({ at: x.at, r: o.dsPad! })), ...corners.map((x) => ({ at: x.at, r: o.dsPad!, drawn: x.splash ? DT.dsR * 2 : DT.dsR }))] : [];
   // the gutters and their faces are lines no word lies on (#1185)
   const lines0: LabelLine[] = [...runs.flatMap((r) => [{ a: r.a, b: r.b, id: r.id }, { a: r.face[0], b: r.face[1], id: r.id }]), ...corners.flatMap((k): LabelLine[] => (k.arc ? [{ a: k.arc.from, b: k.arc.to }] : []))];
   // (in the screen's frame too, #4246)

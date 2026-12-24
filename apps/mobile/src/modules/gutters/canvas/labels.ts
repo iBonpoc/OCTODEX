@@ -49,6 +49,8 @@ export interface LabelWant {
 export interface LabelScreen { w: number; h: number; clear?: { t: number; r: number; b: number; l: number } }
 /** a drawn line no word lies on; `id` — the gutter it belongs to */
 export interface LabelLine { a: [number, number]; b: [number, number]; id?: string }
+/** a drawn point no label may cover */
+export interface LabelMark { at: [number, number]; r: number; /** as it is drawn (`inMark`: a length inside a downspout's mark may come as near as this); none — `r` */ drawn?: number; /** a downspout's: two of them one on another (at a corner) keep their numbers alone — a length would lie on the neighbour's number */ ds?: boolean }
 export interface PlacedLabel {
   id: string;
   /** centre, screen px */
@@ -205,7 +207,7 @@ export function closePlaces(l: LabelWant, gap: number, seen?: readonly [readonly
  *  neighbours in its cells, not to every line of the drawing (#1198 review: 150 gutters stay within a frame). */
 /** `keepAll` (the speed bench only): a label with no free place still goes to its first place — the worst load;
  *  `marks` — drawn points no label may cover (a downspout's mark, spec 33 П20.8) */
-export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, gap: number, keepAll = false, marks: readonly { at: [number, number]; r: number; /** as it is drawn (`inMark`: a length inside a downspout's mark may come as near as this); none — `r` */ drawn?: number }[] = [], lines: readonly LabelLine[] = [], apart = 0): PlacedLabel[] {
+export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, gap: number, keepAll = false, marks: readonly LabelMark[] = [], lines: readonly LabelLine[] = [], apart = 0): PlacedLabel[] {
   const cell = 64;
   const grid = new Map<number, (Box & { kind?: string })[]>();
   const keys = (b: Box) => {
@@ -289,6 +291,7 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
       const [ax, ay] = l0.a, r = l0.inMark.r, more = l0.w / 2 - r;
       const base = boxOf(ax, ay, r * 2, r * 2);
       if (!overlaps(base, { x0: 0, y0: 0, x1: viewport.w, y1: viewport.h })) continue; // off the screen
+      if (!l0.must && marks.some((m) => m.ds && (Math.abs(m.at[0] - ax) > 0.5 || Math.abs(m.at[1] - ay) > 0.5) && overlaps(base, boxOf(m.at[0], m.at[1], r * 2, r * 2)))) continue;
       const others = marks.filter((m) => Math.abs(m.at[0] - ax) > 0.5 || Math.abs(m.at[1] - ay) > 0.5).map((m) => boxOf(m.at[0], m.at[1], 2 * (m.drawn ?? m.r), 2 * (m.drawn ?? m.r)));
       const fits = (x: number): boolean => {
         const b = boxOf(x, ay, l0.w, l0.h);
