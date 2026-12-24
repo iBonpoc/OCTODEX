@@ -27933,7 +27933,7 @@ end $$;
 :as_super
 select tst.ok((select label = 'saved' and property_id = tst.i7('C.place') from public.gutter_measurements where id = tst.i7('M30')) and (select deleted_at is not null from public.properties where id = tst.i7('D.made')), 'T789 a tech''s late save of the measurement follows the lead');
 rollback;
-\echo 'T789 ok'
+\echo 'T789 a lead goes to another client with its draft, visit and measurement ok'
 
 -- ---------------------------------------------------------------- T790 (20261226160000, #5243): an estimate goes, is signed and paid only for the
 -- client the person saw; an op sent again says its first answer. The locks — supabase/tests/lead_link_races.sh.
@@ -28114,6 +28114,6 @@ do $$ declare f text; begin
   perform tst.ok(not has_function_privilege('authenticated', 'app.estimate_for_client(uuid,uuid,uuid,text)', 'execute') and not has_table_privilege('authenticated', 'app.estimate_client_ops', 'select'), 'T790 the journal is closed');
 end $$;
 rollback;
-\echo 'T790 ok'
+\echo 'T790 an estimate goes only to the client the person saw ok'
 
 \echo 'ALL TESTS PASSED'
