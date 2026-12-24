@@ -1784,7 +1784,7 @@ export const en: Dict = {
   "lead.next.inDays": "{n} d",
   "lead.next.remindTask": "Follow up: {name}",
   "lead.next.close": "Close lead",
-  "lead.next.sendWhy": "Estimate {n} · {sum} — not sent",
+  "lead.next.sendWhy": "Estimate {n} · {sum} — draft",
   "lead.next.skip": "Later",
   "lead.book.saved": "Visit {date} at {time}",
   "lead.book.note": "Note for the tech",
