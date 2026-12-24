@@ -397,3 +397,18 @@ describe("frameNow — Reduce Motion (#5029)", () => {
     }
   });
 });
+
+describe("#5212: the room a squeezed title box had stands for the words that come next", () => {
+  it("the same width asked: the room as measured", async () => {
+    const { roomFor } = await import("../src/ui/templates/headerMath");
+    expect(roomFor({ box: 141, w: 116 }, 141)).toBe(116);
+  });
+  it("squeezed, then other words no narrower than the room — no new layout comes, the room stands", async () => {
+    const { roomFor } = await import("../src/ui/templates/headerMath");
+    expect(roomFor({ box: 135, w: 116 }, 141)).toBe(116);
+  });
+  it("not squeezed, or narrower words than the room: unknown until the box is laid out again", async () => {
+    const { roomFor } = await import("../src/ui/templates/headerMath");
+    expect([roomFor({ box: 100, w: 100 }, 141), roomFor({ box: 135, w: 116 }, 90), roomFor({ box: undefined, w: 5 }, 141)]).toEqual([0, 0, 0]);
+  });
+});

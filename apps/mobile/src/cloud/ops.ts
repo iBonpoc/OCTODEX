@@ -220,6 +220,14 @@ export type Op =
       /** #5152: an archived client the person chose is active again — written here, after the link: a refused link never wakes him */
       activate?: boolean;
     }
+  /** #4841 «Не тот клиент?»: the lead with its draft, visit and measurement goes from the client `fromCustomerId` to another one, to a new one
+   *  (`newClient`: made on the server from the lead, with this id) or to none (no `toCustomerId`); `moveId` — sent twice, moved once */
+  | {
+      k: "lead.move";
+      leadId: string; moveId: string; fromCustomerId?: string; toCustomerId?: string; propertyId?: string;
+      newProperty?: { address: string; city: string; state?: string; zip?: string };
+      newClient?: boolean;
+    }
   | {
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
@@ -950,7 +958,9 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
           id: op.visitId, company_id: c, lead_id: op.leadId, property_id: op.propertyId, kind: "inspection", starts_at: op.start, ends_at: end, scope: op.message ? [op.message] : [],
         }),
       );
-      return run(supabase.from("leads").update({ status: "inspection_scheduled", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId));
+      // the status apart from the client: a lead another phone has moved meanwhile (#4841) keeps its client, and is booked all the same
+      await run(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).or(freeOrHis(op.customerId)));
+      return run(supabase.from("leads").update({ status: "inspection_scheduled" }).eq("id", op.leadId));
     }
     case "visit.inspection": {
       const end = new Date(new Date(op.start).getTime() + op.durationMin * 60000).toISOString();
@@ -1300,6 +1310,15 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       const { data: got } = await read(supabase.from("leads").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).or(freeOrHis(op.customerId)).select("id"));
       if (Array.isArray(got) && got.length) await wake();
       return;
+    }
+    case "lead.move": {
+      // one transaction on the server; no other way: a server before the migration (PGRST202) refuses — half a move is worse than none
+      const n = op.newProperty;
+      return run(supabase.rpc("move_lead_client", {
+        p_lead_id: op.leadId, p_from_customer_id: op.fromCustomerId ?? null, p_to_customer_id: op.toCustomerId ?? null, p_property_id: op.propertyId ?? null,
+        p_new_property: n ? { address: n.address, city: n.city, state: n.state ?? null, zip: n.zip ?? null } : null,
+        p_new_client: !!op.newClient, p_move_id: op.moveId,
+      }));
     }
     case "lead.convert": {
       if (op.needCustomer) await createCustomer(c, op, "active");
