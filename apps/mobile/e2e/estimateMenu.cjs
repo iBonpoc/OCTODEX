@@ -1,11 +1,11 @@
 /**
  * The estimate card's «⋯» (#1412, DS Б4): «Изменить», «Показать клиенту», «Сохранить как шаблон», «PDF», «Отозвать ссылку» live in
  * the menu, not on the page. `estMore(p)` — the card is up (its «⋯» is there); `estAct(p, key)` opens «⋯» and presses the item
- * (`edit` | `pdf` — cells of the row of actions since #4822 п.Б | `client` | `template` | `revoke`); `estHas(p, key)` — the item is in the menu (it opens and closes «⋯»).
+ * (`edit` — the pencil of the top bar, `pdf` — the button under the title, #5105 | `client` | `template` | `revoke`); `estHas(p, key)` — the item is in the menu (it opens and closes «⋯»).
  * The main button «Отправить клиенту» stays on the page (`est-send`: the pinned bar on a phone, the top of the content from 820).
  * DS §12.11 (#2350): the estimate is the Object template — its «⋯» is the header's `estimate-screen-more`, and «PDF», «Изменить»,
- * «SMS», «Почта», «Ссылка» are icons of the row under the header (`est-act-pdf`, `est-act-edit`…), not menu items: `estAct`
- * presses the icon when it is on the page, else opens «⋯»; a dangerous item (`revoke`) is confirmed in the template's sheet.
+ * «Изменить» stand on the page itself (`est-act-pdf` under the title, `est-act-edit` the pencil, #5105), not menu items: `estAct`
+ * presses the button when it is on the page, else opens «⋯»; a dangerous item (`revoke`) is confirmed in the template's sheet.
  */
 const { pressEscUntilClosed } = require("./sheet.cjs");
 
@@ -25,7 +25,7 @@ async function openMenu(p) {
 
 async function estAct(p, key) {
   await estMore(p);
-  // #4822 п.Б: «Открыть PDF» is a cell of the row of actions (`est-act-pdf`), not a «⋯» item — pressed below as an icon
+  // #5105: «PDF» and «Изменить» (the pencil) are buttons of the page, not «⋯» items — pressed below
   const icon = p.locator(`[data-testid="est-act-${key}"]`).locator("visible=true");
   if ((await icon.count()) > 0 && (await p.getByTestId("menu-items").locator("visible=true").count()) === 0) {
     await icon.first().click();
@@ -61,13 +61,13 @@ async function countersignPad(p, timeout = 8000) {
 }
 
 /**
- * The header's panel (DS ObjectHeader): the people, the address, «Связано» (the drawing too, #4822 п.1) and «Действует до» — opened by
- * «Связано» of the row of actions (`est-act-related`, #4822 п.Б; no «⌄» beside the title). `estDetails(p)` opens it when it is closed.
+ * The header's sheet (#5105): «Связано» (the drawing too, #4822 п.1), «Направление» and «Действует до» — behind «⌄» of the head
+ * (`estimate-head-toggle`). `estDetails(p)` opens it when it is closed.
  */
 async function estDetails(p, timeout = 8000) {
-  const cell = vis(p, "est-act-related");
-  await cell.waitFor({ timeout });
-  if ((await p.getByTestId("est-fold").locator("visible=true").count()) === 0) await cell.click();
+  const toggle = vis(p, "estimate-head-toggle");
+  await toggle.waitFor({ timeout });
+  if ((await p.getByTestId("est-fold").locator("visible=true").count()) === 0) await toggle.click();
   await vis(p, "est-fold").waitFor({ timeout });
 }
 

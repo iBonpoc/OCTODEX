@@ -103,7 +103,8 @@ export function FoldRow({
           <RowView gap={space[3]} style={{ alignItems: "flex-start", paddingRight: aside ? 0 : space[4] }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               {/* the name over «кол-во × цена» (a phone) or over the details (820+) — the row's own body (DS §8 «имя 2 + подзаголовок 1») */}
-              <GroupRowBody title={title} subtitle={under} wrap quiet={quiet} padRight={0} />
+              {/* #5105 (est1): «Optional extras · 1 room × $90.00» — never cut, it takes a second line */}
+              <GroupRowBody title={title} subtitle={under} subtitleLines={qtyNote ? 2 : undefined} wrap quiet={quiet} padRight={0} />
             </View>
             {wide && qty ? (
               <View style={{ minWidth: component.figureRow.colW, alignItems: "flex-end", paddingTop: space[3], flexShrink: 0 }}>

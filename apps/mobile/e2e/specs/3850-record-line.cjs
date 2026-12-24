@@ -5,7 +5,7 @@ const { objSection } = require("../objectScreen.cjs");
  * - the client «CLT-…» and the lead «LEA-…» — the number only: «‹ Клиенты» / «‹ Лиды» already say the kind (#3023, the founder:
  *   «дублируется слово клиент»); no number — no line;
  * - the documents, вариант B (founder 09.12.2026, #3892, #3975): big — what it is about, the kind and number over it: the estimate
- *   «Смета · EST-…» over the work's title, the invoice «Счёт · INV-…» over the client, the visit «Выезд N из M» over the job's name;
+ *   «EST-…» over the work's title, the invoice «Счёт · INV-…» over the client, the visit «Выезд N из M» over the job's name;
  *   the extra work «Доп. работы №N · CO-…» over its reason;
  * - the line goes with the parent's word as the page goes up (folded — not seen).
  */
@@ -52,7 +52,8 @@ exports.run = async (h) => {
   const line = async () => ((await kicker().count()) ? (await kicker().first().innerText()).trim() : "");
   const e = db.estimates.find((x) => x.number && x.title);
   await open(`/estimate/${e.id}`, "estimate-screen");
-  h.expect((await line()) === `Смета · ${e.number}`, `the estimate: «Смета · ${e.number}» over it (${await line()})`);
+  // #5105 (est1): the number without the kind word, as on the invoice
+  h.expect((await line()) === e.number, `the estimate: «${e.number}» over it (${await line()})`);
   h.expect((await name()).startsWith(e.title.slice(0, 8)) && !/EST-/.test(await name()), `the estimate: the work's title big (${await name()})`);
   await h.shot("estimate");
   const inv = db.invoices.find((x) => x.number && x.customerId);

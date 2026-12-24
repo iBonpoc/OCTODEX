@@ -480,11 +480,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     const at = text.indexOf(" — ");
     return at > 0 ? { strong: text.slice(0, at), text: text.slice(at + 3), ...(tone ? { tone } : {}) } : { text, ...(tone ? { tone } : {}) };
   };
+  // the bare word «Шаг» over the button says nothing (orchestrator 24.12): with no reason and no lateness — no line
+  const barTurn = turn.kind === "step" && turn.status !== "bad" ? undefined : turnWord;
   const barHint =
     step === "reply" && turn.kind === "reply" && !turn.missedIn
       ? { strong: t("card.hint.leadWaiting", { m: fmtWait(turn.minutes, t) }), text: bookFirst ? t("card.hint.leadBook") : t("card.hint.leadDecide", { n: settings.replyBadMin }), tone: urgent ?? "warn", icon: "warn" as const }
-      : main?.reason || turnWord
-        ? hintOf((main?.reason ?? turnWord)!, urgent ?? undefined)
+      : main?.reason || barTurn
+        ? hintOf((main?.reason ?? barTurn)!, urgent ?? undefined)
         : undefined;
   const cardBar = (
     <CardBar

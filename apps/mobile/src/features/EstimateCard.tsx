@@ -5,9 +5,20 @@ import { keepCosts, seeCosts } from "./access";
 import { cashOr, foreignJob, isForeign } from "./foreignDeal";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
+import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
+import { creditText, creditWord } from "@/features/contractKind";
+import { canSeeProfit } from "@/nav/roles";
+import { useRowWords } from "@/features/client/ClientSections";
+import { rowAddress, visitRow } from "@/features/recordRows";
+import { isOpenVisit } from "@/features/schedule";
+import { dayOffsetOf, isoDayKey } from "@/features/calendar";
+import { HeadSummary } from "@/ui/headSummary";
+import { ActionRow } from "@/ui/multiValueField";
+import { Icon } from "@/ui/primitives";
+import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "@/ui/haptics";
 import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -18,10 +29,10 @@ import { useHelp } from "@/features/help/useHelp";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
 import { SignBlock } from "@/features/SignBlock";
-import { canWriteChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
-import { clientDoc, issueCount, isUniversal, mainOption, marginView, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
+import { clientDoc, issueCount, isUniversal, mainOption, marginView, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
 import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, toTemplateDoc } from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
@@ -43,7 +54,7 @@ import { cardSide } from "@/features/card/cardSide";
 import { cardHint, estimateMain } from "@/features/card/mainAction";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
-import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
+import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
 import { canCountersign, canManageLinkAs, canSeeClientLinkOf, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
@@ -55,9 +66,7 @@ import { ContactRow } from "@/ui/contactRow";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { MainStep } from "@/ui/mainStep";
-import { type IconRowItem } from "@/ui/iconRow";
 import { useDevice } from "@/theme/ThemeProvider";
-import { estimateHeadTitle } from "@/features/estimateHeadTitle";
 import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
 import { Banner } from "@/ui/banner";
@@ -369,12 +378,22 @@ type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
   const { foreign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   const help = useHelp("estimate");
+  const { moneyWhole } = useI18n();
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
   const footerOn = useFooterShown();
   const { device } = useDevice();
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
   // #4822 п.Б: «Связано» of the row of actions opens the header's panel (the client's people, the place, «Связано» with the drawing)
   const [relOpen, setRelOpen] = useState(false);
+  // #5105: the direction is picked in its own sheet — «⌄» steps aside first and comes back after (two sheets never stand together)
+  const [pickDir, setPickDir] = useState(false);
+  const afterRel = useRef<(() => void) | null>(null);
+  const leaveRel = (then: () => void) => {
+    afterRel.current = then;
+    setRelOpen(false);
+  };
+  // a row of «Связано» goes to another screen: the sheet does not stay over it
+  useFocusEffect(useCallback(() => () => setRelOpen(false), []));
   // #4822 п.Б (crm review): the client ticked the consent at the end — the phone is in their hands: the office bar (its step, the
   // client's Call · Text · Route) steps aside, as it did on the old «Подпись на месте» tab
   const [signing, setSigning] = useState(false);
@@ -452,14 +471,19 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       : undefined;
   const scheduleStep: MainAction | undefined =
     toSchedule ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" } : undefined;
+  const nextVisit = visits.filter((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0).sort((x, y) => x.start.localeCompare(y.start))[0];
+  const planned = job?.status === "scheduled" && nextVisit ? t("c5105.jobPlanned", { when: day(nextVisit.start) }) : undefined;
   // #5124 п.3: the job is already planned — the step is the way to it. The job done: billing the rest (ContractStatement, the yellow
   // there) is the card's one step — never two
   const openJobStep: MainAction | undefined =
-    job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
+    job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), reason: planned, onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
   const step: MainAction | undefined =
     rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : rule?.key === "open_job" ? openJobStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
   const why = step?.reason ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
+
+  // #5105 (est1): of «1 день назад · не подписана» the first words carry the news, in the status tone
+  const sentWords = e.status === "sent" && why?.includes(" · ") ? why.split(" · ") : undefined;
 
   const who = customer?.name ?? "";
   // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name and the address; ☎ · SMS · маршрут; the tap opens the client
@@ -507,35 +531,30 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     act(key);
   };
 
-  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the estimate's place (its route), «Связано» (the lead, the
-  // drawing — #4822 п.1: its only place), «Действует до»
-  const place = property ?? null;
+  // #5105 (est1/est2, actions.md): «⌄» — «Связано» (the client, the address, the lead, the drawing, the job), «Направление», «Действует до»
+  const validShown = !!e.validUntil && (e.status === "draft" || e.status === "sent");
   const details = (
     <ObjectFold
       testID="est-fold"
-      // #4822 п.Б (design review): «Связано» is the related things only — the address (full), the lead, the drawing, the job…; the
-      // client's phones and the route are the contact row / the bar's Call · Text · Route — not twice (rule 34)
+      // the client's phones and the route are the bar's Call · Text · Route (the contact row on wide) — not twice (rule 34)
       people={[]}
       name={who}
       places={[]}
-      related={{ of: { type: "estimate", id: e.id }, hide: ["estimate", "customer"] }}
+      related={{ of: { type: "estimate", id: e.id }, hide: footerOn ? ["estimate"] : ["estimate", "customer"] }}
       facts={
-        e.validUntil && (e.status === "draft" || e.status === "sent") ? (
+        db.serviceCategories.length || validShown ? (
           <ListGroup>
-            <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={day(e.validUntil)} subtitle={t("card.fact.valid")} />
+            {db.serviceCategories.length ? (
+              <ServiceCategoryRow group value={e.serviceCategoryId} readOnly={foreign || !canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onOpen={() => leaveRel(() => setPickDir(true))} />
+            ) : null}
+            {validShown ? <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={day(e.validUntil!)} subtitle={t("card.fact.valid")} /> : null}
           </ListGroup>
         ) : undefined
       }
     />
   );
-  const relHas = hasRelatedRows(db, { type: "estimate", id: e.id }, store.role, ["estimate", "customer"]) || (!!e.validUntil && (e.status === "draft" || e.status === "sent"));
-  // #4822 п.Б (DS §12.2а): the row of actions in one order — «Изменить» first, then «Открыть PDF», «Связано»
-  const rowActs: IconRowItem[] = [
-    ...(canEdit ? [{ icon: "pencil" as const, label: t("ue.edit"), a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" }] : []),
-    ...(universal && !foreign ? [{ icon: "doc" as const, label: t("ue.pdf"), a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-act-pdf" }] : []),
-    // only when the panel has something (rule 33: never an empty panel); pressed while it is open (design review Ж3)
-    ...(relHas ? [{ icon: "link" as const, label: t("card.fact.links"), a11y: t("card.fact.links"), onPress: () => setRelOpen((o) => !o), expanded: relOpen, testID: "est-act-related" }] : []),
-  ];
+
+  const hasDetails = validShown || db.serviceCategories.length > 0 || hasRelatedRows(db, { type: "estimate", id: e.id }, store.role, footerOn ? ["estimate"] : ["estimate", "customer"]);
 
   // #4134 (DS §8 «Строки без цены»): lines without a price — «Без цены» instead of $0.00, the send greyed by its check and one banner
   // at the top with the way out; the sums stay the engine's (`e.totalCents`, the $0 lines add nothing)
@@ -543,23 +562,64 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const np = !foreign && universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
   const held = !!np && np.all > 0;
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
-  // #4822 п.7: the total is one quiet line under the title — «$895.86 · депозит $89.59 · маржа 63%» (the margin only for who sees costs)
-  const factsLine = [
-    foreign ? t("foreign.hidden") : shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents),
-    shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined,
-    e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined,
-    options > 1 ? t("ue.nOptions", { n: options }) : undefined,
-    margin?.kind === "pct" ? t("est.margin", { p: margin.pct }) : undefined,
-  ]
-    .filter((x): x is string => !!x)
-    // one sentence: the words after the sum go on in small letters («$895.86 · маржа 63%», макет #4822)
-    .map((x, i) => (i === 0 ? x : x.charAt(0).toLocaleLowerCase() + x.slice(1)))
-    .join(" · ");
+  // #5105 (est1/est2): the sum lives in its card — what the client still owes once the work goes on, else the estimate's sum with
+  // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
+  const showMoney = canSeeProfit(store.role) && !foreign;
+  const jm = job && e.status === "approved" && showMoney && !job.cancelledAt && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: db.invoices.filter((i) => i.jobId === job.id) }) : null;
+  const figs = jm ? wholeFigures(jm) : null;
+  const figMoney = figs?.exact ? money : moneyWhole;
+  const owed = job && figs ? owedByJob(db, job) : null;
+  const docOption = e.doc ? (e.doc.options.find((o) => o.id === a?.optionId) ?? mainOption(e.doc)) : null;
+  const tax = e.doc && docOption ? optionTotals(e.doc, withAddons(docOption, a?.addonIds ?? [])).tax : 0;
+  const marginWords = margin?.kind === "pct" ? t("est.margin", { p: margin.pct }) : undefined;
+  const marginLine = marginWords ? marginWords.charAt(0).toLocaleUpperCase() + marginWords.slice(1) : undefined;
+  const depositLine = e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("c5105.deposit", { sum: moneyWhole(e.depositCents) }) : undefined;
+  const streetTown = rowAddress(property ?? undefined) ?? addr;
+  const twoLines = streetTown?.replace(/, /, "\n");
+  const subtitle = (figs ? [depositLine, marginLine] : [twoLines, marginLine]).filter(Boolean).join("\n");
+  const moneyCard = figs ? (
+    <HeadSummary
+      testID="est-money"
+      label={t("c5105.toGet")}
+      figure={figs.remaining === 0 ? "$0" : figMoney(figs.remaining)}
+      aside={[
+        hasApprovedChangeOrder(db, job!.id) ? `${t("chg.estimatePlus")} ${figMoney(figs.contract)}` : t("c5105.estimate", { sum: figMoney(figs.contract) }),
+        t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }),
+        ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : []),
+      ]}
+      note={owed && owed.cents > 0 ? `${t(owed.word)} ${figMoney(owed.cents)}` : undefined}
+      open={canOpen(store.role, `/job/${job!.id}`) ? { onPress: () => router.push(`/job/${job!.id}?tab=money` as Href), testID: "est-money-open" } : null}
+    />
+  ) : foreign ? null : (
+    <HeadSummary
+      testID="est-money"
+      label={t("c5105.estSum")}
+      figure={shown?.kind === "noPrice" ? t("est.np.total") : moneyWhole(e.totalCents)}
+      aside={shown?.kind === "noPrice" ? undefined : [depositLine, tax ? t("c5105.tax", { sum: moneyWhole(tax) }) : undefined].filter((x): x is string => !!x)}
+      note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
+    />
+  );
+  const marginMissing =
+    margin?.kind === "missing" ? (
+      <View testID="est-facts">
+        <ListGroup>
+          <GroupRow
+            compact
+            testID="est-margin-missing"
+            lead={{ icon: "alert", tone: "warn" }}
+            title={t("est.marginNoCost", { n: margin.lines })}
+            wrap
+            chevron={canEdit}
+            onPress={canEdit ? () => router.push(`/estimate/new?id=${e.id}&noCost=1`) : undefined}
+          />
+        </ListGroup>
+      </View>
+    ) : null;
 
   const doc = e.doc;
   const docView = (() => {
     if (!universal || !doc) return <LegacyBody e={e} />;
-    if (e.status === "approved" && a) return <ApprovedCard e={e} jobId={job?.id} noPlan={toSchedule} />;
+    if (e.status === "approved" && a) return <ClientDocSheet e={e} optionId={a.optionId} addonIds={a.addonIds} />;
     // #4986 PR-3: another person's deal — the document to read (no sums), never a pad to sign it
     if (foreign) return <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />;
     if (e.status === "declined")
@@ -581,7 +641,6 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} onActive={setSigning} />;
     return <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />;
   })();
-  const factsShown = db.serviceCategories.length > 0 || margin?.kind === "missing";
   // #4134 (variant В): lines without a price — the send stands greyed in place (the banner says why); on a phone it is not the bar's
   // yellow button then, it stands greyed at the top of the content
   const off = held && step?.testID === "est-send";
@@ -608,26 +667,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           </T>
         </View>
       ) : null}
-      {/* #4822 п.2: «Направление» — a row of the estimate's facts (one frame), not a card of its own; the margin not counted — the warn
-          row with the way to the lines without a cost (the editor), for who edits the estimate */}
-      {factsShown ? (
-        <View testID="est-facts">
-          <ListGroup>
-            <ServiceCategoryRow group value={e.serviceCategoryId} readOnly={foreign || !canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
-            {margin?.kind === "missing" ? (
-              <GroupRow
-                compact
-                testID="est-margin-missing"
-                lead={{ icon: "alert", tone: "warn" }}
-                title={t("est.marginNoCost", { n: margin.lines })}
-                wrap
-                chevron={canEdit}
-                onPress={canEdit ? () => router.push(`/estimate/new?id=${e.id}&noCost=1`) : undefined}
-              />
-            ) : null}
-          </ListGroup>
-        </View>
-      ) : null}
+      {e.status === "approved" && a ? <SignedVisits e={e} jobId={job?.id} /> : null}
       {docView}
       {/* #2997: before the work is done the rest is not billed from the estimate — the statement's buttons are quiet (one accent) */}
       {job && e.status === "approved" ? <ContractStatement jobId={job.id} quiet={job.status !== "done"} /> : null}
@@ -641,7 +681,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       <CardBar
         testID="est-bar"
         // the one fact of what next, with the status tone's icon; the head's lines keep the status and the sum
-        hint={hintParts ?? (why ? { text: why, tone: st.s } : undefined)}
+        hint={hintParts ?? (why ? (sentWords ? { strong: sentWords[0], text: sentWords.slice(1).join(" · "), tone: st.s } : { text: why, tone: step?.testID === "est-open-job-main" ? undefined : st.s }) : undefined)}
         side={cardSide({
           t,
           id: "est-contact",
@@ -658,9 +698,19 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         main={step && !off ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
       />
     ) : undefined;
-  // 1280 (DS §12.12 «Десктоп»): the right column is the client's row over the step (with its reason) — the step in one place
+  // 1280 (DS §12.12 «Десктоп»): the right column is the client's row over the money and the step — the step in one place
   const desktop = device === "desktop";
-  const sideStep = desktop ? <View testID="est-side-step">{shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}</View> : undefined;
+  const summary = (
+    <View style={{ gap: rhythm.cardGap }}>
+      {moneyCard}
+      {marginMissing}
+      {shownStep && !footerOn && (desktop || !signing) ? (
+        <View testID="est-side-step">
+          <MainStep placement="top" fit main={shownStep} />
+        </View>
+      ) : null}
+    </View>
+  );
 
   return (
     <>
@@ -670,26 +720,34 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         back={back}
         header={{
           testID: "estimate-head",
-          // DS §12.13 «Шапка», вариант B: big — what it is about, the kind and number over it — «Смета · EST-0005»; #4822 п.5: the
-          // title with the short address («Roof repair · 6121 Glade Ave»), the full one in «Связано»
-          title: estimateHeadTitle(e.title, property) || t("est.detail"),
-          record: e.number ? recordLine(t("rec.kind.estimate"), e.number) : e.title ? t("rec.kind.estimate") : undefined,
+          // #5105 (est1/est2): big — what it is about; the number over it, no kind word; the client is the top row's
+          title: e.title || t("est.detail"),
+          record: e.number || t("rec.kind.estimate"),
+          recordOwner: customer?.name,
           status: { name: st.s, label: t(st.l), draft: st.d },
-          details,
-          toggleInRow: true,
+          details: hasDetails ? details : undefined,
           open: relOpen,
           onToggle: setRelOpen,
+          detailsSheet: {
+            // the group inside says «Связано» itself — the sheet does not say it twice
+            title: t("c5105.estSheet"),
+            onExited: () => {
+              const then = afterRel.current;
+              afterRel.current = null;
+              then?.();
+            },
+          },
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
-        // #4822 п.7: under the title the facts — the sum once, the deposit, the margin
-        subtitle={factsLine}
+        subtitle={subtitle || (foreign ? t("foreign.hidden") : undefined)}
         statusLine
-        actions={rowActs}
-        main={desktop || signing ? undefined : shownStep}
+        subtitleAside={universal && !foreign ? <Button testID="est-act-pdf" label={t("c5105.pdf")} accessibilityLabel={t("pdf4093.open")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} /> : undefined}
+        // #5105 (actions.md): «Изменить» — the pencil of the top bar, only where it was a button before
+        edit={canEdit ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" } : undefined}
         // on a phone the client's row is the bar's Call · Text · Route
         contact={footerOn && customer ? undefined : contact}
         cardBar={cardBar}
-        summary={sideStep}
+        summary={summary}
         sections={[]}
         section={undefined as never}
         onSection={() => {}}
@@ -700,7 +758,65 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         {body}
       </ObjectScreen>
       {sheets}
+      <ServiceCategorySheet value={e.serviceCategoryId} visible={pickDir} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onClose={() => setPickDir(false)} onExited={() => setRelOpen(true)} />
       {countersign ? <ReasonSheets e={e} sheet={ask} onClose={() => setAsk(null)} /> : null}
+    </>
+  );
+}
+
+/** #5105 (est2): who signed, then the job's visits as the detailed rows of every list and «Ещё один выезд» */
+function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
+  const { t, day } = useI18n();
+  const words = useRowWords();
+  const { db, role } = useStore();
+  const { c } = useTheme();
+  const planner = canPlan([role]);
+  const visits = jobId ? db.visits.filter((v) => v.jobId === jobId).sort((x, y) => x.start.localeCompare(y.start)) : [];
+  const a = e.approval!;
+  const signedBy = (label: string, name: string) => (
+    <T v="caption" tone="mut">
+      {label}: <T v="caption" tone="ink">{name}</T>
+    </T>
+  );
+  return (
+    <>
+      <View testID="est-signed">
+      <Card>
+        <RowView style={{ gap: space[2] }}>
+          <Icon name="signature" s={size.iconSm} color={c.status.ok.text} />
+          <T v="body" w="semibold" tone="ok" style={{ flex: 1 }}>
+            {t("c5105.signedOn", { when: day(a.at) })}
+          </T>
+        </RowView>
+        <View>
+          {signedBy(t("c5105.byClient"), a.signerName)}
+          {e.countersign ? signedBy(t("c5105.byCompany"), e.countersign.signerName) : null}
+        </View>
+        {jobId && visits.length === 0 ? (
+          <>
+            <StatusChip status="warn" label={t("st.toSchedule")} />
+            <T v="caption" tone="mut">
+              {t("ue.toSchedule")}
+            </T>
+          </>
+        ) : null}
+      </Card>
+      </View>
+      {jobId && visits.length ? (
+        <>
+          <SectionTitle title={t(visits.some((v) => isOpenVisit(v)) ? "c5105.visitsPlanned" : "tab.visits")} />
+          <ListGroup separate testID="est-visits">
+            {visits.map((v) => (
+              <GroupRow key={v.id} testID={`est-visit-${v.id}`} {...visitRow(db, v, words)} onPress={() => router.push(`/visit/${v.id}`)} />
+            ))}
+          </ListGroup>
+          {planner ? (
+            <ListGroup>
+              <ActionRow testID="est-visit-another" label={t("sch.another")} icon="plus" tone="acc" inGroup onPress={() => router.push(`/job/schedule?jobId=${jobId}`)} />
+            </ListGroup>
+          ) : null}
+        </>
+      ) : null}
     </>
   );
 }

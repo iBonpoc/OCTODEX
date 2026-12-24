@@ -2,8 +2,9 @@
  * e2e 384 — the estimate's screen (#4822 п.Б; before it — DS §12.13.0 #4015 PR 5, the icon row #2995/#2997, DS §12.11 #2350), a sent
  * estimate (EST-0006) as the director, every view, by testID:
  * - the client's row `est-contact` / the bar's Call · Text · Route; nothing in it sends the estimate;
- * - the row of actions «Изменить · Открыть PDF · Связано» in this order; no «Итого» card, no round «PDF», no tabs;
- * - «Напомнить» the main step (#4019 — filled), the days since sending said; the facts line under the name has the sum, not the status;
+ * - no row of actions (#5105): «Изменить» is the pencil of the top bar, «PDF» a button under the name, «Связано» behind «⌄»;
+ *   no «Итого» card, no round «PDF», no tabs;
+ * - «Напомнить» the main step (#4019 — filled), the days since sending said; the sum stands in its card `est-money`, not the status;
  *   the on-site signature at the end of the estimate;
  * - «⋯» of the header: Написать на почту · Ссылка · Показать клиенту · Сохранить как шаблон · Отозвать ссылку — the dangerous one last;
  * - «Отозвать ссылку» asks first (the template's confirm), then runs with the toast «Отменить» (rule 5).
@@ -20,13 +21,13 @@ exports.run = async (h) => {
   for (const id of ["est-contact-call", "est-contact-sms"]) h.expect(await visible(id), `«${id}» is a circle of the client's row`);
   for (const id of ["est-act-sms", "est-act-email", "est-act-copy"]) h.expect((await p.getByTestId(id).count()) === 0, `«${id}» is gone: nothing goes out by one tap`);
   for (const id of ["est-act-template", "est-act-revoke", "est-client-mail"]) h.expect(!(await visible(id)), `«${id}» is not on the page (it lives in «⋯»)`);
-  // #4822 п.Б (DS §12.2а): the row of actions under the head — «Изменить · Открыть PDF · Связано», in this order
-  const row = [];
-  for (const id of ["est-act-edit", "est-act-pdf", "est-act-related"]) {
-    h.expect(await visible(id), `«${id}» is a cell of the row of actions`);
-    row.push((await tid(id).boundingBox()).x);
-  }
-  h.expect(row[0] < row[1] && row[1] < row[2], `the row's order: Изменить · Открыть PDF · Связано (${row.join(" / ")})`);
+  // #5105 (actions.md): no row of actions — the pencil over the name, «PDF» under it, «⌄» of the head
+  h.expect(!(await visible("estimate-screen-actions")) && !(await visible("est-act-related")), "no row of actions");
+  for (const id of ["est-act-edit", "est-act-pdf", "estimate-head-toggle"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 1, `«${id}» is on the screen, once`);
+  const title = await tid("screen-title").boundingBox();
+  const edit = await tid("est-act-edit").boundingBox();
+  const pdf = await tid("est-act-pdf").boundingBox();
+  h.expect(edit.y < title.y && pdf.y >= title.y + title.height - 1, `the pencil over the name, «PDF» under it (${edit.y} / ${title.y} / ${pdf.y})`);
   h.expect(!(await visible("est-summary")) && !(await visible("est-pdf")), "no «Итого» card and no round «PDF» (#4822 п.7)");
   h.expect((await p.getByTestId("estimate-screen-sections").count()) === 0, "no «Смета · Подпись на месте» tabs (#4822 п.3)");
 
@@ -35,23 +36,24 @@ exports.run = async (h) => {
   // the fact of what next: the bar's hint (390) or the reason under the step (820/1280)
   const subLine = ((await tid("est-bar-hint").count()) ? await tid("est-bar-hint").textContent() : "") + " " + (await p.locator("body").innerText());
   h.expect(/(сегодня|\d+ (день|дня|дней) назад) · не\s+подписана|Без ответа · \d+ (день|дня|дней)|Клиент открыл/i.test(subLine), "the days since sending are said (В8)");
-  // the facts line under the name: the sum once, no status word in it (#4074)
-  const facts = (await tid("estimate-screen-subtitle").textContent()) || "";
-  h.expect(/\$[\d,]+\.\d\d/.test(facts) && !/Отправлена/.test(facts), `the facts line: the sum, not the status (${facts})`);
+  // the sum once, in its card — not under the name, no status word beside it (#4074, #5105)
+  const money = ((await tid("est-money").innerText()) || "").replace(/\s+/g, " ");
+  const under = (await tid("estimate-screen-subtitle").textContent()) || "";
+  h.expect(/Сумма сметы \$[\d,]+/.test(money) && !/Отправлена/.test(money + under) && !/\$/.test(under), `the sum in its card, not the status (${money} / ${under})`);
   const btn = await tid("est-send").boundingBox();
-  const head = await tid("est-act-related").boundingBox();
-  // 390 (#4692): the main step is the bottom bar's yellow button; 820: under the row of actions; 1280: the right column
+  const head = await tid("est-money").boundingBox();
+  // 390 (#4692): the main step is the bottom bar's yellow button; 820: under the money card; 1280: the right column
   if (h.layout.width >= 1280) {
     const side = await tid("estimate-screen-side").boundingBox();
     h.expect(btn && side && btn.x >= side.x - 1, `1280: the main step stands in the right column (${btn && btn.x} / ${side && side.x})`);
-  } else h.expect(btn && head && btn.y > head.y, `the main step stands under the row of actions or in the bar (${btn && btn.y} / ${head && head.y})`);
+  } else h.expect(btn && head && btn.y > head.y, `the main step stands under the money card or in the bar (${btn && btn.y} / ${head && head.y})`);
   // the on-site signature at the end of the estimate
   await tid("onsite-sign").waitFor({ timeout: 3000 });
   h.expect((await tid("onsite-sign").boundingBox()).y > (await tid("sign-client-doc").boundingBox()).y, "the signature is after the lines, at the end");
   h.expect(!(await visible("est-view-actionbar")), "no pinned bar");
   await h.shot("card");
 
-  // «⋯»: one order on every object (#4259, DS §12.13.0 «Порядок «⋯»»): «Изменить» is the row's (#4822 п.Б) → sending and contact → the rare → the dangerous last
+  // «⋯»: one order on every object (#4259, DS §12.13.0 «Порядок «⋯»»): «Изменить» is the pencil (#5105) → sending and contact → the rare → the dangerous last
   await tid("estimate-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
   const order = await tid("menu-items").evaluate((m) =>

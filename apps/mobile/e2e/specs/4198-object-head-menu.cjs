@@ -2,8 +2,8 @@
  * e2e 4198 — the head of an object, #4102 п.2 / п.3 (design- and crm-reviewer 11.12). Every view.
  * - С1. ДАНО работа j1 (директор). КОГДА открыт «⋯». ТОГДА в нём не больше `select.menuMaxItems` (6) пунктов, «Номер» в нём нет, и
  *   каждый пункт виден целиком (меню не срезано ни сверху, ни снизу); номер работы — в строке над названием.
- * - С2. ДАНО смета e6. КОГДА раскрыта «⌄». ТОГДА в панели нет «Свернуть» и «Изменить», название работы не повторено; «⌃» у названия
- *   сворачивает панель.
+ * - С2. ДАНО смета e6. КОГДА открыта «⌄» (шторка). ТОГДА в ней нет «Свернуть» и «Изменить», название работы не повторено; шторка
+ *   закрывается.
  * - С3. ДАНО клиент c1. КОГДА раскрыта «⌄» (длинная панель контактов). ТОГДА внизу одна кнопка «Свернуть», «Изменить» нет.
  * Finds things by testID; waits on what it checks.
  */
@@ -42,18 +42,18 @@ exports.run = async (h) => {
   await h.shot("job-more");
   await pressEscUntilClosed(p, p.getByTestId("menu-items").locator("visible=true").first());
 
-  // С2
+  // С2 (#5105: the estimate's «⌄» is a sheet)
   await h.go("/estimate/e6");
-  await tid("est-act-related").waitFor({ timeout: 8000 });
+  await tid("estimate-head-toggle").waitFor({ timeout: 8000 });
   const title = (await tid("screen-title").innerText()).trim();
-  await tid("est-act-related").click();
-  await tid("estimate-head-panel").waitFor({ timeout: 3000 });
-  h.expect((await count("estimate-head-collapse")) === 0 && (await count("estimate-head-edit")) === 0, "С2: no «Свернуть» / «Изменить» in the estimate's panel");
-  const panel = await tid("estimate-head-panel").innerText();
-  h.expect(!!title && !panel.includes(title), `С2: the title «${title}» is not said again in the panel (${panel.replace(/\n/g, " | ")})`);
+  await tid("estimate-head-toggle").click();
+  await tid("estimate-head-details").waitFor({ timeout: 3000 });
+  h.expect((await count("estimate-head-collapse")) === 0 && (await count("estimate-head-edit")) === 0, "С2: no «Свернуть» / «Изменить» in the estimate's sheet");
+  const panel = await tid("estimate-head-details").innerText();
+  h.expect(!!title && !panel.includes(title), `С2: the title «${title}» is not said again in the sheet (${panel.replace(/\n/g, " | ")})`);
   await h.shot("estimate-open");
-  await tid("est-act-related").click();
-  await p.waitForFunction(() => !document.querySelector('[data-testid="estimate-head-panel"]') || document.querySelector('[data-testid="estimate-head-panel"]').getBoundingClientRect().height === 0 || getComputedStyle(document.querySelector('[data-testid="estimate-head-panel"]').parentElement).height === "0px", null, { timeout: 3000 });
+  await pressEscUntilClosed(p);
+  await p.getByTestId("estimate-head-details").waitFor({ state: "detached", timeout: 5000 });
 
   // С3
   await h.go("/client/c1");
