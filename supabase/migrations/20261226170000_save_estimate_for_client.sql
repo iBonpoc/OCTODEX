@@ -41,11 +41,12 @@ begin
   if e.customer_id not in (select app.merged_chain(p_from_customer_id) union all select app.merged_chain(p_customer_id)) then
     raise exception 'the estimate has another client now' using errcode = '22023', hint = 'estimate_client_changed';
   end if;
-  -- the client who stands for the chosen one now, and an address of his
+  -- the client who stands for the chosen one now, and an address of his (22023: a «no» of this op alone — P0002 comes as HTTP 500, and the
+  -- phone's queue would wait for the server for good)
   select x.* into c from public.customers x where x.id in (select app.merged_chain(p_customer_id)) and x.merged_into_customer_id is null and x.company_id = e.company_id and x.deleted_at is null;
-  if not found then raise exception 'client not found' using errcode = 'P0002'; end if;
-  if not exists (select 1 from public.properties p where p.id = p_property_id and p.company_id = e.company_id and p.customer_id = c.id) then
-    raise exception 'property not found' using errcode = 'P0002';
+  if not found then raise exception 'client not found' using errcode = '22023'; end if;
+  if not exists (select 1 from public.properties p where p.id = p_property_id and p.company_id = e.company_id and p.customer_id = c.id and p.deleted_at is null) then
+    raise exception 'property not found' using errcode = '22023';
   end if;
   return '{}'::jsonb;
 end;

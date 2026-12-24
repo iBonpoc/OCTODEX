@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
-import { changesClient, clientOfSave, clientOpened, dropClientSave, unsentClient, withFirstClient } from "../src/data/estimateClient";
+import { changesClient, clientOfSave, clientOpened, dropClientSave, unsentClient, withFirstClient, withSentClient } from "../src/data/estimateClient";
 import { withEstimateBase } from "../src/data/estimateBase";
 import { dependentsOf } from "../src/data/outboxDeps";
 import type { OwnedItem } from "../src/data/outboxOwner";
@@ -40,6 +40,9 @@ describe("unit:estimateClient — what a save says", () => {
     expect(clientOfSave(db, at("B"), { ...at("V"), from }, false)).toEqual({ ...at("V"), from: at("A") });
     expect(clientOfSave(db, at("V"), { ...at("V"), from }, false)).toEqual({ ...at("V"), from: at("V") });
     expect(clientOfSave(db, at("B"), { ...at("A"), from }, false)).toEqual({ ...at("B"), from: at("B") });
+    // the address alone was chosen here and refused
+    const second = { customerId: "A", propertyId: "A-second" };
+    expect(clientOfSave(db, at("A"), { ...second, from: { ...second, unsent: at("A") } }, false)).toEqual({ ...second, from: at("A") });
     // …the same client given by another phone and read here: nothing is unsent, a later change elsewhere stays
     expect(clientOfSave(db, at("A"), { ...at("V"), from: at("V") }, false)).toEqual({ ...at("A"), from: at("A") });
   });
@@ -95,6 +98,13 @@ describe("unit:estimateClient — a refused change of the client", () => {
     const back = withFirstClient(d, save("1", "A", "V").op as Extract<Op, { k: "estimate.save" }>);
     expect(back.estimates[0]).toMatchObject({ ...at("A"), serverVersion: { versionId: "v1", rowVersion: -1 } });
     expect(withEstimateBase(back, "e", { versionId: "v1", rowVersion: 4 })).toBe(back);
+  });
+  it("the first of two changes is on the server: he is the one it knows; discarded in the middle — the earlier change still waits", () => {
+    const d = (e: object) => ({ ...db, estimates: [{ id: "e", ...e }] }) as unknown as DB;
+    const op = (id: string, a: string, b: string) => save(id, a, b).op as Extract<Op, { k: "estimate.save" }>;
+    expect(withSentClient(d({ ...at("G"), clientUnsent: at("A") }), op("1", "A", "V")).estimates[0]!.clientUnsent).toEqual(at("V"));
+    expect(withSentClient(d({ ...at("V"), clientUnsent: at("A") }), op("1", "A", "V")).estimates[0]!.clientUnsent).toBeUndefined();
+    expect(withFirstClient(d({ ...at("G"), clientUnsent: at("A") }), op("2", "V", "G")).estimates[0]).toMatchObject({ ...at("V"), clientUnsent: at("A") });
   });
   it("the card: one per estimate, the client's own words, «Сделать копию» goes to the client there now", () => {
     const card = rejectedOf(save("1", "A", "V"), "x", 0, me, "estimate_client_changed")!;

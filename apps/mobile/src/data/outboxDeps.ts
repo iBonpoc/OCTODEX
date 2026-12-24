@@ -230,14 +230,14 @@ export function nextToSend(items: readonly OwnedItem[], who: Owner | null, held:
  * changes something (customer.update) makes nothing: nothing leaves with it. Never an op only because it stood behind
  * it, never by a shared source / tag / person. The others are free again once it is gone.
  */
-export function dependentsOf(items: readonly OwnedItem[], who: Owner | null, id: string): OwnedItem[] {
+export function dependentsOf(items: readonly OwnedItem[], who: Owner | null, id: string, db?: Pick<DB, "customers">): OwnedItem[] {
   const mine = mineOf(items, who);
   const at = mine.findIndex((o) => o.id === id);
   if (at < 0) return [];
   const made = createdOf(mine[at]!);
   const out: OwnedItem[] = [];
   // #5245: the edits counted for a client leave with the save that chose him
-  const chain = new Set(clientChain(mine, who, mine[at]!).later.map((o) => o.id));
+  const chain = new Set(clientChain(mine, who, mine[at]!, db).later.map((o) => o.id));
   if (!made.size && !chain.size) return out;
   for (const o of mine.slice(at + 1)) {
     if (!chain.has(o.id) && ![...allIdsOf(o.op)].some((x) => made.has(x))) continue;

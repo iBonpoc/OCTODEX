@@ -24,7 +24,7 @@ import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
-import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient } from "./estimateClient";
+import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
@@ -1404,6 +1404,12 @@ export function StoreProvider({
               setDb(marked);
             }
           }
+          // #5245: the chosen client is there: he is the one the server knows
+          const given = withSentClient(dbRef.current, item.op);
+          if (given !== dbRef.current && !stale(gen)) {
+            dbRef.current = given;
+            setDb(given);
+          }
           // #795: the estimate's version on the server now — the estimate on the phone and this person's saves still waiting
           // take it (their own edits are no conflict); after another op on it (a send locks the version) it is read, but only
           // when a save waits
@@ -2025,7 +2031,7 @@ export function StoreProvider({
             kind: o.op.k,
             since: o.failSince ?? o.at,
             waiting: waitingFor(outbox, who, o.id),
-            ...leavingOf(o, dependentsOf(outbox, who, o.id)),
+            ...leavingOf(o, dependentsOf(outbox, who, o.id, db)),
             sending: sendingId === o.id,
           }))
       : [];
@@ -2038,14 +2044,20 @@ export function StoreProvider({
     void flush();
   };
   const discardOp = (id: ID): boolean => {
-    const gone = new Set([id, ...dependentsOf(outboxRef.current, whoRef.current, id).map((o) => o.id)]);
+    const gone = new Set([id, ...dependentsOf(outboxRef.current, whoRef.current, id, dbRef.current).map((o) => o.id)]);
     const item = outboxRef.current.find((x) => x.id === id);
     // one of them is on its way to the server: it would get there although the card says it will not (review #259 №5)
     // — sent by this window or another (#4367)
     const busy = sendingNow();
     if (busy && gone.has(busy)) return false;
-    // #5245: a later return to the first client goes on from him, not from the discarded one
-    outboxRef.current = (item ? dropClientSave(outboxRef.current, whoRef.current, item, dbRef.current).items : outboxRef.current).filter((x) => !gone.has(x.id));
+    // #5245: a later return to the first client goes on from him, not from the discarded one; no return — the phone shows him at once, and
+    // nothing is saved from the discarded lines until the estimate is read again (offline the read below does not come)
+    const left = item && changesClient(item.op) ? dropClientSave(outboxRef.current, whoRef.current, item, dbRef.current) : null;
+    outboxRef.current = (left?.items ?? outboxRef.current).filter((x) => !gone.has(x.id));
+    if (left && !left.back && item && changesClient(item.op)) {
+      dbRef.current = withFirstClient(dbRef.current, item.op);
+      setDb(dbRef.current);
+    }
     setOutbox(outboxRef.current);
     // #4367: on the device now, not after the render — the window that sends reads it right before each send
     void outboxTabs.commit(outboxRef.current);

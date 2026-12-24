@@ -359,6 +359,9 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     expect(call(r, "discardOp", first.id)).toBe(true);
     await settle();
     expect(waiting()).toEqual([]);
+    // opened again before anything is read: the first client, and a version no save passes with
+    expect(est(d, id)).toMatchObject({ ...at, serverVersion: { rowVersion: -1 } });
+    expect(clientOpened(est(d, id))).toEqual(at);
   });
   it("a new estimate and its client changed at once, all without the network: the first save makes it, the second names both clients", async () => {
     const { r, a, id, d } = await cloud();

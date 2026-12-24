@@ -35,7 +35,8 @@ export function clientOfSave(
   // opened with a client the server did not have yet, and the estimate is not his now (refused, discarded, another one there): the lines were
   // counted for him — the save says «from the server's first client to him» again, never «nobody touched the client»
   const { unsent, customerId, propertyId } = given.from;
-  const from = unsent && !sameClient(db, customerId, prev.customerId) ? unsent : { customerId, propertyId };
+  const his = sameClient(db, customerId, prev.customerId) && (propertyId === prev.propertyId || unsent?.customerId !== customerId);
+  const from = unsent && !his ? unsent : { customerId, propertyId };
   return samePair(from, given) ? { ...now, from: now } : { customerId: given.customerId, propertyId: given.propertyId, from };
 }
 
@@ -88,5 +89,13 @@ export function dropClientSave(items: readonly OwnedItem[], who: Owner | null, i
 export function withFirstClient(d: DB, op: SaveOp): DB {
   const from = op.clientFrom;
   if (!from || !d.estimates.some((e) => e.id === op.id)) return d;
-  return { ...d, estimates: d.estimates.map((e) => (e.id === op.id ? { ...e, ...from, clientUnsent: undefined, serverVersion: { versionId: op.base?.versionId ?? op.versionId, rowVersion: STALE_ROW } } : e)) };
+  return { ...d, estimates: d.estimates.map((e) => (e.id === op.id ? { ...e, ...from, clientUnsent: e.clientUnsent && !samePair(e.clientUnsent, from) ? e.clientUnsent : undefined, serverVersion: { versionId: op.base?.versionId ?? op.versionId, rowVersion: STALE_ROW } } : e)) };
+}
+
+/** a save that changed the client is on the server: he is the one it knows now (the phone may show another, chosen after) */
+export function withSentClient(d: DB, op: Op): DB {
+  const e = changesClient(op) ? d.estimates.find((x) => x.id === op.id) : undefined;
+  if (!e?.clientUnsent || !changesClient(op)) return d;
+  const at = { customerId: op.customerId, propertyId: op.propertyId };
+  return { ...d, estimates: d.estimates.map((x) => (x.id === e.id ? { ...x, clientUnsent: samePair(x, at) ? undefined : at } : x)) };
 }

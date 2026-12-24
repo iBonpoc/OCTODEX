@@ -28236,6 +28236,10 @@ do $$ begin
   perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'X', 'op8', 'mine', null, true)$q$, '%tax exempt%', 'T791 the tax is checked against the chosen client');
   -- an address of somebody else, a client in the Trash
   perform tst.fails_like($q$select public.save_estimate_for_client(tst.i791('E5'), gen_random_uuid(), tst.i791('A'), tst.i791('V'), tst.i791('B.place'), gen_random_uuid(), 'x', '{}', '[]', '[]', '[]')$q$, 'property not found', 'T791 another client''s address');
+  -- …said by a code the phone takes as a refusal of this save, not as a server that does not answer
+  begin
+    perform public.save_estimate_for_client(tst.i791('E5'), gen_random_uuid(), tst.i791('A'), tst.i791('V'), tst.i791('B.place'), gen_random_uuid(), 'x', '{}', '[]', '[]', '[]');
+  exception when others then perform tst.ok(sqlstate = '22023', 'T791 the code of the refusal: ' || sqlstate); end;
   update public.customers set deleted_at = now() where id = tst.i791('D');
   perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'D', 'op16', 'x')$q$, 'client not found', 'T791 a client in the Trash');
   perform tst.ok(tst.t791_is('E5') = 'A A.place first - v1 - draft', 'T791 С9 nothing is written: ' || tst.t791_is('E5'));
