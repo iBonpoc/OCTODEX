@@ -6999,6 +6999,7 @@ export const ru = {
   "inv.parts.changed": "Изменён: {amount} (Доп. работы №{n})",
   "inv.parts.resend": "Отправить заново",
   "inv.parts.resendReason": "Сумма изменилась после отправки — клиент видел старую",
+  "inv.techOfficePays": "Оплату по этому счёту принимает офис. Деньги уже у вас — передайте их офису.",
   "inv.parts.resent": "Отправлено заново",
   "inv.parts.resendText": "Счёт {number} от {company} изменён: {changes}. К оплате {amount}.",
   // #4045 — витрина: вложенные скругления

@@ -28975,6 +28975,15 @@ insert into public.visits (id, company_id, job_id, starts_at) values (tst.co_id(
 insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id('797', '01'), tst.co_id('797', '42'), tst.co_id('797', '13'));
 select tst.co_as('797', '13'); set role authenticated;
 select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '84'), tst.co_id('797', '42'), 'k84')) like '42501%', 'T797 …with a visit not started: refused');
+-- not his visit (another technician), and his visit of another job
+select tst.co_as('797', '14');
+select tst.ok(tst.co_err(replace(format((select q from t797), tst.co_id('797', '85'), tst.co_id('797', '41'), 'k85'), tst.co_id('797', '13')::text, tst.co_id('797', '14')::text)) like '42501%', 'T797 …with a visit of another technician: refused');
+reset role; reset request.jwt.claim.sub;
+insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents) values (tst.co_id('797', '32'), tst.co_id('797', '01'), 'Other job', tst.co_id('797', '21'), tst.co_id('797', '22'), 'scheduled', 100);
+insert into public.visits (id, company_id, job_id, starts_at, status) values (tst.co_id('797', '43'), tst.co_id('797', '01'), tst.co_id('797', '32'), now(), 'on_site');
+insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id('797', '01'), tst.co_id('797', '43'), tst.co_id('797', '13'));
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '86'), tst.co_id('797', '43'), 'k86')) like '42501%', 'T797 …with his visit of another job: refused');
 reset role; reset request.jwt.claim.sub;
 rollback;
 \echo 'T797 a visit''s payment is refused in words; a technician pays an invoice of the job with his visit ok'

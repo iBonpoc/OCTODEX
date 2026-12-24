@@ -147,6 +147,21 @@ exports.run = async (h) => {
   await h.shot("invoice-visit-ahead");
   await tid("invoice-open-visit").click();
   await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
+  // the job says the same: «Принять оплату» leads to the visit, not to an invoice that takes nothing
+  await h.go("/job/j2");
+  await seen("job-screen");
+  if (await objMoreHas(p, "job-screen", "job-act-pay")) {
+    await tid("job-act-pay").click();
+    await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
+  }
+  // no visit of his to go to: who takes the money is said, no dead end
+  const gone = JSON.parse(JSON.stringify(db0));
+  gone.db.visits = gone.db.visits.filter((v) => v.jobId !== "j2");
+  await h.seed("octo.db.v5", gone);
+  await h.go("/invoice/i1");
+  h.expect(/передайте их офису/.test(await text("invoice-office-pays")), "#5303 no visit: the office takes it");
+  h.expect((await p.getByTestId("invoice-take-payment").count()) === 0 && (await p.getByTestId("invoice-open-visit").count()) === 0, "#5303 no visit: no step");
+  await h.shot("invoice-office-pays");
   await h.seed("octo.db.v5", j2);
   await h.go("/invoice/p1");
   const paidCard = await text("invoice-balance");

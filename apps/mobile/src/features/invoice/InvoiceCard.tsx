@@ -345,6 +345,12 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
     ) : null;
   const body = (
     <GroupedList>
+      {/* #5303 (rule 33): owed, and the technician can neither take it nor open a visit for it */}
+      {isTech && balance > 0 && !canPay && !ahead ? (
+        <View testID="invoice-office-pays">
+          <StatusNote tone="info">{t("inv.techOfficePays")}</StatusNote>
+        </View>
+      ) : null}
       {barMode ? null : underSum}
       {changes.length && !noPrice ? (
         // #3852 (design review): the change, why it matters and «Отправить заново» — one message in one card (DS §17); once the

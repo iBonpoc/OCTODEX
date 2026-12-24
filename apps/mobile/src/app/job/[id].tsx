@@ -1,6 +1,6 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { joinAddress } from "@/features/addressLine";
-import { visitDueCents } from "@/features/visitDue";
+import { techPayVisit, visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
@@ -315,7 +315,9 @@ export default function JobScreen() {
   const canSchedule = office && servable && j.status !== "done";
   const schedule = () => router.push(`/job/schedule?jobId=${j.id}`);
   // where «Оплата» leads: the open invoice, else the visit that takes money on site
-  const payTo = foreign ? null : openInvoice ? `/invoice/${openInvoice.id}` : next && visitDueCents(db, next) > 0 ? `/visit/${next.id}` : null;
+  // #5303: a technician — an invoice he may take money into now (his visit on site or done), else his visit
+  const payInvoice = store.role === "tech" ? invoices.find((i) => i.totalCents > i.paidCents && !!techPayVisit(db, i)) : openInvoice;
+  const payTo = foreign ? null : payInvoice ? `/invoice/${payInvoice.id}` : next && visitDueCents(db, next) > 0 ? `/visit/${next.id}` : null;
   const payCents = dueCents || (next ? visitDueCents(db, next) : 0);
   const restShown = office && j.status === "done" && rest > 0 && !restSent;
   const mine = !!next && isAssigned(next, db.me);

@@ -75,7 +75,7 @@ describe("withVisitDues — a tech's phone counts by the server's ready sums (#5
 
 describe("#5303: the visit a technician's payment into an invoice goes with (app.tech_can_record_payment)", () => {
   const v = (id: string, step: string, more: object = {}) => ({ id, jobId: "a", techId: "me", step, start: `2026-11-1${id}T10:00:00Z`, ...more });
-  const db = (...visits: object[]) => ({ me: "me", visits }) as never;
+  const db = (...visits: object[]) => ({ me: "me", visits, jobs: [{ id: "a", customerId: "c" }] }) as never;
   const of = (...visits: object[]) => techPayVisit(db(...visits), inv("a", "final", 100, 0))?.id;
   it("his own, on site or done; the newest of several", () => {
     for (const step of ["on_site", "working", "signed", "paid", "done"]) expect(of(v("1", step))).toBe("1");
@@ -84,7 +84,9 @@ describe("#5303: the visit a technician's payment into an invoice goes with (app
   it("none: not started, another's visit, another job, a recurring invoice", () => {
     expect(of(v("1", "scheduled"), v("2", "en_route"))).toBeUndefined();
     expect(of(v("1", "on_site", { techId: "other" }), v("2", "on_site", { jobId: "b" }))).toBeUndefined();
-    expect(techPayVisit(db(v("1", "on_site")), { jobId: "a", kind: "recurring" })).toBeUndefined();
+    expect(techPayVisit(db(v("1", "on_site")), { jobId: "a", kind: "recurring", customerId: "c" })).toBeUndefined();
+    // the server compares the payment's client with the job's
+    expect(techPayVisit(db(v("1", "on_site")), { jobId: "a", kind: "final", customerId: "other" })).toBeUndefined();
   });
   it("the way to it: his nearest visit of the job still ahead", () => {
     expect(techNextVisit(db(v("3", "scheduled"), v("2", "en_route"), v("1", "done")), { jobId: "a" })?.id).toBe("2");
