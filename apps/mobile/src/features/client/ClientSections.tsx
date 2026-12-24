@@ -82,6 +82,7 @@ import { ActionRow } from "@/ui/multiValueField";
 import { Icon } from "@/ui/primitives";
 import { clientMediaOf } from "@/features/client/clientMedia";
 import type { MainAction } from "@/ui/templates";
+import { techPayVisit } from "@/features/visitDue";
 
 /** #5105: the words of the detailed rows (features/recordRows) */
 export function useRowWords(): RowWords {
@@ -127,7 +128,7 @@ export type ClientFacts = ReturnType<typeof useClientFacts>;
 
 /** the main step of the client (the chain + the card's own steps) */
 export function clientStepOf(f: ClientFacts, newEstimateHref: string | undefined) {
-  const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, creditNotes: f.db.creditNotes, role: f.role, newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
+  const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, creditNotes: f.db.creditNotes, role: f.role, onVisit: (i) => !!techPayVisit(f.db, i), newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
   return clientMainStep({ role: f.role, state: f.state, step, now: f.now, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
 }
 

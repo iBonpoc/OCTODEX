@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Job } from "../src/data/types";
-import { visitDueCents, visitDueParts, withVisitDues } from "../src/features/visitDue";
+import { techNextVisit, techPayVisit, visitDueCents, visitDueParts, withVisitDues } from "../src/features/visitDue";
 
 const job = (id: string, amountCents: number) => ({ id, amountCents }) as Job;
 const inv = (jobId: string, kind: "deposit" | "final", totalCents: number, paidCents: number) =>
@@ -70,5 +70,26 @@ describe("withVisitDues — a tech's phone counts by the server's ready sums (#5
   it("no answer (an older server, the office) or a job the phone does not have — as it was", () => {
     expect(withVisitDues(db(), null)).toEqual(db());
     expect(withVisitDues(db(), [{ job_id: "zz", invoice_id: null, amount_cents: 1 }])).toEqual(db());
+  });
+});
+
+describe("#5303: the visit a technician's payment into an invoice goes with (app.tech_can_record_payment)", () => {
+  const v = (id: string, step: string, more: object = {}) => ({ id, jobId: "a", techId: "me", step, start: `2026-11-1${id}T10:00:00Z`, ...more });
+  const db = (...visits: object[]) => ({ me: "me", visits, jobs: [{ id: "a", customerId: "c" }] }) as never;
+  const of = (...visits: object[]) => techPayVisit(db(...visits), inv("a", "final", 100, 0))?.id;
+  it("his own, on site or done; the newest of several", () => {
+    for (const step of ["on_site", "working", "signed", "paid", "done"]) expect(of(v("1", step))).toBe("1");
+    expect(of(v("1", "done"), v("3", "on_site"), v("2", "done"), v("4", "scheduled"))).toBe("3");
+  });
+  it("none: not started, another's visit, another job, a recurring invoice", () => {
+    expect(of(v("1", "scheduled"), v("2", "en_route"))).toBeUndefined();
+    expect(of(v("1", "on_site", { techId: "other" }), v("2", "on_site", { jobId: "b" }))).toBeUndefined();
+    expect(techPayVisit(db(v("1", "on_site")), { jobId: "a", kind: "recurring", customerId: "c" })).toBeUndefined();
+    // the server compares the payment's client with the job's
+    expect(techPayVisit(db(v("1", "on_site")), { jobId: "a", kind: "final", customerId: "other" })).toBeUndefined();
+  });
+  it("the way to it: his nearest visit of the job still ahead", () => {
+    expect(techNextVisit(db(v("3", "scheduled"), v("2", "en_route"), v("1", "done")), { jobId: "a" })?.id).toBe("2");
+    expect(techNextVisit(db(v("1", "scheduled", { techId: "other" })), { jobId: "a" })).toBeUndefined();
   });
 });
