@@ -1,7 +1,10 @@
 /**
  * e2e 522 — what «⌄» of a folded header opens has its OWN surface (#2350 follow-up): the related block lies on a card, not bare over
- * the veil and the page text under it. The «⌄» of the estimate and of the lead is a sheet (#5105). By testID (rule 19).
+ * the veil and the page text under it. The «⌄» of the estimate and of the lead is a sheet (#5105); the panel under the folded row
+ * (`hdr-panel`) is still the Gutters measurement's («what changed since the estimate»). By testID (rule 19).
  */
+const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters } = require("../gutters.cjs");
+const KEY = "octo.db.v5";
 exports.run = async (h) => {
   const p = h.page;
   // the folded bar is the phone's (820/1280 keep the pinned address bar and the in-flow panel)
@@ -57,4 +60,58 @@ exports.run = async (h) => {
   await p.getByTestId("lead-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   await openFolded();
   await checkSheet("lead-header-details", "the lead's sheet", "lead-sheet");
+
+  // a Gutters measurement whose estimate an older engine counted differently (as 293): its «⌄» is the panel under the folded row
+  await h.go("/today");
+  const free = freeLead(await h.db());
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
+  await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
+  await h.go(`/lead/${free.id}`);
+  await p.getByTestId("module-gutters-measure").locator("visible=true").getByRole("button").click();
+  const surface = p.getByTestId("draw-surface").locator("visible=true").first();
+  await surface.waitFor({ timeout: 8000 });
+  const b = await surface.boundingBox();
+  const y = b.y + b.height * 0.4;
+  await p.mouse.move(b.x + b.width * 0.25, y);
+  await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + b.width * (0.25 + (0.45 * i) / 12), y);
+  await p.mouse.up();
+  await skipLength(p);
+  await savedOnce(p);
+  await p.waitForFunction(() => !!new URL(location.href).searchParams.get("m"), null, { timeout: 8000 });
+  const mid = new URL(p.url()).searchParams.get("m");
+  await openView(p);
+  const eid = await autoEstimateOf(p, mid);
+  await p.waitForFunction(([k, m]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || []).some((x) => x.id === m && x.status === "ready"), [KEY, mid], { timeout: 8000 });
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  let first = true;
+  for (const o of st.db.estimates.find((x) => x.id === eid).doc.options)
+    for (const l of o.lines)
+      if (l.source && l.source.module === "gutters") {
+        l.source.engineVersion = "0.0.1";
+        if (first) { l.source.qty = String(Number(l.source.qty) + 1); l.quantity = l.source.qty; first = false; }
+      }
+  await h.seed(KEY, st);
+  await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);
+  await p.getByTestId("view-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await openFolded();
+  const panel = p.getByTestId("hdr-panel").locator("visible=true").first();
+  await panel.waitFor({ timeout: 8000 });
+  await p.getByTestId("view-engine-changed").locator("visible=true").first().waitFor({ timeout: 5000 });
+  // the panel's card: the first painted box inside it that spans its width
+  const card = await panel.evaluate((root) => {
+    const wide = root.getBoundingClientRect().width;
+    for (const n of root.querySelectorAll("div")) {
+      const c = getComputedStyle(n).backgroundColor;
+      if (c !== "rgba(0, 0, 0, 0)" && n.getBoundingClientRect().width >= wide * 0.9) return c;
+    }
+    return "transparent";
+  });
+  opaque(card, "the measurement's panel");
+  await h.shot("panel");
+  // a tap on the veil shuts it
+  const pb = await panel.boundingBox();
+  await p.mouse.click(200, Math.min(pb.y + pb.height + 24, 700)); // under the panel, over the bottom bar (#4692)
+  await panel.waitFor({ state: "hidden", timeout: 5000 });
 };
