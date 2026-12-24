@@ -914,6 +914,8 @@ export const en: Dict = {
   "estSend.slow": "The server did not answer. Close «Send» and open it again.",
   "estSend.server": "The link is not ready. Close «Send» and open it again.",
   "estSend.stuck": "The estimate has unsent changes — open «Queue» and try again.",
+  "estSend.client_changed": "The estimate's client was changed. Close and open “Send” again.",
+  "estSend.sentToOther": "The estimate's client was changed, so it was not sent. Tell the person who got the message.",
   "estSend.portalNotReady": "This link was not found or is not ready yet. If it was just sent, refresh the page; otherwise ask the company to send a new one.",
   "estSend.portalRetry": "Refresh",
   "portal.preview": "This is what the client sees by the link",
@@ -5568,6 +5570,9 @@ export const en: Dict = {
   "pay.online.err.busy": "Too many tries. Please try again in {n} min.",
   // spec 35 §4д п.10 («Деньги и отчёты» №7)
   "est.rej.signatureLost": "The client's signature was not saved on the server",
+  "est.rej.notSent": "The estimate is not sent",
+  "est.rej.countersignLost": "The company's signature was not saved on the server",
+  "est.rej.clientChanged.why": "The estimate's client was changed while it waited for a connection. Open it and check whose it is.",
   "est.rej.choice.open": "Make a copy…",
   "est.rej.choice.title": "The client signed the estimate {date} — before your edits",
   "est.rej.choice.titleNoDate": "The client signed the estimate before your edits",

@@ -38,6 +38,8 @@ export const REJECT_REASONS = {
   // #795 (migration 20261118130000, save_estimate_version 9 arguments): another phone saved or sent the estimate first — the
   // edits are kept on the card for «Сделать копию»; the server's hint is row_version_conflict (rejectedOf names it so)
   estimate_changed_meanwhile: "est.rej.changedMeanwhileWhy",
+  // #5243 (migration 20261226160000): the estimate was given to another client while the send, the signature or the deposit waited
+  estimate_client_changed: "est.rej.clientChanged.why",
   // #5152: any other refusal of an estimate's save (its client or address is not on the server: the lead's link was refused first) —
   // what was typed is kept on the card. Our own name, no server hint
   estimate_not_saved: "est.rej.notSaved.why",
@@ -166,6 +168,12 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
+  // #5243: said by what was not done; a deposit — with its sum: the money is in the hand
+  if (reason === "estimate_client_changed") {
+    if (op.k === "estimate.deposit") return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents, reason };
+    if (op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve" || op.k === "estimate.countersign")
+      return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: op.k === "estimate.send" ? "est.rej.notSent" : op.k === "estimate.countersign" ? "est.rej.countersignLost" : "est.rej.signatureLost", reason };
+  }
   // #2474: the client signed while the phone's edit waited — the signature stays, the card says the edit was not saved
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
   // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»

@@ -28,7 +28,7 @@ import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "
 import { companyToday } from "@/features/zone";
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
-import { canServe } from "@/features/clients";
+import { canServe, sameClient } from "@/features/clients";
 import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { estimateLanguage, peopleOf } from "@/data/people";
@@ -839,12 +839,14 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
           </View>
         ) : (
           <I18nOverride lang={clientLang}>
+            {/* #5243: another client meanwhile — the name and the stroke of the first one go */}
             <SignBlock
+              key={e.customerId}
               defaultName={customer?.name ?? ""}
               onActive={onActive}
               onSign={(name, svg) => {
                 haptics.success();
-                const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" });
+                const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" }, e.customerId);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
             />
@@ -861,6 +863,9 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
  */
 function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const store = useStore();
+  // the store as it is when the SMS / mail window has closed, not as it was at the press
+  const live = useRef(store);
+  live.current = store;
   const { t } = useI18n();
   const toast = useToast();
   const customer = store.db.customers.find((c) => c.id === e.customerId);
@@ -872,20 +877,23 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const notes = estimateNotes(store.db, e);
   const issues = linesOrNotes(check, notes, force);
   /** may it go at all — «do not service» sends nothing (the toast says why), notes hold it until «Всё равно»; its token and link */
-  const ready = (): { token: string; url: string; resave?: EstimateDoc } | null => {
+  const ready = (): { token: string; url: string; seen: string; resave?: EstimateDoc } | null => {
     const pre = beforeSend(store.db, e, { force });
     if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint")), null) : null;
     if (notes.length && !force) return null;
     // a revoked link is replaced by a new token — the same one in the message and in the store's send (store.sendEstimate)
     // #4828: the link the server made when the sheet opened (publish_estimate_link) — never one the server has not seen
     const token = liveToken ?? (!e.linkRevokedAt && e.token ? e.token : newToken());
-    return { token, url: clientLink(token), ...(pre.resave ? { resave: pre.resave } : {}) };
+    return { token, url: clientLink(token), seen: e.customerId, ...(pre.resave ? { resave: pre.resave } : {}) };
   };
   /** the store's send — into the queue at once (rule 6), its undo (rule 5); a taxed draft of a client who became «Без налога» is
    *  re-saved first (04 §12) */
-  const commit = (r: { token: string; resave?: EstimateDoc }): GuardedUndo => {
+  const commit = (r: { token: string; seen: string; resave?: EstimateDoc }): GuardedUndo | null => {
+    // #5243: while the SMS / mail window stood open the estimate may have got another client: neither saved back to the first one nor sent
+    const now = live.current.db.estimates.find((x) => x.id === e.id)?.customerId;
+    if (!sameClient(live.current.db, r.seen, now)) return null;
     if (r.resave) store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: r.resave, leadId: e.leadId });
-    return store.sendEstimate(e.id, r.token);
+    return live.current.sendEstimate(e.id, r.token, r.seen);
   };
   /** what goes to the client once the send is final: the SMS / mail with the link, or the link copied */
   const deliver = async (how: "sms" | "email" | "copy", url: string): Promise<boolean> => {
@@ -905,6 +913,10 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
     // estimate, so a copied link must be live); a window that did not open sends nothing
     const q = await deliverThenMark(ready, (r) => deliver(how, r.url), (r) => ({ undo: commit(r), url: r.url }));
     if (!q) return false;
+    if (!q.undo) {
+      toast.show(t("estSend.sentToOther"));
+      return false;
+    }
     // #2802: a sent estimate sent again by SMS / email is «Напомнить» — logged in the client's feed; «Без ответа» counts from it
     if (e.status === "sent" && how !== "copy") store.remindEstimate(e.id, how);
     // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)
@@ -920,7 +932,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
  * once (MAP §13 п.1: no countdown, the press is the confirmation) and the sheet goes; the send's own toast carries «Вернуть» for a
  * draft (rule 5), so the rows carry no `done` of their own.
  */
-type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server";
+type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed";
 
 function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
   const store = useStore();
@@ -928,17 +940,23 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   const [force, setForce] = useState(false);
   // #4828: the client's link is made LIVE on the server when the sheet opens; the ways to send wait for it (no dead link goes out)
   const needsPublish = e.status === "draft" || !!e.linkRevokedAt || !e.token;
-  const [link, setLink] = useState<{ state: "making" | "ready" | PublishFail; token?: string }>({ state: needsPublish && store.mode === "cloud" ? "making" : "ready", ...(needsPublish ? {} : { token: e.token }) });
+  const [link, setLink] = useState<{ state: "making" | "ready" | PublishFail; token?: string; of?: string }>({ of: e.customerId, state: needsPublish && store.mode === "cloud" ? "making" : "ready", ...(needsPublish ? {} : { token: e.token }) });
   useEffect(() => {
     if (!visible || !needsPublish) return;
     let live = true;
-    setLink({ state: "making" });
-    void store.publishEstimateLink(e.id).then((r) => live && setLink(r.ok ? { state: "ready", token: r.token } : { state: r.reason }));
+    const of = e.customerId;
+    setLink({ state: "making", of });
+    void store.publishEstimateLink(e.id, of).then((r) => {
+      if (!live) return;
+      setLink(r.ok ? { state: "ready", token: r.token, of } : { state: r.reason, of });
+      // #5243: another client on the server — read him, the sheet then makes his link
+      if (!r.ok && r.reason === "client_changed") void store.refresh();
+    });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, e.id, store.online]);
+  }, [visible, e.id, e.customerId, store.online]);
   const { customer, notes, issues, go: send } = useSendGo(e, force, link.state === "ready" ? link.token : undefined);
   const close = () => {
     setForce(false);
@@ -1169,10 +1187,11 @@ function LegacyBody({ e }: { e: Estimate }) {
             <View testID="est-sign-on-site">
               <StackBackGestureOff />
               <SignaturePad
+                key={e.customerId}
                 consent="est.signConsent"
                 onConfirm={(path) => {
                   haptics.success();
-                  toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path));
+                  toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
                 }}
               />
             </View>

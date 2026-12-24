@@ -83,7 +83,7 @@ export function leadMoveNext(d: DB, leadId: ID, plan: LeadMovePlan, ids: { activ
     customers,
     properties: plan.property ? [...d.properties, plan.property] : d.properties,
     leads: d.leads.map((x) => (x.id === l.id ? { ...x, customerId, propertyId, lastActivityAt: ids.at } : x)),
-    estimates: customerId && propertyId && d.estimates.some((e) => e.leadId === l.id) ? d.estimates.map((e) => (e.leadId === l.id ? { ...e, customerId, propertyId } : e)) : d.estimates,
+    estimates: customerId && propertyId && d.estimates.some((e) => e.leadId === l.id) ? d.estimates.map((e) => (e.leadId === l.id ? { ...e, customerId, propertyId, token: undefined } : e)) : d.estimates,
     // «the client is told» was about the first one
     visits: propertyId && d.visits.some((v) => v.leadId === l.id && !v.jobId)
       ? d.visits.map((v) => (v.leadId === l.id && !v.jobId ? { ...v, propertyId, ...(v.closed ? {} : { customerNotifiedAt: undefined }) } : v)) : d.visits,
