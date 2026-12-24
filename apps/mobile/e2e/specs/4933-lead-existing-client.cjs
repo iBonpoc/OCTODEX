@@ -46,12 +46,32 @@ exports.run = async (h) => {
   await box("field-name").fill(client.name);
   await tid("new-lead-dups").getByText("Лид привяжется к этому клиенту").waitFor({ timeout: 5000 });
   await h.shot("form-link");
-  // his card and back: what was typed stays
+  // it stands right under «Кто» and is seen whole over the pinned button without scrolling (the founder 23.12: «отображалось понятно»)
+  const dups = await tid("new-lead-dups").boundingBox();
+  const who = await tid("new-lead-fields").boundingBox();
+  const address = await tid("new-lead-address").boundingBox();
+  const bar = await tid("lead-save-bar").boundingBox();
+  h.expect(dups.y >= who.y + who.height && dups.y + dups.height <= address.y, "the block is between «Кто» and the address");
+  h.expect(dups.y > 0 && dups.y + dups.height <= bar.y, `the block is over the pinned button (${Math.round(dups.y + dups.height)} ≤ ${Math.round(bar.y)})`);
+  // his card and back: EVERY field typed is there, and so is the block («можно было вернуться к этому всему»)
+  await typedIn("Улица, дом, офис").fill("77 Return Way");
+  await typedIn("Pasadena").fill("Glendale");
+  await typedIn("91103").fill("91201");
+  await tid("new-lead-request").locator("textarea, input").last().fill("leaks at the corner");
+  const formNow = () => p.evaluate(() => ["new-lead-fields", "new-lead-address", "new-lead-request"].flatMap((id) => {
+    const el = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent !== null);
+    return el ? [...el.querySelectorAll("input, textarea")].map((i) => i.value) : ["no " + id];
+  }));
+  const typedAll = await formNow();
+  h.expect(["77 Return Way", "Glendale", "91201", "leaks at the corner", client.name].every((v) => typedAll.includes(v)), `the form is filled (${typedAll})`);
   await row.click();
   await p.waitForURL(new RegExp(`/client/${client.id}`), { timeout: 8000 });
   await p.goBack();
   await tid("new-lead-dups").waitFor({ timeout: 8000 });
-  h.expect((await box("field-name").inputValue()) === client.name, "back from his card: the form is as it was");
+  h.expect(JSON.stringify(await formNow()) === JSON.stringify(typedAll), `back from his card: every field is as it was (${await formNow()})`);
+  await typedIn("Улица, дом, офис").fill("");
+  await typedIn("Pasadena").fill("");
+  await typedIn("91103").fill("");
   await p.getByPlaceholder("Имя", { exact: true }).last().fill("Repeat Caller"); // i18n-old: ok — a typed name
   await tid("new-lead-source").getByRole("button").first().click();
   const pick = h.sheet().getByRole("button").nth(1);

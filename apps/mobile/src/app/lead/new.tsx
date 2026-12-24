@@ -23,7 +23,7 @@ import { EditorScreen } from "@/ui/templates";
 import { moduleDef } from "@/modules/registry";
 
 /**
- * Новый лид — шаблон «Редактор» (DS §12.11, LAYOUT-RULES §3): the fields in two groups «Кто · Что нужно», the street and the city
+ * Новый лид — шаблон «Редактор» (DS §12.11, LAYOUT-RULES §3): the fields in three groups «Кто · Адрес работ · Что нужно», the street and the city
  * in a row, ONE step «Сохранить лид» pinned at the bottom (EditorScreen) with what is still missing over it; «назад» with something
  * typed asks «Выйти без сохранения?» (rule 5). Who is there already (phone, email, address, name — #4841) → the rows of the lead's card before saving.
  * New lead in ~10 seconds, during the call: phone (paste), name, address, source, what they need.
@@ -117,23 +117,11 @@ export default function NewLead() {
         <Labeled label={t("co.email")} optional={isOptionalField("lead/new.tsx", "email")}>
           <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
         </Labeled>
-        <Labeled label={t("co.street")}>
-          <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
-        </Labeled>
-        <Labeled label={t("co.city")}>
-          <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
-        </Labeled>
-        {/* #4740 (design review): «Штат · необязательно» did not fit half a row in RU — each its own row (DS §11 п.4, as «Имя», «Фамилия») */}
-        <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
-          <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
-        </Labeled>
-        <Labeled label={t("lead.missing.zip")} optional={isOptionalField("lead/new.tsx", "zip")}>
-          <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
-        </Labeled>
       </FieldGroup>
 
       {found.clients.length || found.leads.length ? (
-        // #4841: the same rows and words as on the lead's card; the lead is still saved (04 §4), the answer is given on its card
+        // #4841: right under «Кто», so it is seen while the call goes on (the founder 23.12), not under the address behind the pinned button.
+        // The same rows and words as on the lead's card; the lead is still saved (04 §4), the answer is given on its card
         <ListGroup title={t(found.asks ? "leadMatch.title" : "proto.leads.dups")} note={reason ? `${whyText(reason, undefined, t)} ${t("lead.newAsk")}` : undefined} testID="new-lead-dups">
           {found.clients.map((f) => {
             const c = f.customer;
@@ -164,6 +152,22 @@ export default function NewLead() {
           ))}
         </ListGroup>
       ) : null}
+
+      <FieldGroup block title={t("lead.sec.address")} testID="new-lead-address">
+        <Labeled label={t("co.street")}>
+          <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
+        </Labeled>
+        <Labeled label={t("co.city")}>
+          <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
+        </Labeled>
+        {/* #4740 (design review): «Штат · необязательно» did not fit half a row in RU — each its own row (DS §11 п.4, as «Имя», «Фамилия») */}
+        <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
+          <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
+        </Labeled>
+        <Labeled label={t("lead.missing.zip")} optional={isOptionalField("lead/new.tsx", "zip")}>
+          <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
+        </Labeled>
+      </FieldGroup>
 
       <FieldGroup block title={t("lead.sec.request")} testID="new-lead-request">
         <SourceField value={sourceId} onChange={setSourceId} optional={isOptionalField("lead/new.tsx", "source")} testID="new-lead-source" />
