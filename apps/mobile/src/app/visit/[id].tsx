@@ -518,6 +518,7 @@ export default function VisitScreen() {
           : undefined;
   const cardBar = footerOn ? (
     <CardBar
+      hintLines={2}
       testID="visit-bar"
       hint={hint}
       side={cardSide({
