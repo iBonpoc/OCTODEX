@@ -1,10 +1,10 @@
 /**
  * e2e 4961 (#4918 PR В) — the client's page of a change order /p/<link>: «What the job total is made of» (CA B&P §7159), the demo, by
  * testID, every view, in the CLIENT's language (rule 7):
- * - sent (#2 after the approved #1 of j4): the estimate, #1 +$180.00, this one +$90.00, «New job total, if approved» = the job's
+ * - sent (#2 after the approved #1 of j4): the estimate, #1 +$180.00, this one +$90.00, «New price, if approved» = the job's
  *   sum + $90.00; $200.00 of the final paid: «Paid $200.00», «Left to pay, if approved $…»; «If approved, the difference is
  *   paid: a separate invoice» (the final is being paid — Ф4);
- * - approved (#1): «New job total» (no «if»), «Left to pay $…», «How the difference is paid: with the final invoice INV-…».
+ * - approved (#1): «New price» (no «if»), «Left to pay $…», «How the difference is paid: with the final invoice INV-…».
  */
 const KEY = "octo.db.v5";
 const cents = (s) => Math.round(Number(String(s).replace(/[^\d.]/g, "")) * 100);
@@ -34,7 +34,7 @@ exports.run = async (h) => {
   await tid("cop-job-total").waitFor({ timeout: 8000 });
   h.expect((await valueOf("cop-job-total-co-CO-0001")) === "+$180.00" && (await valueOf("cop-job-total-this")) === "+$90.00", "the approved #1 before it, then this one");
   h.expect(cents(await valueOf("cop-job-total-total")) === jobSum + 9000, `the new total, if approved = the job's sum + $90.00 (${await valueOf("cop-job-total-total")})`);
-  h.expect(/if approved/i.test(await tid("cop-job-total-total").innerText()), "waiting: «New job total, if approved»");
+  h.expect(/if approved/i.test(await tid("cop-job-total-total").innerText()), "waiting: «New price, if approved»");
   const pay = await tid("cop-job-pay").innerText();
   h.expect(/Paid\s+\$200\.00/.test(pay) && new RegExp(`Left to pay, if approved\\s+\\$${((jobSum + 9000 - 20000) / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`).test(pay), `waiting: «Paid $200.00», «Left to pay, if approved $…» (${pay})`);
   // the final is being paid already: the yes makes a separate invoice (spec 82 §14.3 Ф4)

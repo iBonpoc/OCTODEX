@@ -3,7 +3,7 @@
  * - none yet, the office may write: one quiet button «＋ Изменить заказ» on «Обзор» opens the same sheet as «＋ → Изменить заказ»;
  * - several: a row each, its own frame (rule 12), the declined one last and without a sum; the office sees up to 3 and
  *   «Все изменения заказа · N» → «Сметы»; by the title the sum of the APPROVED ones with its sign (+$450 + $90 = «+$540»);
- *   «Черновик: 1 · Отправлено, ждут ответа: 1» apart; a row opens the change order's card;
+ *   «Черновик: 1 · Отправлено, ждёт ответа: 1» apart; a row opens the change order's card;
  * - the job's «Новая цена» is said once — in «Сейчас», never in the section;
  * - the tech: the same rows (he finds his own — «Сметы» is hidden from him), no «$» anywhere in the section;
  * - a completed job (j4, the demo's approved change order): the row is there and the button to add too (#3868, decision #3860);

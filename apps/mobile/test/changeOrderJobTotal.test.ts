@@ -34,7 +34,7 @@ describe("unit:changeOrderJobTotal", () => {
     expect(v.rows[1]).toMatchObject({ name: "Это изменение №1", label: "Это изменение №1 · CO-0001" });
     // the card: no number under «this one» — the header says it
     expect(v.rows[1]!.number).toBeUndefined();
-    expect(v.rows[2]!.name).toBe("Новая сумма работы");
+    expect(v.rows[2]!.name).toBe("Новая цена");
     expect(v.pay).toEqual({ paidCents: 0, creditCents: 0, leftCents: job.amountCents, creditDueCents: 0, earlierCredit: false, next: false });
     expect(v.pending).toBe(false);
   });
@@ -43,8 +43,8 @@ describe("unit:changeOrderJobTotal", () => {
     const office = changeOrderJobTotal(db, draft, ru, "office")!;
     expect(office.rows.map((r) => [r.kind, r.cents])).toEqual([["base", job.amountCents - 18000], ["co", 18000], ["this", 9000], ["total", job.amountCents + 9000]]);
     expect(office.rows[1]).toMatchObject({ id: "co-demo-1", name: "Изменение заказа №1", number: "CO-0001" });
-    expect(office.rows[3]!.name).toBe("Новая сумма работы, если согласуют");
-    expect(changeOrderJobTotal(db, draft, ru)!.rows[3]!.name).toBe("Новая сумма работы, если согласуете");
+    expect(office.rows[3]!.name).toBe("Новая цена, если согласуют");
+    expect(changeOrderJobTotal(db, draft, ru)!.rows[3]!.name).toBe("Новая цена, если согласуете");
     expect(office.pending).toBe(true);
     // the same money for both readers
     expect(changeOrderJobTotal(db, draft, en, "office")!.rows.map((r) => r.cents)).toEqual(office.rows.map((r) => r.cents));
@@ -84,7 +84,7 @@ describe("unit:changeOrderJobTotal", () => {
     const pay = (earlierCredit: boolean) => ({ earlierCredit });
     expect(ru(creditDueKey({ pending: false, pay: pay(false) }, "office"))).toBe("Клиенту причитается");
     expect(ru(creditDueKey({ pending: true, pay: pay(false) }, "client"))).toBe("Вам будет причитаться, если согласуете");
-    expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Причитается за это изменение, если согласуют");
+    expect(ru(creditDueKey({ pending: true, pay: pay(true) }, "office"))).toBe("Клиенту за изменение, если согласуют");
     expect(ru(creditDueKey({ pending: false, pay: pay(true) }, "client"))).toBe("Вам причитается за это изменение");
   });
 });

@@ -12,7 +12,7 @@
  *   order goes «Отправлено» (not into the job's sum), its card opens (its «⋯ → Скопировать ссылку» — 3197); «Вернуть» takes back the
  *   send and the change order together; the tech has no such way (the client's page shows the sums).
  * - С18 (#3868, spec 82 §14.2 Р4, Р6; решение #3860): a completed job takes change orders («＋ → Изменить заказ» is there); «Да,
- *   выполнена» on a job with a draft change order asks «Завершить работу без изменений заказа?» (not agreed: 1) — «Открыть» opens the draft, «Завершить
+ *   выполнена» on a job with a draft change order asks «Завершить, не согласовав изменения заказа?» (not agreed: 1) — «Открыть» opens the draft, «Завершить
  *   всё равно» completes the job, the draft stays a draft.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
@@ -175,7 +175,7 @@ exports.run = async (h) => {
   await tid("job-next-close").waitFor({ timeout: 8000 });
   await tid("job-next-close").click();
   await tid("job-done-co-ask").waitFor({ timeout: 4000 });
-  h.expect(/Завершить работу без изменений заказа\?[\s\S]*Не согласованы изменения заказа: 1/.test(await tid("job-done-co-ask").innerText()), "С18: «Завершить работу без изменений заказа?» · «Не согласованы изменения заказа: 1»");
+  h.expect(/Завершить, не согласовав изменения заказа\?[\s\S]*Не согласованы изменения заказа: 1/.test(await tid("job-done-co-ask").innerText()), "С18: «Завершить, не согласовав изменения заказа?» · «Не согласованы изменения заказа: 1»");
   await h.shot("done-unagreed");
   await tid("job-done-co-open").click();
   h.expect(await waited(p.waitForURL(/\/change-order\/co-e2e3196/, { timeout: 5000 })), "С18: «Открыть» opens the draft");

@@ -185,12 +185,12 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     expect(t.total).toBe(base + 10000 - 5000 + 47250);
     expect(sumCents([...t.before.map((p) => p.cents), t.cents])).toBe(t.total);
     const h = changeOrderHtml(db, wait, companyForPortal(db, "Acme"), { lang: "en" });
-    expect(h).toContain("New job total, if approved");
+    expect(h).toContain("New price, if approved");
     const no: ChangeOrder = { ...co, status: "declined" };
     expect(changeOrderTotal(db, no)).toBeNull();
-    expect(changeOrderHtml(db, no, companyForPortal(db, "Acme"), { lang: "en" })).not.toContain("New job total");
+    expect(changeOrderHtml(db, no, companyForPortal(db, "Acme"), { lang: "en" })).not.toContain("New price");
   });
-  it("the paper: the parts, «New job total», paid and left to pay — in the client's language, no «contract» word", () => {
+  it("the paper: the parts, «New price», paid and left to pay — in the client's language, no «contract» word", () => {
     const { db, co, base } = three();
     const inv = { id: "i1", customerId: db.jobs.find((j) => j.id === co.jobId)!.customerId!, jobId: co.jobId, kind: "final", number: "INV-0009", totalCents: 100000, paidCents: 60000, dueDate: "2026-12-30" } as DB["invoices"][number];
     db.invoices = [inv];
@@ -200,13 +200,13 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     expect(h).toContain("<h2>What the job total is made of</h2>");
     expect(h).toContain("Change order #1 · CO-0001");
     expect(h).toContain("+$100.00");
-    expect(h).toContain(`<dt class="g">New job total</dt><dd class="g">${fmtUsd(total)}</dd>`);
+    expect(h).toContain(`<dt class="g">New price</dt><dd class="g">${fmtUsd(total)}</dd>`);
     // #1 is older (a later #3 is approved): the total is as of its approval — no payments line beside it
     expect(h).not.toContain("Paid so far");
     expect(h).not.toContain("CO-0003");
     expect(h).not.toMatch(/contract/i);
     const ru = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "ru" });
-    expect(ru).toContain("Новая сумма работы");
+    expect(ru).toContain("Новая цена");
     expect(ru).not.toMatch(/договор/i);
   });
   it("the latest one: paid (money only — a credit applied is not paid) and left to pay; no payments — left to pay the whole", () => {
@@ -253,7 +253,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
   });
   it("Spanish: the block in the client's language", () => {
     const { db, co } = three();
-    expect(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "es" })).toContain("Nuevo total del trabajo");
+    expect(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "es" })).toContain("Precio nuevo");
   });
 });
 
