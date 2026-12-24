@@ -193,6 +193,9 @@ export function WindowsSection() {
       <Card>
         <View testID="showcase-sheet-leave">
           <T v="caption" tone="mut">
+            {t("ds.sheet.enter", { a: String(motion.alertScale).replace(".", t("ds.decimal")), m: String(motion.menuScale).replace(".", t("ds.decimal")) })}
+          </T>
+          <T v="caption" tone="mut">
             {t("ds.sheet.leave", { s: String(motion.durBase / 1000).replace(".", t("ds.decimal")) })}
           </T>
         </View>

@@ -3,23 +3,33 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { motion } from "@octo/design-tokens";
-import { enterOpacity, enterShift, sheetEntrance } from "../src/ui/sheetEnter";
+import { enterOpacity, enterScale, enterShift, sheetEntrance } from "../src/ui/sheetEnter";
 
 const src = (f: string) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
 
 describe("unit:sheetEnter — the sheet's way in", () => {
   it("durSlow on easeOut; reduced motion — durFast, and the system setting must not skip it", () => {
-    expect(sheetEntrance(false)).toEqual({ duration: motion.durSlow, curve: motion.easeOut, always: false });
-    expect(sheetEntrance(true)).toEqual({ duration: motion.durFast, curve: motion.easeOut, always: true });
+    expect(sheetEntrance(false, false)).toEqual({ duration: motion.durSlow, curve: motion.easeOut, always: false });
+    expect(sheetEntrance(true, false)).toEqual({ duration: motion.durFast, curve: motion.easeOut, always: true });
   });
   it("the phone sheet comes from its own height, not from the window's", () => {
     expect(enterShift(1, 146, 844, false, false)).toBe(146);
     expect(enterShift(0.5, 146, 844, false, false)).toBe(73);
     expect(enterShift(0, 146, 844, false, false)).toBe(0);
   });
-  it("the centred window starts just under the window's bottom edge", () => {
-    // centred: its top is at (900 − 300) / 2 = 300; shifted by 600 — exactly at 900
-    expect(enterShift(1, 300, 900, true, false)).toBe(600);
+  it("from 820 the centred window does not ride in from below: it dissolves in at its place and shrinks from `alertScale`", () => {
+    for (const e of [1, 0.5, 0]) {
+      expect(enterShift(e, 300, 900, true, false)).toBe(0);
+      expect(enterOpacity(e, false, true)).toBe(1 - e);
+    }
+    expect(enterScale(1, true, false)).toBe(motion.alertScale);
+    expect(enterScale(0, true, false)).toBe(1);
+    expect(sheetEntrance(false, true)).toEqual({ duration: motion.durBase, curve: motion.easeOut, always: false });
+  });
+  it("the phone sheet never scales; reduced motion — no scale on any width", () => {
+    expect(enterScale(1, false, false)).toBe(1);
+    expect(enterScale(1, true, true)).toBe(1);
+    expect(sheetEntrance(true, true)).toEqual({ duration: motion.durFast, curve: motion.easeOut, always: true });
   });
   it("not measured yet: nothing is drawn (no flash at its place); on the way — whole", () => {
     expect(enterOpacity(1, false)).toBe(0);
@@ -37,6 +47,7 @@ describe("unit:sheetEnter — the sheet's way in", () => {
     const s = src("ui/overlays.tsx");
     expect(s).not.toMatch(/SlideInDown/);
     expect(s).toMatch(/enterShift\(enter\.value, sheetH\.value, winH, wide, reduce\)/);
+    expect(s).toMatch(/scale: enterScale\(enter\.value, wide, reduce\)/);
   });
 });
 
