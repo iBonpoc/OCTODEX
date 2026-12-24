@@ -5533,6 +5533,7 @@ export const ru = {
   "intake.set.accept": "Принять — сделать лидом",
   "intake.set.reject": "Отклонить",
   "tl.intake": "Повторная заявка (не подтверждено)",
+  "tl.intakeOther": "Повторная заявка на другой адрес (не подтверждено)",
   // «Шаблоны чек-листов» CH2b: «Не сделано» in «Требует внимания» (docs/specs/08 §8)
   // step 14 CH3 (чек-листы): the office edits a visit's checklist
   // step 14 CH3b: starter checklist templates of a module
