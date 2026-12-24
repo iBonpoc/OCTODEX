@@ -10,7 +10,7 @@ beforeEach(() => { rpc.mockReset(); from.mockReset(); });
 const move = { k: "lead.move", leadId: "l", moveId: "m", fromCustomerId: "a", toCustomerId: "b", propertyId: "p" } as const;
 
 describe("unit:leadMoveOp", () => {
-  it("to a client, with a new place; to none", async () => {
+  it("С19, С24: to a client, with a new place; to none", async () => {
     rpc.mockResolvedValue({ data: {}, error: null });
     await applyOp({ ...move, newClient: true, newProperty: { address: "1 Main St", city: "Reno", state: "nv" } }, "co", "u");
     await applyOp({ k: "lead.move", leadId: "l", moveId: "m2", fromCustomerId: "a" }, "co", "u");

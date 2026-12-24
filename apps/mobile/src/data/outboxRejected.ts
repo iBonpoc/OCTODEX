@@ -68,6 +68,7 @@ export const REJECT_REASONS = {
   lead_estimate_sent: "leadMove.rej.sent",
   lead_has_job: "leadMove.rej.job",
   lead_visit_started: "leadMove.rej.visit",
+  lead_visit_office: "leadMove.rej.visitOffice",
   lead_estimate_other_client: "leadMove.rej.otherClient",
   lead_estimate_not_yours: "leadMove.rej.notYours",
   lead_unlink_has_work: "leadMove.rej.unlinkWork",

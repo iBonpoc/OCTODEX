@@ -116,7 +116,7 @@ describe("unit:leadMove — why a lead may not go (the server's words, T789)", (
   });
   it.each([
     ["a sent estimate", scene({ estimate: { status: "sent", sentAt: AT } }), "lead_estimate_sent"],
-    ["a draft that went out once", scene({ estimate: { lastSentAt: AT } }), "lead_estimate_sent"],
+    ["С21: a draft that went out once", scene({ estimate: { lastSentAt: AT } }), "lead_estimate_sent"],
     ["the tech is on his way", scene({ visit: { step: "en_route" } }), "lead_visit_started"],
     ["a visit of a job", scene({ visit: { jobId: "J" } }), "lead_has_job"],
     ["a won lead", scene({ lead: { status: "won" } }), "lead_is_won"],
@@ -129,7 +129,7 @@ describe("unit:leadMove — why a lead may not go (the server's words, T789)", (
     expect(block(scene(), null)).toBe("lead_unlink_has_work");
     expect(block(none(scene()), null)).toBeNull();
   });
-  it("the client made from this lead is merged, not left empty — an older one with the same number is not «made here»", () => {
+  it("С23: the client made from this lead is merged, not left empty — an older one with the same number is not «made here»", () => {
     const his = { phone: "+13235550009", people: [{ id: "k", name: "Renamed", role: "main", phones: [{ number: "(323) 555-0009", label: "mobile" }], emails: [] }] };
     expect(block(scene({ a: { ...his, createdAt: "2026-12-02T00:00:00.000Z" } }), { customerId: "B" })).toBe("lead_client_made_here");
     expect(block(scene({ a: his }), { customerId: "B" })).toBeNull();
@@ -137,7 +137,7 @@ describe("unit:leadMove — why a lead may not go (the server's words, T789)", (
 });
 
 describe("unit:leadMove — what the phone writes at once", () => {
-  it("the lead, the draft and the visit are at B's place; «the client is told» is off; A keeps nothing of the request's language", () => {
+  it("С19: the lead, the draft and the visit are at B's place; «the client is told» is off; A keeps nothing of the request's language", () => {
     const d = scene({ lead: { language: "es" }, a: { people: [{ id: "A-m", name: "T A", role: "main", phones: [], emails: [], language: "es", languageSource: "request", languageSourceAt: AT }] }, b: { status: "archived", statusReason: "x" } });
     const n = leadMoveNext(d, "L", { customerId: "B", propertyId: "Bp" }, { activityId: "act", at: AT });
     expect(n.leads[0]).toMatchObject({ customerId: "B", propertyId: "Bp" });
@@ -182,7 +182,7 @@ describe("unit:leadMove — the store: one action, one «Вернуть», one o
     expect(d().leads.find((x) => x.id === lead.id)!.customerId).toBe(a.id);
     expect({ places: d().properties.length, clients: d().customers.length }).toEqual(before);
   });
-  it("to a new client: he is made from the lead; without a client: none is left; the same client, a lead without one — nothing", async () => {
+  it("С24: to a new client: he is made from the lead; without a client: none is left; the same client, a lead without one — nothing", async () => {
     const r = await demo();
     const { d, lead, a, b } = await linked(r);
     expect(call(r, "moveLeadClient", lead.id, { customerId: a.id })).toBe(NO_UNDO);
@@ -200,6 +200,20 @@ describe("unit:leadMove — the store: one action, one «Вернуть», one o
   });
 });
 
+describe("unit:leadMove — С23 in the store", () => {
+  it("the client an estimate has just made from the lead is not left empty: refused, as on the server", async () => {
+    const r = await demo();
+    const lead = valueOf(r).db.leads.find((l) => !l.customerId && l.status !== "won" && l.phone)!;
+    call(r, "leadEstimateTarget", lead.id, undefined, { not: valueOf(r).db.customers.map((c) => c.id) });
+    await settle();
+    const l = valueOf(r).db.leads.find((x) => x.id === lead.id)!;
+    expect(l.customerId).toBeTruthy();
+    const other = valueOf(r).db.customers.find((c) => c.id !== l.customerId && !c.mergedIntoId)!;
+    expect(leadMoveBlock(valueOf(r).db, l, { customerId: other.id })).toBe("lead_client_made_here");
+    expect(call(r, "moveLeadClient", lead.id, { customerId: other.id })).toBe(NO_UNDO);
+  });
+});
+
 describe("unit:leadMove — the queue", () => {
   const op = { k: "lead.move", leadId: "L", moveId: "m", fromCustomerId: "A", toCustomerId: "N", propertyId: "Np", newProperty: { address: "1 St", city: "Reno" }, newClient: true } as const;
   const [N, Np] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
@@ -207,7 +221,7 @@ describe("unit:leadMove — the queue", () => {
     expect([...createdOf({ id: "x", op: { ...op, toCustomerId: N, propertyId: Np }, at: AT, tries: 0 } as never)]).toEqual([N, Np]);
     expect([...createdOf({ id: "x", op: { k: "lead.move", leadId: "L", moveId: "m", fromCustomerId: "A", toCustomerId: N, propertyId: Np }, at: AT, tries: 0 } as never)]).toEqual([]);
   });
-  it("a refusal is a card on the lead with the reason; an old edit of the draft keeps what was typed", () => {
+  it("С22: a refusal is a card on the lead with the reason; an old edit of the draft keeps what was typed", () => {
     const item = (o: unknown) => ({ id: "ob", op: o, at: AT, tries: 1 }) as never;
     expect(rejectedOf(item(op), "x", 0, null, "lead_estimate_sent")).toMatchObject({ what: "change", href: "/lead/L", labelKey: "leadMove.rej.title", reason: "lead_estimate_sent" });
     expect(rejectedOf(item({ k: "lead.book", leadId: "L" }), "x", 0, null, "lead_client_changed")).toMatchObject({ href: "/lead/L", reason: "lead_client_changed" });

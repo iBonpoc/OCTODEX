@@ -10,7 +10,7 @@ import { fullPhoneKey, leadPeopleOf, peopleOf, requestLanguage, withRequestLangu
 import type { Customer, DB, ID, Lead, Person, Property } from "./types";
 
 export type LeadMoveBlock =
-  | "lead_client_changed" | "lead_client_made_here" | "lead_is_won" | "lead_estimate_sent" | "lead_has_job" | "lead_visit_started"
+  | "lead_client_changed" | "lead_client_made_here" | "lead_is_won" | "lead_estimate_sent" | "lead_has_job" | "lead_visit_started" | "lead_visit_office"
   | "lead_estimate_other_client" | "lead_estimate_not_yours" | "lead_unlink_has_work" | "lead_client_no_service";
 /** where the lead goes: an existing client, a new one made from the lead, or no client */
 export type LeadMoveTo = { customerId: ID } | "new" | null;

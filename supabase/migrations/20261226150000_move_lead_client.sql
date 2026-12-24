@@ -1,6 +1,6 @@
 -- #4841 PR 1 («Не тот клиент?», class К1): a lead linked to the wrong client goes to another one, to a new one or back to no client — with
 -- its draft estimates, planned visits and measurements, in one transaction. Docs: docs/specs/04 §16.
---   * app.lead_client_links — the journal of the links: what the link itself added to the client (ids only, no names or numbers). By it the
+--   * app.lead_client_links — the journal of the links: what the link itself added to the client (ids; of a person who came whole — also a hash salted with his id, to tell an edit). By it the
 --     move takes back exactly that. A lead linked before this migration has no journal: nothing is taken from its client («kept»).
 --   * public.move_lead_client — rights as the table's own (app.is_staff, as link_lead_to_client). A sent estimate, a started visit, a job or
 --     a payment refuse. The client made from this very lead is merged, not left (lead_client_made_here).
@@ -19,7 +19,8 @@ create table app.lead_client_links (
   people      jsonb not null default '[]',          -- app.move_lead_people: one object per person of the lead
   made        boolean not null default false,       -- the client was made for this lead by move_lead_client
   ended_at    timestamptz,                          -- the lead has left this client
-  move_id     uuid                                  -- the move (the queued op) that ended it: its repeat changes nothing
+  move_id     uuid,                                 -- the move (the queued op) that made it — of a lead that had no client
+  end_move_id uuid                                  -- the move that ended it: a repeat of either changes nothing
 );
 create index lead_client_links_lead_idx on app.lead_client_links (lead_id, at desc);
 revoke all on app.lead_client_links from public, anon, authenticated, service_role;
@@ -48,6 +49,23 @@ returns setof text language sql stable security definer set search_path = '' as 
   union select 'e:' || lower(trim(e.address)) from public.contacts c join public.contact_emails e on e.contact_id = c.id where p_all and c.lead_id = p_lead_id;
 $$;
 revoke all on function app.lead_keys(uuid, boolean) from public, anon, authenticated;
+
+-- the person's name, numbers and emails as one hash (salted with his id: personal data are not guessed from it)
+create function app.person_sig(p_contact_id uuid)
+returns text language sql stable security definer set search_path = '' as $$
+  select md5(c.id::text || '|' || c.name || '|' || coalesce((select string_agg(k, ',' order by k) from app.contact_keys(c.id) k), '')) from public.contacts c where c.id = p_contact_id;
+$$;
+revoke all on function app.person_sig(uuid) from public, anon, authenticated;
+
+-- the client and the ones it was merged into, one after another
+create function app.merged_chain(p_customer_id uuid)
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  with recursive c as (
+    select id, merged_into_customer_id, 0 n from public.customers where id = p_customer_id
+    union all select x.id, x.merged_into_customer_id, c.n + 1 from c join public.customers x on x.id = c.merged_into_customer_id where c.n < 10)
+  select id from c;
+$$;
+revoke all on function app.merged_chain(uuid) from public, anon, authenticated;
 
 /* ---------- the link writes its journal ---------- */
 -- the body of 20261222120000; new: the journal
@@ -131,9 +149,9 @@ begin
       update public.contact_emails set deleted_at = v_now where contact_id = r.id and deleted_at is null;
       update public.contacts set deleted_at = v_now, is_primary = false where id = r.id;
     else
-      -- the person as it goes: its values (a hash) and rows — the move gives back only an unchanged one
+      -- the person as he goes: his rows, values (a hash) and language — the move gives back only an unchanged one
       v_people := v_people || jsonb_build_object('contact', r.id, 'target', null, 'primary', r.is_primary, 'role', r.role,
-        'sig', (select md5(coalesce(string_agg(k, ',' order by k), '')) from app.contact_keys(r.id) k),
+        'sig', app.person_sig(r.id), 'lang', r.preferred_language,
         'phones', (select coalesce(jsonb_agg(p.id), '[]') from public.contact_phones p where p.contact_id = r.id and p.deleted_at is null),
         'emails', (select coalesce(jsonb_agg(e.id), '[]') from public.contact_emails e where e.contact_id = r.id and e.deleted_at is null));
       update public.contacts
@@ -233,8 +251,7 @@ begin
     select company_id, customer_id into l from public.leads where id = p_lead_id for key share;
   end if;
   return l.customer_id is distinct from p_customer_id
-     and exists (select 1 from app.lead_client_links k join public.customers c on c.id = k.customer_id
-                  where k.lead_id = p_lead_id and k.ended_at is not null and (c.id = p_customer_id or c.merged_into_customer_id = p_customer_id));
+     and exists (select 1 from app.lead_client_links k where k.lead_id = p_lead_id and k.ended_at is not null and p_customer_id in (select app.merged_chain(k.customer_id)));
 end;
 $$;
 revoke all on function app.lead_left(uuid, uuid, boolean) from public, anon;
@@ -260,7 +277,8 @@ returns trigger language plpgsql set search_path = '' as $$
 begin
   if current_user not in ('authenticated', 'anon') then return new; end if;
   if tg_table_name = 'leads' then
-    if old.customer_id is not null and new.customer_id is not null and new.customer_id is distinct from old.customer_id
+    -- also a lead left without a client: «Тот же клиент» links it by link_lead_to_client, not by a direct write
+    if new.customer_id is not null and new.customer_id is distinct from old.customer_id
        and app.lead_left(new.id, new.customer_id) then
       raise exception 'the lead went to another client' using errcode = '22023', hint = 'lead_client_changed';
     end if;
@@ -297,7 +315,8 @@ end;
 $$;
 revoke all on function app.tg_left_place() from public, anon, authenticated;
 create trigger t04a_left_place before insert or update of lead_id, property_id, job_id on public.visits for each row execute function app.tg_left_place();
-create trigger t04a_left_place before insert or update of lead_id, property_id on public.gutter_measurements for each row execute function app.tg_left_place();
+-- before t04_property_deleted: the address the link made is gone with the move
+create trigger t03_left_place before insert or update of lead_id, property_id on public.gutter_measurements for each row execute function app.tg_left_place();
 
 /* ---------- the module's part (Gutters): the core's move only calls it ---------- */
 create function app.gutters_lead_measured(p_lead_id uuid)
@@ -351,7 +370,13 @@ begin
       continue when not found;
       if x ->> 'target' is null then
         if r.customer_id = p_from and r.deleted_at is null
-           and x ->> 'sig' = (select md5(coalesce(string_agg(y, ',' order by y), '')) from app.contact_keys(r.id) y)
+           -- nobody has saved him since: the same rows (a save of the people makes new ones), name, numbers and language
+           and x ->> 'sig' = app.person_sig(r.id)
+           and (select coalesce(array_agg(p.id::text order by p.id::text), '{}') from public.contact_phones p where p.contact_id = r.id and p.deleted_at is null)
+               = (select coalesce(array_agg(y order by y), '{}') from jsonb_array_elements_text(x -> 'phones') y)
+           and (select coalesce(array_agg(e.id::text order by e.id::text), '{}') from public.contact_emails e where e.contact_id = r.id and e.deleted_at is null)
+               = (select coalesce(array_agg(y order by y), '{}') from jsonb_array_elements_text(x -> 'emails') y)
+           and (r.preferred_language is not distinct from x ->> 'lang' or (r.language_source = 'request' and r.language_source_at = k.at))
            and not exists (select 1 from app.contact_keys(r.id) y where y = any (v_all))
            and not exists (select 1 from public.properties p where p.company_id = l.company_id and p.customer_id = p_from and p.deleted_at is null and r.id = any (p.contact_ids))
            and not (v_work and not exists (select 1 from public.contacts c where c.customer_id = p_from and c.id <> r.id and c.deleted_at is null)) then
@@ -414,7 +439,18 @@ begin
   end if;
   -- a main person of the lead in any case: from its own columns (linked before the journal, or came with its client)
   if not exists (select 1 from public.contacts where lead_id = l.id and customer_id is null and deleted_at is null and is_primary) then
-    if app.add_lead_main_person(l) is null then
+    v_id := app.add_lead_main_person(l);
+    if v_id is not null then
+      -- a refusal of SMS or email of the client's person with the same number is this number's too (a «yes» is not handed on)
+      update public.contacts n set
+        sms_consent_status = case when o.out then 'opted_out' when o.review then 'pending_revocation_review' else n.sms_consent_status end,
+        sms_opted_out_at = o.sms_at, email_unsubscribed_at = o.email_at
+        from (select bool_or(c.sms_consent_status = 'opted_out') as out, bool_or(c.sms_consent_status = 'pending_revocation_review') as review,
+                     min(c.sms_opted_out_at) as sms_at, min(c.email_unsubscribed_at) as email_at
+                from public.contacts c where c.customer_id = p_from and c.deleted_at is null
+                 and exists (select 1 from app.contact_keys(c.id) y where y in (select app.contact_keys(v_id)))) o
+       where n.id = v_id;
+    else
       update public.contacts set is_primary = true
        where id = (select id from public.contacts where lead_id = l.id and customer_id is null and deleted_at is null order by created_at, id limit 1);
     end if;
@@ -461,6 +497,10 @@ begin
   if exists (select 1 from public.estimates x where x.lead_id = l.id and x.company_id = v_company and app.sales_foreign_estimate(x.id)) then
     raise exception 'an estimate of this lead is another person''s deal' using errcode = '42501', hint = 'lead_estimate_not_yours';
   end if;
+  -- the same move again: done already, whatever has happened to the lead and the clients since
+  if p_move_id is not null and exists (select 1 from app.lead_client_links k where k.lead_id = l.id and p_move_id in (k.move_id, k.end_move_id)) then
+    return jsonb_build_object('customer_id', l.customer_id, 'property_id', l.property_id, 'repeat', true, 'kept', 0, 'tax', false);
+  end if;
   -- the client the phone knew may have been merged since
   for v_i in 1 .. 10 loop
     select merged_into_customer_id into v_next from public.customers where id = v_from and company_id = v_company;
@@ -505,7 +545,8 @@ begin
 
   -- the same move again: done already (also when somebody has moved the lead on since)
   if l.customer_id is not distinct from p_to_customer_id
-     or (p_move_id is not null and exists (select 1 from app.lead_client_links k where k.lead_id = l.id and k.move_id = p_move_id)) then
+     -- (read again after the wait)
+     or (p_move_id is not null and exists (select 1 from app.lead_client_links k where k.lead_id = l.id and p_move_id in (k.move_id, k.end_move_id))) then
     return jsonb_build_object('customer_id', l.customer_id, 'property_id', l.property_id, 'repeat', true, 'kept', 0, 'tax', false);
   end if;
   -- no client at all (its link was refused) and one is chosen: he is linked. Else the lead is not where the person saw it
@@ -518,8 +559,9 @@ begin
   perform 1 from public.visits where lead_id = l.id and company_id = v_company order by id for update;
   perform 1 from public.customers where id in (v_from, p_to_customer_id) order by id for no key update;
 
-  select id, at into v_link, v_at from app.lead_client_links
-   where lead_id = l.id and ended_at is null order by at desc, id desc limit 1;
+  -- the link that brought it to THIS client (a direct write of an old phone changes the client past the journal)
+  select k.id, k.at into v_link, v_at from app.lead_client_links k
+   where k.lead_id = l.id and k.ended_at is null and v_from in (select app.merged_chain(k.customer_id)) order by k.at desc, k.id desc limit 1;
 
   if v_from is not null
      -- the client was made from this lead: nothing else at him, nobody but the lead's people, and somebody besides the ones the link brought
@@ -555,6 +597,11 @@ begin
   if exists (select 1 from public.visits v where v.lead_id = l.id and v.company_id = v_company and v.deleted_at is null
                and (v.status in ('en_route', 'on_site', 'completed') or v.work_started_at is not null)) then
     raise exception 'a visit of the lead has started' using errcode = '22023', hint = 'lead_visit_started';
+  end if;
+  -- a salesman changes only inspections (tg_visit_sales_guard)
+  if app.has_role(v_company, array['sales']) and not app.has_role(v_company, array['owner', 'admin', 'office'])
+     and exists (select 1 from public.visits v where v.lead_id = l.id and v.company_id = v_company and v.kind <> 'inspection') then
+    raise exception 'a visit of the lead is the office''s' using errcode = '22023', hint = 'lead_visit_office';
   end if;
 
   if p_to_customer_id is null then
@@ -594,11 +641,12 @@ begin
   if v_from is not null then
     update public.leads set customer_id = null, property_id = null where id = l.id;
     perform app.return_lead_people(l.id, v_from, v_link);
+    update app.lead_client_links set ended_at = now() where lead_id = l.id and ended_at is null and id is distinct from v_link;
     -- left: what an old phone still writes for this client is known by this row (also of a lead linked before the journal)
     if v_link is not null then
-      update app.lead_client_links set ended_at = now(), move_id = p_move_id where id = v_link;
+      update app.lead_client_links set ended_at = now(), end_move_id = p_move_id where id = v_link;
     else
-      insert into app.lead_client_links (company_id, lead_id, customer_id, ended_at, move_id) values (v_company, l.id, v_from, now(), p_move_id);
+      insert into app.lead_client_links (company_id, lead_id, customer_id, ended_at, end_move_id) values (v_company, l.id, v_from, now(), p_move_id);
     end if;
     -- how many numbers and emails of the lead are still at the client (his own, or in doubt): the screen says so
     select count(*) into v_kept from app.lead_keys(l.id, false) y
@@ -608,9 +656,8 @@ begin
   if p_to_customer_id is not null then
     -- t87: the people and the language go to the client, the visits to the place
     update public.leads set customer_id = b.id, property_id = p_property_id where id = l.id;
-    if v_made then
-      update app.lead_client_links set made = true where lead_id = l.id and customer_id = b.id and ended_at is null;
-    end if;
+    -- (a lead that had no client: the move is known by the new link — nothing has ended)
+    update app.lead_client_links set made = v_made, move_id = case when v_from is null then p_move_id end where lead_id = l.id and customer_id = b.id and ended_at is null;
     -- the drafts, the ones in the Trash too; a link prepared for the first client is not the second one's
     for e in select x.id from public.estimates x where x.id = any (v_est) and (x.customer_id = v_from or x.customer_id = b.id) order by x.id loop
       if exists (select 1 from app.estimate_tokens k where k.estimate_id = e.id) then
@@ -623,6 +670,8 @@ begin
     end loop;
     v_tax := v_from is not null and a.tax_exempt is distinct from b.tax_exempt
              and exists (select 1 from public.estimates x where x.id = any (v_est) and x.deleted_at is null);
+    -- the removed visits too: a restore must not bring the first client's place back
+    update public.visits set property_id = p_property_id where lead_id = l.id and company_id = v_company and deleted_at is not null and job_id is null;
     update public.visits set customer_notified_at = null
      where lead_id = l.id and company_id = v_company and customer_notified_at is not null and status = 'scheduled';
     if v_from is not null then

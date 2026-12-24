@@ -2061,7 +2061,7 @@ export function StoreProvider({
 
   /** #1112: the prospect client + property a lead's estimate would get — built, not written (the ids given keep a draft's) */
   const leadProspect = (l: Lead, ids: { customerId: ID; contactId: ID; propertyId: ID }, d: DB) => ({
-    customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) } as Customer,
+    customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", createdAt: new Date().toISOString(), people: clientPeopleFromLead(l, ids.contactId) } as Customer,
     // #4369: the lead's state and ZIP go to the property (S3), as its «City, ST zip» line and its place
     property: { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 } as Property,
   });
