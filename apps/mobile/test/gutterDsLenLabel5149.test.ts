@@ -109,12 +109,12 @@ describe("unit:gutterDsLenLabel5149", () => {
         const now = new Map(scene(d, {}, zoom, { ...more, ...(wide ? { dsLenText: metres } : {}) }).labels.map((l) => [l.id, l.text]));
         for (const l of scene(d, {}, zoom, { ...more, dsLenText: undefined }).labels) {
           if (!now.has(l.id)) lost.push(`${k} ${selected} ×${zoom} ${turn} ${wide} ${l.id}`);
-          if (l.id.startsWith("ds:") && !wide && !turn && !selected) { said++; if (now.get(l.id)?.endsWith(l.text)) fittings++; }
+          if (l.id.startsWith("ds:") && !wide && !turn && !selected && k % 3 === 0) { said++; if (now.get(l.id)?.endsWith(l.text)) fittings++; }
         }
       }
     }
     expect(lost).toEqual([]);
-    expect(fittings / said, `the fittings beside the length: ${fittings} of ${said}`).toBeGreaterThan(0.9); // drawings on top of each other too
+    expect(fittings / said, `the fittings beside the length: ${fittings} of ${said}`).toBeGreaterThan(0.95); // one house: houses drawn over each other have no room, truly
   });
   it("the picked one says it all, though there is no clear place", () => {
     const n = 14;
