@@ -28,9 +28,9 @@ describe("one rule for the stage (#4185)", () => {
     expect(fab).toMatch(/const kind = photoStageOf\(v\)/);
     expect(fab).not.toMatch(/=== "working"[^\n]*\? "after"/);
   });
-  it("the visit screen's row button and camera open in photoStageOf's stage", () => {
+  it("the visit screen's camera opens in photoStageOf's stage", () => {
     const s = read("app/visit/[id].tsx");
-    expect(s.match(/setCamera\(photoStageOf\(v\)\)/g)?.length).toBe(2);
+    expect(s.match(/setCamera\(photoStageOf\(v\)\)/g)?.length).toBe(1);
   });
 });
 

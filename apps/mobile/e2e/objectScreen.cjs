@@ -131,7 +131,7 @@ async function objHead(p, screen, head) {
   );
 }
 
-module.exports = { objSection, objMore, objMoreHas, objMoreText, objCreate, objOpenHead, objHead };
+module.exports = { openClientInfo, objSection, objMore, objMoreHas, objMoreText, objCreate, objOpenHead, objHead };
 
 /** #5105: the client's «⌄» is a sheet — open it (contacts, addresses, facts are drawn only while it is open) */
 async function openClientInfo(p) {
