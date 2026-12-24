@@ -158,10 +158,14 @@ export function pickAt(order: readonly Part[], l: Look, lens: Lens, x: number, y
   return ds ?? gutter ?? wall;
 }
 
-/** how much of the ink a face takes over the ground of the screen, from its lit side to its dark one. The ink is light in the dark theme. A gutter's
+/** how much of the ink a face takes over the ground of the screen, from its lit side to its dark one; the roof's part never meets the walls' — an
+ *  upper wall is told from the lower roof before it. The ink is light in the dark theme. A gutter's
  *  colour stands out from every shade of them by 3 : 1, a wall — from the ground (test/gutterHouse3d.test.ts) */
-export const FACE_INK = { dark: { lit: 0.2, dim: 0.05 }, light: { lit: 0.08, dim: 0.18 } } as const;
-export const faceColor = (name: "dark" | "light", ground: string, ink: string, shade: number) => mix(ground, ink, FACE_INK[name].lit + (FACE_INK[name].dim - FACE_INK[name].lit) * shade);
+export const FACE_INK = { dark: { wall: [0.13, 0.05], roof: [0.22, 0.16] }, light: { wall: [0.06, 0.12], roof: [0.14, 0.18] } } as const;
+export const faceColor = (name: "dark" | "light", kind: "wall" | "roof", ground: string, ink: string, shade: number) => {
+  const [lit, dim] = FACE_INK[name][kind];
+  return mix(ground, ink, lit + (dim - lit) * shade);
+};
 
 /** a colour between two of the theme's (#RRGGBB): one opaque colour — a see-through layer over a cut face showed every cut */
 export function mix(a: string, b: string, k: number): string {

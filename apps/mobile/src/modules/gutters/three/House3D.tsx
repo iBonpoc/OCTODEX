@@ -75,7 +75,7 @@ export function House3D({ drawing, look, onLook, size, label, picked, onPick, te
             {order.map((p, i) => {
               if (!("id" in p)) {
                 if (p.kind === "edge") return <Path key={i} d={path(p.pts, false)} stroke={c.mut} strokeWidth={dt.edgeW} strokeLinecap="round" fill="none" />;
-                const fill = faceColor(name, c.bg, c.ink, shadeOf(p.pts, eye));
+                const fill = faceColor(name, p.kind, c.bg, c.ink, shadeOf(p.pts, eye));
                 return <Path key={i} d={path(p.pts, true)} fill={fill} stroke={fill} strokeWidth={1} strokeLinejoin="round" />;
               }
               const on = picked?.kind === p.kind && picked.id === p.id;

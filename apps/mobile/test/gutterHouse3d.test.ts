@@ -93,12 +93,13 @@ describe("its colours", () => {
   for (const name of ["dark", "light"] as const)
     it(`${name}: a gutter 3 : 1 to every wall and roof, a wall's line 3 : 1 to the ground and the wall, a wall is not the ground`, () => {
       const c = themes[name];
-      for (let s = 0; s <= 1.0001; s += 0.05) {
-        const f = faceColor(name, c.bg, c.ink, s);
+      for (const kind of ["wall", "roof"] as const) for (let s = 0; s <= 1.0001; s += 0.05) {
+        const f = faceColor(name, kind, c.bg, c.ink, s);
         for (const st of [...c.drawing.story]) expect(ratio(st, f), `${st} on ${f}`).toBeGreaterThanOrEqual(3);
         expect(ratio(c.mut, f)).toBeGreaterThanOrEqual(3);
         expect(ratio(f, c.bg), f).toBeGreaterThanOrEqual(1.1);
       }
+      for (const a of [0, 1]) for (const b of [0, 1]) expect(faceColor(name, "wall", c.bg, c.ink, a)).not.toBe(faceColor(name, "roof", c.bg, c.ink, b));
       expect(ratio(c.mut, c.bg)).toBeGreaterThanOrEqual(3);
     });
 });
