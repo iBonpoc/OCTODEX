@@ -9623,6 +9623,48 @@ select tst.ok((select count(*) from public.activities a join public.leads l on l
 select tst.ok((select contact_name = 'Ann Lee' and status = 'new' from public.leads where phone = '(626) 555-0113'), 'T114 the name and status of the lead stay');
 select tst.ok((select reason = 'repeat_cap' from public.intake_events where event_key = 'k114d'), 'T114 the capped one is in the journal');
 
+-- T792 (#5290): a repeat request keeps where and what; another address is marked and comes through past the three a day (≤ 10); by the
+-- webhook: the form's own limits are T116's
+:as_service
+select tst.intake('webhook', 'hook', 'k792', '{"name":"Rita Moss","phone":"(626) 555-0792","address":"12 Oak St","city":"Pasadena","zip":"91101","message":"first"}');
+select tst.intake('webhook', 'hook', 'k792a', '{"phone":"6265550792","address":"12 oak street","city":"Pasadena","zip":"91101","service":"Gutter cleaning","message":"same place"}');
+select tst.intake('webhook', 'hook', 'k792b', '{"phone":"6265550792","address":"900 Pine Ave","city":"Glendale","state":"ca","zip":"91203","service":"New gutters"}');
+select tst.intake('webhook', 'hook', 'k792c', '{"phone":"6265550792","message":"no address"}');
+select tst.ok(tst.intake('webhook', 'hook', 'k792d', '{"phone":"6265550792","address":"900 Pine Ave","city":"Glendale","zip":"91203"}') ->> 'status' = 'merged', 'T792 the 4th at an address heard today is merged');
+select tst.ok(tst.intake('webhook', 'hook', 'k792e', '{"phone":"6265550792","address":"12 Oak St","city":"Burbank","zip":"91502"}') ->> 'status' = 'merged', 'T792 the 5th at a new address is merged');
+:as_super
+create temporary table t792 as select a.body, a.meta, e.event_key from public.activities a join public.leads l on l.id = a.subject_id
+  join public.intake_events e on e.id::text = a.meta ->> 'event' where l.phone = '(626) 555-0792' and a.kind = 'intake';
+select tst.ok((select meta ->> 'service' = 'Gutter cleaning' and meta ->> 'address' = '12 oak street' and not meta ? 'other_address' and body = 'same place' from t792 where event_key = 'k792a'),
+  'T792 the same address, written another way: kept, not «another»');
+select tst.ok((select meta ->> 'address' = '900 Pine Ave' and meta ->> 'city' = 'Glendale' and meta ->> 'state' = 'CA' and meta ->> 'zip' = '91203' and meta ->> 'service' = 'New gutters'
+                  and meta ->> 'other_address' = '1' and meta ->> 'unconfirmed' = '1' from t792 where event_key = 'k792b'), 'T792 another address and service are in the feed');
+select tst.ok((select not meta ?| array['address', 'city', 'service', 'other_address'] from t792 where event_key = 'k792c'), 'T792 no address — nothing about it');
+select tst.ok((select string_agg(event_key, ',' order by event_key) from t792) = 'k792a,k792b,k792c,k792e', 'T792 past three a day only a new address comes through (the same street in another city)');
+select tst.ok((select address_line1 = '12 Oak St' and address_city = 'Pasadena' and service_requested is null from public.leads where phone = '(626) 555-0792'), 'T792 the lead itself does not change');
+select tst.ok(not app.meta_has_money((select meta from t792 where event_key = 'k792b')), 'T792 no key of it reads as money');
+drop table t792;
+select tst.ok(bool_and(app.same_place(sa, ca, za, sb, cb, zb) = want), 'T792 one place or two: ' || coalesce(string_agg(n::text, ',') filter (where app.same_place(sa, ca, za, sb, cb, zb) <> want), '-'))
+  from (values (1, '12 Oak St', 'Pasadena', '91101', '12 oak street', 'Pasadena', null, true), (2, '12 Oak St', 'Pasadena', '91101', '12 Oak St Apt 4', null, null, true),
+               (3, '12 Oak St', 'Pasadena', '91101', '12 Oak St, Pasadena, CA 91101', null, null, true), (4, '12 Oak St', null, '91101', '12 Oak St', null, '91502', false),
+               (5, '12 Oak St', 'Pasadena', null, '12 Oak St', 'Burbank', '91502', false), (6, '12 Oak', null, null, '12 Oak Grove Ave', null, null, false),
+               (7, '12 Oak St', 'Pasadena', null, '14 Oak St', 'Pasadena', null, false), (8, null, null, null, '12 Oak St', null, null, false)) v(n, sa, ca, za, sb, cb, zb, want);
+-- a lead without an address: the first one named is not «another», and is heard past three a day too; the form's kind of work by its name; ≤ 10
+select tst.ok(not has_function_privilege('authenticated', 'app.same_place(text, text, text, text, text, text)', 'execute'), 'T792 nobody calls it (rule 18)');
+insert into public.service_categories (id, company_id, name) values ('79200000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T792 Kind') on conflict do nothing;
+:as_service
+select tst.intake('webhook', 'hook', 'n792', '{"phone":"(626) 555-0793","message":"no address"}');
+do $$ begin
+  for i in 1..3 loop perform tst.intake('webhook', 'hook', 'n792-' || i, '{"phone":"6265550793","message":"again"}'); end loop;
+  perform tst.intake('webhook', 'hook', 'n792-a', '{"phone":"6265550793","address":"7 Elm St","city":"Pasadena","category_id":"79200000-0000-4000-8000-000000000001"}');
+  for i in 1..9 loop perform tst.intake('webhook', 'hook', 'n792-m' || i, jsonb_build_object('phone', '6265550793', 'address', (100 + i) || ' Fir Ave', 'city', 'Pasadena')); end loop;
+end $$;
+:as_super
+select tst.ok((select meta ->> 'address' = '7 Elm St' and meta ->> 'service' = 'T792 Kind' and not meta ? 'other_address' from public.activities where meta ->> 'address' = '7 Elm St' and kind = 'intake'),
+  'T792 the lead had no address: the first one named comes through, not «another»; the kind of work by its name');
+select tst.ok((select count(*) from public.activities a join public.leads l on l.id = a.subject_id where l.phone = '(626) 555-0793' and a.kind = 'intake') = 10, 'T792 ten a day at most');
+\echo 'T792 a repeat request keeps its address and service ok'
+
 -- T115: a client's phone → a new lead linked to the client; a provider's price; a provider's lead once
 :as_service
 select tst.ok(tst.intake('webhook', 'hook', 'z115', '{"name":"Yuri","phone":"+1 323 555 0101","provider":"thumbtack","provider_ref":"tt-115","cost_cents":"3200"}') ->> 'status' = 'accepted',

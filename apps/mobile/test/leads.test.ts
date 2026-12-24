@@ -190,3 +190,22 @@ describe("leads: the source a new lead starts with", () => {
     expect(defaultSourceId({ ...makeSeed(), sources: [] })).toBe("");
   });
 });
+
+describe("unit:leads — a repeat request in the feed (#5290)", () => {
+  const act = (meta: Record<string, string>, body?: string) => ({ id: "a-5290", subjectType: "lead", subjectId: "l1", kind: "intake", at: "2026-12-24T10:00:00Z", actorId: "", body, meta }) as unknown as DB["activities"][number];
+  const entry = (a: DB["activities"][number]) => {
+    const d = makeSeed();
+    const l = d.leads[0]!;
+    return leadTimeline({ ...d, activities: [{ ...a, subjectId: l.id }] }, l).find((x) => x.id === "a-5290")!;
+  };
+  it("С1: another address and the service are read, the title says the address is another", () => {
+    const e = entry(act({ address: "900 Pine Ave", city: "Glendale", state: "CA", zip: "91203", service: "New gutters", other_address: "1" }, "please call"));
+    expect(e.key).toBe("tl.intakeOther");
+    expect(e.body).toBe("please call\nNew gutters\n900 Pine Ave, Glendale, CA 91203");
+  });
+  it("С2: the same address, or an event of before — the usual title, only what is there", () => {
+    expect(entry(act({ address: "12 Oak St" }))).toMatchObject({ key: "tl.intake", body: "12 Oak St" });
+    expect(entry(act({ event: "x" }, "again"))).toMatchObject({ key: "tl.intake", body: "again" });
+    expect(entry(act({ event: "x" })).body).toBeUndefined();
+  });
+});
