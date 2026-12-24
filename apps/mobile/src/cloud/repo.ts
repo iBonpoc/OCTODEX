@@ -12,10 +12,11 @@ import { planFromRow } from "@/data/plan";
 import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentDated, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
 import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
+import { TECH_PRICES } from "@/data/techCache";
 import type { DbRole } from "./auth";
 import { supabase } from "./client";
 import { legacyForEstimate } from "./legacyTotals";
-import { sumCents } from "@octo/estimating-engine";
+import { DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { posFromRows } from "@/features/purchaseOrderRows";
@@ -207,6 +208,23 @@ export function techChangeOrderFromRow(r: Row): ChangeOrder {
   return r.own === true ? co : { ...co, priceHidden: true, ...(typeof r.amount_cents === "number" ? {} : { amountHidden: true as const }) };
 }
 
+/** #5146: a document that came without prices (public.tech_estimate_versions, tech_estimate_templates), in the app's shape: 0 for a price that
+ *  did not come — the record is marked (`pricesHidden`, `hiddenPrices`) and 0 is never shown or counted — and the settings a new estimate has */
+export function docWithoutPrices(raw: unknown): { doc: unknown; hidden: string[] } {
+  const d = raw as { options?: { lines?: Record<string, unknown>[] }[]; settings?: Partial<EstimateDoc["settings"]> } | null;
+  if (!d || !Array.isArray(d.options)) return { doc: raw ?? undefined, hidden: [] };
+  const hidden: string[] = [];
+  const options = d.options.map((o) => ({
+    ...o,
+    lines: (o.lines ?? []).map((l) => {
+      if (typeof l.unitPriceCents === "number") return l;
+      hidden.push(s(l.id));
+      return { ...l, unitPriceCents: 0 };
+    }),
+  }));
+  return { doc: { ...d, options, settings: { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" }, ...d.settings } }, hidden };
+}
+
 const activityRowsOf = (companyId: string, cols: string) =>
   pages<Row>(() => supabase.from("activities").select(cols).eq("company_id", companyId).is("deleted_at", null), [{ col: "at", asc: false }, { col: "id", asc: false }], 2000);
 
@@ -290,6 +308,14 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // #5146: a technician reads the lines of his jobs without prices, and the journal's rows with a sum without it, from
   // readers of his own (public.tech_*: (id, doc)). null — not a technician, or a server before the migration: the tables
   const technician = mems.find((m) => m.user_id === userId)?.role === "tech";
+  // …and the office's estimates and the templates (tech_estimate_*): the tables give him his own, and what the client signs on his phone
+  const priced = new Set(versions.map((v) => s(v.id)));
+  const [techVersions, techOptions, techEstLines, techApprovals, techTemplates] = await Promise.all(
+    ["tech_estimate_versions", "tech_estimate_options", "tech_estimate_line_items", "tech_estimate_approvals", "tech_estimate_templates"].map((fn) => (technician ? foreign(fn) : null)));
+  mergeForeign(versions, (techVersions ?? []).map((v) => ({ ...v, calc_inputs: docWithoutPrices(v.calc_inputs).doc })));
+  mergeForeign(options, techOptions ?? []);
+  mergeForeign(lines, techEstLines ?? []);
+  mergeForeign(approvals, techApprovals ?? []);
   const [techLines, techActivities, techOrders] = await Promise.all(["tech_job_line_items", "tech_activities", "tech_change_orders"].map((fn) => (technician ? foreign(fn) : null)));
   // the server has the readers (a salesman and a migrated base): only then is another's estimate «without money» here
   const [fJobs, fVersions, fOptions, fLines, fApprovals, fJobLines, fJobTags, fValues, fActivities] = await Promise.all(
@@ -379,7 +405,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // E3 (migration 20261108230000): templates, their costs (only who sees costs gets rows), their uses. A server before
   // the migration: no templates, and the store saves none (estimateTemplatesMissing)
   const [etRows, etCosts, etUses] = await Promise.all([
-    live<Row>("estimate_templates", "id, name, doc, module_key, archived_at, row_version").then((r) => r as Row[] | null, (e) => {
+    // #5146: a technician's — from his reader, without prices (above)
+    techTemplates ? Promise.resolve(techTemplates) : live<Row>("estimate_templates", "id, name, doc, module_key, archived_at, row_version").then((r) => r as Row[] | null, (e) => {
       if (isMissingTable(e)) return null;
       throw e;
     }),
@@ -695,6 +722,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     return {
       id: s(e.id),
       ...(foreignEstimate(e) ? { moneyHidden: true } : {}),
+      ...(techVersions && s(e.created_by) !== userId && !priced.has(s(e.current_version_id)) ? { pricesHidden: true as const } : {}),
       // #795: the version a save from this phone is checked against (row_version exists since the core migration)
       ...(ver && typeof ver.row_version === "number" ? { serverVersion: { versionId: s(ver.id), rowVersion: ver.row_version } } : {}),
       serviceCategoryId: (e.service_category_id as string | null) ?? undefined,
@@ -1037,7 +1065,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
         }
       : null,
     checklistTemplates: templateRows.map(templateFromDb),
-    estimateTemplates: (etRows ?? []).map((r) => estimateTemplateFromDb(r, etCosts, etUses)),
+    estimateTemplates: (etRows ?? []).map((r) => {
+      const tpl = techTemplates ? docWithoutPrices(r.doc) : null;
+      return { ...estimateTemplateFromDb(tpl ? { ...r, doc: tpl.doc } : r, etCosts, etUses), ...(tpl?.hidden.length ? { hiddenPrices: tpl.hidden } : {}) };
+    }),
     ...(etRows ? {} : { estimateTemplatesMissing: true }),
     // a server before the checklist migration: the store writes the old whole list (rule 16)
     ...(chkByVisit ? {} : { checklistLegacy: true }),
@@ -1047,6 +1078,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     changeOrders: coRows.map((r) => ({ ...(techOrders ? techChangeOrderFromRow(r) : changeOrderFromRow(r, coCosts, coSigs)), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
     creditNotes: cnRows.map(creditNoteFromRow),
     creditApplications: caRows.map(creditApplicationFromRow),
+    ...(techTemplates ? { techPrices: TECH_PRICES } : {}),
     ...(["owner", "admin", "office"].includes(s(mems.find((m) => m.user_id === userId)?.role)) ? {} : { creditNotesPartial: true }),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],

@@ -405,7 +405,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     // the client signed → «sign the contract», only for those who may sign for the company
     if (e.status === "awaiting_countersign") {
       if (canCountersign(db, db.me))
-        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.approval?.totalCents ?? e.totalCents, score: 960 });
+        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.pricesHidden ? undefined : e.approval?.totalCents ?? e.totalCents, score: 960 });
       continue;
     }
     // declined by the company after the client signed: change it or close the lead (the lead itself does not change)

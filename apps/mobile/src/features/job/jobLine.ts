@@ -56,7 +56,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
   const est = job?.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
   if (est) {
     step(
-      { id: `estimate:${est.id}`, kind: "estimate", at: est.approvedAt ?? est.sentAt ?? est.savedAt ?? "", cents: est.totalCents, href: `/estimate/${est.id}` },
+      { id: `estimate:${est.id}`, kind: "estimate", at: est.approvedAt ?? est.sentAt ?? est.savedAt ?? "", cents: est.pricesHidden ? undefined : est.totalCents, href: `/estimate/${est.id}` },
       est.status === "approved",
     );
   }

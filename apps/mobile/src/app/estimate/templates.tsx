@@ -5,6 +5,7 @@
  * is made from an estimate («Сохранить как шаблон») or added from a module's starters («Шаблоны модулей», §12, E3c).
  */
 import { keepCosts } from "@/features/access";
+import { hidesPrices } from "@/features/techPrices";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -95,7 +96,8 @@ export default function EstimateTemplates() {
         lead={{ kind: "icon", icon: "copy" }}
         title={x.name}
         when={`${t("est.tpl.options", { n: x.doc.options.length })} · ${t("est.tpl.used", { n: x.uses ?? 0 })}`}
-        value={t("est.tpl.from", { sum: money(templateFromCents(x.doc, store.db.catalog)) })}
+        // #5146: no sum of the company's prices for the technician
+        value={hidesPrices(store.role) || x.hiddenPrices ? undefined : t("est.tpl.from", { sum: money(templateFromCents(x.doc, store.db.catalog)) })}
         status={x.archivedAt ? { tone: "neutral", label: t("est.tpl.archived") } : x.module ? { tone: "info", label: t("est.tpl.module", { m: moduleName(x.module) }) } : undefined}
         action={x.archivedAt ? undefined : { label: t("est.tpl.use"), icon: "plus", onPress: () => router.push(`/estimate/new?template=${x.id}`) }}
         onPress={() => {

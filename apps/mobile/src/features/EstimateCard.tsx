@@ -117,7 +117,8 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const hidden = foreign || office;
   // the client's signature (or the company's) on his phone: the document with its prices, opened by its own button
   const [signOpen, setSignOpen] = useState(false);
-  const maySign = canCountersign(db, db.me) && (e.status === "sent" || e.status === "awaiting_countersign");
+  // (the server gives the sums of what is signed here, offline too; without them there is nothing to sign)
+  const maySign = !e.pricesHidden && canCountersign(db, db.me) && (e.status === "sent" || e.status === "awaiting_countersign");
   const openSign = office && maySign && !signOpen ? { label: t(e.status === "sent" ? "chg.signTitle" : "est.countersign.sign"), onPress: () => setSignOpen(true), testID: "est-open-sign" } : undefined;
   // what is under the sum: read without prices, until the signature is opened
   const closed = hidden && !(office && maySign && signOpen);
@@ -127,7 +128,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     ? t("foreign.note")
     : openSign
       ? t("techPrice.sign", { button: openSign.label })
-      : (e.status === "sent" || e.status === "awaiting_countersign") && !maySign
+      : (e.status === "sent" || e.status === "awaiting_countersign") && !canCountersign(db, db.me)
         ? `${t("techPrice.estimate")} ${t("est.countersign.noRightOnSite")}`
         : e.status === "approved"
           ? `${t("techPrice.estimate")} ${t("techPrice.due")}`
