@@ -197,10 +197,10 @@ export default function NewJob() {
         // the fields straight on the background, under the group's title (DS §11 п.17, #1411)
         <FieldGroup under>
           <Labeled label={t("lead.name")}>
-            <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" />
+            <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" required />
           </Labeled>
           <Labeled label={t("co.phone")}>
-            <TextField type="phone" value={phone} onChangeText={setPhone} placeholder="(555) 555-0100" icon="phone" />
+            <TextField type="phone" value={phone} onChangeText={setPhone} placeholder="(555) 555-0100" icon="phone" hint={t("form.oneOf.reach")} />
           </Labeled>
           <Labeled label={t("co.email")}>
             <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" />
@@ -222,6 +222,7 @@ export default function NewJob() {
             // an object (a property of the client) — a row that opens the list with search (spec 56 А3), not chips
             <SelectField<string>
               label={t("job3.new.address")}
+              required
               testID="job-new-address"
               items={addressItems}
               value={(propertyId ?? null) as string | null}
@@ -232,7 +233,7 @@ export default function NewJob() {
           {newAddress ? (
             <FieldGroup under>
               <Labeled label={t("co.street")}>
-                <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
+                <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" required />
               </Labeled>
               <Labeled label={t("co.city")}>
                 <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena, CA 91103" />
@@ -245,7 +246,7 @@ export default function NewJob() {
       <FieldGroup title={t("job3.new.job")}>
         <Labeled label={t("job3.new.title")}>
           <View testID="job-new-title">
-            <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("job3.new.titlePh")} />
+            <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("job3.new.titlePh")} required />
           </View>
         </Labeled>
         {types.length ? (

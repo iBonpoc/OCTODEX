@@ -98,7 +98,7 @@ function IntakeBody({ token, form: intake, lang, chosen, setLang, back, search, 
   const sending = useRef(false);
   // #3717 (DS §11 п.3): the main button is never off — `useRequiredForm` shows «what to write» under the phone, scrolls there
   // below the header, focuses it and vibrates once
-  const form = useRequiredForm();
+  const form = useRequiredForm([], { phone: t("form.oneOf.reach") });
   const nonce = useRef(newNonce());
   const [f, setF] = useState(EMPTY);
   const [categoryId, setCategoryId] = useState<string>("");

@@ -40,7 +40,7 @@ export function EstimateReasonSheet({
         <T v="caption" tone="mut">
           {hint}
         </T>
-        <TextField type="note" value={text} onChangeText={setText} placeholder={t("est.reason.placeholder")} />
+        <TextField type="note" value={text} onChangeText={setText} placeholder={t("est.reason.placeholder")} required={required} />
         <Button
           label={confirmLabel}
           full

@@ -15,7 +15,7 @@ exports.run = async (h) => {
   await h.expectText(/Кому.*Sarah Mitchell/, "the call goes to the client");
   h.expect(await sheet.getByRole("button", { name: "Сохранить звонок" }).isDisabled(), "no save without an outcome");
   await sheet.getByText("Поговорили", { exact: true }).last().click();
-  await sheet.getByPlaceholder("О чём договорились (необязательно)").fill("Booked for Monday");
+  await sheet.getByPlaceholder("О чём договорились").fill("Booked for Monday");
   await h.shot("sheet");
   await sheet.getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
   const db = await h.db();

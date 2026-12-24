@@ -99,7 +99,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
             {t("inv.void.body")}
           </T>
           <View testID="invoice-void-reason">
-            <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
+            <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} required label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
           </View>
         </View>
       </Sheet>
@@ -153,7 +153,7 @@ export function useVoidInvoice(inv: Invoice) {
           {t("inv.void.body")}
         </T>
         <View testID="invoice-void-reason">
-          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
+          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} required label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
         </View>
       </View>
     </Sheet>

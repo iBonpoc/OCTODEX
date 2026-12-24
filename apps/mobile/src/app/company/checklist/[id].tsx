@@ -109,7 +109,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
         {/* the template's own fields straight on the background (DS §11 п.17, #1411); each item stays a card — an object of a list */}
         <FieldGroup>
           <View testID="chk-tpl-name">
-            <TextField label={t("chk2.name")} placeholder={t("chk2.name")} type="title" value={tpl.name} onChangeText={(v) => set({ name: v.slice(0, TEMPLATE_NAME_MAX) })} />
+            <TextField required label={t("chk2.name")} placeholder={t("chk2.name")} type="title" value={tpl.name} onChangeText={(v) => set({ name: v.slice(0, TEMPLATE_NAME_MAX) })} />
           </View>
         </FieldGroup>
 

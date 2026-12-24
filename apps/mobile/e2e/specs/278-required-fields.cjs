@@ -28,6 +28,11 @@ exports.run = async (h) => {
   // ---- lead: phone and name wrong, the button is at the bottom, the phone is above it
   await h.go("/lead/new");
   await vis("field-phone").waitFor({ timeout: 5000 });
+  // #5229: the required ones carry «*» and «aria-required», the others nothing
+  for (const [id, req] of [["field-phone", true], ["field-name", true], ["field-email", false]]) {
+    h.expect((await vis(id).innerText()).includes("*") === req, `lead: «*» on ${id} — ${req}`);
+    h.expect(((await input(id).getAttribute("aria-required")) === "true") === req, `lead: aria-required on ${id} — ${req}`);
+  }
   const leadsBefore = ((await h.db()).leads ?? []).length;
   const save = vis("lead-save");
   h.expect(!(await save.isDisabled()), "lead: the main button is on with an empty form");

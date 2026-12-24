@@ -23,6 +23,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { Card, ListRow, RowView } from "@/ui/surfaces";
 import { GroupRow } from "@/ui/groupedList";
 import { type GuardedUndo } from "@/data/undo";
+import { RequiredMark } from "@/ui/requiredMark";
 
 /** the checklist card of a visit at work (or an inspection on site) */
 /** `adding` — the «Свой пункт» field (the visit screen opens it from «⋯»: at work the card is just the ticks, K6) */
@@ -99,7 +100,6 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   );
 }
 
-/** `quiet` — the cell of the work card (DS макет 4): no «необязательный» line under an item, the rows stay 34 along the line */
 function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: boolean }) {
   const store = useStore();
   const { t } = useI18n();
@@ -109,11 +109,6 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
   const skipped = itemSkipped(item, v.photos);
   const sub = (
     <>
-      {!itemRequired(item) && !quiet ? (
-        <T v="caption" tone="mut">
-          {t("chk.optional")}
-        </T>
-      ) : null}
       {item.hint ? (
         <T v="caption" tone="mut">
           {item.hint}
@@ -131,6 +126,7 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
           <DoneMark look="list" done={done} testID={`chk-item-${item.id}-circle`} />
           <T v="body" tone={done ? "mut" : "ink"} style={{ flex: 1, textDecorationLine: done ? "line-through" : "none" }}>
             {item.label}
+            <RequiredMark on={itemRequired(item)} />
           </T>
         </RowView>
         {/* the line under the name and the photo tile stand under the words, as under a tick item */}
@@ -152,7 +148,7 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
   // «сделано» of an item — the one done circle (spec 56 §6, DS §9 А4), not a square checkbox; what is under the label stays under it
   return (
     <View style={{ gap: space[1] }}>
-      <DoneCircle look="list" testID={`chk-item-${item.id}`} done={item.done} disabled={!may} label={item.label} title={item.label} onChange={() => store.toggleCheck(v.id, item.id)} />
+      <DoneCircle look="list" testID={`chk-item-${item.id}`} done={item.done} disabled={!may} label={item.label} title={item.label} required={itemRequired(item)} onChange={() => store.toggleCheck(v.id, item.id)} />
       {sub ? <View style={{ paddingLeft: component.checkList.dot + space[3] }}>{sub}</View> : null}
     </View>
   );
@@ -263,7 +259,7 @@ export function ChecklistEditor({ v, title }: { v: Visit; title?: string }) {
             <GroupRow
               testID={`chk-edit-${i}-open`}
               title={item.label}
-              subtitle={[itemRequired(item) ? t("chk3.requiredShort") : t("chk3.optional"), item.templateName ? t("chk3.from", { name: item.templateName }) : null].filter(Boolean).join(" · ")}
+              subtitle={[itemRequired(item) ? t("chk3.requiredShort") : null, item.templateName ? t("chk3.from", { name: item.templateName }) : null].filter(Boolean).join(" · ")}
               lead={itemKind(item) === "photo" ? { icon: "camera" } : undefined}
               onPress={() => setEditing(item)}
               actions={[

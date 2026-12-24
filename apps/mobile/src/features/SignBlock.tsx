@@ -24,7 +24,7 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
   useEffect(() => () => active.current?.(false), []);
   return (
     <View style={{ gap: space[3] }}>
-      <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" />
+      <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" required />
       {/* E-SIGN consent: a row with its switch, off by default, the full text as its label (spec 56 §3 row 1) */}
       <ToggleRow testID="sign-consent" label={t("portal.consent")} value={consent} onChange={setConsent} />
       {!ready ? (

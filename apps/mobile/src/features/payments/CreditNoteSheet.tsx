@@ -23,6 +23,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { useRequiredForm } from "@/ui/requiredForm";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 
 export type CreditChoice =
@@ -70,7 +71,7 @@ export function CreditNoteSheet({
   const [amount, setAmount] = useState(0);
   const [badAmount, setBadAmount] = useState(false);
   // #5065 (DS §11 п.3): the button is on — a wrong sum: the press leads to the field
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.creditNote);
   const [step, setStep] = useState<"form" | "confirm">("form");
   const [key, setKey] = useState(newRefundKey);
   const [busy, setBusy] = useState(false);

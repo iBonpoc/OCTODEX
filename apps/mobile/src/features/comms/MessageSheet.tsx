@@ -4,7 +4,7 @@ import { Linking, View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Person } from "@/data/types";
-import { withOptional } from "@/ui/floatLabelRule";
+import { CaptionField as Field } from "@/features/fields";
 import { useI18n } from "@/i18n";
 import { DOC_LANG_LABEL } from "@/i18n/translate";
 import { mailtoHref } from "@/features/contactLinks";
@@ -26,22 +26,6 @@ import { StatusNote } from "@/ui/statusNote";
  * phone or the address. «Отменить» for 5 s; without the network the event waits in the queue.
  */
 export type MessagePreset = { owner?: Owner; person?: Person };
-
-function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
-  const { t } = useI18n();
-  const label = withOptional(word, optional, t("w3760.optional"));
-  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
-  const inside = labelInside(label, children);
-  if (inside) return inside;
-  return (
-    <View style={{ gap: space[1] }}>
-      <T v="caption" tone="mut">
-        {label}
-      </T>
-      {children}
-    </View>
-  );
-}
 
 export function MessageSheet({ preset, onClose }: { preset: MessagePreset | null; onClose: () => void }) {
   const h = useHeldSheet(preset);
@@ -110,7 +94,7 @@ function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: Mess
   return (
     <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("w6.msg.new")} dirty={text.trim().length > 0} onSave={ok ? send : undefined}>
       <View style={{ gap: space[3] }} testID="msg-sheet">
-        <Field label={t("w6.msg.to")}>
+        <Field label={t("w6.msg.to")} required>
           {to ? (
             <ListRow
               title={to.person.name || ownerName(db, to.owner)}
@@ -161,7 +145,7 @@ function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: Mess
               {lang ? <T v="caption" tone="mut">{t("w6.msg.lang", { lang: DOC_LANG_LABEL[lang] })}</T> : null}
             </Field>
             <Field label={t("w6.msg.text")}>
-              <TextField type="note" value={text} onChangeText={setText} placeholder={t("w6.msg.textPh")} />
+              <TextField type="note" value={text} onChangeText={setText} placeholder={t("w6.msg.textPh")} required />
             </Field>
             <Button label={t("w6.msg.send")} icon="send" variant="primary" full disabled={!ok} onPress={send} />
           </>

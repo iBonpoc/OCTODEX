@@ -5,7 +5,7 @@ import { router, usePathname } from "expo-router";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ID, Task } from "@/data/types";
-import { withOptional } from "@/ui/floatLabelRule";
+import { CaptionField as Field } from "@/features/fields";
 import { useI18n, type DictKey } from "@/i18n";
 import { todayKey, isoDayKey, type DayKey } from "@/features/calendar";
 import { uid } from "@/features/estimateDoc";
@@ -22,6 +22,7 @@ import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { Divider, ListRow, RowView } from "@/ui/surfaces";
 import { SUBJECT_KIND, subjectLink, taskAssignees, taskPlaces, taskSubject } from "./tasks";
 import { goneId } from "@/features/team";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 /**
  * The one task form (docs/specs/13 §3.7, 20 §7): what it is tied to (on top, opens it — a saved task's, not from its own screen,
@@ -44,22 +45,6 @@ const WHEN = [
   { key: "week", n: 7, h: 9 },
 ] as const;
 type PlanMode = "none" | "allDay" | "time";
-
-function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
-  const { t } = useI18n();
-  const label = withOptional(word, optional, t("w3760.optional"));
-  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
-  const inside = labelInside(label, children);
-  if (inside) return inside;
-  return (
-    <View style={{ gap: space[1] }}>
-      <T v="caption" tone="mut">
-        {label}
-      </T>
-      {children}
-    </View>
-  );
-}
 
 export function TaskSheet({ value, onClose }: { value: TaskDraft | null; onClose: () => void }) {
   const h = useHeldSheet(value);
@@ -90,7 +75,7 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
   );
   const [calendar, setCalendar] = useState(false);
   const [placeQuery, setPlaceQuery] = useState("");
-  const form = useRequiredForm();
+  const form = useRequiredForm(wasGone ? SHEET_REQUIRED.taskGone : SHEET_REQUIRED.task);
   // the technician gives a task only to himself (S26); the office to anyone
   const people = taskAssignees(db, role, value.assigneeId);
 
@@ -223,7 +208,7 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
             ) : null}
           </>
         ) : null}
-        <Field label={t("plan5.ev.description")} optional>
+        <Field label={t("plan5.ev.description")}>
           <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("w6.task.descriptionPh")} />
         </Field>
           {/* a person — a row (spec 56 §3 row 3): a menu for a team this size, the list with search from 13 people (SelectField) */}

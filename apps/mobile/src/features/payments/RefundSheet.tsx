@@ -26,6 +26,7 @@ import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { Card, RowView } from "@/ui/surfaces";
 import { useRequiredForm, type Problem } from "@/ui/requiredForm";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 export interface RefundDone {
   status: "succeeded" | "pending";
@@ -65,7 +66,7 @@ export function RefundSheet({
   // #869: the field's text is not a sum — nothing is refunded on the sum that stood before
   const [badAmount, setBadAmount] = useState(false);
   // #5065 (DS §11 п.3): «Дальше» is on — a wrong sum or a missing reason: the press leads to the field
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.refund);
   const [kind, setKind] = useState<RefundKind>("goodwill");
   const [reason, setReason] = useState("");
   const [step, setStep] = useState<"form" | "confirm">("form");
@@ -181,6 +182,7 @@ export function RefundSheet({
             onChangeText={setReason}
             placeholder={t("mny.refund.reason")}
             field={form.field("refund-reason")}
+            required={kind === "other"}
           />
           <Card>
             {line(

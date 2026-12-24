@@ -30,6 +30,7 @@ import { CostHistory, SupplierPicker } from "@/features/SupplierParts";
 import { canEditCatalog, seeCosts } from "@/features/access";
 import { companyMarkupBps } from "@/data/companyMarkup";
 import { MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 const KINDS: CatalogKind[] = ["service", "labor", "material", "kit"];
 /** the id of the choice «Своя…» in the unit list (as on an estimate line) */
@@ -90,8 +91,8 @@ export default function CatalogItemScreen() {
   const outerRo = useReadOnly();
   const price = editPrice(shown, store.db.catalog, noCosts);
   const ok = editOk(it, noCosts);
+  const form = useRequiredForm(countsFromCost(it, noCosts) ? SHEET_REQUIRED.catalogCost : []);
   // #5051: a sum or a percent that is not a number: «Сохранить» goes to the field, nothing is saved on the value that stood before
-  const form = useRequiredForm();
   const { wrong: badFields, on: onBad } = useWrongNumbers<NumField | `qty-${number}`>();
   // spec 36: who sees suppliers picks one (the server reads none for sales and the tech)
   const supPick = canSeeSuppliers(store.role) && !store.db.suppliersLegacy;
@@ -165,7 +166,7 @@ export default function CatalogItemScreen() {
         ) : null}
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
-          <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" />
+          <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" required />
         </View>
         <SelectField<string>
           testID="catalog-unit"

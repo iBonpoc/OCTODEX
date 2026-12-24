@@ -5,7 +5,7 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { Labeled } from "@/features/fields";
 import { phoneKey, zipBad } from "@/features/leads";
-import { isOptionalField } from "@/features/requiredFields";
+import { requiredIds } from "@/features/requiredFields";
 import { statusOf } from "@/features/clients";
 import { companyState } from "@/features/companySetup";
 import { emailBad } from "@/features/suppliers";
@@ -54,7 +54,7 @@ export default function NewLead() {
   const typed = useDeferredValue(now);
   const found = useMemo(() => newLeadFound(db, role, typed), [db, role, typed]);
   const reason = found.asks ? matchReason(found.lead, found.ask) : undefined;
-  const form = useRequiredForm();
+  const form = useRequiredForm(requiredIds("lead/new.tsx"));
   const missing = [
     ...(phoneKey(phone).length === 10 ? [] : [{ id: "phone", text: t("form.req.phone") }]),
     ...(name.trim().length > 1 ? [] : [{ id: "name", text: t("form.req.name") }]),
@@ -149,7 +149,7 @@ export default function NewLead() {
         <Labeled label={t("lead.name")}>
           <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" field={form.field("name")} />
         </Labeled>
-        <Labeled label={t("co.email")} optional={isOptionalField("lead/new.tsx", "email")}>
+        <Labeled label={t("co.email")}>
           <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
         </Labeled>
       </FieldGroup>
@@ -164,10 +164,10 @@ export default function NewLead() {
           <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
         </Labeled>
         {/* #4740 (design review): «Штат · необязательно» did not fit half a row in RU — each its own row (DS §11 п.4, as «Имя», «Фамилия») */}
-        <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
+        <Labeled label={t("co.state")}>
           <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
         </Labeled>
-        <Labeled label={t("lead.missing.zip")} optional={isOptionalField("lead/new.tsx", "zip")}>
+        <Labeled label={t("lead.missing.zip")}>
           <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
         </Labeled>
       </FieldGroup>
@@ -175,7 +175,7 @@ export default function NewLead() {
       {atAddress ? foundBlock : null}
 
       <FieldGroup block title={t("lead.sec.request")} testID="new-lead-request">
-        <SourceField value={sourceId} onChange={setSourceId} optional={isOptionalField("lead/new.tsx", "source")} testID="new-lead-source" />
+        <SourceField value={sourceId} onChange={setSourceId} testID="new-lead-source" />
         <Labeled label={t("lead.message")}>
           <TextField type="note" value={message} onChangeText={setMessage} placeholder={t("lead.messagePh")} />
         </Labeled>

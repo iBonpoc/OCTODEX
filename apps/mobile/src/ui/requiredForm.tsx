@@ -5,6 +5,8 @@ import { motion, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "./haptics";
 import { Icon, T } from "./primitives";
+import { RequiredCtx } from "./requiredCtx";
+import { RequiredMark } from "./requiredMark";
 import { FieldGroupAnchorCtx, scrollToGroup, type GroupAnchor } from "./fieldGroupAnchor";
 import { afterBlur, afterEdit, errorsOf, firstProblem, mayFocusFirst, type Check, type Problem } from "./requiredLogic";
 
@@ -46,6 +48,10 @@ export interface FieldBinding {
   testID: string;
   /** «что вписать» — under the field (alert + text), the frame `status.bad` */
   error?: string;
+  /** #5229: empty is not taken — the label gets the red «*» (`RequiredMark`), the screen reader «обязательно» */
+  required?: boolean;
+  /** #5229: a group «one of» (phone or email) has no «*»: these words stand under its first field until there is an error */
+  hint?: string;
   anchorRef: (n: ViewNode | null) => void;
   /** #3772 п.2: the titled group the field sits in (FieldGroup) — a wrong first field is scrolled to with the title in sight */
   inGroup?: (g: GroupAnchor | null) => void;
@@ -96,7 +102,8 @@ function focusNoScroll(n: InputNode | null | undefined) {
 /** no page to scroll (a field in a sheet): the focus itself brings it into sight */
 const focusInView = (n: InputNode | null | undefined) => n?.focus?.();
 
-export function useRequiredForm(): RequiredForm {
+/** `required` — the ids of the fields empty is not taken in; `hints` — the words of a «one of» group, by its field's id */
+export function useRequiredForm(required?: readonly string[], hints?: Record<string, string | undefined>): RequiredForm {
   // a form inside a sheet or a part of a screen sees the context itself; a screen's own form gets it from its fields (`attach`)
   const ctxScroll = useScreenScroll();
   const fieldScroll = useRef<ScreenScroll | null>(null);
@@ -119,6 +126,9 @@ export function useRequiredForm(): RequiredForm {
     });
   }, []);
   const checks = useRef<Record<string, Check | undefined>>({});
+  // read at each call of `field`, as the errors are
+  const marks = useRef({ required, hints });
+  marks.current = { required, hints };
   const field = useCallback(
     (id: string, check?: Check): FieldBinding => {
       checks.current[id] = check;
@@ -128,6 +138,8 @@ export function useRequiredForm(): RequiredForm {
         id,
         testID: have?.testID ?? `field-${id}`,
         error: errorsRef.current[id],
+        required: marks.current.required?.includes(id),
+        hint: marks.current.hints?.[id],
         anchorRef: have?.anchorRef ?? ((n: ViewNode | null) => void (nodes.current[id] = n)),
         inGroup: have?.inGroup ?? ((g: GroupAnchor | null) => void (groups.current[id] = g)),
         inputRef: have?.inputRef ?? ((n: InputNode | null) => void (inputs.current[id] = n)),
@@ -201,6 +213,18 @@ export function FieldError({ text, testID, quiet }: { text?: string; testID?: st
   );
 }
 
+/** #5229: what a «one of» group asks for, before anything is wrong: a quiet line under its first field */
+export function FieldHint({ text, testID }: { text?: string; testID?: string }) {
+  if (!text) return null;
+  return (
+    <View testID={testID}>
+      <T v="caption" tone="mut">
+        {text}
+      </T>
+    </View>
+  );
+}
+
 /** a field (inside `<Screen>`) hands its form the screen's scroll — see `FieldBinding.attach` */
 export function useFieldScroll(field?: FieldBinding) {
   const scroll = useScreenScroll();
@@ -212,7 +236,7 @@ export function FieldAnchor({ field, children, style, testID }: { field: FieldBi
   useFieldScroll(field);
   return (
     <View ref={field.anchorRef} collapsable={false} testID={testID ?? field.testID} style={style}>
-      {children}
+      <RequiredCtx.Provider value={!!field.required}>{children}</RequiredCtx.Provider>
     </View>
   );
 }
@@ -226,16 +250,25 @@ export function useFieldGroup(field?: FieldBinding) {
   if (inGroup) inGroup(g);
 }
 
-export function Anchored({ field, children, frame = true }: { field: FieldBinding; children: ReactNode; /** #3760: false — the control paints the
+export function Anchored({ field, children, label, frame = true }: { field: FieldBinding; children: ReactNode; /** #5229: the caption over a control that shows none (a list of reasons) */ label?: string; /** #3760: false — the control paints the
  *  wrong frame on its own field (`TextField invalid`), not around the whole group (a row of phones: picker + field + «＋») */ frame?: boolean }) {
   const { c } = useTheme();
   useFieldScroll(field);
   useFieldGroup(field);
   return (
     <View ref={field.anchorRef} collapsable={false} testID={field.testID} style={{ gap: space[1] }}>
+      {label ? (
+        <T v="caption" tone="mut">
+          {label}
+          <RequiredMark on={field.required} />
+        </T>
+      ) : null}
       {/* the frame of a wrong field is `status.bad.text` (Р10 п.2; ≥ 3:1, #3760), as on a text field */}
-      <View style={{ borderRadius: radius.field, borderWidth: field.error && frame ? 1 : 0, borderColor: c.status.bad.text }}>{children}</View>
+      <View style={{ borderRadius: radius.field, borderWidth: field.error && frame ? 1 : 0, borderColor: c.status.bad.text }}>
+        <RequiredCtx.Provider value={!!field.required}>{children}</RequiredCtx.Provider>
+      </View>
       <FieldError text={field.error} testID={`${field.testID}-error`} />
+      <FieldHint text={field.error ? undefined : field.hint} testID={`${field.testID}-hint`} />
     </View>
   );
 }
