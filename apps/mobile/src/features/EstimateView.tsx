@@ -117,9 +117,11 @@ export function EstimateView({
             </T>
             {o.recommended ? <StatusChip status="ok" label={t("ue.recommended")} /> : null}
           </RowView>
-          <T v="title" tabular>
-            {money(total)}
-          </T>
+          {noMoney ? null : (
+            <T v="title" tabular>
+              {money(total)}
+            </T>
+          )}
           {d && !noMoney ? (
             <T v="body" w="semibold">
               {more === 0 ? t("b1.samePrice", { name: first.name }) : t(more > 0 ? "b1.more" : "b1.less", { sum: money(Math.abs(more)), name: first.name })}
@@ -146,7 +148,7 @@ export function EstimateView({
               icon={sel ? "check" : undefined}
               selected={sel}
               label={sel ? t("b1.selected") : t("b1.choose", { name: o.name })}
-              accessibilityLabel={`${sel ? t("b1.selected") : t("b1.choose", { name: o.name })}: ${o.name}, ${money(total)}`}
+              accessibilityLabel={[sel ? t("b1.selected") : t("b1.choose", { name: o.name }), o.name, noMoney ? "" : money(total)].filter(Boolean).join(", ")}
               onPress={() => (sel ? undefined : choose(o))}
             />
           ) : sel ? (
@@ -228,7 +230,7 @@ export function EstimateView({
           <GroupHead title={r.title} />
         </View>,
       );
-    } else if (r.type === "subtotal" && once.subtotals) {
+    } else if (r.type === "subtotal" && once.subtotals && !noMoney) {
       blocks.push(
         <DocBlock key={`t${k}`} flush={inBlock}>
           <View testID={`est-client-subtotal-${r.id}`}>
@@ -256,7 +258,7 @@ export function EstimateView({
                     testID={`est-client-option-${o.id}`}
                     title={o.name}
                     subtitle={optionWords(o)}
-                    value={money(variantTotal(o))}
+                    value={noMoney ? undefined : money(variantTotal(o))}
                     extraStatus={o.recommended ? { status: "ok", label: t("ue.recommended") } : undefined}
                     selected={sel}
                     whole
@@ -274,33 +276,36 @@ export function EstimateView({
           each line its own card (rule 12, ListGroup separate) that opens in place, one at a time (FoldRow, DS §8.3а); a section's or a
           kind's title over its cards; a section's subtotal a fact card of its own — only when it is not the whole sum (lineCard.ts) */}
       {blocks}
-      <DocBlock flush={inBlock}>
-        {shown?.kind === "noPrice" || !once.sum ? null : <Line small={inBlock} label={t("ue.subtotal")} v={money(tot.subtotal)} />}
-        {tot.discount ? <Line small={inBlock} label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
-        {tot.tax ? <Line small={inBlock} label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
-        <RowView style={{ justifyContent: "space-between" }}>
-          <T v={inBlock ? "heading" : "title"}>{totalLabel ?? t("ue.total")}</T>
-          <View testID="est-client-total">
-            {shown?.kind === "noPrice" ? (
-              <T v="title" tone="mut">
-                {t("est.np.total")}
+      {/* no sums to add up: no empty «Total —» (#5146) */}
+      {noMoney ? null : (
+        <DocBlock flush={inBlock}>
+          {shown?.kind === "noPrice" || !once.sum ? null : <Line small={inBlock} label={t("ue.subtotal")} v={money(tot.subtotal)} />}
+          {tot.discount ? <Line small={inBlock} label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
+          {tot.tax ? <Line small={inBlock} label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
+          <RowView style={{ justifyContent: "space-between" }}>
+            <T v={inBlock ? "heading" : "title"}>{totalLabel ?? t("ue.total")}</T>
+            <View testID="est-client-total">
+              {shown?.kind === "noPrice" ? (
+                <T v="title" tone="mut">
+                  {t("est.np.total")}
+                </T>
+              ) : (
+                <T v={inBlock ? "title" : "display"} tabular>
+                  {money(tot.total)}
+                </T>
+              )}
+            </View>
+          </RowView>
+          {shown?.kind === "sum" && shown.noPrice > 0 ? (
+            <View testID="est-client-total-noprice" style={{ alignItems: "flex-end" }}>
+              <T v="caption" tone="mut">
+                {t("est.np.part", { n: shown.noPrice })}
               </T>
-            ) : (
-              <T v={inBlock ? "title" : "display"} tabular>
-                {money(tot.total)}
-              </T>
-            )}
-          </View>
-        </RowView>
-        {shown?.kind === "sum" && shown.noPrice > 0 ? (
-          <View testID="est-client-total-noprice" style={{ alignItems: "flex-end" }}>
-            <T v="caption" tone="mut">
-              {t("est.np.part", { n: shown.noPrice })}
-            </T>
-          </View>
-        ) : null}
-        {tot.deposit ? <Line small={inBlock} label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
-      </DocBlock>
+            </View>
+          ) : null}
+          {tot.deposit ? <Line small={inBlock} label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
+        </DocBlock>
+      )}
       {/* #1304: Notes and Terms under their headings, in the body font — the client reads them before signing */}
       {typeof doc.note === "string" && doc.note.trim() ? (
         <View testID="estimate-notes" style={{ gap: space[2] }}>

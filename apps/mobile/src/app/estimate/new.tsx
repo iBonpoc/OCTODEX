@@ -1,3 +1,4 @@
+import { officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Platform, View } from "react-native";
@@ -90,7 +91,9 @@ export default function EstimateBuilderScreen() {
   const key = draftsKey(mode === "cloud", auth.company?.companyId, auth.userId);
   const drafts = useEstimateDrafts(key ?? `${"octo.drafts.v1."}unknown`);
   // not the tech's estimate (#868, director's review of #1134 Б2): no access, as on the estimate itself — not its lines
-  if (id && db.estimates.some((e) => e.id === id) && !canSeeEstimate(db, { role, mode, me: db.me }, id))
+  // #5146: the technician does not open the editor of an estimate the office made — its prices are hidden and it is not his to change
+  const opened = id ? db.estimates.find((e) => e.id === id) : undefined;
+  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me })))
     return (
       <Screen title={t("ue.newTitle")}>
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />

@@ -21,7 +21,9 @@ exports.run = async (h) => {
   await estMore(p);
   h.expect((await p.getByTestId("est-send").count()) === 0, "a tech: no «Отправить» (its sheet copies the link)");
   h.expect(!(await estHas(p, "client")), "a tech: no «Показать клиенту»");
-  // #4822 п.Б: the on-site signature is at the end of the estimate (no section of its own)
+  // #4822 п.Б: the on-site signature is at the end of the estimate; #5146: the office's estimate has no prices — its button opens it
+  await p.getByTestId("est-open-sign").locator("visible=true").first().click();
+  await p.getByTestId("onsite-sign").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("onsite-sign").locator("visible=true").count()) === 1, "the on-site signature is still there for him");
   await h.shot("tech");
   await setRole(h, "director");

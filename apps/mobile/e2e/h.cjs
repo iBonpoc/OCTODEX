@@ -45,8 +45,8 @@ function helpers(page, BASE, OUT, name, opts = {}) {
     shot: (n) => page.screenshot({ path: path.join(OUT, shotFileName(name, n)) }),
     db: () => page.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db),
     sign: async (signer) => {
-      await page.getByPlaceholder(/Ваше имя|Your name/).last().fill(signer);
       await page.getByRole("switch", { name: /E-SIGN/ }).last().click();
+      await page.getByPlaceholder(/Ваше имя|Your name/).last().fill(signer);
       const pad = page.getByLabel(/расписывается|signs here/i).last();
       await pad.scrollIntoViewIfNeeded(); await page.waitForTimeout(250);
       const bb = await pad.boundingBox();

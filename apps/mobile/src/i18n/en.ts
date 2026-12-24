@@ -930,7 +930,8 @@ export const en: Dict = {
   "estSend.portalNotReady": "This link was not found or is not ready yet. If it was just sent, refresh the page; otherwise ask the company to send a new one.",
   "estSend.portalRetry": "Refresh",
   "portal.preview": "This is what the client sees by the link",
-  "portal.need": "Enter your name, tick the consent and sign",
+  "portal.needConsent": "Turn on the consent to see the signature field",
+  "portal.needName": "Enter your name and sign",
   "notice.title": "Notifications",
   "notice.approved": "{name} approved the estimate for {total}",
   "notice.viewed": "{name} opened the estimate",
@@ -7353,6 +7354,10 @@ export const en: Dict = {
   "foreign.hiddenShort": "Hidden",
   "foreign.handOffWhy": "The office takes the payment for this job by its invoice",
   "foreign.visitNote": "Another salesperson's job: its author and the office take the client's signature and the payment",
+  // #5146: the technician does not see the prices
+  "techPrice.estimate": "The office made this estimate, its prices are hidden.",
+  "techPrice.sign": "Prices are hidden. The client sees them when you press “{button}”.",
+  "techPrice.due": "The visit shows the amount to collect at the payment step.",
   // #890 PR-3 (волна 1): «?» вкладок — где я · для чего · что делать (DS Б7)
   "helpscr.home": "Your working day: the most urgent item, where the crews work today, and the money. Swipe the items or use the arrows; “All” is the whole list. The full schedule is in Calendar.",
   "helpscr.visits": "Your day: the next visit, then today’s queue. When you set off, tap “On the way”; the button then becomes the next step of the visit. “Route” opens the map, the phone icon calls the client (both are on the next visit).",
