@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { SECTIONS_MAX, sectionSubtotals, type CustomLine, type CustomOption, type EstimateSection } from "@octo/estimating-engine";
 import { DEFAULT_SETTINGS } from "../src/features/estimateDoc";
-import { addSection, addTarget, deleteSection, layoutByKind, moveLine, moveSection, layoutUndo, renameSection, shiftLine, viewRows } from "../src/features/sectionLayout";
+import { addSection, addTarget, deleteSection, layoutByKind, moveLine, moveSection, layoutUndo, looseOwnLines, nameLoose, renameSection, shiftLine, viewRows } from "../src/features/sectionLayout";
 
 const L = (id: string, group: CustomLine["group"], over: Partial<CustomLine> = {}): CustomLine => ({ id, name: id, group, quantity: "1", unit: "ea", unitPriceCents: 1000, ...over });
 const opt = (lines: CustomLine[], sections?: EstimateSection[]): CustomOption => ({ id: "o", name: "Good", lines, ...(sections ? { sections } : {}) });
@@ -249,3 +249,22 @@ describe("a long estimate (performance)", () => {
   });
 });
 const KINDS: CustomLine["group"][] = ["material", "labor", "service"];
+
+describe("«Назвать раздел» of «Без раздела» (#5146 А13)", () => {
+  const o = opt([L("a", "service", { sectionId: "s1" }), L("x", "labor"), L("y", "material"), L("m", "material", { source: { module: "gutters", docId: "d" } as unknown as CustomLine["source"] })], [{ id: "s1", title: "Roof" }]);
+  it("a section with the title, the loose lines in it; the module's line stays where it was", () => {
+    const r = nameLoose(o, " Yard ", nid);
+    const made = r.sections![1]!;
+    expect(made.title).toBe("Yard");
+    expect(r.lines.map((l) => l.sectionId)).toEqual(["s1", made.id, made.id, undefined]);
+    expect(ids(r)).toEqual(ids(o));
+  });
+  it("an empty title, nothing to move or the limit of sections — nothing changes", () => {
+    expect(nameLoose(o, "  ")).toBe(o);
+    const placed = opt([L("a", "service", { sectionId: "s1" })], [{ id: "s1", title: "Roof" }]);
+    expect(looseOwnLines(placed)).toEqual([]);
+    expect(nameLoose(placed, "Yard")).toBe(placed);
+    const full = opt([L("x", "labor")], Array.from({ length: SECTIONS_MAX }, (_, i) => ({ id: `f${i}`, title: `T${i}` })));
+    expect(nameLoose(full, "Yard")).toBe(full);
+  });
+});

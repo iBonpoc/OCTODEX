@@ -272,3 +272,16 @@ export function applyTaxUndo(
 ): GuardedUndo {
   return orElse(together([undoSave, undoApply]), undoApply);
 }
+
+/** #5146 А8: the id of the supplier just saved on «Новый поставщик», for the picker that opened it (read once) */
+let madeId: string | null = null;
+export const createdSupplier = {
+  set: (id: string) => {
+    madeId = id;
+  },
+  take: (): string | null => {
+    const id = madeId;
+    madeId = null;
+    return id;
+  },
+};
