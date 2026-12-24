@@ -1,5 +1,5 @@
 /**
- * The role changed in «Профиль и аккаунт» (was «Мои настройки») (TestFlight 288, founder 07.11): after it every tab but «＋» stopped answering —
+ * The role changed in «Профиль и настройки» (was «Мои настройки») (TestFlight 288, founder 07.11): after it every tab but «＋» stopped answering —
  * also after switching back, until the app was restarted. The role change pushed a second copy of the tabs over
  * /settings ([(tabs), settings, (tabs)]) and a tab pressed there did dismissTo — a no-op on the tabs themselves.
  * Now: tech and back to director, from «Ещё» → the profile and from a typed /settings/profile — every tab opens its screen.
@@ -36,7 +36,7 @@ exports.run = async (h) => {
       h.expect((await p.locator('[aria-modal="true"]').count()) === 0, `${label}: «${name}» asks nothing`);
     }
   };
-  // «Профиль и аккаунт» (spec 26, #289): the profile card in «Ещё» on a phone, the profile in the side menu at 820/1280
+  // «Профиль и настройки» (spec 26, #289): the profile card in «Ещё» on a phone, the profile in the side menu at 820/1280
   const openSettings = async () => {
     if (!wide) {
       if (path() !== "/more") {
@@ -49,7 +49,7 @@ exports.run = async (h) => {
     }
     await p.getByTestId(wide ? "side-profile" : "more-profile").locator("visible=true").first().click();
     await p.waitForTimeout(700);
-    h.expect(path() === "/settings/profile", `«Профиль и аккаунт» (${path()})`);
+    h.expect(path() === "/settings/profile", `«Профиль и настройки» (${path()})`);
   };
 
   await h.go("/today");

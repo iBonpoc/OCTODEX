@@ -253,13 +253,13 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const number = inv.number ?? "";
   const statusLabel = t(chip.l, chip.p);
   const lastPayment = [...pays].sort((a, b) => a.at.localeCompare(b.at)).pop();
-  // the due day, once (rule 34: the bar on a phone, the summary's step from 820): late — «Просрочен · срок был …»; never sent — said too
+  // the due day, once (rule 34: the bar on a phone, the summary's step from 820): late — «Срок был …» in `bad` (the word «Просрочен» stands once, in the head, #5305); never sent — said too
   const due = day(inv.dueDate);
   const hint: { strong?: string; text?: string; tone: StatusName } | undefined =
     !main || paid
       ? undefined
       : overdue
-        ? { strong: t("c5105.invLate"), text: t("c5105.dueWas", { date: due }), tone: "bad" }
+        ? { strong: t("c5105.dueWas", { date: due }), tone: "bad" }
         : !inv.sentAt
           ? { strong: t("c5105.invNotSent"), text: t("card.hint.due", { date: due }), tone: chip.s }
           : { strong: t("card.hint.due", { date: due }), tone: chip.s };

@@ -2,7 +2,7 @@
  * e2e 5354 — the invoice card by the approved pictures inv1 / inv2 (#5105), the director, every view.
  * С1. ДАНО просроченный счёт i1 без напоминаний. КОГДА открыт. ТОГДА крупно — работа, под ней клиент и «PDF»; в сумме «Счёт» и
  *     «Оплачено»; строка «Напоминаний не было» с «Напомнить» (в «⋯» его нет); «Оплат пока нет»; на телефоне срок — один раз,
- *     в нижней панели «Просрочен · срок был …».
+ *     в нижней панели «Срок был …».
  * С2. КОГДА «Напомнить» в строке. ТОГДА открывается шторка напоминания.
  * С3. ДАНО счёт i2, ещё не просрочен. ТОГДА строки напоминания нет.
  * С4. «⌄» — шторка: клиент в «Связано» на телефоне, срок в «Сведениях».
@@ -29,7 +29,7 @@ exports.run = async (h) => {
   h.expect(/Оплат пока нет/.test(await text("invoice-no-receipts")), "С1: no payments yet");
   if (w < 820) {
     const hint = await text("invoice-bar-hint");
-    h.expect(/Просрочен · срок был /.test(hint), `С1: the due day in the bar (${hint})`);
+    h.expect(/^(?!.*Просрочен).*Срок был /.test(hint), `С1: the due day in the bar (${hint})`);
   }
   await h.shot("overdue");
   await tid("invoice-remind-row").click();

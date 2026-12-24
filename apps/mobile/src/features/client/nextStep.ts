@@ -11,14 +11,15 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
+import { isAssigned, isOpenVisit } from "@/features/schedule";
+import { contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 import { creditLeft } from "@/features/payments/creditNote";
 
 export type NextStep =
   | { kind: "pay"; invoice: Invoice; owesCents: number; href: string }
-  | { kind: "bill"; estimate: Estimate; job: Job; toInvoiceCents: number; href: string }
+  | { kind: "bill"; estimate: Estimate; job: Job; toInvoiceCents: number; /** #5305: `contractStarted` */ invoiced: boolean; href: string }
   | { kind: "send"; estimate: Estimate; href: string }
   | { kind: "estimate"; href: string };
 
@@ -71,7 +72,7 @@ export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, o
       const job = jobs.find((j) => j.estimateId === estimate.id && !j.cancelledAt);
       if (!job || job.amountCents <= 0) continue;
       const toInvoiceCents = jobStatement(job, invoices, creditNotes).toInvoice;
-      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, href: `/job/${job.id}` };
+      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, invoiced: contractStarted({ invoices }, job.id), href: `/job/${job.id}?tab=money` };
     }
   }
 
@@ -330,10 +331,11 @@ export function clientTileKeys(role: Role, state: ClientState, toBillCents: numb
  */
 export type ClientMainStep = NextStep | { kind: "restore" } | { kind: "trip"; visitId: string; /** «Выезжаю» (today, not started) or «Открыть выезд» (tomorrow / already on the way) */ go: boolean } | { kind: "tellTime"; visit: NowVisit; job: Job } | { kind: "remind"; estimate: Estimate };
 
-export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string; techVisitGo?: boolean }): ClientMainStep | null {
+export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string; techVisitGo?: boolean; /** #5305: this person's visit of today on the job to bill, not done — it stands first, as on the job's card */ billTrip?: { visitId: string; go: boolean } }): ClientMainStep | null {
   if (o.state === "archived") return o.role === "tech" ? null : { kind: "restore" };
   if (o.state === "noService") return null;
   if (o.role === "tech") return o.techVisitId ? { kind: "trip", visitId: o.techVisitId, go: o.techVisitGo ?? true } : null;
+  if (o.step?.kind === "bill" && o.billTrip) return { kind: "trip", ...o.billTrip };
   if (o.step && o.step.kind !== "estimate") return o.step;
   if (o.now?.kind === "scheduled" && !o.now.visit.customerNotifiedAt && o.role !== "sales") return { kind: "tellTime", visit: o.now.visit, job: o.now.job };
   // an estimate is with the client and nothing else moves: remind him (BUILD-SPEC §2.4 «смета ждёт → Напомнить про смету»)
@@ -370,6 +372,13 @@ export function jobChain(job: Job, estimate: Estimate | undefined, invoices: Inv
 
 /** «Выезжаю» on the client card only for a visit of TODAY not started; tomorrow's, or one already on the way, is «Открыть выезд» (#4863 crm Б1) */
 export const tripGo = (v: { step: string }, dayOffset: number): boolean => dayOffset === 0 && v.step === "scheduled";
+
+/** #5305 №4: the billed job's visit of today, this person on it, not done — the job's card says «Выезжаю» then; `daysAhead` — the visit's day from today */
+export function billTripOf<V extends { id: string; jobId?: string; start: string; step: string; closed?: boolean; techId: string | null; assigneeIds?: string[] }>(visits: V[], step: NextStep | null, me: string | null | undefined, daysAhead: (v: V) => number): { visitId: string; go: boolean } | undefined {
+  if (step?.kind !== "bill") return undefined;
+  const v = visits.find((x) => x.jobId === step.job.id && isAssigned(x, me) && isOpenVisit(x as never) && daysAhead(x) === 0);
+  return v ? { visitId: v.id, go: tripGo(v, 0) } : undefined;
+}
 
 /** the debt hint over the bar (#4863 design): the news is the sign («Просрочен N дн») in its tone, the last reminder the quiet rest */
 export function payHintOf(sign: { key: string; params?: Record<string, string | number>; tone: string } | undefined, reminderDaysAgo: number | undefined) {
