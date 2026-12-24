@@ -155,7 +155,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space[4], minHeight: size.hitMin }}>
             <T v="title">{t("nav.menu")}</T>
             <Press onPress={() => onClose()} visibleHeight={component.dockBtn} accessibilityRole="button" accessibilityLabel={t("common.close")}>
-              <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.iconButton, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
                 <Icon name="close" s={size.iconSm} />
               </View>
             </Press>
@@ -239,7 +239,7 @@ function MenuRow({ icon, label, onPress, selected, accent, testID }: { icon: Ico
         gap: space[3],
         minHeight: size.hitMin,
         paddingHorizontal: space[3],
-        borderRadius: radius.pill,
+        borderRadius: radius.inner,
         ...(selected ? selectedFrame(c) : { borderWidth: component.hairline, borderColor: "transparent" }),
       }}
     >
@@ -247,7 +247,7 @@ function MenuRow({ icon, label, onPress, selected, accent, testID }: { icon: Ico
         style={{
           width: component.dockBtn,
           height: component.dockBtn,
-          borderRadius: radius.pill,
+          borderRadius: radius.iconButton,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: accent ? c.acc : undefined,

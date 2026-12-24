@@ -88,6 +88,10 @@ exports.run = async (h) => {
     await p.getByTestId(`plan-strip-${todayKey()}`).locator("visible=true").first().waitFor({ timeout: 5000 });
     await p.waitForFunction((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }), `plan-strip-${todayKey()}`);
     await h.shot("calendar");
+    // the plates that are on top: the screen of «Ещё» stays mounted under the calendar with its own
+    const demos = await p.getByTestId("demo-badge").evaluateAll((els) =>
+      els.filter((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length);
+    need(demos === 1, `calendar from «Ещё»: ${demos} «Демо» plates, not one`);
     const back = await p.getByTestId("back-more").locator("visible=true").count();
     need(back === 1, "calendar from «Ещё»: no «‹ Ещё»");
     need((await p.getByTestId("hdr-avatar").locator("visible=true").count()) === 0, "calendar from «Ещё»: the avatar in the header");
