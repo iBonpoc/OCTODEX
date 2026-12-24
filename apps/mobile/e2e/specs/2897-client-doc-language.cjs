@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await tid("sign-client-doc").waitFor({ timeout: 8000 });
   h.expect(/Документ клиенту · испанский/.test(await tid("est-sheet-head").innerText()), "the document is the client's, in Spanish");
   h.expect(/Subtotal|Total/.test(await tid("sign-client-doc").innerText()) && !/Итого/.test(await tid("sign-client-doc").innerText()), "no Russian on the client's sheet");
-  h.expect((await p.getByPlaceholder("Su nombre").locator("visible=true").count()) >= 1, "the signature block speaks Spanish");
+  h.expect((await p.getByRole("switch", { name: /Acepto firmar/ }).locator("visible=true").count()) >= 1, "the signature block speaks Spanish");
   await h.shot("client-doc");
 
   // the client's page /p/: the estimate gets its link (the demo makes one only when it is sent)
