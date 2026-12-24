@@ -208,6 +208,8 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       if (opts.appOpen === false) return {};
       // the legal texts are opened from «Помощь и поддержка» (LOG п.17)
       return { section: "help", kind: id === "privacy" ? "legal.privacy.title" : id === "terms" ? "legal.terms.title" : "support.documents", up: { href: "/help", label: K("support.title") } };
+    case "plan":
+      // #5230: with a module in the bar «Календарь» is a row of «Ещё» — a root like the others there, so it has «‹ Ещё»
     case "jobs":
     case "calls":
     case "tasks":
@@ -227,7 +229,7 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       // the Sales lists: a ☰ root (sales: its home)
       return a === roleHome[role] ? {} : { section: sectionOfRoute(a) };
     default:
-      // tabs (plan, messages, clients), the client page /p, auth: no "up"
+      // tabs (messages, clients), the client page /p, auth: no "up"
       return {};
   }
 }

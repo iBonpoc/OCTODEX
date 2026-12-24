@@ -112,13 +112,18 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
   const { db, role, mode, companyName } = store;
   const auth = useAuth();
   const current = useMenuCurrent();
+  const path = usePathname();
+  // the same sections of the modules as the side rail shows, with the work (#5230)
+  const mods = moduleTabs(db.company, role);
+  const modNow = mods.find((m) => path === m.href || path.startsWith(`${m.href}/`));
   const me = db.members.find((m) => m.id === db.me);
   // 820/1280: this is the side menu opened over the screen — at once, as its rail (DS §14.1, #5132); a phone goes deeper with the slide
   const openFromMenu = wide ? jumpToSection : openSection;
-  const go = (id: SectionId) => {
+  const goHref = (href: string) => {
     onChoose();
-    openFromMenu(sectionHref(id, role));
+    openFromMenu(href);
   };
+  const go = (id: SectionId) => goHref(sectionHref(id, role));
   const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
   const canSwitch = useCanSwitch();
   return (
@@ -157,7 +162,7 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: space[3], paddingVertical: space[2], gap: space[1] }}>
             <MenuRow icon="plus" label={t("nav.create")} onPress={onCreate} accent />
-            {menuGroups(role, wide, meIsSub(db), moduleTabs(db.company, role).length > 0).map((g) => (
+            {menuGroups(role, wide, meIsSub(db), mods.length > 0).map((g) => (
               <View key={g.group} style={{ gap: space[1] }}>
                 {g.group !== "top" ? <View style={{ height: component.hairline, backgroundColor: c.bd, marginVertical: space[2], marginHorizontal: space[2] }} /> : null}
                 {GROUP_TITLE[g.group] ? (
@@ -166,8 +171,13 @@ function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; on
                   </T>
                 ) : null}
                 {g.items.map((s) => (
-                  <MenuRow key={s.id} icon={s.icon} label={t(s.label)} selected={s.id === current} onPress={() => go(s.id)} testID={`menu-${s.id}`} />
+                  <MenuRow key={s.id} icon={s.icon} label={t(s.label)} selected={!modNow && s.id === current} onPress={() => go(s.id)} testID={`menu-${s.id}`} />
                 ))}
+                {g.group === "work"
+                  ? mods.map((m) => (
+                      <MenuRow key={m.tabId} icon={m.icon} label={t(m.labelKey)} selected={modNow?.tabId === m.tabId} onPress={() => goHref(m.href)} testID={`menu-${m.tabId}`} />
+                    ))
+                  : null}
               </View>
             ))}
             {/* profile: name, role (or company) — opens My settings (13 v2 §4: one role per person, no «Сменить роль») */}
