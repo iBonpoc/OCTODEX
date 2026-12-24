@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addDays, addMonths, fromDayKey, monthGrid, weekDays, weekStart } from "../src/features/calendar";
+import { headDay, todayKey, addDays, addMonths, fromDayKey, monthGrid, weekDays, weekStart } from "../src/features/calendar";
 
 describe("calendar math for the Plan", () => {
   it("week starts on Monday, including Sunday dates", () => {
@@ -31,5 +31,16 @@ describe("calendar math for the Plan", () => {
     // noon UTC of the day: the label formatted in UTC is that day on any machine zone
     expect(fromDayKey("2026-11-04").toISOString()).toBe("2026-11-04T12:00:00.000Z");
     expect(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(fromDayKey("2026-11-08"))).toBe("Sun, Nov 8");
+  });
+});
+
+describe("headDay (#5212)", () => {
+  it("says the year only for another year", () => {
+    const y = Number(todayKey().slice(0, 4));
+    for (const lang of ["ru", "en", "es"]) {
+      expect(headDay(`${y}-01-15`, lang)).not.toContain(String(y));
+      expect(headDay(`${y + 1}-01-15`, lang)).toContain(String(y + 1));
+      expect(headDay(`${y + 1}-01-15`, lang)).not.toContain("г.");
+    }
   });
 });

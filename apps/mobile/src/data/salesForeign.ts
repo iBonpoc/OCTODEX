@@ -19,6 +19,8 @@ export function opOnForeignDeal(db: DB, op: Op): boolean {
   const visitJob = (id: unknown) => db.visits.find((v) => v.id === id)?.jobId;
   const invoiceJob = (id: unknown) => db.invoices.find((i) => i.id === id)?.jobId;
   const k = o.k;
+  // the move takes the lead's drafts along: another person's deal among them — not his to move
+  if (k === "lead.move") return db.estimates.some((e) => e.leadId === o.leadId && e.moneyHidden);
   if (k.startsWith("estimate.")) return est(o.id) || est(o.estimateId);
   if (k.startsWith("job.") || k.startsWith("co.") || k.startsWith("invoice.") || k === "visit.pay" || k === "expense.add") {
     return (k.startsWith("job.") && job(o.id)) || job(o.jobId) || (k.startsWith("invoice.") && (job(invoiceJob(o.id)) || job(invoiceJob(o.invoiceId))));
