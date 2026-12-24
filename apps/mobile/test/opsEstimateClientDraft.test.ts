@@ -13,6 +13,7 @@ interface Write { table: string; kind: string; row?: unknown; eq: [string, unkno
 const writes: Write[] = [];
 const rpcs: { fn: string; args: Record<string, unknown> }[] = [];
 const order: string[] = [];
+const answers: Record<string, unknown> = {};
 const found: Record<string, unknown> = {};
 const chain = (table: string): Record<string, unknown> => {
   let w: Write | undefined;
@@ -27,10 +28,11 @@ const chain = (table: string): Record<string, unknown> => {
 vi.mock("../src/cloud/client", () => ({
   supabase: {
     from: (t: string) => chain(t),
-    rpc: (fn: string, args: Record<string, unknown>) => (rpcs.push({ fn, args }), order.push(`rpc:${fn}`), Promise.resolve({ data: null, error: null, status: 200 })),
+    rpc: (fn: string, args: Record<string, unknown>) => (rpcs.push({ fn, args }), order.push(`rpc:${fn}`), Promise.resolve(answers[fn] ?? { data: null, error: null, status: 200 })),
   },
 }));
 import { applyOp, type Op } from "../src/cloud/ops";
+import { classify, maybeOpOnly } from "../src/data/outboxRetry";
 
 const doc = {
   options: [{ id: "o1", name: "A", lines: [{ id: "l1", name: "Work (test)", group: "labor", quantity: "1", unit: "ea", unitPriceCents: 1000 }] }],
@@ -43,6 +45,7 @@ beforeEach(() => {
   writes.length = 0;
   rpcs.length = 0;
   order.length = 0;
+  for (const k of Object.keys(answers)) delete answers[k];
   found.estimates = { status: "draft", current_version_id: "v-1", customer_id: "c-old", property_id: "p-old" };
   found.estimate_versions = { locked_at: null, version_no: 1 };
 });
@@ -90,5 +93,48 @@ describe("unit:opsEstimateClientDraft — #2643", () => {
     found.estimates = { status: "viewed", current_version_id: "v-1", customer_id: "c-old", property_id: "p-old" };
     await applyOp(op(), "co-1", "u-1");
     expect(clientWrites()).toHaveLength(0);
+  });
+});
+
+describe("unit:opsEstimateClientFrom — #5245: the save says whether the person changed the client", () => {
+  const same = { customerId: "c-old", propertyId: "p-old", clientFrom: { customerId: "c-old", propertyId: "p-old" } };
+  const changed = { clientFrom: { customerId: "c-old", propertyId: "p-old" }, base: { versionId: "v-1", rowVersion: 4 } };
+  it("С1: not changed, the server has another client: the lines go, neither an insert (refused after a move) nor a client is written", async () => {
+    found.estimates = { status: "draft", current_version_id: "v-1", customer_id: "c-b", property_id: "p-b" };
+    await applyOp(op(same), "co-1", "u-1");
+    expect(clientWrites()).toHaveLength(0);
+    expect(writes.filter((w) => w.table === "estimates" && w.kind !== "update")).toHaveLength(0);
+    expect(rpcs.map((r) => r.fn)).toEqual(["save_estimate_version"]);
+  });
+  it("С4, С5: changed: one call with both clients, its own id and the version; nothing is written before it; its answer is the next base", async () => {
+    answers.save_estimate_for_client = { data: { version_id: "v-9", row_version: 7 }, error: null, status: 200 };
+    const r = await applyOp(op(changed), "co-1", "u-1");
+    expect(writes).toEqual([]);
+    expect(rpcs).toHaveLength(1);
+    expect(rpcs[0]).toMatchObject({
+      fn: "save_estimate_for_client",
+      args: { p_estimate_id: "e-1", p_op_id: "v-new", p_new_version_id: "v-new", p_from_customer_id: "c-old", p_customer_id: "c-new", p_property_id: "p-new", p_base_version_id: "v-1", p_base_row_version: 4 },
+    });
+    expect(rpcs[0]!.args).not.toHaveProperty("p_version_id");
+    expect(r).toEqual({ estimate: { id: "e-1", base: { versionId: "v-9", rowVersion: 7 } } });
+  });
+  it("signed or accepted meanwhile: the server says it, the phone writes nothing", async () => {
+    for (const status of ["awaiting_countersign", "approved"]) {
+      found.estimates = { status, current_version_id: "v-1", customer_id: "c-old", property_id: "p-old" };
+      writes.length = rpcs.length = 0;
+      await applyOp(op(changed), "co-1", "u-1");
+      expect([writes, rpcs.map((r) => r.fn)]).toEqual([[], ["save_estimate_for_client"]]);
+    }
+  });
+  it("a server without the function: the save waits (this op alone), never two requests", async () => {
+    answers.save_estimate_for_client = { data: null, error: { message: "no function", code: "PGRST202" }, status: 404 };
+    const e = await applyOp(op(changed), "co-1", "u-1").then(() => null, (x: unknown) => x);
+    expect([classify(e), maybeOpOnly(e)]).toEqual(["transient", true]);
+    expect([writes, rpcs.map((r) => r.fn)]).toEqual([[], ["save_estimate_for_client"]]);
+  });
+  it("the estimate is not on the server yet: made with the client it has now", async () => {
+    found.estimates = undefined;
+    await applyOp(op({ ...same, customerId: "c-new", clientFrom: { customerId: "c-new", propertyId: "p-old" } }), "co-1", "u-1").catch(() => undefined);
+    expect(writes[0]).toMatchObject({ table: "estimates", row: { id: "e-1", customer_id: "c-new" } });
   });
 });
