@@ -50,7 +50,7 @@ export default function Profile() {
     goTo(`/${roleHome[r]}`);
   };
   return (
-    <Screen title={t("nav.profile")} help={help}>
+    <Screen form title={t("nav.profile")} help={help}>
       {db.members.some((m) => m.id === db.me) ? (
         <FieldGroup title={t("profile.name.title")} testID="profile-name-group">
           <TextField type="name" label={t("profile.name.label")} value={shown} onChangeText={setName} onSubmit={changed ? saveName : undefined} testID="profile-name" />
