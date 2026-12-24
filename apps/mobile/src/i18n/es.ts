@@ -951,6 +951,7 @@ export const es: Dict = {
   "cat.sell": "Venta",
   "cat.costBuy": "Precio de compra, $",
   "cat.costOwn": "Costo, $",
+  "cat.price.rounded": "El margen da {amount}: se guardará ese precio",
   "cat.priceSell": "Precio al cliente, $",
   "cat.price.belowCost": "El precio es menor que el costo {amount}",
   "cat.price.overMax": "Margen hasta {max} %",

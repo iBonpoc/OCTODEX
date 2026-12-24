@@ -951,6 +951,7 @@ export const en: Dict = {
   "cat.sell": "Selling",
   "cat.costBuy": "Purchase price, $",
   "cat.costOwn": "Cost, $",
+  "cat.price.rounded": "The markup makes {amount} — that price is saved",
   "cat.priceSell": "Estimate price, $",
   "cat.price.belowCost": "The price is below the cost {amount}",
   "cat.price.overMax": "Markup up to {max} %",

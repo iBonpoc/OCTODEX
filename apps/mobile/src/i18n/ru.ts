@@ -950,6 +950,7 @@ export const ru = {
   "cat.sell": "Продажа",
   "cat.costBuy": "Цена закупки, $",
   "cat.costOwn": "Себестоимость, $",
+  "cat.price.rounded": "Из наценки выходит {amount} — такая цена и сохранится",
   "cat.priceSell": "Цена в смете, $",
   "cat.price.belowCost": "Цена ниже себестоимости {amount}",
   "cat.price.overMax": "Наценка не больше {max} %",

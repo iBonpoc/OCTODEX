@@ -14,6 +14,8 @@ describe("#5146 А4: the markup of a typed client price", () => {
     expect(markupBpsForPrice(1000, 1025, 1103)).toEqual({ ok: true, bps: 0 });
     expect(markupBpsForPrice(1000, 1025, 1102)).toEqual({ ok: false, why: "below" });
     expect(markupBpsForPrice(10000, 0, 9999)).toEqual({ ok: false, why: "below" });
+    // a cent under a $1000 cost rounds to 0 % — still under
+    expect(markupBpsForPrice(100000, 0, 99999)).toEqual({ ok: false, why: "below" });
   });
   it("no cost — nothing to count from; past 1000 % — refused", () => {
     expect(markupBpsForPrice(0, 0, 500)).toEqual({ ok: false, why: "nocost" });

@@ -46,11 +46,23 @@ exports.run = async (h) => {
   await input("catalog-price").blur();
   await value("catalog-markup-own", "17.91", "the markup counted from the typed price");
   await value("catalog-price", "13", "the price stays as typed");
+  // the company's markup, a digit erased and typed back — the item still follows the company
+  await h.go("/catalog/cat-bracket");
+  await tid("catalog-desc").waitFor({ timeout: 8000 });
+  await input("catalog-price").click();
+  await input("catalog-price").fill("12.1");
+  await input("catalog-price").fill("12.13");
+  await input("catalog-price").blur();
+  await value("catalog-markup-own", "10", "the same price typed back keeps the markup");
+  await input("catalog-desc").fill("Holds the rail (test)");
+  await input("catalog-price").fill("13");
+  await input("catalog-price").blur();
   await h.shot("material");
   // under the cost: said, not saved
   await input("catalog-price").fill("5");
   await input("catalog-price").blur();
   await tid("catalog-price-bad").waitFor({ timeout: 3000 });
+  await value("catalog-price", "5", "the refused price stays in the field, not the old one");
   await tap("catalog-save");
   h.expect(/\/catalog\/cat-bracket/.test(p.url()), "a price under the cost stops «Сохранить»");
   // «Поставить общую»

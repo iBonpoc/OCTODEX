@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { space, component } from "@octo/design-tokens";
-import { markupBpsForPrice, catalogCost } from "@octo/estimating-engine";
+import { CATALOG_MARKUP_MAX_BPS, markupBpsForPrice, catalogCost } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import type { CatalogItem, CatalogKind, Supplier } from "@/data/types";
 import { useI18n } from "@/i18n";
@@ -28,7 +28,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { CostHistory, SupplierPicker } from "@/features/SupplierParts";
 import { LineProfit } from "@/features/estimate/LineProfit";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
-import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
+import { BARCODE_MAX, normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
 import { catalogUnitCost } from "@/features/estimateDoc";
 import { FieldRow } from "@/ui/pairs";
 import { Collapsible } from "@/ui/collapsible";
@@ -93,6 +93,15 @@ export default function CatalogItemScreen() {
   // #5146 А4: the client price typed for a material — kept in the field while typing; the markup is counted from it
   const [typedPrice, setTypedPrice] = useState<number | null>(null);
   const [priceWhy, setPriceWhy] = useState<"below" | "over" | "nocost" | null>(null);
+  /** the price and whose markup, as they stood when the price or the markup field was entered: typed back — nothing changed */
+  const entry = useRef<{ price: number; fromCo: boolean; markupBps?: number } | null>(null);
+  /** a typed price the basis points of the markup cannot make to the cent */
+  const [rounded, setRounded] = useState(false);
+  const resetPrice = () => {
+    setTypedPrice(null);
+    setPriceWhy(null);
+    setRounded(false);
+  };
   /** a barcode or a link the server would refuse is said at the field and stops «Сохранить» (cleanCardFields would drop it) */
   const badBarcode = it.barcode?.trim() ? !normalizeBarcode(it.barcode).ok : false;
   const badUrl = it.productUrl?.trim() ? !normalizeProductUrl(it.productUrl).ok : false;
@@ -121,16 +130,16 @@ export default function CatalogItemScreen() {
   const comps = it.components ?? [];
   /** the wrong numbers of the fields on the screen (another kind has other fields) */
   const numberWords = (k: NumField) =>
-    badFields[k] === "over" ? t("num.bad.over", { max: k === "vendorTax" ? 100 : MAX_BPS / 100 }) : k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money");
-  const priceWords = () => (priceWhy === "over" ? t("cat.price.overMax", { max: MAX_BPS / 100 }) : priceWhy === "nocost" ? t("cat.price.noCost") : t("cat.price.belowCost", { amount: money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0)) }));
+    badFields[k] === "over" ? t("num.bad.over", { max: k === "vendorTax" ? 100 : (k === "markup" ? CATALOG_MARKUP_MAX_BPS : MAX_BPS) / 100 }) : k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money");
+  const priceWords = () => (priceWhy === "over" ? t("cat.price.overMax", { max: CATALOG_MARKUP_MAX_BPS / 100 }) : priceWhy === "nocost" ? t("cat.price.noCost") : t("cat.price.belowCost", { amount: money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0)) }));
   const wrong = (): Problem[] => {
-    if (it.kind === "kit") return comps.flatMap((_, i) => (badFields[`qty-${i}`] ? [{ id: `qty-${i}`, text: t("est.row.needQty") }] : []));
+    const card: Problem[] = [...(badBarcode ? [{ id: "barcode", text: t("cat.barcodeBad") }] : []), ...(badUrl ? [{ id: "url", text: t("cat.urlBad") }] : [])];
+    if (it.kind === "kit") return [...comps.flatMap((_, i) => (badFields[`qty-${i}`] ? [{ id: `qty-${i}`, text: t("est.row.needQty") }] : [])), ...card];
     const fields: NumField[] = isMat ? ["cost", "vendorTax", "markup", "price"] : noCosts ? ["price"] : ["price", "cost"];
     return [
       ...fields.filter((k) => badFields[k]).map((k) => ({ id: k as string, text: numberWords(k) })),
       ...(isMat && priceWhy && !badFields.price ? [{ id: "price", text: priceWords() }] : []),
-      ...(badBarcode ? [{ id: "barcode", text: t("cat.barcodeBad") }] : []),
-      ...(badUrl ? [{ id: "url", text: t("cat.urlBad") }] : []),
+      ...card,
     ];
   };
   const save = () => {
@@ -195,8 +204,7 @@ export default function CatalogItemScreen() {
               items={KINDS.map((k) => ({ key: k, label: t(kindLabel(k)) }))}
               onChange={(k) => {
                 kindTouched.current = true;
-                setTypedPrice(null);
-                setPriceWhy(null);
+                resetPrice();
                 set({ kind: k });
               }}
             />
@@ -286,9 +294,9 @@ export default function CatalogItemScreen() {
           {/* #5146 А6: two fields in a row at most — the labels are whole */}
           <FieldRow testID="catalog-buy">
             <View testID="catalog-cost">
-              <MoneyField cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} onChange={(c) => { setTypedPrice(null); setPriceWhy(null); set({ costCents: c }); }} label={t("cat.costBuy")} float />
+              <MoneyField cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} wordsBelow onChange={(c) => { resetPrice(); set({ costCents: c }); }} label={t("cat.costBuy")} float />
             </View>
-            <PctField testID="catalog-vendor-tax" bps={it.vendorTaxBps ?? 0} onBad={onBad("vendorTax")} place={form.field("vendorTax")} maxBps={10000} onChange={(b) => { setTypedPrice(null); setPriceWhy(null); set({ vendorTaxBps: b }); }} label={t("cat.vendorTax")} float />
+            <PctField testID="catalog-vendor-tax" bps={it.vendorTaxBps ?? 0} onBad={onBad("vendorTax")} place={form.field("vendorTax")} maxBps={10000} wordsBelow onChange={(b) => { resetPrice(); set({ vendorTaxBps: b }); }} label={t("cat.vendorTax")} float />
           </FieldRow>
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="caption" tone="mut">{t("cat.costWithTax")}</T>
@@ -305,13 +313,20 @@ export default function CatalogItemScreen() {
                 bps={(fromCo ? coBps : it.markupBps) ?? 0}
                 onBad={onBad("markup")}
                 place={form.field("markup")}
-                maxBps={MAX_BPS}
+                maxBps={CATALOG_MARKUP_MAX_BPS}
+                wordsBelow
                 label={t("cat.markup")}
                 float
+                onTyping={(on) => {
+                  if (on) entry.current = { price, fromCo, markupBps: it.markupBps };
+                }}
                 onChange={(b) => {
-                  setTypedPrice(null);
-                  setPriceWhy(null);
-                  if (fromCo && b === coBps) return;
+                  resetPrice();
+                  // the company's number typed back into a field that followed the company — it follows it still
+                  if (b === coBps && (entry.current?.fromCo ?? fromCo)) {
+                    setFromCo(true);
+                    return set({ markupBps: coBps });
+                  }
                   setFromCo(false);
                   set({ markupBps: b });
                 }}
@@ -322,23 +337,40 @@ export default function CatalogItemScreen() {
                 cents={typedPrice ?? price}
                 onBad={onBad("price")}
                 place={form.field("price")}
+                wordsBelow
                 label={t("cat.priceSell")}
                 float
-                error={priceWhy && typedPrice === null ? priceWords() : undefined}
+                onTyping={(on) => {
+                  if (on) return void (entry.current = { price, fromCo, markupBps: it.markupBps });
+                  // a price that cannot be kept stays in the field, with its words under it
+                  if (priceWhy || typedPrice === null) return;
+                  setRounded(typedPrice !== price);
+                  setTypedPrice(null);
+                }}
                 onChange={(c) => {
                   setTypedPrice(c);
-                  const r = markupBpsForPrice(it.costCents ?? 0, it.vendorTaxBps ?? 0, c, MAX_BPS);
+                  setRounded(false);
+                  const was = entry.current;
+                  if (was && c === was.price) {
+                    setPriceWhy(null);
+                    setFromCo(was.fromCo);
+                    return set({ markupBps: was.fromCo ? coBps : was.markupBps });
+                  }
+                  const r = markupBpsForPrice(it.costCents ?? 0, it.vendorTaxBps ?? 0, c);
                   setPriceWhy(r.ok ? null : r.why);
                   if (!r.ok) return;
-                  if (fromCo && c === price) return;
                   setFromCo(false);
                   set({ markupBps: r.bps });
                 }}
-                onTyping={(on) => (on ? undefined : setTypedPrice(null))}
               />
             </View>
           </FieldRow>
           {wrong().filter((x) => x.id !== "barcode" && x.id !== "url").map((x) => <FieldError key={x.id} text={x.text} testID={`catalog-${x.id}-bad`} />)}
+          {rounded ? (
+            <View testID="catalog-price-rounded">
+              <T v="caption" tone="mut">{t("cat.price.rounded", { amount: money(price) })}</T>
+            </View>
+          ) : null}
           <View testID="catalog-markup-co" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
             <T v="caption" tone="mut" style={{ flex: 1 }}>
               {fromCo ? t(coSet ? "cmk.card.general" : "cmk.card.generalUnset", { pct: markupPct(coBps) }) : t("cmk.card.own")}
@@ -349,8 +381,7 @@ export default function CatalogItemScreen() {
                 variant="ghost"
                 size="sm"
                 onPress={() => {
-                  setTypedPrice(null);
-                  setPriceWhy(null);
+                  resetPrice();
                   set({ markupBps: coBps });
                   setFromCo(true);
                 }}
@@ -377,7 +408,7 @@ export default function CatalogItemScreen() {
           {/* one code on the screen is the supplier's (orchestrator 23.12); our own one is kept and shown when it is filled */}
           {found?.sku || it.sku ? (
             <View testID="catalog-own-sku">
-              <TextField type="identifier" value={it.sku ?? ""} onChangeText={(v) => set({ sku: v })} label={t("cat.ownSku")} float />
+              <TextField type="identifier" value={it.sku ?? ""} onChangeText={(v) => set({ sku: v.slice(0, BARCODE_MAX) })} label={t("cat.ownSku")} float />
             </View>
           ) : null}
           <View testID="catalog-barcode">
@@ -445,12 +476,14 @@ export default function CatalogItemScreen() {
           const ask = s ? supplierTaxAsk(it, s) : null;
           // the question opens once the picker has left (review #1904 №4: never two sheets at once)
           if (s && ask) return void (afterSupPick.current = () => setTaxFor({ s, ask }));
+          resetPrice();
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
         }}
         onCreated={(s) => {
           beforeNew.current = it;
           const ask = supplierTaxAsk(it, s);
           if (ask) return void setTaxFor({ s, ask });
+          resetPrice();
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));
         }}
         onCreatedGone={(id) => {
@@ -479,6 +512,7 @@ export default function CatalogItemScreen() {
         onAnswer={(a) => {
           const f = taxFor;
           setTaxFor(null);
+          resetPrice();
           if (f) setIt((x) => ({ ...pickSupplier(x, f.s, a, f.ask), placeholder: false }));
         }}
       />

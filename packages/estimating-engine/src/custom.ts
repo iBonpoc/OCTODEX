@@ -270,13 +270,14 @@ export function catalogPrice(cost: UnitCost, vendorTaxBps = 0, markupBps = 0): n
  * differ from the typed one by a few cents). `below` — the price is under the cost with tax (a markup is never negative);
  * `over` — past `maxBps`; `nocost` — no cost to count from.
  */
-export function markupBpsForPrice(cost: UnitCost, vendorTaxBps: number, priceCents: number, maxBps = 100000): { ok: true; bps: number } | { ok: false; why: "nocost" | "below" | "over" } {
+export function markupBpsForPrice(cost: UnitCost, vendorTaxBps: number, priceCents: number, maxBps = CATALOG_MARKUP_MAX_BPS): { ok: true; bps: number } | { ok: false; why: "nocost" | "below" | "over" } {
   const base = unitCostDec(cost).mul(bps(vendorTaxBps).add(1));
   if (base.lte(0)) return { ok: false, why: "nocost" };
   // at the cost itself (as whole cents show it) — no markup
-  if (priceCents === roundCents(base)) return { ok: true, bps: 0 };
+  const cost0 = roundCents(base);
+  if (priceCents === cost0) return { ok: true, bps: 0 };
+  if (priceCents < cost0) return { ok: false, why: "below" };
   const m = dec(priceCents).div(base).sub(1).mul(10000).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber();
-  if (m < 0) return { ok: false, why: "below" };
   return m > maxBps ? { ok: false, why: "over" } : { ok: true, bps: m };
 }
 
