@@ -66,6 +66,9 @@ exports.run = async (h) => {
   await h.shot("resent");
 
   // #5146: the technician — what to take, not the sums of the parts
+  const his = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  his.db.visits.push({ ...his.db.visits.find((v) => v.id === "v1"), id: "v-5146", jobId: his.db.invoices.find((i) => i.id === "i2").jobId });
+  await h.seed("octo.db.v5", his);
   await h.seed("octo.role.v1", "tech");
   await h.go("/invoice/i2");
   h.expect(await waited(tid("invoice-balance").waitFor({ timeout: 8000 })) && /\$\d/.test(await tid("invoice-balance").innerText()), "the tech: «к оплате» of the invoice stays");
