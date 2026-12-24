@@ -50,7 +50,7 @@ import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
-import { visitDueCents, visitDueParts } from "@/features/visitDue";
+import { techPayVisit, visitDueCents, visitDueParts } from "@/features/visitDue";
 import { withNewJob, type NewJobInput } from "@/features/newJob";
 import { lineChangeRefusal, lineSaveUndo, taxBefore, withJobLine, withJobTax, withoutJobLine, type JobTaxSet } from "@/features/jobLines";
 import { jobStatusAfterSchedule, jobStatusAfterStep, withJobDone } from "@/features/jobDone";
@@ -1980,6 +1980,8 @@ export function StoreProvider({
     const now = new Date().toISOString();
     // who took it (wave 8): the person recording it; a client paying on /p/ is nobody on the team
     const payment: Payment = { id: uid(), invoiceId, customerId: inv.customerId, amountCents: amount, method, ...(methodLabel ? { methodLabel } : {}), at: goesAt(d0, inv.customerId, now), reference: reference?.trim() || undefined, receivedBy: fromClient ? undefined : d0.me };
+    // #5303: the server takes a technician's payment only with his visit of the job
+    const visitId = role === "tech" && !fromClient ? techPayVisit(d0, inv)?.id : undefined;
     const job = findJob(d0, inv.jobId);
     const est = inv.kind === "deposit" && job?.estimateId ? d0.estimates.find((e) => e.id === job.estimateId) : undefined;
     const fullyPaid = inv.paidCents + amount >= inv.totalCents;
@@ -1987,6 +1989,8 @@ export function StoreProvider({
       "payment.record",
       (d) => {
         let next = withPayment(d, payment, modeRef.current === "demo");
+        // #5303: the money of a visit — all its payments together, as the server gives it (repo.ts visitMoneyOf); the visit goes on
+        if (visitId) next = patchVisit(next, visitId, (v) => ({ ...v, payment: { method, ...(methodLabel ? { methodLabel } : {}), amountCents: sumCents([v.payment?.amountCents ?? 0, amount]), at: now } }));
         if (fromClient && !est) {
           next = {
             ...next,
@@ -2016,7 +2020,7 @@ export function StoreProvider({
             k: "estimate.deposit", id: est.id, opId: uid(), jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
             title: est.title, totalCents: est.totalCents, depositCents: est.depositCents ?? inv.totalCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           }
-        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}) },
+        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}), ...(visitId ? { visitId } : {}) },
     );
   };
 
@@ -2741,7 +2745,7 @@ export function StoreProvider({
         return mutate(
           "visit.pay",
           (d) => {
-            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents, at: now } }));
+            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents: sumCents([x.payment?.amountCents ?? 0, amountCents]), at: now } }));
             // paying does not close the job: «Работа выполнена?» goes to the office (S10, 17-job §4). The money is a
             // payment with its receipt, as «Принять оплату» (#1103: the invoice was marked paid with no payment — «Получено»
             // and the client's «Оплатил» stayed behind); its id is the op's: the server writes that payment (record_visit_payment)
@@ -2760,8 +2764,9 @@ export function StoreProvider({
           },
         );
       },
-      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»)
-      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: undefined })), { k: "visit.step", visitId, to: "done" }),
+      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»);
+      // money taken on it before, from the invoice's card, stays (#5303)
+      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid" })), { k: "visit.step", visitId, to: "done" }),
       replyLead: (id) => touchLead(id, { kind: "reply" }),
       touchLead: (id, kind) => touchLead(id, { kind }),
       callResult: (id, outcome) => touchLead(id, { kind: "call", call: { outcome } }),

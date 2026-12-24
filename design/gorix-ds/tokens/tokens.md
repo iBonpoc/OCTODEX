@@ -141,8 +141,8 @@
 | `rhythm.cardGap` | 8 |
 | `rhythm.cardPad` | 16 |
 | `rhythm.rowGap` | 12 |
-| `rhythm.blockGap` | 20 |
-| `rhythm.headGap` | 10 |
+| `rhythm.blockGap` | 12 |
+| `rhythm.headGap` | 8 |
 
 ## Скругления (`radius`)
 

@@ -12,7 +12,7 @@ import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { space, size } from "@octo/design-tokens";
+import { rhythm, space, size } from "@octo/design-tokens";
 import { jobProfit, useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
 import { canEditExpense } from "@/features/expenseEdit";
@@ -542,7 +542,7 @@ export default function VisitScreen() {
 
   // on site the «before» shots are what «Начать» waits for: they stand first, over the checklist (#5105: no «Фото до» button)
   const photosBefore = (
-  <View testID="visit-photos-before" style={{ gap: space[2] }}>
+  <View testID="visit-photos-before" style={{ gap: rhythm.headGap }}>
     <SectionTitle title={v.step === "on_site" && v.kind !== "inspection" && gate.missing.photosBefore > 0 ? t("proto.visit.photoBeforeReq") : t("visit.photosBefore")} />
     <PhotoStrip photos={before} onAdd={addPhoto("before")} onAddPreparing={addPreparing("before")} onRemove={removePhoto} onRetry={retryPhoto} />
   </View>
@@ -576,7 +576,7 @@ export default function VisitScreen() {
         {/* the signature: the end of the work (the button says «Подпись клиента»; «⋯ → Вернуться к работе») */}
         {v.step === "working" && signing ? (
           <ShowNow>
-            <View testID="visit-signature" style={{ gap: space[2] }}>
+            <View testID="visit-signature" style={{ gap: rhythm.headGap }}>
               <SectionTitle title={t("step.sign")} />
               <Card>
                 <StackBackGestureOff />
@@ -652,7 +652,7 @@ export default function VisitScreen() {
 
         {/* the note for the tech from the visit form (docs/specs/03 §7.3): everyone on the visit sees it */}
         {v.note ? (
-          <View testID="visit-note" style={{ gap: space[1] }}>
+          <View testID="visit-note" style={{ gap: rhythm.headGap }}>
             <SectionTitle title={t("lead.book.note")} />
             <T v="body">{v.note}</T>
           </View>
@@ -704,7 +704,7 @@ export default function VisitScreen() {
         ) : null}
         {v.step === "working" && !signing ? photosBefore : null}
         {photoStep && !signing && (v.step === "working" || during.length) ? (
-          <View testID="visit-photos-during" style={{ gap: space[2] }}>
+          <View testID="visit-photos-during" style={{ gap: rhythm.headGap }}>
             <SectionTitle title={t("c4185.photosDuring")} />
             <PhotoStrip
               photos={during}
@@ -722,14 +722,14 @@ export default function VisitScreen() {
           </View>
         ) : null}
         {v.step === "working" && !signing ? (
-          <View testID="visit-photos-after" style={{ gap: space[2] }}>
+          <View testID="visit-photos-after" style={{ gap: rhythm.headGap }}>
             <SectionTitle title={t("visit.photosAfter")} />
             <PhotoStrip photos={after} onAdd={addPhoto("after")} onAddPreparing={addPreparing("after")} onRemove={removePhoto} onRetry={retryPhoto} />
             {gate.missing.photosAfter > 0 ? <StatusNote tone="warn">{t("chk.needAfter", { n: gate.missing.photosAfter })}</StatusNote> : null}
           </View>
         ) : null}
         {!photoStep && failedHere.length ? (
-          <View style={{ gap: space[2] }}>
+          <View style={{ gap: rhythm.headGap }}>
             <SectionTitle title={t("photoUp.title")} />
             <PhotoStrip photos={failedHere} onRetry={retryPhoto} />
           </View>

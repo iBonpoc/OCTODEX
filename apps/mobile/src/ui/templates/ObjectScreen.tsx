@@ -1,3 +1,5 @@
+import { rhythm } from "@octo/design-tokens";
+import { ColumnGapCtx } from "../inBlock";
 /**
  * Шаблон «Объект» (BUILD-PLAN §1 поток Г, BUILD-SPEC §1, DS §12.2–§12.3): Клиент, Работа, Выезд, Счёт, Лид.
  * Guarantees: «‹ назад» at the top left; «＋» (if something is made from the object) and «⋯» on the right, «⋯» the last;
@@ -277,10 +279,10 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
       right={right}
       tabs={tabs ?? undefined}
       tabKey={p.section}
-      below={tabs ? <View style={{ gap: space[3] }}>{under}{p.children}</View> : undefined}
+      below={tabs ? <ColumnGapCtx.Provider value={rhythm.blockGap}><View style={{ gap: rhythm.blockGap }}>{under}{p.children}</View></ColumnGapCtx.Provider> : undefined}
     >
       {top}
-      {tabs ? null : <View style={{ gap: space[3] }}>{p.children}</View>}
+      {tabs ? null : <ColumnGapCtx.Provider value={rhythm.blockGap}><View style={{ gap: rhythm.blockGap }}>{p.children}</View></ColumnGapCtx.Provider>}
     </Screen>
   );
 }

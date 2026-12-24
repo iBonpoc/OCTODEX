@@ -31,6 +31,8 @@ describe("#2066 С1 who marks a no-show, and when", () => {
     for (const step of ok) expect(canNoShow(visit("v", { step })), step).toBe(true);
     for (const step of ["working", "signed", "paid", "done"] as VisitStep[]) expect(canNoShow(visit("v", { step })), step).toBe(false);
     expect(canNoShow(visit("v", { closed: true }))).toBe(false);
+    // #5303: money taken on it (from the invoice's card) — the client was there; the server refuses («the visit has a payment»)
+    expect(canNoShow(visit("v", { step: "on_site", payment: { method: "cash", amountCents: 100, at: "2026-12-24T18:00:00Z" } }))).toBe(false);
   });
   it("the visit's own tech, sales on their inspection, the office — yes; another tech, sales on an install — no", () => {
     const v = visit("v");

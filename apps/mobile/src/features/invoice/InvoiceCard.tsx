@@ -46,6 +46,7 @@ import { HeadSummary } from "@/ui/headSummary";
 import type { StatusName } from "@octo/design-tokens";
 import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { paymentRight } from "@/features/moneyLists";
+import { techNextVisit, techPayVisit } from "@/features/visitDue";
 import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { useToast } from "@/ui/overlays";
@@ -91,7 +92,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // 20в: ACH on its way (Stripe has not settled it): shown, never counted as paid
   const pendingCents = (db.pendingPayments ?? []).filter((p) => p.invoiceId === inv.id).reduce((a, p) => a + p.amountCents, 0);
   // sales: only the whole deposit of an estimate, none while a payment of it is on its way (#868, 17; review of #1061 Б1)
-  const right = paymentRight(store.role, inv, { fromEstimate: !!job?.estimateId, pendingCents });
+  // #5303: a technician — only with his visit of the job, on site or done; before that the step leads to his visit
+  const isTech = store.role === "tech";
+  const right = paymentRight(store.role, inv, { fromEstimate: !!job?.estimateId, pendingCents, onVisit: isTech && !!techPayVisit(db, inv) });
   const payCents = right === "wholeDeposit" ? balance : Math.max(0, balance - pendingCents);
   const canPay = balance > 0 && right !== "none";
   const chip = invoiceChip(inv);
@@ -173,7 +176,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const remindStep: MainAction | undefined = canRemind ? { label: t("proto.money.main.remind"), onPress: () => setRemindOpen(true), testID: "invoice-remind-main" } : undefined;
   // #3012 (founder 27.11 «сделай как надо», вариант А): «Принять оплату» is THE step of an unpaid invoice whoever may take it;
   // sending and the reminder go into «⋯» (they write to the client by their sheet / the phone's app — never by one tap here)
-  const main: MainAction | undefined = canPay ? payStep : (sendStep ?? remindStep);
+  const ahead = isTech && !canPay && balance > 0 && inv.kind !== "recurring" ? techNextVisit(db, inv) : undefined;
+  const visitStep: MainAction | undefined = ahead ? { label: t("proto.job.openVisit"), onPress: () => router.push(`/visit/${ahead.id}`), testID: "invoice-open-visit" } : undefined;
+  const main: MainAction | undefined = canPay ? payStep : (sendStep ?? remindStep ?? visitStep);
   // #5105: an overdue invoice has «Напомнить» in its own row in the body — not in the pair and not in «⋯» (one step — one place)
   const overdue = chip.s === "bad";
   const rowRemind = overdue && canRemind && main?.testID !== "invoice-remind-main";
@@ -331,9 +336,17 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         {howHint(false)}
       </Card>
     ) : null;
+  // #5303 (rule 33): owed, and the technician can not take it now — why, beside the step to his visit; no visit takes it — who does
+  const techNote =
+    isTech && balance > 0 && !canPay ? (
+      <View testID={ahead ? "invoice-pay-on-visit" : "invoice-office-pays"}>
+        <StatusNote tone="info">{ahead ? t("inv.techPayOnVisit", { date: day(ahead.start) }) : t("inv.techOfficePays")}</StatusNote>
+      </View>
+    ) : null;
   const underSum =
-    remindCard || howCard ? (
+    remindCard || howCard || techNote ? (
       <View style={{ gap: rhythm.cardGap }}>
+        {techNote}
         {remindCard}
         {howCard}
       </View>
