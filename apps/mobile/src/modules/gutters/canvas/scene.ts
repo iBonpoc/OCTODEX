@@ -359,8 +359,11 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       let n: [number, number] = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
       const f = outV([rn.face[0][0] - rn.a[0], rn.face[0][1] - rn.a[1]]);
       if (n[0] * f[0] + n[1] * f[1] < 0) n = [-n[0], -n[1]];
-      const reach = Math.abs(n[0]) * (w / 2) + Math.abs(n[1]) * (hh / 2) + o.gap + (o.dsPad ?? 0);
-      return [[at[0] + n[0] * reach, at[1] + n[1] * reach], [at[0] - n[0] * reach, at[1] - n[1] * reach]];
+      const pad = o.gap + (o.dsPad ?? 0), taller = Math.abs(n[1]) * ((hh - h) / 2);
+      const reach = Math.abs(n[0]) * (w / 2) + Math.abs(n[1]) * (h / 2) + pad;
+      const at2 = (r: number): [number, number][] => [[at[0] + n[0] * r, at[1] + n[1] * r], [at[0] - n[0] * r, at[1] - n[1] * r]];
+      // two rows: past a gutter's length they begin where one row would (its farther place, `candidates`), not half their height beyond it
+      return taller ? [...at2(reach + taller), ...at2(reach * 1.8 + taller)] : at2(reach);
     } : undefined;
     // #5149: the length first, then its fittings — under it («D5 · 20′», «AAA»), else after it («D5 · 20′ · AAA»); they give way only where THIS word
     // has no clear place, never for a neighbour's sake. No place even for the length — hidden, never put over a line (#1185: a word on another

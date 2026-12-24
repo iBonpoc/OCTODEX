@@ -70,6 +70,10 @@ describe("unit:gutterDsLenLabel5149", () => {
     const words = s.labels.filter((x) => x.id.startsWith("ds:")).sort((p, q) => (p.id < q.id ? -1 : 1));
     expect(words.map((l) => l.rows)).toEqual([1, 2, 3, 4].map((n) => [`D${n} · 10′`, "AAA"]));
     expect(words.map((l) => l.text)).toEqual([1, 2, 3, 4].map((n) => `D${n} · 10′ · AAA`));
+    // past the gutter's length («№ 3 · 40′») the two rows begin where the one word stood before the length: no farther from their mark
+    const alone = scene(box4, rulesOfVersion({}, "15"), 1, { view: { k: 0.3, ox: 123, oy: 440 }, viewport: { w: 390, h: 844 }, faceOff: 8, cornerText: (_k, _s, a) => `${a}°` });
+    const near = (sc: typeof s, id: string) => { const l = sc.labels.find((x) => x.id === id)!; return Math.abs(l.y - sc.ds.find((x) => `ds:${x.id}` === id)!.at[1]) - l.h / 2; };
+    for (const id of ["ds:d0", "ds:d2"]) expect(near(s, id), id).toBeCloseTo(near(alone, id), 5);
     // on the walls that stand up the screen: the mark's radius, the room of a label and the face line — not half of a longer word
     for (const l of [words[1]!, words[3]!]) expect(Math.abs(l.x - s.ds.find((x) => `ds:${x.id}` === l.id)!.at[0]) - l.w / 2, l.text).toBeLessThanOrEqual(20);
   });
