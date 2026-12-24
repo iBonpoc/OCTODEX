@@ -188,14 +188,13 @@ describe("Gutters: the parts of a sent or signed estimate are counted by the rul
 
 describe("a change order he may delete", () => {
   const steps = (co: Partial<ChangeOrder>) => cardSteps({ status: "draft", signed: false, role: "tech", canWrite: true, showMoney: false, notHis: changeOrderNotHis(co) }).more;
-  it("his own and one just made here — yes; the office's — no", () => {
-    expect(steps({ priceHidden: true, mine: true })).toContain("delete");
+  it("his own (it comes whole) — yes; the office's — no", () => {
     expect(steps({})).toContain("delete");
     expect(steps({ priceHidden: true })).not.toContain("delete");
   });
   it("the reader's answer is kept", async () => {
     rows.jobs = [{ id: "j-1", property_id: "p-1", title: "Job", status: "scheduled", contract_total_cents: 54000 }];
-    give("tech_change_orders", { id: "co-1", job_id: "j-1", status: "draft", doc: { lines: [] }, mine: true }, { id: "co-2", job_id: "j-1", status: "draft", doc: { lines: [] } });
+    give("tech_change_orders", { id: "co-1", job_id: "j-1", status: "draft", doc: { lines: [] }, amount_cents: 0, own: true }, { id: "co-2", job_id: "j-1", status: "draft", doc: { lines: [] } });
     expect((await loadCompanyDB("co", ME)).changeOrders!.map(changeOrderNotHis)).toEqual([false, true]);
   });
 });

@@ -14,11 +14,11 @@
 --   * estimate_templates_select: the office side; public.tech_estimate_templates(company) — the same templates, a line without its price
 --     (a $0 line says 0). A linked line takes the catalog's price on the phone as before; another one he prices himself.
 --   * change_order_delete: a technician deletes only a draft of his own that nobody saved after him; else change_order_conflict (a hint
---     the old builds know). public.tech_change_orders says which those are (`mine`).
+--     the old builds know) — the very drafts public.tech_change_orders gives him whole (`own`).
 --   * change_order_approve: the answer names the job's sum to the office side only (the phone reads it nowhere).
 -- An app without these readers gets an office estimate without its lines and no templates until it is updated; what it sends is taken as before.
--- Bodies: 20261117840000 (delete), 20261226220000 (approve, tech_change_orders) — only the marked lines added.
--- Rule 16: policies altered in place, new functions, three with the same signature; nothing is dropped or renamed.
+-- Bodies: 20261117840000 (delete), 20261226220000 (approve) — only the marked lines added.
+-- Rule 16: policies altered in place, new functions, two with the same signature; nothing is dropped or renamed.
 -- Rule 18: revoke all from public, anon; execute to authenticated.
 -- Test: core_rls.sql T795.
 
@@ -177,45 +177,6 @@ revoke all on function public.tech_estimate_versions(uuid), public.tech_estimate
                        public.tech_estimate_approvals(uuid), public.tech_estimate_templates(uuid) from public, anon;
 grant execute on function public.tech_estimate_versions(uuid), public.tech_estimate_options(uuid), public.tech_estimate_line_items(uuid),
                           public.tech_estimate_approvals(uuid), public.tech_estimate_templates(uuid) to authenticated;
-
-create or replace function public.tech_change_orders(p_company_id uuid)
-returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
-  with his as materialized (
-    select distinct v.job_id
-      from public.visits v
-      join public.visit_assignees a on a.visit_id = v.id and a.user_id = (select auth.uid()) and a.deleted_at is null
-     where v.company_id = p_company_id and v.deleted_at is null and v.job_id is not null
-       and app.has_role(p_company_id, array['tech'])
-  ), mine as materialized (
-    select j.id, j.status from his h join public.jobs j on j.id = h.job_id and j.company_id = p_company_id and j.deleted_at is null
-     where app.change_order_tech_job(j.id)
-  )
-  select c.id::text,
-         jsonb_strip_nulls(jsonb_build_object(
-           'id', c.id, 'job_id', c.job_id, 'number', c.number, 'seq', c.seq, 'reason', c.reason, 'status', c.status,
-           'approval_method', c.approval_method, 'approved_at', c.approved_at, 'declined_at', c.declined_at,
-           'declined_reason', c.declined_reason, 'billed_invoice_id', c.billed_invoice_id, 'row_version', c.row_version,
-           'signed_via', s.channel,
-           -- his own, nobody saved it after him: he may delete it (change_order_delete)
-           'mine', case when c.created_by = (select auth.uid()) and c.updated_by = (select auth.uid()) then true end,
-           'amount_cents', case when (c.status in ('draft', 'sent') and m.status not in ('closed', 'cancelled'))
-                                  or (c.status = 'approved' and c.approval_method = 'manual' and s.channel is null and m.status <> 'cancelled')
-                                then c.amount_cents end))
-         || jsonb_build_object('doc', jsonb_build_object('lines', coalesce((
-              select jsonb_agg((select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(l.value) e
-                                 where e.key in ('id', 'name', 'quantity', 'unit', 'isOptional', 'selected', 'clientVisible')) order by l.ordinality)
-                from jsonb_array_elements(case when jsonb_typeof(c.doc -> 'lines') = 'array' then c.doc -> 'lines' else '[]'::jsonb end) with ordinality l
-               where jsonb_typeof(l.value) = 'object'), '[]'::jsonb)))
-    from mine m
-    join public.change_orders c on c.job_id = m.id and c.company_id = p_company_id and c.deleted_at is null
-    left join lateral (select x.channel from public.change_order_approvals x
-                        where x.company_id = c.company_id and x.change_order_id = c.id and x.decision = 'approved'
-                          and x.channel in ('on_site', 'portal') and x.signature_svg is not null
-                        order by x.signed_at, x.id limit 1) s on true
-   order by 1;
-$$;
-revoke all on function public.tech_change_orders(uuid) from public, anon;
-grant execute on function public.tech_change_orders(uuid) to authenticated;
 
 create or replace function public.change_order_delete(p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$

@@ -68,6 +68,16 @@ describe("repo: a technician's change orders", () => {
     expect(db.changeOrders![0]!.amountHidden).toBeUndefined();
   });
 
+  it("his own draft nobody else saved comes with his prices: opened again, it is saved with them", async () => {
+    gives(doc({ own: true, tax_cents: 800, doc: { lines: [{ id: "a", name: "Outlet", quantity: "2", unitPriceCents: 5000, taxable: true }] } }));
+    const db = await loadCompanyDB("co", ME);
+    const co = db.changeOrders![0]!;
+    expect(co).toMatchObject({ amountCents: 10800, taxCents: 800, lines: [{ unitPriceCents: 5000, taxable: true }] });
+    expect(co.priceHidden).toBeUndefined();
+    const tax = { mode: "added_on_top" as const, enabled: true, rateBps: 800 };
+    expect(changeOrderSave(co, { id: co.id, jobId: co.jobId, lines: co.lines.map((l) => ({ ...l, quantity: "3" })) }, tax, false)).toMatchObject({ ok: true, op: { expectedCents: 16200, rowVersion: 3 } });
+  });
+
   it("no sum in the answer — «not known», not $0; the client's signature is known", async () => {
     gives(doc({ status: "approved", approval_method: "manual", signed_via: "on_site", approved_at: "2026-12-20T20:00:00Z", amount_cents: undefined }));
     const co = (await loadCompanyDB("co", ME)).changeOrders![0]!;

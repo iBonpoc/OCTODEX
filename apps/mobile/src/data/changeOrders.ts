@@ -255,8 +255,8 @@ export const approvedChangeOrdersCents = (cos: readonly ChangeOrder[] | undefine
   (cos ?? []).filter((c) => c.jobId === jobId && c.status === "approved").reduce((s, c) => s + c.amountCents, 0);
 
 /** #5146: a technician's phone, a draft the office made or saved after him — not his to delete (the server refuses it: change_order_delete).
- *  One made on this phone and not read back yet has no mark: his */
-export const changeOrderNotHis = (co: Pick<ChangeOrder, "priceHidden" | "mine">): boolean => !!co.priceHidden && !co.mine;
+ *  His own comes whole (`own`, repo.ts techChangeOrderFromRow), one just made here too: no mark */
+export const changeOrderNotHis = (co: Pick<ChangeOrder, "priceHidden">): boolean => !!co.priceHidden;
 
 /** #5146: an approved change order of the job came without its sum (a technician) — the sums above cannot be counted here */
 export const changeOrderSumHidden = (d: Pick<Partial<DB>, "changeOrders">, jobId: ID): boolean =>

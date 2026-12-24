@@ -191,8 +191,8 @@ describe("unit:techCacheStore (#5146)", () => {
   it("a draft of extra work that is not his: «Удалить» does nothing and queues nothing; his own goes to the queue", async () => {
     signIn("tech");
     const db = { ...makeSeed(), me: ME, techPrices: TECH_PRICES };
-    const co = (id: string, more: object) => ({ id, jobId: "j2", status: "draft" as const, lines: [], amountCents: 100, taxCents: 0, priceHidden: true as const, ...more });
-    storage.set(key, JSON.stringify({ day: "cloud", role: "tech", db: { ...db, changeOrders: [co("co-office", {}), co("co-mine", { mine: true })],
+    const co = (id: string, more: object) => ({ id, jobId: "j2", status: "draft" as const, lines: [], amountCents: 100, taxCents: 0, ...more });
+    storage.set(key, JSON.stringify({ day: "cloud", role: "tech", db: { ...db, changeOrders: [co("co-office", { priceHidden: true }), co("co-mine", {})],
       visits: db.visits.map((v) => (v.jobId === "j2" ? { ...v, start: new Date().toISOString(), assigneeIds: [ME], techId: ME } : v)) } }));
     const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
     await settle();

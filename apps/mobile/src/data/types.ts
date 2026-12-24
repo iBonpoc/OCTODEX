@@ -1257,8 +1257,6 @@ export interface ChangeOrder {
   priceHidden?: true;
   /** with priceHidden: the whole sum is not given either (signed, declined, nothing to sign) — `amountCents` is NOT $0 */
   amountHidden?: true;
-  /** with priceHidden: his own, saved by nobody after him — he may delete the draft (the server's answer) */
-  mine?: true;
 }
 
 /** One payment = one receipt (number RCT-… assigned by the server; locally in demo). */

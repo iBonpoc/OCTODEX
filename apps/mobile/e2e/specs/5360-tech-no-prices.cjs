@@ -91,7 +91,7 @@ exports.run = async (h) => {
   bare(es.db.estimates.find((e) => e.id === "e4"), { status: "sent", depositCents: undefined });
   es.db.estimateTemplates = [{ id: "t-5360", name: "Six inch", hiddenPrices: ["tl"], doc: { options: [{ id: "o", name: "A", lines: [{ id: "tl", name: "Typed line", group: "labor", quantity: "1", unit: "ea", unitPriceCents: 0 }] }], settings: { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } }, deposit: { kind: "none" } } } }];
   // two drafts of extra work: the office's and his own — only his own can be deleted
-  es.db.changeOrders = [...es.db.changeOrders, co("co-5360-c", 3, { status: "draft", amountCents: 10800 }), co("co-5360-d", 4, { status: "draft", amountCents: 10800, mine: true })];
+  es.db.changeOrders = [...es.db.changeOrders, co("co-5360-c", 3, { status: "draft", amountCents: 10800 }), co("co-5360-d", 4, { status: "draft", amountCents: 10800, priceHidden: undefined })];
   await h.seed("octo.db.v5", es);
   await h.go("/estimate/e5");
   await seen("est-no-prices");

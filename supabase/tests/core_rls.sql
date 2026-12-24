@@ -28551,6 +28551,8 @@ select tst.ok(tst.co_amt(tst.co_id('794', 'a1')) = 10800, 'T794 …and its sum i
 select public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
 select tst.ok((public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '3', 1000)), null, 3000) ->> 'amount_cents')::bigint = 3000,
               'T794 a change order of his own is saved again');
+select tst.ok((select doc -> 'own' = 'true' and (doc ->> 'amount_cents')::bigint = 3000 and doc -> 'tax_cents' = '0' and doc -> 'doc' -> 'lines' -> 0 -> 'unitPriceCents' = '1000'
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'b1')::text), 'T794 his own draft nobody else saved comes with his prices');
 select public.change_order_save(tst.co_id('794', 'b2'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
 select tst.ok(public.send_change_order(tst.co_id('794', 'b2')) -> 'token' = 'null'::jsonb, 'T794 he sends it; the link (its page shows the prices) is not in the answer');
 select tst.ok(public.change_order_link(tst.co_id('794', 'b2')) is null, 'T794 …nor given when asked for');
@@ -28560,6 +28562,8 @@ select public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), 
 reset role; select tst.co_as('794', '13'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3000, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
                                 tst.co_doc(tst.co_line('a', '3', 1000)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict'
+          and (select not doc ? 'own' and not doc ? 'tax_cents' and doc::text !~ 'unitPriceCents|taxable' and (doc ->> 'amount_cents')::bigint = 6000
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'b1')::text)
           and tst.co_amt(tst.co_id('794', 'b1')) = 6000, 'T794 the office priced his change order: his save does not take that back');
 -- the office priced it, he sent it, the office took the link back: a draft again — still not his to change
 select public.send_change_order(tst.co_id('794', 'b1'));
@@ -28823,7 +28827,7 @@ select public.change_order_save(tst.co_id('795', 'b' || n), tst.co_id('795', '31
 reset role; select tst.co_as('795', '12'); set role authenticated;
 select public.change_order_save(tst.co_id('795', 'b2'), tst.co_id('795', '31'), tst.co_doc(tst.co_line('a', '1', 2000)), null, 2000, tst.co_ver(tst.co_id('795', 'b2')));
 reset role; select tst.co_as('795', '13'); set role authenticated;
-select tst.ok((select string_agg(right(id, 2) || coalesce(':' || (doc ->> 'mine'), ''), ' ' order by id) from public.tech_change_orders(tst.co_id('795', '01'))) = 'a1 b1:true b2 b3:true',
+select tst.ok((select string_agg(right(id, 2) || coalesce(':' || (doc ->> 'own'), ''), ' ' order by id) from public.tech_change_orders(tst.co_id('795', '01'))) = 'a1 b1:true b2 b3:true',
               'T795 which change orders are his to delete');
 select tst.ok(tst.co_err(format('select public.change_order_delete(%L)', tst.co_id('795', 'a1'))) = '22023 change_order_conflict'
           and tst.co_err(format('select public.change_order_delete(%L)', tst.co_id('795', 'b2'))) = '22023 change_order_conflict', 'T795 the office''s, and his own the office priced: not deleted');
