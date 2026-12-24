@@ -730,11 +730,14 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
 
   const lastPayment = new Map<string, Row>();
   // #5190: the last by the TIME it came (the rows come by their id); the day of «paid in full» — of the money and the credit (`invoicePaidAt`)
-  const moneyAt = new Map<string, string[]>();
+  const moneyAt = new Map<string, string[]>(), grossOf = new Map<string, number>();
   for (const p of payments) {
     const inv = p.invoice_id ? s(p.invoice_id) : "";
     if (!inv) continue;
-    if (paymentDated(s(p.status))) (moneyAt.get(inv) ?? moneyAt.set(inv, []).get(inv)!).push(s(p.received_at));
+    if (paymentDated(s(p.status))) {
+      (moneyAt.get(inv) ?? moneyAt.set(inv, []).get(inv)!).push(s(p.received_at));
+      grossOf.set(inv, sumCents([grossOf.get(inv) ?? 0, n(p.amount_cents)]));
+    }
     const last = lastPayment.get(inv);
     if (paymentShown(s(p.status)) && (!last || Date.parse(s(p.received_at)) >= Date.parse(s(last.received_at)))) lastPayment.set(inv, p);
   }
@@ -749,7 +752,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       ...(n(i.credited_cents) > 0 ? { creditedCents: n(i.credited_cents) } : {}),
       // no due date = due on receipt: from the day it was sent
       dueDate: s(i.due_date) || s(i.sent_at) || s(i.created_at),
-      paidAt: invoicePaidAt({ totalCents: n(i.total_cents), paidCents: n(i.paid_cents), creditedCents: n(i.credited_cents) }, moneyAt.get(s(i.id)) ?? [], creditsOf.get(s(i.id)) ?? []),
+      // a tech is given his own payments only: money of others he does not see — no day rather than his own payment's
+      paidAt: n(i.credited_cents) + (grossOf.get(s(i.id)) ?? 0) < n(i.paid_cents) ? undefined : invoicePaidAt({ totalCents: n(i.total_cents), paidCents: n(i.paid_cents), creditedCents: n(i.credited_cents) }, moneyAt.get(s(i.id)) ?? [], creditsOf.get(s(i.id)) ?? []),
       method: lastPayment.has(s(i.id)) ? paymentMethodFromDb(s(lastPayment.get(s(i.id))?.method)) : undefined,
       // the exact kind (review of #865 З3): a standalone / recurring invoice of a job is outside its contract, as on the server
       kind: i.kind === "deposit" || i.kind === "progress" || i.kind === "standalone" || i.kind === "recurring" ? i.kind : "final",
@@ -763,6 +767,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       ? { status: "void" as const, voidReason: (i.void_reason as string | null) ?? undefined, voidedAt: (i.voided_at as string | null) ?? undefined }
       : {}),
   });
+  const finals = new Set(invoices.filter((i) => i.kind === "final").map((i) => s(i.id)));
   // a draft is not sent, so not a debt (wave 8): it stays out until the app has drafts
   const mappedInvoices: Invoice[] = invoices.filter((i) => i.status === "sent").map(toInvoice);
   // В1-5 (#1107): a voided invoice — apart (DB.voidInvoices), no sum reads it
@@ -1023,7 +1028,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     moduleData,
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
-    changeOrders: coRows.map((r) => changeOrderFromRow(r, coCosts, coSigs)),
+    changeOrders: coRows.map((r) => ({ ...changeOrderFromRow(r, coCosts, coSigs), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
     creditNotes: cnRows.map(creditNoteFromRow),
     creditApplications: caRows.map(creditApplicationFromRow),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),

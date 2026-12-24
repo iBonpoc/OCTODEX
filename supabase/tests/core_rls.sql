@@ -27403,6 +27403,15 @@ set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as
 reset role;
 select tst.ok((select (x ->> 'paid_at')::timestamptz = now() - interval '10 days' from jsonb_array_elements(:'t5190_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5190_n'),
               'T5190 the credit first, the money after — the money''s day');
+-- a credit taken off again, though the latest of all, gives no day
+set session_replication_role = replica;
+insert into public.credit_applications (company_id, credit_note_id, invoice_id, amount_cents, created_at, voided_at)
+  select company_id, credit_note_id, invoice_id, 100, now() + interval '1 day', now() from public.credit_applications where invoice_id = :'t5190_i' limit 1;
+set session_replication_role = origin;
+set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select (x ->> 'paid_at')::timestamptz = now() - interval '10 days' from jsonb_array_elements(:'t5190_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5190_n'),
+              'T5190 a voided credit does not date the invoice');
 -- the separate invoice voided: no number any more, separate still
 set session_replication_role = replica; update public.invoices set status = 'void', void_reason = 'wrong', voided_at = now() where id = :'t5190_i'; set session_replication_role = origin;
 set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset

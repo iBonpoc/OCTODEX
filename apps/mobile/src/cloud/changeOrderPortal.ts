@@ -5,6 +5,7 @@
  * there (`demo-<id>`, store.changeOrderLink).
  */
 import type { ChangeOrder, DB } from "@/data/types";
+import { billedByFinal } from "@/features/changeOrder/payWay";
 import { docLanguageFor } from "@/data/people";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
@@ -167,7 +168,7 @@ export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"
       invoices,
       creditNotesCents: whole(r.credit_notes_cents) ? r.credit_notes_cents : 0,
       billedInvoiceNumber: str(r.billed_invoice_number),
-      ...(r.billed_separately === true ? { billedSeparately: true } : {}),
+      ...(typeof r.billed_separately === "boolean" ? { billedSeparately: r.billed_separately } : {}),
       ...(typeof r.company_today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.company_today) ? { companyToday: r.company_today } : {}),
     },
   };
@@ -247,8 +248,7 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
 /** the demo's raw facts of the job total — what the server gives (#4918 PR В): the job's approved change orders, its contract
  *  invoices (a payment on its way by `pendingPayments`), its credit notes */
 function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): PortalJobTotalRaw {
-  const own = co.billedInvoiceId ? db.invoices.find((i) => i.id === co.billedInvoiceId) : undefined;
-  const billed = own?.number;
+  const billed = co.billedInvoiceId ? db.invoices.find((i) => i.id === co.billedInvoiceId)?.number : undefined;
   return {
     ...(co.seq !== undefined ? { thisSeq: co.seq } : {}),
     contractTotalCents: job.amountCents,
@@ -269,7 +269,7 @@ function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): Portal
     })),
     creditNotesCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map((n) => n.amountCents)),
     ...(billed ? { billedInvoiceNumber: billed } : {}),
-    ...(co.billedInvoiceId && (!own || (own.kind ?? "final") !== "final") ? { billedSeparately: true } : {}),
+    billedSeparately: co.status === "approved" && !!co.billedInvoiceId && !billedByFinal(db, co),
   };
 }
 

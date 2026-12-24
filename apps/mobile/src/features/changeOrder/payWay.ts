@@ -42,7 +42,14 @@ export function approvalNow(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "p
   return { r: approveChangeOrderCredit(job.amountCents, withPending, co.amountCents, sumCents([jobCreditCents(d, job.id), before.noteCents])), before };
 }
 
-export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "pendingPayments"> & Pick<Partial<DB>, "changeOrders">, co: ChangeOrder, today?: string): PayWay | null {
+/** #5190: the invoice the server named for an approved change order is the job's final (sent, void since, or a draft the phone does not hold).
+ *  One nobody knows — of its own, as before */
+export function billedByFinal(d: Pick<DB, "invoices"> & Pick<Partial<DB>, "voidInvoices">, co: Pick<ChangeOrder, "billedInvoiceId" | "billedFinal">): boolean {
+  const i = [...d.invoices, ...(d.voidInvoices ?? [])].find((x) => x.id === co.billedInvoiceId);
+  return i ? (i.kind ?? "final") === "final" : !!co.billedFinal;
+}
+
+export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "pendingPayments"> & Pick<Partial<DB>, "changeOrders" | "voidInvoices">, co: ChangeOrder, today?: string): PayWay | null {
   if (co.status === "declined" || co.amountCents === 0) return null;
   const job = d.jobs.find((j) => j.id === co.jobId);
   if (!job) return null;
@@ -54,12 +61,9 @@ export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes
   if (approved) {
     const cn = (d.creditNotes ?? []).find((n) => n.changeOrderId === co.id);
     if (cn) return way("credit", cn.number);
-    // #5190: the server names the invoice it went to, the final it grew too — a separate one only when it is not the final (a void one,
-    // not among these invoices, was separate and stays so)
-    if (co.billedInvoiceId) {
-      const billed = d.invoices.find((i) => i.id === co.billedInvoiceId);
-      return way(billed && (billed.kind ?? "final") === "final" ? "final" : "new", billed?.number);
-    }
+    // #5190: the server names the invoice it went to, the final it grew too — a separate one only when it is not the final
+    // (the final voided and made again: the one that stands now)
+    if (co.billedInvoiceId) return billedByFinal(d, co) ? way("final", numberOf(co.billedInvoiceId) ?? numberOf(final?.id)) : way("new", numberOf(co.billedInvoiceId));
     // #5093: a minus approved offline past what is not paid — its credit note is on the way from the server: as credit, no number yet
     if ((missingCredit(d, job).of[co.id]?.noteCents ?? 0) > 0) return way("credit");
     // the final paid in full before the approval never changes (Ф5): a plus — a separate invoice, a minus — the unbilled part

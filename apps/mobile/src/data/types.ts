@@ -1223,6 +1223,8 @@ export interface ChangeOrder {
   declinedReason?: string;
   /** the invoice the change order made (a final paid in full) — the visit's payment goes into it */
   billedInvoiceId?: ID;
+  /** #5190: that invoice is the job's final it changed, not one of its own — told by the load: the phone holds no draft invoice */
+  billedFinal?: boolean;
   /** the server's row_version, from its last answer: sent with save / approve (spec 82 §4.4) */
   rowVersion?: number;
   /** made by this phone, its save still in the queue (the server's number not known yet) */

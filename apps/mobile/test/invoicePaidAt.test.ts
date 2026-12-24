@@ -47,18 +47,19 @@ describe("unit:invoicePaidAt", () => {
     expect(invoicePaidAt({ totalCents: 1000, paidCents: 1000, creditedCents: 400 }, [D(10)], [])).toBeUndefined();
   });
 
-  it("the cloud: by time, not by the row's id; a payment given back in full by a note still dates; a credit off again does not", async () => {
+  it("the cloud: by time, not by the row's id; a payment given back in full by a note still dates; who sees part of the money — none", async () => {
     const inv = (id: string, paid: number, credited = 0) => ({ id, customer_id: "c", job_id: "j", status: "sent", kind: "final", number: id, total_cents: 1000, paid_cents: paid, credited_cents: credited, sent_at: D(1) });
     const pay = (id: string, invoice_id: string, received_at: string, status = "succeeded", method = "cash") => ({ id, invoice_id, customer_id: "c", method, status, amount_cents: 500, refunded_cents: status === "refunded" ? 500 : 0, received_at });
     Object.assign(rows, {
       memberships: [{ user_id: "u", role: "office", status: "active", users: { full_name: "Olga" } }],
       customers: [{ id: "c", display_name: "Ann", status: "active" }],
-      invoices: [inv("i-two", 1000), inv("i-credit", 1000, 500), inv("i-back", 1000, 500), inv("i-hidden", 1000, 500)],
+      invoices: [inv("i-two", 1000), inv("i-credit", 1000, 500), inv("i-back", 1000, 500), inv("i-hidden", 1000, 500), inv("i-mine", 1000)],
       payments: [
         pay("1", "i-two", D(20), "succeeded", "check"), pay("2", "i-two", D(10)),
         pay("3", "i-credit", D(10)),
         pay("4", "i-back", D(22), "refunded"),
         pay("5", "i-hidden", D(10)),
+        pay("6", "i-mine", D(10)), // a tech: the office's other $5.00 is not given to him
       ],
       credit_applications: [
         { id: "a1", credit_note_id: "n", invoice_id: "i-credit", amount_cents: 500, created_at: D(25) },
@@ -72,6 +73,7 @@ describe("unit:invoicePaidAt", () => {
     expect(of("i-credit").paidAt).toBe(D(25));
     expect(of("i-back").paidAt).toBe(D(22));
     expect(of("i-hidden").paidAt).toBeUndefined();
+    expect(of("i-mine").paidAt).toBeUndefined();
   });
 
   it("the demo's credit that closes an invoice dates it", () => {
@@ -82,13 +84,15 @@ describe("unit:invoicePaidAt", () => {
     expect(go(400)).toBeUndefined();
   });
 
-  const world = (over: Partial<ChangeOrder>, invoices: Partial<Invoice>[], jobCents = 120000) => {
+  const world = (over: Partial<ChangeOrder>, invoices: Partial<Invoice>[], jobCents = 120000, voided: Partial<Invoice>[] = []) => {
     const db = makeSeed() as DB;
     const co: ChangeOrder = { id: "co2", jobId: "j4", seq: 2, number: "CO-0002", lines: [], amountCents: 20000, taxCents: 0, status: "approved", approvalMethod: "manual", approvedAt: D(25), ...over };
     db.jobs = db.jobs.map((j) => (j.id === "j4" ? { ...j, status: "scheduled" as const, amountCents: jobCents } : j));
     db.changeOrders = [co];
     db.creditNotes = [];
-    db.invoices = invoices.map((i) => ({ customerId: "c4", jobId: "j4", dueDate: "2099-01-01", sentAt: D(1), paidCents: 0, totalCents: 120000, kind: "final", ...i }) as Invoice);
+    const full = (i: Partial<Invoice>) => ({ customerId: "c4", jobId: "j4", dueDate: "2099-01-01", sentAt: D(1), paidCents: 0, totalCents: 120000, kind: "final", ...i }) as Invoice;
+    db.invoices = invoices.map(full);
+    db.voidInvoices = voided.map(full);
     const page = portalJobTotal(localChangeOrderPortal(db, "demo-co2", "Acme", true)!, tFor("en"));
     return { db, co, page };
   };
@@ -106,9 +110,22 @@ describe("unit:invoicePaidAt", () => {
     expect(own.page?.way).toMatchObject({ kind: "new", number: "INV-0011" });
     expect(showsContractParts(own.db, own.db.invoices[1]!)).toBe(false);
     expect(invoiceChanges(own.db, own.db.invoices[0]!)).toEqual([]);
+    // the final it grew, void since and made again; one still a draft (the load says it is the final)
+    const again = world({ billedInvoiceId: "old" }, [{ id: "f", number: "INV-0012", sentAt: D(28), paidCents: 120000, paidAt: D(20) }], 120000, [{ id: "old", number: "INV-0010", status: "void" }]);
+    expect(changeOrderPayWay(again.db, again.co, "2026-12-20")).toMatchObject({ kind: "final", number: "INV-0012" });
+    expect(again.page?.way).toMatchObject({ kind: "final", number: "INV-0012" });
+    const draft = world({ billedInvoiceId: "draft", billedFinal: true }, []);
+    expect(changeOrderPayWay(draft.db, draft.co, "2026-12-20")).toMatchObject({ kind: "final" });
+    expect(draft.page?.way).toMatchObject({ kind: "final" });
     const gone = world({ billedInvoiceId: "n" }, [{ id: "f", number: "INV-0010" }]);
     expect(changeOrderPayWay(gone.db, gone.co, "2026-12-20")).toMatchObject({ kind: "new" });
     expect(gone.page?.way).toMatchObject({ kind: "new" });
+  });
+  it("a minus: the final changed by what it took, the credit note's part is not its change", () => {
+    const note = (amountCents: number) => [{ id: "n", customerId: "c4", jobId: "j4", changeOrderId: "co2", number: "CN-1", amountCents, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open" as const, createdAt: D(25) }];
+    const { db } = world({ amountCents: -50000, billedInvoiceId: "f" }, [{ id: "f", number: "INV-0010", totalCents: 100000, paidCents: 100000 }], 70000);
+    expect(invoiceChanges({ ...db, creditNotes: note(30000) }, db.invoices[0]!).map((c) => c.cents)).toEqual([-20000]);
+    expect(invoiceChanges({ ...db, creditNotes: note(50000) }, db.invoices[0]!)).toEqual([]); // the money on its way held all of it
   });
   it("a minus after money in part, the rest closed by a credit: the credit's day is after it — «with the final», not «the rest of the job»", () => {
     const { db, co } = world({ amountCents: -20000 }, [{ id: "f", number: "INV-0010", totalCents: 100000, paidCents: 100000, creditedCents: 50000, paidAt: invoicePaidAt({ totalCents: 100000, paidCents: 100000, creditedCents: 50000 }, [D(10)], [credit(50000, D(26))]) }], 100000);
