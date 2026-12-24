@@ -1,5 +1,5 @@
 /** #5149: a downspout «onto the lower roof» from the 1st storey — there is no roof below: the pipe went out of the estimate (0 ft) with its work left in. Counted to the
- *  ground, said by «Проверка чертежа», never «Всё верно» */
+ *  ground, said by «Проверка чертежа», never «Оставить так» */
 import { describe, expect, it } from "vitest";
 import { computeGutterParts } from "@octo/estimating-engine";
 import { drawingChecks, NO_OK_CODES } from "../src/modules/gutters/canvas/checks";
