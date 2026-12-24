@@ -37,7 +37,7 @@ exports.run = async (h) => {
     await vis("side-brand").waitFor({ timeout: 5000 });
     await h.shot("side");
     await vis("side-brand").click();
-    await p.waitForURL((u) => u.pathname === "/settings", { timeout: 8000 });
+    await p.waitForURL((u) => u.pathname === "/settings/profile", { timeout: 8000 });
   } else {
     h.expect((await p.getByTestId("side-brand").count()) === 0, "the phone: no side menu, no mark");
   }

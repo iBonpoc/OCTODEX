@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Platform, View } from "react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useStore } from "@/data/store";
 import { languages, useI18n, type Lang } from "@/i18n";
 import { useTheme, type ThemePref } from "@/theme/ThemeProvider";
@@ -18,20 +18,18 @@ import { usePlanShowDone } from "@/features/prefs";
 import { LocationSetting } from "@/features/LocationParts";
 import { PushSettingsSection } from "@/features/PushSettings";
 import { UpdateRow } from "@/features/UpdateRow";
-import { Card, Divider, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { editionLabel, LEGAL_VERSIONS, legalHref } from "@/features/legal";
+import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import Constants from "expo-constants";
 import { component, space } from "@octo/design-tokens";
 import { BUILD } from "@/config/version";
-import { VersionLine } from "@/features/version";
 import { BrandLogo } from "@/ui/brand";
 
 /**
- * «Настройки приложения» (spec 26; was «Мои настройки», docs/specs/05 §4.1): how the app looks and behaves for me —
- * theme, language, the Plan, location, tips, about, «Для проверки» in the demo. The account, my signature, the role and
- * deleting the account are in «Профиль и аккаунт» (/settings/profile). Company-wide settings live in /company.
+ * The app settings of «Профиль и настройки» (spec 87 §3, #5230; was the screen «Настройки приложения»): how the app looks
+ * and behaves for me — theme, language, the Plan, location, tips, notifications, about, «Для проверки» in the demo and the
+ * developer's group. Company-wide settings live in /company.
  */
-export default function Settings() {
+export function AppSettingsSections() {
   const { t, lang, setLang } = useI18n();
   const { online, setOnline, resetDemo, mode } = useStore();
   const { pref, setPref } = useTheme();
@@ -52,7 +50,7 @@ export default function Settings() {
   };
   // «Для проверки» (offline, reset) — demo only (docs/specs/13 §2.3)
   return (
-    <Screen title={t("nav.mySettings")}>
+    <>
       <SectionTitle title={t("settings.look")} />
       <Card>
         <T v="heading">{t("more.theme")}</T>
@@ -101,7 +99,7 @@ export default function Settings() {
 
       {/* «Уведомления» (spec 27 §5, push №1): its own group, shown only where the switch works */}
       <PushSettingsSection />
-      {/* 7а-1 (legal/01 §3.5 «О приложении»): the documents with their editions, help */}
+      {/* «О приложении»: the logo, the version once, the update; the documents and help — «Помощь и поддержка» (spec 87 §3) */}
       <SectionTitle title={t("settings.about")} />
       <Card>
         <View testID="settings-about">
@@ -115,16 +113,8 @@ export default function Settings() {
                 {t("brand.about.version", { v: Constants.expoConfig?.version ?? "1.0.0", b: BUILD || "dev" })}
               </T>
             </Press>
-            {/* the full version line (with the moment it was published) — it left the headers (design/gorix-ds/GORIX-DS.md §12.12, rule 11) */}
-            <VersionLine testID="about-version" />
           </View>
           <UpdateRow />
-          <Divider />
-          <ListRow title={t("legal.terms.title")} subtitle={t("legal.edition", { date: editionLabel(LEGAL_VERSIONS.terms) })} onPress={() => router.push(legalHref("terms"))} />
-          <Divider />
-          <ListRow title={t("legal.privacy.title")} subtitle={t("legal.edition", { date: editionLabel(LEGAL_VERSIONS.privacy) })} onPress={() => router.push(legalHref("privacy"))} />
-          <Divider />
-          <ListRow title={t("support.title")} subtitle={t("support.subtitle")} onPress={() => router.push("/help")} />
         </View>
       </Card>
 
@@ -170,6 +160,11 @@ export default function Settings() {
           </Card>
         </>
       ) : null}
-    </Screen>
+    </>
   );
+}
+
+/** The old address of «Настройки приложения»: they are a part of «Профиль и настройки» now (spec 87 §3, #5230). */
+export default function Settings() {
+  return <Redirect href="/settings/profile" />;
 }

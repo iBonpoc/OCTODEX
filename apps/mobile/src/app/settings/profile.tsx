@@ -14,19 +14,23 @@ import { Button, StatusChip, TextField } from "@/ui/controls";
 import { SelectField } from "@/ui/selectField";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { Card, FieldGroup, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
+import { Card, Divider, FieldGroup, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StuckOps } from "@/features/StuckOps";
+import { useHelp } from "@/features/help/useHelp";
+import { AppSettingsSections } from "./index";
 import { useSignOutAsk } from "@/features/SignOutAskView";
 
 /**
- * «Профиль и аккаунт» (spec 26, founder 07.11: the profile card and «Мои настройки» led to the same screen).
- * The profile card of «Ещё» opens it: the account and sync, my signature for contracts, the role, deleting the account.
- * How the app looks and behaves is «Настройки приложения» (/settings).
+ * «Профиль и настройки» (spec 87 §3, #5230: one screen instead of «Профиль и аккаунт» and «Настройки приложения»).
+ * The profile card of «Ещё» and of the side menu opens it: the name, the account and sync, my signature for contracts,
+ * the role, the app settings (AppSettingsSections of ./index) and, at the very bottom, deleting the account.
+ * The old address /settings redirects here.
  */
 export default function Profile() {
   const { t } = useI18n();
   const { role, setRole, mode, companyName, availableRoles, queue, syncError, refresh, loading, db, setMyName } = useStore();
   const auth = useAuth();
+  const help = useHelp("profileSettings");
   const toast = useToast();
   const signOutAsk = useSignOutAsk();
   // my name (#1606): what colleagues see and what the company's signature carries; saved at once, offline through the queue
@@ -46,7 +50,7 @@ export default function Profile() {
     goTo(`/${roleHome[r]}`);
   };
   return (
-    <Screen title={t("fix.settings.profile")}>
+    <Screen title={t("nav.profile")} help={help}>
       {db.members.some((m) => m.id === db.me) ? (
         <FieldGroup title={t("profile.name.title")} testID="profile-name-group">
           <TextField type="name" label={t("profile.name.label")} value={shown} onChangeText={setName} onSubmit={changed ? saveName : undefined} testID="profile-name" />
@@ -105,11 +109,14 @@ export default function Profile() {
             <T v="caption" tone="mut">
               {t("account.demo")}
             </T>
-            <Button label={t("account.signIn")} icon="user" onPress={() => router.push("/auth/sign-in")} />
+            <Button label={t("account.signIn")} icon="user" variant="secondary" onPress={() => router.push("/auth/sign-in")} />
           </>
         )}
         {/* E2b-2 (docs/specs/07): the employee's own signature for contracts */}
-        <Button label={t("est.sig.settingsRow")} icon="pencil" variant="secondary" onPress={() => router.push("/estimate/signature")} />
+        <Divider />
+        <View testID="profile-signature">
+          <ListRow title={t("est.sig.settingsRow")} lines={0} onPress={() => router.push("/estimate/signature")} />
+        </View>
       </Card>
 
       {/* docs/specs/23 §3: changes the server keeps answering with an error — under the account and its sync, to retry or discard */}
@@ -131,6 +138,8 @@ export default function Profile() {
           </T>
         </Card>
       ) : null}
+
+      <AppSettingsSections />
 
       {/* 7а-2b (S22, Apple 5.1.1(v)): the very bottom; signed in with or without a company, and in the demo (it explains) */}
       <Card>

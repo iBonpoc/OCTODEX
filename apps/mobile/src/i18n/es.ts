@@ -61,7 +61,6 @@ export const es: Dict = {
   "nav.expenses": "Gastos",
   "nav.team": "Equipo",
   "nav.companySettings": "Configuración de la empresa",
-  "nav.mySettings": "Ajustes de la app",
   "nav.menu": "Menú",
   "nav.create": "Crear",
   // #1395: the short object in a list's header «＋ <object>» (DS §12.2)
@@ -3350,7 +3349,7 @@ export const es: Dict = {
   "ds.note.demoHint": "En la demo, sobre cada pantalla: los datos son inventados y solo viven en este dispositivo. Un toque lleva al inicio de sesión.",
   "ds.hap.web": "La web no tiene vibración: los botones de abajo no hacen nada. Abre esta sección en el teléfono.",
   "ds.hap.map": "Mapa de respuestas",
-  "ds.hap.mapHint": "Pulsa — el teléfono responde. Si no sientes nada: ¿está activada «Vibración» en los ajustes de la app y la vibración en los ajustes del teléfono?",
+  "ds.hap.mapHint": "Pulsa — el teléfono responde. Si no sientes nada: ¿está activada «Vibración» en Perfil y ajustes y la vibración en los ajustes del teléfono?",
   "ds.hap.feel": "Sentir",
   "ds.hap.selection": "Selección",
   "ds.hap.light": "Ligera",
@@ -3770,7 +3769,7 @@ export const es: Dict = {
   // wave 7б-2 (docs/specs/03 §12): location consent and points
   "loc7b.title": "Ubicación",
   "loc7b.noticeTitle": "¿Compartir tu ubicación durante las visitas?",
-  "loc7b.notice": "Solo con la app abierta y mientras tu visita está en curso (En camino y En el sitio). La oficina ve qué tan lejos estás de la dirección y cuándo llegó el último punto. Los puntos se guardan 30 días. Puedes apagarlo cuando quieras en Mis ajustes; entonces los puntos se borran.",
+  "loc7b.notice": "Solo con la app abierta y mientras tu visita está en curso (En camino y En el sitio). La oficina ve qué tan lejos estás de la dirección y cuándo llegó el último punto. Los puntos se guardan 30 días. Puedes apagarlo cuando quieras en Perfil y ajustes; entonces los puntos se borran.",
   "loc7b.agree": "Acepto",
   "loc7b.notNow": "Ahora no",
   "loc7b.on": "Compartir durante visitas",
@@ -3930,7 +3929,8 @@ export const es: Dict = {
   "today2.ofLeads": "{n}% de los leads",
   "today2.ofSent": "{n}% de las enviadas",
   // fix.settings.* — profile split from app settings (spec 26)
-  "fix.settings.profile": "Perfil y cuenta",
+  // c5230 — «Профиль и настройки» one screen (spec 87 §3)
+  "c5230.profile.help": "Su perfil y los ajustes de la app: nombre, cuenta, su firma para contratos, tema, idioma y notificaciones. Elija lo que necesite: se guarda al momento; el nombre, con su botón. Los términos, la privacidad y el correo de soporte están en Ayuda y soporte.",
   // fix.sign.* — the full-screen signature (spec 29)
   "fix.sign.expand": "Pantalla completa",
   "fix.sign.done": "Listo",

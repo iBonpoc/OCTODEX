@@ -4,7 +4,7 @@
  * - 082: «Своё направление» — the placeholder fits its field, «＋ Добавить» does not overlap the field;
  * - 084: the trail to the app settings says «Настройки», whole; the settings title is whole;
  * - 088: the terms gate title «Условия» is whole;
- * - 061, 085: the showcase sections' captions and «Удалить учётную запись» under «Профиль и аккаунт» wrap, whole.
+ * - 061, 085: the showcase sections' captions and «Удалить учётную запись» under «Профиль и настройки» wrap, whole.
  * «Cut» = the text is wider than its box (one line with «…») or a line is hidden under its box (a clamp of N lines).
  */
 const NAMES = {
@@ -76,16 +76,16 @@ exports.run = async (h) => {
   // DS (#2350): a phone has one «‹ Родитель» (`hdr-parent`, the words beside «‹»); the trail «⌂ › … ›» is from 820 (`crumb-*`)
   if (h.layout.width >= 820) {
     await h.go("/settings/design-system/base");
-    await whole("crumb-/settings", "Настройки", "084 the trail «Настройки»");
+    await whole("crumb-/settings/profile", "Профиль и настройки", "084 the trail «Профиль и настройки»");
   } else {
     await h.go("/settings/design-system");
-    await whole("hdr-parent", "Настройки", "084 the parent «‹ Настройки»");
+    await whole("hdr-parent", "Профиль и настройки", "084 the parent «‹ Профиль и настройки»");
   }
 
   // 061: the showcase sections' captions wrap
   await h.go("/settings/design-system");
   for (const id of ["buttons", "selectors", "windows", "notices", "choice", "fields", "rows", "haptics", "brand"]) await whole(`showcase-row-${id}`, undefined, `061 showcase row ${id}`);
-  // 085: «Профиль и аккаунт» — the delete row's caption wraps
+  // 085: «Профиль и настройки» — the delete row's caption wraps
   await h.go("/settings/profile");
   await whole("acct-row", undefined, "085 the account row");
 

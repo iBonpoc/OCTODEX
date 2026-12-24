@@ -26,7 +26,7 @@ export default function MySignatureScreen() {
   const current = mySignature(store.db, store.db.me);
   const [name, setName] = useState(current?.name ?? me?.name ?? "");
   const [title, setTitle] = useState(current?.title ?? me?.title ?? "");
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/settings"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/settings/profile"));
   return (
     <Screen title={t("est.sig.title")} back={back} help={help}>
       {current ? (
