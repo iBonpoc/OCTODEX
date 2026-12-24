@@ -29032,6 +29032,17 @@ select tst.fails_like(format($q$select public.credit_note_pay_back(%L, true)$q$,
 reset role; reset request.jwt.claim.sub;
 update public.refunds set status = 'failed' where id = tst.co_id('798', 'e3');
 select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 it did not go through: open again, «give it back as money» set by itself');
+-- one more, canceled: beside a refund in part and a failed one the rest is the same to the cent
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('798', 'e4'), tst.co_id('798', '01'), tst.co_id('798', 'd1'), 4000, 'pending', 'k-t798-4', :'t798_cn');
+select tst.ok(tst.t798(:'t798_cn') = '(19000,16000,11000,open,f,t)', 'T798 $40.00 more on the way to the card: $110.00 left');
+update public.refunds set status = 'canceled' where id = tst.co_id('798', 'e4');
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 canceled: $30.00 in cash, $120.00 sent, $150.00 left');
+-- an app before this migration reads the note by its own columns
+select tst.co_as('798', '12'); set role authenticated;
+select tst.ok((select (amount_cents, refunded_cents, applied_cents, auto_credit, status) = (30000::bigint, 15000::bigint, 0::bigint, false, 'open') from public.credit_notes where id = :'t798_cn'),
+              'T798 an older app reads the note as before');
+reset role; reset request.jwt.claim.sub;
 -- the office's choice: the two exclude each other, the last one stands
 select tst.co_as('798', '12'); set role authenticated;
 select public.credit_note_auto(:'t798_cn', true);
