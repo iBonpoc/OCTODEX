@@ -6360,7 +6360,7 @@ export const es: Dict = {
   "c5161.movedOut": "Aplicado a otra factura",
   "c5161.movedIn": "Aplicado de otro trabajo",
   "c5161.takenOff": "Descontado de facturas anteriores",
-  "c5161.takenAfter": "Reducido después del pago",
+  "c5161.takenAfter": "Reducido después de facturar",
   "c5093.next": "Se aplicará a la próxima factura",
   "c5093.then.client": "La empresa reembolsará el crédito o lo aplicará a una factura",
   "c5093.then.office": "Reembolse el crédito al cliente o aplíquelo a una factura",

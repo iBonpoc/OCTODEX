@@ -20,7 +20,6 @@ import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { creditThen, payRows, payWayText, showsPay } from "./jobTotal";
-import { creditText } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";

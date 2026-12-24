@@ -151,7 +151,7 @@ export function ContractStatement({
   const buttonSays = !!split && canBill(store.role) && !hasFinal && st.toInvoice > 0 && st.toInvoice === st.remaining;
   // #5208: the sum's card says what is left in whole dollars — where that is not the exact sum, the row says it to the cent
   const head = jobFigures(job, { ...db, invoices });
-  const shown = head ? wholeFigures(head) : null;
+  const shown = head ? wholeFigures(head, back) : null;
   const headRest = shown ? (shown.exact || shown.remaining < 100 ? shown.remaining : Math.round(shown.remaining / 100) * 100) : st.remaining;
   // #5208: not while the list is still moving under the finger
   const openInvoice = (id: string) => {

@@ -35,7 +35,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractStarted, contractToInvoiceCents, creditAside, restInvoiceKind } from "@/features/contractKind";
+import { contractStarted, contractToInvoiceCents, creditAside, moneyBack, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -512,7 +512,7 @@ export default function JobScreen() {
   /* ---------- DS §12.13.0 part 4: the sum once — the contract; what came in and what is left on one quiet line; the step as a pair ---------- */
   const exact = showMoney ? jobFigures(j, { ...db, invoices }) : null;
   // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
-  const figs = exact ? wholeFigures(exact) : null;
+  const figs = exact ? wholeFigures(exact, moneyBack(db, j)) : null;
   const figMoney = figs?.exact ? money : moneyWhole;
   const owed = owedByJob(db, j);
   const e0 = estimates[0];

@@ -10,7 +10,7 @@ import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, creditText, creditWord, finalLess, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents } from "@/features/contractKind";
 import { changeOrderJobTotal, creditThen, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";

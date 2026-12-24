@@ -3,7 +3,7 @@
  * change order №1 −$500.00), invoiced $3,000.00, the credit note $500.00, the final $800.00:
  * - the invoice's screen: the parts, «Минус INV-…» −$3,000.00 (opens that invoice), «Снято с прежних счетов» +$500.00 — together $800.00;
  * - the tech sees no sums of the job: neither the parts nor the credit (#5146);
- * - the client's page (/p/): under the job's sum «Taken off earlier invoices» +$500.00 — $3,800.00, as the invoices below.
+ * - the client's page (/p/): under the job's sum «Reduced after invoicing» +$500.00 — $3,800.00, as the invoices below.
  */
 const { waited } = require("../sheet.cjs");
 
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await tid("portal-contract-parts").scrollIntoViewIfNeeded();
   await h.shot("portal");
   const line = await tid("portal-part-credit").innerText();
-  h.expect(/Taken off earlier invoices/.test(line) && line.includes("+$500.00"), `/p/: in the client's words (${line})`);
+  h.expect(/Reduced after invoicing/.test(line) && line.includes("+$500.00"), `/p/: in the client's words (${line})`);
   h.expect(cents(await tid("portal-part-total").innerText()) + cents(line) === 380000, "/p/: the job's sum + the credit = the invoices $3,800.00");
   h.expect(cents(await tid("portal-part-invoiced").innerText()) === 380000, "/p/: and it is said");
 

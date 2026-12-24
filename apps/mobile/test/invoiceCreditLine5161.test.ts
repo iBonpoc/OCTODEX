@@ -78,7 +78,7 @@ describe("unit:invoiceCreditLine5161 — change orders after the final", () => {
 
 describe("unit:invoiceCreditLine5161 — the word of the credit's row", () => {
   const at = (x: string) => ({ ...note(20_000), createdAt: x }) as CreditNote;
-  it("the reduction came before this invoice — «taken off earlier invoices»; after it, or with no invoice before it — «reduced after payment»", () => {
+  it("the reduction came before this invoice — «taken off earlier invoices»; after it, or with no invoice before it — «reduced after invoicing»", () => {
     const fin = final();
     expect(finalLess({ invoices: [inv({}), fin], creditNotes: [at("2026-11-20T00:00:00Z")] }, fin, job).word).toBe("c5161.takenOff");
     expect(finalLess({ invoices: [inv({}), fin], creditNotes: [at("2026-12-20T00:00:00Z")] }, fin, job).word).toBe("c5161.takenAfter");

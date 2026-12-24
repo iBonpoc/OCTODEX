@@ -6360,7 +6360,7 @@ export const en: Dict = {
   "c5161.movedOut": "Applied to another invoice",
   "c5161.movedIn": "Applied from another job",
   "c5161.takenOff": "Taken off earlier invoices",
-  "c5161.takenAfter": "Reduced after payment",
+  "c5161.takenAfter": "Reduced after invoicing",
   "c5093.next": "Will be applied to the next invoice",
   "c5093.then.client": "The company will refund the credit or apply it to an invoice",
   "c5093.then.office": "Refund the credit to the client or apply it to an invoice",

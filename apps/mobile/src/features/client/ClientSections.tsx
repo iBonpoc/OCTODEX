@@ -73,7 +73,7 @@ import { NumberTrio } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
 import { estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
 import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
-import { creditAside } from "@/features/contractKind";
+import { creditAside, moneyBack } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
@@ -343,7 +343,7 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
   let label: string | undefined, figure: string | undefined, aside: string[] | undefined, note: string | undefined;
   const job = n?.kind === "working" || n?.kind === "scheduled" ? n.job : undefined;
   const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: r.invoices }) : null;
-  const x = exact ? wholeFigures(exact) : null;
+  const x = exact ? wholeFigures(exact, moneyBack({ ...db, invoices: r.invoices }, job!)) : null;
   const nameOf = (j: Job) => r.estimates.find((e) => e.id === j.estimateId)?.title || j.title || j.number || "";
   // what the client is owed by the job's credit notes: said whether the card shows the job's figure or the debt (#5093, #5122)
   const owedWords = () => {

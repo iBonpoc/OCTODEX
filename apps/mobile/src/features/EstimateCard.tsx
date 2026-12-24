@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
-import { creditAside } from "@/features/contractKind";
+import { creditAside, moneyBack } from "@/features/contractKind";
 import { canSeeProfit } from "@/nav/roles";
 import { useRowWords } from "@/features/client/ClientSections";
 import { rowAddress, visitRow } from "@/features/recordRows";
@@ -597,7 +597,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
   const showMoney = canSeeProfit(store.role) && !foreign;
   const jm = job && e.status === "approved" && showMoney && !job.cancelledAt && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: db.invoices.filter((i) => i.jobId === job.id) }) : null;
-  const figs = jm ? wholeFigures(jm) : null;
+  const figs = jm ? wholeFigures(jm, moneyBack(db, job!)) : null;
   const figMoney = figs?.exact ? money : moneyWhole;
   const owed = job && figs ? owedByJob(db, job) : null;
   const docOption = e.doc ? (e.doc.options.find((o) => o.id === a?.optionId) ?? mainOption(e.doc)) : null;

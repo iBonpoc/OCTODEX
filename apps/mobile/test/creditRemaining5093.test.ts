@@ -17,7 +17,7 @@ import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payRows, pay
 import { coBillInvoices, seesJobMoney } from "../src/features/changeOrder/changeOrderSheetRule";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { jobFigures, jobStatement, owedByJob, wholeFigures } from "../src/features/client/nextStep";
-import { contractInvoices, creditText, jobCreditCents, missingCredit, moneyBack } from "../src/features/contractKind";
+import { contractInvoices, creditAside, creditText, jobCreditCents, missingCredit, moneyBack } from "../src/features/contractKind";
 import { changeOrderHtml, creditNoteHtml, creditNoteMessage } from "../src/features/docPdf";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, creditLeft, creditRefundSources } from "../src/features/payments/creditNote";
 import { tFor } from "../src/i18n/translate";
@@ -349,6 +349,15 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
       "If approved, the difference is paid: taken off your invoices or refunded to you",
       "Si lo aprueba, la diferencia se paga: se descuenta de sus facturas o se le reembolsa",
     ]);
+  });
+  it("С57. #5161: короткая сводка складывается и в целых долларах: части не сходятся — показаны центы; сходятся — доллары", () => {
+    const cut = (returned: number) => world({ jobs: [job({ amountCents: 60_000 })], invoices: [inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 })], changeOrders: [change({ amountCents: -40_000 })], creditNotes: [note({ amountCents: 40_000, refundedCents: returned })] });
+    const said = (d: DB) => { const j = d.jobs[0]!; const w = wholeFigures(jobFigures(j, d)!, moneyBack(d, j)); return [w.exact, creditAside(d, j, w.credit, tFor("ru"), (c) => `$${(c / 100).toFixed(w.exact ? 2 : 0)}`)]; };
+    // $600 − $1,000 + $151 = −$249, not −$250: to the cent
+    expect(said(cut(15_050))).toEqual([true, ["Возврат клиенту $150.50"]]);
+    expect(said(cut(15_000))).toEqual([false, ["Возврат клиенту $150"]]);
+    // nothing given back yet: no line, the summary itself says «осталось вернуть»
+    expect(said(cut(0))).toEqual([false, []]);
   });
   it("С54. #5161: цифры не объяснить нотами (оплачено больше цены, ноты нет) — слов «вернули / зачли» нет", () => {
     const d = world({ creditNotes: [], changeOrders: [], jobs: [job({ amountCents: 200_000 })] });
