@@ -11,7 +11,7 @@ import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
 import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
-import { poContentIsThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
+import { poContentIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
@@ -2217,9 +2217,10 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   // marking that waits is refused as stale. The server has this save already (or this phone's later one), or the very
   // same order: only the costs go, they do not touch the version
   const isThere = (now: PoOnServer) => poOpsAreThere([op, ...later], now, c, userId) || poContentIsThere(op, now, c);
+  let now: PoOnServer | null = null;
   if (o.rowVersion !== undefined) {
     const base = o.rowVersion - 1;
-    const now = await orderOnServer(o.id, c);
+    now = await orderOnServer(o.id, c);
     if (now && Number(now.row.row_version) === base) {
       // the header last: its version there means the whole save is there
       await writeLines();
@@ -2234,7 +2235,8 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
     if (now && isThere(now)) return writeCosts();
   }
   // no version known, or someone else's edit: the last save wins, as before — and a marking that waits is refused (po_stale)
+  // (lines that are there already are not sent: cut off before the header, then marked by the tech — they would be refused)
   await run(write());
-  await writeLines();
+  if (!now || !poLinesAreThere(o, now, c)) await writeLines();
   await writeCosts();
 }

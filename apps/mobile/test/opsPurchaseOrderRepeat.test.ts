@@ -128,6 +128,23 @@ describe("unit:opsPurchaseOrderRepeat — #5257", () => {
     await send([saveOp({ ...sent, lines: [{ ...line, qty: "5" }] }), receive(3, "5")]);
     expect(db.order).toMatchObject({ status: "received", row_version: 4 });
   });
+  it("cut off before the header, then the tech marked it: the repeat brings the note and is not refused for its lines", async () => {
+    await send([saveOp(draft), saveOp(sent)]);
+    save(db.lines[0]!, { qty: 5 });
+    await send([receive(3, "2")], TECH);
+    await send([saveOp({ ...sent, note: "x (test)", rowVersion: 4, lines: [{ ...line, qty: "5" }] })]);
+    expect(db.order).toMatchObject({ status: "partially_received", note: "x (test)" });
+    expect(db.lines[0]).toMatchObject({ qty: 5, received_qty: 2 });
+  });
+  it("a line taken out, sent again: it stays out, the version makes one step", async () => {
+    const two: PurchaseOrder = { ...draft, lines: [line, { ...line, id: "l-2", position: 1 }] };
+    await send([saveOp(two)]);
+    const op: Op = { k: "po.save", order: sent, removedLineIds: ["l-2"] };
+    await send([op]);
+    await send([op]);
+    expect(db.order!.row_version).toBe(3);
+    expect(db.lines.filter((l) => l.deleted_at === null).map((l) => l.id)).toEqual(["l-1"]);
+  });
   it("the marking's answer was lost: its repeat is no refusal, also after the save before it went again", async () => {
     await send([saveOp(draft), saveOp(sent), receive(3)]);
     await send([receive(3)]);

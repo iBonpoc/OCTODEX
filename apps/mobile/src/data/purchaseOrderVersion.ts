@@ -8,6 +8,7 @@
  * Pure: test/opsPurchaseOrderRepeat.test.ts.
  */
 import type { Op } from "@/cloud/ops";
+import type { PurchaseOrder } from "./types";
 import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable } from "@/features/purchaseOrders";
 
@@ -44,12 +45,14 @@ const same = (key: string, mine: unknown, theirs: unknown): boolean => {
 };
 const sameRow = (mine: Record<string, unknown>, theirs: Record<string, unknown>) => Object.entries(mine).every(([k, x]) => same(k, x, theirs[k]));
 
+/** the order's lines on the server are the ones this save writes */
+export const poLinesAreThere = (o: PurchaseOrder, now: PoOnServer, companyId: string): boolean =>
+  now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && sameRow(poLineToRow(l, o.id, companyId), x)));
+
 /** the header and the lines on the server are the ones this save writes (the lines — only when it writes them) */
 export function poContentIsThere(op: Extract<PoOp, { k: "po.save" }>, now: PoOnServer, companyId: string): boolean {
   const o = op.order;
-  if (!sameRow(poToRow(o, companyId), now.row)) return false;
-  if (!linesEditable(o)) return true;
-  return now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && sameRow(poLineToRow(l, o.id, companyId), x)));
+  return sameRow(poToRow(o, companyId), now.row) && (!linesEditable(o) || poLinesAreThere(o, now, companyId));
 }
 
 /**
